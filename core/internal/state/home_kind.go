@@ -1,5 +1,7 @@
 package state
 
+import "slices"
+
 // HomeCategory is the home type of a chat category, which holds new conversations.
 const HomeCategory = "category"
 
@@ -17,6 +19,11 @@ func TerminalHome() HomeRef {
 // HomeKinds lists every home type the state declares, in the order a message names them.
 func HomeKinds() []string {
 	return []string{HomeCategory, HomeForum, HomeTerminal}
+}
+
+// HomeKindsAnOperatorMaySet lists the home types an operator may set, in the order a message names them.
+func HomeKindsAnOperatorMaySet() []string {
+	return slices.DeleteFunc(HomeKinds(), func(kind string) bool { return !KindOfHome(kind).CanBeHome() })
 }
 
 // HomeKind declares what a kind of home can do. Behaviour reads these properties, never the name of the kind.

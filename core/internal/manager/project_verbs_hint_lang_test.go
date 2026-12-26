@@ -11,9 +11,7 @@ import (
 
 func TestARepoWithoutProjectIsRefusedWithAFrenchHint(t *testing.T) {
 	h, _ := governedShop(t)
-	h.langMu.Lock()
-	h.lang = i18n.French
-	h.langMu.Unlock()
+	h.SetLanguageSource(speaking(i18n.French))
 
 	wantRepo, err := h.messages.Text(i18n.French, clitext.ProjectHintRepoProject, nil)
 	if err != nil {

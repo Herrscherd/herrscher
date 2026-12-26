@@ -12,7 +12,7 @@ import (
 
 func TestSessionVerbsRenderInTheOperatorLanguage(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	h.SetLanguage(i18n.French)
+	h.SetLanguageSource(speaking(i18n.French))
 	if out, err := plain(h.sessionListRun(context.Background(), args())); err != nil || out != "Aucune session active." {
 		t.Fatalf("empty list in French: out=%q err=%v", out, err)
 	}
@@ -32,7 +32,7 @@ func TestSessionVerbsRenderInTheOperatorLanguage(t *testing.T) {
 
 func TestSetLanguageFallsBackToEnglishWhenUndefined(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
-	h.SetLanguage(i18n.Language(0))
+	h.SetLanguageSource(speaking(i18n.Language(0)))
 	if out, err := plain(h.sessionListRun(context.Background(), args())); err != nil || out != "No active sessions." {
 		t.Fatalf("undefined language: out=%q err=%v", out, err)
 	}

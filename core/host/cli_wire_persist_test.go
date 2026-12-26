@@ -1,12 +1,12 @@
 package host
 
 import (
-	"context"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -24,7 +25,12 @@ import (
 type gatedStateWriter struct {
 	gate    chan struct{}
 	entered chan struct{}
+	armed   atomic.Bool
 	once    sync.Once
+}
+
+func newGatedStateWriter() *gatedStateWriter {
+	return &gatedStateWriter{gate: make(chan struct{}), entered: make(chan struct{}, 8)}
 }
 
 func (g *gatedStateWriter) open() {
@@ -32,38 +38,73 @@ func (g *gatedStateWriter) open() {
 }
 
 func (g *gatedStateWriter) write(name string, data []byte, perm os.FileMode) error {
-	g.entered <- struct{}{}
-	<-g.gate
+	if g.armed.Load() {
+		g.entered <- struct{}{}
+		<-g.gate
+	}
 	return atomicfile.Write(name, data, perm)
 }
 
-func TestWiredManagerWriteIsAwaitedByTheStopPath(t *testing.T) {
+func TestAWiredManagerWriteIsAwaitedByTheStopPath(t *testing.T) {
+	requireTheStopAwaitsTheWriteOf(t, func(world wiredWrites) commandCall {
+		if err := world.store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "demo"}, nil); err != nil {
+			t.Fatal(err)
+		}
+		hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, t.TempDir(), world.store, world.supervisor, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
+		wireManagerHandler(t.Context(), nil, io.Discard, hdl, world.store, world.layout, runner.NewSSHVersion(), "wired", nil, world.sessions, nil, agent.Workspaces{}, Options{}.backendEnabled())
+		leaves, err := hdl.SessionSettingsCommands()
+		if err != nil {
+			t.Fatal(err)
+		}
+		rename := mountedLeaf(t, sessionLeafRegistry(t, leaves...), []string{nsSession, "rename"})
+		return commandCall{command: rename, args: map[string]string{"name": "demo", "to": "renamed"}}
+	})
+}
+
+func TestAChoiceOfTheOperatorIsAwaitedByTheStopPath(t *testing.T) {
+	requireTheStopAwaitsTheWriteOf(t, func(world wiredWrites) commandCall {
+		options := withOperatorLanguage(Options{})
+		daemon := newDaemonChoices(nil, options, world.store, world.sessions.persists)
+		return commandCall{command: mountedSetLeaf(t, "lang", daemon, options.live.Get), args: map[string]string{"lang": "fr"}}
+	})
+}
+
+type wiredWrites struct {
+	store      *state.State
+	supervisor *supervisor.Supervisor
+	sessions   *sessionTable
+	layout     RuntimeLayout
+}
+
+type commandCall struct {
+	command mountedCommand
+	args    map[string]string
+}
+
+func requireTheStopAwaitsTheWriteOf(t *testing.T, wired func(world wiredWrites) commandCall) {
+	t.Helper()
 	grace := 200 * time.Millisecond
 	layout := isolatedRuntimeDir(t)
-	statePath := filepath.Join(t.TempDir(), "state.json")
-	gate := &gatedStateWriter{gate: make(chan struct{}), entered: make(chan struct{}, 8)}
+	gate := newGatedStateWriter()
 	t.Cleanup(gate.open)
-	st := state.NewStateWith(statePath, gate.write)
-	ctx, cancel := context.WithCancel(t.Context())
-	t.Cleanup(cancel)
-	sup := supervisor.NewSupervisor(ctx, filepath.Join(t.TempDir(), "no-such-bridge"), layout, nil)
+	st := state.NewStateWith(filepath.Join(t.TempDir(), "state.json"), gate.write)
+	sup := supervisor.NewSupervisor(t.Context(), filepath.Join(t.TempDir(), "no-such-bridge"), layout, nil)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	warnings := &warntest.Buffer{}
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, t.TempDir(), st, sup, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
-	wireManagerHandler(ctx, nil, io.Discard, hdl, st, layout, runner.NewSSHVersion(), "wired", nil, sessions, nil, agent.Workspaces{}, Options{}.backendEnabled())
+	call := wired(wiredWrites{store: st, supervisor: sup, sessions: sessions, layout: layout})
 	h := newHub(st, sup, nil, t.TempDir(), nil, nil, testApprovals(t), sessions, config.PluginWritesAllow, withWarnings(warnings))
 	h.runtime = layout
 	h.teardownGrace = grace
 
-	setLang := mountedSetLeaf(t, hdl, "lang")
+	gate.armed.Store(true)
 	done := make(chan struct{})
 	var runErr error
 	go func() {
 		defer close(done)
-		_, runErr = setLang.Run(ctx, contracts.Input{Args: map[string]string{"lang": "fr"}})
+		_, runErr = call.command.Run(t.Context(), contracts.Input{Args: call.args})
 	}()
 
-	awaitSignal(t, gate.entered, "the manager write entered the state writer", func() bool {
+	awaitSignal(t, gate.entered, "the command entered the state writer", func() bool {
 		return h.persists.Pending() > 0
 	})
 	release := time.AfterFunc(300*time.Millisecond, gate.open)
@@ -74,20 +115,20 @@ func TestWiredManagerWriteIsAwaitedByTheStopPath(t *testing.T) {
 	elapsed := time.Since(started)
 
 	if elapsed < 200*time.Millisecond {
-		t.Fatalf("the stop path returned after %v, before the manager write it had to wait for", elapsed)
+		t.Fatalf("the stop path returned after %v, before the write it had to wait for", elapsed)
 	}
 	if bound := 3*grace + persistWriteGrace; elapsed > bound {
-		t.Fatalf("the stop path took %v waiting for one manager write, want under %v", elapsed, bound)
+		t.Fatalf("the stop path took %v waiting for one write, want under %v", elapsed, bound)
 	}
 	if strings.Contains(warnings.String(), persistOverrunText(h)) {
-		t.Fatalf("the manager write was released in time but the stop announced an overrun: %q", warnings.String())
+		t.Fatalf("the write was released in time but the stop announced an overrun: %q", warnings.String())
 	}
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
-		t.Fatal("the manager command never returned after its write was released")
+		t.Fatal("the command never returned after its write was released")
 	}
 	if runErr != nil {
-		t.Fatalf("the manager command failed after its write was released: %v", runErr)
+		t.Fatalf("the command failed after its write was released: %v", runErr)
 	}
 }

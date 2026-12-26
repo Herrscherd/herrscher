@@ -286,15 +286,6 @@ func TestASessionAdoptedForAGatewayThatIsNotRunningSaysNothingThroughTheHome(t *
 	}
 }
 
-func TestSettingAHomeWithoutAnyChannelAdminIsRefused(t *testing.T) {
-	st := state.NewState(t.TempDir() + "/s.json")
-	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st))
-
-	if _, err := h.setHomeRun(context.Background(), args("channel", "c1")); !errors.Is(err, ErrNoChannelAdmin) {
-		t.Fatalf("set home = %v", err)
-	}
-}
-
 func TestCreatingASessionWithoutAnyChannelAdminIsRefusedNotAPanic(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {

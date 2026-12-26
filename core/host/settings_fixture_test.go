@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/settings"
 )
 
 const (
@@ -21,7 +22,7 @@ func mountSettingsAt(t *testing.T, reg *cli.Registry, file string, notices *noti
 	t.Helper()
 	at := func() string { return file }
 	sources := settingsSources{envFile: at, configFile: at, plugins: func() []contracts.Plugin { return plugins }}
-	if err := mountSettings(reg, clitext.NewMessages(), fixedLanguage(i18n.English), sources, notices); err != nil {
+	if err := mountSettings(reg, clitext.NewMessages(), fixedLanguage(i18n.English), sources, notices, settings.NewDaemon(settings.DaemonNeeds{})); err != nil {
 		t.Fatalf("the settings commands refused to mount: %v", err)
 	}
 }

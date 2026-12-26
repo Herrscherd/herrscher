@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -42,7 +41,7 @@ func contractsInputJSON(name string) contracts.Input {
 
 func TestSessionLogRun_JSONShapeAndOrder(t *testing.T) {
 	dir := t.TempDir()
-	h := &Handler{messages: clitext.NewMessages(), lang: i18n.English, partDir: dir}
+	h := &Handler{messages: clitext.NewMessages(), partDir: dir}
 	seedTranscript(t, dir, []state.TranscriptEntry{
 		{Ts: "t1", Role: "user", Text: "salut"},
 		{Ts: "t2", Role: "assistant", Text: "bonjour", Cost: 0.02},
@@ -66,7 +65,7 @@ func TestSessionLogRun_JSONShapeAndOrder(t *testing.T) {
 
 func TestSessionLogRun_ShowsTheNoticeOfAReplyWithoutText(t *testing.T) {
 	dir := t.TempDir()
-	h := &Handler{messages: clitext.NewMessages(), lang: i18n.English, partDir: dir}
+	h := &Handler{messages: clitext.NewMessages(), partDir: dir}
 	seedTranscript(t, dir, []state.TranscriptEntry{
 		{Ts: "t1", Role: "assistant", Text: "", Displayed: "fichier refusé: big.bin"},
 	})
@@ -82,7 +81,7 @@ func TestSessionLogRun_ShowsTheNoticeOfAReplyWithoutText(t *testing.T) {
 
 func TestSessionLogRun_OmitsAnEntryWithNothingShown(t *testing.T) {
 	dir := t.TempDir()
-	h := &Handler{messages: clitext.NewMessages(), lang: i18n.English, partDir: dir}
+	h := &Handler{messages: clitext.NewMessages(), partDir: dir}
 	seedTranscript(t, dir, []state.TranscriptEntry{
 		{Ts: "t1", Role: "user", Text: "salut"},
 		{Ts: "t2", Role: "assistant", Text: ""},
@@ -99,7 +98,7 @@ func TestSessionLogRun_OmitsAnEntryWithNothingShown(t *testing.T) {
 
 func TestSessionLogRun_JSONKeepsTextAndDisplayedOfANoticeOnlyReply(t *testing.T) {
 	dir := t.TempDir()
-	h := &Handler{messages: clitext.NewMessages(), lang: i18n.English, partDir: dir}
+	h := &Handler{messages: clitext.NewMessages(), partDir: dir}
 	seedTranscript(t, dir, []state.TranscriptEntry{
 		{Ts: "t1", Role: "assistant", Text: "", Displayed: "fichier refusé: big.bin"},
 	})
@@ -128,7 +127,7 @@ func TestSessionLogRun_JSONKeepsTextAndDisplayedOfANoticeOnlyReply(t *testing.T)
 }
 
 func TestSessionLogRun_UnknownSessionIsEmptyArray(t *testing.T) {
-	h := &Handler{messages: clitext.NewMessages(), lang: i18n.English, partDir: t.TempDir()}
+	h := &Handler{messages: clitext.NewMessages(), partDir: t.TempDir()}
 	out, err := plainJSON(h.sessionLogRun(context.Background(), contractsInputJSON("ghost")))
 	if err != nil {
 		t.Fatalf("unknown session must not error, got %v", err)
@@ -139,7 +138,7 @@ func TestSessionLogRun_UnknownSessionIsEmptyArray(t *testing.T) {
 }
 
 func TestSessionLogRun_TraversalNameIsEmpty(t *testing.T) {
-	h := &Handler{messages: clitext.NewMessages(), lang: i18n.English, partDir: t.TempDir()}
+	h := &Handler{messages: clitext.NewMessages(), partDir: t.TempDir()}
 	out, err := plainJSON(h.sessionLogRun(context.Background(), contractsInputJSON("../../../etc/passwd")))
 	if err != nil {
 		t.Fatalf("crafted name must not error, got %v", err)
@@ -151,7 +150,7 @@ func TestSessionLogRun_TraversalNameIsEmpty(t *testing.T) {
 
 func TestSessionLogRun_JSONExposesTsAndOrigin(t *testing.T) {
 	dir := t.TempDir()
-	h := &Handler{messages: clitext.NewMessages(), lang: i18n.English, partDir: dir}
+	h := &Handler{messages: clitext.NewMessages(), partDir: dir}
 	seedTranscript(t, dir, []state.TranscriptEntry{
 		{Ts: "2026-07-26T14:02:00Z", Role: "user", Text: "salut", Origin: "passerelle"},
 		{Ts: "2026-07-26T14:02:05Z", Role: "assistant", Text: "bonjour"},

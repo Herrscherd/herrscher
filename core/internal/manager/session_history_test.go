@@ -100,7 +100,7 @@ func TestSessionHistoryNumbersTurnsWithoutID(t *testing.T) {
 func TestSessionHistoryTextInTheCallerLanguage(t *testing.T) {
 	dir := t.TempDir()
 	seedTranscript(t, dir, historyFixture())
-	h := &Handler{messages: clitext.NewMessages(), partDir: dir, lang: i18n.English}
+	h := &Handler{messages: clitext.NewMessages(), partDir: dir}
 	ctx := clitext.WithCallerLanguage(context.Background(), i18n.French.String())
 	out, err := plain(h.sessionHistoryRun(ctx, contracts.Input{Args: map[string]string{"name": "alpha"}}))
 	if err != nil {
@@ -132,7 +132,7 @@ func TestSessionHistoryOfAKnownSessionWithoutTranscript(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "quiet", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h := &Handler{messages: clitext.NewMessages(), partDir: t.TempDir(), lang: i18n.English, st: st}
+	h := &Handler{messages: clitext.NewMessages(), partDir: t.TempDir(), st: st}
 	if turns := historyJSON(t, h, map[string]string{"name": "quiet"}); len(turns) != 0 {
 		t.Fatalf("a session without turns = %+v, want an empty array", turns)
 	}
@@ -143,7 +143,7 @@ func TestSessionHistoryOfAKnownSessionWithoutTranscript(t *testing.T) {
 }
 
 func TestSessionHistoryOfAnUnknownSession(t *testing.T) {
-	h := &Handler{messages: clitext.NewMessages(), partDir: t.TempDir(), lang: i18n.English}
+	h := &Handler{messages: clitext.NewMessages(), partDir: t.TempDir()}
 	_, err := h.sessionHistoryRun(context.Background(), contracts.Input{Args: map[string]string{"name": "ghost"}})
 	var missing *roster.NotFoundError
 	if !errors.As(err, &missing) {

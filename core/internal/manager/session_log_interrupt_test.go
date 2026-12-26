@@ -33,7 +33,7 @@ func sessionLogOfInterruptedTurn(t *testing.T, lang i18n.Language) string {
 	if err := state.AppendTranscript(quietLog(), path, state.TranscriptEntry{Role: "notice", Kind: state.KindTurnInterrupted, TurnID: "t-1"}); err != nil {
 		t.Fatal(err)
 	}
-	h := &Handler{messages: clitext.NewMessages(), partDir: partDir, lang: i18n.English}
+	h := &Handler{messages: clitext.NewMessages(), partDir: partDir}
 	ctx := clitext.WithCallerLanguage(context.Background(), lang.String())
 	res, err := h.sessionLogRun(ctx, contracts.Input{Args: map[string]string{"name": "resumed"}})
 	if err != nil {

@@ -30,12 +30,10 @@ var (
 	ErrConflictingPlacement = localized.NewSentinel(clitext.HostErrConflictingPlacement, "terminal-only and under contradict each other: one keeps the session in the terminal, the other puts it in a gateway container")
 	// ErrExplicitCmdRefused is returned when a session names a cmd under the gateway-only route policy.
 	ErrExplicitCmdRefused = &sentinelError{text: "an explicit cmd is refused under the gateway-only route policy: it bypasses the model catalog; select a model instead", code: contracts.CodeExplicitCmdRefused}
-	// ErrNoChannelAdmin is returned when a home is set while no running gateway manages channels.
+	// ErrNoChannelAdmin is returned when a conversation is needed while no running gateway manages channels.
 	ErrNoChannelAdmin = localized.NewSentinel(clitext.HostErrNoChannelAdmin, "no running gateway manages channels")
 	// ErrSalonNotText is returned when a gateway salon is a category or a forum, which cannot hold a conversation.
 	ErrSalonNotText = localized.NewSentinel(clitext.HostErrSalonNotText, "this channel cannot receive messages, pick a text channel")
-	// ErrMissingChannel is returned when a command omits the channel it targets.
-	ErrMissingChannel = localized.NewSentinel(clitext.HostErrMissingChannel, "missing channel")
 	// ErrMissingName is returned when a command omits the session name.
 	ErrMissingName = localized.NewSentinel(clitext.HostErrMissingName, "missing name")
 	// ErrVendorNotInstalled is returned when a switch names a provider this host does not have.
@@ -48,8 +46,6 @@ var (
 	ErrSessionCloseUnsaved = localized.CauseError("the session is stopped and still listed, because its removal was not saved")
 	// ErrSessionWorkdirGone is returned when a session whose folder no longer exists is resumed.
 	ErrSessionWorkdirGone = localized.CauseError("the session folder no longer exists")
-	// ErrMissingPath is returned when a command omits the path it operates on.
-	ErrMissingPath = localized.NewSentinel(clitext.HostErrMissingPath, "missing path")
 	// ErrMissingTo is returned when a rename omits the new name.
 	ErrMissingTo = localized.NewSentinel(clitext.HostErrMissingTo, "missing to")
 	// ErrModelRequired is returned when a session under the gateway-only route policy names no model.
@@ -64,41 +60,15 @@ var (
 type ChannelKindError struct {
 	Channel string
 	Kind    string
-	Home    bool
 }
 
 func (e *ChannelKindError) Error() string {
-	text := fmt.Sprintf("channel %s is %q: %s must be %s", e.Channel, e.Kind, e.placement(), homeKindsThatCanBeHome().Text(i18n.English))
-	if e.Home {
-		return text
-	}
-	return text + " (to run in an existing conversation, pass channel-id)"
-}
-
-func (e *ChannelKindError) placement() string {
-	if e.Home {
-		return "home"
-	}
-	return "under"
-}
-
-func homeKindsThatCanBeHome() clitext.Choices {
-	var kinds clitext.Choices
-	for _, kind := range state.HomeKinds() {
-		if state.KindOfHome(kind).CanBeHome() {
-			kinds = append(kinds, kind)
-		}
-	}
-	return kinds
+	return fmt.Sprintf("channel %s is %q: under must be %s (to run in an existing conversation, pass channel-id)", e.Channel, e.Kind, clitext.Choices(state.HomeKindsAnOperatorMaySet()).Text(i18n.English))
 }
 
 // Notice returns the notice that renders ChannelKindError in the caller's language.
 func (e *ChannelKindError) Notice() contracts.Notice {
-	code := contracts.CodeChannelKindUnder
-	if e.Home {
-		code = contracts.CodeChannelKindHome
-	}
-	return contracts.Notice{Code: code, Args: []contracts.Arg{contracts.Ref("Channel", e.Channel), contracts.Text("Kind", e.Kind), contracts.List("Kinds", homeKindsThatCanBeHome())}}
+	return contracts.Notice{Code: contracts.CodeChannelKindUnder, Args: []contracts.Arg{contracts.Ref("Channel", e.Channel), contracts.Text("Kind", e.Kind), contracts.List("Kinds", state.HomeKindsAnOperatorMaySet())}}
 }
 
 // SessionExistsError reports an attempt to create a session whose name is already taken.

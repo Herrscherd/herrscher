@@ -1,4 +1,4 @@
-// Package settingscmd serves the commands that read and change what the operator sets for the daemon: env, config and settings.
+// Package settingscmd serves the commands that read and change what the operator sets for the daemon: env, config, settings and set.
 package settingscmd
 
 import (
@@ -34,18 +34,19 @@ type Needs struct {
 	Variables   *settings.Variables
 	Plugins     *settings.Plugins
 	Config      *settings.Config
+	Daemon      *settings.Daemon
 	Vault       func(lang i18n.Language) VaultVoice
 	AskOperator func(session, key, reason string) error
 }
 
 type commands struct{ Needs }
 
-// Mount adds the env, config and settings families to reg.
+// Mount adds the env, config, settings and set families to reg.
 func Mount(reg *cli.Registry, needs Needs) error {
 	run := commands{Needs: needs}
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	families := []contracts.TreeNode{run.envFamily(name), run.configFamily(name), run.settingsFamily(name)}
+	families := []contracts.TreeNode{run.envFamily(name), run.configFamily(name), run.settingsFamily(name), run.setFamily(name)}
 	if len(failures) > 0 {
 		return errors.Join(failures...)
 	}

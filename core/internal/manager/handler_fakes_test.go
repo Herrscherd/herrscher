@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -239,4 +240,8 @@ func args(kv ...string) contracts.Input {
 		m[kv[i]] = kv[i+1]
 	}
 	return contracts.Input{Args: m}
+}
+
+func speaking(lang i18n.Language) func() i18n.Language {
+	return func() i18n.Language { return lang }
 }

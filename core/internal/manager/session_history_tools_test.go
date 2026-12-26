@@ -68,7 +68,7 @@ func TestSessionHistoryJSONNamesTheToolFields(t *testing.T) {
 func TestSessionHistoryTextShowsEachToolCallLine(t *testing.T) {
 	dir := t.TempDir()
 	seedTranscript(t, dir, toolsFixture())
-	h := &Handler{messages: clitext.NewMessages(), partDir: dir, lang: i18n.English}
+	h := &Handler{messages: clitext.NewMessages(), partDir: dir}
 	out, err := plain(h.sessionHistoryRun(context.Background(), contracts.Input{Args: map[string]string{"name": "alpha"}}))
 	if err != nil {
 		t.Fatalf("session history: %v", err)

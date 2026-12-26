@@ -251,24 +251,45 @@ func TestADaemonWhoseRemoteMemoryIsUnreachableSaysSo(t *testing.T) {
 	}
 }
 
-func TestASessionWhoseDaemonIsGoneIsNotAnsweredFromALocalMemory(t *testing.T) {
-	opened := registerLocalMemoryTrap(t)
+func registryWithoutDaemon(t *testing.T, sessionSocket string, remote *RemoteMemory) *cli.Registry {
+	t.Helper()
 	stateDir := t.TempDir()
-	socket := filepath.Join(stateDir, "gone.sock")
 	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
-	t.Setenv(envx.CommandSocketVar, socket)
+	t.Setenv(envx.CommandSocketVar, sessionSocket)
 	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), nil, Options{
-		Runtime:    isolatedRuntimeDir(t),
-		StatePath:  filepath.Join(stateDir, "state.json"),
-		ConfigPath: filepath.Join(stateDir, "config.json"),
-		Language:   i18n.English,
-		Warnings:   io.Discard,
-		Instance:   instance.Request{Instance: instance.Setting{Value: "inst"}},
+		Runtime:      isolatedRuntimeDir(t),
+		StatePath:    filepath.Join(stateDir, "state.json"),
+		ConfigPath:   filepath.Join(stateDir, "config.json"),
+		Language:     i18n.English,
+		Warnings:     io.Discard,
+		Instance:     instance.Request{Instance: instance.Setting{Value: "inst"}},
+		RemoteMemory: remote,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = dispatchText(WithLocalOperator(t.Context()), reg, []string{"memory", "list"})
+	return reg
+}
+
+func TestACommandWithoutADaemonOpensTheRemoteMemoryOfItsOptions(t *testing.T) {
+	opened := registerLocalMemoryTrap(t)
+	reg := registryWithoutDaemon(t, "", unreachableRemoteMemory(errors.New("nobody announced a memory")))
+	for _, argv := range [][]string{{"memory", "search", "--text", "vault"}, {"skill", "list"}} {
+		_, err := dispatchText(WithLocalOperator(t.Context()), reg, argv)
+		if _, typed := errors.AsType[*RemoteResolveError](err); !typed {
+			t.Errorf("%v answered %v, want the failure of the remote memory", argv, err)
+		}
+	}
+	if n := opened.Load(); n != 0 {
+		t.Errorf("a local memory was opened %d time(s), want 0", n)
+	}
+}
+
+func TestASessionWhoseDaemonIsGoneIsNotAnsweredFromALocalMemory(t *testing.T) {
+	opened := registerLocalMemoryTrap(t)
+	socket := filepath.Join(t.TempDir(), "gone.sock")
+	reg := registryWithoutDaemon(t, socket, nil)
+	_, err := dispatchText(WithLocalOperator(t.Context()), reg, []string{"memory", "list"})
 	gone, typed := errors.AsType[*daemonlink.NotRunningError](err)
 	if !typed || gone.Socket != socket {
 		t.Fatalf("err = %v, want a NotRunningError for %s", err, socket)

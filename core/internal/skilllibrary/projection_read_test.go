@@ -93,3 +93,69 @@ func TestInspectingAnotherSessionOfAProjectionFindsNoEditsForIt(t *testing.T) {
 		t.Fatalf("edits = %v, err = %v, want none for a session without projection", edits, err)
 	}
 }
+
+func TestInspectingAProjectionReadsAgainWhenTheRecordMovesBetweenReads(t *testing.T) {
+	lib, _ := libraryWithSkills(t, "web")
+	base := projectionBase(t)
+	projectSession(t, lib, base, "alpha", "web")
+	if err := os.WriteFile(copyPath(base, "alpha", testSkillsDir(), "web"), []byte("hand edited"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reads := 0
+	edits, err := inspectProjection(base, "alpha", func(root *os.Root) {
+		reads++
+		if reads > 1 {
+			return
+		}
+		record, err := readProjectionRecord(root, "alpha")
+		if err != nil {
+			t.Fatal(err)
+		}
+		record.Copies = make(manifest)
+		if err := writeProjectionRecord(root, "alpha", record); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reads != 2 {
+		t.Fatalf("the projection was read %d times, want 2: the record moved once", reads)
+	}
+	if len(edits) != 0 {
+		t.Fatalf("edits = %v, want none: the record no longer holds the copy", edits)
+	}
+}
+
+func TestInspectingAProjectionLeavesOutACopyWhoseEntryKeepsMoving(t *testing.T) {
+	lib, _ := libraryWithSkills(t, "web")
+	base := projectionBase(t)
+	projectSession(t, lib, base, "alpha", "web")
+	if err := os.WriteFile(copyPath(base, "alpha", testSkillsDir(), "web"), []byte("hand edited"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	version := 0
+	edits, err := inspectProjection(base, "alpha", func(root *os.Root) {
+		record, err := readProjectionRecord(root, "alpha")
+		if err != nil {
+			t.Fatal(err)
+		}
+		version++
+		for key, copied := range record.Copies {
+			copied.Version = 100 + version
+			record.Copies[key] = copied
+		}
+		if err := writeProjectionRecord(root, "alpha", record); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if version != projectionReadAttempts {
+		t.Fatalf("the record was rewritten %d times, want %d attempts", version, projectionReadAttempts)
+	}
+	if len(edits) != 0 {
+		t.Fatalf("edits = %v, want none: the entry moved at every attempt", edits)
+	}
+}

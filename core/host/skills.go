@@ -89,7 +89,7 @@ type skillSessions struct {
 }
 
 func (s skillSessions) SessionSkills(session string) (skilllibrary.SessionSkills, bool, error) {
-	return SessionSkillsOf(s.statePath, session)
+	return sessionSkillsOf(s.statePath, session)
 }
 
 type skillCircles struct {
@@ -133,7 +133,7 @@ func SkillsHiddenReader(statePath, dir, session string) bridge.HiddenReader {
 		if err != nil {
 			return nil, err
 		}
-		standings, err := sessionStandings(statePath, dir, session, live)
+		standings, err := sessionStandings(skilllibrary.Standings, statePath, dir, session, live)
 		if standings == nil {
 			return nil, err
 		}

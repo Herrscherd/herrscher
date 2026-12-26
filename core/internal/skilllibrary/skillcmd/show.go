@@ -22,19 +22,21 @@ import (
 const timeLayout = "2006-01-02 15:04"
 
 type skillView struct {
-	Name        string     `json:"name"`
-	Owner       string     `json:"owner"`
-	Source      string     `json:"source"`
-	Version     int        `json:"version"`
-	Author      string     `json:"author"`
-	At          time.Time  `json:"at"`
-	Digest      string     `json:"digest"`
-	Description string     `json:"description"`
-	Files       []string   `json:"files"`
-	Body        string     `json:"body"`
-	Uses        []setView  `json:"uses,omitempty"`
-	Copies      []copyView `json:"copies,omitempty"`
-	Edits       []editView `json:"edits,omitempty"`
+	Name            string     `json:"name"`
+	Owner           string     `json:"owner"`
+	Source          string     `json:"source"`
+	Version         int        `json:"version"`
+	Author          string     `json:"author"`
+	At              time.Time  `json:"at"`
+	Digest          string     `json:"digest"`
+	Description     string     `json:"description"`
+	Files           []string   `json:"files"`
+	Body            string     `json:"body"`
+	Uses            []setView  `json:"uses,omitempty"`
+	Copies          []copyView `json:"copies,omitempty"`
+	Edits           []editView `json:"edits,omitempty"`
+	ProjectionRoot  string     `json:"projectionRoot,omitempty"`
+	ProjectionFault string     `json:"projectionFault,omitempty"`
 	reasonFields
 }
 
@@ -115,6 +117,10 @@ func (c commands) placeSkill(actor authz.Actor, view *skillView, session *skilll
 			view.reasonFields = standingFields(standing)
 		}
 		view.Edits = editViews(session.Edits, view.Name)
+		if session.Fault != nil {
+			view.ProjectionRoot = session.Fault.Root
+			view.ProjectionFault = session.Fault.Err.Error()
+		}
 	}
 	return nil
 }
@@ -157,6 +163,9 @@ func (c commands) skillText(lang i18n.Language, view skillView) string {
 	}
 	for _, edit := range view.Edits {
 		lines = append(lines, c.editText(lang, edit))
+	}
+	if view.ProjectionFault != "" {
+		lines = append(lines, c.escapedText(lang, clitext.HostSkillLibRootUnreadable, clitext.Params{clitext.ParamRoot: view.ProjectionRoot, clitext.ParamReason: view.ProjectionFault}))
 	}
 	if view.Body != "" {
 		lines = append(lines, "", escapedLines(view.Body))

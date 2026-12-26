@@ -65,14 +65,15 @@ func SkillProjectionOf(ctx context.Context, statePath, dir, session string) brid
 	return projection
 }
 
-func sessionStandings(statePath, dir, session string, live *state.State) ([]skilllibrary.Standing, error) {
+type standingsReader func(lib *skilllibrary.Library, uses []skilllibrary.Activation, dir string, visible func(skilllibrary.Owner) bool) ([]skilllibrary.Standing, error)
+
+func sessionStandings(read standingsReader, statePath, dir, session string, live *state.State) ([]skilllibrary.Standing, error) {
 	found, _ := live.FindSession(session)
-	actor, actorErr := actorOfPrincipal(live, authz.SessionPrincipal(session))
+	actor, _ := actorOfPrincipal(live, authz.SessionPrincipal(session))
 	circles := skillCircles{store: live}
-	standings, err := skilllibrary.Standings(skilllibrary.Open(skillLibraryRoot(statePath), nil), live.SkillActivationsFor(found.Agent, found.Parent), dir, func(owner skilllibrary.Owner) bool {
+	return read(skilllibrary.Open(skillLibraryRoot(statePath), nil), live.SkillActivationsFor(found.Agent, found.Parent), dir, func(owner skilllibrary.Owner) bool {
 		return actor.Linked() && circles.Reads(actor, owner)
 	})
-	return standings, errors.Join(actorErr, err)
 }
 
 // SkillProjectionSync returns the sync that brings the projection of the session named session up to date with the skills it may use in dir. It reports the copies a person changed by hand, the copies it set aside because their skill is no longer active for the session, and the active skills the session's person cannot see; when the state or the library cannot be read, it returns an error and leaves the copies in force as they are.
@@ -82,7 +83,7 @@ func SkillProjectionSync(ctx context.Context, statePath, dir, session string) fu
 		if err != nil {
 			return bridge.ProjectionReport{}, err
 		}
-		standings, listErr := sessionStandings(statePath, dir, session, live)
+		standings, listErr := sessionStandings(skilllibrary.Standings, statePath, dir, session, live)
 		if standings == nil {
 			return bridge.ProjectionReport{}, listErr
 		}
@@ -93,8 +94,7 @@ func SkillProjectionSync(ctx context.Context, statePath, dir, session string) fu
 	}
 }
 
-// SessionSkillsOf reads what the skills say in the session named session, without writing anything: the standing of every library skill, its conditions checked in the directory the session runs in, and the copies of its projection a person changed. The bool is false for a session the state does not know.
-func SessionSkillsOf(statePath, session string) (skilllibrary.SessionSkills, bool, error) {
+func sessionSkillsOf(statePath, session string) (skilllibrary.SessionSkills, bool, error) {
 	live, err := state.ReadState(statePath)
 	if err != nil {
 		return skilllibrary.SessionSkills{}, false, err
@@ -103,12 +103,18 @@ func SessionSkillsOf(statePath, session string) (skilllibrary.SessionSkills, boo
 	if !known {
 		return skilllibrary.SessionSkills{}, false, nil
 	}
-	standings, listErr := sessionStandings(statePath, seedRunDir(found), session, live)
-	if standings == nil {
-		return skilllibrary.SessionSkills{}, true, listErr
+	standings, err := sessionStandings(skilllibrary.ReadStandings, statePath, seedRunDir(found), session, live)
+	if err != nil {
+		return skilllibrary.SessionSkills{}, true, err
 	}
+	skills := skilllibrary.SessionSkills{Standings: standings}
 	edits, editErr := skilllibrary.InspectProjection(skillProjectionBase(statePath), session, declaration.SkillsDirs(), standings)
-	return skilllibrary.SessionSkills{Standings: standings, Edits: edits}, true, errors.Join(listErr, editErr)
+	if editErr != nil {
+		skills.Fault = &skilllibrary.RootFault{Root: filepath.Join(skillProjectionBase(statePath), session), Err: editErr}
+		return skills, true, nil
+	}
+	skills.Edits = edits
+	return skills, true, nil
 }
 
 func sessionLive(statePath, session string) func() (bool, error) {

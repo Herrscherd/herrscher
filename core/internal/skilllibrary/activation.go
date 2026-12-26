@@ -55,7 +55,7 @@ const (
 	ReasonConditionUnknown
 )
 
-// Standing is the state of one skill of the library for one session: active with its current version, or the reason it is not. Cause is the error that left its condition unknown, and nil otherwise.
+// Standing is the state of one skill of the library for one session: active with its current version, or the reason it is not. Cause is the error behind an unknown condition or an unreadable record, and nil otherwise.
 type Standing struct {
 	Name    string
 	Reason  Reason
@@ -70,9 +70,23 @@ func Reasons() []Reason {
 
 // Standings returns the standing of every skill of the library for a session whose skill directory is dir, sorted by name. A skill whose owner the visible func does not admit is ReasonNotVisible, whatever its activation: activating a skill does not share it. A nil visible admits no owner. A skill whose condition cannot be checked is ReasonConditionUnknown, and its error is joined into the returned error. A skill whose record cannot be read is listed as ReasonUnreadable and its error is joined into the returned error; the readable standings are returned with it, so a broken record never hides the others. A library that cannot be listed returns no standings at all, so the caller keeps the set it already has.
 func Standings(lib *Library, uses []Activation, dir string, visible func(Owner) bool) ([]Standing, error) {
+	standings, errs, err := readStandings(lib, uses, dir, visible)
+	if err != nil {
+		return nil, err
+	}
+	return standings, errors.Join(errs...)
+}
+
+// ReadStandings is Standings for a reader that only shows the state: the errors behind an unknown condition or an unreadable record stay in the Cause of their standing, and only a library that cannot be listed is returned as an error.
+func ReadStandings(lib *Library, uses []Activation, dir string, visible func(Owner) bool) ([]Standing, error) {
+	standings, _, err := readStandings(lib, uses, dir, visible)
+	return standings, err
+}
+
+func readStandings(lib *Library, uses []Activation, dir string, visible func(Owner) bool) ([]Standing, []error, error) {
 	listed, listErr := lib.scan()
 	if listErr != nil {
-		return nil, listErr
+		return nil, nil, listErr
 	}
 	conditions := conditionsByName(uses)
 	probe := newConditionProbe(dir)
@@ -86,14 +100,14 @@ func Standings(lib *Library, uses []Activation, dir string, visible func(Owner) 
 		standings = append(standings, standing)
 	}
 	for _, failure := range listed.failures {
-		standings = append(standings, Standing{Name: failure.name, Reason: ReasonUnreadable})
+		standings = append(standings, Standing{Name: failure.name, Reason: ReasonUnreadable, Cause: failure.err})
 		errs = append(errs, failure.err)
 	}
 	errs = append(errs, probe.close())
 	slices.SortFunc(standings, func(first, second Standing) int {
 		return cmp.Compare(first.Name, second.Name)
 	})
-	return standings, errors.Join(errs...)
+	return standings, errs, nil
 }
 
 // Hidden returns the names of the skills that must not load in a session: the skills that some set cites, the names in cited, whose standing is not active. A skill whose condition cannot be checked is not hidden, since its copies stay in place too. A name no set cites masks nothing, so a local copy of it keeps loading.

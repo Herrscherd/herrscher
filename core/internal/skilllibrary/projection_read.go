@@ -6,7 +6,10 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 )
+
+const projectionReadAttempts = 3
 
 // ProjectionEdit is one copy of a session's projection that a person changed by hand and herrscher no longer updates, or one copy kept aside for the session. Path is where the copy sits on this machine.
 type ProjectionEdit struct {
@@ -15,14 +18,19 @@ type ProjectionEdit struct {
 	Kept bool
 }
 
-// SessionSkills is what the skills say in one session: the standing of every library skill, and the copies of its projection a person changed or kept aside.
+// SessionSkills is what the skills say in one session: the standing of every library skill, the copies of its projection a person changed or kept aside, and the projection root that could not be read, when it could not.
 type SessionSkills struct {
 	Standings []Standing
 	Edits     []ProjectionEdit
+	Fault     *RootFault
 }
 
-// InspectProjection reads the copies of the session's projection that a person changed by hand, against the digest herrscher recorded for them, and the copies kept aside for the session. It only reads: it takes no lock, creates no directory and writes no manifest, so the projection stays byte for byte as it was. A projection that does not exist holds nothing.
+// InspectProjection reads the copies of the session's projection that a person changed by hand, against the digest herrscher recorded for them, and the copies kept aside for the session. It only reads: it takes no lock, creates no directory and writes no manifest, so the projection stays byte for byte as it was. A projection that does not exist holds nothing. A copy whose record entry moves while it is read is read again, up to a few attempts; on the last one, a copy whose entry still moves is left out rather than announced.
 func InspectProjection(base, session string, dirs []string, standings []Standing) ([]ProjectionEdit, error) {
+	return inspectProjection(base, session, func(*os.Root) {})
+}
+
+func inspectProjection(base, session string, betweenReads func(*os.Root)) ([]ProjectionEdit, error) {
 	if err := CheckProjectionSession(session); err != nil {
 		return nil, err
 	}
@@ -34,7 +42,7 @@ func InspectProjection(base, session string, dirs []string, standings []Standing
 		return nil, err
 	}
 	defer func() { _ = root.Close() }()
-	edits, err := editedCopies(root, base, session)
+	edits, err := editedCopies(root, base, session, betweenReads)
 	if err != nil {
 		return nil, err
 	}
@@ -42,11 +50,31 @@ func InspectProjection(base, session string, dirs []string, standings []Standing
 	return append(edits, kept...), err
 }
 
-func editedCopies(root *os.Root, base, session string) ([]ProjectionEdit, error) {
-	record, err := readProjectionRecord(root, session)
-	if err != nil {
-		return nil, err
+func editedCopies(root *os.Root, base, session string, betweenReads func(*os.Root)) ([]ProjectionEdit, error) {
+	for attempt := 1; ; attempt++ {
+		before, err := readProjectionRecord(root, session)
+		if err != nil {
+			return nil, err
+		}
+		diverged, err := divergedCopies(root, session, before)
+		if err != nil {
+			return nil, err
+		}
+		betweenReads(root)
+		after, err := readProjectionRecord(root, session)
+		if err != nil {
+			return nil, err
+		}
+		if reflect.DeepEqual(before, after) {
+			return divergedEdits(base, session, diverged), nil
+		}
+		if attempt == projectionReadAttempts {
+			return divergedEdits(base, session, withoutMoved(diverged, before.Copies, after.Copies)), nil
+		}
 	}
+}
+
+func divergedCopies(root *os.Root, session string, record projectionRecord) ([]string, error) {
 	sess, err := root.OpenRoot(session)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -55,17 +83,35 @@ func editedCopies(root *os.Root, base, session string) ([]ProjectionEdit, error)
 		return nil, err
 	}
 	defer func() { _ = sess.Close() }()
-	var edits []ProjectionEdit
+	var diverged []string
 	for _, key := range sortedHeld(record.Copies) {
 		state, _, readErr := copyStateOf(sess, key, record.Copies[key], record.Copies[key])
 		if readErr != nil {
-			return edits, readErr
+			return nil, readErr
 		}
 		if state == copyDiverged {
-			edits = append(edits, ProjectionEdit{Name: path.Base(key), Path: filepath.Join(base, session, filepath.FromSlash(key))})
+			diverged = append(diverged, key)
 		}
 	}
-	return edits, nil
+	return diverged, nil
+}
+
+func withoutMoved(keys []string, before, after manifest) []string {
+	kept := make([]string, 0, len(keys))
+	for _, key := range keys {
+		if reflect.DeepEqual(before[key], after[key]) {
+			kept = append(kept, key)
+		}
+	}
+	return kept
+}
+
+func divergedEdits(base, session string, keys []string) []ProjectionEdit {
+	var edits []ProjectionEdit
+	for _, key := range keys {
+		edits = append(edits, ProjectionEdit{Name: path.Base(key), Path: filepath.Join(base, session, filepath.FromSlash(key))})
+	}
+	return edits
 }
 
 func keptCopies(root *os.Root, base, session string) ([]ProjectionEdit, error) {

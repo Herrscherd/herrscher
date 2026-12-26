@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -57,31 +58,31 @@ func TestSurveyReadsTheStatesSideBySide(t *testing.T) {
 	if _, err := store.Create(backendfixture.Kind, mustName(t, "work")); err != nil {
 		t.Fatal(err)
 	}
-	expected := len(declaration.ProfileKinds()) + 1
-	arrived := make(chan struct{}, expected)
-	everyone := make(chan struct{})
-	go func() {
-		for range expected {
-			<-arrived
+	synctest.Test(t, func(t *testing.T) {
+		var together sync.WaitGroup
+		together.Add(len(declaration.ProfileKinds()) + 1)
+		everyone := make(chan struct{})
+		go func() {
+			together.Wait()
+			close(everyone)
+		}()
+		run := func(ctx context.Context, _ string, _ map[string]string) ([]byte, error) {
+			together.Done()
+			select {
+			case <-everyone:
+				return []byte(saysConnected), nil
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
 		}
-		close(everyone)
-	}()
-	run := func(ctx context.Context, _ string, _ map[string]string) ([]byte, error) {
-		arrived <- struct{}{}
-		select {
-		case <-everyone:
-			return []byte(saysConnected), nil
-		case <-ctx.Done():
-			return nil, ctx.Err()
+		started := time.Now()
+		if _, err := store.Survey(t.Context(), run); err != nil {
+			t.Fatal(err)
 		}
-	}
-	listed, err := store.Survey(t.Context(), run)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if last := listed[len(listed)-1]; last.State != accountlist.Connected {
-		t.Fatalf("state = %s, want every state read while the others were", last.State)
-	}
+		if waited := time.Since(started); waited != 0 {
+			t.Fatalf("the survey waited %s, want every state read while the others were", waited)
+		}
+	})
 }
 
 func TestStateOfIsUnknownWithoutAnAnswer(t *testing.T) {

@@ -22,10 +22,16 @@ const (
 	accountsWaitDelay   = time.Second
 )
 
-var (
-	errAccountsTruncated = errors.New("the answer is too long")
-	accountsArgv         = []string{"account", "list", "--json"}
-)
+var errAccountsTruncated = errors.New("the answer is too long")
+
+type hostReplyError struct {
+	reason string
+	failed error
+}
+
+func (e *hostReplyError) Error() string { return termpaint.Escape(e.reason).String() }
+
+func (e *hostReplyError) Unwrap() error { return e.failed }
 
 // HostAccounts is the vendor accounts connected on Host, or the Fault that kept them from being read.
 type HostAccounts struct {
@@ -71,7 +77,7 @@ func (d *Desk) accountsOf(ctx context.Context, host *Host) HostAccounts {
 }
 
 func listAccounts(ctx context.Context, run Runner, bin string) (accountlist.List, *Finding) {
-	command := run.Command(ctx, "", append([]string{bin}, accountsArgv...)...)
+	command := run.Command(ctx, "", bin, "account", "list", "--json")
 	stdout, stderr := boundedbuf.New(accountsAnswerLimit), boundedbuf.New(accountsReasonLimit)
 	command.Stdout, command.Stderr = stdout, stderr
 	command.WaitDelay = accountsWaitDelay
@@ -94,7 +100,7 @@ func accountsFault(ctx context.Context, err error, said string) *Finding {
 	}
 	cause := err
 	if said = strings.TrimSpace(said); said != "" {
-		cause = errors.New(termpaint.Escape(said).String())
+		cause = &hostReplyError{reason: said, failed: err}
 	}
 	if runner.IsTransportFailure(err) {
 		return &Finding{Key: clitext.HostFaultUnreachable, Cause: cause}

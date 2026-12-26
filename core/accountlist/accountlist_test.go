@@ -3,7 +3,7 @@ package accountlist_test
 import (
 	"encoding/json"
 	"os"
-	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,7 +33,7 @@ func TestParseReadsWhatAMachinePrints(t *testing.T) {
 		t.Fatal(err)
 	}
 	read, err := accountlist.Parse(printed)
-	if err != nil || !reflect.DeepEqual(read, known()) {
+	if err != nil || !slices.Equal(read, known()) {
 		t.Fatalf("Parse = %+v, %v, want %+v", read, err, known())
 	}
 }
@@ -50,7 +50,7 @@ func TestParseDropsAnAccountThatCannotExistHere(t *testing.T) {
 				t.Fatal(err)
 			}
 			read, err := accountlist.Parse(printed)
-			if err != nil || !reflect.DeepEqual(read, known()) {
+			if err != nil || !slices.Equal(read, known()) {
 				t.Fatalf("Parse = %+v, %v, want the known accounts alone", read, err)
 			}
 		})

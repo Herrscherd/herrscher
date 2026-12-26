@@ -11,7 +11,10 @@ const (
 	keyHintTail      = 4
 )
 
-// WithKeyHints adds to each declared connection the start and the end of its key, where the caller may see them: an operator everywhere, a person on what they own, a session nowhere. A vault that cannot be read leaves the hints out.
+// KeyStoreVault names the vault as the place a connection key is kept.
+const KeyStoreVault = "vault"
+
+// WithKeyHints marks each declared connection whose key the vault holds with where the key is kept, and adds the start and the end of that key where the caller may see them: an operator everywhere, a person on what they own, a session nowhere. A vault that cannot be read leaves both out.
 func (r *Registry) WithKeyHints(ctx context.Context, listed []Listed) []Listed {
 	caller, err := r.needs.Rights.callers.Caller(ctx)
 	if err != nil {
@@ -25,12 +28,28 @@ func (r *Registry) WithKeyHints(ctx context.Context, listed []Listed) []Listed {
 	}
 	hinted := make([]Listed, 0, len(listed))
 	for _, one := range listed {
-		if one.Source == SourceDeclared && caller.recognisesKeyOf(one.Owner) {
-			one.KeyHint = hintOf(ctx, load, one.ID)
+		if one.Source == SourceDeclared {
+			one = withKeyFacts(ctx, load, caller, one)
 		}
 		hinted = append(hinted, one)
 	}
 	return hinted
+}
+
+func withKeyFacts(ctx context.Context, load TokenLoader, caller Caller, one Listed) Listed {
+	token, found, err := load(ctx, one.ID)
+	if err != nil {
+		slog.Warn("connection key hint skipped", "connection", one.ID, "err", err)
+		return one
+	}
+	if !found {
+		return one
+	}
+	one.KeyStore = KeyStoreVault
+	if caller.recognisesKeyOf(one.Owner) {
+		one.KeyHint = keyHint(token)
+	}
+	return one
 }
 
 func (c Caller) recognisesKeyOf(owner string) bool {
@@ -38,18 +57,6 @@ func (c Caller) recognisesKeyOf(owner string) bool {
 		return false
 	}
 	return c.Operator || c.Person != "" && c.Person == owner
-}
-
-func hintOf(ctx context.Context, load TokenLoader, connID string) string {
-	token, found, err := load(ctx, connID)
-	if err != nil {
-		slog.Warn("connection key hint skipped", "connection", connID, "err", err)
-		return ""
-	}
-	if !found {
-		return ""
-	}
-	return keyHint(token)
 }
 
 func keyHint(key string) string {

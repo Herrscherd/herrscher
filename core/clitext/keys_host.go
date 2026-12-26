@@ -119,6 +119,7 @@ const (
 	HostErrMissingTo                = "cli.host.err.missing_to"
 	HostErrConflictingChannel       = "cli.host.err.conflicting_channel"
 	HostErrConflictingPlacement     = "cli.host.err.conflicting_placement"
+	HostErrConflictingAgent         = "cli.host.err.conflicting_agent"
 	HostErrTurnIDEmpty              = "cli.host.err.turn_id_empty"
 	HostErrTurnIDFlag               = "cli.host.err.turn_id_flag"
 	HostErrTurnIDLength             = "cli.host.err.turn_id_length"
@@ -346,6 +347,7 @@ func hostKeys() map[Key][]string {
 		HostErrMissingTo:                nil,
 		HostErrConflictingChannel:       nil,
 		HostErrConflictingPlacement:     nil,
+		HostErrConflictingAgent:         nil,
 		HostErrTurnIDEmpty:              nil,
 		HostErrTurnIDFlag:               nil,
 		HostErrTurnIDLength:             {ParamMax},

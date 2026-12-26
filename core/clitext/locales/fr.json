@@ -1640,6 +1640,11 @@
     "other": "session {{.Name}} re-ciblée sur {{.Vendor}} (sans reprise){{.Note}}"
   },
   {
+    "id": "cli.session.switch.kept",
+    "description": "Confirmation de session switch quand le vendeur reste le même et que la conversation continue, suivie de la note sur les approbations",
+    "other": "session {{.Name}} re-ciblée chez {{.Vendor}} (conversation conservée){{.Note}}"
+  },
+  {
     "id": "cli.session.switch.unconfirmed",
     "description": "Confirmation de session switch quand la reprise de la conversation n'a pas été confirmée par la session, suivie de la note sur les approbations",
     "other": "session {{.Name}} re-ciblée sur {{.Vendor}} (reprise {{.Handoff}} non confirmée){{.Note}}"
@@ -2661,6 +2666,21 @@
     "other": "reprendre une session archivée : retirer l'archive et redémarrer le pont (elle revit avec sa transcription et son jeton de reprise enregistrés)"
   },
   {
+    "id": "cli.help.cmd.session.effort",
+    "description": "Help of the command session effort",
+    "other": "règle l'effort de raisonnement d'une session en cours ; il s'applique au prochain tour, la conversation continue"
+  },
+  {
+    "id": "cli.help.param.session.effort.level",
+    "description": "Help of the level param of the command session effort",
+    "other": "niveau d'effort que le modèle de la session propose (voir `herrscher models list`)"
+  },
+  {
+    "id": "cli.session.effort.set",
+    "description": "Confirmation of session effort, the effort applies from the next turn",
+    "other": "la session {{.Name}} passe à l'effort {{.Effort}} dès son prochain tour"
+  },
+  {
     "id": "cli.help.cmd.session.switch",
     "description": "Help of the command session switch",
     "other": "réassigner le fournisseur, le modèle et l'effort d'une session en direct, sous le même identifiant"
@@ -2779,6 +2799,11 @@
     "id": "cli.help.param.session.create.gateways",
     "description": "Help of the --gateways param of the command session create",
     "other": "types de passerelles à lier, séparés par des virgules (ex. chat,terminal)"
+  },
+  {
+    "id": "cli.help.param.session.create.no-agent",
+    "description": "Help of the --no-agent param of the command session create",
+    "other": "démarrer la session sans agent, même si le démon en a un par défaut"
   },
   {
     "id": "cli.help.param.session.create.terminal-only",
@@ -3525,6 +3550,11 @@
     "id": "cli.host.err.conflicting_channel",
     "description": "Reply of a host command, err conflicting channel",
     "other": "passez channel-id ou under, pas les deux : l'un adopte une conversation qui existe, l'autre en crée une"
+  },
+  {
+    "id": "cli.host.err.conflicting_agent",
+    "description": "Reply of a host command, err conflicting agent",
+    "other": "no-agent et agent se contredisent : l'un laisse la session sans agent, l'autre en nomme un"
   },
   {
     "id": "cli.host.err.conflicting_placement",

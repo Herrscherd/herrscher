@@ -1,6 +1,7 @@
 package fleet
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -85,13 +86,10 @@ func (d *Desk) Start(ctx context.Context, name string) error {
 	}
 	defer release()
 	if d.reachable(ctx, host) {
-		if err = d.recordAnswer(name, false); err != nil {
-			return err
-		}
-		return ErrAlreadyReachable
+		return cmp.Or(d.recordAnswer(name, false), error(ErrAlreadyReachable))
 	}
-	if err = d.runStart(ctx, host.StartCommand); err != nil {
-		return err
+	if failure := d.runStart(ctx, host.StartCommand); failure != nil {
+		return failure
 	}
 	if !d.waitForAnswer(ctx, host) {
 		return ErrStillSilent

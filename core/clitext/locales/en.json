@@ -1640,6 +1640,11 @@
     "other": "session {{.Name}} re-targeted to {{.Vendor}} (no resume){{.Note}}"
   },
   {
+    "id": "cli.session.switch.kept",
+    "description": "Confirmation of session switch when the vendor stays the same and the conversation goes on, with the approvals note appended",
+    "other": "session {{.Name}} re-targeted within {{.Vendor}} (conversation kept){{.Note}}"
+  },
+  {
     "id": "cli.session.switch.unconfirmed",
     "description": "Confirmation of session switch when the handoff of the conversation was not confirmed by the session, with the approvals note appended",
     "other": "session {{.Name}} re-targeted to {{.Vendor}} (resume {{.Handoff}} not confirmed){{.Note}}"
@@ -2661,6 +2666,21 @@
     "other": "resume an archived session: clear archived + restart the bridge (revives with its stored transcript + resume token)"
   },
   {
+    "id": "cli.help.cmd.session.effort",
+    "description": "Help of the command session effort",
+    "other": "set the reasoning effort of a live session; it applies from its next turn, the conversation goes on"
+  },
+  {
+    "id": "cli.help.param.session.effort.level",
+    "description": "Help of the level param of the command session effort",
+    "other": "effort level the session model offers (see `herrscher models list`)"
+  },
+  {
+    "id": "cli.session.effort.set",
+    "description": "Confirmation of session effort, the effort applies from the next turn",
+    "other": "session {{.Name}} now runs at effort {{.Effort}} from its next turn"
+  },
+  {
     "id": "cli.help.cmd.session.switch",
     "description": "Help of the command session switch",
     "other": "re-target a live session's vendor/model/effort under the same id"
@@ -2779,6 +2799,11 @@
     "id": "cli.help.param.session.create.gateways",
     "description": "Help of the --gateways param of the command session create",
     "other": "comma-separated gateway kinds to bind (e.g. chat,terminal)"
+  },
+  {
+    "id": "cli.help.param.session.create.no-agent",
+    "description": "Help of the --no-agent param of the command session create",
+    "other": "start the session without an agent, even when the daemon has a default one"
   },
   {
     "id": "cli.help.param.session.create.terminal-only",
@@ -3525,6 +3550,11 @@
     "id": "cli.host.err.conflicting_channel",
     "description": "Reply of a host command, err conflicting channel",
     "other": "pass either channel-id or under, not both: one adopts a conversation that exists, the other creates one"
+  },
+  {
+    "id": "cli.host.err.conflicting_agent",
+    "description": "Reply of a host command, err conflicting agent",
+    "other": "no-agent and agent contradict each other: one leaves the session without an agent, the other names one"
   },
   {
     "id": "cli.host.err.conflicting_placement",

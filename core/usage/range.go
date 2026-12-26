@@ -77,7 +77,6 @@ func (r Range) Since(now time.Time) time.Time {
 	return now.Add(-r.Span())
 }
 
-// previousEnd is the instant one period before now, at the same clock time. A month one step back keeps the day of the month, or the last day of the shorter month.
 func (r Range) previousEnd(now time.Time) time.Time {
 	if r != RangeMonth {
 		return now.Add(-r.Span())

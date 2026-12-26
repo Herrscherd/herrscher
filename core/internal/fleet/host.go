@@ -88,6 +88,6 @@ type Host struct {
 }
 
 // Startable reports whether the host can be started: it is ephemeral, has a start command, and the last check saw it unreachable.
-func (h Host) Startable() bool {
+func (h *Host) Startable() bool {
 	return h.Ephemeral && len(h.StartCommand) > 0 && h.Reachable != nil && !*h.Reachable
 }

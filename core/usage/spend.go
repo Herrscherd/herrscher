@@ -159,9 +159,9 @@ func (t *spendTotals) add(record *Record) {
 	if record.Unpriced {
 		t.unpriced[record.Model] = true
 	}
-	if at := bucketIndex(t.start, t.step, record.Time); at >= 0 && at < len(spend.Buckets) {
-		spend.Buckets[at].Cost += record.Cost
-		t.addVendorCost(at, record.Vendor, record.Cost)
+	if bucket := bucketIndex(t.start, t.step, record.Time); bucket >= 0 && bucket < len(spend.Buckets) {
+		spend.Buckets[bucket].Cost += record.Cost
+		t.addVendorCost(bucket, record.Vendor, record.Cost)
 	}
 	account := AccountKey{Vendor: record.Vendor, Account: record.Account}
 	accountShare := t.accounts[account]
@@ -181,11 +181,11 @@ func (t *spendTotals) add(record *Record) {
 	t.projects[record.Project] = projectShare
 }
 
-func (t *spendTotals) addVendorCost(at int, vendor string, cost float64) {
-	if t.vendors[at] == nil {
-		t.vendors[at] = make(map[string]float64)
+func (t *spendTotals) addVendorCost(bucket int, vendor string, cost float64) {
+	if t.vendors[bucket] == nil {
+		t.vendors[bucket] = make(map[string]float64)
 	}
-	t.vendors[at][vendor] += cost
+	t.vendors[bucket][vendor] += cost
 }
 
 func (t *spendTotals) done() Spend {

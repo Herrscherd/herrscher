@@ -105,42 +105,25 @@ func TestARequestThatNoLongerWaitsIsNamedInTheLanguageOfTheReader(t *testing.T) 
 	}
 }
 
-func TestOnlyAPairedDeviceIsARemoteOrigin(t *testing.T) {
-	for name, tt := range map[string]struct {
-		principal authz.Principal
-		remote    bool
-	}{
-		"device":  {authz.DevicePrincipal("phone"), true},
-		"local":   {authz.Principal{ID: authz.LocalPrincipal}, false},
-		"session": {authz.SessionPrincipal("s1"), false},
-		"none":    {authz.Principal{}, false},
-	} {
-		ctx := context.Background()
-		if tt.principal.ID != "" {
-			ctx = authz.WithPrincipal(ctx, tt.principal)
-		}
-		if got := RemoteOrigin(ctx); got != tt.remote {
-			t.Errorf("%s: RemoteOrigin = %v, want %v", name, got, tt.remote)
-		}
-	}
-}
-
 func TestOnlyAVerifiedCallerOutsideTheMachineIsRemote(t *testing.T) {
-	cases := []struct {
-		name string
-		ctx  context.Context
-		want bool
-	}{
-		{"no caller", context.Background(), false},
-		{"the local machine", authz.WithPrincipal(context.Background(), authz.Principal{ID: authz.LocalPrincipal}), false},
-		{"a session", authz.WithPrincipal(context.Background(), authz.SessionPrincipal("work")), false},
-		{"a paired device", authz.WithPrincipal(context.Background(), authz.DevicePrincipal("0123")), true},
-		{"a gateway", authz.WithPrincipal(context.Background(), authz.Principal{ID: "chat:1"}), true},
-		{"a claimed device only", contracts.WithPrincipal(context.Background(), authz.DevicePrefix+"0123"), false},
+	verified := func(caller authz.Principal) func(context.Context) context.Context {
+		return func(ctx context.Context) context.Context { return authz.WithPrincipal(ctx, caller) }
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := RemoteOrigin(tc.ctx); got != tc.want {
+	for name, tc := range map[string]struct {
+		calledBy func(context.Context) context.Context
+		want     bool
+	}{
+		"no caller":         {func(ctx context.Context) context.Context { return ctx }, false},
+		"the local machine": {verified(authz.Principal{ID: authz.LocalPrincipal}), false},
+		"a session":         {verified(authz.SessionPrincipal("work")), false},
+		"a paired device":   {verified(authz.DevicePrincipal("0123")), true},
+		"a gateway":         {verified(authz.Principal{ID: "chat:1"}), true},
+		"a claimed device only": {func(ctx context.Context) context.Context {
+			return contracts.WithPrincipal(ctx, authz.DevicePrefix+"0123")
+		}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := RemoteOrigin(tc.calledBy(t.Context())); got != tc.want {
 				t.Fatalf("RemoteOrigin = %v, want %v", got, tc.want)
 			}
 		})

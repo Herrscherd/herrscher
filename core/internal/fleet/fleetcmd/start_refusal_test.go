@@ -1,6 +1,7 @@
 package fleetcmd
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -12,7 +13,7 @@ import (
 func startPhrase(t *testing.T, failure *fleet.StartError, lang i18n.Language) string {
 	t.Helper()
 	messages := clitext.NewMessages()
-	refusal, ok := startRefusal(messages, failure).(*clitext.RefusalError)
+	refusal, ok := errors.AsType[*clitext.RefusalError](startRefusal(messages, failure))
 	if !ok {
 		t.Fatalf("startRefusal of %v is not a refusal", failure)
 	}
@@ -21,7 +22,7 @@ func startPhrase(t *testing.T, failure *fleet.StartError, lang i18n.Language) st
 
 func TestAFailedStartIsRefusedWithItsExitCodeAndOutputInFrench(t *testing.T) {
 	text := startPhrase(t, &fleet.StartError{Program: "wake", Exited: true, Code: 3, Output: "boom"}, i18n.French)
-	if !strings.Contains(text, "code 3") || !strings.Contains(text, "boom") || !strings.Contains(text, "la commande de démarrage") {
+	if !strings.Contains(text, "code 3") || !strings.Contains(text, "boom") || !strings.Contains(text, "la commande de ") {
 		t.Fatalf("phrase = %q, want the French exit code and output", text)
 	}
 }

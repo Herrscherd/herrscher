@@ -21,7 +21,7 @@ func (s *State) RecordApproval(now time.Time, remote bool) error {
 }
 
 // ApprovalsOn returns the approvals granted on the local day of now, and how many of them came from a remote origin.
-func (s *State) ApprovalsOn(now time.Time) (granted, remote int) {
+func (s *State) ApprovalsOn(now time.Time) (int, int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.ApprovalDay != now.Format(ledgerDayLayout) {

@@ -62,6 +62,8 @@ const (
 	SessionScheduleOwnsSession    = "cli.session.rename.schedule_owns"
 	SessionBudgetUpdated          = "cli.session.budget.updated"
 	SessionSwitchedNoResume       = "cli.session.switch.no_resume"
+	SessionSwitchedKept           = "cli.session.switch.kept"
+	SessionEffortSet              = "cli.session.effort.set"
 	SessionSwitchUnconfirmed      = "cli.session.switch.unconfirmed"
 	SessionSwitchedResumed        = "cli.session.switch.resumed"
 	SessionSwitchRestartRestored  = "cli.session.switch.restart_restored"
@@ -167,6 +169,8 @@ func sessionKeys() map[Key][]string {
 		SessionScheduleOwnsSession:    {ParamSchedule, ParamName},
 		SessionBudgetUpdated:          {ParamCount},
 		SessionSwitchedNoResume:       {ParamName, ParamVendor, ParamNote},
+		SessionSwitchedKept:           {ParamName, ParamVendor, ParamNote},
+		SessionEffortSet:              {ParamName, ParamEffort},
 		SessionSwitchUnconfirmed:      {ParamName, ParamVendor, ParamHandoff, ParamNote},
 		SessionSwitchedResumed:        {ParamName, ParamVendor, ParamHandoff, ParamNote},
 		SessionSwitchRestartRestored:  {ParamName, ParamVendor},

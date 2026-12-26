@@ -55,6 +55,7 @@ func TestListTellsAPinnedHostFromABlockedOne(t *testing.T) {
 
 type listedRecord struct {
 	fleet.Host
+
 	Local    bool `json:"local"`
 	Sessions int  `json:"sessions"`
 }

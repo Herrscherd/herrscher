@@ -55,7 +55,7 @@ func startDesk(store *state.State, reply scripted, launch fleet.Launcher, rounds
 		Hosts:   store,
 		Connect: line{run: reply},
 		Source:  withoutSource,
-		Now:     func() time.Time { return startMoment() },
+		Now:     startMoment,
 		Rounds:  rounds,
 		Launch:  launch,
 	})
@@ -102,7 +102,7 @@ func TestStartLaunchesNothingWhenTheHostAlreadyAnswers(t *testing.T) {
 
 func TestStartReportsTheExitCodeAndTheRedactedOutput(t *testing.T) {
 	store := newStore(t, ephemeralWithCommand(false))
-	exitErr := exec.Command("sh", "-c", "exit 3").Run()
+	exitErr := exec.CommandContext(t.Context(), "sh", "-c", "exit 3").Run()
 	launch, _ := launchRecorder([]byte("TOKEN=canary-secret ./wake failed"), exitErr)
 	desk := startDesk(store, onSteps(refuses, reachStep), launch, startRounds(time.Second))
 	err := desk.Start(context.Background(), hostName)

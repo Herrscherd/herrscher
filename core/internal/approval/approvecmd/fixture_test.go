@@ -53,7 +53,7 @@ func (m *memorySettings) ChangeNotifications(change func(approval.Notifications)
 	return m.notifications, err
 }
 
-func (m *memorySettings) ApprovalsOn(day time.Time) (granted, remote int) {
+func (m *memorySettings) ApprovalsOn(day time.Time) (int, int) {
 	m.day = day
 	return m.granted, m.remote
 }

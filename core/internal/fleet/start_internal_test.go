@@ -23,7 +23,10 @@ func TestALaunchReturnsWhenABackgroundChildKeepsTheOutputOpen(t *testing.T) {
 }
 
 func TestTheLaunchOutputIsBounded(t *testing.T) {
-	output, _ := execLaunch(context.Background(), []string{"sh", "-c", "head -c 200000 /dev/zero"})
+	output, err := execLaunch(context.Background(), []string{"sh", "-c", "head -c 200000 /dev/zero"})
+	if err != nil {
+		t.Fatalf("execLaunch = %v, want success", err)
+	}
 	if len(output) > launchOutputCap {
 		t.Fatalf("output is %d bytes, want at most %d", len(output), launchOutputCap)
 	}

@@ -24,6 +24,7 @@ type hostListing struct {
 
 type hostRecord struct {
 	fleet.Host
+
 	Sessions  int  `json:"sessions"`
 	Startable bool `json:"startable,omitempty"`
 }

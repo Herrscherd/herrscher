@@ -1,12 +1,9 @@
 package host
 
 import (
-	"encoding/json"
-	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -26,7 +23,7 @@ func interruptedTurnTranscript(t *testing.T) string {
 
 func TestInterruptedTurnScrollbackLineCarriesTheNotice(t *testing.T) {
 	partDir := interruptedTurnTranscript(t)
-	h := testHub(t, &hub{messages: clitext.NewMessages(), partDir: partDir})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), partDir: partDir, infos: testInfos(nil, partDir)})
 
 	lines := h.Scrollback("main")
 	if len(lines) != 2 {
@@ -50,7 +47,7 @@ func TestInterruptedTurnScrollbackLineCarriesTheNotice(t *testing.T) {
 func TestAnnounceInterruptedTurnDoesNotDuplicateAnAnnouncedNotice(t *testing.T) {
 	partDir := t.TempDir()
 	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
-	if err := transcripts.Append(discardLogger(), transcripts.Path(partDir, "main"), transcripts.Entry{Role: "notice", Kind: turnInterruptedKind, TurnID: "turn-1"}); err != nil {
+	if err := transcripts.Append(discardLogger(), transcripts.Path(partDir, "main"), transcripts.Entry{Role: "notice", Kind: transcripts.KindTurnInterrupted, TurnID: "turn-1"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -68,38 +65,5 @@ func TestAnnounceInterruptedTurnDoesNotDuplicateAnAnnouncedNotice(t *testing.T) 
 	}
 	if got, _ := st.FindSession("main"); got.InterruptedTurn != "" {
 		t.Fatalf("mark = %q after a restart that found the notice, want cleared", got.InterruptedTurn)
-	}
-}
-
-func TestSessionScrollbackJSONKeepsTheNotice(t *testing.T) {
-	partDir := interruptedTurnTranscript(t)
-
-	ctx := clitext.WithCallerLanguage(t.Context(), i18n.French.String())
-	englishFallback := func() i18n.Language { return i18n.English }
-	reg := mountSessionReads(t, sessionReadSource{partDir: partDir, lang: englishFallback})
-	result, err := reg.Dispatch(ctx, []string{nsSession, "scrollback", "--name", "main"})
-	if err != nil {
-		t.Fatalf("session scrollback: %v", err)
-	}
-	raw, ok := renderedOK(result, true)
-	if !ok {
-		t.Fatalf("session scrollback data = %T, want a JSON string", result.Data())
-	}
-	var lines []contracts.ScrollbackLine
-	if err = json.Unmarshal([]byte(raw), &lines); err != nil {
-		t.Fatalf("session scrollback JSON: %v", err)
-	}
-	if len(lines) != 2 || lines[1].Notice == nil || lines[1].Notice.Code != contracts.CodeTurnInterrupted {
-		t.Fatalf("session scrollback = %s, want the interruption line to keep CodeTurnInterrupted", raw)
-	}
-	if strings.Count(raw, `"Notice"`) != 1 {
-		t.Fatalf("session scrollback = %s, want a notice only on the interruption line", raw)
-	}
-	want, err := contracts.NewRenderer().Render(i18n.French, contracts.Notice{Code: contracts.CodeTurnInterrupted})
-	if err != nil {
-		t.Fatalf("contracts render: %v", err)
-	}
-	if lines[1].Text != want {
-		t.Fatalf("session scrollback text = %q, want the interruption in the client language %q", lines[1].Text, want)
 	}
 }

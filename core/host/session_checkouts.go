@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionview"
 )
 
 type sessionCheckouts struct {
@@ -23,13 +24,9 @@ func (c sessionCheckouts) Session(name string) (sessiongit.Session, bool) {
 	if !ok {
 		return sessiongit.Session{}, false
 	}
-	checkout := gitCheckoutOf(sess)
+	checkout := sessionview.CheckoutOf(sess)
 	checkout.Rules = c.store.SessionWorktreeRules(name)
 	return checkout, true
-}
-
-func gitCheckoutOf(sess state.Session) sessiongit.Session {
-	return sessiongit.Session{Name: sess.Name, Remote: sess.Host != "", Dir: sessionDir(sess), Base: sess.Base}
 }
 
 func newLocalReviews(store *state.State) *localreview.Desk {
@@ -45,7 +42,7 @@ func (c sessionCheckouts) head(ctx context.Context, name string) (string, error)
 	if !ok {
 		return "", &localreview.UnknownSessionError{Session: name}
 	}
-	checkout := gitCheckoutOf(sess)
+	checkout := sessionview.CheckoutOf(sess)
 	if err := checkout.Local(); err != nil {
 		return "", reviewFault(err)
 	}

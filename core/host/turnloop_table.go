@@ -29,13 +29,12 @@ import (
 type sessionTable struct {
 	live.Table
 
-	mu           sync.Mutex
-	rebindMu     sync.Mutex
-	transcriptTs func(name string) string
-	onRegister   func(name string)
-	agreements   agreementBook
-	messages     *clitext.Messages
-	clock        func() time.Time
+	mu         sync.Mutex
+	rebindMu   sync.Mutex
+	onRegister func(name string)
+	agreements agreementBook
+	messages   *clitext.Messages
+	clock      func() time.Time
 
 	checkpoints   checkpoint.Store
 	persists      *inflight.Writes

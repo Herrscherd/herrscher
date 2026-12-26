@@ -51,9 +51,9 @@ func (c *turnCapture) complete(t *testing.T, d *live.Session, origin contracts.C
 
 func assertSameShownText(t *testing.T, tapped contracts.Event, entry transcripts.Entry) {
 	t.Helper()
-	line := scrollbackLineOf(entry)
-	if line.Text != tapped.Text {
-		t.Fatalf("scrollback shows %q, the tap delivered %q: they must be the same text", line.Text, tapped.Text)
+	shown := entry.ShownText()
+	if shown != tapped.Text {
+		t.Fatalf("scrollback shows %q, the tap delivered %q: they must be the same text", shown, tapped.Text)
 	}
 	if entry.Text != "hello" {
 		t.Fatalf("transcript Text = %q, want the model text %q", entry.Text, "hello")
@@ -61,8 +61,8 @@ func assertSameShownText(t *testing.T, tapped contracts.Event, entry transcripts
 	if strings.Contains(entry.Text, "big.bin") {
 		t.Fatalf("transcript Text carries the shown notice: %q", entry.Text)
 	}
-	if !strings.Contains(line.Text, "big.bin") {
-		t.Fatalf("shown text %q lacks the refused file name", line.Text)
+	if !strings.Contains(shown, "big.bin") {
+		t.Fatalf("shown text %q lacks the refused file name", shown)
 	}
 }
 
@@ -88,15 +88,6 @@ func TestSaidElsewhereShowsTheSameTextInTapAndScrollback(t *testing.T) {
 	assertSameShownText(t, tapped, entry)
 }
 
-func TestScrollbackShowsTextForEntriesWithoutDisplayedText(t *testing.T) {
-	if line := scrollbackLineOf(transcripts.Entry{Role: "assistant", Text: "old", TurnID: "t1"}); line.Text != "old" {
-		t.Fatalf("scrollback text = %q, want the transcript Text", line.Text)
-	}
-	if line := scrollbackLineOf(transcripts.Entry{Role: "assistant", Text: "hello", Displayed: "hello\n\nnotice"}); line.Text != "hello\n\nnotice" {
-		t.Fatalf("scrollback text = %q, want the displayed text", line.Text)
-	}
-}
-
 func TestNoticeOnlyReplyIsRecordedWithItsNotice(t *testing.T) {
 	root := t.TempDir()
 	frame := turnFrame(t, root)
@@ -108,9 +99,9 @@ func TestNoticeOnlyReplyIsRecordedWithItsNotice(t *testing.T) {
 	if entry.Text != "" {
 		t.Fatalf("transcript Text = %q, want the empty model text", entry.Text)
 	}
-	line := scrollbackLineOf(entry)
-	if line.Text != tapped.Text || !strings.Contains(line.Text, "big.bin") {
-		t.Fatalf("scrollback shows %q, the tap delivered %q: the notice must replay as it was shown", line.Text, tapped.Text)
+	shown := entry.ShownText()
+	if shown != tapped.Text || !strings.Contains(shown, "big.bin") {
+		t.Fatalf("scrollback shows %q, the tap delivered %q: the notice must replay as it was shown", shown, tapped.Text)
 	}
 }
 

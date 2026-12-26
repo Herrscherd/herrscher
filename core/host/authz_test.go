@@ -214,19 +214,12 @@ func TestASessionAttachesItselfToAProjectButNotAnother(t *testing.T) {
 
 func TestSessionWatchAndAttachNeedAnIdentity(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
-	watch, err := sessionWatchNode(clitext.NewMessages(), st, eventjournal.New(time.Now()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	attach, err := attachNode(clitext.NewMessages(), st, eventjournal.New(time.Now()))
-	if err != nil {
-		t.Fatal(err)
-	}
+	names, needs := testSessionLeafNames(), watchNeeds(clitext.NewMessages(), st, eventjournal.New(time.Now()))
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountSessionFamily(reg, watch); err != nil {
+	if err := mountSessionFamily(reg, sessioncmd.Watch(names, needs)); err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.MountNative(attach); err != nil {
+	if err := reg.MountNative(sessioncmd.Attach(names, needs)); err != nil {
 		t.Fatal(err)
 	}
 	h := authzHubOver(t, st, reg)
@@ -363,7 +356,11 @@ func TestASessionReadsTheContextOfItsSubtreeOnly(t *testing.T) {
 		{Name: "worker", Parent: "lead"},
 		{Name: "stranger"},
 	}, nil)
-	h := authzHubOver(t, st, mountSessionReads(t, sessionReadSource{store: st}))
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := mountSessionFamily(reg, sessioncmd.Context(testSessionLeafNames()("context"), sessioncmd.SteerNeeds{})); err != nil {
+		t.Fatal(err)
+	}
+	h := authzHubOver(t, st, reg)
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
 	for _, target := range []string{"lead", "worker"} {
 		if _, err := h.authorize(ctx, []string{"session", "context", "--name", target}); err != nil {

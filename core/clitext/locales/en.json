@@ -11499,7 +11499,7 @@
     "other": "its folder no longer exists, so it cannot be resumed. Close it with force:true to remove it, or restore the folder first"
   },
   {
-    "id": "cli.host.fault.session_watch_local",
+    "id": "cli.session.watch.local_only",
     "description": "Error of the daemon session watch verb when it is asked to replay the transcript, which only the local CLI does",
     "other": "session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events"
   },

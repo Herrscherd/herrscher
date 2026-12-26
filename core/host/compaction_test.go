@@ -2,11 +2,8 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -22,12 +19,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
-	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -380,63 +374,6 @@ func TestAbortedTurnDoesNotReuseThePreviousReading(t *testing.T) {
 	expectNoFrame(t, f)
 	if started := f.emittedOf(eventwire.EventCompactionStarted); len(started) != 0 {
 		t.Fatalf("an aborted turn started a compaction on the reading of the previous turn: %+v", started)
-	}
-}
-
-func TestSessionInfosCarryTheResolvedWindowPerVendor(t *testing.T) {
-	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
-	if err != nil {
-		t.Fatalf("LoadState: %v", err)
-	}
-	if err = st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "otherkindA", ChannelID: "c1", Vendor: "otherkind"}, nil); err != nil {
-		t.Fatalf("AddSession: %v", err)
-	}
-	if err = st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "banyanA", ChannelID: "c2", Vendor: backendfixture.Kind}, nil); err != nil {
-		t.Fatalf("AddSession: %v", err)
-	}
-	settings := compactSettings(50)
-	settings.ContextLimits = map[string]int{"otherkind": 400_000}
-	policy := policyOf(t, settings)
-	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, policy, knownTermsOfSessions(nil))
-	byName := make(map[string]contracts.SessionInfo, len(infos))
-	for _, info := range infos {
-		byName[info.Name] = info
-	}
-	if got := byName["otherkindA"].ContextWindow; got != 400_000 {
-		t.Fatalf("cedar session ContextWindow = %d, want the table's 400000", got)
-	}
-	if got := byName["banyanA"].ContextWindow; got != 200_000 {
-		t.Fatalf("banyan session ContextWindow = %d, want the built-in 200000", got)
-	}
-	if got := byName["otherkindA"].AutoCompactPercent; got != 50 {
-		t.Fatalf("cedar session AutoCompactPercent = %d, want 50", got)
-	}
-	raw, err := json.Marshal(infos)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	if !strings.Contains(string(raw), `"ContextWindow":400000`) {
-		t.Fatalf("session info wire JSON lacks the window: %s", raw)
-	}
-}
-
-func TestSessionInfosUseTheResolvedModelWindow(t *testing.T) {
-	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
-	if err != nil {
-		t.Fatalf("LoadState: %v", err)
-	}
-	if err = st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "banyanLong", ChannelID: "c3", Vendor: backendfixture.Kind, ModelID: "banyan-long"}, nil); err != nil {
-		t.Fatalf("AddSession: %v", err)
-	}
-	terms := func(session state.Session) modelcatalog.Terms {
-		if session.ModelID == "banyan-long" {
-			return modelcatalog.Terms{Window: 1_000_000}
-		}
-		return modelcatalog.Terms{}
-	}
-	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(t, 50), terms)
-	if len(infos) != 1 || infos[0].ContextWindow != 1_000_000 {
-		t.Fatalf("ContextWindow = %+v, want the model's 1000000", infos)
 	}
 }
 

@@ -9,6 +9,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
 
@@ -22,7 +24,11 @@ func (d registryDispatcher) Dispatch(ctx context.Context, argv []string) (string
 
 func TestSocketRequestInFrenchGetsTheRealScrollbackVerbInFrench(t *testing.T) {
 	partDir := interruptedTurnTranscript(t)
-	reg := mountSessionReads(t, sessionReadSource{partDir: partDir, lang: fixedLanguageSource(i18n.English)})
+	reg := cli.NewRegistry(clitext.NewMessages())
+	shown := sessioncmd.BoardCommands(testSessionLeafNames(), sessioncmd.BoardNeeds{Language: fixedLanguageSource(i18n.English), Infos: testInfos(nil, partDir)})
+	if err := mountSessionFamily(reg, shown...); err != nil {
+		t.Fatal(err)
+	}
 	path := testSocketPath(t, "cmd.sock")
 	layout := isolatedRuntimeDir(t)
 	daemontest.Serve(t, layout, path, registryDispatcher{reg: reg})

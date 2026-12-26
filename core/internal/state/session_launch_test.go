@@ -1,7 +1,9 @@
-package host
+package state_test
 
 import (
 	"testing"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -40,12 +42,20 @@ func TestSessionModelAndEffortComeFromTheCatalogThenTheInvocation(t *testing.T) 
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := sessionModel(c.sess); got != c.model {
+			if got := c.sess.LaunchedModel(); got != c.model {
 				t.Errorf("modele = %q, attendu %q", got, c.model)
 			}
-			if got := sessionEffort(c.sess); got != c.effort {
+			if got := c.sess.LaunchedEffort(); got != c.effort {
 				t.Errorf("effort = %q, attendu %q", got, c.effort)
 			}
 		})
+	}
+}
+
+func TestASessionSpeaksTheLanguageRecordedForIt(t *testing.T) {
+	for recorded, want := range map[string]i18n.Language{"fr": i18n.French, "en": i18n.English, "": 0, "klingon": 0} {
+		if got := (state.Session{Language: recorded}).SpokenLanguage(); got != want {
+			t.Errorf("language recorded %q is read as %v, want %v", recorded, got, want)
+		}
 	}
 }

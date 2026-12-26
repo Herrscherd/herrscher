@@ -8,7 +8,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -180,7 +179,7 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 		messages:    runtime.messages,
 		warnings:    runtime.warnings,
 		log:         obs.Stderr(false),
-		language:    func() i18n.Language { return knownSessionLanguage(sess) },
+		language:    sess.SpokenLanguage,
 		publish:     runtime.publisherThrough(gate, sess),
 		files:       outfiles.NewBox(outfiles.Needs{Log: slog.Default()}),
 		terms:       func() modelcatalog.Terms { return terms(sess) },
@@ -446,7 +445,7 @@ func (r oneShotSeedRuntime) languageOf(sess state.Session) languageSource {
 	if r.sessionLanguage != nil {
 		return r.sessionLanguage(sess.Name)
 	}
-	return func() i18n.Language { return knownSessionLanguage(sess) }
+	return sess.SpokenLanguage
 }
 
 func cadenceConsolidatedTheOneShot(every int) bool {

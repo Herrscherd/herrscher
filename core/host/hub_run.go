@@ -339,7 +339,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		turnWaits:  sessions.turnWaits,
 		store:      store,
 	})))
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.folds), withResumeClaims(resumedWorkdirClaim(deps.lifecycle.Desk)), withModels(options.Models))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withInfos(deps.infos), withResumeClaims(resumedWorkdirClaim(deps.lifecycle.Desk)), withModels(options.Models))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()

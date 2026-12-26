@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -468,7 +469,7 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 	if err != nil || holder == authz.Human(authz.RoleNone) {
 		return false
 	}
-	req := authz.RequestOf(verbFacts(h.reg.Index(), h.writes, []string{nsSession, verbWatch}))
+	req := authz.RequestOf(verbFacts(h.reg.Index(), h.writes, []string{nsSession, sessioncmd.VerbWatch}))
 	req.Principal = principal
 	allowed, _ := authz.Decide(req, holder)
 	return allowed

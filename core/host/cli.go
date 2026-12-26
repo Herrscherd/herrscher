@@ -29,6 +29,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
+	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
@@ -38,6 +39,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/session/account"
+	"github.com/Herrscherd/herrscher/core/internal/session/board"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
@@ -76,7 +78,7 @@ type hostDeps struct {
 	seedCoord  *coordinatorSlot
 	forge      *sessionforge.Desk
 	schedSlot  *schedulerSlot
-	folds      *transcripts.Cache
+	infos      *sessionview.Infos
 	notices    *noticeSlot
 	connectors *connectorHost
 	directory  *connection.Directory
@@ -217,7 +219,16 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	})
 	warnMCPPending(options.Warnings, sessions.messages, options.live.Get, hostState)
 	wireSupervisor(sup, options.Runtime, hostState, instID, sessions)
-	access := newConnectionAccess(sessions.messages, hostState, directory, sessions, time.Now)
+	infos := sessionview.NewInfos(sessionview.InfoNeeds{
+		Store:      hostState,
+		Tallies:    folds,
+		Journals:   partDir,
+		Branches:   worktrees,
+		Compaction: sessions.compaction,
+		Windows:    windowsOfSessions(models),
+		Log:        hostState.Log(),
+	})
+	access := newConnectionAccess(sessions.messages, hostState, directory, sessions, infos.LastActivity, time.Now)
 	seedCoord := &coordinatorSlot{}
 	inventory := worktree.NewInventory(worktree.InventoryNeeds{
 		Workspaces: recordedWorkspaces{store: hostState},
@@ -247,7 +258,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}
 
-	lot, err := addSessionVerbs(reg, sessions.messages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, access, seedCoord, models, folds, options.Warnings, operatorLogger(options.Warnings))
+	lot, err := addSessionVerbs(reg, sessions.messages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, access, seedCoord, models, options.Warnings, operatorLogger(options.Warnings))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -262,10 +273,25 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		Log:          operatorLogger(options.Warnings),
 	})
 	followers := newFollowers(hostState, sessions, homes, options.live.Get, operatorLogger(options.Warnings))
+	looks := board.NewSeen(time.Now)
+	sessionBoard := sessionview.NewBoard(sessionview.BoardNeeds{
+		Store:    hostState,
+		Tallies:  folds,
+		Journals: partDir,
+		Branches: worktrees,
+		Working:  sessions.Working,
+		Waiting:  waitingSessions(approvals),
+		SeenAt:   looks.Since,
+	})
 	recordedLeaves, err := namedSessionLeaves(func(name func(string) contracts.Name) []contracts.Command {
 		return slices.Concat(
 			sessioncmd.Reads(name, sessioncmd.ReadNeeds{Messages: sessions.messages, Language: options.live.Get, Roster: recorded, Conversations: recorded}),
 			sessioncmd.Follows(name, sessioncmd.FollowNeeds{Messages: sessions.messages, Language: options.live.Get, Followers: followers}),
+			sessioncmd.BoardCommands(name, sessioncmd.BoardNeeds{Language: options.live.Get, Infos: infos, Board: sessionBoard, Looks: looks}),
+			[]contracts.Command{
+				sessioncmd.Context(name("context"), steerNeeds(sessions.messages, options.live.Get, hostState, sessions)),
+				sessioncmd.Watch(name, watchNeeds(sessions.messages, hostState, sessions.journal)),
+			},
 		)
 	})
 	if err != nil {
@@ -343,7 +369,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		return hostDeps{}, err
 	}
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
-	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, lifecycle: living, announced: announced, folders: folders, homes: homes, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, folds: folds, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
+	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, lifecycle: living, announced: announced, folders: folders, homes: homes, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, infos: infos, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
 }
 
 func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, asked *consent.Broker, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hosts *fleet.Desk, living sessioncmd.LifecycleNeeds, commands []contracts.Command, accountDesk *account.Desk, budgets *budget.Budget) error {
@@ -537,6 +563,13 @@ func refuseSessionWritesWithoutInstance(reg *cli.Registry, refusal error) {
 	})
 }
 
+func watchNeeds(messages *clitext.Messages, store *state.State, journal *eventjournal.Journal) sessioncmd.WatchNeeds {
+	return sessioncmd.WatchNeeds{Messages: messages, Recorded: func(name string) bool {
+		_, recorded := store.FindSession(name)
+		return recorded
+	}, Events: journal}
+}
+
 func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, desk *sessionforge.Desk, commands []contracts.Command) error {
 	repo, err := sessionRepoCommands(sessions.messages, options.live.Get, hostState, filepath.Dir(options.StatePath), sessions, options.Models)
 	if err != nil {
@@ -546,18 +579,12 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	if err != nil {
 		return err
 	}
-	watch, err := sessionWatchNode(sessions.messages, hostState, sessions.journal)
-	if err != nil {
+	var unnamed []error
+	attach := sessioncmd.Attach(sessionLeafNames(&unnamed), watchNeeds(sessions.messages, hostState, sessions.journal))
+	if err := errors.Join(append(unnamed, reg.MountNative(attach))...); err != nil {
 		return err
 	}
-	attach, err := attachNode(sessions.messages, hostState, sessions.journal)
-	if err != nil {
-		return err
-	}
-	if err := reg.MountNative(attach); err != nil {
-		return err
-	}
-	return mountSessionFamily(reg, append(slices.Concat(repo, forge, commands), watch)...)
+	return mountSessionFamily(reg, slices.Concat(repo, forge, commands)...)
 }
 
 func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot, directory *connection.Directory, access *connection.Access) (*connectorHost, error) {

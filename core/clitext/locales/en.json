@@ -2661,6 +2661,11 @@
     "other": "session {{.Name}} runs no agent, so it has no soul to deliver"
   },
   {
+    "id": "cli.session.relaunch.no_folder",
+    "description": "Refusal of session relaunch for a session that works in the repository itself",
+    "other": "session {{.Name}} works in the repository itself, where no soul is written"
+  },
+  {
     "id": "cli.session.relaunch.queued",
     "description": "Refusal of session relaunch while turns wait in the queue of the session",
     "other": "session {{.Name}} has turns waiting in its queue: wait for them to run, then retry"

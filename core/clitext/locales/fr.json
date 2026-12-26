@@ -2661,6 +2661,11 @@
     "other": "la session {{.Name}} ne fait tourner aucun agent, elle n'a donc pas d'âme à livrer"
   },
   {
+    "id": "cli.session.relaunch.no_folder",
+    "description": "Refus de relance d'une session qui travaille dans le dépôt lui-même",
+    "other": "la session {{.Name}} travaille dans le dépôt lui-même, où aucune âme n'est écrite"
+  },
+  {
     "id": "cli.session.relaunch.queued",
     "description": "Refus de relance pendant que des tours attendent dans la file de la session",
     "other": "la session {{.Name}} a des tours en attente dans sa file : attends qu'ils passent, puis réessaie"

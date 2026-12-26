@@ -76,7 +76,7 @@ func LifecycleCommands(needs LifecycleNeeds) ([]contracts.Command, error) {
 				Access(authz.SessionResource).SessionParam(paramName).
 				Param(paramName, clitext.CmdParamSessionName, true),
 			contracts.Leaf(name("relaunch"), contracts.EffectWrite, needs.relaunch).
-				Bound(lifecycle.RoomWait+lifecycle.StopGrace).
+				Bound(needs.WriteLimit).
 				Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).
 				Access(authz.SessionResource).SessionParam(paramName).
 				Param(paramName, clitext.CmdParamSessionName, true),

@@ -26,17 +26,14 @@ func (d *Desk) Relaunch(ctx context.Context, name string) (Relaunched, error) {
 		return Relaunched{}, ErrInTurn
 	}
 	defer release()
-	fingerprint, err := d.Agents.SoulFingerprint(session.Runtime.Agent)
+	soul, err := d.deliverSoul(ctx, session)
 	if err != nil {
 		return Relaunched{}, failed(err, clitext.SessionRelaunchPrepareKept, clitext.Params{clitext.ParamName: name})
-	}
-	if prepareErr := d.prepareFolder(ctx, session); prepareErr != nil {
-		return Relaunched{}, failed(prepareErr, clitext.SessionRelaunchPrepareKept, clitext.Params{clitext.ParamName: name})
 	}
 	if restartErr := d.Processes.Restart(name); restartErr != nil {
 		return Relaunched{}, d.undoRestart(session, restartErr, nil)
 	}
-	if unsaved := d.Settings.SetSoulFingerprint(name, fingerprint); unsaved != nil {
+	if unsaved := d.Settings.SetSoulFingerprint(name, soul); unsaved != nil {
 		return Relaunched{}, unsavedUnlessGone(unsaved)
 	}
 	return Relaunched{Session: name, ResumesConversation: session.ResumeToken != ""}, nil
@@ -49,6 +46,9 @@ func relaunchRefusal(session Session, queued int) error {
 	}
 	if session.Runtime.Agent == "" {
 		return refused(ErrRelaunchNoAgent, clitext.SessionRelaunchNoAgent, params)
+	}
+	if session.Folder == "" {
+		return refused(ErrRelaunchNoFolder, clitext.SessionRelaunchNoFolder, params)
 	}
 	if queued > 0 {
 		return refused(ErrRelaunchQueued, clitext.SessionRelaunchQueued, params)

@@ -101,6 +101,7 @@ const (
 	SessionRelaunchPrepareKept    = "cli.session.relaunch.prepare_kept"
 	SessionRelaunchArchived       = "cli.session.relaunch.archived"
 	SessionRelaunchNoAgent        = "cli.session.relaunch.no_agent"
+	SessionRelaunchNoFolder       = "cli.session.relaunch.no_folder"
 	SessionRelaunchQueued         = "cli.session.relaunch.queued"
 )
 
@@ -205,6 +206,7 @@ func sessionKeys() map[Key][]string {
 		SessionRelaunchPrepareKept:    {ParamName},
 		SessionRelaunchArchived:       {ParamName},
 		SessionRelaunchNoAgent:        {ParamName},
+		SessionRelaunchNoFolder:       {ParamName},
 		SessionRelaunchQueued:         {ParamName},
 	}
 }

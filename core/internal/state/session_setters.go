@@ -324,6 +324,7 @@ func (s *State) SetSessionLanguage(name, lang string) (bool, error) {
 	return false, nil
 }
 
+// SetSoulFingerprint records the fingerprint of the soul a session was given, found false when no session has that name.
 func (s *State) SetSoulFingerprint(name, fingerprint string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -158,6 +158,7 @@ const (
 	CmdParamSessionSwitchCmd              = "cli.help.param.session.switch.cmd"
 	CmdParamSessionSwitchHandoff          = "cli.help.param.session.switch.handoff"
 	CmdParamSessionSwitchModel            = "cli.help.param.session.switch.model"
+	CmdParamSessionEffortLevel            = "cli.help.param.session.effort.level"
 	CmdParamSessionSwitchVendor           = "cli.help.param.session.switch.vendor"
 	CmdParamSetHomeChannel                = "cli.help.param.set.home.channel"
 	CmdParamSetSourcePath                 = "cli.help.param.set.source.path"
@@ -334,6 +335,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionSwitchCmd:                             nil,
 		CmdParamSessionSwitchHandoff:                         {ParamChoices},
 		CmdParamSessionSwitchModel:                           nil,
+		CmdParamSessionEffortLevel:                           nil,
 		CmdParamSessionSwitchVendor:                          nil,
 		CmdParamSetHomeChannel:                               nil,
 		CmdParamSetSourcePath:                                nil,

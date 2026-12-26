@@ -2656,6 +2656,21 @@
     "other": "resume an archived session: clear archived + restart the bridge (revives with its stored transcript + resume token)"
   },
   {
+    "id": "cli.help.cmd.session.effort",
+    "description": "Help of the command session effort",
+    "other": "set the reasoning effort of a live session; it applies from its next turn, the conversation goes on"
+  },
+  {
+    "id": "cli.help.param.session.effort.level",
+    "description": "Help of the level param of the command session effort",
+    "other": "effort level the session model offers (see `herrscher models list`)"
+  },
+  {
+    "id": "cli.session.effort.set",
+    "description": "Confirmation of session effort, the effort applies from the next turn",
+    "other": "session {{.Name}} now runs at effort {{.Effort}} from its next turn"
+  },
+  {
     "id": "cli.help.cmd.session.switch",
     "description": "Help of the command session switch",
     "other": "re-target a live session's vendor/model/effort under the same id"

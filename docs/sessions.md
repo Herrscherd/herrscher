@@ -966,6 +966,14 @@ runs before anything is created, and the level is appended to the session's comm
 `--effort <level>`. A `--cmd` that already sets `--effort` refuses it too, so only one of the
 two decides.
 
+`herrscher session effort --name <session> --effort <level>` changes the effort of a live
+session. The level is checked against the model the session runs, the same way as at
+creation, and a refused level changes nothing. The level replaces the previous one in the
+session's command, the session restarts with it, and its conversation goes on, since the
+resume token is kept. The change applies from the session's next turn, and the reply says
+so. A session that is in a turn refuses the change until that turn ends, and `session list
+--json` shows the new level as the session's `effort`.
+
 
 ## Agents that start their own turns
 

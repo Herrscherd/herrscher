@@ -2656,6 +2656,21 @@
     "other": "reprendre une session archivée : retirer l'archive et redémarrer le pont (elle revit avec sa transcription et son jeton de reprise enregistrés)"
   },
   {
+    "id": "cli.help.cmd.session.effort",
+    "description": "Help of the command session effort",
+    "other": "règle l'effort de raisonnement d'une session en cours ; il s'applique au prochain tour, la conversation continue"
+  },
+  {
+    "id": "cli.help.param.session.effort.level",
+    "description": "Help of the level param of the command session effort",
+    "other": "niveau d'effort que le modèle de la session propose (voir `herrscher models list`)"
+  },
+  {
+    "id": "cli.session.effort.set",
+    "description": "Confirmation of session effort, the effort applies from the next turn",
+    "other": "la session {{.Name}} passe à l'effort {{.Effort}} dès son prochain tour"
+  },
+  {
     "id": "cli.help.cmd.session.switch",
     "description": "Help of the command session switch",
     "other": "réassigner le fournisseur, le modèle et l'effort d'une session en direct, sous le même identifiant"

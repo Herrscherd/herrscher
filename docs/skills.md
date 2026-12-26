@@ -525,7 +525,8 @@ that a person changed by hand.
   never reported as unmet: its cause is given beside it. A skill whose condition cannot be checked
   or whose record cannot be read is a reason of its own, and the other skills are still reported.
   In `--json` the stable name is `reason` and the cause is `cause`; the text gives the translated
-  phrase.
+  phrase. `skill show` has no content to give for a skill whose record cannot be read: it fails with
+  that cause, with or without `--session`.
 - Edits: a copy of the session's projection that a person changed by hand is reported with its
   path, and herrscher no longer updates it. The copies kept aside for the session, under
   `.kept/<session>`, appear only in `skill list --session`, with their path; `skill show` does not

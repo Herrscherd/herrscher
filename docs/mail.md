@@ -9,8 +9,14 @@ schedule of its sync.
 
 ## What works today
 
-Gmail and Google Workspace accounts, through the `gmail` kind. Each connected
-account is one mailbox. The sign-in asks Google for the `gmail.modify` scope.
+Two kinds of accounts. Each connected account is one mailbox.
+
+- `gmail`: Gmail and Google Workspace. The sign-in asks Google for the
+  `gmail.modify` scope.
+- `imap`: an IMAP server over TLS or STARTTLS, such as Proton Mail Bridge. It is
+  read only: the verbs that change, snooze or send messages, and the rules, are
+  refused before any network call. Drafts stay on this machine and follow-ups
+  work as on Gmail.
 
 | Verb | Access | What it does |
 |------|--------|--------------|
@@ -38,6 +44,8 @@ account is one mailbox. The sign-in asks Google for the `gmail.modify` scope.
 | `mail rules` | read | Lists the rules of the mailbox. |
 | `mail rule-test` | read | Shows the messages a rule would match, and writes nothing. |
 | `mail rule-set`, `mail rule-remove` | admin | Creates, edits or removes a rule. |
+| `mail followups` | read | Lists the sent messages still without a reply, nearest due first. |
+| `mail followup` | write | Sets the follow-up delay of a thread, or turns it off. |
 
 No agent sends mail until you grant it `send` on the mailbox, a scheduled task
 included. Rules and `mail resolve` are reserved to you.
@@ -51,13 +59,26 @@ verbs use the local copy only, so they answer without the network, except
 `mail check`, which asks GitHub, GitLab or Codeberg whether a linked repository
 is public.
 
-A failed pass never deletes a message: only a deletion confirmed by Gmail, an
-exclusion or the storage cap of the plugin removes one. A message leaves once:
+A failed pass never deletes a message: only a deletion confirmed by the server,
+an exclusion or the storage cap of the plugin removes one. A message leaves once:
 when Gmail gives no clear answer it is marked uncertain, it is never sent again
 on its own, and you get a notice.
 
 Attachments of received messages are described by name, type and size. Their
 content is not downloaded.
+
+## Follow-ups
+
+The `followup` setting of a mailbox, such as `3d` or `72h`, watches the messages
+you send. When the delay passes without a reply, you get a notice with the
+recipient and the subject. It is withdrawn when the reply arrives. Nothing is
+ever sent to the recipient, and an empty setting watches only the threads that
+have their own delay.
+
+A bounce or an automatic reply does not count as a reply. A notice comes only
+after a complete sync that started at or after the due time, so a mailbox that
+cannot be read raises nothing. On a mailbox too large for one sync, a reply left
+unread by that sync is not seen, and a notice can come for an answered message.
 
 ## Excluded domains
 
@@ -70,5 +91,5 @@ added later applies to the messages already stored: they are hidden at once and
 removed from disk at the next pass. A draft that names an excluded domain is
 hidden and never leaves.
 
-The rules of the sync, of the storage and of the exclusions are detailed in the
-README of the plugin.
+The rules of the sync, of the storage, of the follow-ups and of the exclusions are
+detailed in the README of the plugin.

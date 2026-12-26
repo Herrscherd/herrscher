@@ -84,6 +84,7 @@ type Host struct {
 	Ephemeral       bool       `json:"ephemeral,omitempty"`
 	HourlyPrice     *Price     `json:"hourlyprice,omitempty"`
 	StartAt         *time.Time `json:"startat,omitempty"`
+	StartSeconds    *int       `json:"startseconds,omitempty"`
 	StartCommand    []string   `json:"startcommand,omitempty"`
 }
 

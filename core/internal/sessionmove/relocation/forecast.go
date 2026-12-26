@@ -2,6 +2,7 @@ package relocation
 
 import (
 	"context"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 )
@@ -12,8 +13,26 @@ import (
 type Forecast struct {
 	Refusal         error
 	AfterTurn       bool
+	Resumes         bool
 	Uncommitted     *sessionmove.Uncommitted
 	ApprovalPending bool
+	Agent           *Agent
+	Awaited         *Awaiting
+}
+
+// Agent is the backend of a session and its account as the destination host reads them.
+type Agent struct {
+	Name             string `json:"name"`
+	Installed        *bool  `json:"installed,omitempty"`
+	Account          string `json:"account,omitempty"`
+	AccountAvailable *bool  `json:"accountAvailable,omitempty"`
+}
+
+// Awaiting is the wait for the turn in progress, whose Remaining is an estimate only when Estimated is true.
+type Awaiting struct {
+	Session   string
+	Remaining time.Duration
+	Estimated bool
 }
 
 // Check goes through the refusals of Move without moving anything.
@@ -23,8 +42,13 @@ func (m *Mover) Check(ctx context.Context, request Request) Forecast {
 		return Forecast{Refusal: err}
 	}
 	forecast := m.foresee(ctx, session, request)
+	forecast.Resumes = forecast.Refusal == nil && session.resumable()
 	forecast.Uncommitted = m.uncommitted(ctx, session)
 	forecast.ApprovalPending = m.needs.ApprovalPending(session.Name)
+	forecast.Agent = m.agent(ctx, session, request.Host)
+	if forecast.AfterTurn {
+		forecast.Awaited = m.awaiting(session.Name)
+	}
 	return forecast
 }
 
@@ -61,4 +85,25 @@ func (m *Mover) uncommitted(ctx context.Context, session Session) *sessionmove.U
 		return nil
 	}
 	return &carried
+}
+
+func (m *Mover) agent(ctx context.Context, session Session, host string) *Agent {
+	found, ok := m.needs.Hosts.AgentOn(ctx, session, host)
+	if !ok {
+		return nil
+	}
+	return &found
+}
+
+func (m *Mover) awaiting(name string) *Awaiting {
+	awaited := Awaiting{Session: name}
+	started, running := m.needs.Turns.TurnStartedAt(name)
+	last, measured := m.needs.Turns.LastTurn(name)
+	if !running || !measured {
+		return &awaited
+	}
+	if remaining := last - m.needs.Now().Sub(started); remaining > 0 {
+		awaited.Remaining, awaited.Estimated = remaining, true
+	}
+	return &awaited
 }

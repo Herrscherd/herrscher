@@ -27,6 +27,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -232,7 +233,8 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	lot = append(lot, handoff)
 	placer := newHostPlacer(sessions.messages, hostState, newPlacement(hostState, hostDialer(sessions.messages, options.live.Get, options.Warnings, options.Runtime, options.sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, options.workspaces)
-	moves := newSessionMover(ctx, moveAssembly{messages: sessions.messages, lang: options.live.Get, store: hostState, sessions: sessions, supervisor: sup, placer: placer, partDir: partDir, approvals: approvals})
+	hostDesk := newHostDesk(sessions.messages, options, hostState)
+	moves := newSessionMover(ctx, moveAssembly{messages: sessions.messages, lang: options.live.Get, store: hostState, sessions: sessions, supervisor: sup, placer: placer, accounts: hostDesk, partDir: partDir, approvals: approvals})
 	mcpServers := newMCPRegistry(
 		mcpAgents{messages: sessions.messages, lang: options.live.Get, agents: agents},
 		mcpSessions{messages: sessions.messages, lang: options.live.Get, store: hostState, table: sessions, refresher: hdl},
@@ -244,7 +246,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	budgets := newSessionBudget(hostState, sessions, transcriptLedger{store: hostState, folds: folds, partDir: partDir, day: options.usage.DaySpend}, operatorLogger(options.Warnings))
 	lifecycle, lifecycleErr := sessionLifecycleCommands(hdl, sessions.messages, options.live.Get, hostState, asked, sessions, moves)
-	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, asked, access, schedSlot, desk, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle), placer.accountEndFor, budgets))
+	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, asked, access, schedSlot, desk, hostDesk, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle), placer.accountEndFor, budgets))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -282,7 +284,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, handler: hdl, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, folds: folds, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
 }
 
-func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, asked *consent.Broker, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf, budgets *budget.Budget) error {
+func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, asked *consent.Broker, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hosts *fleet.Desk, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf, budgets *budget.Budget) error {
 	leaves, err := sessionSettingsCommands(sessions, options.live.Get, hostState, handler, ends, budgets)
 	if err != nil {
 		return err
@@ -302,7 +304,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := mountScheduleFamily(reg, sessions.messages, options.live.Get, hostState, agents, schedSlot); err != nil {
 		return err
 	}
-	if err := mountHosts(reg, sessions.messages, options, hostState); err != nil {
+	if err := mountHosts(reg, sessions.messages, options, hosts); err != nil {
 		return err
 	}
 	if err := mountApproveFamily(reg, sessions.messages, options.live.Get, hostState, approvals, asked, sessions, access, hook); err != nil {

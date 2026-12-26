@@ -119,6 +119,11 @@ a gateway to fill it in.
   or when that last reply has no date in its transcript entry: an older date is never
   kept for a newer reply.
 
+The daemon times each turn of a session from the moment the turn opens to the moment its engine closes it,
+and keeps the length of the last turn in memory only. `session move --check --json` uses it to estimate the
+wait for a turn in progress (see [remote.md](remote.md)). A daemon restart forgets it until the session has
+run a turn again, and no estimate is given before then.
+
 ## Reading a session's changes
 
 `herrscher session changes --name <session> --json` returns the diff of the

@@ -75,8 +75,8 @@ type Supervisor struct {
 // SetHostLookup installs the resolver from a session's host name to a placement.
 func (s *Supervisor) SetHostLookup(f func(name string) (Placement, bool)) { s.hosts = f }
 
-// SetGates wires what says why the tool calls of a provider go ungated, nil when they do not:
-// only a backend that gates its calls has any use for the approval mode.
+// SetGates records the function that says why the tool calls of a provider go ungated, and returns nil when they are gated.
+// The approval mode is only handed to a backend that gates its calls.
 func (s *Supervisor) SetGates(ungated func(vendor string) error) { s.ungated = ungated }
 
 // SetInstanceID records the daemon's instance, threaded to a remote bridge so

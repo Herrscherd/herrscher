@@ -7,7 +7,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-// The reasons a provider leaves its tool calls ungated.
 var (
 	// ErrNoChannel reports a backend that exposes no approval channel and does not say more.
 	ErrNoChannel = localized.NewSentinel(clitext.SessionApprovalsNoChannel, "it exposes no approval channel")
@@ -59,7 +58,7 @@ func (e *UnheldModeError) Phrase(messages *clitext.Messages, lang i18n.Language)
 
 func (e *UnheldModeError) Unwrap() error { return e.Why }
 
-// Gates returns why the tool calls of a provider's backend cannot be gated, nil when the host sees every one of them.
+// Gates answers why the tool calls of a provider's backend cannot be gated, nil when the host sees every one of them.
 type Gates func(vendor string) error
 
 // Ungated returns why the tool calls of vendor cannot be gated, nil when they are.

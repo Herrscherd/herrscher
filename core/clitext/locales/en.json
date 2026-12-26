@@ -717,7 +717,7 @@
   {
     "id": "cli.account.usage",
     "description": "Usage line of herrscher account, with its subcommands",
-    "other": "usage: herrscher account list | add <vendor> <name> | remove <vendor> <name> | default <vendor> <name>"
+    "other": "usage: herrscher account list | add <vendor> <name> [--host <host>] | remove <vendor> <name> | default <vendor> <name>"
   },
   {
     "id": "cli.account.resolve_home",
@@ -758,6 +758,11 @@
     "id": "cli.account.login_failed",
     "description": "Error: the vendor login of a new profile failed, and the profile directory is kept",
     "other": "{{.Vendor}} login for {{.Name}} failed, the profile directory is kept, run add again or remove it"
+  },
+  {
+    "id": "cli.account.host_login_failed",
+    "description": "Error: the login of an account on a host failed or could not be opened, the message of ssh or of the host was shown just before",
+    "other": "the login of {{.Vendor}}/{{.Name}} on the host {{.Host}} failed or could not be opened"
   },
   {
     "id": "cli.account.added",
@@ -2315,6 +2320,11 @@
     "other": "say whether a host can carry a session: ssh, herrscher, workspace, git"
   },
   {
+    "id": "cli.help.cmd.host.accounts",
+    "description": "Help of the command host accounts",
+    "other": "list the vendor accounts connected on the hosts, with their state"
+  },
+  {
     "id": "cli.help.cmd.host.provision",
     "description": "Help of the command host provision",
     "other": "rebuild and reinstall herrscher on a host from the configured source"
@@ -2449,6 +2459,16 @@
     "id": "cli.help.param.host.check.name",
     "description": "Help of the --name param of the command host check",
     "other": "host name; also takes a bare argument"
+  },
+  {
+    "id": "cli.help.param.host.accounts.name",
+    "description": "Help of the --name param of the command host accounts",
+    "other": "host name, every host when absent; also takes a bare argument"
+  },
+  {
+    "id": "cli.help.param.account.add.host",
+    "description": "Help of the --host param of the command account add",
+    "other": "registered host on which to connect the account, this machine when absent"
   },
   {
     "id": "cli.help.cmd.schedule.add",
@@ -8383,6 +8403,16 @@
     "id": "cli.host.check.unanswered",
     "description": "Note of host check, the provisioned herrscher binary does not answer --help, its technical cause follows",
     "other": "the provisioned herrscher does not answer --help"
+  },
+  {
+    "id": "cli.host.accounts.unreadable",
+    "description": "Note of host accounts, the herrscher of the host did not give a list that can be read, its technical cause follows",
+    "other": "the herrscher of the host did not list its accounts"
+  },
+  {
+    "id": "cli.host.accounts.no_host",
+    "description": "Reply of host accounts when no host is registered",
+    "other": "no host registered"
   },
   {
     "id": "cli.host.check.drift",

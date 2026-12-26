@@ -23,8 +23,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
-var errModelNotRoutable = errors.New("cannot be routed through the remote backend resolver")
-
 func agentSwitches(messages *clitext.Messages, log *slog.Logger, rosterRoot, name string) (bool, bool) {
 	lang := clitext.ClientLanguage()
 	switches := []host.AgentSwitch{
@@ -97,15 +95,16 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 	newBackend := func(_ string) (contracts.Backend, error) {
 		req := requestFor()
 		req.Keys = keys
-		return newBackendFor(ctx, messages, resolver, req)
+		backend, err := host.BuildBackendFor(ctx, messages, req)
+		return backend, host.LocalizeError(messages, clitext.ClientLanguage(), err)
 	}
 
-	mem := buildMemory(ctx, messages, log)
+	mem := buildMemory(ctx, resolver, log)
 	if mem != nil {
 		defer closeLogged(log, "memory", mem)
 		provisionScope(ctx, mem, *project, *agent, log)
 	}
-	orch := buildOrchestrator(ctx, messages, mem, *session, *project, *agent,
+	orch := buildOrchestrator(ctx, mem, *session, *project, *agent,
 		learnConfig{extractor: *extractor, journal: *journal, consolidateEvery: *consolidateEvery, explicitProject: projectGoverned(*statePath, *project, log), learnedSkills: learnedSkillsDefault(*statePath, log)}, log)
 	if orch != nil {
 		defer closeLogged(log, "orchestrator", orch)
@@ -204,44 +203,11 @@ func bridgeRequests(log *slog.Logger, messages *clitext.Messages, flags backendF
 	}
 }
 
-type backendResolver interface {
-	Backend(context.Context, []contracts.Plugin, ...string) (contracts.Backend, bool, error)
-}
-
-func newBackendFor(ctx context.Context, messages *clitext.Messages, br backendResolver, req host.BackendRequest) (contracts.Backend, error) {
-	backend, err := resolveBackendFor(ctx, messages, br, req)
-	return backend, host.LocalizeError(messages, clitext.ClientLanguage(), err)
-}
-
-func resolveBackendFor(ctx context.Context, messages *clitext.Messages, br backendResolver, req host.BackendRequest) (contracts.Backend, error) {
-	backend, fromRemote, err := br.Backend(ctx, contracts.Default.Backends())
-	if err != nil {
-		return nil, err
-	}
-	if fromRemote {
-		if err := req.RemoteAccountRefusal(messages); err != nil {
-			return nil, err
-		}
-		if req.ModelID != "" {
-			return nil, renderError(messages, clitext.ClientLanguage(), errModelNotRoutable, clitext.BridgeModelNotRoutable, clitext.Params{clitext.ParamModel: strconv.Quote(req.ModelID)})
-		}
-		return backend, nil
-	}
-	return host.BuildBackendFor(ctx, messages, req)
-}
-
-func buildMemory(ctx context.Context, messages *clitext.Messages, log *slog.Logger) contracts.Memory {
-	disabled := func(kind string, err error) contracts.Memory {
-		log.Debug("memory disabled", "kind", kind, "err", err)
-		return nil
-	}
-	resolver, err := newResolver(messages, log, host.AnnounceKeySecret())
-	if err != nil {
-		return disabled("memory", err)
-	}
+func buildMemory(ctx context.Context, resolver *host.Resolver, log *slog.Logger) contracts.Memory {
 	mem, _, err := resolver.Memory(ctx, contracts.Default.Memories(), os.Getenv)
 	if err != nil {
-		return disabled("memory", err)
+		log.Debug("memory disabled", "err", err)
+		return nil
 	}
 	return mem
 }
@@ -323,19 +289,10 @@ func sessionMayPin(statePath, session, project string, log *slog.Logger) bool {
 	return allowed
 }
 
-func buildOrchestrator(ctx context.Context, messages *clitext.Messages, mem contracts.Memory, session, project, agent string, learn learnConfig, log *slog.Logger) contracts.Orchestrator {
+func buildOrchestrator(ctx context.Context, mem contracts.Memory, session, project, agent string, learn learnConfig, log *slog.Logger) contracts.Orchestrator {
 	disabled := func(kind string, err error) contracts.Orchestrator {
 		log.Debug("orchestrator disabled", "kind", kind, "err", err)
 		return nil
-	}
-	resolver, err := newResolver(messages, log, host.AnnounceKeySecret())
-	if err != nil {
-		return disabled("orchestrator", err)
-	}
-	if orch, resolved, err := resolver.Orchestrator(ctx, contracts.Default.Orchestrators()); err != nil {
-		return disabled("orchestrator", err)
-	} else if resolved {
-		return orch
 	}
 	orchestrators := contracts.Default.Orchestrators()
 	for i := range orchestrators {

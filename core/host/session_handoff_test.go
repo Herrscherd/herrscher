@@ -476,10 +476,10 @@ func TestHandoffEmptyAccountFlagClearsTheInheritedAccount(t *testing.T) {
 	}
 }
 
-func TestHandoffRefusedInheritedRemoteAccountIsExplained(t *testing.T) {
-	err := handoffRefusedFor(t, manager.ErrAccountRemote)
-	if !errors.Is(err, manager.ErrAccountRemote) {
-		t.Fatalf("err = %v, want the refusal to stay manager.ErrAccountRemote", err)
+func TestHandoffRefusedInheritedAccountIsExplained(t *testing.T) {
+	err := handoffRefusedFor(t, manager.ErrAccountVendor)
+	if !errors.Is(err, manager.ErrAccountVendor) {
+		t.Fatalf("err = %v, want the refusal to stay manager.ErrAccountVendor", err)
 	}
 	if !strings.Contains(err.Error(), `inherited from session "alpha"`) {
 		t.Fatalf("err = %q, want it to name the source session", err)
@@ -487,7 +487,7 @@ func TestHandoffRefusedInheritedRemoteAccountIsExplained(t *testing.T) {
 }
 
 func TestHandoffRefusalGivesTheExactRetryCommand(t *testing.T) {
-	err := handoffRefusedFor(t, manager.ErrAccountRemote)
+	err := handoffRefusedFor(t, manager.ErrAccountVendor)
 	want := `herrscher session handoff --name alpha --to beta --vendor banyan --account ""`
 	if !strings.Contains(err.Error(), want) {
 		t.Fatalf("err = %q, want the exact retry command %q", err, want)
@@ -495,7 +495,7 @@ func TestHandoffRefusalGivesTheExactRetryCommand(t *testing.T) {
 }
 
 func TestHandoffRetryCommandRepeatsEveryRefusedParameter(t *testing.T) {
-	err := handoffRefusedWith(t, manager.ErrAccountRemote, map[string]string{
+	err := handoffRefusedWith(t, manager.ErrAccountVendor, map[string]string{
 		paramName: "alpha", paramTo: "beta", "project": "my proj", "model": "m-1", "vendor": "banyan", paramUnder: "cat1",
 	})
 	want := `herrscher session handoff --name alpha --to beta --project 'my proj' --model m-1 --vendor banyan --under cat1 --account ""`
@@ -512,15 +512,15 @@ func TestAgentAccountRefusalsDoNotSpendTheQuota(t *testing.T) {
 	deps.checkAccount = func(contracts.Input) error {
 		if refusals < handoffAgentPerHour {
 			refusals++
-			return fmt.Errorf("refused: %w", manager.ErrAccountRemote)
+			return fmt.Errorf("refused: %w", manager.ErrAccountVendor)
 		}
 		return nil
 	}
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("alpha"))
 	for i := range handoffAgentPerHour {
 		_, err := runHandoff(ctx, deps, map[string]string{paramTo: "refused" + string(rune('a'+i))})
-		if !errors.Is(err, manager.ErrAccountRemote) {
-			t.Fatalf("refused handoff %d: err = %v, want manager.ErrAccountRemote", i+1, err)
+		if !errors.Is(err, manager.ErrAccountVendor) {
+			t.Fatalf("refused handoff %d: err = %v, want manager.ErrAccountVendor", i+1, err)
 		}
 	}
 	if _, err := runHandoff(ctx, deps, map[string]string{paramTo: "next"}); err != nil {
@@ -534,7 +534,7 @@ func TestRefusedAccountNeverCallsTheBriefGenerator(t *testing.T) {
 		deps := fakeHandoff(rec, fixedClock(), "alpha")
 		deps.account = func(string) string { return "work" }
 		deps.checkAccount = func(contracts.Input) error {
-			return fmt.Errorf("refused: %w", manager.ErrAccountRemote)
+			return fmt.Errorf("refused: %w", manager.ErrAccountVendor)
 		}
 		briefs := 0
 		deps.brief = func(context.Context, string) (string, error) {
@@ -546,8 +546,8 @@ func TestRefusedAccountNeverCallsTheBriefGenerator(t *testing.T) {
 			ctx = authz.WithPrincipal(context.Background(), authz.SessionPrincipal("alpha"))
 		}
 		_, err := runHandoff(ctx, deps, map[string]string{paramName: "alpha", paramTo: "beta"})
-		if !errors.Is(err, manager.ErrAccountRemote) {
-			t.Fatalf("byAgent=%v: err = %v, want manager.ErrAccountRemote", byAgent, err)
+		if !errors.Is(err, manager.ErrAccountVendor) {
+			t.Fatalf("byAgent=%v: err = %v, want manager.ErrAccountVendor", byAgent, err)
 		}
 		if briefs != 0 {
 			t.Fatalf("byAgent=%v: the brief generator was called %d times for a refused account, want 0", byAgent, briefs)

@@ -238,7 +238,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 
 	self, execErr := os.Executable()
 	obs.LogCleanup(execErr)
-	startRemotePluginHosts(ctx, self, options.RemoteCategories, base)
+	startRemoteMemoryHost(ctx, self, options, base)
 	partDir := filepath.Dir(options.StatePath)
 	sup := newHubSupervisor(ctx, self, options.Runtime, options.sshVersion, base, monitor, partDir, options.StatePath)
 

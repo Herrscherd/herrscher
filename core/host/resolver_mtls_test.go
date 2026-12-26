@@ -39,7 +39,7 @@ func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 	}
 	natsURL, key := startRemoteMemory(t, recordingMem{}, grpc.Creds(serverCreds))
 
-	r, err := NewResolverWithTLS(clitext.NewMessages(), categorySet(contracts.CategoryMemory), natsURL, RemoteTLSFromEnv())
+	r, err := NewResolverWithTLS(clitext.NewMessages(), true, natsURL, RemoteTLSFromEnv())
 	if err != nil {
 		t.Fatalf("resolver over mTLS: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 		t.Fatalf("Record over mTLS: %v", recordErr)
 	}
 
-	plain := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryMemory), natsURL)
+	plain := NewResolver(clitext.NewMessages(), true, natsURL)
 	plain.SetAnnounceKey(key)
 	memPlain, _, err := plain.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
 	if err != nil {
@@ -72,7 +72,7 @@ func TestResolverRemoteMemoryRefusesX25519OnlyServer(t *testing.T) {
 	setTLSEnv(t, dir)
 	natsURL, key := startRemoteMemory(t, recordingMem{}, grpc.Creds(x25519OnlyServerCreds(t, dir)))
 
-	r, err := NewResolverWithTLS(clitext.NewMessages(), categorySet(contracts.CategoryMemory), natsURL, RemoteTLSFromEnv())
+	r, err := NewResolverWithTLS(clitext.NewMessages(), true, natsURL, RemoteTLSFromEnv())
 	if err != nil {
 		t.Fatalf("resolver over mTLS: %v", err)
 	}

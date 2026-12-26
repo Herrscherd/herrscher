@@ -341,7 +341,6 @@ func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Dep
 		return launchListedVendor(ctx, models, vendor, modelID, cmd)
 	}
 	hdl := manager.NewHandler(messages, deps.Admin, sup, worktrees, forgeCloner{}, agents, hostState, options.DefaultCmd, partDir, options.DefaultGateways, func(vendor, profile string) error { return validateProfileChoice(messages, vendor, profile) }, launch, mcpSource)
-	hdl.SetRemoteBackend(options.RemoteCategories[contracts.CategoryBackend])
 	hdl.SetLanguage(options.live.Get())
 	hdl.SetDefaultLanguage(options.DefaultLanguage)
 	hdl.OnLanguageChange(options.live.set)

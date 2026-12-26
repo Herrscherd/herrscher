@@ -201,8 +201,7 @@ func (h *Handler) parseCreateChoices(input contracts.Input) (createChoices, erro
 func (h *Handler) settleCreateAccount(ctx context.Context, runtime runtimeChoice, hostName, planned, explicitAccount string) (runtimeChoice, string, *contracts.Notice, *contracts.Notice) {
 	chosenAccount := explicitAccount != "" || h.agentAccount(runtime.agent) != "" || h.agentFallbackOff(runtime.agent)
 	account, accountNotice := h.balanceAccount(ctx, runtime, hostName, planned, chosenAccount)
-	local := hostName == "" && !h.remoteBackend
-	runtime, outageNotice := h.fallbackModelWhenUnavailable(runtime, accountNotice, local)
+	runtime, outageNotice := h.fallbackModelWhenUnavailable(runtime, accountNotice, hostName == "")
 	return runtime, account, accountNotice, outageNotice
 }
 

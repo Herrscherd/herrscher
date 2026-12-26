@@ -37,7 +37,7 @@ func TestRunPluginHostFailsClosedOnHalfTLS(t *testing.T) {
 			t.Setenv("HERRSCHER_TLS_KEY", tc.key)
 			t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 			t.Setenv("LANG", "en_US.UTF-8")
-			err := runPluginHost(context.Background(), testMessages(), []string{"--category", "memory"})
+			err := runPluginHost(context.Background(), testMessages(), nil)
 			if err == nil || !strings.HasPrefix(err.Error(), "plugin-host") || !strings.Contains(err.Error(), "TLS is half-configured") {
 				t.Fatalf("want a fail-closed TLS error, got %v", err)
 			}
@@ -51,7 +51,7 @@ func TestRunPluginHostLocalizesHalfTLSInFrench(t *testing.T) {
 	t.Setenv("HERRSCHER_TLS_KEY", "/k.pem")
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	t.Setenv("LANG", "fr_FR.UTF-8")
-	err := runPluginHost(context.Background(), testMessages(), []string{"--category", "memory"})
+	err := runPluginHost(context.Background(), testMessages(), nil)
 	if err == nil || !strings.HasPrefix(err.Error(), "plugin-host") || !strings.Contains(err.Error(), "configuré à moitié") || strings.Contains(err.Error(), "half-configured") {
 		t.Fatalf("want the French partial TLS error, got %v", err)
 	}
@@ -115,8 +115,7 @@ func TestPluginHostAnnouncesTheCapabilitiesOfTheMemoryItServes(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	served := make(chan error, 1)
 	go func() {
-		served <- servePlugin(ctx, testMessages(), i18n.English, pluginService{
-			category:    contracts.CategoryMemory,
+		served <- hostMemory(ctx, testMessages(), i18n.English, memoryService{
 			instanceID:  "memory-0",
 			natsURL:     broker,
 			announceKey: key,

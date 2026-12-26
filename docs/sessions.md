@@ -758,9 +758,7 @@ skills, one row each:
     as many nodes, up to 512 nodes requested per call, and stops as soon as the limit is met or the memory returns
     fewer nodes than it was asked for. It can therefore return fewer than its limit when the memory runs out or
     the ceiling is reached. Without a limit (0 or less), the memory is asked once, with that same value, and every
-    visible node it returns is kept. The projection and this list apply that same rule. A remote orchestrator
-    receives no memory from herrscher, so its recall and search are not filtered here; its learned skills still
-    pass through the projection's check before they are written.
+    visible node it returns is kept. The projection and this list apply that same rule.
 
   A backend that loads its skills natively does not receive this menu: `offered` describes the menu herrscher
   builds, not what such a backend loads. The list does not see the skills of the working repository: one of

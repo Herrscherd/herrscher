@@ -14,6 +14,7 @@ const (
 	ProcessNotHardened          = "cli.process.not_hardened"
 	TransportAnnounceKeyUnset   = "cli.transport.announce_key_unset"
 	TransportAnnounceKeyInvalid = "cli.transport.announce_key_invalid"
+	TransportRemoteUnsupported  = "cli.transport.remote_unsupported"
 	FlagChannel                 = "cli.flag.channel"
 	FlagChannelShort            = "cli.flag.channel_short"
 	ParamMissing                = "cli.param.missing"
@@ -44,6 +45,7 @@ func cliKeys() map[Key][]string {
 		ProcessNotHardened:          nil,
 		TransportAnnounceKeyUnset:   nil,
 		TransportAnnounceKeyInvalid: nil,
+		TransportRemoteUnsupported:  {ParamValue},
 		FlagChannel:                 nil,
 		FlagChannelShort:            nil,
 		ParamMissing:                {ParamCommand, ParamName},

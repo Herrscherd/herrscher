@@ -2841,6 +2841,11 @@
     "other": "nom de la nouvelle branche locale sur laquelle le worktree de la session est créé ; vide = la branche session/<nom>"
   },
   {
+    "id": "cli.help.param.session.create.worktree",
+    "description": "Aide du paramètre --worktree de la commande session create",
+    "other": "chemin d'un worktree libre existant du projet que la session reprend, au lieu d'en créer un ; sa branche est celle de ce worktree"
+  },
+  {
     "id": "cli.help.param.session.create.parent",
     "description": "Help of the --parent param of the command session create",
     "other": "session pilote qui a délégué celle-ci (retour de résultat P3) ; vide = aucune"
@@ -6644,6 +6649,26 @@
     "id": "cli.session.create.branch_kept",
     "description": "Erreur : le worktree de la session n'a pas pu être retiré, sa branche a donc été conservée sur le disque",
     "other": "la branche {{.Branch}} est conservée : son worktree n'a pas pu être retiré, la branche n'a donc pas été supprimée"
+  },
+  {
+    "id": "cli.session.create.worktree_conflict",
+    "description": "Erreur : --worktree a été combiné avec --branch, --base, shared ou clone",
+    "other": "--worktree ne peut pas être combiné avec --branch, --base, shared ou clone : la session prend la branche du worktree donné"
+  },
+  {
+    "id": "cli.session.create.worktree_needs_project",
+    "description": "Erreur : un worktree existant a été demandé pour une session sans projet, qui tourne dans un dossier temporaire",
+    "other": "un worktree demande un projet : une session sans projet tourne dans un dossier temporaire"
+  },
+  {
+    "id": "cli.session.create.worktree_remote",
+    "description": "Erreur : un worktree existant a été demandé sur un autre hôte, qui ne peut pas encore le reprendre",
+    "other": "un worktree existant ne peut pas encore être repris sur l'hôte {{.Host}}"
+  },
+  {
+    "id": "cli.session.create.worktree_not_free",
+    "description": "Erreur : le chemin n'est pas un worktree libre d'un projet",
+    "other": "le worktree {{.Path}} n'est pas un worktree libre d'un projet : il est inconnu, tenu par une session, absent ou cassé"
   },
   {
     "id": "cli.session.hint.name",

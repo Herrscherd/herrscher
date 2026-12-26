@@ -76,6 +76,13 @@ The name must be a valid git branch name and must not start with `-`; the create
 is refused when the branch already exists, when the name is invalid, or with
 `--shared`, since a shared session has no worktree of its own.
 
+`session create --worktree <path>` opens the session in an existing worktree of
+the project instead of making one. The path must be a worktree of the project's
+sessions folder that git reads, that no other session holds, and that is not
+missing or broken; the session takes the branch of that worktree. It cannot be
+combined with `--branch`, `--base`, `--shared` or `--clone`, and it is refused
+on another host. A failed launch never removes a worktree it took over.
+
 ## What the session list says about each session
 
 `herrscher session list --json` gives one row per session. Beside the fields that
@@ -608,12 +615,15 @@ and the base has beyond the branch. `freeSince` is set on an orphan only, and
 gives the committer time of its HEAD in Unix seconds, the last work it holds.
 `baseStale` is true when `origin/HEAD` is set but names no commit; the entry
 then has `merged`, `ahead` and `behind` at `null`, as it does when no base
-resolves at all.
+resolves at all. `unpushed` is the number of commits of the worktree's branch
+that its tracked remote branch does not have, or, when the branch tracks none,
+that no remote branch has. It is `null` when the branch is unreadable or the
+worktree has no branch, and no network is used to answer it.
 
 ```json
 {"path": "/repo/.herrscher-sessions/ab12/alpha", "size": 6841253376,
  "sizeComplete": true, "ahead": 2, "behind": 0, "freeSince": null,
- "baseStale": false}
+ "baseStale": false, "unpushed": 1}
 ```
 
 A viewer and a member can list worktrees and branches. An agent cannot.

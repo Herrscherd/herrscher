@@ -50,6 +50,7 @@ type Wanted struct {
 	Base       string
 	Agent      string
 	Shared     bool
+	Worktree   string
 }
 
 // Placed is the folder a session was given. Folder is empty when the session works in Directory, the repository itself. Asked is the ref its branch had to start from, Base the one it did start from. Release ends the reservation of the folder, once the session records it or gives up.
@@ -88,6 +89,9 @@ func (d *Desk) Place(ctx context.Context, wanted Wanted) (Placed, error) {
 	if wanted.Shared && wanted.Agent != "" {
 		return Placed{}, &SharedAgentError{Agent: wanted.Agent}
 	}
+	if wanted.Worktree != "" {
+		return d.resume(ctx, wanted)
+	}
 	machine, err := d.Machines.On(wanted.Host)
 	if err != nil {
 		return Placed{}, err
@@ -113,6 +117,42 @@ func (d *Desk) Place(ctx context.Context, wanted Wanted) (Placed, error) {
 		return placed, nil
 	}
 	return d.placeAgentScratch(placed, wanted)
+}
+
+func (d *Desk) resume(ctx context.Context, wanted Wanted) (Placed, error) {
+	if wanted.Host != "" {
+		return Placed{}, refused(ErrWorktreeRemote, clitext.SessionCreateWorktreeRemote, clitext.Params{clitext.ParamHost: wanted.Host})
+	}
+	machine, err := d.Machines.On(wanted.Host)
+	if err != nil {
+		return Placed{}, err
+	}
+	placed, err := d.locate(ctx, machine, wanted)
+	if err != nil {
+		return Placed{}, err
+	}
+	if placed.Homeless {
+		return Placed{}, refused(ErrWorktreeNeedsProject, clitext.SessionCreateWorktreeNeedsProject, nil)
+	}
+	if takenErr := d.refuseTaken(wanted, wanted.Worktree); takenErr != nil {
+		return Placed{}, takenErr
+	}
+	release, err := reserve(machine, wanted.Session, wanted.Worktree)
+	if err != nil {
+		return Placed{}, err
+	}
+	resumeErr := machine.Resume(ctx, placed.Directory, wanted.Worktree)
+	if resumeErr != nil {
+		release()
+		return Placed{}, notResumable(resumeErr, wanted.Worktree)
+	}
+	branch, branchErr := machine.BranchAt(ctx, wanted.Worktree)
+	if branchErr != nil {
+		release()
+		return Placed{}, copyFailed(branchErr)
+	}
+	placed.Folder, placed.Branch, placed.reused, placed.release = wanted.Worktree, branch, true, release
+	return placed, nil
 }
 
 func (d *Desk) locate(ctx context.Context, machine Machine, wanted Wanted) (Placed, error) {

@@ -14,6 +14,8 @@ var (
 	ErrUnmanaged = errors.New("the folder is not the folder of a session")
 	// ErrRepositorySpec is what the forge answers when the repository to clone is not one it can name.
 	ErrRepositorySpec = errors.New("the repository to clone is not one the forge can name")
+	// ErrNotResumable is what a machine answers when the folder asked for is not a worktree a session can take over.
+	ErrNotResumable = errors.New("the folder is not a free worktree of the project")
 )
 
 // Checkout is the working copy a session was given. Path is empty when the directory is not a repository. Base is the ref its branch starts from, empty when the copy or its branch was already there. Created is the branch made for it, when one was asked for.
@@ -54,6 +56,7 @@ type Copies interface {
 	Checkout(ctx context.Context, asked Asked) (Checkout, error)
 	Remove(ctx context.Context, directory, path string, force bool) error
 	DropBranch(ctx context.Context, directory string, created Branch) error
+	Resume(ctx context.Context, directory, path string) error
 }
 
 // Scratches makes and removes the plain folders of the sessions that work on no repository.

@@ -171,6 +171,10 @@ func (f *fakeWT) RemoveAt(_ context.Context, _, path string, force bool) error {
 	return nil
 }
 
+func (f *fakeWT) Resume(context.Context, string, string) (worktree.Checkout, error) {
+	return worktree.Checkout{}, errors.New("resume is not faked")
+}
+
 func (f *fakeWT) Scratch(root, name string) (string, error) {
 	if f.scratchErr != nil {
 		return "", f.scratchErr

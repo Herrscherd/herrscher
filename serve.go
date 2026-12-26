@@ -150,12 +150,14 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if err != nil {
 		return err
 	}
-	defer func() {
-		if restoreErr := restoreLog(); restoreErr != nil {
-			slog.Error("restore stderr", "err", restoreErr)
-		}
-	}()
+	defer restoreStderr(restoreLog)
 	return runHub(ctx, messages, started.gws, started.closers, opts)
+}
+
+func restoreStderr(restore func() error) {
+	if err := restore(); err != nil {
+		slog.Error("restore stderr", "err", err)
+	}
 }
 
 type gatewayStatus interface {

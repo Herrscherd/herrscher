@@ -63,7 +63,7 @@ func resolveRemoteMemory(t *testing.T, mem contracts.Memory) contracts.Memory {
 }
 
 func TestARemoteMemoryIsProvisionedWithTheProjectAndAgentRoots(t *testing.T) {
-	vault := &vaultMemory{fakeMemory: &fakeMemory{nodes: map[string]contracts.Node{}}}
+	vault := &vaultMemory{fakeMemory: &fakeMemory{nodes: make(map[string]contracts.Node)}}
 	provisionSeedScope(t.Context(), resolveRemoteMemory(t, vault), "game", "scripter")
 	if want := []string{contracts.ProjectKey("game"), contracts.AgentKey("scripter")}; !slices.Equal(vault.roots, want) {
 		t.Fatalf("roots ensured over remote = %v, want %v", vault.roots, want)

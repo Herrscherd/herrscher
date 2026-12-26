@@ -95,8 +95,8 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 	newBackend := func(_ string) (contracts.Backend, error) {
 		req := requestFor()
 		req.Keys = keys
-		backend, err := host.BuildBackendFor(ctx, messages, req)
-		return backend, host.LocalizeError(messages, clitext.ClientLanguage(), err)
+		backend, buildErr := host.BuildBackendFor(ctx, messages, req)
+		return backend, host.LocalizeError(messages, clitext.ClientLanguage(), buildErr)
 	}
 
 	mem := buildMemory(ctx, resolver, log)

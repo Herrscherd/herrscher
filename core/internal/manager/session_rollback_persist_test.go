@@ -23,7 +23,7 @@ func TestARollbackThatCannotPersistIsReported(t *testing.T) {
 	}
 	statesavestest.Block(t, path)
 	sup := &fakeSup{}
-	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{}, sup, &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st), transcripts.NewCache(quietLog()))
+	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{}, sup, &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
 
 	err := h.rollbackSwitch("beta", "banyan", "", "", "")
 	if err == nil {

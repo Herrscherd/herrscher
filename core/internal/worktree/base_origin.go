@@ -3,14 +3,15 @@ package worktree
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os/exec"
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const originFetchLimit = 30 * time.Second
@@ -38,12 +39,12 @@ func OriginStart(ctx context.Context, repo string) (string, error) {
 	defer cancel()
 	out, fetchErr := gitenv.Command(fetchCtx, "-C", repo, "fetch", "--quiet", "origin", name).CombinedOutput()
 	if fetchErr != nil {
-		return base, fmt.Errorf("fetch of origin %s failed: %w: %s", name, fetchErr, redact.Output(out))
+		return base, reason(redact.Output(out), fetchErr)
 	}
 	return base, nil
 }
 
-var errNoOriginDefault = errors.New("origin has no default branch to start from")
+var errNoOriginDefault = localized.NewSentinel(clitext.WorktreeNoOriginDefault, "worktree: origin has no default branch")
 
 func originConfigured(ctx context.Context, repo string) (bool, error) {
 	err := gitenv.Command(ctx, "-C", repo, "config", "--get", "remote.origin.url").Run()

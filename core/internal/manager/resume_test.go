@@ -58,8 +58,6 @@ func (f *slotHosts) Ready(_ context.Context, name string) (*state.HostSlot, erro
 	return f.st.ReserveHostSlot(name, f.limit)
 }
 
-func (f *slotHosts) CheckAccount(context.Context, string, string, string) error { return nil }
-
 func (f *slotHosts) ReadyForSession(ctx context.Context, name, _, _ string) (*state.HostSlot, error) {
 	return f.Ready(ctx, name)
 }

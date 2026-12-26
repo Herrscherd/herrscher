@@ -9,7 +9,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
-	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 type agentStore interface {
@@ -24,6 +23,14 @@ type channelAdmin interface {
 	Archive(ctx context.Context, id string) error
 	Send(ctx context.Context, channelID, content string) error
 	ChannelRef(id string) string
+}
+
+// Approvals knows which approval modes the backends of the sessions hold.
+type Approvals interface {
+	CheckMode(mode string) error
+	CheckSession(session, vendor, mode string) error
+	Ungated(vendor string) error
+	Gated(vendor string) bool
 }
 
 const supervisorGrace = 5 * time.Second
@@ -69,7 +76,6 @@ type Hosts interface {
 	// agreement on versions.
 	Ready(ctx context.Context, name string) (*state.HostSlot, error)
 	ReadyForSession(ctx context.Context, name, session, project string) (*state.HostSlot, error)
-	CheckAccount(ctx context.Context, name, vendor, profile string) error
 	// Worktrees returns the worktree implementation for a host name. An empty
 	// name is this machine.
 	Worktrees(name string) (Worktrees, error)
@@ -91,15 +97,6 @@ type Hosts interface {
 
 type forges interface {
 	Clone(ctx context.Context, spec, workspace string) (projectDir string, err error)
-}
-
-type accountFallback interface {
-	Balance(ctx context.Context, vendor, planned string) usage.Choice
-	TokenConnection(ctx context.Context, person, vendor string) bool
-}
-
-type vendorOutage interface {
-	Down(vendor string) bool
 }
 
 type noticeRouter interface {

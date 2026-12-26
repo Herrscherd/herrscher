@@ -6,14 +6,13 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const effortParam = "effort"
 
-func (h *Handler) sessionEffortRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (h *Handler) sessionEffortRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
 		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
@@ -28,10 +27,11 @@ func (h *Handler) sessionEffortRun(_ context.Context, input contracts.Input) (co
 		return contracts.Result{}, &roster.NotFoundError{Name: name}
 	}
 	effort := input.Get(effortParam)
-	if refusal := h.checkEffort(launchcmd.WithEffort(prior.Cmd, ""), prior.ModelID, effort); refusal != nil {
+	wanted, refusal := h.launch.ChangeEffort(ctx, sessionRuntime(prior), effort)
+	if refusal != nil {
 		return contracts.Result{}, refusal
 	}
-	if failure := h.setSessionCmd(name, launchcmd.WithEffort(prior.Cmd, effort)); failure != nil {
+	if failure := h.setSessionCmd(name, wanted.Cmd); failure != nil {
 		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, failure)
 	}
 	sess, _ := h.st.FindSession(name)

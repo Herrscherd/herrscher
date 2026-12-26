@@ -1,7 +1,6 @@
 package host
 
 import (
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,11 +14,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
-	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -51,8 +48,8 @@ func TestAWiredManagerWriteIsAwaitedByTheStopPath(t *testing.T) {
 		if err := world.store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "demo"}, nil); err != nil {
 			t.Fatal(err)
 		}
-		hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, t.TempDir(), world.store, world.supervisor, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil, transcripts.NewCache(discardLogger()))
-		wireManagerHandler(t.Context(), nil, io.Discard, hdl, world.store, world.layout, runner.NewSSHVersion(), "wired", nil, world.sessions, nil, agent.Workspaces{}, Options{}.backendEnabled())
+		hdl := handlerOver(t, Options{DefaultCmd: "banyan"}, t.TempDir(), world.store, world.supervisor, agent.NewStore(t.TempDir()))
+		wireManagerHandler(hdl, hostPlacer{}, world.sessions, agent.Workspaces{})
 		leaves, err := hdl.SessionSettingsCommands()
 		if err != nil {
 			t.Fatal(err)

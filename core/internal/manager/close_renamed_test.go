@@ -95,7 +95,8 @@ func renamedSessionHandler(t *testing.T) (*Handler, *worktree.Worktreer, string)
 	if err := st.SetWorkspace(repo); err != nil {
 		t.Fatal(err)
 	}
-	h := NewHandler(messages, &fakeChannelAdmin{}, &fakeSup{}, wt, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st), transcripts.NewCache(quietLog()))
+	h := NewHandler(messages, &fakeChannelAdmin{}, &fakeSup{}, wt, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
+	launchWorld(h)
 	return h, wt, repo
 }
 

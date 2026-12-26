@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -37,13 +38,8 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	if v, supplied := input.Lookup("model"); supplied {
 		modelID = v
 	}
-	if err := h.checkModel(vendor, modelID); err != nil {
-		return contracts.Result{}, err
-	}
-	if err := h.checkSpawnSource(cmdSupplied, modelID); err != nil {
-		return contracts.Result{}, err
-	}
-	if err := h.checkSwitchTarget(prior, vendor, cmd, modelID); err != nil {
+	wanted := launch.Runtime{Cmd: cmd, CmdGiven: cmdSupplied, Vendor: vendor, Model: modelID}
+	if err := h.launch.CheckSwitch(ctx, sessionRuntime(prior), wanted); err != nil {
 		return contracts.Result{}, err
 	}
 	release, err := h.claimSession(name)
@@ -75,19 +71,6 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 		return contracts.DataResult(h.text(clitext.SessionSwitchedKept, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: vendor, clitext.ParamNote: switchNote})), nil
 	}
 	return contracts.DataResult(h.switchReply(ctx, name, vendor, handoff, switchNote)), nil
-}
-
-func (h *Handler) checkSwitchTarget(prior state.Session, vendor, cmd, modelID string) error {
-	if h.vendorInstalled != nil && !h.vendorInstalled(vendor) {
-		return ErrVendorNotInstalled
-	}
-	if err := h.checkEffectiveBackend(vendor, cmd, modelID); err != nil {
-		return err
-	}
-	if vendor == prior.Vendor && cmd == prior.Cmd {
-		return ErrSwitchSameRuntime
-	}
-	return nil
 }
 
 func (h *Handler) claimSession(name string) (func(), error) {
@@ -125,7 +108,7 @@ func (h *Handler) needsItsWorkspace(sess state.Session, err error) bool {
 	if _, undeclared := errors.AsType[*agent.UnknownBackendError](err); undeclared {
 		return true
 	}
-	return (sess.Agent != "" || sess.Approvals != "") && h.gateFor(sess.Vendor).enforced
+	return (sess.Agent != "" || sess.Approvals != "") && h.approvals.Gated(sess.Vendor)
 }
 
 func (h *Handler) prepareHooked(ctx context.Context, name string) error {

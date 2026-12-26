@@ -2,6 +2,8 @@ package clitext
 
 // Keys of the approval prompt, of its outcomes and of its warnings.
 const (
+	ApprovalBackendUnknown      = "cli.approval.backend_unknown"
+	ApprovalBackendUnnamed      = "cli.approval.backend_unnamed"
 	ApprovalDenialWithoutReason = "cli.approval.denial_without_reason"
 	ApprovalDenied              = "cli.approval.denied"
 	ApprovalEnded               = "cli.approval.ended"
@@ -38,6 +40,8 @@ const (
 
 func approvalKeys() map[Key][]string {
 	return map[Key][]string{
+		ApprovalBackendUnknown:      {ParamVendor},
+		ApprovalBackendUnnamed:      nil,
 		ApprovalDenialWithoutReason: nil,
 		ApprovalDenied:              {ParamRequest},
 		ApprovalEnded:               {ParamRequest},

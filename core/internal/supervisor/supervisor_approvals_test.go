@@ -2,6 +2,7 @@ package supervisor
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -25,9 +26,11 @@ func bridgeEnvMap(t *testing.T, s *Supervisor, sess state.Session) map[string]st
 	return env
 }
 
+func everyCallGated(string) error { return nil }
+
 func TestBridgeCommandCarriesApprovalsForABackendThatGates(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/opt/herrscher", testLayout(t), nil)
-	s.SetGateResolver(func(string) string { return "tool" })
+	s.SetGates(everyCallGated)
 
 	env := bridgeEnvMap(t, s, state.Session{Name: "api", ChannelID: "c1", Vendor: "cedar", Approvals: "strict"})
 	if env[contracts.EnvApprovalsMode] != "strict" {
@@ -43,7 +46,7 @@ func TestBridgeCommandCarriesApprovalsForABackendThatGates(t *testing.T) {
 
 func TestBridgeCommandExportsTheSessionNameOnce(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/opt/herrscher", testLayout(t), nil)
-	s.SetGateResolver(func(string) string { return "tool" })
+	s.SetGates(everyCallGated)
 
 	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "api", ChannelID: "c1", Vendor: "cedar", Approvals: "ask"})
 	if err != nil {
@@ -62,16 +65,18 @@ func TestBridgeCommandExportsTheSessionNameOnce(t *testing.T) {
 
 func TestBridgeCommandOmitsApprovalsWhenNothingWouldEnforceThem(t *testing.T) {
 	cases := []struct {
-		name, grain, mode string
+		name  string
+		gates func(vendor string) error
+		mode  string
 	}{
-		{"vendor cannot gate", "", "strict"},
-		{"operator chose bypass", "tool", "bypass"},
-		{"no mode was asked for", "tool", ""},
+		{"vendor cannot gate", func(string) error { return errors.New("it exposes no approval channel") }, "strict"},
+		{"operator chose bypass", everyCallGated, "bypass"},
+		{"no mode was asked for", everyCallGated, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			s := NewSupervisor(context.Background(), "/opt/herrscher", testLayout(t), nil)
-			s.SetGateResolver(func(string) string { return c.grain })
+			s.SetGates(c.gates)
 			env := bridgeEnvMap(t, s, state.Session{Name: "api", ChannelID: "c1", Vendor: "cypress", Approvals: c.mode})
 			if _, ok := env[contracts.EnvApprovalsMode]; ok {
 				t.Fatalf("carried a mode: %q", env[contracts.EnvApprovalsMode])
@@ -93,7 +98,7 @@ func TestBridgeCommandWithNoResolverCarriesNoApprovals(t *testing.T) {
 
 func TestRemoteEnvBlockNamesTheBinaryOverThere(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/opt/herrscher", testLayout(t), nil)
-	s.SetGateResolver(func(string) string { return "tool" })
+	s.SetGates(everyCallGated)
 	s.SetHostLookup(func(_ string) (Placement, bool) {
 		return Placement{SSH: "me@build1", Bin: "/remote/bin/herrscher"}, true
 	})
@@ -110,7 +115,7 @@ func TestRemoteEnvBlockNamesTheBinaryOverThere(t *testing.T) {
 
 func TestRemoteEnvBlockNeverCarriesTheSessionToken(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/opt/herrscher", testLayout(t), nil)
-	s.SetGateResolver(func(string) string { return "tool" })
+	s.SetGates(everyCallGated)
 	s.SetSessionToken(func(string) string { return "tok-must-stay-home" })
 	s.SetHostLookup(func(_ string) (Placement, bool) {
 		return Placement{SSH: "me@build1", Bin: "/remote/bin/herrscher"}, true

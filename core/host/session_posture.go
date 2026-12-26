@@ -4,7 +4,8 @@ import (
 	"context"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -18,19 +19,30 @@ func (e *postureNoteError) MessageKey() clitext.Key { return clitext.HostFaultPo
 
 func (e *postureNoteError) MessageParams() clitext.Params { return nil }
 
-func postureSetter(store *state.State, hook func(ctx context.Context, name string) string) func(ctx context.Context, session, mode string) error {
+func sessionTakingMode(store *state.State, name, mode string) (state.Session, error) {
+	if err := approval.CheckMode(mode); err != nil {
+		return state.Session{}, err
+	}
+	sess, found := store.FindSession(name)
+	if !found {
+		return state.Session{}, &roster.NotFoundError{Name: name}
+	}
+	return sess, nil
+}
+
+func postureSetter(store *state.State, gates approval.Gates, hook func(ctx context.Context, name string) string) func(ctx context.Context, session, mode string) error {
 	return func(ctx context.Context, session, mode string) error {
-		sess, err := manager.CheckSessionMode(store, GateFor, session, mode)
+		sess, err := sessionTakingMode(store, session, mode)
 		if err != nil {
 			return err
 		}
-		if err := manager.CheckWorkerMode(GateFor, session, sess.Vendor, mode); err != nil {
+		if err := gates.CheckWorker(session, sess.Vendor, mode); err != nil {
 			return err
 		}
 		if err := store.SetSessionApprovals(session, mode); err != nil {
 			return err
 		}
-		if !manager.VendorEnforces(GateFor, sess.Vendor) {
+		if !gates.Gated(sess.Vendor) {
 			return nil
 		}
 		if note := hook(ctx, session); note != "" {

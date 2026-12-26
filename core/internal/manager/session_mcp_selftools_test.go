@@ -59,12 +59,7 @@ func TestRefreshMCPPreparesASessionWithoutVendorForTheBackendItsCommandLaunches(
 	for _, agentName := range []string{"", "roblox"} {
 		h, st := refreshHandler(t)
 		h.agents = noBackendStore(t)
-		h.resolveVendor = func(vendor, _, cmd string) (string, error) {
-			if vendor == "" && cmd == "banyan" {
-				return "banyan", nil
-			}
-			return vendor, nil
-		}
+		launchWorld(h).Commands = map[string]string{"banyan": "banyan"}
 		wt := t.TempDir()
 		addRefreshSession(t, st, state.Session{Person: authz.LocalPersonID, Name: "s1", Agent: agentName, Cmd: "banyan", Worktree: wt})
 		if err := h.RefreshMCP(t.Context(), "s1"); err != nil {
@@ -89,12 +84,7 @@ func TestProvisionAgentWithoutBackendPreparesTheWorkspaceOfTheBackendItLaunches(
 	t.Setenv("HERRSCHER_BACKEND", "")
 	h, wt := profiledSessionHandler(t, "")
 	h.agents = noBackendStore(t)
-	h.resolveVendor = func(vendor, _, _ string) (string, error) {
-		if vendor == "" {
-			return "banyan", nil
-		}
-		return vendor, nil
-	}
+	launchWorld(h).Commands = map[string]string{"": "banyan"}
 	dir, _, err := provisionChild(t, h, wt, "")
 	if err != nil {
 		t.Fatalf("provision an agent without backend: %v", err)

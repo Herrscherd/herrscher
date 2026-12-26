@@ -314,3 +314,19 @@ func TestWorktreesShareOneBudgetForTheirSizes(t *testing.T) {
 		}
 	}
 }
+
+func TestWorktreesCountTheUnpushedCommitsOfTheirBranchAndNoneWithoutOne(t *testing.T) {
+	shop := newWorkshop(t)
+	branched := shop.addOccupiedWorktree(t, "branched")
+	commitEmpty(t, branched, "second")
+	detached := shop.addFreeWorktree(t, "detached")
+	gitenvtest.Git(t, detached, "checkout", "-q", "--detach")
+
+	worktrees := shop.worktrees(t)
+	if got := worktreeIn(t, worktrees, branched); got.Unpushed == nil || *got.Unpushed != 2 {
+		t.Fatalf("branched unpushed = %v, want 2 commits no remote branch holds", got.Unpushed)
+	}
+	if got := worktreeIn(t, worktrees, detached); got.Unpushed != nil {
+		t.Fatalf("detached unpushed = %d, want nil without a branch", *got.Unpushed)
+	}
+}

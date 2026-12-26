@@ -28,6 +28,7 @@ type worktreeView struct {
 	Size         *int64  `json:"size"`
 	SizeComplete *bool   `json:"sizeComplete"`
 	FreeSince    *int64  `json:"freeSince"`
+	Unpushed     *int    `json:"unpushed"`
 }
 
 func viewOfWorktrees(worktrees []worktree.Worktree) worktreesView {
@@ -50,6 +51,7 @@ func viewOfWorktree(found *worktree.Worktree) worktreeView {
 		Dirty:     found.Dirty,
 		BaseStale: found.StaleBase,
 		FreeSince: found.FreeSince,
+		Unpushed:  found.Unpushed,
 	}
 	if found.Condition == worktree.Readable {
 		view.Size, view.SizeComplete = &found.Usage.Bytes, &found.Usage.Complete

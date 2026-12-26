@@ -3843,6 +3843,16 @@
     "other": "le compte n'est pas configuré sur l'autre machine : créez-le là-bas et connectez-vous, puis réessayez"
   },
   {
+    "id": "cli.host.fault.account_disconnected",
+    "description": "Raison donnée par un hôte qui refuse un de ses comptes, écrite dans le journal du daemon",
+    "other": "la CLI du fournisseur sur cette machine dit que le compte n'est pas connecté"
+  },
+  {
+    "id": "cli.host.fault.host_account",
+    "description": "Refus d'un compte que son hôte n'a pas connecté, avec la commande qui le connecte",
+    "other": "le compte {{.Name}} de {{.Vendor}} n'est pas connecté sur {{.Host}} : lancez `herrscher account add {{.Vendor}} {{.Name}} --host {{.Host}}`, puis réessayez"
+  },
+  {
     "id": "cli.host.fault.remote_account",
     "description": "Erreur d'un changement de compte de session qui n'a pas pu aboutir sur une autre machine, la session restant inchangée",
     "other": "l'autre machine n'a pas terminé le changement de compte, la session est inchangée : vérifiez que l'hôte est joignable et que son herrscher est installé, puis réessayez"
@@ -11259,6 +11269,16 @@
     "other": "les propositions en attente ne peuvent pas être écrites dans leur registre"
   },
   {
+    "id": "cli.host.fault.connector_posted_notices_read",
+    "description": "Erreur signalée quand les notices publiées et pas encore acquittées ne peuvent pas être lues",
+    "other": "les notices publiées en attente d'acquittement ne peuvent pas être lues dans leur registre"
+  },
+  {
+    "id": "cli.host.fault.connector_posted_notices_write",
+    "description": "Erreur signalée quand les notices publiées et pas encore acquittées ne peuvent pas être écrites",
+    "other": "les notices publiées en attente d'acquittement ne peuvent pas être écrites dans leur registre"
+  },
+  {
     "id": "cli.host.fault.connector_proposals_full",
     "description": "Refus montré à une session qui propose alors que la famille tient déjà le maximum de propositions en attente",
     "one": "la famille tient déjà {{.Count}} proposition en attente : gardez-la ou ignorez-la avant d'en proposer une autre",
@@ -12112,6 +12132,11 @@
     "id": "cli.session.banner.no_project",
     "description": "Ligne annonçant une session créée sans projet, affichée avant la bannière de la session",
     "other": "aucun projet pour l'instant : la session travaille dans un dossier neutre, rattachez-la avec herrscher session open-project"
+  },
+  {
+    "id": "cli.session.banner.host",
+    "description": "Ligne annonçant une session créée sur un hôte, affichée avant la bannière de la session",
+    "other": "tourne sur l'hôte {{.Host}} : ses fichiers, ses commandes et son compte ({{.Account}}) sont ceux de cet hôte"
   },
   {
     "id": "cli.agent.self_bin_unnamed",

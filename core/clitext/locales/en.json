@@ -1480,6 +1480,16 @@
     "other": "wait for the session to be between two turns instead of refusing while it works"
   },
   {
+    "id": "cli.session.move.check_possible",
+    "description": "Reply of session move --check when the move could run now: nothing is changed",
+    "other": "session {{.Name}} can move to {{.Host}}"
+  },
+  {
+    "id": "cli.help.param.session.move.check",
+    "description": "Help of the --check param of the command session move",
+    "other": "check whether the move could run now, as JSON, without moving anything"
+  },
+  {
     "id": "cli.host.fault.move_no_name",
     "description": "Error of session move without --name",
     "other": "name the session to move with --name"

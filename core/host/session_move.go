@@ -27,6 +27,7 @@ const (
 	verbMove         = "move"
 	paramMoveHost    = "host"
 	paramMoveWait    = "wait"
+	paramMoveCheck   = "check"
 	moveRestartGrace = 5 * time.Second
 	moveWaitPoll     = 200 * time.Millisecond
 	moveWaitLimit    = 30 * time.Minute
@@ -199,33 +200,34 @@ type supervisorRestarter interface {
 
 func sessionMoveVerb(name func(string) contracts.Name, deps moveDeps) contracts.LeafNode {
 	return contracts.Leaf(name(verbMove), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		if input.Bool(paramMoveCheck) {
+			return deps.check(ctx, input)
+		}
 		return cli.Data(deps.run(ctx, input))
-	}).Bound(moveWaitLimit+moveRunLimit).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionMoveName, true).Param(paramMoveHost, clitext.CmdParamSessionMoveHost, true).Param(paramMoveWait, clitext.CmdParamSessionMoveWait, false)
+	}).Bound(moveWaitLimit+moveRunLimit).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionMoveName, true).Param(paramMoveHost, clitext.CmdParamSessionMoveHost, true).Param(paramMoveWait, clitext.CmdParamSessionMoveWait, false).Param(paramMoveCheck, clitext.CmdParamSessionMoveCheck, false)
 }
 
-func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error) {
-	name := strings.TrimSpace(input.Get(paramName))
+func moveRequest(input contracts.Input) (name, destination string, err error) {
+	name = strings.TrimSpace(input.Get(paramName))
 	if name == "" {
-		return "", errMoveNoName
+		return "", "", errMoveNoName
 	}
-	destination := strings.TrimSpace(input.Get(paramMoveHost))
+	destination = strings.TrimSpace(input.Get(paramMoveHost))
 	if destination == "" {
-		return "", errMoveNoHost
+		return "", "", errMoveNoHost
 	}
 	if destination == fleet.Local {
 		destination = ""
 	}
-	sess, ok := d.store.FindSession(name)
-	if !ok {
-		return "", &NotFoundError{Kind: kindSession, Name: name}
-	}
-	if err := d.checkWriter(ctx, sess); err != nil {
+	return name, destination, nil
+}
+
+func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error) {
+	name, destination, err := moveRequest(input)
+	if err != nil {
 		return "", err
 	}
-	if sess.Host == destination {
-		return "", errMoveSameHost
-	}
-	if err := d.checkDestination(destination, sess); err != nil {
+	if _, err := d.admit(ctx, name, destination); err != nil {
 		return "", err
 	}
 	if authz.PrincipalFrom(ctx).Session == name {
@@ -239,6 +241,79 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 		return d.deferredReply(name, destination), nil
 	}
 	return d.execute(ctx, name, destination, input.Bool(paramMoveWait))
+}
+
+func (d moveDeps) admit(ctx context.Context, name, destination string) (state.Session, error) {
+	sess, ok := d.store.FindSession(name)
+	if !ok {
+		return state.Session{}, &NotFoundError{Kind: kindSession, Name: name}
+	}
+	if err := d.checkWriter(ctx, sess); err != nil {
+		return state.Session{}, err
+	}
+	if sess.Host == destination {
+		return state.Session{}, errMoveSameHost
+	}
+	if err := d.checkDestination(destination, sess); err != nil {
+		return state.Session{}, err
+	}
+	return sess, nil
+}
+
+type moveCheckView struct {
+	Session  string `json:"session"`
+	Host     string `json:"host"`
+	Possible bool   `json:"possible"`
+	Reason   string `json:"reason,omitempty"`
+}
+
+func (d moveDeps) check(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	name, destination, err := moveRequest(input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	view := moveCheckView{Session: name, Host: hostLabel(destination), Possible: true}
+	refusal := d.probe(ctx, name, destination)
+	if refusal != nil {
+		view.Possible = false
+		view.Reason = moveReasonKey(refusal)
+	}
+	return cli.Rendered(view, func(messages *clitext.Messages, lang i18n.Language) (string, error) {
+		if refusal == nil {
+			return messages.For(lang).Text(clitext.SessionMoveCheckPossible, clitext.Params{
+				clitext.ParamName: name,
+				clitext.ParamHost: view.Host,
+			}), nil
+		}
+		return LocalizeError(messages, lang, refusal).Error(), nil
+	}), nil
+}
+
+func (d moveDeps) probe(ctx context.Context, name, destination string) error {
+	sess, err := d.admit(ctx, name, destination)
+	if err != nil {
+		return err
+	}
+	release, idle := d.claim(name)
+	if !idle {
+		return errMoveBusy
+	}
+	release()
+	slot, err := d.reserve(ctx, destination)
+	if err != nil {
+		return err
+	}
+	slot.Release()
+	_, err = d.sides(ctx, sess, destination)
+	return err
+}
+
+func moveReasonKey(err error) string {
+	var keyed interface{ Key() localized.Key }
+	if errors.As(err, &keyed) {
+		return string(keyed.Key())
+	}
+	return ""
 }
 
 func (d moveDeps) checkWriter(ctx context.Context, sess state.Session) error {

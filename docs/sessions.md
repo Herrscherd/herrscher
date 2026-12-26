@@ -974,6 +974,10 @@ resume token is kept. The change applies from the session's next turn, and the r
 so. A session that is in a turn refuses the change until that turn ends, and `session list
 --json` shows the new level as the session's `effort`.
 
+`session create --no-agent` starts a session without an agent. It takes precedence over the
+daemon's default agent, so the session gets none of that agent's model, account or
+persona. Combined with `--agent`, the command refuses both, before anything is created.
+
 
 ## Agents that start their own turns
 

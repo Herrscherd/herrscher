@@ -29,6 +29,8 @@ var (
 	ErrConflictingChannel = localized.NewSentinel(clitext.HostErrConflictingChannel, "pass either channel-id or under, not both: one adopts a conversation that exists, the other creates one")
 	// ErrConflictingPlacement is returned when terminal-only and under are both given.
 	ErrConflictingPlacement = localized.NewSentinel(clitext.HostErrConflictingPlacement, "terminal-only and under contradict each other: one keeps the session in the terminal, the other puts it in a gateway container")
+	// ErrConflictingAgent is returned when no-agent and agent are both given.
+	ErrConflictingAgent = localized.NewSentinel(clitext.HostErrConflictingAgent, "no-agent and agent contradict each other: one leaves the session without an agent, the other names one")
 	// ErrExplicitCmdRefused is returned when a session names a cmd under the gateway-only route policy.
 	ErrExplicitCmdRefused = &sentinelError{text: "an explicit cmd is refused under the gateway-only route policy: it bypasses the model catalog; select a model instead", code: contracts.CodeExplicitCmdRefused}
 	// ErrNoChannelAdmin is returned when a home is set while no running gateway manages channels.

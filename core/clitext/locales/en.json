@@ -2791,6 +2791,11 @@
     "other": "comma-separated gateway kinds to bind (e.g. chat,terminal)"
   },
   {
+    "id": "cli.help.param.session.create.no-agent",
+    "description": "Help of the --no-agent param of the command session create",
+    "other": "start the session without an agent, even when the daemon has a default one"
+  },
+  {
     "id": "cli.help.param.session.create.terminal-only",
     "description": "Help of the --terminal-only param of the command session create",
     "other": "bind the session to the terminal gateway only"
@@ -3535,6 +3540,11 @@
     "id": "cli.host.err.conflicting_channel",
     "description": "Reply of a host command, err conflicting channel",
     "other": "pass either channel-id or under, not both: one adopts a conversation that exists, the other creates one"
+  },
+  {
+    "id": "cli.host.err.conflicting_agent",
+    "description": "Reply of a host command, err conflicting agent",
+    "other": "no-agent and agent contradict each other: one leaves the session without an agent, the other names one"
   },
   {
     "id": "cli.host.err.conflicting_placement",

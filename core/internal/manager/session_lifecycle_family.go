@@ -34,6 +34,7 @@ func (h *Handler) SessionLifecycleCommands() ([]contracts.Command, error) {
 			Param("terminal-only", clitext.CmdParamSessionCreateTerminalOnly, false).
 			Param("shared", clitext.CmdParamSessionCreateShared, false).
 			Param("agent", clitext.CmdParamSessionCreateAgent, false).
+			Param("no-agent", clitext.CmdParamSessionCreateNoAgent, false).
 			Param("account", clitext.CmdParamSessionCreateAccount, false).
 			Param("connection", clitext.CmdParamSessionCreateConnection, false).
 			Param("host", clitext.CmdParamSessionCreateHost, false).

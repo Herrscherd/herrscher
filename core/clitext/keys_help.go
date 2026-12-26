@@ -115,6 +115,7 @@ const (
 	CmdParamSessionCreateProjectPinned    = "cli.help.param.session.create.project-pinned"
 	CmdParamSessionCreateShared           = "cli.help.param.session.create.shared"
 	CmdParamSessionCreateTerminalOnly     = "cli.help.param.session.create.terminal-only"
+	CmdParamSessionCreateNoAgent          = "cli.help.param.session.create.no-agent"
 	CmdParamSessionCreateTokCap           = "cli.help.param.session.create.token-cap"
 	CmdParamSessionCreateUnder            = "cli.help.param.session.create.under"
 	CmdParamSessionForkAs                 = "cli.help.param.session.fork.as"
@@ -292,6 +293,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionCreateProjectPinned:                   nil,
 		CmdParamSessionCreateShared:                          nil,
 		CmdParamSessionCreateTerminalOnly:                    nil,
+		CmdParamSessionCreateNoAgent:                         nil,
 		CmdParamSessionCreateTokCap:                          nil,
 		CmdParamSessionCreateUnder:                           nil,
 		CmdParamSessionForkAs:                                nil,

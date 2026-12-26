@@ -2791,6 +2791,11 @@
     "other": "types de passerelles à lier, séparés par des virgules (ex. chat,terminal)"
   },
   {
+    "id": "cli.help.param.session.create.no-agent",
+    "description": "Help of the --no-agent param of the command session create",
+    "other": "démarrer la session sans agent, même si le démon en a un par défaut"
+  },
+  {
     "id": "cli.help.param.session.create.terminal-only",
     "description": "Help of the --terminal-only param of the command session create",
     "other": "lier la session à la passerelle terminal seulement"
@@ -3535,6 +3540,11 @@
     "id": "cli.host.err.conflicting_channel",
     "description": "Reply of a host command, err conflicting channel",
     "other": "passez channel-id ou under, pas les deux : l'un adopte une conversation qui existe, l'autre en crée une"
+  },
+  {
+    "id": "cli.host.err.conflicting_agent",
+    "description": "Reply of a host command, err conflicting agent",
+    "other": "no-agent et agent se contredisent : l'un laisse la session sans agent, l'autre en nomme un"
   },
   {
     "id": "cli.host.err.conflicting_placement",

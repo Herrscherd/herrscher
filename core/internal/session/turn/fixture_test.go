@@ -249,9 +249,10 @@ func (fx *fixture) hearsNothing(t *testing.T) {
 
 func (fx *fixture) leftTheQueue() map[string][]contracts.QueueOp {
 	left := make(map[string][]contracts.QueueOp)
-	for _, event := range fx.shown(eventwire.EventQueue) {
-		if op := event.Queue.Op; op == contracts.QueueTaken || op == contracts.QueueDropped {
-			left[event.Value] = append(left[event.Value], op)
+	changes := fx.shown(eventwire.EventQueue)
+	for index := range changes {
+		if op := changes[index].Queue.Op; op == contracts.QueueTaken || op == contracts.QueueDropped {
+			left[changes[index].Value] = append(left[changes[index].Value], op)
 		}
 	}
 	return left
@@ -259,8 +260,9 @@ func (fx *fixture) leftTheQueue() map[string][]contracts.QueueOp {
 
 func (fx *fixture) abandoned() []string {
 	var texts []string
-	for _, event := range fx.shown(eventwire.EventAbandoned) {
-		texts = append(texts, event.Text)
+	events := fx.shown(eventwire.EventAbandoned)
+	for index := range events {
+		texts = append(texts, events[index].Text)
 	}
 	return texts
 }

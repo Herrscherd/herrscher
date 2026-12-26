@@ -4837,6 +4837,11 @@
     "other": "panne"
   },
   {
+    "id": "cli.health.backend_disabled",
+    "description": "Label after a provider the configuration disables, in health",
+    "other": "désactivé"
+  },
+  {
     "id": "cli.health.state.off",
     "description": "State off in health",
     "other": "déconnecté"

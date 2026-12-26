@@ -4837,6 +4837,11 @@
     "other": "down"
   },
   {
+    "id": "cli.health.backend_disabled",
+    "description": "Label after a provider the configuration disables, in health",
+    "other": "disabled"
+  },
+  {
     "id": "cli.health.state.off",
     "description": "State off in health",
     "other": "off"

@@ -32,6 +32,7 @@ type Row struct {
 	Name      termpaint.Printed
 	Account   termpaint.Printed
 	Default   bool
+	Disabled  termpaint.Printed
 	Latency   termpaint.Printed
 	Cause     termpaint.Printed
 	Facts     termpaint.Printed
@@ -146,6 +147,9 @@ func (s Snapshot) row(check Check, text *renderer) Row {
 		Default:   check.Default,
 		Facts:     termpaint.Escape(s.facts(check, text)),
 	}
+	if backendDisabled(check) {
+		row.Disabled = termpaint.Escape(text.key(clitext.HealthBackendDisabled, nil))
+	}
 	if report.Latency > 0 {
 		row.Latency = termpaint.Escape(text.latency(report.Latency))
 	}
@@ -200,6 +204,11 @@ func (s Snapshot) worst() (Check, bool) {
 		}
 	}
 	return Check{}, false
+}
+
+func backendDisabled(check Check) bool {
+	backend := check.Facts.Backend
+	return backend != nil && backend.Enabled != nil && !*backend.Enabled
 }
 
 func (s Snapshot) inGroup(group Group) []Check {

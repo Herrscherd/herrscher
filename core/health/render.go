@@ -107,6 +107,9 @@ func RowLabel(row Row, pal termpaint.Palette) string {
 	if row.Default {
 		label += " " + termpaint.Paint(pal.Accent, defaultMarker)
 	}
+	if row.Disabled.String() != "" {
+		label += " " + termpaint.Paint(pal.Dim, row.Disabled.String())
+	}
 	return label
 }
 

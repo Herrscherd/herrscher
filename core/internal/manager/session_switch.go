@@ -76,6 +76,9 @@ func (h *Handler) checkSwitchTarget(prior state.Session, vendor, cmd string) err
 	if h.vendorInstalled != nil && !h.vendorInstalled(vendor) {
 		return ErrVendorNotInstalled
 	}
+	if err := h.checkBackendEnabled(vendor); err != nil {
+		return err
+	}
 	if vendor == prior.Vendor && cmd == prior.Cmd {
 		return ErrSwitchSameRuntime
 	}

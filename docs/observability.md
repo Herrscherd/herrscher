@@ -178,7 +178,8 @@ backend. `--json` prints the same snapshot as structured data for a script. A ga
 A backend check also carries a `backend` object: `enabled` (whether `backends.<vendor>.enabled` leaves the backend on), `login`
 (`connected` or `signed_out`, present only when the probe found out) and `cli` with its `command`, its `path` on this
 host (omitted when the command does not resolve) and its `origin` (`env` when the environment sets the command, `default`
-when the module declares it). A field the host does not know is left out, never set to a zero value.
+when the module declares it). A field the host does not know is left out, never set to a zero value. The text table adds `disabled` after the
+name of a backend that the configuration switches off.
 
 ```json
 {"group": "backends", "name": "cedar", "state": "off",
@@ -575,9 +576,9 @@ A vendor that waits for a login is in `signedOut` as `{"vendor", "command"}`, an
 `default` is `true` on the model its backend names as its default, and `false` on the others.
 `hiddenBy` is on a hidden model only: `vendor` when the backend declares it hidden, `user` when
 `HERRSCHER_MODELS_HIDDEN` hides it. A backend switched off with `backends.<vendor>.enabled` is
-left out of the list entirely, `--all` included, and a new session on it is refused with the
+left out of the list entirely, `--all` included, and a new session on it, or a `session switch` onto it, is refused with the
 `herrscher config set backends.<vendor>.enabled true` command that turns it back on. A session already
-open keeps running. The key is read on each new session, so `config set` takes effect without a restart.
+open keeps running on its own backend. The key is read on each new session, so `config set` takes effect without a restart.
 A turn's cost is the one its backend reports. When the backend reports none, the host
 estimates it from the turn's tokens and the resolved model's prices: uncached input,
 output, cache read and cache write, each times its price, summed and divided by

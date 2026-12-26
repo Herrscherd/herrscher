@@ -5,6 +5,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -17,6 +18,7 @@ func testChooser(options Options, st *state.State, agents *agent.Store) *launch.
 		messages:       clitext.NewMessages(),
 		store:          st,
 		agents:         agents,
+		placer:         placerOver(st, newPlacement(st, fleet.Dialer{}, unknownVersion)),
 		backendEnabled: options.backendEnabled(),
 		defaultCmd:     options.DefaultCmd,
 	})

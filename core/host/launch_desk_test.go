@@ -77,7 +77,7 @@ func TestTheBalanceOfTheAccountsReachesTheLaunch(t *testing.T) {
 		reads map[contracts.ProfileName]limitRead
 		want  launch.Balance
 	}{
-		{"quota left", map[contracts.ProfileName]limitRead{"work": {used: 10}, "perso": {used: 10}}, launch.Balance{Outcome: launch.Kept}},
+		{"quota left", map[contracts.ProfileName]limitRead{"work": {used: 10}, "perso": {used: 10}}, launch.Balance{Outcome: launch.Kept, From: "work"}},
 		{"spent for another", map[contracts.ProfileName]limitRead{"work": {used: 100}, "perso": {used: 10}}, launch.Balance{Outcome: launch.Switched, From: "work", To: "perso"}},
 		{"all spent", map[contracts.ProfileName]limitRead{"": {used: 100}, "work": {used: 100}, "perso": {used: 100}}, launch.Balance{Outcome: launch.Exhausted, From: "work"}},
 	}

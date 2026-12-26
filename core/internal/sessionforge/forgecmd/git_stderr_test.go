@@ -101,6 +101,16 @@ exit 1
 	}
 }
 
+func TestPRGitSaysThatSSHWaitedForTheHostKey(t *testing.T) {
+	gitenvtest.Shim(t, "printf 'Host key verification failed.\\n' >&2\nexit 128\n")
+	_, err := checkout.Git(t.Context(), t.TempDir(), nil, "ls-remote")
+	english := clitext.NewMessages().For(i18n.English)
+	want := english.Text(clitext.SessionPRFailed, nil) + ": " + english.Text(clitext.GitHostKeyUnconfirmed, nil)
+	if rendered := renderPRFailure(err); rendered != want {
+		t.Fatalf("session pr failure = %q, want %q", rendered, want)
+	}
+}
+
 func TestPRGitOriginFailureKeepsGitsStderr(t *testing.T) {
 	gitenvtest.Shim(t, "printf 'fatal: not a git repository\\n' >&2\nexit 128\n")
 	_, err := checkout.Git(t.Context(), t.TempDir(), nil, "config", "--get", "remote.origin.url")

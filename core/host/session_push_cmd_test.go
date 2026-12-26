@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
+	"github.com/Herrscherd/herrscher/core/internal/sshpolicy"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -228,9 +229,49 @@ func TestSessionPushRefusesRemoteUnauthenticatedWithALocalizedError(t *testing.T
 	if err == nil {
 		t.Fatal("push against an unauthenticated remote succeeded")
 	}
-	if want := englishSessionGitText(t, clitext.SessionPushFailed); err.Error() != want {
+	phrase := englishSessionGitText(t, clitext.SessionPushFailed) + ": "
+	if !strings.HasPrefix(err.Error(), phrase) || !strings.Contains(err.Error(), "terminal prompts disabled") {
+		t.Fatalf("error = %q, want %q then the reason git gives", err.Error(), phrase)
+	}
+}
+
+func TestSessionPushSaysThatSSHWaitedForTheHostKey(t *testing.T) {
+	err := pushFailingWith(t, "Host key verification failed.\nfatal: Could not read from remote repository.\n")
+	want := englishSessionGitText(t, clitext.SessionPushFailed) + ": " + clitext.NewMessages().For(i18n.English).Text(clitext.GitHostKeyUnconfirmed, nil)
+	if err.Error() != want {
 		t.Fatalf("error = %q, want %q", err.Error(), want)
 	}
+}
+
+func TestSessionPushShowsAnyOtherOutputOfGitEscaped(t *testing.T) {
+	err := pushFailingWith(t, "git@forge.example: Permission denied (publickey).\n\033[31mred\n")
+	want := englishSessionGitText(t, clitext.SessionPushFailed) + `: git@forge.example: Permission denied (publickey).\n\x1b[31mred`
+	if err.Error() != want {
+		t.Fatalf("error = %q, want %q", err.Error(), want)
+	}
+}
+
+func pushFailingWith(t *testing.T, stderr string) error {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the failing git shim is an extensionless POSIX script, which PATHEXT never runs on Windows")
+	}
+	work, _ := gitFixture(t)
+	newWipBranch(t, work)
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := filepath.Join(t.TempDir(), "stderr")
+	if err = os.WriteFile(said, []byte(stderr), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitenvtest.BareShim(t, "case \"$1\" in ls-remote) cat '"+said+"' >&2; exit 128 ;; esac\nexec '"+realGit+"' \"$@\"\n")
+	_, err = runSessionPush(t, alphaGitState(t, state.Session{Dir: work}))
+	if err == nil {
+		t.Fatal("push succeeded although git could not read the remote")
+	}
+	return err
 }
 
 func TestSessionPushProtectsTheDefaultBranchesWhateverTheRegisteredBase(t *testing.T) {
@@ -268,13 +309,14 @@ func TestSessionPushProtectsTheDefaultBranchesWhateverTheRegisteredBase(t *testi
 	}
 }
 
-func TestSessionPushRunsItsRemoteGitWithoutATerminalPrompt(t *testing.T) {
+func TestSessionPushRunsItsRemoteGitAndSSHWithoutATerminalPrompt(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the recording git shim is an extensionless POSIX script, which PATHEXT never runs on Windows")
 	}
 	work, _ := gitFixture(t)
 	newWipBranch(t, work)
 	calls := shimRemoteGit(t)
+	gitenvtest.WithoutChosenSSH(t)
 	t.Setenv("GIT_TERMINAL_PROMPT", "")
 	if err := os.Unsetenv("GIT_TERMINAL_PROMPT"); err != nil {
 		t.Fatal(err)
@@ -285,10 +327,14 @@ func TestSessionPushRunsItsRemoteGitWithoutATerminalPrompt(t *testing.T) {
 	}
 	seen := make(map[string]bool)
 	for _, line := range strings.Split(strings.TrimSpace(readFileOrFail(t, calls)), "\n") {
-		command, prompt, _ := strings.Cut(line, " ")
+		command, settings, _ := strings.Cut(line, " ")
+		prompt, ssh, _ := strings.Cut(settings, " ")
 		seen[command] = true
 		if prompt != "0" {
 			t.Fatalf("git %s ran with GIT_TERMINAL_PROMPT=%s, want 0", command, prompt)
+		}
+		if ssh != sshpolicy.GitCommand() {
+			t.Fatalf("git %s ran with GIT_SSH_COMMAND=%s, want %s", command, ssh, sshpolicy.GitCommand())
 		}
 	}
 	for _, command := range []string{"ls-remote", "push"} {
@@ -307,7 +353,7 @@ func shimRemoteGit(t *testing.T) string {
 	dir := t.TempDir()
 	calls := filepath.Join(dir, "calls.log")
 	script := "#!/bin/sh\n" +
-		"case \"$1\" in ls-remote|push) echo \"$1 ${GIT_TERMINAL_PROMPT-unset}\" >> '" + calls + "' ;; esac\n" +
+		"case \"$1\" in ls-remote|push) echo \"$1 ${GIT_TERMINAL_PROMPT-unset} ${GIT_SSH_COMMAND-unset}\" >> '" + calls + "' ;; esac\n" +
 		"exec '" + realGit + "' \"$@\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -15,6 +16,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
 const (
@@ -50,7 +53,7 @@ func sessionPushVerb(name func(string) contracts.Name, messages *clitext.Message
 		}
 		view, err := pushSession(ctx, target)
 		if err != nil {
-			return contracts.Result{}, localizeFailure(messages, target.language, target.params, err, sessionPushFailures())
+			return contracts.Result{}, sessionPushFailure(messages, target, err)
 		}
 		if view.staleOriginHead {
 			warning, textErr := messages.Text(target.language, clitext.SessionPushStaleOriginHead, nil)
@@ -62,6 +65,16 @@ func sessionPushVerb(name func(string) contracts.Name, messages *clitext.Message
 		b, err := json.Marshal(view)
 		return contracts.DataResult(string(b)), err
 	}).Bound(sessionRemoteLimit).Access(authz.SessionResource).Reach(contracts.UIReachAll()).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
+}
+
+func sessionPushFailure(messages *clitext.Messages, target sessionGitTarget, err error) error {
+	reason := checkout.Reason(err)
+	if reason == nil || !errors.Is(err, errSessionPushFailed) {
+		return localizeFailure(messages, target.language, target.params, err, sessionPushFailures())
+	}
+	return localized.WrapDetailed(messages, target.language, err, clitext.SessionPushFailed, target.params, func(language i18n.Language) string {
+		return termpaint.Escape(messages.CauseDetail(language, reason)).String()
+	})
 }
 
 func sessionPushFailures() []failureCause {

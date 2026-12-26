@@ -395,6 +395,33 @@ func TestSessionEndReportsARemoteBranchThatCouldNotBeDeleted(t *testing.T) {
 	}
 }
 
+func TestSessionEndSaysWhyGitCouldNotDeleteTheRemoteBranch(t *testing.T) {
+	dir, st, head := mergedFeatureFixture(t)
+	pushPullRequestHead(t, dir, head)
+	_, refused := checkout.Git(t.Context(), dir, nil, "rev-parse", "--verify", "missing")
+	reason := checkout.Reason(refused)
+	if reason == nil {
+		t.Fatalf("control: git failed without an output: %v", refused)
+	}
+	needs := interceptGit(endNeeds(st), func(_ context.Context, args []string) (bool, string, error) {
+		if slices.Contains(args, "--heads") {
+			return true, head + "\trefs/heads/feat", nil
+		}
+		if slices.Contains(args, "--delete") {
+			return true, "", refused
+		}
+		return false, "", nil
+	})
+	out, err := endSession(t, needs, masterCloser(t, dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := englishText(t, clitext.SessionEndRemoteFailed, clitext.Params{clitext.ParamBranch: "feat"}) + ": " + reason.Error()
+	if !strings.Contains(out, want) {
+		t.Fatalf("end output %q does not carry the reason git gives, want %q", out, want)
+	}
+}
+
 func TestSessionEndKeepsTheBranchWhenTheWorktreeListFails(t *testing.T) {
 	dir, st, head := mergedFeatureFixture(t)
 	pushPullRequestHead(t, dir, head)

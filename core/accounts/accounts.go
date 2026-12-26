@@ -377,7 +377,9 @@ func parseLoginStatus(backend string, out []byte) (LoginStatus, error) {
 	var identity contracts.LoginIdentityReader
 	if decl, ok := declaration.Of(backend); ok && decl.LoginStatus != nil {
 		signedIn = decl.LoginStatus.SignedIn
-		identity, _ = decl.LoginStatus.(contracts.LoginIdentityReader)
+		if reader, reads := decl.LoginStatus.(contracts.LoginIdentityReader); reads {
+			identity = reader
+		}
 	}
 	status, err := readLoginStatus(out, signedIn, identity)
 	if err != nil {

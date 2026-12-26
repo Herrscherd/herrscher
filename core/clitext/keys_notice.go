@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the notice command: its listing and the facts of a finished turn.
 const (
 	NoticeListEmpty        = "cli.notice.list.empty"
 	NoticeListRow          = "cli.notice.list.row"

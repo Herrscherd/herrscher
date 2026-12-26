@@ -9,8 +9,8 @@ import (
 
 const factsCatalogEntry = `[{"id":"acme.model.fast","description":"Fast","other":"Fast"}]`
 
-func factsPlugin(kind string, manifest contracts.Manifest, catalog fstest.MapFS, models ...contracts.ModelSpec) contracts.Plugin {
-	plugin := servingPlugin(kind, models...)
+func factsPlugin(manifest contracts.Manifest, catalog fstest.MapFS, models ...contracts.ModelSpec) contracts.Plugin {
+	plugin := servingPlugin("acme", models...)
 	plugin.Manifest.Maker = manifest.Maker
 	plugin.Manifest.Access = manifest.Access
 	plugin.Catalog = catalog
@@ -24,39 +24,36 @@ func catalogWithKey() fstest.MapFS {
 	}
 }
 
-func entryOf(t *testing.T, entries []Entry, id string) Entry {
+func onlyEntry(t *testing.T, entries []Entry) Entry {
 	t.Helper()
-	for idx := range entries {
-		if entries[idx].ID == id {
-			return entries[idx]
-		}
+	if len(entries) != 1 {
+		t.Fatalf("the catalog offers %d models, want 1", len(entries))
 	}
-	t.Fatalf("model %s is not in the catalog", id)
-	return Entry{}
+	return entries[0]
 }
 
 func TestCatalogServesTheDeclaredMakerAndAccess(t *testing.T) {
-	plugins := []contracts.Plugin{factsPlugin("acme", contracts.Manifest{Maker: "Acme", Access: contracts.AccessKey}, nil,
+	plugins := []contracts.Plugin{factsPlugin(contracts.Manifest{Maker: "Acme", Access: contracts.AccessKey}, nil,
 		contracts.ModelSpec{ID: "acme-1", Label: "Acme 1", Arg: "acme-1", Route: contracts.RouteNative})}
-	entry := entryOf(t, Offered(plugins, contracts.PolicyAll, servedSources(t, plugins)), "acme-1")
+	entry := onlyEntry(t, Offered(plugins, contracts.PolicyAll, servedSources(t, plugins)))
 	if entry.Maker != "Acme" || entry.Access != string(contracts.AccessKey) {
 		t.Fatalf("maker %q, access %q; want Acme, key", entry.Maker, entry.Access)
 	}
 }
 
 func TestCatalogServesNoMakerOrAccessThatIsNotDeclared(t *testing.T) {
-	plugins := []contracts.Plugin{factsPlugin("acme", contracts.Manifest{}, nil,
+	plugins := []contracts.Plugin{factsPlugin(contracts.Manifest{}, nil,
 		contracts.ModelSpec{ID: "acme-1", Label: "Acme 1", Arg: "acme-1", Route: contracts.RouteNative})}
-	entry := entryOf(t, Offered(plugins, contracts.PolicyAll, servedSources(t, plugins)), "acme-1")
+	entry := onlyEntry(t, Offered(plugins, contracts.PolicyAll, servedSources(t, plugins)))
 	if entry.Maker != "" || entry.Access != "" {
 		t.Fatalf("maker %q, access %q; want none for an undeclared backend", entry.Maker, entry.Access)
 	}
 }
 
 func TestCatalogRefusesAnInvalidAccessButKeepsTheModels(t *testing.T) {
-	plugins := []contracts.Plugin{factsPlugin("acme", contracts.Manifest{Maker: "Acme", Access: "bogus"}, nil,
+	plugins := []contracts.Plugin{factsPlugin(contracts.Manifest{Maker: "Acme", Access: "bogus"}, nil,
 		contracts.ModelSpec{ID: "acme-1", Label: "Acme 1", Arg: "acme-1", Route: contracts.RouteNative})}
-	entry := entryOf(t, Offered(plugins, contracts.PolicyAll, servedSources(t, plugins)), "acme-1")
+	entry := onlyEntry(t, Offered(plugins, contracts.PolicyAll, servedSources(t, plugins)))
 	if entry.Access != "" || entry.Maker != "" {
 		t.Fatalf("maker %q, access %q; want none when the facts are invalid", entry.Maker, entry.Access)
 	}
@@ -66,18 +63,18 @@ func TestCatalogRefusesAnInvalidAccessButKeepsTheModels(t *testing.T) {
 }
 
 func TestCatalogKeepsTheTextsTheCatalogTranslates(t *testing.T) {
-	plugins := []contracts.Plugin{factsPlugin("acme", contracts.Manifest{}, catalogWithKey(),
+	plugins := []contracts.Plugin{factsPlugin(contracts.Manifest{}, catalogWithKey(),
 		contracts.ModelSpec{ID: "acme-1", Label: "Acme 1", Arg: "acme-1", Route: contracts.RouteNative, Description: "acme.model.fast"})}
-	entry := entryOf(t, Offered(plugins, contracts.PolicyAll, servedSources(t, plugins)), "acme-1")
+	entry := onlyEntry(t, Offered(plugins, contracts.PolicyAll, servedSources(t, plugins)))
 	if entry.Description != "acme.model.fast" {
 		t.Fatalf("description %q; want the translated key kept", entry.Description)
 	}
 }
 
 func TestCatalogDropsTheTextsOfAKeyTheCatalogLacks(t *testing.T) {
-	plugins := []contracts.Plugin{factsPlugin("acme", contracts.Manifest{}, catalogWithKey(),
+	plugins := []contracts.Plugin{factsPlugin(contracts.Manifest{}, catalogWithKey(),
 		contracts.ModelSpec{ID: "acme-1", Label: "Acme 1", Arg: "acme-1", Route: contracts.RouteNative, Description: "acme.model.missing", Role: "acme.role.missing"})}
-	entry := entryOf(t, Offered(plugins, contracts.PolicyAll, servedSources(t, plugins)), "acme-1")
+	entry := onlyEntry(t, Offered(plugins, contracts.PolicyAll, servedSources(t, plugins)))
 	if entry.Description != "" || entry.Role != "" {
 		t.Fatalf("description %q, role %q; want none for keys the catalog lacks", entry.Description, entry.Role)
 	}

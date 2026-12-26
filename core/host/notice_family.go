@@ -136,9 +136,9 @@ func turnReadyText(translator *clitext.Translator, ready bool) string {
 	return translator.Text(clitext.NoticeTurnNotReady, nil)
 }
 
-func turnDuration(ms *int64) int64 {
-	if ms == nil {
+func turnDuration(millis *int64) int64 {
+	if millis == nil {
 		return 0
 	}
-	return *ms
+	return *millis
 }

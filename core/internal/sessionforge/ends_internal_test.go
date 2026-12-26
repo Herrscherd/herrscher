@@ -46,13 +46,17 @@ func TestHeldEndsAreSortedAndForgotten(t *testing.T) {
 	}
 }
 
-func argValueOf(t *testing.T, notice contracts.Notice, name string) (string, bool) {
+func titleOf(t *testing.T, notice contracts.Notice) (string, bool) {
 	t.Helper()
 	for _, arg := range notice.Args {
-		if arg.Name() == name {
-			value, _ := arg.Value().(string)
-			return value, true
+		if arg.Name() != clitext.ParamTitle {
+			continue
 		}
+		title, ok := arg.Value().(string)
+		if !ok {
+			t.Fatalf("the title is a %T, want a string", arg.Value())
+		}
+		return title, true
 	}
 	return "", false
 }
@@ -62,14 +66,14 @@ func TestAMergedEndNoticeCarriesTheTitle(t *testing.T) {
 	if notice.Code != contracts.CodeSessionPRMerged {
 		t.Fatalf("code = %v, want the merged notice", notice.Code)
 	}
-	if title, ok := argValueOf(t, notice, clitext.ParamTitle); !ok || title != "Add the facts" {
+	if title, ok := titleOf(t, notice); !ok || title != "Add the facts" {
 		t.Fatalf("title = %q (present %v), want Add the facts", title, ok)
 	}
 }
 
 func TestAMergedEndNoticeWithoutTitleLeavesItOut(t *testing.T) {
 	notice := endNotice("alpha", forge.PullRequestRecord{Number: 7, State: contracts.PullRequestMerged})
-	if _, ok := argValueOf(t, notice, clitext.ParamTitle); ok {
+	if _, ok := titleOf(t, notice); ok {
 		t.Fatal("a merged notice without a title carries a title argument")
 	}
 }
@@ -79,14 +83,14 @@ func TestAClosedEndNoticeLeavesTheTitleOut(t *testing.T) {
 	if notice.Code != contracts.CodeSessionPRClosed {
 		t.Fatalf("code = %v, want the closed notice", notice.Code)
 	}
-	if _, ok := argValueOf(t, notice, clitext.ParamTitle); ok {
+	if _, ok := titleOf(t, notice); ok {
 		t.Fatal("a closed notice carries a title argument")
 	}
 }
 
 func TestAnEndNoticeEscapesTheTitle(t *testing.T) {
 	notice := endNotice("alpha", forge.PullRequestRecord{Number: 7, State: contracts.PullRequestMerged, Title: "\x1b[2Jpwned"})
-	title, _ := argValueOf(t, notice, clitext.ParamTitle)
+	title, _ := titleOf(t, notice)
 	if strings.Contains(title, "\x1b") {
 		t.Fatalf("title %q keeps the escape sequence", title)
 	}

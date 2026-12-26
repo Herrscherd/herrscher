@@ -78,7 +78,7 @@ func (n *sessionNotices) fleetAbout(session string, notice contracts.Notice) {
 	n.route("", session, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
 }
 
-func (n *sessionNotices) route(to, about string, event contracts.Event) {
+func (n *sessionNotices) route(target, about string, event contracts.Event) {
 	if n == nil {
 		return
 	}
@@ -86,10 +86,10 @@ func (n *sessionNotices) route(to, about string, event contracts.Event) {
 	defer n.mu.Unlock()
 	n.remember(about, event)
 	if n.publish == nil {
-		n.hold(to, event)
+		n.hold(target, event)
 		return
 	}
-	n.publish(to, event)
+	n.publish(target, event)
 }
 
 func (n *sessionNotices) remember(about string, event contracts.Event) {

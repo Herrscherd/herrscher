@@ -42,7 +42,7 @@ func repo(t *testing.T, files ...string) string {
 	return dir
 }
 
-func finish(t *testing.T, mark turnsummary.Mark) (files *int, ready bool) {
+func finish(t *testing.T, mark turnsummary.Mark) (*int, bool) {
 	t.Helper()
 	summary := mark.Finish(t.Context(), time.Now())
 	if summary.DurationMs == nil {

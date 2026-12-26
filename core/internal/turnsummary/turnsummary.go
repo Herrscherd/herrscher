@@ -1,3 +1,4 @@
+// Package turnsummary measures what one turn changed in its worktree.
 package turnsummary
 
 import (
@@ -16,6 +17,8 @@ import (
 const (
 	readLimit = 2 * time.Second
 	emptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
+	statusPrefix = len("XY ")
 )
 
 // Mark records the state of a worktree when a turn starts, to tell what the turn changed.
@@ -136,11 +139,11 @@ func status(ctx context.Context, dir string) ([]change, error) {
 	var changes []change
 	for index := 0; index < len(fields); index++ {
 		field := fields[index]
-		if len(field) < 4 {
+		if len(field) <= statusPrefix {
 			continue
 		}
 		code := field[:2]
-		changes = append(changes, change{path: field[3:], untracked: code == "??"})
+		changes = append(changes, change{path: field[statusPrefix:], untracked: code == "??"})
 		if code[0] == 'R' || code[0] == 'C' {
 			index++
 		}

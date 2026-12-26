@@ -10,9 +10,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -23,10 +23,10 @@ type lockedGate struct {
 	reason pause.Reason
 }
 
-func (g *lockedGate) Check(string) manager.BudgetCheck {
+func (g *lockedGate) Check(string) budget.Verdict {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return manager.BudgetCheck{Reason: g.reason}
+	return budget.Verdict{Reason: g.reason}
 }
 
 func (g *lockedGate) set(reason pause.Reason) {

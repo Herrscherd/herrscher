@@ -9,18 +9,19 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func archivedTranscripts(t *testing.T, h *Handler, prefix string) []string {
 	t.Helper()
-	entries, err := os.ReadDir(state.TranscriptsDir(h.partDir))
+	entries, err := os.ReadDir(transcripts.Dir(h.partDir))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var names []string
 	for _, entry := range entries {
 		if strings.HasPrefix(entry.Name(), prefix) {
-			names = append(names, filepath.Join(state.TranscriptsDir(h.partDir), entry.Name()))
+			names = append(names, filepath.Join(transcripts.Dir(h.partDir), entry.Name()))
 		}
 	}
 	return names
@@ -29,18 +30,18 @@ func archivedTranscripts(t *testing.T, h *Handler, prefix string) []string {
 func TestClosingASubagentMovesItsTranscriptAside(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	seedParentAndSubagent(t, st, "archive-tui")
-	appendTurns(t, h, "archive-tui", state.TranscriptEntry{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "ancien tour"})
+	appendTurns(t, h, "archive-tui", transcripts.Entry{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "ancien tour"})
 	if _, err := h.sessionCloseRun(context.Background(), args("name", "archive-tui")); err != nil {
 		t.Fatal(err)
 	}
-	if live := state.ReadTranscript(quietLog(), state.TranscriptPath(h.partDir, "archive-tui"), 0); len(live) != 0 {
+	if live := transcripts.Read(quietLog(), transcripts.Path(h.partDir, "archive-tui"), 0); len(live) != 0 {
 		t.Fatalf("live transcript still holds %+v after close", live)
 	}
 	archives := archivedTranscripts(t, h, "archive-tui.closed-")
 	if len(archives) != 1 {
 		t.Fatalf("archives = %v, want exactly one", archives)
 	}
-	kept := state.ReadTranscript(quietLog(), archives[0], 0)
+	kept := transcripts.Read(quietLog(), archives[0], 0)
 	if len(kept) != 1 || kept[0].Text != "ancien tour" {
 		t.Fatalf("archive = %+v, want the closed sub-agent's turn", kept)
 	}
@@ -49,14 +50,14 @@ func TestClosingASubagentMovesItsTranscriptAside(t *testing.T) {
 func TestAReusedSubagentNameStartsWithAnEmptyTranscript(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	seedParentAndSubagent(t, st, "archive-tui")
-	appendTurns(t, h, "archive-tui", state.TranscriptEntry{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "ancien tour"})
+	appendTurns(t, h, "archive-tui", transcripts.Entry{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "ancien tour"})
 	if _, err := h.sessionCloseRun(context.Background(), args("name", "archive-tui")); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Owned: true, Name: "archive-tui", Parent: "lead", ChannelID: "ch10", Type: "text", Worktree: "/wt/y"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if reused := state.ReadTranscript(quietLog(), state.TranscriptPath(h.partDir, "archive-tui"), 0); len(reused) != 0 {
+	if reused := transcripts.Read(quietLog(), transcripts.Path(h.partDir, "archive-tui"), 0); len(reused) != 0 {
 		t.Fatalf("new session inherited %+v from the closed one", reused)
 	}
 }
@@ -71,7 +72,7 @@ func TestClosingPastTheParentLimitDeletesTheArchiveOfTheDroppedAgent(t *testing.
 				t.Fatal(err)
 			}
 		}
-		appendTurns(t, h, name, state.TranscriptEntry{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "tour"})
+		appendTurns(t, h, name, transcripts.Entry{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "tour"})
 		if _, err := h.sessionCloseRun(context.Background(), args("name", name)); err != nil {
 			t.Fatal(err)
 		}
@@ -87,7 +88,7 @@ func TestClosingPastTheParentLimitDeletesTheArchiveOfTheDroppedAgent(t *testing.
 func TestClosingAParentDeletesTheArchivesOfItsSubagents(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	seedParentAndSubagent(t, st, "inventaire")
-	appendTurns(t, h, "inventaire", state.TranscriptEntry{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "tour"})
+	appendTurns(t, h, "inventaire", transcripts.Entry{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "tour"})
 	if _, err := h.sessionCloseRun(context.Background(), args("name", "inventaire")); err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +106,7 @@ func TestClosingAParentDeletesTheArchivesOfItsSubagents(t *testing.T) {
 func TestClosingASubagentOfAGoneParentDeletesItsArchive(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	seedParentAndSubagent(t, st, "inventaire-tui")
-	appendTurns(t, h, "inventaire-tui", state.TranscriptEntry{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "tour"})
+	appendTurns(t, h, "inventaire-tui", transcripts.Entry{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "tour"})
 	if _, err := st.RemoveSession("lead"); err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +121,7 @@ func TestClosingASubagentOfAGoneParentDeletesItsArchive(t *testing.T) {
 func TestAFailedSaveOfTheParentKeepsTheArchivesOfItsSubagents(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	seedParentAndSubagent(t, st, "inventaire")
-	appendTurns(t, h, "inventaire", state.TranscriptEntry{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "tour"})
+	appendTurns(t, h, "inventaire", transcripts.Entry{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "tour"})
 	if _, err := h.sessionCloseRun(context.Background(), args("name", "inventaire")); err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,7 @@
 package skilllibrary
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -95,5 +96,48 @@ func TestProjectionDropsTheCopiesOfAnInvisibleSkillEvenWhenItsConditionCannotBeR
 	}
 	if _, ok := alphaManifest(t, base)[copyKeyOf()]; ok {
 		t.Fatal("manifest still holds the copy of an invisible skill")
+	}
+}
+
+func TestProjectionReportsNoVersionForACopyItCouldNotPlace(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes in every directory")
+	}
+	lib, _ := libraryWithSkills(t, "web")
+	base := projectionBase(t)
+	parent := filepath.Dir(copyDirOf(base))
+	if err := os.MkdirAll(parent, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(parent, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(parent, 0o700); err != nil {
+			t.Errorf("restore %s: %v", parent, err)
+		}
+	})
+	report, err := projectRaw(lib, base, activeWeb(t, lib))
+	if err == nil {
+		t.Fatal("err = nil, want the refused placement reported")
+	}
+	if version, ok := report.Placed["web"]; ok {
+		t.Fatalf("Placed[web] = %d, want no version for a copy that is not there", version)
+	}
+}
+
+func TestProjectionReportsTheVersionInPlaceWhenTheNextOneCannotBeStaged(t *testing.T) {
+	lib, _ := libraryWithSkills(t, "web")
+	base := projectionBase(t)
+	projectSession(t, lib, base, "alpha", "web")
+	standings := activeWeb(t, lib)
+	standings[0].Current.Number = 2
+	standings[0].Current.Digest = "missing"
+	report, err := projectRaw(lib, base, standings)
+	if !errors.Is(err, ErrUnknownVersion) {
+		t.Fatalf("err = %v, want ErrUnknownVersion", err)
+	}
+	if version := report.Placed["web"]; version != 1 {
+		t.Fatalf("Placed[web] = %d, want the version 1 still in place", version)
 	}
 }

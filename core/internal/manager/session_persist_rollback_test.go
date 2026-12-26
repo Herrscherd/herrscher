@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func unwritableState(t *testing.T) *state.State {
@@ -37,7 +38,7 @@ func TestSessionCreateRollsBackWhenPersistFails(t *testing.T) {
 			wt := &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}
 			st := unwritableState(t)
 			st.Home = tc.home
-			h := NewHandler(clitext.NewMessages(), d, sup, wt, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st))
+			h := NewHandler(clitext.NewMessages(), d, sup, wt, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st), transcripts.NewCache(quietLog()))
 
 			if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err == nil {
 				t.Fatal("expected a persist error")

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/runner"
@@ -43,20 +44,28 @@ type Needs struct {
 	Source  func() (Source, bool)
 	Now     func() time.Time
 	Rounds  Rounds
+	Launch  Launcher
 }
 
 // Desk registers hosts, checks them and brings the binary to them.
 type Desk struct {
-	hosts   Store
-	connect Connector
-	source  func() (Source, bool)
-	now     func() time.Time
-	rounds  Rounds
+	hosts    Store
+	connect  Connector
+	source   func() (Source, bool)
+	now      func() time.Time
+	rounds   Rounds
+	launch   Launcher
+	startsMu sync.Mutex
+	starting map[string]bool
 }
 
 // NewDesk returns the desk that works with needs.
 func NewDesk(needs Needs) *Desk {
-	return &Desk{hosts: needs.Hosts, connect: needs.Connect, source: needs.Source, now: needs.Now, rounds: needs.Rounds}
+	launch := needs.Launch
+	if launch == nil {
+		launch = execLaunch
+	}
+	return &Desk{hosts: needs.Hosts, connect: needs.Connect, source: needs.Source, now: needs.Now, rounds: needs.Rounds, launch: launch, starting: make(map[string]bool)}
 }
 
 // Hosts returns the registered hosts, sorted by name.

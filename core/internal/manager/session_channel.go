@@ -176,6 +176,11 @@ func (h *Handler) announcingAdmin(adopted string, gateways []string, home channe
 	return home
 }
 
+// ChannelRef returns how the gateway that holds the channel of session refers to it.
+func (h *Handler) ChannelRef(session state.Session) string {
+	return channelRef(h.adminFor(session), session.ChannelID)
+}
+
 func channelRef(admin channelAdmin, channelID string) string {
 	if admin == nil {
 		return channelID

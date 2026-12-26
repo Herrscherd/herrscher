@@ -129,6 +129,9 @@ type world struct {
 	handed      int
 
 	writerErr error
+	pending   bool
+	carried   sessionmove.Uncommitted
+	carryErr  error
 	failures  []error
 	onFailure func()
 }
@@ -160,12 +163,33 @@ func (w *world) mover(lifetime context.Context) *relocation.Mover {
 				w.onFailure()
 			}
 		},
+		ApprovalPending: func(string) bool { return w.pending },
+		Uncommitted: func(context.Context, string) (sessionmove.Uncommitted, error) {
+			return w.carried, w.carryErr
+		},
 	})
 }
 
 func (w *world) move(t *testing.T, host string) (relocation.Receipt, error) {
 	t.Helper()
 	return w.mover(t.Context()).Move(t.Context(), relocation.Request{Session: "alpha", Host: host})
+}
+
+func (w *world) check(t *testing.T, request relocation.Request) relocation.Forecast {
+	t.Helper()
+	request.Session = "alpha"
+	forecast := w.mover(t.Context()).Check(t.Context(), request)
+	w.requireUnmoved(t)
+	return forecast
+}
+
+func (w *world) requireUnmoved(t *testing.T) {
+	t.Helper()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if steps := w.steps.told(); len(steps) != 0 || len(w.restarts) != 0 || w.held != 0 || w.places != 0 {
+		t.Fatalf("a check acted: steps %v, restarts %v, session held %d time(s), %d place(s) kept", steps, w.restarts, w.held, w.places)
+	}
 }
 
 func (w *world) Find(string) (relocation.Session, error) {

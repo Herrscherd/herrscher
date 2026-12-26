@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 var errTraceRefused = errors.New("transcript write refused")
@@ -18,7 +19,7 @@ func abandonNeeds(h *hub, agent standInAgent) driverNeeds {
 		name: "main",
 		link: agent.link(),
 		sink: sessionSink{
-			Transcript: func(e state.TranscriptEntry) error { return h.appendTranscript("main", e) },
+			Transcript: func(e transcripts.Entry) error { return h.appendTranscript("main", e) },
 			Marks:      liveMarks{hub: h, session: state.Session{Person: authz.LocalPersonID, Name: "main"}},
 		},
 	}
@@ -26,7 +27,7 @@ func abandonNeeds(h *hub, agent standInAgent) driverNeeds {
 
 func refusingNotices(needs driverNeeds) driverNeeds {
 	transcript := needs.sink.Transcript
-	needs.sink.Transcript = func(e state.TranscriptEntry) error {
+	needs.sink.Transcript = func(e transcripts.Entry) error {
 		if e.Kind == turnInterruptedKind {
 			return errTraceRefused
 		}
@@ -41,7 +42,7 @@ func TestTurnAbandonedWhileAwaitingWritesItsNoticeBeforeSettling(t *testing.T) {
 	agent := newStandInAgent()
 	event := agent.hangsUp(t, testDriver(abandonNeeds(h, agent)), inputFrame("question"))
 
-	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
+	entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10)
 	if len(entries) != 2 || entries[0].Role != "user" || entries[1].Kind != turnInterruptedKind || entries[1].TurnID != event.TurnID {
 		t.Fatalf("transcript = %+v, want the question then the interruption of its turn", entries)
 	}
@@ -56,7 +57,7 @@ func TestTurnAbandonedKeepsItsMarkWhenTheNoticeIsRefused(t *testing.T) {
 	agent := newStandInAgent()
 	event := agent.hangsUp(t, testDriver(refusingNotices(abandonNeeds(h, agent))), inputFrame("question"))
 
-	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
+	entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10)
 	if len(entries) != 1 || entries[0].Role != "user" {
 		t.Fatalf("transcript = %+v, want the question alone when the notice is refused", entries)
 	}
@@ -81,7 +82,7 @@ func TestTurnAbandonedWhenTheBridgeCannotBeReachedWritesItsNotice(t *testing.T) 
 	awaitSignal(t, pollEvery(t, time.Millisecond), "the turn is abandoned", func() bool { return len(abandonedTexts(tap.snapshot())) == 1 })
 	stop()
 
-	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
+	entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10)
 	if len(entries) != 2 || entries[1].Kind != turnInterruptedKind {
 		t.Fatalf("transcript = %+v, want the question then the interruption", entries)
 	}
@@ -96,7 +97,7 @@ func TestTurnAbandonedByHostStopLeavesItsMarkForTheNextStart(t *testing.T) {
 	agent := newStandInAgent()
 	event := agent.isLeftWithoutAnswer(t, testDriver(abandonNeeds(h, agent)), inputFrame("question"))
 
-	if entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10); len(entries) != 1 {
+	if entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10); len(entries) != 1 {
 		t.Fatalf("transcript = %+v, want the question alone while the host stops", entries)
 	}
 	sess, _ := st.FindSession("main")
@@ -104,7 +105,7 @@ func TestTurnAbandonedByHostStopLeavesItsMarkForTheNextStart(t *testing.T) {
 		t.Fatalf("mark = %q, want %q kept for the next start", sess.InterruptedTurn, event.TurnID)
 	}
 	h.announceInterruptedTurn(sess)
-	if entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10); len(entries) != 2 || entries[1].Kind != turnInterruptedKind {
+	if entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10); len(entries) != 2 || entries[1].Kind != turnInterruptedKind {
 		t.Fatalf("transcript = %+v, want the notice written at the next start", entries)
 	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestSessionSwitchRetargetsAndRestartsWithSeed(t *testing.T) {
@@ -15,10 +16,10 @@ func TestSessionSwitchRetargetsAndRestartsWithSeed(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Vendor: "banyan", Cmd: "banyan --model banyan-opal-4-8", ResumeToken: "old"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := state.AppendTranscript(quietLog(), state.TranscriptPath(h.PartDir(), "alpha"), state.TranscriptEntry{Role: "user", Text: "bonjour"}); err != nil {
+	if err := transcripts.Append(quietLog(), transcripts.Path(h.PartDir(), "alpha"), transcripts.Entry{Role: "user", Text: "bonjour"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := state.AppendTranscript(quietLog(), state.TranscriptPath(h.PartDir(), "alpha"), state.TranscriptEntry{Role: "assistant", Text: "salut"}); err != nil {
+	if err := transcripts.Append(quietLog(), transcripts.Path(h.PartDir(), "alpha"), transcripts.Entry{Role: "assistant", Text: "salut"}); err != nil {
 		t.Fatal(err)
 	}
 

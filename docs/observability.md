@@ -189,13 +189,14 @@ backend. `--json` prints the same snapshot as structured data for a script. A ga
 A backend check also carries a `backend` object: `enabled` (whether `backends.<vendor>.enabled` leaves the backend on, absent when the configuration cannot be read), `login`
 (`connected` or `signed_out`, present only when the probe found out) and `cli` with its `command`, its `path` on this
 host (omitted when the command does not resolve) and its `origin` (`env` when the environment sets the command, `default`
-when the module declares it). A field the host does not know is left out, never set to a zero value. The text table adds `disabled` after the
+when the module declares it). `cli.version` is the version the probe reported, and `cli.install` is the install command the module declares, as a list of words: the host shows it and never runs it. Both are left out when unknown or not declared. A field the host does not know is left out, never set to a zero value. The root of the snapshot carries `language`, the configured setting `auto`, `fr` or `en` (`auto` stays `auto` when the operator language is only deduced), and it is absent when the configuration cannot be read or when its value is not a supported language. The text table adds `disabled` after the
 name of a backend that the configuration switches off.
 
 ```json
 {"group": "backends", "name": "cedar", "state": "off",
  "backend": {"enabled": true, "login": "signed_out",
-             "cli": {"command": "cedar", "path": "/usr/local/bin/cedar", "origin": "default"}}}
+             "cli": {"command": "cedar", "path": "/usr/local/bin/cedar", "origin": "default",
+                     "version": "1.4.2", "install": ["npm", "install", "-g", "cedar"]}}}
 ```
 
 Each probe runs under a bounded pool with a five second limit. `--deep` lifts the

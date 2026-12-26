@@ -103,11 +103,15 @@ func (m *memoryRules) Agree(rule approval.Rule) error {
 
 type memoryLedger struct {
 	grants int
+	remote int
 	err    error
 }
 
-func (m *memoryLedger) RecordApproval(time.Time) error {
+func (m *memoryLedger) RecordApproval(_ time.Time, remote bool) error {
 	m.grants++
+	if remote {
+		m.remote++
+	}
 	return m.err
 }
 

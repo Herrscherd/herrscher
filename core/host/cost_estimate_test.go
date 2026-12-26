@@ -5,7 +5,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -14,13 +14,13 @@ func spruceRates() modelcatalog.Rates {
 }
 
 func TestCompleteTurnStoresEstimatedCostInTranscript(t *testing.T) {
-	var entries []state.TranscriptEntry
+	var entries []transcripts.Entry
 	agent := newStandInAgent()
 	d := testDriver(driverNeeds{
 		name:  "s1",
 		link:  agent.link(),
 		terms: func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
-		sink:  sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
+		sink:  sessionSink{Transcript: func(e transcripts.Entry) error { entries = append(entries, e); return nil }},
 	})
 	event := contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true, TokensIn: 1000, Tokens: 500}
 

@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestLastMatchesFullReadForEveryLimit(t *testing.T) {
@@ -25,7 +23,7 @@ func TestLastMatchesFullReadForEveryLimit(t *testing.T) {
 	writeFile(t, path, body.String())
 
 	for _, limit := range []int{1, 3, 50, 200, 5000} {
-		requireSameEntries(t, Last(quietLog(), path, limit), state.ReadTranscript(quietLog(), path, limit), limit)
+		requireSameEntries(t, Last(quietLog(), path, limit), Read(quietLog(), path, limit), limit)
 	}
 }
 
@@ -38,7 +36,7 @@ func TestLastKeepsAnEntryLargerThanTheFirstWindow(t *testing.T) {
 			`{"ts":"c","role":"user","text":"after"}`+"\n")
 
 	got := Last(quietLog(), path, 2)
-	requireSameEntries(t, got, state.ReadTranscript(quietLog(), path, 2), 2)
+	requireSameEntries(t, got, Read(quietLog(), path, 2), 2)
 	if len(got) != 2 || got[0].Ts != "b" || len(got[0].Text) != len(huge) {
 		t.Fatalf("Last(quietLog(), 2) lost the oversized entry: %d entries", len(got))
 	}
@@ -55,7 +53,7 @@ func TestLastOfMissingOrEmptyTranscriptIsNil(t *testing.T) {
 	}
 }
 
-func requireSameEntries(t *testing.T, got, want []state.TranscriptEntry, limit int) {
+func requireSameEntries(t *testing.T, got, want []Entry, limit int) {
 	t.Helper()
 	gotJSON, err := json.Marshal(got)
 	if err != nil {

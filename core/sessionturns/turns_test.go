@@ -9,12 +9,12 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 func TestGroupMarksOnlyTheTurnsWhoseEndIsInTheTranscript(t *testing.T) {
-	turns := Group([]state.TranscriptEntry{
+	turns := Group([]transcripts.Entry{
 		{Ts: "t1", Role: "user", Text: "first", TurnID: "a"},
 		{Ts: "t2", Role: "assistant", Text: "one", TurnID: "a"},
 		{Ts: "t3", Role: "user", Text: "second", TurnID: "b"},
@@ -29,7 +29,7 @@ func TestGroupMarksOnlyTheTurnsWhoseEndIsInTheTranscript(t *testing.T) {
 }
 
 func TestGroupKeepsAMessageOfTheRunningTurnInThatTurn(t *testing.T) {
-	turns := Group([]state.TranscriptEntry{
+	turns := Group([]transcripts.Entry{
 		{Ts: "t1", Role: "user", Text: "first", TurnID: "a"},
 		{Ts: "t2", Role: "user", Text: "more", TurnID: "a"},
 		{Ts: "t3", Role: "assistant", Text: "one", TurnID: "a"},
@@ -40,9 +40,9 @@ func TestGroupKeepsAMessageOfTheRunningTurnInThatTurn(t *testing.T) {
 }
 
 func TestGroupFinishesAnInterruptedTurn(t *testing.T) {
-	turns := Group([]state.TranscriptEntry{
+	turns := Group([]transcripts.Entry{
 		{Ts: "t1", Role: "user", Text: "first", TurnID: "b"},
-		{Ts: "t2", Role: "notice", Kind: state.KindTurnInterrupted, TurnID: "b"},
+		{Ts: "t2", Role: "notice", Kind: transcripts.KindTurnInterrupted, TurnID: "b"},
 	})
 	if len(turns) != 1 || !turns[0].Interrupted || !turns[0].Finished {
 		t.Fatalf("turns = %+v, want an interrupted finished turn", turns)

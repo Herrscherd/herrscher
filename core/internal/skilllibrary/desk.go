@@ -35,10 +35,11 @@ type Written struct {
 	Findings []skills.Finding
 }
 
-// Listed is one skill the actor can read, with the description its current version gives. Unreadable says that this version could not be opened.
+// Listed is one skill the actor can read, with the description its current version gives. Unreadable says that this version or its SKILL.md body could not be read, so that its numbers are unknown.
 type Listed struct {
 	Skill       Skill
 	Description string
+	OpenTokens  int
 	Unreadable  bool
 }
 
@@ -135,7 +136,11 @@ func (d *Desk) listed(skill Skill) Listed {
 		return Listed{Skill: skill, Unreadable: true}
 	}
 	defer func() { obs.LogCleanup(content.Close()) }()
-	return Listed{Skill: skill, Description: skills.Describe(content.FS())}
+	body, err := skills.BodyOf(content.FS())
+	if err != nil {
+		return Listed{Skill: skill, Unreadable: true}
+	}
+	return Listed{Skill: skill, Description: skills.Describe(content.FS()), OpenTokens: skills.BodyTokens(body)}
 }
 
 // Create adds the skill of spec to the library, whose first version holds content.

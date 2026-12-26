@@ -2,42 +2,36 @@ package usage
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/contextwindow"
-	"github.com/Herrscherd/herrscher/internal/filelock"
-	"github.com/Herrscherd/herrscher/internal/jsonl"
+	"github.com/Herrscherd/herrscher/core/internal/dayfiles"
 )
 
 // Retention is how long a daily ledger file is kept before it is pruned.
-const Retention = 120 * day
+const Retention = dayfiles.Retention
 
 // ErrLedgerTruncated reports a daily ledger file too large to be read whole, so that the
 // totals of its day would be wrong.
 var ErrLedgerTruncated = errors.New("usage: a day of the ledger is too large, its totals would be wrong")
 
 // ErrRecordTooLong reports a record whose ledger line would not fit the reader's line bound, so it is refused before any write.
-var ErrRecordTooLong = errors.New("usage: a record is too long for one ledger line")
+var ErrRecordTooLong = dayfiles.ErrRecordTooLong
 
 const (
-	dayLayout     = time.DateOnly
-	fileExt       = ".jsonl"
-	lockExt       = ".lock"
-	lockDirExt    = ".locks"
-	maxLedgerFile = 64 << 20
-	maxLedgerLine = 64 << 10
-	dirMode       = 0o700
-	fileMode      = 0o600
+	fileExt       = dayfiles.Ext
+	lockExt       = dayfiles.LockExt
+	maxLedgerFile = dayfiles.MaxFile
+	maxLedgerLine = dayfiles.MaxLine
+	dirMode       = dayfiles.DirMode
+	fileMode      = dayfiles.FileMode
 )
 
 // Record is one line of the ledger: what one model spent during one terminal reply.
@@ -95,109 +89,28 @@ func (l Ledger) Append(ctx context.Context, records []Record) error {
 	}
 	lines := make(map[string][]byte)
 	for index := range records {
-		line, err := encodeLine(records[index])
+		line, err := dayfiles.Encode(records[index])
 		if err != nil {
-			return err
+			return fmt.Errorf("usage record: %w", err)
 		}
 		name := fileName(records[index].Time)
 		lines[name] = append(append(lines[name], line...), '\n')
 	}
-	if err := writeDays(ctx, l.Dir, l.lockDir(), lines); err != nil {
-		return err
+	for _, name := range slices.Sorted(maps.Keys(lines)) {
+		if err := dayfiles.Append(ctx, l.Dir, name, lines[name]); err != nil {
+			return fmt.Errorf("usage ledger: %w", err)
+		}
 	}
 	return l.Prune()
 }
 
-func encodeLine(record Record) ([]byte, error) {
-	line, err := json.Marshal(record)
-	if err != nil {
-		return nil, fmt.Errorf("usage record: %w", err)
-	}
-	if len(line) >= maxLedgerLine {
-		return nil, fmt.Errorf("usage record: %w", ErrRecordTooLong)
-	}
-	return line, nil
-}
-
 func (l Ledger) lockDir() string {
-	return filepath.Clean(l.Dir) + lockDirExt
-}
-
-func writeDays(ctx context.Context, dir, lockDir string, lines map[string][]byte) error {
-	if err := os.MkdirAll(dir, dirMode); err != nil {
-		return fmt.Errorf("usage ledger: %w", err)
-	}
-	if err := os.MkdirAll(lockDir, dirMode); err != nil {
-		return fmt.Errorf("usage ledger: %w", err)
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return fmt.Errorf("usage ledger: %w", err)
-	}
-	lockRoot, err := os.OpenRoot(lockDir)
-	if err != nil {
-		return errors.Join(fmt.Errorf("usage ledger: %w", err), root.Close())
-	}
-	for _, name := range slices.Sorted(maps.Keys(lines)) {
-		if err := appendDay(ctx, lockRoot, root, name, lines[name]); err != nil {
-			return errors.Join(err, lockRoot.Close(), root.Close())
-		}
-	}
-	return errors.Join(lockRoot.Close(), root.Close())
-}
-
-func appendDay(ctx context.Context, lockRoot, root *os.Root, name string, data []byte) error {
-	release, err := filelock.AcquireIn(ctx, lockRoot, name+lockExt)
-	if err != nil {
-		return fmt.Errorf("usage ledger: %w", err)
-	}
-	defer release()
-	return appendFile(root, name, data)
+	return dayfiles.LockDir(l.Dir)
 }
 
 // Prune removes the daily files older than the retention, and the lock files of those days.
 func (l Ledger) Prune() error {
-	cutoff := truncDay(l.Now().Add(-Retention))
-	if err := removeBefore(l.Dir, cutoff, dayOf); err != nil {
-		return err
-	}
-	return removeBefore(l.lockDir(), cutoff, lockDay)
-}
-
-func removeBefore(dir string, cutoff time.Time, parse func(string) (time.Time, bool)) error {
-	root, err := os.OpenRoot(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("usage ledger: %w", err)
-	}
-	return errors.Join(removeOlderIn(root, cutoff, parse), root.Close())
-}
-
-func removeOlderIn(root *os.Root, cutoff time.Time, parse func(string) (time.Time, bool)) error {
-	entries, err := fs.ReadDir(root.FS(), ".")
-	if err != nil {
-		return fmt.Errorf("usage ledger: %w", err)
-	}
-	for _, entry := range entries {
-		at, ok := parse(entry.Name())
-		if !ok || !at.Before(cutoff) {
-			continue
-		}
-		if err := root.Remove(entry.Name()); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("usage ledger: %w", err)
-		}
-	}
-	return nil
-}
-
-func lockDay(name string) (time.Time, bool) {
-	base, ok := strings.CutSuffix(name, lockExt)
-	if !ok {
-		return time.Time{}, false
-	}
-	return dayOf(base)
+	return dayfiles.Prune(l.Dir, truncDay(l.Now().Add(-Retention)))
 }
 
 // Records returns the records of the period, read-only and shared with the cache.
@@ -257,27 +170,14 @@ func (l Ledger) readDay(root *os.Root, name string, since time.Time) ([]Record, 
 	return days.read(root, name, since)
 }
 
-func appendFile(root *os.Root, name string, data []byte) error {
-	if _, err := jsonl.AppendLineIn(root, name, data, fileMode); err != nil {
-		return fmt.Errorf("usage ledger: %w", err)
-	}
-	return nil
-}
-
 func fileName(at time.Time) string {
-	return at.UTC().Format(dayLayout) + fileExt
+	return dayfiles.FileName(at)
 }
 
 func dayOf(name string) (time.Time, bool) {
-	base, ok := strings.CutSuffix(name, fileExt)
-	if !ok {
-		return time.Time{}, false
-	}
-	at, err := time.Parse(dayLayout, base)
-	return at, err == nil
+	return dayfiles.DayOf(name)
 }
 
 func truncDay(instant time.Time) time.Time {
-	utc := instant.UTC()
-	return time.Date(utc.Year(), utc.Month(), utc.Day(), 0, 0, 0, 0, time.UTC)
+	return dayfiles.TruncDay(instant)
 }

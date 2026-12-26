@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func (h *Handler) removeSession(sess state.Session) error {
@@ -19,8 +20,8 @@ func (h *Handler) removeSession(sess state.Session) error {
 	agent := h.closedAgentOf(sess)
 	archive := closedTranscriptName(sess.Name)
 	agent.Transcript = archive
-	live := state.TranscriptPath(h.partDir, sess.Name)
-	if err := state.MoveSessionFile(live, state.TranscriptPath(h.partDir, archive)); err != nil {
+	live := transcripts.Path(h.partDir, sess.Name)
+	if err := state.MoveSessionFile(live, transcripts.Path(h.partDir, archive)); err != nil {
 		return err
 	}
 	h.folds.Forget(live)
@@ -35,12 +36,12 @@ func (h *Handler) removeSession(sess state.Session) error {
 
 func (h *Handler) removeReleasedArchives(released []string) {
 	for _, archive := range released {
-		h.warnIfFailed(state.RemoveTranscript(state.TranscriptPath(h.partDir, archive)), "remove archived transcript "+archive)
+		h.warnIfFailed(transcripts.Remove(transcripts.Path(h.partDir, archive)), "remove archived transcript "+archive)
 	}
 }
 
 func (h *Handler) restoreClosedTranscript(archive, name string) {
-	if err := state.MoveSessionFile(state.TranscriptPath(h.partDir, archive), state.TranscriptPath(h.partDir, name)); err != nil {
+	if err := state.MoveSessionFile(transcripts.Path(h.partDir, archive), transcripts.Path(h.partDir, name)); err != nil {
 		h.log.Warn("restore the transcript of a session whose removal failed", "session", name, "err", err)
 	}
 }
@@ -50,10 +51,10 @@ func closedTranscriptName(name string) string {
 }
 
 func (h *Handler) closedAgentOf(sess state.Session) state.ClosedAgent {
-	tally := h.folds.Tally(state.TranscriptPath(h.partDir, sess.Name))
+	tally := h.folds.Tally(transcripts.Path(h.partDir, sess.Name))
 	status := tally.Status
 	if status == "" {
-		status = state.AgentOpen
+		status = transcripts.OutcomeOpen
 	}
 	return state.ClosedAgent{
 		Name:    sess.Name,

@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -19,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/movecmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -36,6 +38,7 @@ type moveAssembly struct {
 	supervisor supervisorRestarter
 	placer     hostPlacer
 	partDir    string
+	approvals  *approvaldesk.Desk
 }
 
 func newSessionMover(lifetime context.Context, assembly moveAssembly) *relocation.Mover {
@@ -54,6 +57,8 @@ func newSessionMover(lifetime context.Context, assembly moveAssembly) *relocatio
 		Hosts:           moveHosts{hostPlacer: assembly.placer},
 		CheckWriter:     seat.checkWriter,
 		PostponedFailed: seat.reportPostponed,
+		ApprovalPending: awaitingApproval(assembly.approvals),
+		Uncommitted:     sessionmove.ReadUncommitted,
 	})
 }
 
@@ -63,7 +68,25 @@ func sessionMoveCmd(name func(string) contracts.Name, messages *clitext.Messages
 		Mover:     mover,
 		Language:  languageOfSessions(store, lang),
 		LocalHost: fleet.Local,
+		Explain: func(lang i18n.Language, refusal error) error {
+			return LocalizeError(messages, lang, refusal)
+		},
 	})
+}
+
+func awaitingApproval(desk *approvaldesk.Desk) func(session string) bool {
+	return func(session string) bool {
+		if desk == nil {
+			return false
+		}
+		waiting := desk.Waiting()
+		for index := range waiting {
+			if waiting[index].Session == session {
+				return true
+			}
+		}
+		return false
+	}
 }
 
 type movingSessions struct {
@@ -120,7 +143,7 @@ func (m movingSessions) ClaimIdle(name string) (func(), bool) {
 }
 
 func (m movingSessions) HandOver(ctx context.Context, name string) bool {
-	return manager.DeliverHandoff(ctx, m.store.Log(), m.seed, m.refuse, state.TranscriptPath(m.partDir, name), name)
+	return manager.DeliverHandoff(ctx, m.store.Log(), m.seed, m.refuse, transcripts.Path(m.partDir, name), name)
 }
 
 func (m movingSessions) checkWriter(ctx context.Context, session string) error {

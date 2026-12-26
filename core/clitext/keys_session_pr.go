@@ -77,8 +77,6 @@ const (
 	SessionPRRecordMismatch     = "cli.session.pr.record_mismatch"
 	SessionPRUnknownValue       = "cli.session.pr.unknown_value"
 	SessionPRReviewNudge        = "cli.session.pr.review_nudge"
-	SessionPREndedMerged        = "cli.session.pr.ended_merged"
-	SessionPREndedClosed        = "cli.session.pr.ended_closed"
 	SessionEnded                = "cli.session.end.done"
 	SessionEndRemoteDeleted     = "cli.session.end.remote_deleted"
 	SessionEndRemoteKept        = "cli.session.end.remote_kept"
@@ -218,8 +216,6 @@ func sessionPRKeys() map[Key][]string {
 		SessionPRRecordMismatch:     nil,
 		SessionPRUnknownValue:       {ParamValue},
 		SessionPRReviewNudge:        {ParamNumber, ParamCount, ParamData},
-		SessionPREndedMerged:        {ParamName, ParamNumber},
-		SessionPREndedClosed:        {ParamName, ParamNumber},
 		SessionEnded:                {ParamName},
 		SessionEndRemoteDeleted:     {ParamBranch},
 		SessionEndRemoteKept:        {ParamBranch},

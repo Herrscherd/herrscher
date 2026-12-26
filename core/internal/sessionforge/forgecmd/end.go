@@ -1,6 +1,7 @@
 package forgecmd
 
 import (
+	"cmp"
 	"context"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 )
 
@@ -66,7 +68,7 @@ func (c commands) remoteText(language i18n.Language, ended sessionforge.Ended) (
 		if err != nil {
 			return "", err
 		}
-		return text + c.Messages.CauseDetail(language, lineError{ended.RemoteCause}), nil
+		return text + c.Messages.CauseDetail(language, lineError{cmp.Or(checkout.Reason(ended.RemoteCause), ended.RemoteCause)}), nil
 	case sessionforge.BranchKept, sessionforge.BranchUnverified, sessionforge.BranchCheckedOut:
 	}
 	return c.say(language, clitext.SessionEndRemoteKept, branch)

@@ -6,19 +6,8 @@ import (
 	"testing"
 )
 
-func TestPrivateStateFilesAndDirectoriesAreOwnerOnly(t *testing.T) {
+func TestTheStateFileAndItsDirectoryAreOwnerOnly(t *testing.T) {
 	root := t.TempDir()
-
-	journal := filepath.Join(root, "participants", "a.log")
-	_, err := AppendParticipant(quietLog(), journal, "u1")
-	must(t, err)
-	assertMode(t, journal, 0o600)
-	assertMode(t, filepath.Dir(journal), 0o750)
-
-	transcript := TranscriptPath(filepath.Join(root, "sessions"), "s1")
-	must(t, AppendTranscript(quietLog(), transcript, TranscriptEntry{Ts: "t", Role: "user", Text: "hi"}))
-	assertMode(t, transcript, 0o600)
-	assertMode(t, filepath.Dir(transcript), 0o750)
 
 	statePath := filepath.Join(root, "state", "state.json")
 	must(t, NewState(statePath).Save())

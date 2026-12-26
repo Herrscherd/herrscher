@@ -205,9 +205,6 @@ linters:
       - path: ^connector_browser\.go$
         linters: [gosec]
         text: "^G204:"
-      - path: ^core/internal/manager/session\.go$
-        linters: [misspell]
-        text: "marrage"
       - path: ^core/internal/agent/(agent|store|selftools)\.go$
         linters: [gosec]
         text: "^G(304|204|703):"
@@ -239,6 +236,9 @@ linters:
         linters: [gosec]
         text: "^G101:"
       - path: ^core/(identity|scope|service|keyproxy|internal/(forge|runner|supervisor|worktree|checkpoint|sessiondiff))/
+        linters: [gosec]
+        text: "^G204:"
+      - path: ^core/internal/fleet/start\.go$
         linters: [gosec]
         text: "^G204:"
       - path: ^core/internal/sessiondiff/diff\.go$
@@ -307,7 +307,7 @@ linters:
       - path: ^core/bridge/attachments.go$
         linters: [gochecknoglobals]
         text: "^pinnedTransports is a global"
-      - path: ^core/internal/state/transcript\.go$
+      - path: ^core/internal/transcripts/transcript\.go$
         linters: [gochecknoglobals]
         text: "^transcriptMu is a global"
       - path: ^bridge_provision_test\.go$
@@ -316,7 +316,7 @@ linters:
       - path: ^core/host/access_question\.go$
         linters: [misspell]
         text: "^`administrer` is a misspelling"
-      - path: ^core/internal/devices/devicescmd/family_test\.go$
+      - path: ^core/(internal/devices/devicescmd/family|host/device_refusal_text)_test\.go$
         linters: [misspell]
         text: "^`appareil` is a misspelling"
       - path: ^core/host/backendenv\.go$

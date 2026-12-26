@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func seedLeadWithSubagent(s *State) error {
@@ -22,7 +24,7 @@ func TestRemoveSessionRecordingClosedAgentRestoresBothWhenTheWriteFails(t *testi
 			name: "RemoveSessionRecordingClosedAgent",
 			seed: seedLeadWithSubagent,
 			mutate: func(s *State) error {
-				_, err := s.RemoveSessionRecordingClosedAgent("inventaire", ClosedAgent{Name: "inventaire", Status: AgentReplied})
+				_, err := s.RemoveSessionRecordingClosedAgent("inventaire", ClosedAgent{Name: "inventaire", Status: transcripts.OutcomeReplied})
 				return err
 			},
 		},
@@ -40,7 +42,7 @@ func TestRemoveSessionRecordingClosedAgentKeepsTheNewestAgentsOnly(t *testing.T)
 		if err := s.AddSessionInSlot(Session{Name: name, Parent: "lead", ChannelID: fmt.Sprintf("c%02d", idx)}, nil); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.RemoveSessionRecordingClosedAgent(name, ClosedAgent{Name: name, Status: AgentReplied}); err != nil {
+		if _, err := s.RemoveSessionRecordingClosedAgent(name, ClosedAgent{Name: name, Status: transcripts.OutcomeReplied}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -69,7 +71,7 @@ func closeSubagentWithArchive(t *testing.T, s *State, name string) []string {
 	if err := s.AddSessionInSlot(Session{Name: name, Parent: "lead", ChannelID: "c-" + name}, nil); err != nil {
 		t.Fatal(err)
 	}
-	released, err := s.RemoveSessionRecordingClosedAgent(name, ClosedAgent{Name: name, Status: AgentReplied, Transcript: name + ".closed-1"})
+	released, err := s.RemoveSessionRecordingClosedAgent(name, ClosedAgent{Name: name, Status: transcripts.OutcomeReplied, Transcript: name + ".closed-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +114,7 @@ func TestClosingAnAgentWithoutLiveParentReleasesItsOwnArchive(t *testing.T) {
 	if err := s.AddSessionInSlot(Session{Name: "orphan", Parent: "gone", ChannelID: "1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	released, err := s.RemoveSessionRecordingClosedAgent("orphan", ClosedAgent{Name: "orphan", Status: AgentReplied, Transcript: "orphan.closed-1"})
+	released, err := s.RemoveSessionRecordingClosedAgent("orphan", ClosedAgent{Name: "orphan", Status: transcripts.OutcomeReplied, Transcript: "orphan.closed-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +128,7 @@ func TestFailedSaveReleasesNoArchive(t *testing.T) {
 		if err := seedLeadWithSubagent(s); err != nil {
 			return err
 		}
-		_, err := s.RemoveSessionRecordingClosedAgent("inventaire", ClosedAgent{Name: "inventaire", Status: AgentReplied, Transcript: "inventaire.closed-1"})
+		_, err := s.RemoveSessionRecordingClosedAgent("inventaire", ClosedAgent{Name: "inventaire", Status: transcripts.OutcomeReplied, Transcript: "inventaire.closed-1"})
 		return err
 	})
 	released, err := s.RemoveSession("lead")
@@ -149,7 +151,7 @@ func TestPreviousAgentsTotalCountsEveryClosedAgentPastTheLimit(t *testing.T) {
 		if err := s.AddSessionInSlot(Session{Name: name, Parent: "lead", ChannelID: fmt.Sprintf("c%02d", idx)}, nil); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.RemoveSessionRecordingClosedAgent(name, ClosedAgent{Name: name, Status: AgentReplied}); err != nil {
+		if _, err := s.RemoveSessionRecordingClosedAgent(name, ClosedAgent{Name: name, Status: transcripts.OutcomeReplied}); err != nil {
 			t.Fatal(err)
 		}
 	}

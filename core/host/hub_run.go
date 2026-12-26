@@ -343,7 +343,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		connectors: deps.connectors,
 		compaction: settings.compaction,
 	})))
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()), withResumeClaims(deps.handler.ClaimResumedWorkdir), withModels(options.Models))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.folds), withResumeClaims(deps.handler.ClaimResumedWorkdir), withModels(options.Models))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
@@ -374,12 +374,9 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	}()
 	runningHub.instanceID = instID
 	runningHub.runtime = options.Runtime
-	runningHub.gate = dayCapGate{inner: deps.handler.BudgetGate(), state: store, spend: options.usage.DaySpend, log: log}
+	runningHub.budget = deps.budget
 	runningHub.voices = deps.voices
-	coord := wireCoordination(runningHub, deps, store, sessions)
-
-	deps.handler.SetCoordinationReader(coordinationReader{coordinator: coord})
-	deps.handler.SetTurnReader(sessions)
+	wireCoordination(runningHub, deps, store, sessions)
 
 	var background sync.WaitGroup
 	defer background.Wait()

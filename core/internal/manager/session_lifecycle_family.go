@@ -34,6 +34,7 @@ func (h *Handler) SessionLifecycleCommands() ([]contracts.Command, error) {
 			Param("terminal-only", clitext.CmdParamSessionCreateTerminalOnly, false).
 			Param("shared", clitext.CmdParamSessionCreateShared, false).
 			Param("agent", clitext.CmdParamSessionCreateAgent, false).
+			Param("no-agent", clitext.CmdParamSessionCreateNoAgent, false).
 			Param("account", clitext.CmdParamSessionCreateAccount, false).
 			Param("connection", clitext.CmdParamSessionCreateConnection, false).
 			Param("host", clitext.CmdParamSessionCreateHost, false).
@@ -78,6 +79,12 @@ func (h *Handler) SessionLifecycleCommands() ([]contracts.Command, error) {
 			Param("cmd", clitext.CmdParamSessionSwitchCmd, true).CommandLine().
 			Param("model", clitext.CmdParamSessionSwitchModel, false).
 			Param("handoff", clitext.CmdParamSessionSwitchHandoff, false),
+		contracts.Leaf(name("effort"), contracts.EffectAdmin, h.sessionEffortRun).
+			Bound(MCPOperationTimeout).
+			Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).
+			Access(authz.SessionResource).SessionParam(nameParam).
+			Param(nameParam, clitext.CmdParamSessionName, true).
+			Param(effortParam, clitext.CmdParamSessionEffortLevel, true),
 	}
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)

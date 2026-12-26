@@ -191,7 +191,7 @@ func (h *Handler) parseCreateName(input contracts.Input) (string, error) {
 		return "", h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
 	name := slug.Of(raw)
-	if name == "" || !sessionNameRe.MatchString(name) {
+	if name == "" {
 		return "", &cli.InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64, no /, spaces or ..)"}
 	}
 	if _, exists := h.st.FindSession(name); exists {

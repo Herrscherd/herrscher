@@ -53,9 +53,8 @@ func TestSessionCreateListsItsMainChannelAsAFollow(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 	sess, _ := st.FindSession("demo")
-	follows := followsOf(sess)
-	if len(follows) != 1 || follows[0].Gateway != "chat" || follows[0].Place != "new-inst__demo" {
-		t.Fatalf("follows = %+v, want chat at the main channel", follows)
+	if len(sess.Gateways) != 1 || sess.Gateways[0] != "chat" || sess.PinnedChannel("chat") != "new-inst__demo" {
+		t.Fatalf("gateways = %v at %q, want chat at the main channel", sess.Gateways, sess.PinnedChannel("chat"))
 	}
 }
 
@@ -69,7 +68,7 @@ func TestTerminalOnlySessionFollowsNothing(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 	sess, _ := st.FindSession("alpha")
-	if got := followsOf(sess); got != nil {
-		t.Fatalf("terminal session follows = %+v, want none", got)
+	if len(sess.Gateways) != 0 {
+		t.Fatalf("terminal session follows = %v, want none", sess.Gateways)
 	}
 }

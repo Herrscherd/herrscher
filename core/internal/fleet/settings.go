@@ -20,7 +20,7 @@ var (
 	// ErrSessionLimit names a session limit that is not a whole number, zero for no cap.
 	ErrSessionLimit = localized.NewSentinel(clitext.HostFaultMaxInvalid, "max-sessions must be a whole number, zero for no cap")
 	// ErrNotEphemeral reports an hourly price or a start time on a host that is not ephemeral.
-	ErrNotEphemeral = localized.NewSentinel(clitext.HostFaultEphemeralNeeded, "--hourly-price and --start-at need an ephemeral host: pass --ephemeral true")
+	ErrNotEphemeral = localized.NewSentinel(clitext.HostFaultEphemeralNeeded, "--hourly-price, --start-at and --start-command need an ephemeral host: pass --ephemeral true")
 	// ErrCurrencyAlone reports a currency on a host that has no hourly price.
 	ErrCurrencyAlone = localized.NewSentinel(clitext.HostFaultCurrencyWithoutPrice, "--currency needs an hourly price: pass --hourly-price with it")
 	// ErrNothingToChange reports a change of settings that names none.
@@ -75,12 +75,13 @@ type StartChange struct {
 
 // Change holds the settings to replace on a host. A nil field leaves the setting as it is.
 type Change struct {
-	Projects    *ProjectAccess
-	MaxSessions *int
-	WhenFull    *FullPolicy
-	Ephemeral   *bool
-	Price       *PriceChange
-	Start       *StartChange
+	Projects     *ProjectAccess
+	MaxSessions  *int
+	WhenFull     *FullPolicy
+	Ephemeral    *bool
+	Price        *PriceChange
+	Start        *StartChange
+	StartCommand *[]string
 }
 
 // Empty reports whether the change names no setting.
@@ -110,7 +111,10 @@ func (c Change) Apply(host *Host) error {
 	if c.Start != nil {
 		host.StartAt = c.Start.At
 	}
-	if !host.Ephemeral && (host.HourlyPrice != nil || host.StartAt != nil) {
+	if c.StartCommand != nil {
+		host.StartCommand = *c.StartCommand
+	}
+	if !host.Ephemeral && (host.HourlyPrice != nil || host.StartAt != nil || len(host.StartCommand) > 0) {
 		return ErrNotEphemeral
 	}
 	return nil

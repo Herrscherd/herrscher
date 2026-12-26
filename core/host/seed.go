@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -46,7 +47,7 @@ type oneShotSeedRuntime struct {
 	warnings        io.Writer
 	sessionLanguage func(name string) languageSource
 	publish         func(session string, event contracts.Event)
-	record          func(session string, entry state.TranscriptEntry) error
+	record          func(session string, entry transcripts.Entry) error
 	recordUsage     func(ctx context.Context, sess state.Session, records []usage.Record)
 	resume          func(session, token string)
 	clearTaskDone   func(session string)
@@ -292,7 +293,7 @@ func (r oneShotSeedRuntime) publisherThrough(gate *seedGate, sess state.Session)
 func (r oneShotSeedRuntime) sinkThrough(gate *seedGate, sess state.Session) sessionSink {
 	var sink sessionSink
 	if r.record != nil {
-		sink.Transcript = func(entry state.TranscriptEntry) error {
+		sink.Transcript = func(entry transcripts.Entry) error {
 			var err error
 			gate.admit(clitext.SeedLateTranscript, func() { err = r.record(sess.Name, entry) })
 			return err

@@ -6,17 +6,17 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 type turnCapture struct {
 	agent   standInAgent
-	entries []state.TranscriptEntry
+	entries []transcripts.Entry
 	replies []contracts.Event
 }
 
@@ -24,7 +24,7 @@ func newCapturedDriver(gateways []contracts.Gateway, root string) (*live.Session
 	capture := &turnCapture{agent: newStandInAgent()}
 	needs := outboundNeeds(gateways, root)
 	needs.link = capture.agent.link()
-	needs.sink.Transcript = func(e state.TranscriptEntry) error { capture.entries = append(capture.entries, e); return nil }
+	needs.sink.Transcript = func(e transcripts.Entry) error { capture.entries = append(capture.entries, e); return nil }
 	needs.publish = func(e contracts.Event) {
 		if e.T == eventwire.EventReply {
 			capture.replies = append(capture.replies, e)
@@ -34,7 +34,7 @@ func newCapturedDriver(gateways []contracts.Gateway, root string) (*live.Session
 	return testDriver(needs), capture
 }
 
-func (c *turnCapture) complete(t *testing.T, d *live.Session, origin contracts.Conversation, reply contracts.Event, frame outbox.Frame) (contracts.Event, state.TranscriptEntry) {
+func (c *turnCapture) complete(t *testing.T, d *live.Session, origin contracts.Conversation, reply contracts.Event, frame outbox.Frame) (contracts.Event, transcripts.Entry) {
 	t.Helper()
 	files, err := outbox.Encode(frame)
 	if err != nil {
@@ -49,7 +49,7 @@ func (c *turnCapture) complete(t *testing.T, d *live.Session, origin contracts.C
 	return c.replies[0], c.entries[1]
 }
 
-func assertSameShownText(t *testing.T, tapped contracts.Event, entry state.TranscriptEntry) {
+func assertSameShownText(t *testing.T, tapped contracts.Event, entry transcripts.Entry) {
 	t.Helper()
 	line := scrollbackLineOf(entry)
 	if line.Text != tapped.Text {
@@ -89,10 +89,10 @@ func TestSaidElsewhereShowsTheSameTextInTapAndScrollback(t *testing.T) {
 }
 
 func TestScrollbackShowsTextForEntriesWithoutDisplayedText(t *testing.T) {
-	if line := scrollbackLineOf(state.TranscriptEntry{Role: "assistant", Text: "old", TurnID: "t1"}); line.Text != "old" {
+	if line := scrollbackLineOf(transcripts.Entry{Role: "assistant", Text: "old", TurnID: "t1"}); line.Text != "old" {
 		t.Fatalf("scrollback text = %q, want the transcript Text", line.Text)
 	}
-	if line := scrollbackLineOf(state.TranscriptEntry{Role: "assistant", Text: "hello", Displayed: "hello\n\nnotice"}); line.Text != "hello\n\nnotice" {
+	if line := scrollbackLineOf(transcripts.Entry{Role: "assistant", Text: "hello", Displayed: "hello\n\nnotice"}); line.Text != "hello\n\nnotice" {
 		t.Fatalf("scrollback text = %q, want the displayed text", line.Text)
 	}
 }
@@ -114,7 +114,7 @@ func TestNoticeOnlyReplyIsRecordedWithItsNotice(t *testing.T) {
 	}
 }
 
-func transcriptJSONKeys(t *testing.T, entry state.TranscriptEntry) map[string]json.RawMessage {
+func transcriptJSONKeys(t *testing.T, entry transcripts.Entry) map[string]json.RawMessage {
 	t.Helper()
 	encoded, err := json.Marshal(entry)
 	if err != nil {
@@ -128,14 +128,14 @@ func transcriptJSONKeys(t *testing.T, entry state.TranscriptEntry) map[string]js
 }
 
 func TestDisplayedKeyIsAbsentFromTranscriptJSONWhenEmpty(t *testing.T) {
-	keys := transcriptJSONKeys(t, state.TranscriptEntry{Role: "assistant", Text: "hello"})
+	keys := transcriptJSONKeys(t, transcripts.Entry{Role: "assistant", Text: "hello"})
 	if _, present := keys["displayed"]; present {
 		t.Fatalf("entry without displayed text encodes the displayed key, want it omitted: %v", keys)
 	}
 }
 
 func TestDisplayedKeyIsPresentInTranscriptJSONWhenSet(t *testing.T) {
-	keys := transcriptJSONKeys(t, state.TranscriptEntry{Role: "assistant", Text: "hello", Displayed: "hello\n\nnotice"})
+	keys := transcriptJSONKeys(t, transcripts.Entry{Role: "assistant", Text: "hello", Displayed: "hello\n\nnotice"})
 	if _, present := keys["displayed"]; !present {
 		t.Fatalf("entry with displayed text encodes %v, want the displayed key present", keys)
 	}

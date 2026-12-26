@@ -9,9 +9,11 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
@@ -230,7 +232,7 @@ func newTestHandler(t *testing.T, channelKind string) (*Handler, *fakeChannelAdm
 	st.ApplyDefaults(nil, "", "")
 	st.InstanceID = testInstance
 	agents := agent.NewStore(t.TempDir())
-	return NewHandler(clitext.NewMessages(), d, sup, wt, fg, agents, st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st)), d, sup, wt, fg, st
+	return NewHandler(clitext.NewMessages(), d, sup, wt, fg, agents, st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st), transcripts.NewCache(quietLog())), d, sup, wt, fg, st
 }
 
 func args(kv ...string) contracts.Input {
@@ -239,4 +241,8 @@ func args(kv ...string) contracts.Input {
 		m[kv[i]] = kv[i+1]
 	}
 	return contracts.Input{Args: m}
+}
+
+func speaking(lang i18n.Language) func() i18n.Language {
+	return func() i18n.Language { return lang }
 }

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -61,53 +60,7 @@ func (h *hub) guardSessionCall(ctx context.Context, session string, path []strin
 			return &accessDeniedError{Reason: err.Error()}
 		}
 	case verbSetBudget:
-		return budgetWithinParent(h.st, session, input)
-	}
-	return nil
-}
-
-type budgetCap struct {
-	param  string
-	parent func(state.Session) float64
-}
-
-func budgetCaps() []budgetCap {
-	return []budgetCap{
-		{"cost-cap", func(s state.Session) float64 { return s.CostCap }},
-		{"token-cap", func(s state.Session) float64 { return float64(s.TokenCap) }},
-		{"cohort-cost-cap", func(s state.Session) float64 { return s.CohortCostCap }},
-		{"cohort-token-cap", func(s state.Session) float64 { return float64(s.CohortTokenCap) }},
-	}
-}
-
-func budgetWithinParent(store *state.State, caller string, input contracts.Input) error {
-	if store == nil {
-		return nil
-	}
-	target, ok := store.FindSession(input.Get(paramName))
-	if !ok || target.Parent == "" {
-		return nil
-	}
-	parent, ok := store.FindSession(target.Parent)
-	if !ok {
-		return nil
-	}
-	for _, budget := range budgetCaps() {
-		raw, set := input.Lookup(budget.param)
-		ceiling := budget.parent(parent)
-		if !set || raw == "" || ceiling <= 0 {
-			continue
-		}
-		asked, err := strconv.ParseFloat(raw, 64)
-		if err != nil {
-			continue
-		}
-		if asked <= 0 || asked > ceiling {
-			return &accessDeniedError{Reason: fmt.Sprintf(
-				"herrscher: session %q may not set %s of %q to %s: its parent %q is capped at %s, and a session never goes above its parent.",
-				caller, budget.param, target.Name, raw, parent.Name, strconv.FormatFloat(ceiling, 'f', -1, 64),
-			)}
-		}
+		return withinParentBudget(h.budget, session, input)
 	}
 	return nil
 }

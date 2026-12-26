@@ -25,7 +25,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 const oauthAddSubject = "alpha add box --kind oauth --agents read"
@@ -178,7 +178,7 @@ func assertLinkStaysOffTheSession(t *testing.T, rig connRig, provider *oauthProv
 	if events := strings.Join(rig.events.all(), "\n"); strings.Contains(events, provider.server.URL) {
 		t.Fatalf("the events of the session hold the link: %q", events)
 	}
-	transcript := state.ReadTranscript(discardLogger(), state.TranscriptPath(rig.partDir, "s1"), 0)
+	transcript := transcripts.Read(discardLogger(), transcripts.Path(rig.partDir, "s1"), 0)
 	if raw, err := json.Marshal(transcript); err != nil || strings.Contains(string(raw), provider.server.URL) {
 		t.Fatalf("the transcript that session log and session history read holds the link: %s, %v", raw, err)
 	}

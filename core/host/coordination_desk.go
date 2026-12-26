@@ -41,6 +41,13 @@ func (s *coordinatorSlot) commanded() (coordinationcmd.Coordinator, error) {
 	return s.coord, nil
 }
 
+func (s *coordinatorSlot) view(session string) (coordination.View, bool) {
+	if s.coord == nil {
+		return coordination.View{}, false
+	}
+	return s.coord.View(session)
+}
+
 func (s *coordinatorSlot) seedForwarder(layout RuntimeLayout) seedCommandForwarder {
 	if s.coord != nil {
 		return nil
@@ -48,7 +55,7 @@ func (s *coordinatorSlot) seedForwarder(layout RuntimeLayout) seedCommandForward
 	return forwarderFor(layout)
 }
 
-func wireCoordination(hubCore *hub, deps hostDeps, store *state.State, sessions *sessionTable) *coordination.Coordinator {
+func wireCoordination(hubCore *hub, deps hostDeps, store *state.State, sessions *sessionTable) {
 	coord := coordination.New(coordination.Needs{
 		Messages:  hubCore.messages,
 		Sessions:  coordinatedSessions{recorded: store, lifecycle: hubCore, setDone: store.SetTaskDone},
@@ -62,7 +69,6 @@ func wireCoordination(hubCore *hub, deps hostDeps, store *state.State, sessions 
 	})
 	hubCore.coordinator = coord
 	deps.seedCoord.coord = coord
-	return coord
 }
 
 func coordinationCommands(name func(string) contracts.Name, lang languageSource, store sessionFinder, sessions *sessionTable, warnings io.Writer, seedCoord *coordinatorSlot) []contracts.Command {
@@ -229,19 +235,4 @@ func (workerPostures) Check(worker, vendor, mode string) error {
 
 func (p workerPostures) Set(ctx context.Context, worker, mode string) error {
 	return p.set(ctx, worker, mode)
-}
-
-type coordinationReader struct {
-	coordinator *coordination.Coordinator
-}
-
-func (r coordinationReader) CoordinationView(name string) (manager.CoordView, bool) {
-	view, ok := r.coordinator.View(name)
-	if !ok {
-		return manager.CoordView{}, false
-	}
-	return manager.CoordView{
-		Role: view.Role, Lead: view.Lead, Reported: view.Reported,
-		Expected: view.Expected, Complete: view.Complete,
-	}, true
 }

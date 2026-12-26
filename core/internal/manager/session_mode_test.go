@@ -9,9 +9,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func seedModeSession(t *testing.T, st *state.State, name, vendor, approvals string) {
+func seedModeSession(t *testing.T, st *state.State, vendor string) {
 	t.Helper()
-	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, Vendor: vendor, Approvals: approvals}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Vendor: vendor, Approvals: "ask"}, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -33,7 +33,7 @@ func storedMode(t *testing.T, st *state.State, name string) string {
 func TestSetModeStoresTheModeTheHostEnforces(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	h.SetGateResolver(func(string) (string, string) { return "tool", "" })
-	seedModeSession(t, st, "s1", "banyan", "ask")
+	seedModeSession(t, st, "banyan")
 
 	for _, mode := range []string{"accept-edits", "plan", "ask", "auto", "bypass"} {
 		if _, err := setModeOf(t, h, "s1", mode); err != nil {
@@ -48,7 +48,7 @@ func TestSetModeStoresTheModeTheHostEnforces(t *testing.T) {
 func TestSetModeRefusesPlanOnABackendThatCannotEnforceIt(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	h.SetGateResolver(func(string) (string, string) { return "turn", "the vendor exposes no tool hook" })
-	seedModeSession(t, st, "s1", "cypress", "ask")
+	seedModeSession(t, st, "cypress")
 
 	_, err := setModeOf(t, h, "s1", "plan")
 	if err == nil {
@@ -62,7 +62,7 @@ func TestSetModeRefusesPlanOnABackendThatCannotEnforceIt(t *testing.T) {
 func TestSetModeWarnsWhenTheBackendCannotEnforceAnotherMode(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	h.SetGateResolver(func(string) (string, string) { return "turn", "the vendor exposes no tool hook" })
-	seedModeSession(t, st, "s1", "cypress", "ask")
+	seedModeSession(t, st, "cypress")
 
 	reply, err := setModeOf(t, h, "s1", "accept-edits")
 	if err != nil {
@@ -75,7 +75,7 @@ func TestSetModeWarnsWhenTheBackendCannotEnforceAnotherMode(t *testing.T) {
 
 func TestSetModeRejectsAnUnknownMode(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	seedModeSession(t, st, "s1", "banyan", "ask")
+	seedModeSession(t, st, "banyan")
 	if _, err := setModeOf(t, h, "s1", "turbo"); err == nil {
 		t.Fatal("an unknown mode must be refused")
 	}
@@ -88,27 +88,5 @@ func TestSetModeNeedsAKnownSession(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 	if _, err := setModeOf(t, h, "ghost", "plan"); err == nil {
 		t.Fatal("a missing session must be refused")
-	}
-}
-
-func TestGetModeReadsTheStoredStance(t *testing.T) {
-	h, _, _, _, _, st := newTestHandler(t, "")
-	seedModeSession(t, st, "s1", "banyan", "")
-	seedModeSession(t, st, "s2", "banyan", "plan")
-
-	got, err := plain(h.sessionGetModeRun(context.Background(), args("name", "s1")))
-	if err != nil || got != "ask" {
-		t.Fatalf("a session with no stored mode reads %q (%v), want ask", got, err)
-	}
-	got, err = plain(h.sessionGetModeRun(context.Background(), args("name", "s2")))
-	if err != nil || got != "plan" {
-		t.Fatalf("a planning session reads %q (%v), want plan", got, err)
-	}
-}
-
-func TestGetModeRefusesAMissingSession(t *testing.T) {
-	h, _, _, _, _, _ := newTestHandler(t, "")
-	if _, err := h.sessionGetModeRun(context.Background(), args("name", "ghost")); err == nil {
-		t.Fatal("reading the mode of a missing session must fail")
 	}
 }

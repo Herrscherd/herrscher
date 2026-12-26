@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -29,7 +31,7 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	}
 	prior, exists := h.st.FindSession(name)
 	if !exists {
-		return contracts.Result{}, &SessionNotFoundError{Name: name}
+		return contracts.Result{}, &roster.NotFoundError{Name: name}
 	}
 	modelID := prior.ModelID
 	if v, supplied := input.Lookup("model"); supplied {
@@ -56,7 +58,7 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 		return err
 	})
 	if !targeted {
-		return contracts.Result{}, &SessionNotFoundError{Name: name}
+		return contracts.Result{}, &roster.NotFoundError{Name: name}
 	}
 	if persistErr != nil {
 		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, persistErr)
@@ -68,6 +70,9 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	}
 	if err := h.sup.RestartWithin(sess, supervisorGrace); err != nil {
 		return contracts.Result{}, h.revertSwitch(name, prior, err)
+	}
+	if sess.ResumeToken != "" {
+		return contracts.DataResult(h.text(clitext.SessionSwitchedKept, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: vendor, clitext.ParamNote: switchNote})), nil
 	}
 	return contracts.DataResult(h.switchReply(ctx, name, vendor, handoff, switchNote)), nil
 }
@@ -162,7 +167,7 @@ func (h *Handler) switchReply(ctx context.Context, name, vendor string, handoff 
 		return h.text(clitext.SessionSwitchedNoResume, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: vendor, clitext.ParamNote: switchNote})
 	}
 	seedText := buildHandoffSeed(
-		transcripts.Last(h.log, state.TranscriptPath(h.partDir, name), sessionLogTranscriptCap),
+		transcripts.Last(h.log, transcripts.Path(h.partDir, name), sessionLogTranscriptCap),
 		handoff,
 	)
 	if seedText != "" && h.seed != nil && !h.injectSeed(ctx, name, seedText) {

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -56,7 +58,7 @@ func CheckSessionMode(store *state.State, resolve GateResolver, name, mode strin
 	}
 	sess, found := store.FindSession(name)
 	if !found {
-		return state.Session{}, &SessionNotFoundError{Name: name}
+		return state.Session{}, &roster.NotFoundError{Name: name}
 	}
 	if parsed == approval.ModePlan {
 		if gate := gateOf(resolve, sess.Vendor); !gate.enforced {
@@ -110,21 +112,6 @@ func (h *Handler) hookAfterMode(ctx context.Context, sess state.Session, gate ap
 		return h.hookFailedNote(sess.Name, err)
 	}
 	return ""
-}
-
-func (h *Handler) sessionGetModeRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	name, ok := input.Lookup(nameParam)
-	if !ok {
-		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
-	}
-	sess, ok := h.st.FindSession(name)
-	if !ok {
-		return contracts.Result{}, &SessionNotFoundError{Name: name}
-	}
-	if sess.Approvals == "" {
-		return contracts.DataResult(approval.ModeAsk.String()), nil
-	}
-	return contracts.DataResult(sess.Approvals), nil
 }
 
 func (h *Handler) setModeReply(sess state.Session, mode string, gate approvalGate) string {

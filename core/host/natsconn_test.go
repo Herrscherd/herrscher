@@ -88,6 +88,9 @@ func TestNATSOptionsApplyTheThirdPartyPolicyAndIgnoreDiscoveredServers(t *testin
 	if !options.IgnoreDiscoveredServers {
 		t.Fatal("servers announced by the cluster must be ignored")
 	}
+	if options.MaxReconnect >= 0 {
+		t.Fatalf("a dropped connection is given up after %d tries, want it opened again however long the outage", options.MaxReconnect)
+	}
 	plain := nats.GetDefaultOptions()
 	for _, option := range natsOptions(false) {
 		if err := option(&plain); err != nil {

@@ -28,6 +28,7 @@ const (
 	HostFaultAnnounceStopped              = "cli.host.fault.announce_stopped"
 	HostFaultPluginAnnounceUnusable       = "cli.host.fault.plugin_announce_unusable"
 	HostFaultPluginAddrRefused            = "cli.host.fault.plugin_addr_refused"
+	HostFaultRivalMemories                = "cli.host.fault.rival_memories"
 	HostFaultRiskUnreadable               = "cli.host.fault.risk_unreadable"
 	HostFaultWhatInvalid                  = "cli.host.fault.what_invalid"
 	HostFaultWhatUnknown                  = "cli.host.fault.what_unknown"
@@ -221,6 +222,7 @@ func hostErrKeys() map[Key][]string {
 		HostFaultAnnounceStopped:              nil,
 		HostFaultPluginAnnounceUnusable:       nil,
 		HostFaultPluginAddrRefused:            nil,
+		HostFaultRivalMemories:                nil,
 		HostFaultRiskUnreadable:               {ParamChoices},
 		HostFaultRiskAnswerUnknown:            nil,
 		HostFaultWhatInvalid:                  {ParamChoices},

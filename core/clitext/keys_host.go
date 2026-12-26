@@ -129,7 +129,6 @@ const (
 	HostErrRepoSpec                 = "cli.host.err.repo_spec"
 	HostErrNoHostRegistered         = "cli.host.err.no_host"
 	HostErrAccountResolve           = "cli.host.err.account_resolve"
-	HostErrAccountRemote            = "cli.host.err.account_remote"
 	HostErrAccountOnHost            = "cli.host.err.account_on_host"
 	HostErrAccountCheckUnavailable  = "cli.host.err.account_check_unavailable"
 	HostErrAccountConnection        = "cli.host.err.account_connection"
@@ -357,7 +356,6 @@ func hostKeys() map[Key][]string {
 		HostErrRepoSpec:                 nil,
 		HostErrNoHostRegistered:         {ParamHost},
 		HostErrAccountResolve:           {ParamAccount},
-		HostErrAccountRemote:            {ParamAccount},
 		HostErrAccountOnHost:            {ParamAccount, ParamHost},
 		HostErrAccountCheckUnavailable:  {ParamAccount, ParamHost},
 		HostErrAccountConnection:        {ParamAccount, ParamConnection},

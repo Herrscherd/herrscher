@@ -15,10 +15,10 @@ import (
 
 const serialRadix = 16
 
-const (
-	pairingWindowLength = 10 * time.Minute
-	maxPairingAttempts  = 5
-)
+// PairingWindowLength is how long a pairing link stays open after it is opened.
+const PairingWindowLength = 10 * time.Minute
+
+const maxPairingAttempts = 5
 
 // InactivityLimit is how long a device may go without connecting before its record expires.
 const InactivityLimit = 30 * 24 * time.Hour
@@ -200,7 +200,7 @@ func (r *Registry) OpenWindowOn(now time.Time, name string, role authz.Role, pla
 		Platform:  platform,
 		Salt:      salt,
 		Digest:    code.digest(salt),
-		ExpiresAt: now.Add(pairingWindowLength),
+		ExpiresAt: now.Add(PairingWindowLength),
 	}
 	return code, nil
 }

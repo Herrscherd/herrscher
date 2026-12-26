@@ -245,11 +245,6 @@
     "other": "channel id (shorthand)"
   },
   {
-    "id": "cli.plugin_host.flag.category",
-    "description": "Help of the --category flag of plugin-host",
-    "other": "plugin category to host (e.g. {{.Choices}})"
-  },
-  {
     "id": "cli.plugin_host.flag.nats",
     "description": "Help of the --nats flag of plugin-host",
     "other": "NATS server URL, HERRSCHER_NATS by default: keep a URL that carries credentials in HERRSCHER_NATS, since the command line is readable by other processes"
@@ -260,39 +255,9 @@
     "other": "process instance id"
   },
   {
-    "id": "cli.plugin_host.unsupported_category",
-    "description": "Error for a category plugin-host cannot host",
-    "other": "plugin-host: unsupported category {{.Category}}"
-  },
-  {
-    "id": "cli.plugin_host.no_skeleton",
-    "description": "Error for a category that passes the gate but has no skeleton",
-    "other": "plugin-host: category {{.Category}} passed the support gate but has no skeleton"
-  },
-  {
     "id": "cli.plugin_host.failed",
     "description": "Error wrapped by plugin-host",
     "other": "plugin-host"
-  },
-  {
-    "id": "cli.plugin_host.orchestrator",
-    "description": "Error of the orchestrator plugin",
-    "other": "orchestrator plugin-host"
-  },
-  {
-    "id": "cli.plugin_host.backend",
-    "description": "Error of the backend plugin",
-    "other": "backend plugin-host"
-  },
-  {
-    "id": "cli.plugin_host.no_orchestrator",
-    "description": "Error when no orchestrator plugin is registered",
-    "other": "plugin-host: no orchestrator plugin registered"
-  },
-  {
-    "id": "cli.plugin_host.no_backend",
-    "description": "Error when no backend plugin is registered",
-    "other": "plugin-host: no backend plugin registered"
   },
   {
     "id": "cli.skills.retire_failed",
@@ -543,11 +508,6 @@
     "id": "cli.bridge.flag.stream",
     "description": "Help of the deprecated --stream flag of bridge",
     "other": "deprecated, ignored (accepted for backward compatibility)"
-  },
-  {
-    "id": "cli.bridge.model_not_routable",
-    "description": "Error when --model is set while the backend is routed through the remote resolver",
-    "other": "model {{.Model}} cannot be routed through the remote backend resolver (HERRSCHER_REMOTE=backend): the proxy cannot carry the model's spawn environment"
   },
   {
     "id": "cli.bridge.env_stdin_failed",
@@ -814,6 +774,11 @@
     "id": "cli.transport.announce_key_invalid",
     "description": "Error: the announce key is set but refused by the transport",
     "other": "HERRSCHER_ANNOUNCE_KEY"
+  },
+  {
+    "id": "cli.transport.remote_unsupported",
+    "description": "Error: HERRSCHER_REMOTE names something else than the memory, Value is what it holds",
+    "other": "HERRSCHER_REMOTE={{.Value}}: only the memory can run in a process of its own; set HERRSCHER_REMOTE=memory, or leave it unset"
   },
   {
     "id": "cli.manage.plugin.unknown",
@@ -2871,6 +2836,11 @@
     "other": "existing ref the new worktree branches off (e.g. session/<A>); empty = fresh branch"
   },
   {
+    "id": "cli.help.param.session.create.branch",
+    "description": "Help of the --branch param of the command session create",
+    "other": "name of the new local branch the session's worktree is created on; empty = the session/<name> branch"
+  },
+  {
     "id": "cli.help.param.session.create.parent",
     "description": "Help of the --parent param of the command session create",
     "other": "lead session that delegated this one (result-back P3); empty = none"
@@ -3590,11 +3560,6 @@
     "id": "cli.host.err.account_resolve",
     "description": "Reply of a host command, err account resolve",
     "other": "account \"{{.Account}}\": no backend vendor is known for this session: pass --vendor, or set HERRSCHER_BACKEND"
-  },
-  {
-    "id": "cli.host.err.account_remote",
-    "description": "Reply of a host command, err account remote",
-    "other": "account \"{{.Account}}\": an account cannot be used while the backend runs on a remote host, which resolves accounts in its own store; unset HERRSCHER_REMOTE=backend to use accounts on this daemon, or drop the account"
   },
   {
     "id": "cli.host.err.account_on_host",
@@ -4498,6 +4463,11 @@
     "other": "remove scratch {{.Path}}"
   },
   {
+    "id": "cli.worktree.base_unknown",
+    "description": "Worktree package error shown to the operator (cli.worktree.base_unknown)",
+    "other": "base ref not found: {{.Ref}}"
+  },
+  {
     "id": "cli.worktree.flag_base",
     "description": "Worktree package error shown to the operator (cli.worktree.flag_base)",
     "other": "refusing a base ref that looks like a flag: {{.Ref}}"
@@ -4506,6 +4476,26 @@
     "id": "cli.worktree.flag_branch",
     "description": "Worktree package error shown to the operator (cli.worktree.flag_branch)",
     "other": "refusing a branch name that looks like a flag: {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_invalid",
+    "description": "Worktree package error shown to the operator (cli.worktree.branch_invalid)",
+    "other": "not a valid branch name: {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_exists",
+    "description": "Worktree package error shown to the operator (cli.worktree.branch_exists)",
+    "other": "the branch already exists: {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_drop_failed",
+    "description": "Worktree package error shown to the operator (cli.worktree.branch_drop_failed)",
+    "other": "the branch {{.Branch}} could not be removed: {{.Output}}"
+  },
+  {
+    "id": "cli.worktree.branch_not_repo",
+    "description": "Worktree package error shown to the operator (cli.worktree.branch_not_repo)",
+    "other": "the folder is not a git repository, so no branch can be created in it: {{.Path}}"
   },
   {
     "id": "cli.worktree.not_a_worktree",
@@ -4865,6 +4855,11 @@
     "id": "cli.health.state.down",
     "description": "State down in health",
     "other": "down"
+  },
+  {
+    "id": "cli.health.backend_disabled",
+    "description": "Label after a provider the configuration disables, in health",
+    "other": "disabled"
   },
   {
     "id": "cli.health.state.off",
@@ -6656,6 +6651,21 @@
     "other": "the requested base {{.Ref}} is ignored: the session is shared and has no worktree of its own, so no base is recorded for it"
   },
   {
+    "id": "cli.session.create.branch_shared",
+    "description": "Error: a branch was requested for a shared session, which has no worktree of its own",
+    "other": "the branch {{.Branch}} cannot be created: the session is shared and has no worktree of its own"
+  },
+  {
+    "id": "cli.session.create.branch_needs_project",
+    "description": "Error: a branch was requested for a session without a project, which runs in a scratch folder",
+    "other": "a branch needs a project: a session without one runs in a scratch folder with no repository to branch from"
+  },
+  {
+    "id": "cli.session.create.branch_kept",
+    "description": "Error: the session's worktree could not be removed, so its branch was kept on disk",
+    "other": "the branch {{.Branch}} is kept: its worktree could not be removed, so the branch was not deleted"
+  },
+  {
     "id": "cli.session.create.base_ignored",
     "description": "Notice: the base requested for the session was not applied",
     "other": "the requested base {{.Ref}} was not applied: the session's branch or worktree already exists, or the directory is not a git repository, so no base is recorded for the session"
@@ -8027,8 +8037,8 @@
   },
   {
     "id": "cli.help.param.session.pr.confirm",
-    "description": "Help of the parameter confirm of session pr merge",
-    "other": "the head of the pull request, as session pr show gives it: the merge runs only on that head"
+    "description": "Help of the parameter confirm of session pr merge, approve and request-changes",
+    "other": "the head of the pull request, as session pr show gives it: the action runs only on that head"
   },
   {
     "id": "cli.session.pr.approved",
@@ -8052,7 +8062,7 @@
   },
   {
     "id": "cli.session.pr.head_changed",
-    "description": "Error: the merge found the head of the pull request moved since the action named it, and the forge now reads another",
+    "description": "Error: the head of the pull request moved since the action named it, and the forge now reads another",
     "other": "the head of pull request #{{.Number}} is {{.Live}}, not {{.Head}}: nothing was sent. Read it again with session pr show, then ask again on the new head"
   },
   {
@@ -8062,8 +8072,8 @@
   },
   {
     "id": "cli.session.pr.merge_unconfirmed",
-    "description": "Error: session pr merge ran without a valid --confirm head",
-    "other": "merge of session {{.Name}} refused: give the head with --confirm, as session pr show gives it. Nothing was sent"
+    "description": "Error: a session pr verdict or merge ran without a valid --confirm head",
+    "other": "action on session {{.Name}} refused: give the head with --confirm, as session pr show gives it. Nothing was sent"
   },
   {
     "id": "cli.session.pr.merge_refused",
@@ -13847,6 +13857,11 @@
     "other": "worker-models of agent {{.Name}}, line {{.Line}}: this role is already set above"
   },
   {
+    "id": "cli.model.backend_disabled",
+    "description": "A new session on a backend the configuration disables, Vendor is the backend, Command the config set command that enables it",
+    "other": "backend \"{{.Vendor}}\" is disabled in the configuration, so no new session can start on it. To enable it, run: {{.Command}}"
+  },
+  {
     "id": "cli.model.unknown",
     "description": "A model the catalog does not offer under the route policy, Model is the model, Policy the route policy",
     "other": "unknown model \"{{.Model}}\" (not offered under route policy \"{{.Policy}}\")"
@@ -14087,16 +14102,6 @@
     "other": "refusing archive member {{.Member}}: it lands outside {{.Root}}"
   },
   {
-    "id": "cli.remote.gateway_env_unsupported",
-    "description": "A model needs a gateway spawn environment the remote backend resolver cannot carry, Model names it",
-    "other": "model \"{{.Model}}\" needs a gateway spawn environment, which the remote backend resolver cannot carry; unset HERRSCHER_REMOTE=backend or pick a native model"
-  },
-  {
-    "id": "cli.remote.account_unsupported",
-    "description": "An account cannot be applied on a remote backend, Account names it",
-    "other": "account \"{{.Account}}\" cannot be applied: the backend runs on a remote host, which resolves accounts in its own store; drop the account or unset HERRSCHER_REMOTE=backend"
-  },
-  {
     "id": "cli.serve.instance_id_mismatch",
     "description": "The instance id in the state differs from the one requested, Have is the stored one and Want the requested one, Source names the setting that asked for Want",
     "other": "instance id mismatch: the state records \"{{.Have}}\", the id first written into the state, but \"{{.Want}}\" was asked for by {{.Source}}; the sessions of this state live under \"{{.Have}}\", so switching would orphan them. Ask for \"{{.Have}}\" instead, or remove the setting that asks for \"{{.Want}}\", then start again. {{.Remedy}}"
@@ -14173,13 +14178,13 @@
   },
   {
     "id": "cli.remote.unavailable",
-    "description": "A remote category stayed unreachable through the retry budget, Category names it, Attempts and Elapsed report the effort, Detail carries the last cause",
-    "other": "resolver: remote {{.Category}} unavailable after {{.Attempts}} attempt(s) in {{.Elapsed}}"
+    "description": "The remote memory stayed unreachable through the retry budget, Attempts and Elapsed report the effort, Detail carries the last cause",
+    "other": "resolver: remote memory unavailable after {{.Attempts}} attempt(s) in {{.Elapsed}}"
   },
   {
     "id": "cli.remote.no_remote",
-    "description": "No remote of this category has announced itself, Category names the category and Detail carries the cause",
-    "other": "resolver: no remote {{.Category}} announced"
+    "description": "No remote memory has announced itself, Detail carries the cause",
+    "other": "resolver: no remote memory announced"
   },
   {
     "id": "cli.seed.timeout_above_cap",

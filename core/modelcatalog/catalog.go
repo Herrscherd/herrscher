@@ -15,9 +15,20 @@ import (
 type Entry struct {
 	contracts.ModelSpec
 
-	Vendor string
-	Rates  Rates
+	Vendor   string
+	Rates    Rates
+	HiddenBy HiddenBy
 }
+
+// HiddenBy names who hid a model from the selector.
+type HiddenBy string
+
+const (
+	// HiddenByVendor marks a model the backend itself declares hidden.
+	HiddenByVendor HiddenBy = "vendor"
+	// HiddenByUser marks a model the operator hid through the hidden-models setting.
+	HiddenByUser HiddenBy = "user"
+)
 
 // Offered lists the models the registered backends were last found to serve,
 // under the route policy and without the hidden ones. It reads the given
@@ -59,7 +70,8 @@ func buildCatalog(plugins []contracts.Plugin, policy contracts.RoutePolicy, sour
 
 func (s Sources) entryOf(kind string, model contracts.ModelSpec) Entry {
 	entry := Entry{Vendor: kind, ModelSpec: model}
-	entry.Hidden = model.Hidden || s.hidden[model.ID]
+	entry.HiddenBy = s.hiddenBy(model)
+	entry.Hidden = entry.HiddenBy != ""
 	listed, ok := s.priceOf(model)
 	if !ok {
 		return entry
@@ -71,6 +83,16 @@ func (s Sources) entryOf(kind string, model contracts.ModelSpec) Entry {
 		entry.Rates = listed.Rates
 	}
 	return entry
+}
+
+func (s Sources) hiddenBy(model contracts.ModelSpec) HiddenBy {
+	switch {
+	case model.Hidden:
+		return HiddenByVendor
+	case s.hidden[model.ID]:
+		return HiddenByUser
+	}
+	return ""
 }
 
 func (s Sources) priceOf(model contracts.ModelSpec) (Price, bool) {

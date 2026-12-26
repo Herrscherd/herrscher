@@ -57,6 +57,8 @@ type forgeCloner struct {
 	clone  func(context.Context, contracts.ForgeCredentials, string, string) (string, error)
 }
 
+func (c forgeCloner) ForgeName() string { return forgeport.Name() }
+
 func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string, error) {
 	service, ok := c.forges().forgeService()
 	if !ok {

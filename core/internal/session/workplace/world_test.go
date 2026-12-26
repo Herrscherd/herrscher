@@ -2,7 +2,6 @@ package workplace_test
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"path"
 
@@ -31,6 +30,8 @@ type world struct {
 	holding int
 }
 
+const testForge = "forge"
+
 func newWorld() *world {
 	return &world{root: "/ws", copyPath: "/wt/demo", lang: i18n.English}
 }
@@ -43,7 +44,7 @@ func (w *world) desk() *workplace.Desk {
 		Forge:    w,
 		Messages: clitext.NewMessages(),
 		Language: func() i18n.Language { return w.lang },
-		Log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Log:      slog.New(slog.DiscardHandler),
 	})
 }
 
@@ -143,6 +144,8 @@ func (w *world) Holding(string, string, string) (workplace.Holder, bool) {
 }
 
 func (w *world) File() string { return "/state.json" }
+
+func (w *world) ForgeName() string { return testForge }
 
 func (w *world) Clone(context.Context, string, string) (string, error) {
 	if w.cloneErr != nil {

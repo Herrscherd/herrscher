@@ -97,7 +97,7 @@ func (w *hostsByName) EnsureProject(ctx context.Context, name, project, director
 	return w.remoteHosts.EnsureProject(ctx, name, project, directory)
 }
 
-func placesOver(h *Handler, hosts workplaceview.Hosts, forge workplace.Cloner) *workplace.Desk {
+func placesOver(h *Handler, hosts workplaceview.Hosts, forge workplace.Forge) *workplace.Desk {
 	return workplace.New(workplace.Needs{
 		Machines: workplaceview.Machines{Hosts: hosts},
 		Projects: workplaceview.Projects{Store: h.st, Log: quietLog()},

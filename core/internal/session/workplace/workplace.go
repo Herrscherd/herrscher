@@ -14,7 +14,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/forgeport"
 )
 
 // CloneTimeout bounds the clone of a project into the folder of a new session.
@@ -27,7 +26,7 @@ type Needs struct {
 	Machines Machines
 	Projects Projects
 	Sessions Sessions
-	Forge    Cloner
+	Forge    Forge
 	Messages *clitext.Messages
 	Language Language
 	Log      *slog.Logger
@@ -103,7 +102,7 @@ func (d *Desk) Place(ctx context.Context, wanted Wanted) (Placed, error) {
 	if placed.Homeless {
 		return d.placeScratch(placed, wanted, copyFailed)
 	}
-	if err = machine.Ensure(ctx, placed.Project, placed.Directory); err != nil {
+	if err := machine.Ensure(ctx, placed.Project, placed.Directory); err != nil {
 		return Placed{}, err
 	}
 	if wanted.Shared {
@@ -175,7 +174,7 @@ func (d *Desk) clone(ctx context.Context, root string, wanted Wanted) (string, e
 	case errors.Is(err, ErrRepositorySpec):
 		return "", refused(err, clitext.HostErrRepoSpec, nil)
 	case errors.Is(err, contracts.ErrForgeNotConnected):
-		return "", refused(err, clitext.HostErrForgeNotConnected, clitext.Params{clitext.ParamForge: forgeport.Name()})
+		return "", refused(err, clitext.HostErrForgeNotConnected, clitext.Params{clitext.ParamForge: d.Forge.ForgeName()})
 	}
 	return "", failed(err, clitext.HostErrCloneFailed, clitext.Params{})
 }

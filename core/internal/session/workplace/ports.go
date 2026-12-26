@@ -96,8 +96,9 @@ type Sessions interface {
 	File() string
 }
 
-// Cloner brings a repository of the forge under root and returns its directory.
-type Cloner interface {
+// Forge brings one of its repositories under root and returns its directory. ForgeName is what a person calls it.
+type Forge interface {
+	ForgeName() string
 	Clone(ctx context.Context, spec, root string) (directory string, err error)
 }
 

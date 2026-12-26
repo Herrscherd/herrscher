@@ -203,6 +203,8 @@ type fakeForge struct {
 	cloned   []string
 }
 
+func (f *fakeForge) ForgeName() string { return "forge" }
+
 func (f *fakeForge) Clone(_ context.Context, spec, _ string) (string, error) {
 	f.cloned = append(f.cloned, spec)
 	if f.cloneErr != nil {

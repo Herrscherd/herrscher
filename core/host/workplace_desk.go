@@ -13,7 +13,7 @@ type workplaceAssembly struct {
 	messages *clitext.Messages
 	store    *state.State
 	hosts    workplaceview.Hosts
-	forge    workplace.Cloner
+	forge    workplace.Forge
 	lang     languageSource
 	warnings io.Writer
 }

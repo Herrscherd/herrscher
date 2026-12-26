@@ -4,8 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -13,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -125,14 +124,20 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 		{
 			name: "agent delegated",
 			trigger: func(_ context.Context, d *live.Session) {
-				_ = d.Engine.Seed("task", backlog.Handoff{Delegated: true})
+				if err := d.Engine.Seed("task", backlog.Handoff{Delegated: true}); err != nil {
+					panic(err)
+				}
 			},
 			wantWho:       "handoff",
 			wantDelegated: true,
 		},
 		{
-			name:    "handoff",
-			trigger: func(_ context.Context, d *live.Session) { _ = d.Engine.Seed("task", backlog.Handoff{}) },
+			name: "handoff",
+			trigger: func(_ context.Context, d *live.Session) {
+				if err := d.Engine.Seed("task", backlog.Handoff{}); err != nil {
+					panic(err)
+				}
+			},
 			wantWho: "handoff",
 		},
 		{

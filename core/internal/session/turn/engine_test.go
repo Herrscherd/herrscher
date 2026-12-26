@@ -16,26 +16,36 @@ func TestATurnGoesFromItsMessageToItsReply(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fx := newFixture()
 		fx.start(t)
-		if _, open := fx.StartedAt(); open || fx.Working() {
-			t.Fatal("a session at rest shows a turn")
-		}
-		opened := time.Now()
 		fx.send(t, message("hello"))
 		if asked := fx.hearing(t); asked.T != eventwire.EventInput || asked.Text != "hello" || asked.TurnID != "turn-1" {
 			t.Fatalf("the agent heard %+v, want the message of turn-1", asked)
 		}
-		if at, open := fx.StartedAt(); !open || !at.Equal(opened) || !fx.Working() {
-			t.Fatalf("open since %v (%v), want a turn open since %v", at, open, opened)
-		}
 		fx.say(reply("done"))
-		if _, open := fx.StartedAt(); open || fx.Working() {
-			t.Fatal("a finished turn still shows")
-		}
 		if shown := fx.shown(eventwire.EventReply); len(shown) != 1 || shown[0].Text != "done" {
 			t.Fatalf("replies shown = %+v, want the one of the agent", shown)
 		}
 		if len(fx.lines) != 2 || fx.lines[0].Text != "hello" || fx.lines[1].Speaker != record.Agent || fx.lines[1].TurnID != "turn-1" {
 			t.Fatalf("lines = %+v, want the message then the reply of turn-1", fx.lines)
+		}
+	})
+}
+
+func TestATurnShowsWhileItRuns(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fx := newFixture()
+		fx.start(t)
+		if _, open := fx.StartedAt(); open || fx.Working() {
+			t.Fatal("a session at rest shows a turn")
+		}
+		opened := time.Now()
+		fx.send(t, message("hello"))
+		fx.hearing(t)
+		if since, open := fx.StartedAt(); !open || !since.Equal(opened) || !fx.Working() {
+			t.Fatalf("open since %v (%v), want a turn open since %v", since, open, opened)
+		}
+		fx.say(reply("done"))
+		if _, open := fx.StartedAt(); open || fx.Working() {
+			t.Fatal("a finished turn still shows")
 		}
 	})
 }

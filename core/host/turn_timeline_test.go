@@ -8,7 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func timelineToolStart(id, tool, detail string, tokens int) contracts.Event {
@@ -25,8 +25,8 @@ func TestEachTurnStartsItsToolTimelineFresh(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 16)
 	needs, _ := identifiedNeeds(toBridge, fromBridge)
-	var replies []state.TranscriptEntry
-	needs.sink.Transcript = func(entry state.TranscriptEntry) error {
+	var replies []transcripts.Entry
+	needs.sink.Transcript = func(entry transcripts.Entry) error {
 		if entry.Role == "assistant" {
 			replies = append(replies, entry)
 		}

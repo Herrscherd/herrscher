@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/budgettest"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 const firstReplyTs = "2026-12-16T09:00:00Z"
@@ -35,7 +36,7 @@ func TestSessionUsageIsFlaggedIncompleteWhenItsBudgetEndsMidRead(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", Worktree: filepath.Join(t.TempDir(), "lead")}, nil); err != nil {
 		t.Fatal(err)
 	}
-	path := state.TranscriptPath(h.PartDir(), "lead")
+	path := transcripts.Path(h.PartDir(), "lead")
 	writeUsageReplies(t, path, lines)
 
 	live := protocol.SessionRow{Name: "lead"}

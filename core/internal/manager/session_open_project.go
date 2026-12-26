@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -176,7 +177,7 @@ func (h *Handler) redeliverConversation(ctx context.Context, name string) {
 	if h.seed == nil {
 		return
 	}
-	if !DeliverHandoff(ctx, h.log, h.seed, h.refuseSeed, state.TranscriptPath(h.partDir, name), name) {
+	if !DeliverHandoff(ctx, h.log, h.seed, h.refuseSeed, transcripts.Path(h.partDir, name), name) {
 		h.log.Warn("conversation not redelivered", "session", name)
 	}
 }

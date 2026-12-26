@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/participants"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -223,7 +224,7 @@ func (h *Handler) sessionWhoRun(ctx context.Context, input contracts.Input) (con
 		h.attachUsage(ctx, &row)
 		h.stampTurn(&row, sess.Name)
 	} else {
-		ids = state.ReadParticipants(h.log, state.ParticipantsPath(h.partDir, name))
+		ids = participants.Read(h.log, participants.Path(h.partDir, name))
 	}
 	return cli.Rendered(row, staticText(h.sessionWhoText(name, ids))), nil
 }
@@ -247,11 +248,11 @@ func (h *Handler) sessionLogRun(ctx context.Context, input contracts.Input) (con
 	}
 	name := slug.Of(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {
-		return cli.Rendered([]state.TranscriptEntry{}, staticText(h.text(clitext.SessionLogEmpty, nil))), nil
+		return cli.Rendered([]transcripts.Entry{}, staticText(h.text(clitext.SessionLogEmpty, nil))), nil
 	}
-	entries := transcripts.Last(h.log, state.TranscriptPath(h.partDir, name), sessionLogLimit(input))
+	entries := transcripts.Last(h.log, transcripts.Path(h.partDir, name), sessionLogLimit(input))
 	if entries == nil {
-		entries = []state.TranscriptEntry{}
+		entries = []transcripts.Entry{}
 	}
 	rendered := renderShownTranscript(entries, clitext.CallerLanguage(ctx, h.currentLanguage))
 	if rendered == "" {
@@ -269,7 +270,7 @@ func sessionLogLimit(input contracts.Input) int {
 	return sessionLogTranscriptCap
 }
 
-func renderShownTranscript(entries []state.TranscriptEntry, lang i18n.Language) string {
+func renderShownTranscript(entries []transcripts.Entry, lang i18n.Language) string {
 	var out strings.Builder
 	for idx := range entries {
 		shown := shownLine(entries[idx], lang)
@@ -281,8 +282,8 @@ func renderShownTranscript(entries []state.TranscriptEntry, lang i18n.Language) 
 	return out.String()
 }
 
-func shownLine(entry state.TranscriptEntry, lang i18n.Language) string {
-	if entry.Kind == state.KindTurnInterrupted {
+func shownLine(entry transcripts.Entry, lang i18n.Language) string {
+	if entry.Kind == transcripts.KindTurnInterrupted {
 		return clitext.RenderNotice(lang, contracts.Notice{Code: contracts.CodeTurnInterrupted})
 	}
 	return entry.ShownText()

@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/statesavestest"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func newMarkHub(t *testing.T, partDir string, sess state.Session) (*hub, *state.State) {
@@ -30,7 +31,7 @@ func TestAnnounceInterruptedTurnAppendsNoticeAndClearsMark(t *testing.T) {
 	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 	h.announceInterruptedTurn(state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 
-	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
+	entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10)
 	if len(entries) != 1 || entries[0].Role != "notice" || entries[0].Kind != "turn_interrupted" || entries[0].Text != "" {
 		t.Fatalf("transcript = %+v, want one turn_interrupted notice", entries)
 	}
@@ -44,7 +45,7 @@ func TestAnnounceInterruptedTurnWithoutMarkWritesNothing(t *testing.T) {
 	h, _ := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main"})
 	h.announceInterruptedTurn(state.Session{Person: authz.LocalPersonID, Name: "main"})
 
-	if entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10); len(entries) != 0 {
+	if entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10); len(entries) != 0 {
 		t.Fatalf("transcript = %+v, want nothing without a mark", entries)
 	}
 }
@@ -76,7 +77,7 @@ func TestRestartWithResumeDoesNotAnnounceTheMarkOfTheOldConversation(t *testing.
 	if err := h.RestartWithResume(name, "new"); err != nil {
 		t.Fatalf("RestartWithResume: %v", err)
 	}
-	if entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, name), 10); len(entries) != 0 {
+	if entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, name), 10); len(entries) != 0 {
 		t.Fatalf("transcript = %+v after a restore, want no notice of the old conversation", entries)
 	}
 	sess, _ := st.FindSession(name)
@@ -140,7 +141,7 @@ func TestAnnounceInterruptedTurnWarnsWhenTheMarkCannotBeCleared(t *testing.T) {
 	partDir := t.TempDir()
 	h := hubWarningInto(t, st, partDir, warnings)
 	h.announceInterruptedTurn(state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
-	if entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10); len(entries) != 1 {
+	if entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10); len(entries) != 1 {
 		t.Fatalf("transcript = %+v, want the notice written once", entries)
 	}
 	awaitSinkQuiet(t, h.sink)
@@ -160,7 +161,7 @@ func TestResumeOfAnArchivedSessionAnnouncesItsMark(t *testing.T) {
 	if err := h.Resume(name); err != nil {
 		t.Fatalf("Resume: %v", err)
 	}
-	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, name), 10)
+	entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, name), 10)
 	if len(entries) != 1 || entries[0].Kind != "turn_interrupted" {
 		t.Fatalf("transcript = %+v, want the interruption notice at revive", entries)
 	}
@@ -198,7 +199,7 @@ func TestFailedClearOfAFinishedTurnAnnouncesNothingAtRestart(t *testing.T) {
 	sess, _ := restarted.FindSession("main")
 	next.announceInterruptedTurn(sess)
 	awaitSinkQuiet(t, next.sink)
-	if entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10); len(entries) != 0 {
+	if entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10); len(entries) != 0 {
 		t.Fatalf("transcript = %+v after a restart, want no notice for the finished turn-1", entries)
 	}
 	if startWarnings.String() != "" {
@@ -212,19 +213,19 @@ func TestFailedClearOfAFinishedTurnAnnouncesNothingAtRestart(t *testing.T) {
 func TestAnnounceInterruptedTurnIsNotRepeatedWhenLaterTurnsFillTheTranscript(t *testing.T) {
 	partDir := t.TempDir()
 	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
-	path := state.TranscriptPath(partDir, "main")
-	if err := state.AppendTranscript(discardLogger(), path, interruptedTurnEntry("turn-1")); err != nil {
+	path := transcripts.Path(partDir, "main")
+	if err := transcripts.Append(discardLogger(), path, interruptedTurnEntry("turn-1")); err != nil {
 		t.Fatal(err)
 	}
 	for range 150 {
-		if err := state.AppendTranscript(discardLogger(), path, state.TranscriptEntry{Ts: "t", Role: "assistant", Text: strings.Repeat("x", 1024)}); err != nil {
+		if err := transcripts.Append(discardLogger(), path, transcripts.Entry{Ts: "t", Role: "assistant", Text: strings.Repeat("x", 1024)}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	h.announceInterruptedTurn(state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 
 	notices := 0
-	for _, entry := range state.ReadTranscript(discardLogger(), path, 0) {
+	for _, entry := range transcripts.Read(discardLogger(), path, 0) {
 		if entry.Kind == turnInterruptedKind && entry.TurnID == "turn-1" {
 			notices++
 		}

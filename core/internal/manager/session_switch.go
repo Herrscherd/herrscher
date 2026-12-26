@@ -164,7 +164,7 @@ func (h *Handler) switchReply(ctx context.Context, name, vendor string, handoff 
 		return h.text(clitext.SessionSwitchedNoResume, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: vendor, clitext.ParamNote: switchNote})
 	}
 	seedText := buildHandoffSeed(
-		transcripts.Last(h.log, state.TranscriptPath(h.partDir, name), sessionLogTranscriptCap),
+		transcripts.Last(h.log, transcripts.Path(h.partDir, name), sessionLogTranscriptCap),
 		handoff,
 	)
 	if seedText != "" && h.seed != nil && !h.injectSeed(ctx, name, seedText) {

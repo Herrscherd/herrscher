@@ -1,4 +1,4 @@
-package state
+package transcripts
 
 import (
 	"fmt"
@@ -27,14 +27,14 @@ func TestConcurrentAppendsAcrossCompactionLoseNoEntry(t *testing.T) {
 	}
 	wg.Wait()
 
-	assertNoGapPerWriter(t, ReadTranscript(log, path, 0), perWriter)
+	assertNoGapPerWriter(t, Read(log, path, 0), perWriter)
 }
 
 func fillPastCompaction(t *testing.T, log *slog.Logger, path string) {
 	t.Helper()
 	bulk := strings.Repeat("b", 16<<10)
 	for range 300 {
-		if err := AppendTranscript(log, path, TranscriptEntry{Role: "filler", Text: bulk}); err != nil {
+		if err := Append(log, path, Entry{Role: "filler", Text: bulk}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -44,15 +44,15 @@ func appendTaggedEntries(t *testing.T, log *slog.Logger, path string, writer, co
 	t.Helper()
 	text := strings.Repeat("w", 16<<10)
 	for seq := range count {
-		entry := TranscriptEntry{Role: "user", Text: text, TurnID: fmt.Sprintf("%d:%d", writer, seq)}
-		if err := AppendTranscript(log, path, entry); err != nil {
+		entry := Entry{Role: "user", Text: text, TurnID: fmt.Sprintf("%d:%d", writer, seq)}
+		if err := Append(log, path, entry); err != nil {
 			t.Error(err)
 			return
 		}
 	}
 }
 
-func assertNoGapPerWriter(t *testing.T, entries []TranscriptEntry, perWriter int) {
+func assertNoGapPerWriter(t *testing.T, entries []Entry, perWriter int) {
 	t.Helper()
 	next := make(map[int]int)
 	for index := range entries {

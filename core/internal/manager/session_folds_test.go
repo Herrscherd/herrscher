@@ -8,6 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 const (
@@ -43,7 +44,7 @@ func TestSessionCloseForgetsTheTranscriptFold(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "demo", ChannelID: "ch9", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	path := state.TranscriptPath(h.PartDir(), "demo")
+	path := transcripts.Path(h.PartDir(), "demo")
 	writeFoldTranscript(t, path, foldEarlierCost+foldClosingTurn)
 	if got := h.Transcripts().Tally(path).Cost; got != 1 {
 		t.Fatalf("first fold cost = %v, want 1", got)
@@ -70,7 +71,7 @@ func TestSessionRenameForgetsTheOldTranscriptFold(t *testing.T) {
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "avant")); err != nil {
 		t.Fatal(err)
 	}
-	old := state.TranscriptPath(h.PartDir(), "avant")
+	old := transcripts.Path(h.PartDir(), "avant")
 	seedTranscriptAndJournal(t, h, old)
 	writeFoldTranscript(t, old, foldEarlierCost+foldClosingTurn)
 	sup.started, sup.stopped = nil, nil

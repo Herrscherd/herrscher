@@ -5,7 +5,8 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/rtk"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/participants"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
@@ -17,8 +18,8 @@ func stateNeighbours(statePath string) []string {
 	neighbours := []string{
 		statePath,
 		filepath.Join(partDir, agentsDirName),
-		state.TranscriptsDir(partDir),
-		filepath.Dir(state.ParticipantsPath(partDir, "x")),
+		transcripts.Dir(partDir),
+		filepath.Dir(participants.Path(partDir, "x")),
 		usageDir(partDir),
 		filepath.Dir(rtk.CondensedDir(partDir, "x")),
 		filepath.Join(partDir, modelcatalog.CacheName),

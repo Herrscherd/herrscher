@@ -186,6 +186,7 @@ func table() []shelf {
 			"core/internal/session/live",
 			"core/internal/session/outfiles",
 			"core/internal/session/parkedturns",
+			"core/internal/session/participants",
 			"core/internal/session/pause",
 			"core/internal/session/readledger",
 			"core/internal/session/record",

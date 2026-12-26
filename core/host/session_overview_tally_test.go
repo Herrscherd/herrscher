@@ -60,7 +60,7 @@ func TestOverviewTallyIsZeroWhenItsBudgetEndsMidRead(t *testing.T) {
 func TestOverviewIsUnknownAndFlaggedWhenAReviewCannotBeReadWithinItsBudget(t *testing.T) {
 	const lines = 1000
 	partDir := t.TempDir()
-	writeOverviewReplies(t, state.TranscriptPath(partDir, "lead"), lines)
+	writeOverviewReplies(t, transcripts.Path(partDir, "lead"), lines)
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.AddSessionInSlot(state.Session{Name: "lead", Worktree: "/wt/lead"}, nil); err != nil {
 		t.Fatal(err)

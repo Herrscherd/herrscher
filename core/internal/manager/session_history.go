@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -13,7 +14,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/slug"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/sessionturns"
 )
 
@@ -28,7 +28,7 @@ func (h *Handler) sessionHistoryRun(ctx context.Context, input contracts.Input) 
 	if !h.hasHistory(name) {
 		return contracts.Result{}, &roster.NotFoundError{Name: raw}
 	}
-	turns := sessionturns.Group(state.ReadTranscript(h.log, state.TranscriptPath(h.partDir, name), 0))
+	turns := sessionturns.Group(transcripts.Read(h.log, transcripts.Path(h.partDir, name), 0))
 	if since, given := input.Lookup(sinceParam); given {
 		after, found := sessionturns.After(turns, since)
 		if !found {
@@ -52,7 +52,7 @@ func (h *Handler) hasHistory(name string) bool {
 	if name == "" || !sessionNameRe.MatchString(name) {
 		return false
 	}
-	if _, err := os.Stat(state.TranscriptPath(h.partDir, name)); err == nil {
+	if _, err := os.Stat(transcripts.Path(h.partDir, name)); err == nil {
 		return true
 	}
 	if h.st == nil {

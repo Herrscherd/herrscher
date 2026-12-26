@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 type plainSeedBackend struct{}
@@ -63,7 +64,7 @@ func TestDaemonSeedPersistsTheUserAndAssistantTurn(t *testing.T) {
 		t.Fatalf("seed reply = %q", reply)
 	}
 
-	transcript := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "orchestrator"), 0)
+	transcript := transcripts.Read(discardLogger(), transcripts.Path(partDir, "orchestrator"), 0)
 	if len(transcript) != 2 ||
 		transcript[0].Role != "user" ||
 		transcript[0].Text != task ||

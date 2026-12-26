@@ -3,30 +3,28 @@ package transcripts
 import (
 	"path/filepath"
 	"testing"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestTallyStatusIsTheEndOfTheLastTurn(t *testing.T) {
 	cases := map[string]struct {
 		lines string
-		want  state.AgentStatus
+		want  Outcome
 	}{
 		"replied": {
 			lines: `{"ts":"t1","role":"user","text":"q"}` + "\n" + `{"ts":"t2","role":"assistant","text":"a"}` + "\n",
-			want:  state.AgentReplied,
+			want:  OutcomeReplied,
 		},
 		"open": {
 			lines: `{"ts":"t1","role":"user","text":"q"}` + "\n",
-			want:  state.AgentOpen,
+			want:  OutcomeOpen,
 		},
 		"interrupted": {
 			lines: `{"ts":"t1","role":"user","text":"q"}` + "\n" + `{"ts":"t2","role":"notice","kind":"turn_interrupted"}` + "\n",
-			want:  state.AgentInterrupted,
+			want:  OutcomeInterrupted,
 		},
 		"open again after an interruption": {
 			lines: `{"ts":"t1","role":"user","text":"q"}` + "\n" + `{"ts":"t2","role":"notice","kind":"turn_interrupted"}` + "\n" + `{"ts":"t3","role":"user","text":"encore"}` + "\n",
-			want:  state.AgentOpen,
+			want:  OutcomeOpen,
 		},
 	}
 	for name, tc := range cases {

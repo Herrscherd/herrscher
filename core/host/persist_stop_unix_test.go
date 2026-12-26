@@ -18,11 +18,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func makeBlockingTranscript(t *testing.T, h *hub, name string) string {
 	t.Helper()
-	path := state.TranscriptPath(h.partDir, name)
+	path := transcripts.Path(h.partDir, name)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,7 @@ func startBlockedTranscriptWrite(t *testing.T, h *hub, name string) <-chan struc
 	written := make(chan struct{})
 	go func() {
 		defer close(written)
-		obs.LogCleanup(sink.Transcript(state.TranscriptEntry{Role: "user", Text: "dernière écriture"}))
+		obs.LogCleanup(sink.Transcript(transcripts.Entry{Role: "user", Text: "dernière écriture"}))
 	}()
 	awaitPersistWriteInFlight(t, h)
 	return written
@@ -215,12 +216,12 @@ func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
 	h := newInflightHub(t, name, time.Minute, warnings)
 	h.persists.Await(h.warnPersistOverrun)
 	h.persists.Stop()
-	if err := os.MkdirAll(filepath.Dir(state.TranscriptPath(h.partDir, name)), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(transcripts.Path(h.partDir, name)), 0o700); err != nil {
 		t.Fatal(err)
 	}
 
 	for range 2 {
-		if err := h.appendTranscript(name, state.TranscriptEntry{Role: "user", Text: "tardive"}); err != nil {
+		if err := h.appendTranscript(name, transcripts.Entry{Role: "user", Text: "tardive"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -228,7 +229,7 @@ func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
 	if got := strings.Count(warnings.String(), persistOverrunText(h)); got != 1 {
 		t.Fatalf("a write started after the deadline was announced %d times, want exactly once: %q", got, warnings.String())
 	}
-	landed := state.ReadTranscript(discardLogger(), state.TranscriptPath(h.partDir, name), 10)
+	landed := transcripts.Read(discardLogger(), transcripts.Path(h.partDir, name), 10)
 	if len(landed) != 2 {
 		t.Fatalf("the writes started after the deadline left %d entries in the transcript, want 2: they are performed, not cut", len(landed))
 	}

@@ -56,7 +56,7 @@ func (b *budgetBox) budget() *budget.Budget {
 
 func (b *budgetBox) spends(t *testing.T, session string, cost float64, tokensIn, tokensOut int) {
 	t.Helper()
-	err := state.AppendTranscript(discardLogger(), state.TranscriptPath(b.partDir, session), state.TranscriptEntry{
+	err := transcripts.Append(discardLogger(), transcripts.Path(b.partDir, session), transcripts.Entry{
 		Ts: "2026-08-04T00:00:00Z", Role: "assistant", Text: "done", Cost: cost, TokensIn: tokensIn, TokensOut: tokensOut,
 	})
 	if err != nil {

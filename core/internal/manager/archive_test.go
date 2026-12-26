@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestSessionJSONRowStatus(t *testing.T) {
@@ -37,8 +38,8 @@ func TestArchiveKeepsCloseRemovesTranscript(t *testing.T) {
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "keep")); err != nil {
 		t.Fatal(err)
 	}
-	tp := state.TranscriptPath(h.PartDir(), "keep")
-	if err := state.AppendTranscript(quietLog(), tp, state.TranscriptEntry{Ts: "t", Role: "user", Text: "hi"}); err != nil {
+	tp := transcripts.Path(h.PartDir(), "keep")
+	if err := transcripts.Append(quietLog(), tp, transcripts.Entry{Ts: "t", Role: "user", Text: "hi"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -52,7 +53,7 @@ func TestArchiveKeepsCloseRemovesTranscript(t *testing.T) {
 	if !sess.Archived {
 		t.Fatalf("archive must set Archived")
 	}
-	if got := state.ReadTranscript(quietLog(), tp, 0); len(got) != 1 {
+	if got := transcripts.Read(quietLog(), tp, 0); len(got) != 1 {
 		t.Fatalf("archive must keep the transcript, got %d entries", len(got))
 	}
 	if len(sup.stopped) == 0 {
@@ -65,7 +66,7 @@ func TestArchiveKeepsCloseRemovesTranscript(t *testing.T) {
 	if _, ok := st.FindSession("keep"); ok {
 		t.Fatalf("close must remove the row")
 	}
-	if got := state.ReadTranscript(quietLog(), tp, 0); got != nil {
+	if got := transcripts.Read(quietLog(), tp, 0); got != nil {
 		t.Fatalf("close must purge the transcript, got %v", got)
 	}
 }

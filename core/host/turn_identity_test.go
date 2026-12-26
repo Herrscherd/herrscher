@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -14,7 +15,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -210,8 +210,8 @@ func TestPickReplyIsRecordedWithItsTurnID(t *testing.T) {
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event, 8)
 	needs, _ := identifiedNeeds(toBridge, fromBridge)
-	recorded := make(chan state.TranscriptEntry, 8)
-	needs.sink.Transcript = func(e state.TranscriptEntry) error { recorded <- e; return nil }
+	recorded := make(chan transcripts.Entry, 8)
+	needs.sink.Transcript = func(e transcripts.Entry) error { recorded <- e; return nil }
 	needs.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
 	d := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -224,7 +224,7 @@ func TestPickReplyIsRecordedWithItsTurnID(t *testing.T) {
 	pick := receiveTurnEvent(t, toBridge)
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "picked", Done: true, TurnID: "turn-last"}
 
-	var entry state.TranscriptEntry
+	var entry transcripts.Entry
 	select {
 	case entry = <-recorded:
 	case <-time.After(time.Second):

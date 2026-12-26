@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/participants"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -60,9 +62,9 @@ func (h *Handler) closeNamed(ctx context.Context, name string, force bool) (cont
 		return contracts.Result{}, sessionCloseUnsavedError(h.messages, h.currentLanguage(), name, err)
 	}
 	note += h.retireProjectionOf(ctx, name)
-	h.warnIfFailed(h.persisted(func() error { return state.RemoveParticipantJournal(state.ParticipantsPath(h.partDir, name)) }), "remove participants of "+name)
-	h.warnIfFailed(h.persisted(func() error { return state.RemoveTranscript(state.TranscriptPath(h.partDir, name)) }), "remove transcript of "+name)
-	h.folds.Forget(state.TranscriptPath(h.partDir, name))
+	h.warnIfFailed(h.persisted(func() error { return participants.Remove(participants.Path(h.partDir, name)) }), "remove participants of "+name)
+	h.warnIfFailed(h.persisted(func() error { return transcripts.Remove(transcripts.Path(h.partDir, name)) }), "remove transcript of "+name)
+	h.folds.Forget(transcripts.Path(h.partDir, name))
 	h.warnIfFailed(rtk.RemoveCondensed(h.partDir, name), "remove condensed output of "+name)
 	if note != "" {
 		return contracts.DataResult(h.text(clitext.SessionClosed, clitext.Params{clitext.ParamName: name}) + note), nil
@@ -158,13 +160,13 @@ func (h *Handler) sessionRenameRun(ctx context.Context, input contracts.Input) (
 	}
 	note := h.retireProjectionOf(ctx, name)
 	if err := h.persisted(func() error {
-		return state.MoveSessionFile(state.TranscriptPath(h.partDir, name), state.TranscriptPath(h.partDir, target))
+		return state.MoveSessionFile(transcripts.Path(h.partDir, name), transcripts.Path(h.partDir, target))
 	}); err != nil {
 		note += "\n" + h.text(clitext.SessionTranscriptLeft, clitext.Params{clitext.ParamName: quoted(name)}) + h.causeDetail(err)
 	}
-	h.folds.Forget(state.TranscriptPath(h.partDir, name))
+	h.folds.Forget(transcripts.Path(h.partDir, name))
 	if err := h.persisted(func() error {
-		return state.MoveSessionFile(state.ParticipantsPath(h.partDir, name), state.ParticipantsPath(h.partDir, target))
+		return state.MoveSessionFile(participants.Path(h.partDir, name), participants.Path(h.partDir, target))
 	}); err != nil {
 		note += "\n" + h.text(clitext.SessionParticipantsLeft, clitext.Params{clitext.ParamName: quoted(name)}) + h.causeDetail(err)
 	}

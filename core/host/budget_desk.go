@@ -84,7 +84,7 @@ func (l transcriptLedger) SpentBy(name string) budget.Spent {
 	if !found {
 		return budget.Spent{}
 	}
-	spent := l.folds.Tally(state.TranscriptPath(l.partDir, name)).Assistant
+	spent := l.folds.Tally(transcripts.Path(l.partDir, name)).Assistant
 	return budget.Spent(usage.CountedSpend([]usage.Charge{{
 		Cost:         spent.Cost,
 		Tokens:       uint64(max(spent.TokensIn+spent.TokensOut, 0)),

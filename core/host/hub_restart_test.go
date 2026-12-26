@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/statesavestest"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestRestartWithResumeKeepsOldTokenAndMarkOnDiskWhenPersistFails(t *testing.T) {
@@ -41,7 +42,7 @@ func TestRestartWithResumeKeepsOldTokenAndMarkOnDiskWhenPersistFails(t *testing.
 	if memory.ResumeToken != "old" || memory.InterruptedTurn != "turn-1" {
 		t.Fatalf("memory after a failed restore = token %q, mark %q, want old and turn-1", memory.ResumeToken, memory.InterruptedTurn)
 	}
-	if entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, name), 10); len(entries) != 0 {
+	if entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, name), 10); len(entries) != 0 {
 		t.Fatalf("transcript = %+v after a failed restore, want no notice", entries)
 	}
 }

@@ -5,15 +5,15 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestCLIScrollbackCarriesTheInterruptionText(t *testing.T) {
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		t.Run(lang.String(), func(t *testing.T) {
 			partDir := t.TempDir()
-			entry := state.TranscriptEntry{Role: "notice", Kind: turnInterruptedKind, TurnID: "t-1"}
-			if err := state.AppendTranscript(discardLogger(), state.TranscriptPath(partDir, "resumed"), entry); err != nil {
+			entry := transcripts.Entry{Role: "notice", Kind: turnInterruptedKind, TurnID: "t-1"}
+			if err := transcripts.Append(discardLogger(), transcripts.Path(partDir, "resumed"), entry); err != nil {
 				t.Fatal(err)
 			}
 			want, err := contracts.NewRenderer().Render(lang, contracts.Notice{Code: contracts.CodeTurnInterrupted})

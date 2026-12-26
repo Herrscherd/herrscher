@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -21,7 +22,7 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 		persists:    newPersistWrites(),
 		messages:    clitext.NewMessages(),
 		publish:     func(string, contracts.Event) { recorded = append(recorded, "publish") },
-		record:      func(string, state.TranscriptEntry) error { recorded = append(recorded, "transcript"); return nil },
+		record:      func(string, transcripts.Entry) error { recorded = append(recorded, "transcript"); return nil },
 		recordUsage: func(context.Context, state.Session, []usage.Record) { recorded = append(recorded, "usage") },
 	}
 	sess := state.Session{Person: authz.LocalPersonID, Name: "seed-a"}
@@ -29,7 +30,7 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 	publish := runtime.publisherThrough(gate, sess)
 
 	publish(contracts.Event{T: eventwire.EventReply})
-	obs.LogCleanup(sink.Transcript(state.TranscriptEntry{}))
+	obs.LogCleanup(sink.Transcript(transcripts.Entry{}))
 	sink.Usage(t.Context(), []usage.Record{{In: 1}})
 	if want := []string{"publish", "transcript", "usage"}; !slices.Equal(recorded, want) {
 		t.Fatalf("while the seed runs the taps recorded %v, want %v", recorded, want)
@@ -37,7 +38,7 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 
 	gate.shut()
 	publish(contracts.Event{T: eventwire.EventReply})
-	obs.LogCleanup(sink.Transcript(state.TranscriptEntry{}))
+	obs.LogCleanup(sink.Transcript(transcripts.Entry{}))
 	sink.Usage(t.Context(), []usage.Record{{In: 1}})
 	if want := []string{"publish", "transcript", "usage"}; !slices.Equal(recorded, want) {
 		t.Fatalf("after the seed returned the taps recorded %v, want nothing more than %v", recorded, want)

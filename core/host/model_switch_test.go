@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -54,13 +55,13 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 		t.Fatalf("AddSession: %v", err)
 	}
 	policy := compactPolicy(t, 50)
-	var entries []state.TranscriptEntry
+	var entries []transcripts.Entry
 	agent := newStandInAgent()
 	needs := driverNeeds{
 		name:  "s1",
 		link:  agent.link(),
 		terms: liveModelTerms(st, switchingModels(t), "s1"),
-		sink:  sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
+		sink:  sessionSink{Transcript: func(e transcripts.Entry) error { entries = append(entries, e); return nil }},
 	}
 	d := testDriver(needs)
 	contextLimit := func() int {

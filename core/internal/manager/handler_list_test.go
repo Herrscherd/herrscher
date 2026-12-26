@@ -9,7 +9,9 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/participants"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -66,14 +68,14 @@ func TestSessionListJSON(t *testing.T) {
 func TestSessionListAggregatesUsage(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	st.Sessions = []state.Session{{Name: "alpha", Agent: "roblox"}}
-	p := state.TranscriptPath(h.PartDir(), "alpha")
-	for _, e := range []state.TranscriptEntry{
+	p := transcripts.Path(h.PartDir(), "alpha")
+	for _, e := range []transcripts.Entry{
 		{Ts: "2026-07-26T00:00:00Z", Role: "user", Text: "build a tower"},
 		{Ts: "2026-07-26T00:00:05Z", Role: "assistant", Text: "done", Cost: 0.02, TokensIn: 30, TokensOut: 55, CacheRead: 12, CacheCreate: 3, DurMs: 4200},
 		{Ts: "2026-07-26T00:01:00Z", Role: "user", Text: "now add a door"},
 		{Ts: "2026-07-26T00:01:08Z", Role: "assistant", Text: "ok", Cost: 0.03, TokensIn: 40, TokensOut: 60, CacheRead: 5, CacheCreate: 1, DurMs: 8000},
 	} {
-		if err := state.AppendTranscript(quietLog(), p, e); err != nil {
+		if err := transcripts.Append(quietLog(), p, e); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -106,8 +108,8 @@ func TestSessionListAggregatesUsage(t *testing.T) {
 func TestSessionListCarriesSubagentSummary(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	st.Sessions = []state.Session{{Name: "inventaire-tui", Agent: "agent"}}
-	p := state.TranscriptPath(h.PartDir(), "inventaire-tui")
-	for _, e := range []state.TranscriptEntry{
+	p := transcripts.Path(h.PartDir(), "inventaire-tui")
+	for _, e := range []transcripts.Entry{
 		{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "liste les messages", TurnID: "t1"},
 		{
 			Ts: "2026-07-26T14:03:04Z", Role: "assistant", Text: "je lis le client", TurnID: "t1", DurMs: 4000,
@@ -123,7 +125,7 @@ func TestSessionListCarriesSubagentSummary(t *testing.T) {
 		},
 		{Ts: "2026-07-26T14:05:20Z", Role: "assistant", TurnID: "t2", DurMs: 5000},
 	} {
-		if err := state.AppendTranscript(quietLog(), p, e); err != nil {
+		if err := transcripts.Append(quietLog(), p, e); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -156,15 +158,15 @@ func TestSessionListCarriesSubagentSummary(t *testing.T) {
 func TestSessionListWireKeysOfTheSubagentSummary(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	st.Sessions = []state.Session{{Name: "inventaire-tui", Agent: "agent"}}
-	p := state.TranscriptPath(h.PartDir(), "inventaire-tui")
-	for _, e := range []state.TranscriptEntry{
+	p := transcripts.Path(h.PartDir(), "inventaire-tui")
+	for _, e := range []transcripts.Entry{
 		{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "liste", TurnID: "t1"},
 		{
 			Ts: "2026-07-26T14:03:04Z", Role: "assistant", Text: "fini", TurnID: "t1", DurMs: 4000,
 			Tools: []timeline.Call{{Tool: "read", State: contracts.ToolCallSucceeded}},
 		},
 	} {
-		if err := state.AppendTranscript(quietLog(), p, e); err != nil {
+		if err := transcripts.Append(quietLog(), p, e); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -294,11 +296,11 @@ func TestSessionWhoListsParticipants(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	jp := state.ParticipantsPath(h.PartDir(), "demo")
-	if _, err := state.AppendParticipant(quietLog(), jp, "h1"); err != nil {
+	jp := participants.Path(h.PartDir(), "demo")
+	if _, err := participants.Append(quietLog(), jp, "h1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := state.AppendParticipant(quietLog(), jp, "h2"); err != nil {
+	if _, err := participants.Append(quietLog(), jp, "h2"); err != nil {
 		t.Fatal(err)
 	}
 

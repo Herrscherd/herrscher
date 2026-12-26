@@ -307,7 +307,7 @@ linters:
       - path: ^core/bridge/attachments.go$
         linters: [gochecknoglobals]
         text: "^pinnedTransports is a global"
-      - path: ^core/internal/state/transcript\.go$
+      - path: ^core/internal/transcripts/transcript\.go$
         linters: [gochecknoglobals]
         text: "^transcriptMu is a global"
       - path: ^bridge_provision_test\.go$

@@ -9,7 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -17,10 +17,10 @@ func toolsStart() time.Time {
 	return time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
 }
 
-func toolsFixture() []state.TranscriptEntry {
+func toolsFixture() []transcripts.Entry {
 	durMs := int64(1500)
 	end := toolsStart().Add(1500 * time.Millisecond)
-	return []state.TranscriptEntry{
+	return []transcripts.Entry{
 		{Ts: "t1", Role: "user", Text: "look", TurnID: "turn_t"},
 		{Ts: "t2", Role: "assistant", Text: "found", TurnID: "turn_t", Tools: []timeline.Call{
 			{ID: "a", Tool: "read", Detail: "env.go", State: contracts.ToolCallSucceeded, StartedAt: toolsStart(), EndedAt: &end, DurationMs: &durMs, Tokens: 3},
@@ -83,7 +83,7 @@ func TestSessionHistoryTextShowsEachToolCallLine(t *testing.T) {
 
 func TestSessionHistoryKeepsAToolOnlyTurn(t *testing.T) {
 	dir := t.TempDir()
-	seedTranscript(t, dir, []state.TranscriptEntry{
+	seedTranscript(t, dir, []transcripts.Entry{
 		{Ts: "t1", Role: "user", Text: "run", TurnID: "turn_q"},
 		{Ts: "t2", Role: "assistant", TurnID: "turn_q", Tools: toolsFixture()[1].Tools},
 	})

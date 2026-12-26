@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/schematest"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 const updateGoldenEnv = "UPDATE_GOLDEN"
@@ -52,7 +53,7 @@ func goldenHandler(t *testing.T) *Handler {
 			Gateways:    []string{"terminal", "chat"},
 			PullRequest: 42, PullRequestState: contracts.PullRequestOpen, PullRequestDraft: true,
 			PullRequestURL: "https://forge.example.test/acme/widget/pull/42", PullRequestChecks: contracts.ChecksPassed,
-			ClosedAgents: []state.ClosedAgent{{Name: "sub", Status: state.AgentReplied, EndedAt: "2026-12-04T09:00:00Z", BusyMs: 1200, Cost: 0.5}},
+			ClosedAgents: []state.ClosedAgent{{Name: "sub", Status: transcripts.OutcomeReplied, EndedAt: "2026-12-04T09:00:00Z", BusyMs: 1200, Cost: 0.5}},
 		},
 		{
 			Name: "beta", Incarnation: "inc-beta", Type: "terminal", Agent: "agent-a", Host: "remote-box", Account: "main",
@@ -68,7 +69,7 @@ func goldenHandler(t *testing.T) *Handler {
 			Name: "delta", Incarnation: "inc-delta", Type: "terminal", Agent: "agent-a", Account: "main", Project: "herrscher",
 			Repo: "herrscher", Worktree: "/work/delta", ResumeToken: "tok-delta", PullRequest: 5, PullRequestState: contracts.PullRequestClosed,
 			PullRequestChecks: contracts.ChecksFailed,
-			ClosedAgents:      []state.ClosedAgent{{Name: "ghost", Status: state.AgentInterrupted, EndedAt: "2026-12-04T08:00:00Z"}},
+			ClosedAgents:      []state.ClosedAgent{{Name: "ghost", Status: transcripts.OutcomeInterrupted, EndedAt: "2026-12-04T08:00:00Z"}},
 		},
 		{Name: "epsilon", Incarnation: "inc-epsilon", Type: "terminal", Agent: "agent-a", Account: "main", Project: "herrscher", Repo: "herrscher", Worktree: "/work/epsilon"},
 	}

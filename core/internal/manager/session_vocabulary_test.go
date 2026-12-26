@@ -6,7 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestEveryPauseReasonTheDaemonKeepsIsASessionPauseReason(t *testing.T) {
@@ -22,7 +22,7 @@ func TestEveryPauseReasonTheDaemonKeepsIsASessionPauseReason(t *testing.T) {
 }
 
 func TestEveryClosedAgentStatusIsASessionAgentStatus(t *testing.T) {
-	statuses := state.AgentStatuses()
+	statuses := transcripts.Outcomes()
 	if len(statuses) != len(protocol.SessionAgentStatuses()) {
 		t.Fatalf("the daemon has %d closed agent statuses, the session list names %v", len(statuses), protocol.SessionAgentStatuses())
 	}

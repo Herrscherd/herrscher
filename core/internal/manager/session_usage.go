@@ -5,7 +5,6 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
@@ -31,7 +30,7 @@ func usageView(tally transcripts.Tally) *protocol.SessionUsage {
 }
 
 func (h *Handler) attachUsage(ctx context.Context, row *protocol.SessionRow) {
-	tally, complete := h.folds.TallyWithin(ctx, state.TranscriptPath(h.partDir, row.Name))
+	tally, complete := h.folds.TallyWithin(ctx, transcripts.Path(h.partDir, row.Name))
 	row.LaunchedAt = tally.StartedAt
 	if !complete {
 		row.UsageIncomplete = true

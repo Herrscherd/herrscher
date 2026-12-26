@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -29,7 +30,7 @@ func (g *backstageGateway) Emit(e contracts.Event) {
 func TestSessionExchangeReachesTapButNoGateway(t *testing.T) {
 	gateway := &backstageGateway{}
 	agent := newStandInAgent()
-	var entries []state.TranscriptEntry
+	var entries []transcripts.Entry
 	var tapped []contracts.Event
 	d := testDriver(driverNeeds{
 		name:      "w1",
@@ -37,7 +38,7 @@ func TestSessionExchangeReachesTapButNoGateway(t *testing.T) {
 		link:      agent.link(),
 		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
-		sink:      sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
+		sink:      sessionSink{Transcript: func(e transcripts.Entry) error { entries = append(entries, e); return nil }},
 	})
 
 	sender := backlog.Handoff{Delegated: true, Exchange: exchange.Exchange{From: "lead", Genre: exchange.Brief}}
@@ -64,7 +65,7 @@ func TestOperatorMessageStillReachesGateways(t *testing.T) {
 		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
 		link:      agent.link(),
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
-		sink:      sessionSink{Transcript: func(state.TranscriptEntry) error { return nil }},
+		sink:      sessionSink{Transcript: func(transcripts.Entry) error { return nil }},
 	})
 
 	agent.isLeftWithoutAnswer(t, d, inputFrame("bonjour"))
@@ -150,17 +151,17 @@ func backstageState(t *testing.T) (*state.State, string) {
 	mustAdd(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2", Transcript: "w2.closed-1"}}})
 	mustAdd(state.Session{Person: authz.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"})
 	mustAdd(state.Session{Person: authz.LocalPersonID, Name: "w3", ChannelID: "c-w3", Parent: "lead"})
-	appendBackstage(t, st, partDir, "lead", state.TranscriptEntry{Ts: "2026-01-01T10:02:00Z", Role: "user", Text: "rapport w1", From: "w1", Genre: exchange.Report})
-	appendBackstage(t, st, partDir, "lead", state.TranscriptEntry{Ts: "2026-01-01T10:03:00Z", Role: "user", Text: "question libre"})
-	appendBackstage(t, st, partDir, "w1", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "brief w1", From: "lead", Genre: exchange.Brief})
-	appendBackstage(t, st, partDir, "w2.closed-1", state.TranscriptEntry{Ts: "2026-01-01T10:01:00Z", Role: "user", Text: "brief w2", From: "lead", Genre: exchange.Brief})
-	appendBackstage(t, st, partDir, "w3", state.TranscriptEntry{Ts: "2026-01-01T10:04:00Z", Role: "user", Text: "secret", From: "lead", Genre: exchange.Brief})
+	appendBackstage(t, st, partDir, "lead", transcripts.Entry{Ts: "2026-01-01T10:02:00Z", Role: "user", Text: "rapport w1", From: "w1", Genre: exchange.Report})
+	appendBackstage(t, st, partDir, "lead", transcripts.Entry{Ts: "2026-01-01T10:03:00Z", Role: "user", Text: "question libre"})
+	appendBackstage(t, st, partDir, "w1", transcripts.Entry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "brief w1", From: "lead", Genre: exchange.Brief})
+	appendBackstage(t, st, partDir, "w2.closed-1", transcripts.Entry{Ts: "2026-01-01T10:01:00Z", Role: "user", Text: "brief w2", From: "lead", Genre: exchange.Brief})
+	appendBackstage(t, st, partDir, "w3", transcripts.Entry{Ts: "2026-01-01T10:04:00Z", Role: "user", Text: "secret", From: "lead", Genre: exchange.Brief})
 	return st, partDir
 }
 
-func appendBackstage(t *testing.T, st *state.State, partDir, session string, entry state.TranscriptEntry) {
+func appendBackstage(t *testing.T, st *state.State, partDir, session string, entry transcripts.Entry) {
 	t.Helper()
-	if err := state.AppendTranscript(st.Log(), state.TranscriptPath(partDir, session), entry); err != nil {
+	if err := transcripts.Append(st.Log(), transcripts.Path(partDir, session), entry); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -238,7 +239,7 @@ func exchangesOfOneSubagent(t *testing.T, exchanges int) (*state.State, string) 
 		t.Fatal(err)
 	}
 	for idx := range exchanges {
-		appendBackstage(t, st, partDir, "w1", state.TranscriptEntry{Ts: fmt.Sprintf("2026-01-01T10:%02d:00Z", idx), Role: "user", Text: fmt.Sprintf("brief %d", idx), From: "lead", Genre: exchange.Brief})
+		appendBackstage(t, st, partDir, "w1", transcripts.Entry{Ts: fmt.Sprintf("2026-01-01T10:%02d:00Z", idx), Role: "user", Text: fmt.Sprintf("brief %d", idx), From: "lead", Genre: exchange.Brief})
 	}
 	return st, partDir
 }
@@ -281,6 +282,6 @@ func closedSubagentOfPerson(t *testing.T, person string) (*state.State, string) 
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2", Transcript: "w2.closed-1", Person: person}}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	appendBackstage(t, st, partDir, "w2.closed-1", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "brief w2", From: "lead", Genre: exchange.Brief})
+	appendBackstage(t, st, partDir, "w2.closed-1", transcripts.Entry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "brief w2", From: "lead", Genre: exchange.Brief})
 	return st, partDir
 }

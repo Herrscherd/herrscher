@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/movecmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -120,7 +121,7 @@ func (m movingSessions) ClaimIdle(name string) (func(), bool) {
 }
 
 func (m movingSessions) HandOver(ctx context.Context, name string) bool {
-	return manager.DeliverHandoff(ctx, m.store.Log(), m.seed, m.refuse, state.TranscriptPath(m.partDir, name), name)
+	return manager.DeliverHandoff(ctx, m.store.Log(), m.seed, m.refuse, transcripts.Path(m.partDir, name), name)
 }
 
 func (m movingSessions) checkWriter(ctx context.Context, session string) error {

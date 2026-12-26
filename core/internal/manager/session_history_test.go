@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -19,12 +20,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/sessionturns"
 )
 
-func historyFixture() []state.TranscriptEntry {
-	return []state.TranscriptEntry{
+func historyFixture() []transcripts.Entry {
+	return []transcripts.Entry{
 		{Ts: "t1", Role: "user", Text: "first", TurnID: "turn_a"},
 		{Ts: "t2", Role: "assistant", Text: "one", TurnID: "turn_a", TokensIn: 10, TokensOut: 4, DurMs: 1500, Cost: 0.01},
 		{Ts: "t3", Role: "user", Text: "second", TurnID: "turn_b"},
-		{Ts: "t4", Role: "notice", Kind: state.KindTurnInterrupted, TurnID: "turn_b"},
+		{Ts: "t4", Role: "notice", Kind: transcripts.KindTurnInterrupted, TurnID: "turn_b"},
 		{Ts: "t5", Role: "assistant", Text: "seeded", TurnID: "turn_c"},
 	}
 }
@@ -86,7 +87,7 @@ func TestSessionHistoryRefusesAnUnknownSince(t *testing.T) {
 
 func TestSessionHistoryNumbersTurnsWithoutID(t *testing.T) {
 	dir := t.TempDir()
-	seedTranscript(t, dir, []state.TranscriptEntry{
+	seedTranscript(t, dir, []transcripts.Entry{
 		{Ts: "t1", Role: "user", Text: "a"},
 		{Ts: "t2", Role: "assistant", Text: "b"},
 		{Ts: "t3", Role: "user", Text: "c"},
@@ -115,7 +116,7 @@ func TestSessionHistoryTextInTheCallerLanguage(t *testing.T) {
 
 func TestSessionHistoryAttachesALateEntryToItsTurn(t *testing.T) {
 	dir := t.TempDir()
-	seedTranscript(t, dir, []state.TranscriptEntry{
+	seedTranscript(t, dir, []transcripts.Entry{
 		{Ts: "t1", Role: "user", Text: "first", TurnID: "turn_a"},
 		{Ts: "t2", Role: "user", Text: "second", TurnID: "turn_b"},
 		{Ts: "t3", Role: "assistant", Text: "late", TurnID: "turn_a"},
@@ -153,7 +154,7 @@ func TestSessionHistoryOfAnUnknownSession(t *testing.T) {
 
 func TestSessionHistoryMarksTheTurnsWhoseEndIsRecorded(t *testing.T) {
 	dir := t.TempDir()
-	seedTranscript(t, dir, append(historyFixture(), state.TranscriptEntry{Ts: "t6", Role: "user", Text: "running", TurnID: "turn_d"}))
+	seedTranscript(t, dir, append(historyFixture(), transcripts.Entry{Ts: "t6", Role: "user", Text: "running", TurnID: "turn_d"}))
 	turns := historyJSON(t, &Handler{messages: clitext.NewMessages(), partDir: dir}, map[string]string{"name": "alpha"})
 	if len(turns) != 4 {
 		t.Fatalf("want 4 turns, got %d", len(turns))

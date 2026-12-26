@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func seedParentAndSubagent(t *testing.T, st *state.State, subagent string) {
@@ -26,11 +27,11 @@ func seedParentAndSubagent(t *testing.T, st *state.State, subagent string) {
 	}
 }
 
-func appendTurns(t *testing.T, h *Handler, name string, entries ...state.TranscriptEntry) {
+func appendTurns(t *testing.T, h *Handler, name string, entries ...transcripts.Entry) {
 	t.Helper()
-	p := state.TranscriptPath(h.partDir, name)
+	p := transcripts.Path(h.partDir, name)
 	for i := range entries {
-		if err := state.AppendTranscript(quietLog(), p, entries[i]); err != nil {
+		if err := transcripts.Append(quietLog(), p, entries[i]); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -41,8 +42,8 @@ func TestClosingASubagentLetsTheParentListIt(t *testing.T) {
 	seedParentAndSubagent(t, st, "inventaire-tui")
 	appendTurns(
 		t, h, "inventaire-tui",
-		state.TranscriptEntry{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "liste les messages", Cost: 0.05},
-		state.TranscriptEntry{Ts: "2026-07-26T14:03:04Z", Role: "assistant", Text: "fait", DurMs: 4000, Cost: 0.31},
+		transcripts.Entry{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "liste les messages", Cost: 0.05},
+		transcripts.Entry{Ts: "2026-07-26T14:03:04Z", Role: "assistant", Text: "fait", DurMs: 4000, Cost: 0.31},
 	)
 	if _, err := h.sessionCloseRun(context.Background(), args("name", "inventaire-tui")); err != nil {
 		t.Fatal(err)
@@ -94,7 +95,7 @@ func TestClosedAgentsOfTheParentAreBoundedNewestFirstOnRead(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	var kept []state.ClosedAgent
 	for idx := range state.ClosedAgentsLimit + 5 {
-		kept = append(kept, state.ClosedAgent{Name: fmt.Sprintf("agent-%02d", idx), Status: state.AgentReplied})
+		kept = append(kept, state.ClosedAgent{Name: fmt.Sprintf("agent-%02d", idx), Status: transcripts.OutcomeReplied})
 	}
 	st.Sessions = []state.Session{{Name: "lead", Agent: "agent", ClosedAgents: kept}}
 	row := parentListRow(t, h, "lead")

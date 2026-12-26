@@ -8,18 +8,19 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestSessionListCarriesTheBriefOfASubagentApartFromItsTask(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	st.Sessions = []state.Session{{Name: "inventaire-tui", Agent: "agent", Parent: "lead"}}
-	p := state.TranscriptPath(h.PartDir(), "inventaire-tui")
-	for _, e := range []state.TranscriptEntry{
+	p := transcripts.Path(h.PartDir(), "inventaire-tui")
+	for _, e := range []transcripts.Entry{
 		{Ts: "2026-07-26T14:03:00Z", Role: "user", Text: "liste les messages du client"},
 		{Ts: "2026-07-26T14:03:04Z", Role: "assistant", Text: "je lis le client", DurMs: 4000},
 		{Ts: "2026-07-26T14:05:00Z", Role: "user", Text: "regarde aussi le web"},
 	} {
-		if err := state.AppendTranscript(quietLog(), p, e); err != nil {
+		if err := transcripts.Append(quietLog(), p, e); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -8,7 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestSessionLogShowsTheInterruptedTurn(t *testing.T) {
@@ -26,11 +26,11 @@ func TestSessionLogShowsTheInterruptedTurn(t *testing.T) {
 func sessionLogOfInterruptedTurn(t *testing.T, lang i18n.Language) string {
 	t.Helper()
 	partDir := t.TempDir()
-	path := state.TranscriptPath(partDir, "resumed")
-	if err := state.AppendTranscript(quietLog(), path, state.TranscriptEntry{Role: "user", Text: "tour coupé"}); err != nil {
+	path := transcripts.Path(partDir, "resumed")
+	if err := transcripts.Append(quietLog(), path, transcripts.Entry{Role: "user", Text: "tour coupé"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := state.AppendTranscript(quietLog(), path, state.TranscriptEntry{Role: "notice", Kind: state.KindTurnInterrupted, TurnID: "t-1"}); err != nil {
+	if err := transcripts.Append(quietLog(), path, transcripts.Entry{Role: "notice", Kind: transcripts.KindTurnInterrupted, TurnID: "t-1"}); err != nil {
 		t.Fatal(err)
 	}
 	h := &Handler{messages: clitext.NewMessages(), partDir: partDir}

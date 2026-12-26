@@ -5,7 +5,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 )
 
 func mountSessionReads(t *testing.T, src sessionReadSource) *cli.Registry {
@@ -14,12 +14,12 @@ func mountSessionReads(t *testing.T, src sessionReadSource) *cli.Registry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	managerReads, err := (&manager.Handler{}).SessionReadLeaves()
+	recorded, err := recordedSessionReads(sessioncmd.ReadNeeds{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountSessionFamily(reg, append(reads, managerReads...)...); err != nil {
+	if err := mountSessionFamily(reg, append(reads, recorded...)...); err != nil {
 		t.Fatal(err)
 	}
 	return reg

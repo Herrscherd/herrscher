@@ -6,12 +6,12 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func transcriptOnly(partDir string) sessionSink {
-	return sessionSink{Transcript: func(e state.TranscriptEntry) error {
-		return state.AppendTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), e)
+	return sessionSink{Transcript: func(e transcripts.Entry) error {
+		return transcripts.Append(discardLogger(), transcripts.Path(partDir, "main"), e)
 	}}
 }
 
@@ -28,7 +28,7 @@ func TestInterruptedTurnWithoutOutputRecordsTheInterruption(t *testing.T) {
 	partDir := t.TempDir()
 	finishTurn(t, transcriptOnly(partDir), "", contracts.TurnInterrupted)
 
-	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
+	entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10)
 	if len(entries) != 2 || entries[1].Kind != turnInterruptedKind || entries[1].Role != "notice" || entries[1].TurnID != "turn-1" {
 		t.Fatalf("transcript = %+v, want the question then a turn_interrupted notice for turn-1", entries)
 	}
@@ -49,7 +49,7 @@ func TestInterruptedTurnWithPartialOutputKeepsItAndRecordsTheInterruption(t *tes
 	partDir := t.TempDir()
 	finishTurn(t, transcriptOnly(partDir), "half a thought", contracts.TurnInterrupted)
 
-	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
+	entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10)
 	if len(entries) != 3 || entries[1].Role != "assistant" || entries[1].Text != "half a thought" || entries[2].Kind != turnInterruptedKind {
 		t.Fatalf("transcript = %+v, want the question, the partial reply then the interruption", entries)
 	}
@@ -64,7 +64,7 @@ func TestCompletedTurnRecordsNoInterruption(t *testing.T) {
 	partDir := t.TempDir()
 	finishTurn(t, transcriptOnly(partDir), "fini", contracts.TurnOutcome(""))
 
-	for _, entry := range state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10) {
+	for _, entry := range transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10) {
 		if entry.Kind == turnInterruptedKind {
 			t.Fatalf("transcript = %+v, a completed turn must not record an interruption", entry)
 		}

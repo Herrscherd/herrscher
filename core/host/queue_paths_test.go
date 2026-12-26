@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -125,7 +126,7 @@ func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T
 			persists:    newPersistWrites(),
 			messages:    clitext.NewMessages(),
 			publish:     func(_ string, event contracts.Event) { published <- event },
-			record:      func(string, state.TranscriptEntry) error { return nil },
+			record:      func(string, transcripts.Entry) error { return nil },
 			recordUsage: func(context.Context, state.Session, []usage.Record) {},
 		}
 		driver, gate := seedDriver(state.Session{Person: authz.LocalPersonID, Name: "seed-q"}, runtime)

@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -61,7 +64,7 @@ func (h *Handler) parseOpenProject(ctx context.Context, input contracts.Input) (
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {
-		return openProjectRequest{}, &SessionNotFoundError{Name: name}
+		return openProjectRequest{}, &roster.NotFoundError{Name: name}
 	}
 	if sess.Project != "" {
 		params := clitext.Params{clitext.ParamName: name, clitext.ParamProject: sess.Project}
@@ -174,7 +177,7 @@ func (h *Handler) redeliverConversation(ctx context.Context, name string) {
 	if h.seed == nil {
 		return
 	}
-	if !DeliverHandoff(ctx, h.log, h.seed, h.refuseSeed, state.TranscriptPath(h.partDir, name), name) {
+	if !DeliverHandoff(ctx, h.log, h.seed, h.refuseSeed, transcripts.Path(h.partDir, name), name) {
 		h.log.Warn("conversation not redelivered", "session", name)
 	}
 }

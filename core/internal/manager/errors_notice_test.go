@@ -59,13 +59,6 @@ func TestManagerNoticesCarryTheirCodeArgsAndEnglishText(t *testing.T) {
 			wantArgs: []string{"Channel/3=123", "Kind/1=voice", "Kinds/4=[category forum]"},
 		},
 		{
-			name:     "channel kind home",
-			err:      &ChannelKindError{Channel: "123", Kind: "voice", Home: true},
-			text:     `channel 123 is "voice": home must be category or forum`,
-			wantCode: contracts.CodeChannelKindHome,
-			wantArgs: []string{"Channel/3=123", "Kind/1=voice", "Kinds/4=[category forum]"},
-		},
-		{
 			name:     "dirty worktree close",
 			err:      newDirtyWorktreeError("s1", "session/inst/s1", errors.New("worktree has uncommitted changes")),
 			text:     "worktree has uncommitted changes; commit, or close with force:true to discard (branch session/inst/s1 is kept)",
@@ -148,17 +141,6 @@ func TestInvalidValueWithHintKeepsTheHint(t *testing.T) {
 	}
 }
 
-func TestChannelKindCodeFollowsThePlacement(t *testing.T) {
-	under := &ChannelKindError{Channel: "123", Kind: "voice"}
-	if got := under.Notice().Code; got != contracts.CodeChannelKindUnder {
-		t.Fatalf("under code = %s", got.Key())
-	}
-	home := &ChannelKindError{Channel: "123", Kind: "voice", Home: true}
-	if got := home.Notice().Code; got != contracts.CodeChannelKindHome {
-		t.Fatalf("home code = %s", got.Key())
-	}
-}
-
 func TestLocalizedErrorKeepsEveryCause(t *testing.T) {
 	messages := clitext.NewMessages()
 	err := restartLostError(messages, i18n.French, "alpha", ErrNoHostRegistered, ErrSessionLimit)
@@ -185,7 +167,7 @@ func TestLocalizedErrorKeepsEveryCause(t *testing.T) {
 
 func TestLocalizedManagerErrorRendersInTheOperatorLanguage(t *testing.T) {
 	cause := errors.New("disk full")
-	h := &Handler{lang: i18n.French, messages: clitext.NewMessages()}
+	h := &Handler{language: speaking(i18n.French), messages: clitext.NewMessages()}
 	err := h.causedBy(clitext.HostErrWorktree, nil, cause)
 	if err.Error() != "worktree: disk full" {
 		t.Fatalf("Error() = %q, want the English text", err.Error())

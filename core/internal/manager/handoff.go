@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 const handoffSummaryTail = 12
@@ -41,7 +41,7 @@ func ParseHandoffMode(word string) (HandoffMode, bool) {
 	return mode, slices.Contains(HandoffModes(), mode)
 }
 
-func buildHandoffSeed(entries []state.TranscriptEntry, mode HandoffMode) string {
+func buildHandoffSeed(entries []transcripts.Entry, mode HandoffMode) string {
 	if len(entries) == 0 {
 		return ""
 	}

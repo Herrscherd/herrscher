@@ -12,7 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/record"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -22,7 +22,7 @@ const passageBase = 36
 
 type sessionSink struct {
 	Marks       record.Marks
-	Transcript  func(state.TranscriptEntry) error
+	Transcript  func(transcripts.Entry) error
 	Usage       func(context.Context, []usage.Record)
 	Participant func(personID string)
 	Project     func(project string)
@@ -44,15 +44,15 @@ func (needs driverNeeds) openBook() *record.Book {
 	})
 }
 
-func lineWriter(write func(state.TranscriptEntry) error) func(record.Line) error {
+func lineWriter(write func(transcripts.Entry) error) func(record.Line) error {
 	if write == nil {
 		return nil
 	}
 	return func(line record.Line) error { return write(transcriptEntry(line)) }
 }
 
-func transcriptEntry(line record.Line) state.TranscriptEntry {
-	entry := state.TranscriptEntry{
+func transcriptEntry(line record.Line) transcripts.Entry {
+	entry := transcripts.Entry{
 		Ts:          line.At.Format(time.RFC3339Nano),
 		Role:        string(line.Speaker),
 		Origin:      line.Origin,
@@ -72,7 +72,7 @@ func transcriptEntry(line record.Line) state.TranscriptEntry {
 		Injected:    line.Injected,
 	}
 	if line.Interrupted {
-		entry.Kind = state.KindTurnInterrupted
+		entry.Kind = transcripts.KindTurnInterrupted
 	}
 	return entry
 }

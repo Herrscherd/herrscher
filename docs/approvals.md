@@ -352,7 +352,7 @@ itself and the sessions B delegated for every verb that names a session, and
 of the same person once the operator allows each one; a session of another
 person is refused and never put to the operator. The verbs that name none, such
 as `session info` (`sessionInfoVerb` in `core/host/session_cmd.go`) and
-`session list` (`sessionListRun` in `core/internal/manager/session_query.go`),
+`session list` (`list` in `core/internal/session/sessioncmd/reads.go`),
 show every session. The check runs in `subjectOf` over the verbs of
 `sessionArgs`, through `inSubtree`, all three in `core/host/authz.go`, and
 `Decide` and `Escalable` in `core/internal/authz/authz.go` enforce it. The

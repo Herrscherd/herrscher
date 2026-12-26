@@ -13,12 +13,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
@@ -73,12 +73,12 @@ type driverNeeds struct {
 }
 
 type budgetGate interface {
-	Check(session string) manager.BudgetCheck
+	Check(session string) budget.Verdict
 }
 
 type noBudgetGate struct{}
 
-func (noBudgetGate) Check(string) manager.BudgetCheck { return manager.BudgetCheck{} }
+func (noBudgetGate) Check(string) budget.Verdict { return budget.Verdict{} }
 
 type mentionRelay func(ctx context.Context, inbound contracts.Inbound) (string, bool, error)
 
@@ -151,8 +151,7 @@ func (needs driverNeeds) warn(lang i18n.Language, cause error, key clitext.Key, 
 }
 
 func (needs driverNeeds) allowance() turn.Allowance {
-	verdict := needs.gate.Check(needs.name)
-	return turn.Allowance{Reason: verdict.Reason, Headroom: verdict.Headroom, Capped: verdict.Capped}
+	return turn.Allowance(needs.gate.Check(needs.name))
 }
 
 func (needs driverNeeds) modelNow() modelcatalog.Terms {

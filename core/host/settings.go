@@ -36,7 +36,7 @@ func daemonSettings(configPath string) settingsSources {
 	}
 }
 
-func mountSettings(reg *cli.Registry, messages *clitext.Messages, lang languageSource, sources settingsSources, notices *noticeSlot) error {
+func mountSettings(reg *cli.Registry, messages *clitext.Messages, lang languageSource, sources settingsSources, notices *noticeSlot, daemon *settings.Daemon) error {
 	variables := settings.NewVariables(settings.Places{File: sources.envFile, Vault: vault.DefaultDir})
 	return settingscmd.Mount(reg, settingscmd.Needs{
 		Messages:  messages,
@@ -44,6 +44,7 @@ func mountSettings(reg *cli.Registry, messages *clitext.Messages, lang languageS
 		Variables: variables,
 		Plugins:   settings.NewPlugins(sources.plugins, variables),
 		Config:    settings.NewConfig(sources.configFile),
+		Daemon:    daemon,
 		Vault: func(lang i18n.Language) settingscmd.VaultVoice {
 			return vaultcmd.Keeper{Messages: messages, Language: lang}
 		},

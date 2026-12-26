@@ -7,8 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 // Summary is what a session list needs from a transcript: when it last moved, and how full the model's window was on the last turn that reported it.
@@ -22,7 +20,7 @@ const summaryScanBytes = 4 << 20
 // Summarize reads the newest entries of the transcript at path, at most the last summaryScanBytes, until it has both the last timestamp and the last context size.
 func Summarize(log *slog.Logger, path string) Summary {
 	var sum Summary
-	backward(log, path, summaryScanBytes, func(entry state.TranscriptEntry) bool {
+	backward(log, path, summaryScanBytes, func(entry Entry) bool {
 		if sum.LastTs == "" && entry.Ts != "" {
 			sum.LastTs = entry.Ts
 		}

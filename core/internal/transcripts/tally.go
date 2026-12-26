@@ -11,8 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const textMax = 240
@@ -48,7 +46,7 @@ type Tally struct {
 	LastReplyAt string
 	LastTurnMs  int
 	BusyMs      int
-	Status      state.AgentStatus
+	Status      Outcome
 	lastTurn    string
 }
 
@@ -58,7 +56,7 @@ func (t *Tally) absorb(line []byte) {
 	}
 }
 
-func (t *Tally) apply(entry state.TranscriptEntry) {
+func (t *Tally) apply(entry Entry) {
 	if t.Entries == 0 {
 		t.StartedAt = entry.Ts
 	}
@@ -70,8 +68,8 @@ func (t *Tally) apply(entry state.TranscriptEntry) {
 	if entry.Text != "" {
 		t.LastText = clipText(entry.Text)
 	}
-	if entry.Kind == state.KindTurnInterrupted {
-		t.Status = state.AgentInterrupted
+	if entry.Kind == KindTurnInterrupted {
+		t.Status = OutcomeInterrupted
 	}
 	switch entry.Role {
 	case "assistant":
@@ -86,18 +84,18 @@ func (t *Tally) apply(entry state.TranscriptEntry) {
 		t.foldTurnDuration(entry)
 		t.BusyMs += entry.DurMs
 		t.Assistant.add(entry)
-		t.Status = state.AgentReplied
+		t.Status = OutcomeReplied
 	case "user":
 		t.Messages++
 		t.LastUser = clipText(entry.Text)
 		if t.FirstUser == "" {
 			t.FirstUser = clipText(entry.Text)
 		}
-		t.Status = state.AgentOpen
+		t.Status = OutcomeOpen
 	}
 }
 
-func (t *Tally) foldTurnDuration(entry state.TranscriptEntry) {
+func (t *Tally) foldTurnDuration(entry Entry) {
 	if entry.TurnID != t.lastTurn {
 		t.lastTurn = entry.TurnID
 		t.LastTurnMs = 0
@@ -113,7 +111,7 @@ func clipText(text string) string {
 	return text
 }
 
-func (u *Usage) add(entry state.TranscriptEntry) {
+func (u *Usage) add(entry Entry) {
 	u.Turns++
 	u.ToolCalls += len(entry.Tools)
 	u.Cost += entry.Cost
@@ -222,12 +220,12 @@ func (f *fileFold) advance(budget foldBudget, log *slog.Logger, path string) (Ta
 	if err != nil {
 		return f.fail(err)
 	}
-	defer state.CloseLogged(log, root)
+	defer closeLogged(log, root)
 	file, err := root.Open(filepath.Base(path))
 	if err != nil {
 		return f.fail(err)
 	}
-	defer state.CloseLogged(log, file)
+	defer closeLogged(log, file)
 	info, err := file.Stat()
 	if err != nil {
 		return f.fail(err)

@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestOpenTurnMarkAnnouncesAStaleTurnBeforeReplacingIt(t *testing.T) {
@@ -14,7 +15,7 @@ func TestOpenTurnMarkAnnouncesAStaleTurnBeforeReplacingIt(t *testing.T) {
 	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 	h.openTurnMark("main", "turn-2")
 
-	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
+	entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10)
 	if len(entries) != 1 || entries[0].Kind != turnInterruptedKind || entries[0].TurnID != "turn-1" {
 		t.Fatalf("transcript = %+v, want the notice of the stale turn-1", entries)
 	}
@@ -53,7 +54,7 @@ func TestStaleNoticeIsWrittenOnceWhenALaterOpenCanWrite(t *testing.T) {
 	h.openTurnMark("main", "turn-4")
 
 	var notices int
-	for _, e := range state.ReadTranscript(discardLogger(), state.TranscriptPath(blocked, "main"), 10) {
+	for _, e := range transcripts.Read(discardLogger(), transcripts.Path(blocked, "main"), 10) {
 		if e.Kind == turnInterruptedKind && e.TurnID == "turn-1" {
 			notices++
 		}
@@ -82,7 +83,7 @@ func TestStaleNoticeSurvivesTheSettlingOfTheTurnThatCouldNotOpen(t *testing.T) {
 	h.clearTurnMark("main", "turn-2")
 	h.openTurnMark("main", "turn-3")
 
-	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(blocked, "main"), 10)
+	entries := transcripts.Read(discardLogger(), transcripts.Path(blocked, "main"), 10)
 	if len(entries) != 1 || entries[0].Kind != turnInterruptedKind || entries[0].TurnID != "turn-1" {
 		t.Fatalf("transcript = %+v, want the notice of the stale turn-1 after turn-2 settles", entries)
 	}

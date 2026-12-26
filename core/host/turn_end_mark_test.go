@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/record"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 type crashBeforeSettling struct{ record.Marks }
@@ -36,7 +37,7 @@ func TestCompletedTurnWithReplyAnnouncesNothingAfterACrashBeforeSettling(t *test
 	sess, _ := st.FindSession("main")
 	h.announceInterruptedTurn(sess)
 
-	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
+	entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10)
 	if len(entries) != 2 || entries[1].Role != "assistant" || entries[1].Text != "fini" {
 		t.Fatalf("transcript = %+v, want the question then the reply", entries)
 	}
@@ -50,7 +51,7 @@ func TestCompletedTurnWithoutOutputAnnouncesNothingAfterACrashBeforeSettling(t *
 	sess, _ := st.FindSession("main")
 	h.announceInterruptedTurn(sess)
 
-	if entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10); len(entries) != 1 || entries[0].Role != "user" {
+	if entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10); len(entries) != 1 || entries[0].Role != "user" {
 		t.Fatalf("transcript = %+v, want the question and no notice for a completed turn", entries)
 	}
 	if got, _ := st.FindSession("main"); got.InterruptedTurn != "" {

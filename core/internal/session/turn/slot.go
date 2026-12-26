@@ -89,7 +89,9 @@ func (s *slot) note(event contracts.Event) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.activity = text
+	if !s.opened.IsZero() {
+		s.activity = text
+	}
 }
 
 func (s *slot) lastActivity() (string, bool) {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -41,6 +42,12 @@ func sessionReadCommands(src sessionReadSource) ([]contracts.Command, error) {
 		return nil, errors.Join(failures...)
 	}
 	return commands, nil
+}
+
+func recordedSessionReads(needs sessioncmd.ReadNeeds) ([]contracts.Command, error) {
+	var failures []error
+	commands := sessioncmd.Reads(sessionLeafNames(&failures), needs)
+	return commands, errors.Join(failures...)
 }
 
 func sessionInfoLeaf(name contracts.Name, src sessionReadSource) contracts.LeafNode {

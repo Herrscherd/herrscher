@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 type scriptedCloseGuard struct {
@@ -186,7 +187,7 @@ func failedRenameStarts(t *testing.T, unrecorded bool) int {
 	st.Home = state.HomeRef{ID: "cat1", Type: "category"}
 	sup := &fakeSup{}
 	wt := &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}
-	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{channelKind: "category"}, sup, wt, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st))
+	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{channelKind: "category"}, sup, wt, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st), transcripts.NewCache(quietLog()))
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "keep")); err != nil {
 		t.Fatal(err)
 	}

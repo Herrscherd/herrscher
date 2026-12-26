@@ -11,7 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
-const turnInterruptedKind = state.KindTurnInterrupted
+const turnInterruptedKind = transcripts.KindTurnInterrupted
 
 func (h *hub) openTurnMark(session, turnID string) {
 	if sess, ok := h.st.FindSession(session); ok && !h.announceInterruptedTurn(sess) {
@@ -69,7 +69,7 @@ func (h *hub) clearTurnMark(session, turnID string) {
 }
 
 func (h *hub) interruptionAnnounced(name, turnID string) bool {
-	entries := transcripts.Last(h.st.Log(), state.TranscriptPath(h.partDir, name), scrollbackCap)
+	entries := transcripts.Last(h.st.Log(), transcripts.Path(h.partDir, name), scrollbackCap)
 	for i := range entries {
 		if entries[i].Kind == turnInterruptedKind && entries[i].TurnID == turnID {
 			return true
@@ -78,7 +78,7 @@ func (h *hub) interruptionAnnounced(name, turnID string) bool {
 	return false
 }
 
-func interruptedTurnEntry(turnID string) state.TranscriptEntry {
+func interruptedTurnEntry(turnID string) transcripts.Entry {
 	return transcriptEntry(record.Interruption(turnID, time.Now().UTC()))
 }
 

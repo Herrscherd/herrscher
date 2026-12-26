@@ -4,6 +4,8 @@ import (
 	"errors"
 	"slices"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 )
 
 func TestTheBriefIsTheFirstMessageOfTheNewSession(t *testing.T) {
@@ -75,7 +77,7 @@ func TestTheNewSessionOpensAsOrdered(t *testing.T) {
 }
 
 func TestAnOrderIsRefusedBeforeTheBrief(t *testing.T) {
-	missing := &MissingSessionError{Name: "ghost"}
+	missing := &roster.NotFoundError{Name: "ghost"}
 	for name, tc := range map[string]struct {
 		order Order
 		want  error
@@ -93,7 +95,7 @@ func TestAnOrderIsRefusedBeforeTheBrief(t *testing.T) {
 			w := newWorld(alpha())
 			tc.order.Target = "beta"
 			_, err := w.desk().HandOver(t.Context(), tc.order)
-			if absent, isMissing := errors.AsType[*MissingSessionError](err); isMissing && *absent == *missing {
+			if absent, isMissing := errors.AsType[*roster.NotFoundError](err); isMissing && *absent == *missing {
 				err = missing
 			}
 			if !errors.Is(err, tc.want) {
@@ -191,7 +193,7 @@ func TestAHandoverStopsWhereItFails(t *testing.T) {
 		w := newWorld(alpha())
 		w.forgets = true
 		_, err := w.desk().HandOver(t.Context(), Order{Source: "alpha", Target: "beta"})
-		if missing, found := errors.AsType[*MissingSessionError](err); !found || missing.Name != "beta" || len(w.sent) != 0 {
+		if missing, found := errors.AsType[*roster.NotFoundError](err); !found || missing.Name != "beta" || len(w.sent) != 0 {
 			t.Fatalf("err = %v, sent = %v, want beta missing and nothing sent", err, w.sent)
 		}
 	})

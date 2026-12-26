@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -40,7 +41,7 @@ func backstageRulesHub(t *testing.T) (*hub, string) {
 	h.sessions.readAdmission = h.admitTranscriptRead
 	partDir := t.TempDir()
 	for _, name := range []string{"revue", "release", "w1"} {
-		appendBackstage(t, st, partDir, name, state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: name + " entry", From: "lead", Genre: exchange.Brief})
+		appendBackstage(t, st, partDir, name, transcripts.Entry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: name + " entry", From: "lead", Genre: exchange.Brief})
 	}
 	return h, partDir
 }
@@ -152,7 +153,7 @@ func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 	var tapped []contracts.Event
 	agent := newStandInAgent()
 	d := testDriver(driverNeeds{
-		sink:      sessionSink{Transcript: func(state.TranscriptEntry) error { return nil }},
+		sink:      sessionSink{Transcript: func(transcripts.Entry) error { return nil }},
 		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
 		name:      "w1",

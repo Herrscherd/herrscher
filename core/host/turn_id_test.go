@@ -8,7 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -24,14 +24,14 @@ func (g *turnIDPlainGateway) Emit(e contracts.Event) {
 
 func TestScrollbackCarriesTurnIDAndOldTranscriptReadsWithout(t *testing.T) {
 	partDir := t.TempDir()
-	path := state.TranscriptPath(partDir, "s")
+	path := transcripts.Path(partDir, "s")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte(`{"ts":"t","role":"user","text":"avant"}`+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := state.AppendTranscript(discardLogger(), path, state.TranscriptEntry{Ts: "t", Role: "assistant", Text: "ok", TurnID: "turn-7"}); err != nil {
+	if err := transcripts.Append(discardLogger(), path, transcripts.Entry{Ts: "t", Role: "assistant", Text: "ok", TurnID: "turn-7"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -51,7 +51,7 @@ func TestScrollbackCarriesTurnIDAndOldTranscriptReadsWithout(t *testing.T) {
 }
 
 func TestTurnRecordsUserAndAssistantWithTheTurnID(t *testing.T) {
-	var entries []state.TranscriptEntry
+	var entries []transcripts.Entry
 	gateway := &turnIDPlainGateway{}
 	agent := newStandInAgent()
 	d := testDriver(driverNeeds{
@@ -59,7 +59,7 @@ func TestTurnRecordsUserAndAssistantWithTheTurnID(t *testing.T) {
 		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
 		link:      agent.link(),
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
-		sink:      sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
+		sink:      sessionSink{Transcript: func(e transcripts.Entry) error { entries = append(entries, e); return nil }},
 	})
 
 	agent.answers(

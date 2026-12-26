@@ -16,6 +16,8 @@ func (s Session) PullRequestRecord() forge.PullRequestRecord {
 		Checks:       s.PullRequestChecks,
 		LatestReview: s.PullRequestLatestReview,
 		Author:       s.PullRequestAuthor,
+		Added:        s.PullRequestAdded,
+		Removed:      s.PullRequestRemoved,
 		Review:       s.reviewOfPullRequest(),
 	}
 }
@@ -39,4 +41,6 @@ func setSessionPullRequest(session *Session, record forge.PullRequestRecord) {
 	session.PullRequestChecks = record.Checks
 	session.PullRequestLatestReview = record.LatestReview
 	session.PullRequestAuthor = record.Author
+	session.PullRequestAdded = record.Added
+	session.PullRequestRemoved = record.Removed
 }

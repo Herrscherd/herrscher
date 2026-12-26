@@ -32,10 +32,11 @@ type Origin string
 const (
 	OriginAgent  Origin = "agent"
 	OriginPerson Origin = "person"
+	OriginRepo   Origin = "repo"
 )
 
 func (o Origin) valid() bool {
-	return o == OriginAgent || o == OriginPerson
+	return o == OriginAgent || o == OriginPerson || o == OriginRepo
 }
 
 // ProposalStatus is where a proposal stands: open until someone accepts or refuses it.
@@ -61,6 +62,8 @@ type Proposal struct {
 	Digest    string         `json:"digest"`
 	Note      string         `json:"note,omitempty"`
 	Origin    Origin         `json:"origin"`
+	Follow    int            `json:"follow,omitempty"`
+	Commit    string         `json:"commit,omitempty"`
 	Status    ProposalStatus `json:"status"`
 	Decider   *Author        `json:"decider,omitempty"`
 	DecidedAt time.Time      `json:"decided_at,omitzero"`
@@ -73,6 +76,21 @@ func (p Proposal) check(proposalID int) error {
 	if p.ID != proposalID || p.Base < 1 || p.Digest == "" || !p.Origin.valid() || !p.Status.valid() || p.Author.check() != nil {
 		return errProposalShape
 	}
+	if err := p.checkFollowLink(); err != nil {
+		return err
+	}
+	return p.checkDecision()
+}
+
+func (p Proposal) checkFollowLink() error {
+	repoLinked := p.Follow > 0 && p.Commit != ""
+	if p.Origin == OriginRepo && !repoLinked || p.Origin != OriginRepo && (p.Follow != 0 || p.Commit != "") {
+		return errProposalShape
+	}
+	return nil
+}
+
+func (p Proposal) checkDecision() error {
 	switch p.Status {
 	case StatusOpen:
 		if p.Decider != nil {
@@ -237,14 +255,38 @@ func (l *Library) Propose(ctx context.Context, name string, author Author, origi
 	if err := author.check(); err != nil {
 		return Proposal{}, nil, err
 	}
-	if !origin.valid() {
+	if !origin.valid() || origin == OriginRepo {
 		return Proposal{}, nil, ErrInvalidOrigin
 	}
 	if err := checkNote(note); err != nil {
 		return Proposal{}, nil, err
 	}
 	var out proposalOutcome
-	if err := l.mutate(ctx, l.proposeChange(ctx, name, author, origin, content, note, permit, &out)); err != nil {
+	request := proposeRequest{name: name, author: author, link: Proposal{Origin: origin}, content: content, note: note, permit: permit}
+	if err := l.mutate(ctx, l.proposeChange(ctx, request, &out)); err != nil {
+		return Proposal{}, nil, err
+	}
+	return out.proposal, out.notices, nil
+}
+
+// ProposeFromRepo records content taken from followed repository follow at commit as the proposal of the skill. It replaces the open proposal that the same repository left on this skill, so proposals never stack.
+func (l *Library) ProposeFromRepo(ctx context.Context, name string, author Author, follow int, commit string, content fs.FS, note string, permit Permit) (Proposal, []skills.Finding, error) {
+	if err := checkName(name); err != nil {
+		return Proposal{}, nil, err
+	}
+	if follow <= 0 || commit == "" {
+		return Proposal{}, nil, fmt.Errorf("%s: %w", name, ErrInvalidOrigin)
+	}
+	if err := author.check(); err != nil {
+		return Proposal{}, nil, err
+	}
+	if err := checkNote(note); err != nil {
+		return Proposal{}, nil, err
+	}
+	var out proposalOutcome
+	link := Proposal{Origin: OriginRepo, Follow: follow, Commit: commit}
+	request := proposeRequest{name: name, author: author, link: link, content: content, note: note, permit: permit}
+	if err := l.mutate(ctx, l.proposeChange(ctx, request, &out)); err != nil {
 		return Proposal{}, nil, err
 	}
 	return out.proposal, out.notices, nil
@@ -256,8 +298,69 @@ type proposalOutcome struct {
 	notices  []skills.Finding
 }
 
-func (l *Library) proposeChange(ctx context.Context, name string, author Author, origin Origin, content fs.FS, note string, permit Permit, out *proposalOutcome) func(root *os.Root) error {
+type proposeRequest struct {
+	name    string
+	author  Author
+	link    Proposal
+	content fs.FS
+	note    string
+	permit  Permit
+}
+
+func (l *Library) proposeChange(ctx context.Context, request proposeRequest, out *proposalOutcome) func(root *os.Root) error {
 	return func(root *os.Root) error {
+		rec, err := loadRecord(root, request.name)
+		if err != nil {
+			return err
+		}
+		if refusal := checkProposable(rec, request.name, request.permit); refusal != nil {
+			return refusal
+		}
+		existing, _ := readProposals(root, request.name)
+		existing = slices.DeleteFunc(existing, func(prop Proposal) bool { return replacedBy(prop, request.link) })
+		if err = checkProposalLimits(existing, request.author); err != nil {
+			return fmt.Errorf("%s: %w", request.name, err)
+		}
+		proposalID, err := nextProposalID(root, request.name)
+		if err != nil {
+			return err
+		}
+		return l.stageAndCommit(ctx, root, request, rec, proposalID, out)
+	}
+}
+
+func (l *Library) stageAndCommit(ctx context.Context, root *os.Root, request proposeRequest, rec record, proposalID int, out *proposalOutcome) error {
+	scratch, cleanup, err := atomicfile.MakeScratchInContext(ctx, root, proposalsOf(request.name), scratchPrefix)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	dir := path.Join(proposalsOf(request.name), filepath.Base(scratch))
+	ins, err := stageProposal(root, dir, request.name, request.content, rec.current())
+	if err != nil {
+		return err
+	}
+	link := request.link
+	out.proposal = Proposal{ID: proposalID, Base: rec.current().Number, Author: request.author, At: l.now().UTC(), Digest: ins.digest, Note: request.note, Origin: link.Origin, Follow: link.Follow, Commit: link.Commit, Status: StatusOpen}
+	out.notices = ins.notices
+	if link.Origin == OriginRepo {
+		if err := withdrawReplaced(root, request.name, link); err != nil {
+			return err
+		}
+	}
+	return commitProposal(root, dir, request.name, proposalID, out.proposal)
+}
+
+func replacedBy(prop, link Proposal) bool {
+	return link.Origin == OriginRepo && prop.Origin == OriginRepo && prop.Status == StatusOpen
+}
+
+// WithdrawRepoProposals withdraws every open proposal that a followed repository left on the skill called name, once the repository holds the version the skill already has.
+func (l *Library) WithdrawRepoProposals(ctx context.Context, name string, permit Permit) error {
+	if err := checkName(name); err != nil {
+		return err
+	}
+	return l.mutate(ctx, func(root *os.Root) error {
 		rec, err := loadRecord(root, name)
 		if err != nil {
 			return err
@@ -265,28 +368,23 @@ func (l *Library) proposeChange(ctx context.Context, name string, author Author,
 		if refusal := checkProposable(rec, name, permit); refusal != nil {
 			return refusal
 		}
-		existing, _ := readProposals(root, name)
-		if err = checkProposalLimits(existing, author); err != nil {
-			return fmt.Errorf("%s: %w", name, err)
-		}
-		proposalID, err := nextProposalID(root, name)
-		if err != nil {
-			return err
-		}
-		scratch, cleanup, err := atomicfile.MakeScratchInContext(ctx, root, proposalsOf(name), scratchPrefix)
-		if err != nil {
-			return err
-		}
-		defer cleanup()
-		dir := path.Join(proposalsOf(name), filepath.Base(scratch))
-		ins, err := stageProposal(root, dir, name, content, rec.current())
-		if err != nil {
-			return err
-		}
-		out.proposal = Proposal{ID: proposalID, Base: rec.current().Number, Author: author, At: l.now().UTC(), Digest: ins.digest, Note: note, Origin: origin, Status: StatusOpen}
-		out.notices = ins.notices
-		return commitProposal(root, dir, name, proposalID, out.proposal)
+		return withdrawReplaced(root, name, Proposal{Origin: OriginRepo})
+	})
+}
+
+func withdrawReplaced(root *os.Root, name string, link Proposal) error {
+	existing, unreadable := readProposals(root, name)
+	if len(unreadable) > 0 {
+		return errors.Join(unreadable...)
 	}
+	for index := range existing {
+		if replacedBy(existing[index], link) {
+			if err := root.RemoveAll(proposalPath(name, existing[index].ID)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func checkProposable(rec record, name string, permit Permit) error {

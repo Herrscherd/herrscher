@@ -14,8 +14,9 @@ import (
 )
 
 type fakeTurns struct {
-	started map[string]time.Time
-	resumed []string
+	started  map[string]time.Time
+	resumed  []string
+	activity string
 }
 
 func (f *fakeTurns) TurnStartedAt(name string) (time.Time, bool) {
@@ -25,6 +26,10 @@ func (f *fakeTurns) TurnStartedAt(name string) (time.Time, bool) {
 
 func (f *fakeTurns) ResumeParkedTurn(name string) {
 	f.resumed = append(f.resumed, name)
+}
+
+func (f *fakeTurns) ActivityOf(name string) (string, bool) {
+	return f.activity, f.activity != ""
 }
 
 func TestStampTurnExposesTheStartOfARunningTurn(t *testing.T) {

@@ -97,3 +97,19 @@ func TestChunkPrefersToCutAtANewline(t *testing.T) {
 		t.Fatalf("got %d parts, want the text cut at its newline", len(parts))
 	}
 }
+
+func TestAuthorIDReachesOnlyTheRoomOfItsGateway(t *testing.T) {
+	origin := &sinkGateway{postingGateway: postingGateway{kind: "chat"}}
+	other := &sinkGateway{postingGateway: postingGateway{kind: "forum"}}
+	audience := New("C0", Following{Gateways: []contracts.GatewaySet{{Gateway: origin}, {Gateway: other}}})
+	event := contracts.Event{T: eventwire.EventHuman, Who: "tester", AuthorID: "42", Origin: "chat"}
+	for _, room := range audience.Rooms(Stream) {
+		audience.Emit(t.Context(), room, event)
+	}
+	if len(origin.emitted) != 1 || origin.emitted[0].AuthorID != "42" {
+		t.Fatalf("the gateway of the author received %+v, want its author id", origin.emitted)
+	}
+	if len(other.emitted) != 1 || other.emitted[0].AuthorID != "" {
+		t.Fatalf("another gateway received %+v, want no author id", other.emitted)
+	}
+}

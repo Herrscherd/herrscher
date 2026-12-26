@@ -181,11 +181,10 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 		d.sink.Checkpoint(event.TurnID, event.Text)
 	}
 	obs.LogCleanup(d.recordEntry("user", event.Origin, item.exchange, event.Text, event.Text, 0, turnUsage{}))
-	human := contracts.Event{T: eventwire.EventHuman, Who: event.Who, Origin: event.Origin, Text: event.Text, Delegated: event.Delegated}
 	if item.exchange.sentBySession() {
-		d.voice.Publish(human)
+		d.voice.Publish(humanFrame(event))
 	} else {
-		d.voice.Show(ctx, human)
+		d.voice.Show(ctx, humanFrame(event))
 	}
 	return event, tokenGuard{headroom: verdict.Headroom, capped: verdict.Capped}, true
 }
@@ -273,6 +272,7 @@ func (d *sessionDriver) relayTurnEvent(ctx context.Context, guard *tokenGuard, e
 		return live
 	}
 	d.observeCalls(event)
+	d.activity.note(event)
 	d.voice.Show(ctx, event)
 	if n := promptSize(event); n > 0 {
 		live = n

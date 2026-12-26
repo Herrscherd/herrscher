@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -52,6 +53,7 @@ type coordinator struct {
 	sessions   sessionLister
 	closer     sessionCloser
 	seed       func(session, task string, sender handoffSender) bool
+	markDone   func(name string, done bool) error
 	refuse     func(session, task string, sender handoffSender)
 	posture    func(ctx context.Context, session, mode string) error
 	workerMode func(name, vendor, mode string) error
@@ -515,6 +517,11 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 			c.unmarkReported(from.Parent, req.FromSession)
 		}
 		return "", c.messages.CausedFailure(i18n.English, &deliveryTimeoutError{Role: roleParent, Name: from.Parent}, clitext.ReportWrap, nil)
+	}
+	if c.markDone != nil {
+		if err := c.markDone(from.Name, true); err != nil {
+			slog.Warn("task done mark not saved", "session", from.Name, "err", err)
+		}
 	}
 	return from.Parent, nil
 }

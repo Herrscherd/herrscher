@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/skillrepo"
 )
 
 // FamilyName is the word every skill command starts with.
@@ -75,6 +76,7 @@ type Needs struct {
 	Lend     contracts.MemoryLender
 	Settings func() Settings
 	Projects Projects
+	Repos    *skillrepo.Service
 }
 
 type commands struct {
@@ -145,6 +147,7 @@ func Family(needs Needs) (contracts.FamilyNode, error) {
 			Param(paramDefault, clitext.CmdParamSkillDefault, false).
 			ValueParam(paramWhen, clitext.CmdParamSkillWhen, false).
 			Param(paramOff, clitext.CmdParamSkillOff, false),
+		repoGroup(verbs, &failures),
 	).Plugins(true)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)

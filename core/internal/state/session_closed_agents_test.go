@@ -137,3 +137,24 @@ func TestFailedSaveReleasesNoArchive(t *testing.T) {
 		t.Fatalf("released = %v after a failed save, want nothing", released)
 	}
 }
+
+func TestPreviousAgentsTotalCountsEveryClosedAgentPastTheLimit(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := s.AddSessionInSlot(Session{Name: "lead", ChannelID: "1"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	total := ClosedAgentsLimit + 3
+	for idx := range total {
+		name := fmt.Sprintf("agent-%02d", idx)
+		if err := s.AddSessionInSlot(Session{Name: name, Parent: "lead", ChannelID: fmt.Sprintf("c%02d", idx)}, nil); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.RemoveSessionRecordingClosedAgent(name, ClosedAgent{Name: name, Status: AgentReplied}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lead, _ := s.FindSession("lead")
+	if lead.PreviousAgentsTotal != total {
+		t.Fatalf("previous agents total = %d, want %d", lead.PreviousAgentsTotal, total)
+	}
+}

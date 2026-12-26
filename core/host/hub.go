@@ -357,6 +357,11 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 		resume: func(session, token string) {
 			h.keepResumeTokenWith(oneShot, session, token)
 		},
+		clearTaskDone: func(session string) {
+			end := oneShot.Begin()
+			defer end()
+			clearTaskDoneIn(h.st)(session)
+		},
 		record: func(session string, entry state.TranscriptEntry) error {
 			err := h.appendTranscriptWith(oneShot, session, entry)
 			if err != nil {

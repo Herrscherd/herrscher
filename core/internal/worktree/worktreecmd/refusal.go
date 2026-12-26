@@ -39,6 +39,8 @@ func phraseOf(refusal worktree.Refusal) (clitext.Key, string) {
 		return clitext.WorktreeBranchesOutside, clitext.ParamName
 	case worktree.RefusedBranchName:
 		return clitext.WorktreeBranchBadName, clitext.ParamName
+	case worktree.RefusedBranchExists:
+		return clitext.WorktreeBranchExists, clitext.ParamBranch
 	case worktree.RefusedUnknownBranch:
 		return clitext.WorktreeBranchUnknown, clitext.ParamName
 	case worktree.RefusedCheckedOut:

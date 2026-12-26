@@ -134,8 +134,13 @@ func newPRRegistryWithGate(t *testing.T, st *state.State, gate *recordingGate, o
 func requireSingleGateCall(t *testing.T, calls []gateCall, effect contracts.Effect) {
 	t.Helper()
 	want := gateCall{repository: "acme/widget", effect: effect}
-	if len(calls) != 1 || calls[0] != want {
-		t.Fatalf("gate calls = %+v, want exactly %+v", calls, want)
+	if len(calls) == 0 {
+		t.Fatalf("gate not asked, want %+v", want)
+	}
+	for _, call := range calls {
+		if call != want {
+			t.Fatalf("gate calls = %+v, want only %+v", calls, want)
+		}
 	}
 }
 

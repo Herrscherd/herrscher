@@ -29,14 +29,16 @@ const (
 
 // Check is one service checked, for one account when the service has accounts.
 type Check struct {
-	Group       Group
-	Name        string
-	Account     contracts.ProfileName
-	Default     bool
-	DisplayName string
-	Logo        string
-	Report      contracts.ProbeReport
-	Facts       Facts
+	Group          Group
+	Name           string
+	Account        contracts.ProfileName
+	Default        bool
+	DisplayName    string
+	ShortName      string
+	Logo           string
+	ThreadPerAgent bool
+	Report         contracts.ProbeReport
+	Facts          Facts
 }
 
 // Facts are what the host knows about one of its own services, rendered by the

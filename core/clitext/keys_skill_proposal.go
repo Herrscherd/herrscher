@@ -11,6 +11,7 @@ const (
 	HostSkillLibNoProposals         = "cli.host.skill_lib.no_proposals"
 	HostSkillLibProposalHeader      = "cli.host.skill_lib.proposal_header"
 	HostSkillLibProposalNote        = "cli.host.skill_lib.proposal_note"
+	HostSkillLibProposalFromRepo    = "cli.host.skill_lib.proposal_from_repo"
 	HostSkillLibProposalFile        = "cli.host.skill_lib.proposal_file"
 	HostSkillLibProposalTruncated   = "cli.host.skill_lib.proposal_truncated"
 	HostSkillLibProposalUnreadable  = "cli.host.skill_lib.proposal_unreadable"
@@ -47,6 +48,7 @@ func skillProposalKeys() map[Key][]string {
 		HostSkillLibNoProposals:         nil,
 		HostSkillLibProposalHeader:      {ParamName, ParamID, ParamAuthor, ParamWhen, ParamVersion, ParamCurrent, ParamStatus},
 		HostSkillLibProposalNote:        {ParamNote},
+		HostSkillLibProposalFromRepo:    {ParamCommit},
 		HostSkillLibProposalFile:        {ParamFile},
 		HostSkillLibProposalTruncated:   nil,
 		HostSkillLibProposalUnreadable:  {ParamName, ParamID},

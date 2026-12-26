@@ -49,10 +49,10 @@ func (t *Turn) open(name string) {
 }
 
 // Openings returns what the turn opened, stamped with the instant, the agent and the turn of the session. The sink adds the session and the project.
-func (t *Turn) Openings(at time.Time, agent, turn string) []Opening {
+func (t *Turn) Openings(instant time.Time, agent, turn string) []Opening {
 	out := make([]Opening, len(t.opened))
 	for index, opening := range t.opened {
-		opening.Time = at
+		opening.Time = instant
 		opening.Agent = agent
 		opening.Turn = turn
 		out[index] = opening

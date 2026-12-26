@@ -30,9 +30,9 @@ func (b *bench) usageOf(t *testing.T, principal string, args ...string) usageRep
 
 func usageRowNamed(t *testing.T, report usageReport, name string) usageRow {
 	t.Helper()
-	for _, row := range report.Skills {
-		if row.Name == name {
-			return row
+	for index := range report.Skills {
+		if report.Skills[index].Name == name {
+			return report.Skills[index]
 		}
 	}
 	t.Fatalf("usage has no row for %q: %+v", name, report.Skills)

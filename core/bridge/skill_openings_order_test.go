@@ -60,10 +60,9 @@ func TestTheReplyGoesOutWhileTheOpeningRegistryIsStuck(t *testing.T) {
 		skillSess: &skillSession{provided: map[string]int{"deploy": 1}, projection: Projection{Openings: sink}},
 	}
 	event := contracts.Event{T: eventwire.EventInput, Text: "go", SessionIncarnation: "inc-1"}
-	finished := make(chan struct{})
+	finished := make(chan error, 1)
 	go func() {
-		defer close(finished)
-		_ = runOneTurn(context.Background(), replies, skillCallBackend{skill: "deploy"}, stubMemory{}, event, &turnController{}, nil, aff, nil, i18n.Language(0))
+		finished <- runOneTurn(context.Background(), replies, skillCallBackend{skill: "deploy"}, stubMemory{}, event, &turnController{}, nil, aff, nil, i18n.Language(0))
 	}()
 	select {
 	case <-replies.replied:
@@ -71,7 +70,9 @@ func TestTheReplyGoesOutWhileTheOpeningRegistryIsStuck(t *testing.T) {
 		t.Fatal("the reply did not go out while the opening registry was stuck")
 	}
 	release()
-	<-finished
+	if err := <-finished; err != nil {
+		t.Fatalf("the turn failed: %v", err)
+	}
 	select {
 	case <-sink.entered:
 	default:

@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
 
+// The names, permissions and bounds of the day files, and how long they are kept.
 const (
 	Ext        = ".jsonl"
 	LockExt    = ".lock"
@@ -26,7 +27,8 @@ const (
 	MaxLine    = 64 << 10
 	DirMode    = 0o700
 	FileMode   = 0o600
-	Retention  = 120 * 24 * time.Hour
+	Day        = 24 * time.Hour
+	Retention  = 120 * Day
 	layout     = time.DateOnly
 )
 
@@ -74,8 +76,8 @@ func LockDir(dir string) string {
 	return filepath.Clean(dir) + LockDirExt
 }
 
-// WithDay runs fn on the directory dir while holding the lock of the day file name. fn receives the root of dir and must not keep it.
-func WithDay(ctx context.Context, dir, name string, fn func(root *os.Root) error) error {
+// WithDay runs action on the directory dir while holding the lock of the day file name. The action receives the root of dir and must not keep it.
+func WithDay(ctx context.Context, dir, name string, action func(root *os.Root) error) error {
 	if err := os.MkdirAll(dir, DirMode); err != nil {
 		return fmt.Errorf("dayfiles: %w", err)
 	}
@@ -94,9 +96,9 @@ func WithDay(ctx context.Context, dir, name string, fn func(root *os.Root) error
 	if err != nil {
 		return errors.Join(fmt.Errorf("dayfiles: %w", err), lockRoot.Close(), root.Close())
 	}
-	fnErr := fn(root)
+	actionErr := action(root)
 	release()
-	return errors.Join(fnErr, lockRoot.Close(), root.Close())
+	return errors.Join(actionErr, lockRoot.Close(), root.Close())
 }
 
 // Append adds the line data, newline included, to the end of the day file name in dir, under its lock.
@@ -152,9 +154,9 @@ func lockDay(name string) (time.Time, bool) {
 }
 
 // Decode reads the lines of one day file and returns the records that decode, with the number of bytes of the complete lines it consumed. A line over MaxLine is skipped, and an unterminated last line is left for the next read.
-func Decode[T any](file io.Reader, name string) ([]T, int64, error) {
+func Decode[Record any](file io.Reader, name string) ([]Record, int64, error) {
 	lines := boundedlines.New(file, MaxLine)
-	var out []T
+	var out []Record
 	var consumed int64
 	for {
 		line, err := lines.Next()
@@ -171,7 +173,7 @@ func Decode[T any](file io.Reader, name string) ([]T, int64, error) {
 		if line.TooLong {
 			continue
 		}
-		var value T
+		var value Record
 		if json.Unmarshal(line.Data, &value) == nil {
 			out = append(out, value)
 		}

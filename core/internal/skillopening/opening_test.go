@@ -10,11 +10,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/dayfiles"
 )
 
-var openingNow = time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+func openingNow() time.Time {
+	return time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+}
 
 func storeIn(t *testing.T) Store {
 	t.Helper()
-	return Store{Dir: filepath.Join(t.TempDir(), "openings"), Now: func() time.Time { return openingNow }}
+	return Store{Dir: filepath.Join(t.TempDir(), "openings"), Now: openingNow}
 }
 
 func openingAt(at time.Time, skill, session, turn string) Opening {
@@ -23,13 +25,13 @@ func openingAt(at time.Time, skill, session, turn string) Opening {
 
 func TestRecordKeepsEachOpeningAndReadsItBackInThePeriod(t *testing.T) {
 	store := storeIn(t)
-	old := openingAt(openingNow.AddDate(0, 0, -10), "archive", "s1", "t0")
-	recent := openingAt(openingNow.Add(-time.Hour), "deploy", "s1", "t1")
-	beforeSince := openingAt(openingNow.AddDate(0, 0, -7).Add(-2*time.Hour), "review", "s1", "t2")
+	old := openingAt(openingNow().AddDate(0, 0, -10), "archive", "s1", "t0")
+	recent := openingAt(openingNow().Add(-time.Hour), "deploy", "s1", "t1")
+	beforeSince := openingAt(openingNow().AddDate(0, 0, -7).Add(-2*time.Hour), "review", "s1", "t2")
 	if err := store.Record(context.Background(), []Opening{old, recent, beforeSince}); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
-	got, unreadable, err := store.Openings(openingNow.AddDate(0, 0, -7), openingNow)
+	got, unreadable, err := store.Openings(openingNow().AddDate(0, 0, -7), openingNow())
 	if err != nil {
 		t.Fatalf("Openings: %v", err)
 	}
@@ -43,14 +45,14 @@ func TestRecordKeepsEachOpeningAndReadsItBackInThePeriod(t *testing.T) {
 
 func TestRecordWritesATurnOnceForTheSameSessionAndSkill(t *testing.T) {
 	store := storeIn(t)
-	first := openingAt(openingNow, "deploy", "s1", "t1")
+	first := openingAt(openingNow(), "deploy", "s1", "t1")
 	if err := store.Record(context.Background(), []Opening{first}); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
-	if err := store.Record(context.Background(), []Opening{first, openingAt(openingNow, "deploy", "s2", "t1")}); err != nil {
+	if err := store.Record(context.Background(), []Opening{first, openingAt(openingNow(), "deploy", "s2", "t1")}); err != nil {
 		t.Fatalf("Record again: %v", err)
 	}
-	got, _, err := store.Openings(openingNow.Add(-time.Hour), openingNow)
+	got, _, err := store.Openings(openingNow().Add(-time.Hour), openingNow())
 	if err != nil {
 		t.Fatalf("Openings: %v", err)
 	}
@@ -61,14 +63,14 @@ func TestRecordWritesATurnOnceForTheSameSessionAndSkill(t *testing.T) {
 
 func TestRecordDoesNotDeduplicateOpeningsWithoutATurn(t *testing.T) {
 	store := storeIn(t)
-	untimed := openingAt(openingNow, "deploy", "s1", "")
+	untimed := openingAt(openingNow(), "deploy", "s1", "")
 	if err := store.Record(context.Background(), []Opening{untimed, untimed}); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 	if err := store.Record(context.Background(), []Opening{untimed}); err != nil {
 		t.Fatalf("Record again: %v", err)
 	}
-	got, _, err := store.Openings(openingNow.Add(-time.Hour), openingNow)
+	got, _, err := store.Openings(openingNow().Add(-time.Hour), openingNow())
 	if err != nil {
 		t.Fatalf("Openings: %v", err)
 	}
@@ -79,14 +81,14 @@ func TestRecordDoesNotDeduplicateOpeningsWithoutATurn(t *testing.T) {
 
 func TestRecordPrunesDaysPastRetention(t *testing.T) {
 	store := storeIn(t)
-	ancient := openingAt(openingNow.Add(-Retention-48*time.Hour), "archive", "s1", "t0")
+	ancient := openingAt(openingNow().Add(-Retention-48*time.Hour), "archive", "s1", "t0")
 	if err := os.MkdirAll(store.Dir, 0o755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
 	if err := store.Record(context.Background(), []Opening{ancient}); err != nil {
 		t.Fatalf("Record of an old day: %v", err)
 	}
-	if err := store.Record(context.Background(), []Opening{openingAt(openingNow, "deploy", "s1", "t1")}); err != nil {
+	if err := store.Record(context.Background(), []Opening{openingAt(openingNow(), "deploy", "s1", "t1")}); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 	entries, err := os.ReadDir(store.Dir)
@@ -100,21 +102,21 @@ func TestRecordPrunesDaysPastRetention(t *testing.T) {
 
 func TestOpeningsSkipsAMalformedLineAndKeepsTheOthers(t *testing.T) {
 	store := storeIn(t)
-	if err := store.Record(context.Background(), []Opening{openingAt(openingNow, "deploy", "s1", "t1")}); err != nil {
+	if err := store.Record(context.Background(), []Opening{openingAt(openingNow(), "deploy", "s1", "t1")}); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
-	file := filepath.Join(store.Dir, dayfiles.FileName(openingNow))
+	file := filepath.Join(store.Dir, dayfiles.FileName(openingNow()))
 	appended, err := os.OpenFile(file, os.O_APPEND|os.O_WRONLY, 0)
 	if err != nil {
 		t.Fatalf("OpenFile: %v", err)
 	}
-	if _, err := appended.WriteString("not json\n"); err != nil {
-		t.Fatalf("WriteString: %v", err)
+	if _, writeErr := appended.WriteString("not json\n"); writeErr != nil {
+		t.Fatalf("WriteString: %v", writeErr)
 	}
-	if err := appended.Close(); err != nil {
-		t.Fatalf("Close: %v", err)
+	if closeErr := appended.Close(); closeErr != nil {
+		t.Fatalf("Close: %v", closeErr)
 	}
-	got, unreadable, err := store.Openings(openingNow.Add(-time.Hour), openingNow)
+	got, unreadable, err := store.Openings(openingNow().Add(-time.Hour), openingNow())
 	if err != nil || len(unreadable) != 0 {
 		t.Fatalf("Openings: unreadable %v, err %v", unreadable, err)
 	}
@@ -125,17 +127,17 @@ func TestOpeningsSkipsAMalformedLineAndKeepsTheOthers(t *testing.T) {
 
 func TestOpeningsReportsAnOversizedDayAndStillReturnsTheOthers(t *testing.T) {
 	store := storeIn(t)
-	if err := store.Record(context.Background(), []Opening{openingAt(openingNow, "deploy", "s1", "t1")}); err != nil {
+	if err := store.Record(context.Background(), []Opening{openingAt(openingNow(), "deploy", "s1", "t1")}); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
-	yesterday := dayfiles.FileName(openingNow.AddDate(0, 0, -1))
+	yesterday := dayfiles.FileName(openingNow().AddDate(0, 0, -1))
 	if err := os.WriteFile(filepath.Join(store.Dir, yesterday), nil, 0o600); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
 	if err := os.Truncate(filepath.Join(store.Dir, yesterday), dayfiles.MaxFile+1); err != nil {
 		t.Fatalf("Truncate: %v", err)
 	}
-	got, unreadable, err := store.Openings(openingNow.AddDate(0, 0, -1), openingNow)
+	got, unreadable, err := store.Openings(openingNow().AddDate(0, 0, -1), openingNow())
 	if err != nil {
 		t.Fatalf("Openings: %v", err)
 	}
@@ -148,8 +150,8 @@ func TestOpeningsReportsAnOversizedDayAndStillReturnsTheOthers(t *testing.T) {
 }
 
 func TestOpeningsOfAMissingDirectoryAreEmpty(t *testing.T) {
-	store := Store{Dir: filepath.Join(t.TempDir(), "absent"), Now: func() time.Time { return openingNow }}
-	got, unreadable, err := store.Openings(openingNow.AddDate(0, 0, -7), openingNow)
+	store := Store{Dir: filepath.Join(t.TempDir(), "absent"), Now: openingNow}
+	got, unreadable, err := store.Openings(openingNow().AddDate(0, 0, -7), openingNow())
 	if err != nil || len(got) != 0 || len(unreadable) != 0 {
 		t.Fatalf("Openings = %+v, %v, %v; want nothing and no error", got, unreadable, err)
 	}

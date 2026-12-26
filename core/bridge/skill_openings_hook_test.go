@@ -74,7 +74,7 @@ func TestSinkFailureDoesNotStopTheTurn(t *testing.T) {
 	}
 }
 
-func TestNoSinkRecordsNothingAndDoesNotPanic(t *testing.T) {
+func TestNoSinkRecordsNothingAndDoesNotPanic(_ *testing.T) {
 	opened := skillopening.NewTurn(map[string]int{"review": 1})
 	opened.Marked([]string{"review"})
 	recordOpenings(context.Background(), affordances{log: slog.New(slog.DiscardHandler)}, contracts.Event{TurnID: "t3"}, opened)

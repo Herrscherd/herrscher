@@ -60,8 +60,8 @@ func TestProvidedKeepsAHealthySkillBesideAnUnknownCondition(t *testing.T) {
 	if first.Provided["web"] != 1 || first.Provided["cond"] != 1 {
 		t.Fatalf("first Provided = %v, want web and cond at version 1", first.Provided)
 	}
-	if err := os.Chmod(locked, 0o000); err != nil {
-		t.Fatal(err)
+	if chmodErr := os.Chmod(locked, 0o000); chmodErr != nil {
+		t.Fatal(chmodErr)
 	}
 	report, err := sync()
 	if err == nil {

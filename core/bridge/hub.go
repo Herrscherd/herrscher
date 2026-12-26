@@ -455,6 +455,7 @@ func observeToolCall(opened *skillopening.Turn, call *contracts.ToolCall) {
 		opened.Started(call.ID, call.Skill)
 	case contracts.ToolCallSucceeded:
 		opened.Succeeded(call.ID)
+	case contracts.ToolCallFailed:
 	}
 }
 

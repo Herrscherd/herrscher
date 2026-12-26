@@ -5,13 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"os"
 	"slices"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/dayfiles"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
 
@@ -82,9 +82,9 @@ func (s Store) recordDay(ctx context.Context, name string, openings []Opening) e
 				continue
 			}
 			seen[key] = true
-			line, err := dayfiles.Encode(opening)
-			if err != nil {
-				return fmt.Errorf("skill opening: %w", err)
+			line, encodeErr := dayfiles.Encode(opening)
+			if encodeErr != nil {
+				return fmt.Errorf("skill opening: %w", encodeErr)
 			}
 			data = append(append(data, line...), '\n')
 		}
@@ -120,7 +120,7 @@ func (s Store) Openings(since, now time.Time) ([]Opening, []string, error) {
 			}
 		}
 	}
-	return out, unreadable, errors.Join(root.Close())
+	return out, unreadable, root.Close()
 }
 
 func (s Store) now() time.Time {
@@ -138,7 +138,7 @@ func readDayIn(root *os.Root, name string) ([]Opening, error) {
 	if err != nil {
 		return nil, fmt.Errorf("skill openings: %w", err)
 	}
-	defer func() { _ = file.Close() }()
+	defer func() { obs.LogCleanup(file.Close()) }()
 	info, err := file.Stat()
 	if err != nil {
 		return nil, fmt.Errorf("skill openings %s: %w", name, err)
@@ -146,6 +146,6 @@ func readDayIn(root *os.Root, name string) ([]Opening, error) {
 	if info.Size() > dayfiles.MaxFile {
 		return nil, dayfiles.ErrTruncated
 	}
-	written, _, err := dayfiles.Decode[Opening](io.Reader(file), name)
+	written, _, err := dayfiles.Decode[Opening](file, name)
 	return written, err
 }

@@ -23,7 +23,7 @@ import (
 const (
 	paramDays        = "days"
 	defaultUsageDays = 7
-	usageMaxDays     = int(skillopening.Retention / (24 * time.Hour))
+	usageMaxDays     = int(skillopening.Retention / dayfiles.Day)
 )
 
 // OpeningsReader returns the skill openings written from since to now, with the names of the day files it could not read, which are not counted.
@@ -84,7 +84,7 @@ func (c commands) usage(ctx context.Context, input contracts.Input) (contracts.R
 	}
 	actor := c.reader(ctx)
 	now := c.now()
-	window := usageWindow{days: days, since: now.Add(-time.Duration(days) * 24 * time.Hour), now: now}
+	window := usageWindow{days: days, since: now.Add(-time.Duration(days) * dayfiles.Day), now: now}
 	var report usageReport
 	if name := cli.FirstOperand("", input.Rest); name != "" {
 		report, err = c.usageOf(actor, name, window)
@@ -270,7 +270,8 @@ func (c commands) usageText(lang i18n.Language, report usageReport) string {
 	if len(report.Skills) == 0 {
 		lines = append(lines, c.escapedText(lang, clitext.HostSkillUsageNone, nil))
 	}
-	for _, row := range report.Skills {
+	for index := range report.Skills {
+		row := &report.Skills[index]
 		lines = append(lines, c.rowText(lang, row, report.Days))
 		lines = append(lines, c.tallyLines(lang, clitext.HostSkillUsageAgent, row.Agents, clitext.HostSkillUsageNoAgent)...)
 		lines = append(lines, c.tallyLines(lang, clitext.HostSkillUsageSession, row.Sessions, "")...)
@@ -279,7 +280,7 @@ func (c commands) usageText(lang i18n.Language, report usageReport) string {
 	return strings.Join(lines, "\n")
 }
 
-func (c commands) rowText(lang i18n.Language, row usageRow, days int) string {
+func (c commands) rowText(lang i18n.Language, row *usageRow, days int) string {
 	last := c.escapedText(lang, clitext.HostSkillUsageNever, nil)
 	if !row.Last.IsZero() {
 		last = row.Last.Format(timeLayout)

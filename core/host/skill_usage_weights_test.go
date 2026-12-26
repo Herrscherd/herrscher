@@ -28,6 +28,24 @@ func menuTokensOf(names []string) int {
 	return total
 }
 
+type menuWeight struct {
+	Agent      string `json:"agent"`
+	Menu       int    `json:"menuTokens"`
+	Incomplete bool   `json:"incomplete"`
+}
+
+func usageWeights(t *testing.T, st *state.State) []menuWeight {
+	t.Helper()
+	encoded := skillTestMustRun(t, skillTestHub(t, st), authz.LocalPrincipal, "skill", "usage", "--json")
+	var report struct {
+		Weights []menuWeight `json:"weights"`
+	}
+	if err := json.Unmarshal([]byte(encoded), &report); err != nil {
+		t.Fatalf("%s does not decode: %v", encoded, err)
+	}
+	return report.Weights
+}
+
 func TestUsageWeightsAreTheMenusTheStateGivesASession(t *testing.T) {
 	dir := t.TempDir()
 	st, _ := providedTestState(t, dir)
@@ -48,31 +66,8 @@ func TestUsageWeightsAreTheMenusTheStateGivesASession(t *testing.T) {
 	if !slices.Equal(defaults, []string{"web"}) {
 		t.Fatalf("no-agent set = %v, want web", defaults)
 	}
-	h := skillTestHub(t, st)
-	encoded := skillTestMustRun(t, h, authz.LocalPrincipal, "skill", "usage", "--json")
-	var report struct {
-		Weights []struct {
-			Agent      string `json:"agent"`
-			Menu       int    `json:"menuTokens"`
-			Incomplete bool   `json:"incomplete"`
-		} `json:"weights"`
-	}
-	if err := json.Unmarshal([]byte(encoded), &report); err != nil {
-		t.Fatalf("%s does not decode: %v", encoded, err)
-	}
-	for _, weight := range report.Weights {
-		if weight.Incomplete {
-			t.Fatalf("weight %+v is incomplete, want every activated skill counted", weight)
-		}
-		switch weight.Agent {
-		case "builder":
-			if weight.Menu != menuTokensOf(builder) {
-				t.Fatalf("builder weight = %d, want the menu of its session's set %d", weight.Menu, menuTokensOf(builder))
-			}
-		case "":
-			if weight.Menu != menuTokensOf(defaults) {
-				t.Fatalf("no-agent weight = %d, want the menu of the default set %d", weight.Menu, menuTokensOf(defaults))
-			}
-		}
+	want := []menuWeight{{Menu: menuTokensOf(defaults)}, {Agent: "builder", Menu: menuTokensOf(builder)}}
+	if got := usageWeights(t, st); !slices.Equal(got, want) {
+		t.Fatalf("weights = %+v, want the menus of the two sets, each complete: %+v", got, want)
 	}
 }

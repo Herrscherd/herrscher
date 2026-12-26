@@ -89,10 +89,11 @@ func (s *State) setArchivedLocked(sess *Session, archived bool) error {
 }
 
 func (s Session) readsChannel(gateway, channel string) bool {
-	return !s.Archived && channel != "" && slices.Contains(s.Gateways, gateway) && channel == s.pinnedChannel(gateway)
+	return !s.Archived && channel != "" && slices.Contains(s.Gateways, gateway) && channel == s.PinnedChannel(gateway)
 }
 
-func (s Session) pinnedChannel(gateway string) string {
+// PinnedChannel returns the channel where a gateway shows the session: its own salon when one was opened or adopted for it, the session's channel otherwise.
+func (s Session) PinnedChannel(gateway string) string {
 	if salon := s.Salons[gateway]; salon != "" {
 		return salon
 	}

@@ -50,7 +50,7 @@ func TestWiredManagerWriteIsAwaitedByTheStopPath(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	warnings := &warntest.Buffer{}
 	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, t.TempDir(), st, sup, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
-	wireManagerHandler(ctx, nil, io.Discard, hdl, st, layout, runner.NewSSHVersion(), "wired", nil, sessions, nil, agent.Workspaces{})
+	wireManagerHandler(ctx, nil, io.Discard, hdl, st, layout, runner.NewSSHVersion(), "wired", nil, sessions, nil, agent.Workspaces{}, Options{}.backendEnabled())
 	h := newHub(st, sup, nil, t.TempDir(), nil, nil, testApprovals(t), sessions, config.PluginWritesAllow, withWarnings(warnings))
 	h.runtime = layout
 	h.teardownGrace = grace

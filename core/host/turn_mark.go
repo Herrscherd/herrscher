@@ -1,6 +1,7 @@
 package host
 
 import (
+	"log/slog"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -17,6 +18,9 @@ func (h *hub) openTurnMark(session, turnID string) {
 	}
 	end := h.persists.Begin()
 	defer end()
+	if err := h.st.SetTaskDone(session, false); err != nil {
+		slog.Warn("task done mark not cleared", "session", session, "err", err)
+	}
 	if err := h.st.SetInterruptedTurn(session, turnID); err != nil {
 		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionTurnMarkSet, map[string]any{clitext.ParamName: session})
 	}

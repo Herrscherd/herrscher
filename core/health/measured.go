@@ -8,6 +8,7 @@ type Measured struct {
 	ForgeReset time.Time
 	SelfTools  *SelfTools
 	Connector  *Connector
+	Backend    *Backend
 }
 
 // With returns the facts with what a probe measured in the place of what was declared.
@@ -23,6 +24,9 @@ func (f Facts) With(measured Measured) Facts {
 	}
 	if measured.Connector != nil {
 		f.Connector = measured.Connector
+	}
+	if measured.Backend != nil {
+		f.Backend = measured.Backend
 	}
 	return f
 }

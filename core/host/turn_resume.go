@@ -73,6 +73,7 @@ func (d *sessionDriver) wakeDayCapRelief() {
 }
 
 func (d *sessionDriver) openTurn(started time.Time) {
+	d.activity.reset()
 	d.turnStartMu.Lock()
 	defer d.turnStartMu.Unlock()
 	d.turnStart = started

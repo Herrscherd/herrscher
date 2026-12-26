@@ -400,7 +400,7 @@ func (s *State) sessionIndexLocked(name string) (int, bool) {
 func (s *State) writePullRequestLocked(idx int, record forge.PullRequestRecord) error {
 	previous := s.Sessions[idx].PullRequestRecord()
 	record.Review = previous.Review
-	if previous == record {
+	if previous.SameAs(record) {
 		return nil
 	}
 	setSessionPullRequest(&s.Sessions[idx], record)

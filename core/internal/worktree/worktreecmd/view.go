@@ -1,6 +1,8 @@
 package worktreecmd
 
 import (
+	"time"
+
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -67,15 +69,17 @@ func sessionOrNone(session string) *string {
 }
 
 type branchesView struct {
-	Project         string             `json:"project"`
-	Repo            string             `json:"repo"`
-	Current         string             `json:"current"`
-	Default         string             `json:"default"`
-	CheckedOut      []string           `json:"checkedOut"`
-	Local           []localBranchView  `json:"local"`
-	LocalTruncated  bool               `json:"localTruncated"`
-	Remote          []remoteBranchView `json:"remote"`
-	RemoteTruncated bool               `json:"remoteTruncated"`
+	Project           string             `json:"project"`
+	Repo              string             `json:"repo"`
+	Current           string             `json:"current"`
+	Default           string             `json:"default"`
+	CheckedOut        []string           `json:"checkedOut"`
+	Local             []localBranchView  `json:"local"`
+	LocalTruncated    bool               `json:"localTruncated"`
+	Remote            []remoteBranchView `json:"remote"`
+	RemoteTruncated   bool               `json:"remoteTruncated"`
+	FetchedAt         *string            `json:"fetchedAt,omitempty"`
+	AcceptsBranchName bool               `json:"acceptsBranchName"`
 }
 
 type localBranchView struct {
@@ -98,15 +102,20 @@ type remoteBranchView struct {
 
 func viewOfBranches(target worktree.Target, branches worktree.Branches) branchesView {
 	view := branchesView{
-		Project:         target.Project,
-		Repo:            target.Name(),
-		Current:         branches.Current,
-		Default:         branches.Default,
-		CheckedOut:      append([]string{}, branches.CheckedOut...),
-		Local:           make([]localBranchView, 0, len(branches.Local)),
-		LocalTruncated:  branches.LocalTruncated,
-		Remote:          make([]remoteBranchView, 0, len(branches.Remote)),
-		RemoteTruncated: branches.RemoteTruncated,
+		Project:           target.Project,
+		Repo:              target.Name(),
+		Current:           branches.Current,
+		Default:           branches.Default,
+		CheckedOut:        append([]string{}, branches.CheckedOut...),
+		Local:             make([]localBranchView, 0, len(branches.Local)),
+		LocalTruncated:    branches.LocalTruncated,
+		Remote:            make([]remoteBranchView, 0, len(branches.Remote)),
+		RemoteTruncated:   branches.RemoteTruncated,
+		AcceptsBranchName: true,
+	}
+	if !branches.FetchedAt.IsZero() {
+		fetched := branches.FetchedAt.UTC().Format(time.RFC3339)
+		view.FetchedAt = &fetched
 	}
 	for _, branch := range branches.Local {
 		ahead, behind, merged := distanceOf(branch.Local)

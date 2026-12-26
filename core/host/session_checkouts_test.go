@@ -1,6 +1,7 @@
 package host
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"path/filepath"
@@ -80,5 +81,5 @@ func sameRecord(t *testing.T, before, after state.Session) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(wanted) == string(got)
+	return bytes.Equal(wanted, got)
 }

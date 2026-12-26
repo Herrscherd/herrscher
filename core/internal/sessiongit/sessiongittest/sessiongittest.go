@@ -80,7 +80,7 @@ func WriteFile(tb testing.TB, path, content string) {
 // ReadFile returns the content of path.
 func ReadFile(tb testing.TB, path string) string {
 	tb.Helper()
-	content, err := os.ReadFile(path)
+	content, err := os.ReadFile(filepath.Clean(path))
 	if err != nil {
 		tb.Fatal(err)
 	}

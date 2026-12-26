@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/health"
@@ -484,6 +485,8 @@ func awaitStopsWithin(budget time.Duration, stops ...namedStop) []string {
 	return unfinished
 }
 
+const connectionLogDir = "connlog"
+
 func openConnectionJournal(messages *clitext.Messages, partDir string) (*connlog.Store, error) {
 	journal, err := connlog.Open(filepath.Join(partDir, connectionLogDir))
 	if err != nil {
@@ -501,10 +504,10 @@ func serveKeyProxy(ctx context.Context, messages *clitext.Messages, log *slog.Lo
 	if err != nil {
 		return nil, err
 	}
-	keys, err := loadedKeys.Serve(ctx, log, callJournal{store: journal, log: log})
+	keys, err := loadedKeys.Serve(ctx, log, relay.NewRecorder(journal, log))
 	if err != nil {
 		return nil, messages.CausedFailure(i18n.English, err, clitext.ServeKeyProxy, nil)
 	}
-	sessions.relay.attach(keys, journal)
+	sessions.relay.Attach(keys, journal)
 	return keys, nil
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
@@ -55,7 +56,7 @@ func TestLeavingDropsTheOnceGrantsOfTheOrganisationConnections(t *testing.T) {
 	if err := store.PutAccessGrant(grant, clock); err != nil {
 		t.Fatal(err)
 	}
-	leaveOrgAs(t, store, &relayHub{}, reviewAna)
+	leaveOrgAs(t, store, &relay.Hub{}, reviewAna)
 	reviewJoin(t, store, organisation.RoleMember)
 	if _, spent, err := store.TakeOnceGrant(shareTestConnection, reviewAna, contracts.LevelRead, clock); err != nil || spent {
 		t.Fatalf("a once grant from before the departure was spent after rejoining: spent = %v, err = %v", spent, err)
@@ -64,10 +65,9 @@ func TestLeavingDropsTheOnceGrantsOfTheOrganisationConnections(t *testing.T) {
 
 func TestMovingAConnectionEndsItsLeases(t *testing.T) {
 	store := orgTestStore(t)
-	relay := shareTestRelay(t, shareTestConnection)
-	proxy := relay.running()
+	leases, proxy := shareTestRelay(t)
 	grantAna(t, proxy)
-	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, relay, shareTestConnection, organisation.Owner(orgTestName)); err != nil {
+	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, leases, shareTestConnection, organisation.Owner(orgTestName)); err != nil {
 		t.Fatalf("move: %v", err)
 	}
 	if left := proxy.RevokeConnection(shareTestConnection); left != 0 {

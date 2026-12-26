@@ -25,7 +25,7 @@ func (h moveHosts) AgentOn(ctx context.Context, session relocation.Session, host
 
 func (h moveHosts) accountsOn(ctx context.Context, host string) (accountlist.List, bool) {
 	if host == "" {
-		store, err := accountStore(h.messages, BackendRequest{})
+		store, err := accountStore(h.messages, "")
 		if err != nil {
 			return nil, false
 		}

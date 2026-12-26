@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
@@ -89,7 +90,7 @@ func defaultModelVendor(defaultCmd string, models *modelcatalog.Discovery) func(
 		if modelID == "" {
 			return ""
 		}
-		vendor, err := launchVendor(models, "", modelID, defaultCmd)
+		vendor, err := installedBackends(models).Kind(backends.Wish{Model: modelID, Cmd: defaultCmd})
 		if err != nil {
 			slog.Warn("usage: default model vendor not resolved", "err", err)
 			return ""
@@ -129,7 +130,7 @@ type usageAccounts struct {
 }
 
 func newUsageAccounts(messages *clitext.Messages, models *modelcatalog.Discovery, sessions func() []state.Session) *usageAccounts {
-	store, err := accountStore(messages, BackendRequest{})
+	store, err := accountStore(messages, "")
 	if err != nil {
 		slog.Warn("usage: account store unavailable", "err", err)
 	}
@@ -189,9 +190,9 @@ func nativeHome(vendor string) string {
 func (a *usageAccounts) targets() []usage.Target {
 	profiles := a.profiles()
 	var targets []usage.Target
-	backends := contracts.Default.Backends()
-	for index := range backends {
-		plugin := backends[index]
+	installed := contracts.Default.Backends()
+	for index := range installed {
+		plugin := installed[index]
 		if plugin.Limits == nil {
 			continue
 		}
@@ -270,14 +271,14 @@ func keyHintOf(kind string, getenv func(string) string) string {
 }
 
 func limitReader(plugin contracts.Plugin, getenv func(string) string, models *modelcatalog.Discovery) contracts.LimitReader {
-	backends := contracts.Default.Backends()
+	installed := contracts.Default.Backends()
 	return func(ctx context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
 		cfg, err := contracts.Resolve(plugin.Manifest.Config, getenv)
 		if err != nil {
 			return contracts.LimitReport{}, err
 		}
 		access.Config = cfg
-		return plugin.Limits(ctx, models.ProbeAccess(backends, plugin.Manifest.Kind, access))
+		return plugin.Limits(ctx, models.ProbeAccess(installed, plugin.Manifest.Kind, access))
 	}
 }
 

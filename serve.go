@@ -14,6 +14,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -281,7 +282,7 @@ func loadOperator(messages *clitext.Messages) (config.Config, language.Languages
 }
 
 func defaultCommand(messages *clitext.Messages, lang i18n.Language, configured string) (string, error) {
-	command, err := host.DefaultCommand(configured, host.PreferredBackend(os.Getenv), contracts.Default.Backends())
+	command, err := backends.DefaultCommand(configured, backends.Preferred(), contracts.Default.Backends())
 	if err != nil {
 		return "", host.LocalizeError(messages, lang, err)
 	}

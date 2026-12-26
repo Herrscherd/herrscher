@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -40,11 +41,11 @@ func TestTheFirstModelAskedForOnAFreshStateIsListedFirst(t *testing.T) {
 			return models.CheckEffort(ctx, contracts.Default.Backends(), "", model.ID, "high")
 		}},
 		"launch": {check: func(ctx context.Context, models *modelcatalog.Discovery) error {
-			_, err := launchListedVendor(ctx, models, "", model.ID, "")
+			_, err := installedBackends(models).KindOnceListed(ctx, backends.Wish{Model: model.ID})
 			return err
 		}},
 		"seed": {check: func(ctx context.Context, models *modelcatalog.Discovery) error {
-			_, err := seedKind(ctx, models, state.Session{ModelID: model.ID})
+			_, err := installedBackends(models).KindIfAny(ctx, wishOf(&state.Session{ModelID: model.ID}))
 			return err
 		}},
 		"backend": {check: func(ctx context.Context, models *modelcatalog.Discovery) error {

@@ -10,6 +10,7 @@ import (
 	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/startupsecret"
 )
 
 const remoteMemory = "memory"
@@ -47,7 +48,7 @@ func servedRemoteMemory(messages *clitext.Messages, lang i18n.Language) (*host.R
 	if err != nil || !remote {
 		return nil, err
 	}
-	resolver, err := newResolver(messages, slog.Default(), host.AnnounceKeySecret())
+	resolver, err := newResolver(messages, slog.Default(), startupsecret.AnnounceKey.Value(startupsecret.AnnounceKeyVar))
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +61,7 @@ func commandRemoteMemory(messages *clitext.Messages, lang i18n.Language) *host.R
 		return nil
 	}
 	return host.NewRemoteMemory(messages, func() (*host.Resolver, error) {
-		return newResolver(messages, slog.New(slog.DiscardHandler), host.AnnounceKeySecret())
+		return newResolver(messages, slog.New(slog.DiscardHandler), startupsecret.AnnounceKey.Value(startupsecret.AnnounceKeyVar))
 	})
 }
 

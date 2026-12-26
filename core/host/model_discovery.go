@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
+	"github.com/Herrscherd/herrscher/core/startupsecret"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -29,7 +29,7 @@ func ModelDiscoveryFor(messages *clitext.Messages, statePath string, prices *usa
 	return modelcatalog.New(modelcatalog.Needs{
 		Messages: messages,
 		Dir:      dir,
-		Gateway:  func() (contracts.GatewayCreds, error) { return loadGatewayCreds(envx.Getenv) },
+		Gateway:  startupsecret.GatewayCreds,
 		Accounts: func() ([]modelcatalog.Account, error) { return modelAccounts(messages) },
 		Prices:   modelPrices{source: prices},
 	})
@@ -77,7 +77,7 @@ func (p modelPrices) Refresh(ctx context.Context) error {
 }
 
 func modelAccounts(messages *clitext.Messages) ([]modelcatalog.Account, error) {
-	store, err := accountStore(messages, BackendRequest{})
+	store, err := accountStore(messages, "")
 	if err != nil {
 		return nil, err
 	}

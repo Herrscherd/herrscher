@@ -27,6 +27,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
@@ -57,6 +58,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/service/servicecmd"
+	"github.com/Herrscherd/herrscher/core/startupsecret"
 	"github.com/Herrscherd/herrscher/core/usage/usagecmd"
 	"github.com/Herrscherd/herrscher/core/vault"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
@@ -189,7 +191,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		placer:         placer,
 		connections:    connectionSources{configPath: options.ConfigPath, partDir: partDir}.directory(sessions.messages, hostState),
 		backendEnabled: options.backendEnabled(),
-		outage:         keyOutage{keys: options.keys},
+		outage:         launchenv.NewOutage(options.keys, time.Now),
 		fallback:       options.fallback,
 		defaultCmd:     options.DefaultCmd,
 		warnings:       options.Warnings,
@@ -428,27 +430,6 @@ func (t persistTracker) Begin() func() {
 	return t.persists.Begin()
 }
 
-func launchListedVendor(ctx context.Context, models *modelcatalog.Discovery, vendor, modelID, cmd string) (string, error) {
-	models.EnsureListedFor(ctx, contracts.Default.Backends(), modelID)
-	return launchVendor(models, vendor, modelID, cmd)
-}
-
-func launchVendor(models *modelcatalog.Discovery, vendor, modelID, cmd string) (string, error) {
-	plugins := contracts.Default.Backends()
-	chosen, _, err := chooseVendor(vendor, cmd, modelID, plugins, models)
-	if err != nil {
-		return "", err
-	}
-	if chosen != "" {
-		return chosen, nil
-	}
-	plugin, err := selectBackend("", plugins)
-	if err != nil {
-		return "", err
-	}
-	return plugin.Manifest.Kind, nil
-}
-
 func wireSupervisor(sup *supervisor.Supervisor, layout RuntimeLayout, store *state.State, instID string, sessions *sessionTable) {
 	sup.SetInstanceID(instID)
 	sup.SetCommandSocket(func(session string) string { return daemonlink.SessionCommandPath(layout, instID, session) })
@@ -499,7 +480,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	obs.LogCleanup(execErr)
 	sup := supervisor.NewSupervisor(ctx, self, options.Runtime, options.sshVersion)
 	sup.SetStatePath(options.StatePath)
-	sup.SetBridgeEnv(append(GatewayEnvPairs(), AnnounceKeyEnvPairs()...))
+	sup.SetBridgeEnv(append(startupsecret.Gateway.EnvPairs(), startupsecret.AnnounceKey.EnvPairs()...))
 	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
 	cfg, err := loadHubConfig(messages, options.ConfigPath)
 	if err != nil {

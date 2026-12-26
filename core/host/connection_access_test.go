@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -72,13 +73,9 @@ func newAccessRigOver(store *state.State, catalog connectionSources) *accessRig 
 	return rig
 }
 
-func (r *accessRig) request() BackendRequest {
-	return BackendRequest{Connection: shareTestConnection, Person: "ana", Session: "s1", holder: r.access}
-}
-
 func (r *accessRig) ask(t *testing.T, level contracts.Level) *connection.Question {
 	t.Helper()
-	if _, err := r.request().connectionHold(t.Context(), level); !errors.Is(err, connection.ErrAsked) {
+	if _, err := r.access.Hold(t.Context(), shareTestConnection, "ana", level); !errors.Is(err, connection.ErrAsked) {
 		t.Fatalf("hold err = %v, want connection.ErrAsked", err)
 	}
 	return r.question(t)
@@ -169,8 +166,8 @@ func TestAnAccessAnswerIsNotAHubPick(t *testing.T) {
 
 func TestADenyEndsTheLeasesThePersonAlreadyHolds(t *testing.T) {
 	rig := newAccessRig(t, shareTestStore(t, shareTestConnection))
-	proxy := relayTestProxy(t, nil)
-	rig.sessions.relay.attach(proxy, nil)
+	proxy := relayTestProxy(t)
+	rig.sessions.relay.Attach(proxy, nil)
 	grantAna(t, proxy)
 	id := rig.ask(t, contracts.LevelRead).ID
 
@@ -198,7 +195,7 @@ func TestNoConnectionTokenReachesAnAccessQuestion(t *testing.T) {
 	}
 	requireNoToken(t, "the approve list", entries[0].ID+" "+entries[0].Session+" "+entries[0].Subject)
 
-	reg := connectionTestRegistry(t, fx.store, fx.catalog, &relayHub{}, rig.access)
+	reg := connectionTestRegistry(t, fx.store, fx.catalog, &relay.Hub{}, rig.access)
 	reply, err := dispatchText(principalCtx(t, "ana"), reg, []string{nsConnection, "request", shareTestConnection})
 	if err != nil {
 		t.Fatalf("connection request: %v", err)
@@ -212,22 +209,26 @@ func TestBuildBackendGivesTheOnceGrantBackWhenTheBackendFailsToStart(t *testing.
 		t.Fatal(err)
 	}
 	rig := newAccessRig(t, shareTestStore(t, shareTestConnection))
-	req := rig.request()
-	req.Vendor = backendfixture.Kind
-	level := tokenLeaseLevel(req, backendfixture.Kind)
+	level := contracts.LevelAdmin
 	id := rig.ask(t, level).ID
 	if err := rig.access.Answer(WithLocalOperator(t.Context()), id, connection.AnswerOnce); err != nil {
 		t.Fatalf("once: %v", err)
 	}
 
 	reader := &fakeTokenReader{limits: []contracts.Limit{{UsedPercent: 20}}}
-	build := req
-	build.Plugins = []contracts.Plugin{fixturePlugin(reader.read)}
-	build.Limits = &usage.LimitsCache{Now: time.Now, Timeout: time.Second}
-	if _, _, err := buildBackend(t.Context(), clitext.NewMessages(), build); !errors.Is(err, errBackendStarted) {
+	build := BackendRequest{
+		Vendor:     backendfixture.Kind,
+		Connection: shareTestConnection,
+		Person:     "ana",
+		Session:    "s1",
+		holder:     rig.access,
+		Plugins:    []contracts.Plugin{fixturePlugin(reader.read)},
+		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
+	}
+	if _, err := buildBackendFor(t.Context(), clitext.NewMessages(), build); !errors.Is(err, errBackendStarted) {
 		t.Fatalf("build err = %v, want the plugin failure after the hold", err)
 	}
-	if _, err := req.connectionHold(t.Context(), level); err != nil {
+	if _, err := rig.access.Hold(t.Context(), shareTestConnection, "ana", level); err != nil {
 		t.Fatalf("hold after the failed build: %v, want the once grant given back", err)
 	}
 }

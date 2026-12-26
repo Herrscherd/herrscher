@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -42,7 +43,7 @@ func connectionRowDefault(rows []connection.Listed, id string) (bool, bool) {
 
 func TestConnectionListLeafShowsTheDeclaredConnection(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), &relayHub{}, nil)
+	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), &relay.Hub{}, nil)
 	text := connectionLeafRun(t, reg, authz.LocalPrincipal, "list", contracts.Input{})
 	if !strings.Contains(text, shareTestConnection) {
 		t.Fatalf("list %q does not show %s", text, shareTestConnection)
@@ -52,7 +53,7 @@ func TestConnectionListLeafShowsTheDeclaredConnection(t *testing.T) {
 func TestConnectionAddLeafDeclaresTheConnectionForItsOwner(t *testing.T) {
 	store := shareTestStore(t)
 	catalog := connectionTestCatalog(t)
-	reg := connectionTestRegistry(t, store, catalog, &relayHub{}, nil)
+	reg := connectionTestRegistry(t, store, catalog, &relay.Hub{}, nil)
 	connectionLeafRun(t, reg, authz.LocalPrincipal, "add", contracts.Input{Args: map[string]string{"ref": shareTestConnection, "owner": "ana"}})
 	rows := connectionRowsOf(t, catalog, store)
 	if len(rows) != 1 || rows[0].ID != shareTestConnection || rows[0].Owner != "ana" {
@@ -63,7 +64,8 @@ func TestConnectionAddLeafDeclaresTheConnectionForItsOwner(t *testing.T) {
 func TestConnectionRemoveLeafForgetsTheConnection(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	catalog := connectionTestCatalog(t)
-	reg := connectionTestRegistry(t, store, catalog, shareTestRelay(t, shareTestConnection), nil)
+	leases, _ := shareTestRelay(t)
+	reg := connectionTestRegistry(t, store, catalog, leases, nil)
 	connectionLeafRun(t, reg, authz.LocalPrincipal, "remove", contracts.Input{Args: map[string]string{"ref": shareTestConnection}})
 	if rows := connectionRowsOf(t, catalog, store); len(rows) != 0 {
 		t.Fatalf("rows = %+v after remove, want none", rows)
@@ -72,10 +74,10 @@ func TestConnectionRemoveLeafForgetsTheConnection(t *testing.T) {
 
 func TestConnectionRevokeLeafEndsTheLeasesOfTheSession(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	relay := shareTestRelay(t, shareTestConnection)
-	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), relay, nil)
+	leases, proxy := shareTestRelay(t)
+	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), leases, nil)
 	connectionLeafRun(t, reg, authz.LocalPrincipal, "revoke", contracts.Input{Args: map[string]string{"ref": shareTestConnection, "session": "s1"}})
-	if left := relay.running().RevokeSession("s1"); left != 0 {
+	if left := proxy.RevokeSession("s1"); left != 0 {
 		t.Fatalf("%d lease(s) of session s1 survived the revoke", left)
 	}
 }
@@ -87,7 +89,7 @@ func TestConnectionDefaultLeafMakesTheConnectionTheDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	catalog := connectionTestCatalog(t)
-	reg := connectionTestRegistry(t, store, catalog, &relayHub{}, nil)
+	reg := connectionTestRegistry(t, store, catalog, &relay.Hub{}, nil)
 	connectionLeafRun(t, reg, authz.LocalPrincipal, "default", contracts.Input{Args: map[string]string{"ref": shareTestConnection}})
 	rows := connectionRowsOf(t, catalog, store)
 	if isDefault, found := connectionRowDefault(rows, shareTestConnection); !found || !isDefault {
@@ -100,7 +102,7 @@ func TestConnectionDefaultLeafMakesTheConnectionTheDefault(t *testing.T) {
 
 func TestConnectionMoveLeafMovesTheConnectionToTheOrganisation(t *testing.T) {
 	store := orgTestStore(t)
-	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), &relayHub{}, nil)
+	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), &relay.Hub{}, nil)
 	connectionLeafRun(t, reg, authz.LocalPrincipal, "move", orgTestInput([]string{shareTestConnection}, map[string]string{"to": organisation.Owner(orgTestName)}))
 	if org, isOrg := organisation.OfOwner(store.ConnectionOwner(shareTestConnection)); !isOrg || org != orgTestName {
 		t.Fatalf("owner of %s = %q, want organisation %s", shareTestConnection, store.ConnectionOwner(shareTestConnection), orgTestName)
@@ -109,7 +111,7 @@ func TestConnectionMoveLeafMovesTheConnectionToTheOrganisation(t *testing.T) {
 
 func TestConnectionShareLeafGrantsTheShare(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), &relayHub{}, nil)
+	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), &relay.Hub{}, nil)
 	connectionLeafRun(t, reg, authz.LocalPrincipal, "share", contracts.Input{Rest: []string{shareTestConnection, reviewAna}})
 	if _, held := store.ShareOf(shareTestConnection, reviewAna); !held {
 		t.Fatalf("share leaves no share of %s on %s", reviewAna, shareTestConnection)
@@ -119,7 +121,8 @@ func TestConnectionShareLeafGrantsTheShare(t *testing.T) {
 func TestConnectionUnshareLeafRemovesTheShare(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	putShareTest(t, store, shareTestConnection, contracts.LevelSend)
-	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), shareTestRelay(t, shareTestConnection), nil)
+	leases, _ := shareTestRelay(t)
+	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), leases, nil)
 	connectionLeafRun(t, reg, authz.LocalPrincipal, "unshare", contracts.Input{Rest: []string{shareTestConnection, reviewAna}})
 	if _, held := store.ShareOf(shareTestConnection, reviewAna); held {
 		t.Fatalf("the share of %s on %s survived unshare", reviewAna, shareTestConnection)
@@ -129,7 +132,7 @@ func TestConnectionUnshareLeafRemovesTheShare(t *testing.T) {
 func TestConnectionRequestLeafLeavesAPendingQuestionForTheOwner(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	rig := newAccessRig(t, store)
-	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), &relayHub{}, rig.access)
+	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), &relay.Hub{}, rig.access)
 	connectionLeafRun(t, reg, reviewAna, "request", contracts.Input{Rest: []string{shareTestConnection}})
 	question := rig.question(t)
 	if question.Connection != shareTestConnection || question.Person != reviewAna {
@@ -147,9 +150,9 @@ func TestConnectionLogLeafRendersTheRecordedCalls(t *testing.T) {
 	if _, err := journal.Append(shareTestConnection, call); err != nil {
 		t.Fatal(err)
 	}
-	relay := &relayHub{}
-	relay.attach(nil, journal)
-	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), relay, nil)
+	leases := &relay.Hub{}
+	leases.Attach(nil, journal)
+	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), leases, nil)
 	text := connectionLeafRun(t, reg, authz.LocalPrincipal, "log", contracts.Input{JSON: true, Args: map[string]string{"ref": shareTestConnection}})
 	if !strings.Contains(text, "/connection-leaf-log") {
 		t.Fatalf("log %q does not render the recorded call", text)

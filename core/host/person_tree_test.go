@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation/organisationcmd"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -19,7 +20,7 @@ import (
 
 func withPersonFamily(t *testing.T, h *hub) *hub {
 	t.Helper()
-	if err := mountOrganisations(h.reg, organisationHost{messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st, relay: &relayHub{}}); err != nil {
+	if err := mountOrganisations(h.reg, organisationHost{messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st, relay: &relay.Hub{}}); err != nil {
 		t.Fatalf("mount the people: %v", err)
 	}
 	return h

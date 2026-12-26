@@ -15,7 +15,7 @@ import (
 
 func localProfiles(messages *clitext.Messages) sessionstore.Profiles {
 	return sessionstore.Profiles{
-		Open: func() (accounts.Store, error) { return accountStore(messages, BackendRequest{}) },
+		Open: func() (accounts.Store, error) { return accountStore(messages, "") },
 		Home: func() (string, error) { return userHome(messages) },
 	}
 }

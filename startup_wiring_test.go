@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/startupsecret"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 	"github.com/Herrscherd/herrscher/internal/testsupport/vaultstate"
 )
@@ -69,7 +70,7 @@ func runStartupProbe() int {
 	os.Args = []string{"herrscher", "help"}
 	code := runWith(layout)
 	_, present := os.LookupEnv("HERRSCHER_ANNOUNCE_KEY")
-	captured := host.AnnounceKeySecret() == reexecAnnounceKey
+	captured := startupsecret.AnnounceKey.Value(startupsecret.AnnounceKeyVar) == reexecAnnounceKey
 	out := errwriter.New(os.Stdout)
 	out.Printf("\nstartup probe present=%t captured=%t\n", present, captured)
 	return code

@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/startupsecret"
 )
 
 func memoryAnnouncement(manifest contracts.Manifest, mem contracts.Memory, addr, instanceID string) transport.Announcement {
@@ -85,8 +86,8 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, args []strin
 		return renderCaused(messages, lang, localized.CauseError(host.LocalizeError(messages, lang, err).Error()), clitext.PluginHostFailed, nil)
 	}
 
-	host.CaptureAnnounceKey()
-	announceKey, err := announceKeyFromSecret(host.AnnounceKeySecret(), messages)
+	startupsecret.AnnounceKey.Capture()
+	announceKey, err := announceKeyFromSecret(startupsecret.AnnounceKey.Value(startupsecret.AnnounceKeyVar), messages)
 	if err != nil {
 		return renderCaused(messages, lang, err, clitext.PluginHostFailed, clitext.Params{})
 	}

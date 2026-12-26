@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -68,10 +69,10 @@ func tokenOfInviteText(t *testing.T, text string) string {
 	return ""
 }
 
-func orgRegistry(t *testing.T, store *state.State, relay *relayHub, ledger usage.Ledger) *cli.Registry {
+func orgRegistry(t *testing.T, store *state.State, leases *relay.Hub, ledger usage.Ledger) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountOrganisations(reg, organisationHost{messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: store, relay: relay, ledger: ledger}); err != nil {
+	if err := mountOrganisations(reg, organisationHost{messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: store, relay: leases, ledger: ledger}); err != nil {
 		t.Fatal(err)
 	}
 	return reg
@@ -90,15 +91,15 @@ func runOrg(t *testing.T, reg *cli.Registry, who, verb string, input contracts.I
 	return text
 }
 
-func leaveOrgAs(t *testing.T, store *state.State, relay *relayHub, who string) {
+func leaveOrgAs(t *testing.T, store *state.State, leases *relay.Hub, who string) {
 	t.Helper()
-	runOrg(t, orgRegistry(t, store, relay, usage.Ledger{}), who, "leave", orgTestInput([]string{orgTestName}, nil))
+	runOrg(t, orgRegistry(t, store, leases, usage.Ledger{}), who, "leave", orgTestInput([]string{orgTestName}, nil))
 }
 
 func TestAMemberJourneyFromInvitationToDeparture(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now}
-	reg := orgRegistry(t, store, &relayHub{}, ledger)
+	reg := orgRegistry(t, store, &relay.Hub{}, ledger)
 	named := orgTestInput([]string{orgTestName}, nil)
 	runOrg(t, reg, authz.LocalPrincipal, "create", named)
 	invited := runOrg(t, reg, authz.LocalPrincipal, "invite", orgTestInput([]string{orgTestName}, map[string]string{"role": "member"}))
@@ -137,7 +138,7 @@ func TestAMemberMayRunWhatConcernsTheirOwnPlace(t *testing.T) {
 }
 
 func TestOrgUsageRefusesAPeriodItCannotRead(t *testing.T) {
-	reg := orgRegistry(t, orgTestStore(t), &relayHub{}, usage.Ledger{Dir: t.TempDir(), Now: time.Now})
+	reg := orgRegistry(t, orgTestStore(t), &relay.Hub{}, usage.Ledger{Dir: t.TempDir(), Now: time.Now})
 	_, err := reg.Run(principalCtx(t, authz.LocalPrincipal), orgLeafNamed(t, "usage"), orgTestInput([]string{orgTestName}, map[string]string{"range": "someday"}))
 	if err == nil {
 		t.Fatal("a period that means nothing was accepted")
@@ -149,9 +150,8 @@ func TestOrgLeaveRemovesTheMemberAndEndsHerLeases(t *testing.T) {
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
-	relay := shareTestRelay(t, shareTestConnection)
-	proxy := relay.running()
-	reg := orgRegistry(t, store, relay, usage.Ledger{})
+	leases, proxy := shareTestRelay(t)
+	reg := orgRegistry(t, store, leases, usage.Ledger{})
 	reviewJoin(t, store, organisation.RoleMember)
 	grantAna(t, proxy)
 	runOrg(t, reg, reviewAna, "leave", orgTestInput([]string{orgTestName}, nil))
@@ -168,9 +168,8 @@ func TestOrgRemoveRemovesTheMemberAndEndsHerLeases(t *testing.T) {
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
-	relay := shareTestRelay(t, shareTestConnection)
-	proxy := relay.running()
-	reg := orgRegistry(t, store, relay, usage.Ledger{})
+	leases, proxy := shareTestRelay(t)
+	reg := orgRegistry(t, store, leases, usage.Ledger{})
 	reviewJoin(t, store, organisation.RoleMember)
 	grantAna(t, proxy)
 	runOrg(t, reg, authz.LocalPrincipal, "remove", orgTestInput([]string{orgTestName, reviewAna}, nil))

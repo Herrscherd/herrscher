@@ -7,8 +7,10 @@ import (
 	"os"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
 	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
 	"github.com/Herrscherd/herrscher/core/internal/lease"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -40,8 +42,7 @@ type BackendRequest struct {
 	LibraryRoot  string
 
 	mcpConfig sessionMCPConfig
-	holder    connectionHolder
-	held      *holdMemo
+	holder    launchenv.Holder
 }
 
 // BuildBackendFor selects and constructs a backend: the matching registered
@@ -59,122 +60,74 @@ func (req BackendRequest) backendPlugins() []contracts.Plugin {
 }
 
 func buildBackendFor(ctx context.Context, messages *clitext.Messages, req BackendRequest) (contracts.Backend, error) {
-	backend, release, err := buildBackend(ctx, messages, req)
+	chooser := backends.Chooser{Installed: req.backendPlugins(), Models: req.Models}
+	choice, err := chooser.ForLaunch(ctx, backends.Wish{Vendor: req.Vendor, Cmd: req.Cmd, Model: req.ModelID})
 	if err != nil {
 		return nil, err
 	}
-	return lease.Wrap(backend, release), nil
+	credentials := req.credentials(messages)
+	backend, err := startBackend(ctx, req, choice, credentials)
+	if err != nil {
+		return nil, errors.Join(err, credentials.Refund())
+	}
+	return backend, nil
 }
 
-func buildBackend(ctx context.Context, messages *clitext.Messages, req BackendRequest) (contracts.Backend, func(), error) {
-	req = req.withHoldMemo()
-	plugins := req.backendPlugins()
-	if req.ModelID == "" && modelcatalog.ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly {
-		return nil, noRelease, errGatewayOnlyNoModel
-	}
-	req.Models.EnsureListedFor(ctx, plugins, req.ModelID)
-	desired, entry, err := chooseVendor(req.Vendor, req.Cmd, req.ModelID, plugins, req.Models)
+func startBackend(ctx context.Context, req BackendRequest, choice backends.Choice, credentials *launchenv.Environment) (contracts.Backend, error) {
+	cfg, err := contracts.Resolve(choice.Plugin.Manifest.Config, os.Getenv)
 	if err != nil {
-		return nil, noRelease, err
+		return nil, err
 	}
-	route, err := routeFor(messages, req.ModelID, entry, req.Keys, relayOwner{Session: req.Session, Person: req.Person})
+	routed, err := credentials.Route(routedModel(choice.Model))
 	if err != nil {
-		return nil, noRelease, err
+		return nil, err
 	}
-	failWith := func(err error) (contracts.Backend, func(), error) {
-		route.lease()()
-		return nil, noRelease, errors.Join(err, req.refundHold())
-	}
-	plugin, err := selectBackend(desired, plugins)
+	access, err := sessionAccess(ctx, req, choice.Plugin, credentials, routed)
 	if err != nil {
-		return failWith(err)
-	}
-	cfg, err := contracts.Resolve(plugin.Manifest.Config, os.Getenv)
-	if err != nil {
-		return failWith(err)
+		routed.Release()
+		return nil, err
 	}
 	if cfg.Settings == nil {
 		cfg.Settings = make(map[string]string)
 	}
-	if refusal := req.connectionTokenRefusal(ctx, messages, plugin); refusal != nil {
-		return failWith(refusal)
-	}
-	env, release, err := sessionEnv(ctx, messages, req, desired, route)
+	req.Cmd = choice.Cmd
+	applyBackendRequest(cfg.Settings, req, choice.Model.Arg, access.Env)
+	backend, err := choice.Plugin.Backend(ctx, cfg)
 	if err != nil {
-		return failWith(err)
+		access.Release()
+		return nil, err
 	}
-	route.env = env
-	req.Cmd = commandFor(plugin.Manifest.Kind, req.Cmd, plugins)
-	applyBackendRequest(cfg.Settings, req, route)
-	backend, err := plugin.Backend(ctx, cfg)
-	if err != nil {
-		release()
-		return nil, noRelease, errors.Join(err, req.refundHold())
-	}
-	return backend, release, nil
+	return lease.Wrap(backend, access.Release), nil
 }
 
-type modelRoute struct {
-	env   map[string]string
-	arg   string
-	grant func()
+func sessionAccess(ctx context.Context, req BackendRequest, plugin contracts.Plugin, credentials *launchenv.Environment, routed launchenv.Access) (launchenv.Access, error) {
+	if err := credentials.RefuseToken(ctx, plugin.Manifest.Kind, req.quotaOf(plugin)); err != nil {
+		return launchenv.Access{}, err
+	}
+	return credentials.Session(ctx, plugin.Manifest.Kind, routed)
 }
 
-func (r modelRoute) lease() func() {
-	if r.grant == nil {
-		return noRelease
-	}
-	return r.grant
+func routedModel(model modelcatalog.Entry) launchenv.Model {
+	return launchenv.Model{ID: model.ID, Vendor: model.Vendor, Arg: model.Arg, Gateway: model.Route == contracts.RouteGateway}
 }
 
-func chooseVendor(requested, cmd, modelID string, plugins []contracts.Plugin, models *modelcatalog.Discovery) (string, modelcatalog.Entry, error) {
-	if modelID == "" {
-		return firstNonEmpty(requested, vendorOfCmd(cmd, plugins), os.Getenv("HERRSCHER_BACKEND")), modelcatalog.Entry{}, nil
-	}
-	vendor := requested
-	if vendor == "" {
-		vendor = os.Getenv("HERRSCHER_BACKEND")
-	}
-	entry, err := modelcatalog.Lookup(plugins, modelcatalog.ResolvePolicy(envx.Getenv), models.Sources(), modelID)
-	if err != nil {
-		return "", modelcatalog.Entry{}, err
-	}
-	if vendor == "" {
-		return entry.Vendor, entry, nil
-	}
-	if vendor != entry.Vendor {
-		return "", modelcatalog.Entry{}, &modelcatalog.BackendMismatchError{Model: modelID, Owner: entry.Vendor, Requested: vendor}
-	}
-	return vendor, entry, nil
+func installedBackends(models *modelcatalog.Discovery) backends.Chooser {
+	return backends.Chooser{Installed: contracts.Default.Backends(), Models: models}
 }
 
-func routeFor(messages *clitext.Messages, modelID string, entry modelcatalog.Entry, keys *keyproxy.Proxy, owner relayOwner) (modelRoute, error) {
-	if modelID == "" {
-		return modelRoute{}, nil
-	}
-	env, release, err := spawnEnvVia(messages, entry, os.Getenv, keys, owner)
-	if err != nil {
-		return modelRoute{}, err
-	}
-	return modelRoute{env: env, arg: entry.Arg, grant: release}, nil
+func wishOf(session *state.Session) backends.Wish {
+	return backends.Wish{Vendor: session.Vendor, Cmd: session.Cmd, Model: session.ModelID}
 }
 
-func commandFor(vendor, cmd string, plugins []contracts.Plugin) string {
-	if owner := vendorOfCmd(cmd, plugins); owner != "" && owner != vendor {
-		return ""
-	}
-	return cmd
-}
-
-func applyBackendRequest(settings map[string]string, req BackendRequest, route modelRoute) {
+func applyBackendRequest(settings map[string]string, req BackendRequest, model string, access map[string]string) {
 	setIfPresent(settings, "cmd", req.Cmd)
 	setIfPresent(settings, "kind", req.Kind)
 	setIfPresent(settings, "dir", req.Dir)
 	setIfPresent(settings, "resume", req.Resume)
 	setIfPresent(settings, "skill-root", req.SkillRoot)
 	setIfPresent(settings, "library-root", req.LibraryRoot)
-	setIfPresent(settings, "model", route.arg)
-	if env := req.mcpConfig.into(withSessionIdentity(route.env, req.Session, req.SessionToken)); len(env) > 0 {
+	setIfPresent(settings, "model", model)
+	if env := req.mcpConfig.into(withSessionIdentity(access, req.Session, req.SessionToken)); len(env) > 0 {
 		settings["env"] = contracts.EncodeEnvSetting(env)
 	}
 }
@@ -198,7 +151,7 @@ func setIfPresent(settings map[string]string, key, value string) {
 	}
 }
 
-func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, token string, mcpConfig sessionMCPConfig, holder connectionHolder) (contracts.Backend, error) {
+func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, token string, mcpConfig sessionMCPConfig, holder launchenv.Holder) (contracts.Backend, error) {
 	dir := seedBackendDir(sess)
 	return buildBackendFor(ctx, messages, BackendRequest{
 		Vendor:       sess.Vendor,
@@ -242,42 +195,4 @@ func learnedHomeOf(dir string) string {
 		return ""
 	}
 	return skills.LearnedHome(dir)
-}
-
-// PreferredBackend names the backend the operator chose through HERRSCHER_BACKEND.
-func PreferredBackend(getenv func(string) string) string {
-	return getenv("HERRSCHER_BACKEND")
-}
-
-func selectBackend(desired string, plugins []contracts.Plugin) (contracts.Plugin, error) {
-	if desired != "" {
-		return selectNamedBackend(desired, plugins)
-	}
-	return soleBackend(plugins)
-}
-
-func selectNamedBackend(desired string, plugins []contracts.Plugin) (contracts.Plugin, error) {
-	for idx := range plugins {
-		plugin := plugins[idx]
-		if plugin.Backend != nil && plugin.Manifest.Kind == desired {
-			return plugin, nil
-		}
-	}
-	return contracts.Plugin{}, &UnknownError{Kind: "backend", Name: desired}
-}
-
-func soleBackend(plugins []contracts.Plugin) (contracts.Plugin, error) {
-	var backends []contracts.Plugin
-	for idx := range plugins {
-		if plugins[idx].Backend != nil {
-			backends = append(backends, plugins[idx])
-		}
-	}
-	switch len(backends) {
-	case 0:
-		return contracts.Plugin{}, errNoBackendPlugin
-	case 1:
-		return backends[0], nil
-	}
-	return contracts.Plugin{}, errDefaultBackendUnset
 }

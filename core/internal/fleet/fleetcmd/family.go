@@ -131,13 +131,19 @@ func (c commands) target(input contracts.Input, verb string) (string, error) {
 	return "", fleet.NameRequired(hosts, verb)
 }
 
-func (c commands) listRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) listRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 	hosts := c.Desk.Hosts()
 	running := make([]int, len(hosts))
 	for index := range hosts {
 		running[index] = c.Desk.Running(hosts[index].Name)
 	}
-	return contracts.DataResult(hostListing{hosts: hosts, running: running}), nil
+	listing := hostListing{
+		hosts:         hosts,
+		running:       running,
+		local:         fleet.ReadLocal(ctx),
+		localSessions: c.Desk.Running(""),
+	}
+	return contracts.DataResult(listing), nil
 }
 
 func (c commands) checkRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {

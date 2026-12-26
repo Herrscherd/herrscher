@@ -199,9 +199,15 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	brief := sessionBrief(hostState, sessions, options.live.Get, options.Runtime, instID, seedCoord, models, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings)))
 	var handoffFailures []error
-	handoff := sessionHandoffCmd(sessionLeafNames(&handoffFailures), options.live.Get, reg, hostState, sessions, brief, hdl.PreflightAccount)
+	handoff := sessionHandoffCmd(sessionLeafNames(&handoffFailures), handoverAssembly{
+		lang:         options.live.Get,
+		reg:          reg,
+		store:        hostState,
+		sessions:     sessions,
+		ask:          oneShotAsk(hostState, sessions, options.Runtime, instID, seedCoord, models, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings))),
+		checkAccount: hdl.PreflightAccount,
+	})
 	err = errors.Join(handoffFailures...)
 	if err != nil {
 		return hostDeps{}, err

@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/handover/handovercmd"
 )
 
 func plain(res contracts.Result, err error) (string, error) {
@@ -45,14 +46,14 @@ func sessionAuthzLeaf(verb string) (contracts.Command, bool) {
 func productionSessionLeaves() map[string]contracts.Command {
 	names := testSessionLeafNames()
 	return map[string]contracts.Command{
-		verbSeed:    seedLeaf(names, nil, nil, RuntimeLayout{}, "", nil, nil, usageLedger{}),
-		verbSend:    sessionSendLeaf(names, nil),
-		verbPick:    sessionPickLeaf(names, clitext.NewMessages(), fixedLanguage(i18n.English), nil, nil, nil),
-		verbSeen:    sessionSeenLeaf(names, newSeenTable(time.Now())),
-		verbWatch:   sessionWatchLeaf(names(verbWatch), cli.ParseOnly),
-		"follow":    sessionFollowLeaf(names, nil, nil, nil),
-		"unfollow":  sessionUnfollowLeaf(names, nil, nil, nil),
-		verbHandoff: sessionHandoffLeaf(names, handoffDeps{}),
+		verbSeed:   seedLeaf(names, nil, nil, RuntimeLayout{}, "", nil, nil, usageLedger{}),
+		verbSend:   sessionSendLeaf(names, nil),
+		verbPick:   sessionPickLeaf(names, clitext.NewMessages(), fixedLanguage(i18n.English), nil, nil, nil),
+		verbSeen:   sessionSeenLeaf(names, newSeenTable(time.Now())),
+		verbWatch:  sessionWatchLeaf(names(verbWatch), cli.ParseOnly),
+		"follow":   sessionFollowLeaf(names, nil, nil, nil),
+		"unfollow": sessionUnfollowLeaf(names, nil, nil, nil),
+		"handoff":  handovercmd.Leaf(names, handovercmd.Needs{Limit: handoffLimit}),
 	}
 }
 

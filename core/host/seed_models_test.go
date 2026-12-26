@@ -43,7 +43,7 @@ func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 			return err
 		},
 		"handoff brief": func() error {
-			_, err := sessionBrief(store, sessions, testLanguage(), layout, "", &coordinatorSlot{}, models, ledger)(t.Context(), "alpha")
+			_, err := oneShotAsk(store, sessions, layout, "", &coordinatorSlot{}, models, ledger)(t.Context(), "alpha", "brief")
 			return err
 		},
 	}

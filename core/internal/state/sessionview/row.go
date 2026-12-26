@@ -145,8 +145,8 @@ func pullRequestOf(record forge.PullRequestRecord) *protocol.SessionPullRequest 
 	return row
 }
 
-func pullRequestStateOf(state contracts.PullRequestState) protocol.SessionPullRequestState {
-	switch state {
+func pullRequestStateOf(reported contracts.PullRequestState) protocol.SessionPullRequestState {
+	switch reported {
 	case contracts.PullRequestOpen:
 		return protocol.SessionPullRequestOpen
 	case contracts.PullRequestClosed:

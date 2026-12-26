@@ -20,6 +20,7 @@ type RosterNeeds struct {
 	SessionsOf          func(agent string) []string
 	SoulSessionsOf      func(ctx context.Context, agent, fingerprint string) []SoulSession
 	PullRequestAgentsOf func() []string
+	MCPServers          func(ctx context.Context, name string) MCPSource
 	Log                 *slog.Logger
 }
 

@@ -80,6 +80,7 @@ type shownView struct {
 	Reviews      []string            `json:"reviews"`
 	MemoryCount  *int                `json:"memoryCount,omitempty"`
 	SoulSessions []agent.SoulSession `json:"soulSessions"`
+	Delivered    []agent.Delivery    `json:"delivered,omitempty"`
 }
 
 func (c commands) list(_ context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -119,8 +120,13 @@ func (c commands) show(ctx context.Context, input contracts.Input) (contracts.Re
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	delivered, err := c.Agents.Delivered(ctx, name)
+	if err != nil {
+		return contracts.Result{}, err
+	}
 	view := viewOfProfile(&profile)
 	view.SoulSessions = cli.Rows(stale)
+	view.Delivered = delivered
 	if count, known := c.Memories(ctx, name); known {
 		view.MemoryCount = &count
 	}

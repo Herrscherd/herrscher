@@ -22,15 +22,16 @@ import (
 const memoryCountWait = 2 * time.Second
 
 type agentHost struct {
-	messages *clitext.Messages
-	lang     languageSource
-	warnings io.Writer
-	store    *state.State
-	agents   *agent.Store
-	voices   *agent.Directory
-	models   *modelcatalog.Discovery
-	gateways []string
-	memory   memorySource
+	messages   *clitext.Messages
+	lang       languageSource
+	warnings   io.Writer
+	store      *state.State
+	agents     *agent.Store
+	voices     *agent.Directory
+	models     *modelcatalog.Discovery
+	gateways   []string
+	memory     memorySource
+	mcpServers func(ctx context.Context, name string) agent.MCPSource
 }
 
 func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
@@ -47,6 +48,7 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 			SessionsOf:          host.sessionsOf,
 			SoulSessionsOf:      host.soulSessionsOf,
 			PullRequestAgentsOf: host.pullRequestAgentsOf,
+			MCPServers:          host.mcpServers,
 			Log:                 operatorLogger(host.warnings),
 		}),
 	})

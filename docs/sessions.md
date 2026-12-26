@@ -978,6 +978,11 @@ so. A session that is in a turn refuses the change until that turn ends, and `se
 daemon's default agent, so the session gets none of that agent's model, account or
 persona. Combined with `--agent`, the command refuses both, before anything is created.
 
+`session switch --model <model>` within the same vendor keeps the conversation: the resume
+token and the interrupted-turn mark are kept, and the session restarts on the new model. A
+switch to another vendor starts a new conversation, since a vendor's resume token means
+nothing to another vendor.
+
 
 ## Agents that start their own turns
 

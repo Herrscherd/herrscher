@@ -20,6 +20,9 @@ const MaxCalls = 4096
 // MaxFieldBytes bounds the detail, the error and each path one call keeps.
 const MaxFieldBytes = 4096
 
+// MaxCommandBytes bounds the command line of one shell call the host keeps.
+const MaxCommandBytes = 4096
+
 // MaxPaths bounds the number of paths one call keeps; the rest are dropped.
 const MaxPaths = 64
 
@@ -293,10 +296,19 @@ func (r *Recorder) close(event contracts.Event) (Call, bool) {
 
 // BoundField cuts text to MaxFieldBytes at the last whole character under the bound.
 func BoundField(text string) string {
-	if len(text) <= MaxFieldBytes {
+	return boundTo(text, MaxFieldBytes)
+}
+
+// BoundCommand cuts a command line to MaxCommandBytes at the last whole character under the bound.
+func BoundCommand(text string) string {
+	return boundTo(text, MaxCommandBytes)
+}
+
+func boundTo(text string, limit int) string {
+	if len(text) <= limit {
 		return text
 	}
-	cut := MaxFieldBytes
+	cut := limit
 	for cut > 0 && !utf8.RuneStart(text[cut]) {
 		cut--
 	}

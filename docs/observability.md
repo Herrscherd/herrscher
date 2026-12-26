@@ -19,7 +19,9 @@ or archived, or when it is interrupted. `--json` prints one event per line, the
 same events the daemon sends on its events socket, so a script can consume them. A
 tool call travels as `tool_call` on the `status` event that starts it and on the
 `tool_done` event that ends it. The two lines are the only ones a call prints: the
-`tool_done` event never prints a second status line.
+`tool_done` event never prints a second status line. The `command` of a shell call
+(`tool_call.command`, on the start only) is the whole command line, with its secrets
+masked and cut to 4096 bytes, and it is never printed unmasked.
 
 
 
@@ -189,10 +191,21 @@ A gateway the daemon does not run reads as off, and so does a memory plugin that
 not the one in use: the first local memory plugin with a factory is the live one,
 so in remote mode (`HERRSCHER_REMOTE=memory`) the local memories show off.
 
+In remote mode the memory group also has a `remote-memory` line, for the memory that
+really serves the daemon. It is asked over the connection the daemon already keeps,
+and that connection is opened when there is none yet. The line says which instance
+serves and at which address. It is down, with its reason, when that connection cannot
+be opened: two memories announce themselves, none does, or the one that serves cannot
+be reached or stops answering. It is degraded when the daemon keeps its memory while a
+second one announces itself. In both cases a session started meanwhile opens a
+connection of its own, meets the same refusal and runs without memory.
+
 `herrscher health <service>` shows one service, or every account of it, with its
 cause and the remedy when there is one, for instance the login command to run.
 A service is named by its plugin, or by `plugin:account` for one account of a
 backend. `--json` prints the same snapshot as structured data for a script. A gateway or backend check carries `display_name` and `logo` when its plugin declares them in its manifest, and omits them otherwise.
+The `remote-memory` check carries a `remote_memory` object: `instance` and `addr` when a memory serves the daemon, and `reason`
+when it is down or degraded, with the `key` of its sentence in the catalogue, its `params` and the `cause`.
 A backend check also carries a `backend` object: `enabled` (whether `backends.<vendor>.enabled` leaves the backend on, absent when the configuration cannot be read), `login`
 (`connected` or `signed_out`, present only when the probe found out) and `cli` with its `command`, its `path` on this
 host (omitted when the command does not resolve) and its `origin` (`env` when the environment sets the command, `default`
@@ -240,7 +253,9 @@ killed with SIGKILL and the kernel counted an out-of-memory kill in its cgroup
 notice carries a memory ceiling code instead. `CodeMemoryCeilingLimit` (`Name` and
 `Limit`, in bytes) when the cgroup's `memory.max` is finite; `CodeMemoryCeiling`
 (`Name` only) when it is not, because the daemon sets no memory ceiling of its
-own and names none. A SIGKILL with no counted OOM kill, such as a manual kill or
+own and names none. Both carry `Command`, the masked command line of the shell call
+still running when the bridge was killed, when the host saw one start and no end
+after it; a call of a turn that already ended is not named. A SIGKILL with no counted OOM kill, such as a manual kill or
 earlyoom, keeps the ordinary exit notice, which is `unexpected` with its detail.
 
 The count belongs to the cgroup, not to the bridge: an OOM kill of another process

@@ -63,6 +63,7 @@ func (options Options) healthNeeds(src healthSources) healthcheck.Needs {
 		Interfaces:     src.interfaces,
 		RTK:            measuredRTK,
 		Connectors:     src.connectors.checked(),
+		RemoteMemory:   options.askedRemoteMemory(),
 		Compactors:     src.compaction.Stack(),
 		Compactions:    func() healthcheck.CompactionHistory { return lastCompactions(options.ledger) },
 		WaitingSession: src.turnWaits.waiting,

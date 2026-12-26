@@ -78,6 +78,7 @@ type Needs struct {
 	KeepsAccess func() bool
 	Attachments func(ctx context.Context, message contracts.Message, hosts map[string]bool) []string
 	Recalled    func(event contracts.Event) contracts.Event
+	Mentions    func(ctx context.Context, inbound contracts.Inbound) []contracts.TurnMention
 	Project     func(project string)
 	Begun       func()
 	Identify    func() string
@@ -206,6 +207,7 @@ func (s *Session) engine() *turn.Engine {
 			return s.needs.Attachments(ctx, message, s.Audience.AttachmentHosts())
 		},
 		Recalled: s.needs.Recalled,
+		Mentions: s.needs.Mentions,
 		Project:  s.needs.Project,
 		Begun:    s.needs.Begun,
 		Identify: s.needs.Identify,

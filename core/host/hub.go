@@ -80,6 +80,7 @@ type hub struct {
 	coordinator    *coordination.Coordinator
 	eventPublisher func(session string, event contracts.Event)
 	eventSocket    *eventsocket.Socket
+	shells         openShells
 
 	budget *budget.Budget
 

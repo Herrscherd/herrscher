@@ -54,6 +54,7 @@ type sessionTable struct {
 	followGate    sync.Mutex
 	followLocks   map[string]*sync.Mutex
 	routes        mentionResolver
+	mentionReads  mentionFacts
 
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender

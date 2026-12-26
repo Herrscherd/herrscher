@@ -25,7 +25,7 @@ func (e *Engine) Submit(ctx context.Context, inbound contracts.Inbound, sent exc
 			Origin:      inbound.Conversation.Gateway,
 			Text:        inbound.Text,
 			Attachments: e.attachmentsOf(ctx, inbound),
-			Turn:        inbound.Context,
+			Turn:        e.turnOf(ctx, inbound, sent),
 			AuthorID:    gatewayAuthor(inbound, sent),
 			From:        sent.From,
 		},
@@ -33,6 +33,26 @@ func (e *Engine) Submit(ctx context.Context, inbound contracts.Inbound, sent exc
 		Exchange: sent,
 		Read:     read,
 	})
+}
+
+func (e *Engine) turnOf(ctx context.Context, inbound contracts.Inbound, sent exchange.Exchange) *contracts.TurnContext {
+	mentions := e.mentionsOf(ctx, inbound, sent)
+	if inbound.Context == nil && len(mentions) == 0 {
+		return nil
+	}
+	var turn contracts.TurnContext
+	if inbound.Context != nil {
+		turn = *inbound.Context
+	}
+	turn.Mentions = mentions
+	return &turn
+}
+
+func (e *Engine) mentionsOf(ctx context.Context, inbound contracts.Inbound, sent exchange.Exchange) []contracts.TurnMention {
+	if e.needs.Mentions == nil || sent.FromSession() {
+		return nil
+	}
+	return e.needs.Mentions(ctx, inbound)
 }
 
 func gatewayAuthor(inbound contracts.Inbound, sent exchange.Exchange) string {

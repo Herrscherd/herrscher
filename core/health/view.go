@@ -233,6 +233,8 @@ func (s Snapshot) facts(check Check, text *renderer) string {
 		return rtkFacts(check.Facts.RTK, text)
 	case check.Facts.Connector != nil:
 		return connectorFacts(check.Facts.Connector, text)
+	case check.Facts.RemoteMemory != nil:
+		return remoteMemoryFacts(check.Facts.RemoteMemory, text)
 	case len(check.Facts.ConfigIgnored) > 0:
 		return configFacts(check.Facts.ConfigIgnored, text)
 	case check.Group == GroupCore && check.Name == ServiceProxy:
@@ -306,6 +308,17 @@ func connectorFacts(connector *Connector, text *renderer) string {
 		return line
 	}
 	return text.key(clitext.HealthConnectorCount, clitext.Params{clitext.ParamName: connector.Name, clitext.ParamCount: connector.Count})
+}
+
+func remoteMemoryFacts(remote *RemoteMemory, text *renderer) string {
+	var segments []string
+	if remote.Instance != "" {
+		segments = append(segments, text.key(clitext.HealthRemoteServed, clitext.Params{clitext.ParamInstance: remote.Instance, clitext.ParamListen: remote.Addr}))
+	}
+	if reason := remote.Reason; reason != nil {
+		segments = append(segments, text.caused(reason.Key, reason.Params, reason.Cause))
+	}
+	return strings.Join(segments, factsSep)
 }
 
 func compactionFacts(facts Facts, text *renderer) string {

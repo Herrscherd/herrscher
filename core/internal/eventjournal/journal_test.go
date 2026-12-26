@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
@@ -195,8 +196,8 @@ func TestJournalOwesAgreesWithWhatCatchUpReplays(t *testing.T) {
 
 func TestJournalCostCountsEveryToolCallField(t *testing.T) {
 	bare := ringEntry{EventFrame: protocol.EventFrame{Event: contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{}}}}
-	filled := ringEntry{EventFrame: protocol.EventFrame{Event: contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: "id", Tool: "tool", Detail: "detail", Error: "error"}}}}
-	want := len("id") + len("tool") + len("detail") + len("error")
+	filled := ringEntry{EventFrame: protocol.EventFrame{Event: contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: "id", Tool: "tool", Detail: "detail", Command: "command", Error: "error"}}}}
+	want := len("id") + len("tool") + len("detail") + len("command") + len("error")
 	if got := filled.cost() - bare.cost(); got != want {
 		t.Fatalf("the tool call's text adds %d to the cost, want %d", got, want)
 	}
@@ -228,6 +229,16 @@ func TestJournalStoresToolDetailAndErrorWithinTheBound(t *testing.T) {
 	last := ring.entries[len(ring.entries)-1].ToolCall
 	if len(last.Error) != timeline.MaxFieldBytes || len(last.Detail) != timeline.MaxFieldBytes {
 		t.Fatalf("stored detail %d and error %d bytes, want both cut to %d", len(last.Detail), len(last.Error), timeline.MaxFieldBytes)
+	}
+}
+
+func TestJournalStoresToolCommandCutToItsBound(t *testing.T) {
+	journal := journalFromBase()
+	huge := strings.Repeat("é", timeline.MaxCommandBytes)
+	journal.Record("tools", contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: "c", Tool: "bash", Command: huge, State: contracts.ToolCallStarted}})
+	last := journal.rings["tools"].entries[0].ToolCall
+	if len(last.Command) > timeline.MaxCommandBytes || !utf8.ValidString(last.Command) {
+		t.Fatalf("stored command %d bytes, want at most %d and valid UTF-8", len(last.Command), timeline.MaxCommandBytes)
 	}
 }
 

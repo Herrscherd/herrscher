@@ -23,6 +23,7 @@ type fakeIssueForge struct {
 
 	queries      []contracts.IssueQuery
 	pages        [][]contracts.Issue
+	closed       [][]contracts.Issue
 	issue        contracts.Issue
 	pullRequests []int
 	asked        []contracts.IssueRef
@@ -31,7 +32,17 @@ type fakeIssueForge struct {
 
 func (f *fakeIssueForge) Issues(_ context.Context, _ contracts.ForgeRepoRef, query contracts.IssueQuery, page contracts.PageRequest) (contracts.Page[contracts.Issue], error) {
 	f.queries = append(f.queries, query)
+	if query.Listed() == contracts.IssueClosed {
+		return forgefake.PageAt(f.closedPages(), page.Cursor), nil
+	}
 	return forgefake.PageAt(f.pages, page.Cursor), nil
+}
+
+func (f *fakeIssueForge) closedPages() [][]contracts.Issue {
+	if f.closed == nil {
+		return [][]contracts.Issue{{}}
+	}
+	return f.closed
 }
 
 func (f *fakeIssueForge) Issue(_ context.Context, ref contracts.IssueRef) (contracts.Issue, error) {
@@ -67,7 +78,7 @@ func pullRequestNumbered(t *testing.T, number int) contracts.Issue {
 
 func TestIssueListReadsEveryPageOfTheSessionsRepository(t *testing.T) {
 	st := sessionforgetest.State(t, sessionforgetest.Clone(t), "")
-	fake := &fakeIssueForge{pages: [][]contracts.Issue{{issueNumbered(t, 3, "one")}, {issueNumbered(t, 4, "two")}}}
+	fake := &fakeIssueForge{closed: [][]contracts.Issue{{issueNumbered(t, 3, "one")}, {issueNumbered(t, 4, "two")}}}
 	reg := prRegistry(t, st, fake)
 
 	out, err := runIssue(t, reg, "list", "--name", "alpha", "--state", "closed", "--labels", "bug, ui", "--json")

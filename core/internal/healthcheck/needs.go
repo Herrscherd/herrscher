@@ -10,7 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
-// Needs is what the checks ask of the daemon. Keys is nil when no key proxy is served, every other function is required.
+// Needs is what the checks ask of the daemon. Keys is nil when no key proxy is served, RemoteMemory is nil when the memory runs in the daemon, every other function is required.
 type Needs struct {
 	Now            func() time.Time
 	Daemon         health.Daemon
@@ -27,6 +27,7 @@ type Needs struct {
 	Interfaces     func() []RejectedInterface
 	RTK            func() health.RTK
 	Connectors     []Connector
+	RemoteMemory   func(ctx context.Context) health.RemoteMemory
 	Compactors     []string
 	Compactions    func() CompactionHistory
 	WaitingSession func(vendor string) *health.WaitingSession

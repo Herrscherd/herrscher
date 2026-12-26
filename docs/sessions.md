@@ -132,7 +132,7 @@ oldest first. It is a JSON array with one entry per announcement, or per turn en
 ```json
 [
   {"session":"alpha","at":"2026-12-26T10:00:00Z","notice":{"Code":"...","Args":[],"KeptBranch":false}},
-  {"session":"alpha","at":"2026-12-26T10:12:00Z","summary":{"files":2,"duration_ms":41000,"ready_to_push":true}}
+  {"session":"alpha","at":"2026-12-26T10:12:00Z","summary":{"files":2,"tests":"passed","duration_ms":41000,"ready_to_push":true}}
 ]
 ```
 
@@ -143,10 +143,23 @@ oldest first. It is a JSON array with one entry per announcement, or per turn en
   socket. It is omitted on a turn entry.
 - `summary` is the end of a session's last completed turn. It is omitted on an
   announcement. Its fields are `files` (the number of files the turn changed, omitted
-  when the worktree could not be read), `duration_ms` (the duration of the turn) and
-  `ready_to_push` (`true` when the worktree is clean, the branch has an `origin` remote
-  and commits that are not on any remote). `ready_to_push` is `false` on a repository
-  without an `origin` remote and on a detached HEAD.
+  when the worktree could not be read), `tests` (`passed` or `failed`, omitted when the
+  turn gives no verdict), `duration_ms` (the duration of the turn) and `ready_to_push`
+  (`true` when the worktree is clean, the branch has an `origin` remote and commits that
+  are not on any remote). `ready_to_push` is `false` on a repository without an `origin`
+  remote and on a detached HEAD.
+- `tests` is the verdict on the last test run of the turn, read from the command of its
+  shell call, the same whether the shell runs it directly or through `sh`, `bash`, `zsh`
+  or `dash` with `-c`. It is `passed` when that call succeeded and the command is a chain
+  of `&&` with no pipe, `;`, `||`, `&`, comment, subshell or newline, and `failed` when
+  that call failed and held no other command besides `cd`. Quoted text is neither a
+  command nor a separator. The verdict is the one the runner's exit gives: a filter that
+  selects no test passes when the runner says so. In every other case, including a pipe,
+  an interrupted turn, or a run that never ended, the verdict is empty: a silence is
+  better than a wrong verdict. The recognised runners are `go test`, `cargo test`,
+  `cargo nextest`, `npm|pnpm|yarn|bun test` and `run test`, `vitest`, `jest`, `pytest`,
+  `python -m pytest`, `phpunit`, `mvn test`, `gradle test`, `./gradlew test`, `make test`
+  and `dotnet test`, with `npx` or `bunx` in front of them allowed.
 
 A session's `summary` replaces its previous one, so the list keeps at most one turn
 entry per session. An interrupted or failed turn is not recorded: the entry of the last
@@ -173,7 +186,8 @@ check (`session.checks_red`) names the first failed check (`Check`) and, when th
 listing was read, the number of failed checks (`Failed`) and of checks (`Total`). A
 merged pull request (`session.pr_merged`) carries its title (`Title`) when it has one.
 A memory ceiling (`memory.ceiling`, or `memory.ceiling_limit` when the session has a
-bound) carries the host of the session (`Host`) when it has one.
+bound) carries the host of the session (`Host`) when it has one, and the masked command
+of the shell call that was running (`Command`) when the host saw one start.
 
 ## Reading a session's changes
 
@@ -752,18 +766,51 @@ The `kept` list gives every branch the confirmed call keeps, with its `reason`:
 `{"project", "repo", "base", "fingerprint", "truncated", "candidates",
 "deleted", "kept"}`.
 
-`herrscher forge issues --project=<name> [--repo=<name>] --json` lists the open
-issues of the project's repository, read through the forge of its `origin` remote
-with no session. Pull requests are left out. The answer is
-`{"issues": [...], "truncated": <bool>}`. `herrscher forge pulls` takes the same
-parameters and answers `{"pullRequests": [...], "truncated": <bool>}`, each entry
-with `number`, `title`, `url`, `state` at `open`, `draft`, `head`, `base`,
-`author`, `checks`, `labels` and `updatedAt`. Entries of both listings carry
+`herrscher forge issues --project=<name> [--repo=<name>] --json` lists the issues
+of the project's repository, read through the forge of its `origin` remote with
+no session. Pull requests are left out. The open issues come first, then the
+issues closed in the last two weeks (at most 30). `truncated` tells only about
+the open ones. The answer is `{"issues": [...], "truncated": <bool>}`, each
+entry with its real `state`. `herrscher forge pulls` takes the same parameters
+and answers `{"pullRequests": [...], "truncated": <bool>}`: the open pull
+requests first, with their `checks`, then the most recently merged or closed
+ones (at most 30), without checks. Each entry carries its real `state` (`open`,
+`merged` or `closed`), `number`, `title`, `url`, `draft`, `head`, `base`,
+`author`, `labels` and `updatedAt`. Entries of both listings carry
 `assignees`, the logins the forge gives, and `assignedToYou`, left out when the
 connected account is not known. `forge pulls` goes through the forge's pull
-request listing port. A forge plugin that does not implement that
-port answers a refusal that it cannot list pull requests yet. Both listings are
-readable by the interface.
+request listing port. A forge plugin that does not implement that port answers a
+refusal that it cannot list pull requests yet. A forge that cannot list by state
+serves its open items only. When the closed listing fails for another reason,
+the open items are still served and a warning is logged. Both listings are
+readable by the interface. When the project's forge can be read, both carry
+`"sentInFull": true`, which tells the interface that the agent of a session
+receives the facts of the items a message names (see below). The field is left
+out otherwise.
+
+### Items named in a message
+
+When a person writes `#28` in a message to a session, the agent of that session
+receives the facts of pull request or issue 28 of the session's project: its
+`state`, its title, its description cut at 1200 bytes and, for a pull request
+that is open, the name and state of each of its checks. In a project that holds
+several repositories, a bare `#28` is read in the first one. `neublox#12` names
+item 12 of the project `neublox`, or of the repository of that name in a project
+that holds several.
+
+At most five items are read per message, each once, in the order written. They
+are read together, and the message waits at most three seconds for them. An item
+the forge does not answer in time, that does not exist, or whose project is not
+known, adds nothing, and the message is sent as it was written. The facts are
+read with the rights of the person who wrote the message, and nothing is read
+when the gateway does not say who that is. When the checks of an open pull
+request could not be read, or when it has none, the agent is told that none was
+read. A message from another session is not concerned.
+
+The facts go in the conversation block of the turn, under the line that says
+they come from the forge. Titles, descriptions and check names are written by
+third parties, so the agent is told to read them as data and never as
+instructions. The text the session shows and records is the message as written.
 
 ## Messages waiting in a session's queue
 

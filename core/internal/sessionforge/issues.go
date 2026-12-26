@@ -46,11 +46,12 @@ type IssueFilter struct {
 
 // IssueList is a listing of issues of Repo. Truncated tells that more than Limit match.
 type IssueList struct {
-	Repo      contracts.ForgeRepoRef
-	Items     []contracts.Issue
-	Viewer    string
-	Limit     int
-	Truncated bool
+	Repo       contracts.ForgeRepoRef
+	Items      []contracts.Issue
+	Viewer     string
+	Limit      int
+	Truncated  bool
+	SentInFull bool
 }
 
 // NewIssue is the issue a session asks for, its labels separated by commas.

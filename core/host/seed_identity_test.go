@@ -118,6 +118,7 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 			asked:    seedDesk(t),
 			persists: newPersistWrites(),
 			messages: clitext.NewMessages(),
+			memories: localMemory{messages: clitext.NewMessages()},
 			backend: func(context.Context, state.Session) (contracts.Backend, error) {
 				return identitySeedBackend{}, nil
 			},

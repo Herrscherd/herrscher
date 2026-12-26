@@ -3,12 +3,12 @@ package host
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"os"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/bridge"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -26,22 +26,22 @@ func provisionSeedScope(ctx context.Context, mem contracts.Memory, project, agen
 	}
 }
 
-func seedOrchestrator(ctx context.Context, messages *clitext.Messages, sess state.Session, explicitProject bool, learnedSkills string) (contracts.Orchestrator, contracts.Memory, error) {
+func seedOrchestrator(ctx context.Context, memories memorySource, sess state.Session, explicitProject bool, learnedSkills string) (contracts.Orchestrator, io.Closer, error) {
 	memProject, memAgent := sess.MemoryRoots()
-	mem, err := buildFirstMemory(ctx, messages)
+	mem, release, err := memories.borrow(ctx)
 	if err != nil && !errors.Is(err, errNoMemoryPlugin) {
 		return nil, nil, err
 	}
 	provisionSeedScope(ctx, mem, memProject, memAgent)
 	orch, found, err := buildLocalOrchestrator(ctx, obs.NewLogger(os.Stderr, slog.LevelInfo), sess, mem, memProject, memAgent, explicitProject, learnedSkills)
 	if err != nil {
-		closeMemory(mem)
+		closeAll([]io.Closer{release})
 		return nil, nil, err
 	}
 	if !found {
-		return nil, mem, nil
+		return nil, release, nil
 	}
-	return orch, mem, nil
+	return orch, release, nil
 }
 
 func buildLocalOrchestrator(ctx context.Context, log *slog.Logger, sess state.Session, mem contracts.Memory, memProject, memAgent string, explicitProject bool, learnedSkills string) (contracts.Orchestrator, bool, error) {
@@ -69,10 +69,4 @@ func buildLocalOrchestrator(ctx context.Context, log *slog.Logger, sess state.Se
 // NewLocalOrchestrator starts a local orchestrator plugin on the memory it recalls from, with the skills the projection rejects left out.
 func NewLocalOrchestrator(ctx context.Context, log *slog.Logger, plugin contracts.Plugin, cfg contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error) {
 	return plugin.Orchestrator(ctx, cfg, bridge.ProjectableMemory(log, mem))
-}
-
-func closeMemory(mem contracts.Memory) {
-	if mem != nil {
-		obs.LogCleanup(mem.Close())
-	}
 }

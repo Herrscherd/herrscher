@@ -63,6 +63,7 @@ type Options struct {
 	workspaces      agent.Workspaces
 	gatewayKinds    []string
 	pluginWrites    config.PluginWrites
+	sessionSocket   string
 	Models          *modelcatalog.Discovery
 	Prices          *usage.PriceSource
 	DefaultCmd      string
@@ -83,9 +84,9 @@ type Options struct {
 	Workspace string
 	Source    string
 
-	// RemoteMemory runs the memory in a process of its own, a plugin-host child
-	// that RunHub spawns and supervises. False keeps the memory in this process.
-	RemoteMemory bool
+	// RemoteMemory is the memory that runs in a process of its own, a plugin-host child
+	// that RunHub spawns and supervises. Nil opens the memory in this process.
+	RemoteMemory *RemoteMemory
 
 	// DefaultGateways is the primary gateway set a new session binds to when it
 	// names none. The caller derives it from the built gateways (the concrete
@@ -306,7 +307,7 @@ func pluginHostCommand(ctx context.Context, self string) *exec.Cmd {
 }
 
 func startRemoteMemoryHost(ctx context.Context, self string, options Options, log *slog.Logger) {
-	if !options.RemoteMemory {
+	if options.RemoteMemory == nil {
 		return
 	}
 	hostLog := log.With("component", "plugin-host")

@@ -1450,6 +1450,21 @@
     "other": "wait for the session to be between two turns instead of refusing while it works"
   },
   {
+    "id": "cli.session.move.check_possible",
+    "description": "Reply of session move --check when the move could run now: nothing is changed",
+    "other": "session {{.Name}} can move to {{.Host}}"
+  },
+  {
+    "id": "cli.session.move.check_deferred",
+    "description": "Reply of session move --check when the move would wait for the current turn to end: nothing is changed",
+    "other": "session {{.Name}} could move to {{.Host}} when this turn ends"
+  },
+  {
+    "id": "cli.help.param.session.move.check",
+    "description": "Help of the --check param of the command session move",
+    "other": "check whether the move could run now, as JSON, without moving anything"
+  },
+  {
     "id": "cli.host.fault.move_no_name",
     "description": "Error of session move without --name",
     "other": "name the session to move with --name"
@@ -4601,6 +4616,11 @@
     "id": "cli.worktree.git_worktree_refused",
     "description": "Worktree package error shown to the operator (cli.worktree.git_worktree_refused)",
     "other": "refused: the repository sets core.worktree to another directory, so git would run in that directory instead"
+  },
+  {
+    "id": "cli.worktree.git_host_key_unconfirmed",
+    "description": "Failure: ssh, run by git, had to ask whether the unknown host key of the remote is trusted, and nobody could answer",
+    "other": "ssh was waiting for an answer: the host key of the remote is not known yet. As the user that runs herrscher, connect to that host once with ssh in a terminal, check the key and accept it, then try again"
   },
   {
     "id": "cli.worktree.git_environment_refused",
@@ -14170,6 +14190,11 @@
     "id": "cli.remote.unavailable",
     "description": "The remote memory stayed unreachable through the retry budget, Attempts and Elapsed report the effort, Detail carries the last cause",
     "other": "resolver: remote memory unavailable after {{.Attempts}} attempt(s) in {{.Elapsed}}"
+  },
+  {
+    "id": "cli.remote.interrupted",
+    "description": "The connection to the remote memory dropped while a command was using it, Detail carries the cause",
+    "other": "the remote memory stopped answering during the command, which may have been applied: check, then run it again"
   },
   {
     "id": "cli.remote.no_remote",

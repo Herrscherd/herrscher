@@ -96,7 +96,7 @@ func family(needs Needs) (contracts.FamilyNode, error) {
 			Param(paramText, clitext.CmdParamMemorySearchText, true).
 			Param(paramRaw, clitext.CmdParamMemorySearchRaw, false).
 			Param(paramLimit, clitext.CmdParamMemorySearchLimit, false),
-	).Sessions(contracts.SessionAll).Plugins(true)
+	).Sessions(contracts.SessionAll).Daemon(contracts.DaemonIfRunning).Reconciled(false).Plugins(true)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)
 	}

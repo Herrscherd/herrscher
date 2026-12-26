@@ -30,11 +30,8 @@ func newPostponedMoves(lifetime context.Context) *postponedMoves {
 func (p *postponedMoves) start(ctx context.Context, session string, move func(ctx context.Context)) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.waiting[session] {
-		return ErrPending
-	}
-	if p.closed {
-		return ErrStopping
+	if refused := p.refusalHeld(session); refused != nil {
+		return refused
 	}
 	p.waiting[session] = true
 	p.running.Go(func() {
@@ -43,6 +40,22 @@ func (p *postponedMoves) start(ctx context.Context, session string, move func(ct
 		defer cancel()
 		move(lasting)
 	})
+	return nil
+}
+
+func (p *postponedMoves) refusal(session string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.refusalHeld(session)
+}
+
+func (p *postponedMoves) refusalHeld(session string) error {
+	if p.waiting[session] {
+		return ErrPending
+	}
+	if p.closed {
+		return ErrStopping
+	}
 	return nil
 }
 

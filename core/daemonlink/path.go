@@ -36,10 +36,15 @@ func SessionCommandPath(layout runtimedir.Layout, instanceID, session string) st
 // CommandTarget is the command socket this process speaks to: the one its environment names, which is how a process
 // spawned inside a session reaches its own, and otherwise the operator socket of instanceID.
 func CommandTarget(layout runtimedir.Layout, instanceID string) string {
-	if named := strings.TrimSpace(os.Getenv(envx.CommandSocketVar)); named != "" {
+	if named := NamedSocket(); named != "" {
 		return named
 	}
 	return CommandPath(layout, instanceID)
+}
+
+// NamedSocket is the command socket the environment of this process names, empty outside a session.
+func NamedSocket() string {
+	return strings.TrimSpace(os.Getenv(envx.CommandSocketVar))
 }
 
 func servedPath(layout runtimedir.Layout, stem, instanceID string) string {

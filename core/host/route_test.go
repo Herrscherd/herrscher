@@ -19,7 +19,7 @@ func TestTheRouteOfEachVerbComesFromItsLeaf(t *testing.T) {
 		{"session close is owned by the running daemon", []string{nsSession, "close"}, contracts.DaemonIfRunning},
 		{"role grant is owned by the running daemon", []string{"role", "grant"}, contracts.DaemonIfRunning},
 		{"approve list is owned by the running daemon", []string{nsApprove, "list"}, contracts.DaemonIfRunning},
-		{"memory record stays local", []string{"memory", "record"}, contracts.DaemonNone},
+		{"memory record is handed to the running daemon", []string{"memory", "record"}, contracts.DaemonIfRunning},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -43,7 +43,7 @@ func governedProjectWithStrayViewer(t *testing.T) *state.State {
 func dispatchMemoryAs(t *testing.T, st *state.State, session string, args []string) error {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountMemoryFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st); err != nil {
+	if err := mountMemoryFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, localMemory{messages: clitext.NewMessages()}); err != nil {
 		t.Fatal(err)
 	}
 	h := authzHubOver(t, st, reg)

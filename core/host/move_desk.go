@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -37,6 +38,7 @@ type moveAssembly struct {
 	supervisor supervisorRestarter
 	placer     hostPlacer
 	partDir    string
+	approvals  *approvaldesk.Desk
 }
 
 func newSessionMover(lifetime context.Context, assembly moveAssembly) *relocation.Mover {
@@ -55,6 +57,8 @@ func newSessionMover(lifetime context.Context, assembly moveAssembly) *relocatio
 		Hosts:           moveHosts{hostPlacer: assembly.placer},
 		CheckWriter:     seat.checkWriter,
 		PostponedFailed: seat.reportPostponed,
+		ApprovalPending: awaitingApproval(assembly.approvals),
+		Uncommitted:     sessionmove.ReadUncommitted,
 	})
 }
 
@@ -64,7 +68,25 @@ func sessionMoveCmd(name func(string) contracts.Name, messages *clitext.Messages
 		Mover:     mover,
 		Language:  languageOfSessions(store, lang),
 		LocalHost: fleet.Local,
+		Explain: func(lang i18n.Language, refusal error) error {
+			return LocalizeError(messages, lang, refusal)
+		},
 	})
+}
+
+func awaitingApproval(desk *approvaldesk.Desk) func(session string) bool {
+	return func(session string) bool {
+		if desk == nil {
+			return false
+		}
+		waiting := desk.Waiting()
+		for index := range waiting {
+			if waiting[index].Session == session {
+				return true
+			}
+		}
+		return false
+	}
 }
 
 type movingSessions struct {

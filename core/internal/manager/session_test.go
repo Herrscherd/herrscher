@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestSessionJSONRow_PausedStatusFromReason(t *testing.T) {
@@ -116,5 +117,12 @@ func TestSessionJSONRow_ReviewRoleAndOpenPullRequestsFollowTheState(t *testing.T
 func TestSessionJSONRow_PreviousAgentsTotalIsTheCountNotTheKeptList(t *testing.T) {
 	if row := sessionRowOf(&state.State{}, state.Session{Name: "lead", PreviousAgentsTotal: 23}); row.PreviousAgentsTotal != 23 {
 		t.Fatalf("previousAgentsTotal = %d, want 23", row.PreviousAgentsTotal)
+	}
+}
+
+func TestUsageViewCarriesTheDateOfTheLastReply(t *testing.T) {
+	view := usageView(transcripts.Tally{Entries: 1, LastReplyAt: "2026-12-26T10:00:00Z"})
+	if view == nil || view.LastReplyAt != "2026-12-26T10:00:00Z" {
+		t.Fatalf("usage view = %+v, want last_reply_at from the tally", view)
 	}
 }

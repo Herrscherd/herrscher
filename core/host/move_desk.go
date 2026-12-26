@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
+	"github.com/Herrscherd/herrscher/core/internal/session/account"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/movecmd"
@@ -220,7 +221,7 @@ func (h moveHosts) Allow(session relocation.Session, host string) error {
 
 func (h moveHosts) AllowAccount(ctx context.Context, session relocation.Session, host string) error {
 	if host == "" {
-		return checkAccountChoice(ctx, localAccounts{messages: h.messages, vendor: session.Backend}, session.Account)
+		return account.CheckChoice(ctx, account.Local{Vendor: session.Backend, Profiles: localProfiles(h.messages)}, session.Account)
 	}
 	return h.CheckAccount(ctx, host, session.Backend, session.Account)
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
+	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -31,7 +32,6 @@ func typedNilLocalizables() []error {
 		(*pluginKindReservedError)(nil),
 		(*pluginKindClaimedError)(nil),
 		(*RemoteResolveError)(nil),
-		(*unsafeTarMemberError)(nil),
 	}
 }
 
@@ -121,5 +121,16 @@ func TestModelErrorsRenderInFrench(t *testing.T) {
 	}
 	if got := errorText(messages, i18n.English, unknown); got != unknown.Error() {
 		t.Fatalf("English unknown model error = %q, want %q", got, unknown.Error())
+	}
+}
+
+func TestWorktreeFailureReachesTheFrenchOperatorInFrench(t *testing.T) {
+	failure := worktree.NewFailure(clitext.NewMessages(), clitext.WorktreeRemoteMaterialize, clitext.Params{clitext.ParamWhere: "me@h"}, errors.New("boom"))
+	got := LocalizeError(clitext.NewMessages(), i18n.French, fmt.Errorf("installer: %w", failure)).Error()
+	if want := "installer: matérialisation sur me@h : boom"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if english := LocalizeError(clitext.NewMessages(), i18n.English, failure).Error(); english != "materialize on me@h: boom" {
+		t.Fatalf("english = %q", english)
 	}
 }

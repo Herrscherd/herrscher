@@ -36,9 +36,9 @@ func accountRoot(messages *clitext.Messages, req BackendRequest) (string, error)
 	if req.AccountRoot != "" {
 		return req.AccountRoot, nil
 	}
-	home, err := os.UserHomeDir()
+	home, err := userHome(messages)
 	if err != nil {
-		return "", messages.CausedFailure(i18n.English, err, clitext.AccountHome, nil)
+		return "", err
 	}
 	return accounts.DefaultRoot(home), nil
 }

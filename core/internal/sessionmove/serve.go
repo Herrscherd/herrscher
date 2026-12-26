@@ -8,7 +8,9 @@ import (
 	"io"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // Request is one step asked of the worktree at Dir on this machine. Home is where the backend of the
@@ -25,6 +27,21 @@ type Request struct {
 	Target  string
 	Stores  func(profile string) (conversation.Store, error)
 	Usable  func(ctx context.Context, profile string) error
+}
+
+// ErrManifest refuses a manifest that does not decode.
+var ErrManifest = localized.NewSentinel(clitext.HostFaultMoveManifest, "the move manifest is not valid JSON")
+
+// ParseManifest reads the manifest that travels with an apply. Without one, it returns the zero [Manifest].
+func ParseManifest(raw string) (Manifest, error) {
+	if raw == "" {
+		return Manifest{}, nil
+	}
+	var manifest Manifest
+	if err := json.Unmarshal([]byte(raw), &manifest); err != nil {
+		return Manifest{}, fmt.Errorf("%w: %w", ErrManifest, err)
+	}
+	return manifest, nil
 }
 
 // Serve runs one step of a remote move on this machine. Its streams are the wire of [RemoteWorktree]: capture

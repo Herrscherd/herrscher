@@ -51,7 +51,7 @@ func sessionKeepsAccess(store *state.State, name string) func() bool {
 		return nil
 	}
 	return func() bool {
-		sess, ok := findSession(store, name)
+		sess, ok := store.FindSession(name)
 		return !ok || sess.Connection == "" || store.RightOn(sess.Connection, sess.Person).Kept
 	}
 }

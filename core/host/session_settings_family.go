@@ -6,18 +6,21 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/session/account"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func sessionSettingsCommands(sessions *sessionTable, lang languageSource, store *state.State, needs sessioncmd.LifecycleNeeds, ends accountEndOf, budgets *budget.Budget) ([]contracts.Command, error) {
+func sessionSettingsCommands(sessions *sessionTable, lang languageSource, store *state.State, needs sessioncmd.LifecycleNeeds, accounts *account.Desk, budgets *budget.Budget) ([]contracts.Command, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	choices := sessioncmd.AccountNeeds{Messages: sessions.messages, Language: lang, Accounts: accounts}
 	commands := []contracts.Command{
 		sessionLangLeaf(name, sessions.messages, store, lang),
 		sessionSetCompactLeaf(name, sessions.messages, store),
-		sessionSetAccountLeaf(name, sessions.messages, lang, store, sessions, ends),
+		sessioncmd.Accounts(name, choices),
+		sessioncmd.SetAccount(name, choices),
 		sessionTitleLeaf(name, sessions.messages, store, lang),
 		sessioncmd.SetBudget(name, sessioncmd.BudgetNeeds{Messages: sessions.messages, Language: lang, Budgets: budgets}),
 	}

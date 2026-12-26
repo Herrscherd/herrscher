@@ -36,6 +36,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/internal/session/account"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
@@ -297,9 +298,10 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	if err != nil {
 		return hostDeps{}, err
 	}
+	accountDesk := newAccountDesk(sessions.messages, hostState, sessions, placer)
 	budgets := newSessionBudget(hostState, sessions, transcriptLedger{store: hostState, folds: folds, partDir: partDir, day: options.usage.DaySpend}, operatorLogger(options.Warnings))
 	lifecycle, lifecycleErr := sessionLifecycleCommands(living, sessions.messages, options.live.Get, hostState, asked, sessions, moves)
-	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, asked, access, schedSlot, desk, hostDesk, living, slices.Concat(lot, lifecycle), placer.accountEndFor, budgets))
+	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, asked, access, schedSlot, desk, hostDesk, living, slices.Concat(lot, lifecycle), accountDesk, budgets))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -336,8 +338,8 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, lifecycle: living, announced: announced, folders: folders, homes: homes, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, folds: folds, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
 }
 
-func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, asked *consent.Broker, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hosts *fleet.Desk, living sessioncmd.LifecycleNeeds, commands []contracts.Command, ends accountEndOf, budgets *budget.Budget) error {
-	leaves, err := sessionSettingsCommands(sessions, options.live.Get, hostState, living, ends, budgets)
+func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, asked *consent.Broker, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hosts *fleet.Desk, living sessioncmd.LifecycleNeeds, commands []contracts.Command, accountDesk *account.Desk, budgets *budget.Budget) error {
+	leaves, err := sessionSettingsCommands(sessions, options.live.Get, hostState, living, accountDesk, budgets)
 	if err != nil {
 		return err
 	}

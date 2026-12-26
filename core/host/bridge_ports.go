@@ -18,8 +18,8 @@ func BridgeBudgets(agentsRoot, name string) bridge.Budgets {
 	return bridge.Budgets{
 		Agent: name,
 		Skills: func() (bridge.SkillBudget, error) {
-			stored, err := store.SkillsBudget(name)
-			return bridge.SkillBudget{Menu: stored.MenuTokens, Expansions: stored.ExpansionTokens}, bridgeBudgetError(err)
+			stored, err := storedSkillBudget(agentsRoot, name)
+			return bridge.SkillBudget{Menu: stored.Menu, Expansions: stored.Expansions}, bridgeBudgetError(err)
 		},
 		Memory: func() (int, error) {
 			stored, err := store.MemoryBudget(name)

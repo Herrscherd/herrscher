@@ -145,26 +145,6 @@ func TestGatewayRouteWithoutProxyKeepsTheGatewayPair(t *testing.T) {
 	}
 }
 
-func TestAccountChangeCarriesOnlyAConversationUnderAnotherAccount(t *testing.T) {
-	cases := []struct {
-		name    string
-		sess    state.Session
-		profile string
-		fresh   bool
-		carries bool
-	}{
-		{"no conversation yet", state.Session{Account: "perso"}, "pro", false, false},
-		{"same account", state.Session{Account: "perso", ResumeToken: "t"}, "perso", false, false},
-		{"conversation, other account", state.Session{Account: "perso", ResumeToken: "t"}, "pro", false, true},
-		{"conversation, fresh", state.Session{Account: "perso", ResumeToken: "t"}, "pro", true, false},
-	}
-	for _, tc := range cases {
-		if got := accountChangeCarries(tc.sess, tc.profile, tc.fresh); got != tc.carries {
-			t.Fatalf("%s: carries = %v, want %v", tc.name, got, tc.carries)
-		}
-	}
-}
-
 func TestResumingUnderFollowsOnlySessionsWithoutAnAccount(t *testing.T) {
 	sessions := []state.Session{
 		{Name: "a", Vendor: backendfixture.Kind, ResumeToken: "t"},

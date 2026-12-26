@@ -42,7 +42,7 @@ func postureSetter(store *state.State, gates approval.Gates, hook func(ctx conte
 		if err := store.SetSessionApprovals(session, mode); err != nil {
 			return err
 		}
-		if gates.Ungated(sess.Vendor) != nil {
+		if !gates.Gated(sess.Vendor) {
 			return nil
 		}
 		if note := hook(ctx, session); note != "" {

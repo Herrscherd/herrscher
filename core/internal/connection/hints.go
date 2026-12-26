@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/Herrscherd/herrscher/core/accountlist"
+	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
 // KeyStoreVault names the vault as the place a connection key is kept.
@@ -42,10 +43,16 @@ func withKeyFacts(ctx context.Context, load TokenLoader, caller Caller, one List
 		return one
 	}
 	one.KeyStore = KeyStoreVault
+	one.Issuer = tokenIssuer(one.Type)
 	if caller.recognisesKeyOf(one.Owner) {
 		one.KeyHint = accountlist.KeyHint(token)
 	}
 	return one
+}
+
+func tokenIssuer(kind string) string {
+	token, _ := declaration.Token(kind)
+	return token.Issuer
 }
 
 func (c Caller) recognisesKeyOf(owner string) bool {

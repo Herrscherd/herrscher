@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
@@ -105,4 +106,60 @@ func marshalOne(t *testing.T, account accountlist.Account) string {
 		t.Fatal(err)
 	}
 	return string(printed)
+}
+
+func TestFactsKeepTheIssuerAndRenewal(t *testing.T) {
+	renewed := time.Date(2026, time.June, 1, 0, 0, 0, 0, time.UTC)
+	printed := marshalOne(t, accountlist.Account{Vendor: backendfixture.Kind, Name: "work", Facts: accountlist.Facts{Issuer: "Acme", RenewedAt: renewed}})
+	for _, field := range []string{`"issuer":"Acme"`, `"renewedAt":"2026-06-01T00:00:00Z"`} {
+		if !strings.Contains(printed, field) {
+			t.Fatalf("%s missing in %s", field, printed)
+		}
+	}
+}
+
+func TestUnknownIssuerAndRenewalAreLeftOutOfTheJSON(t *testing.T) {
+	printed := marshalOne(t, accountlist.Account{Vendor: backendfixture.Kind, Name: "work"})
+	for _, field := range []string{`"issuer"`, `"renewedAt"`} {
+		if strings.Contains(printed, field) {
+			t.Fatalf("unknown fact %s printed in %s", field, printed)
+		}
+	}
+}
+
+func TestParseDropsAnIssuerThatCannotBeRendered(t *testing.T) {
+	answer := []byte(`[{"vendor":"` + backendfixture.Kind + `","name":"work","state":"connected","issuer":"Ac\u0007me"}]`)
+	read, err := accountlist.Parse(answer)
+	if err != nil || len(read) != 1 {
+		t.Fatalf("Parse = %+v, %v", read, err)
+	}
+	if read[0].Issuer != "" {
+		t.Fatalf("untrusted issuer kept: %q", read[0].Issuer)
+	}
+}
+
+func TestParseKeepsAPlausibleRenewalAndDropsAnImplausibleOne(t *testing.T) {
+	plausible := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
+	future := time.Now().AddDate(1, 0, 0).UTC().Format(time.RFC3339)
+	ancient := time.Date(1999, time.January, 1, 0, 0, 0, 0, time.UTC).Format(time.RFC3339)
+	for _, tt := range []struct {
+		name string
+		at   string
+		kept bool
+	}{
+		{name: "plausible", at: plausible, kept: true},
+		{name: "future", at: future},
+		{name: "before the vendors", at: ancient},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			answer := []byte(`[{"vendor":"` + backendfixture.Kind + `","name":"work","state":"connected","renewedAt":"` + tt.at + `"}]`)
+			read, err := accountlist.Parse(answer)
+			if err != nil || len(read) != 1 {
+				t.Fatalf("Parse = %+v, %v", read, err)
+			}
+			if kept := !read[0].RenewedAt.IsZero(); kept != tt.kept {
+				t.Fatalf("renewal kept = %v, want %v: %v", kept, tt.kept, read[0].RenewedAt)
+			}
+		})
+	}
 }

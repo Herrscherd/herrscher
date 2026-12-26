@@ -77,6 +77,7 @@ const (
 	SessionHasProject       = "cli.session.has_project"
 	SessionOpenRestart      = "cli.session.open_project_restart"
 	SessionNoProjectBanner  = "cli.session.banner.no_project"
+	SessionHostBanner       = "cli.session.banner.host"
 )
 
 func projectKeys() map[Key][]string {
@@ -150,5 +151,6 @@ func projectKeys() map[Key][]string {
 		SessionHasProject:                                    {ParamName, ParamProject},
 		SessionOpenRestart:                                   {ParamName},
 		SessionNoProjectBanner:                               nil,
+		SessionHostBanner:                                    {ParamHost, ParamAccount},
 	}
 }

@@ -29,7 +29,7 @@ type Store struct {
 // NewStore returns a Store rooted at root (created lazily on first Create).
 func NewStore(root string) *Store { return &Store{root: root, userBudget: defaultUserBudget} }
 
-// SetUserBudget overrides the per-agent USER.md rune budget. A value <= 0
+// SetUserBudget overrides the rune budget of the USER.md every agent shares. A value <= 0
 // disables the check (see contracts.EnforceBudget).
 func (s *Store) SetUserBudget(runes int) { s.userBudget = runes }
 
@@ -379,6 +379,8 @@ func (s *Store) SetSoul(name, soul string) error {
 	if !validateName(name) {
 		return &InvalidNameError{Name: name}
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	home := filepath.Join(s.root, name)
 	if info, err := os.Stat(home); err != nil || !info.IsDir() {
 		return &NotFoundError{Name: name}

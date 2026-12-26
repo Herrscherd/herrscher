@@ -185,6 +185,11 @@
     "other": "{{.Command}}: flag --{{.Name}} needs a value"
   },
   {
+    "id": "cli.operand.unexpected",
+    "description": "Error for an argument given without a flag that the command has no use for",
+    "other": "{{.Command}}: unexpected argument {{.Name}}"
+  },
+  {
     "id": "cli.first_run.hint",
     "description": "Printed by a bare herrscher on a machine with no settings and no state",
     "other": "nothing is set up yet: run {{.Command}} in a terminal to choose the backends and sign in"
@@ -16808,11 +16813,6 @@
     "id": "cli.host.err.shared_soul_name",
     "description": "Reply of a host command, err shared soul name",
     "other": "only the shared file USER.md can be set, not {{.Name}}"
-  },
-  {
-    "id": "cli.host.err.operand_conflict",
-    "description": "Reply of a host command, err operand given twice",
-    "other": "the name was given twice with different values"
   },
   {
     "id": "cli.usage.soul.verbs",

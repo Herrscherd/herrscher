@@ -63,7 +63,7 @@ func (s *Store) SoulHistory(name string) ([]SoulVersion, error) {
 }
 
 func readSoulHistory(home string) ([]SoulVersion, error) {
-	buf, err := os.ReadFile(filepath.Join(home, soulHistoryFile))
+	buf, err := os.ReadFile(filepath.Clean(filepath.Join(home, soulHistoryFile)))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -118,7 +118,7 @@ func readCreatedAt(home string) string {
 
 // SharedSoul returns the shared text every agent receives, found false when none is set.
 func (s *Store) SharedSoul() (SharedSoul, bool, error) {
-	buf, err := os.ReadFile(filepath.Join(s.root, userFile))
+	buf, err := os.ReadFile(filepath.Clean(filepath.Join(s.root, userFile)))
 	if errors.Is(err, fs.ErrNotExist) {
 		return SharedSoul{}, false, nil
 	}
@@ -137,6 +137,8 @@ func (s *Store) SetSharedSoul(name, text string) error {
 	if name != userFile {
 		return &SharedSoulNameError{Name: name}
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	path := filepath.Join(s.root, userFile)
 	if text == "" {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {

@@ -1360,11 +1360,11 @@ takes `--json`.
   and is cleared by a delete. A delete does not stop the sessions that carry
   the agent's name: its reply lists them, and they keep that name until they
   are closed.
-- `agent create` and `agent set-soul` take the name as a first operand
-  (`herrscher agent create pixel --tags art`, `herrscher agent set-soul rin --soul "…"`),
-  and `agent set-avatar` takes the name then the value
-  (`herrscher agent set-avatar pixel 🎨`). `--name` still works. Giving the name
-  twice with different values is refused.
+- Every `agent` command that takes a name also takes it without its flag
+  (`herrscher agent create pixel --tags art`, `herrscher agent set-soul rin --soul "…"`).
+  `agent rename` takes the new name after it, and the commands that set one field
+  take the value after it (`herrscher agent set-avatar pixel 🎨`). An argument
+  left over is refused. `commands --json` marks these parameters with `"operand": true`.
 - `agent set-description`, `set-color`, `set-avatar`, `set-language`,
   `set-tags`, `set-model`, `set-host` and `set-account` each take `<name>` and
   `--value`. An empty value clears the field. `set-color` takes `#rrggbb`.
@@ -1423,6 +1423,8 @@ above. It also returns `createdAt` (RFC 3339, the moment the agent was made,
 absent when unknown), `sessionCount` (every session of the agent, archived ones
 included) and `reviews`: for the default reviewer only, the sorted names of the
 other agents that run a session holding a pull request, `[]` for any other agent.
+`memoryCount` is how many memories the agent holds, absent when they cannot be
+counted: no memory backend, a refused reader, or no answer within two seconds.
 `agent list --json` returns one row per agent with `name`, `home`,
 `tags`, `backend`, `soul`, `description`, `color`, `avatar`, `language`,
 `model`, `host`, `account`, `accountFallback`, `default` and `defaultReviewer`

@@ -268,7 +268,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	err = errors.Join(
 		mountTerminalFamilies(reg, daemonTerminalRuns(AccountNeeds(sessions.messages, options.live.Get, options.usage))),
 		mountStateFamilies(reg, sessions.messages, options, hostState, inventory, hostRemotes{placer: placer, store: hostState}, desk, daemon, projectService),
-		mountAgents(ctx, reg, agentHost{messages: sessions.messages, lang: options.languageSource(), warnings: options.Warnings, store: hostState, agents: agents, voices: voices, models: models, gateways: options.gatewayKinds}),
+		mountAgents(ctx, reg, agentHost{messages: sessions.messages, lang: options.languageSource(), warnings: options.Warnings, store: hostState, agents: agents, voices: voices, models: models, gateways: options.gatewayKinds, memory: sessions.memories}),
 	)
 	if err != nil {
 		return hostDeps{}, err

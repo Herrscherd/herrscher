@@ -44,11 +44,12 @@ const (
 	verbHistory            = "history"
 )
 
-// Needs is everything the commands are built from. Language is the language of the operator.
+// Needs is everything the commands are built from. Language is the language of the operator. Memories counts what an agent remembers, and answers false when the count is not known or the caller may not have it.
 type Needs struct {
 	Messages *clitext.Messages
 	Language func() i18n.Language
 	Agents   *agent.Roster
+	Memories func(ctx context.Context, name string) (int, bool)
 }
 
 type commands struct {
@@ -83,15 +84,15 @@ func (c commands) family() (contracts.FamilyNode, error) {
 		return leaf(verb, contracts.EffectWrite, run).Access(agentResource)
 	}
 	changeNamed := func(verb string, run runner) contracts.LeafNode {
-		return change(verb, run).Param(paramName, clitext.CmdParamAgentName, true)
+		return change(verb, run).Param(paramName, clitext.CmdParamAgentName, true).Operand()
 	}
 	set := func(verb string, field agent.Field) contracts.LeafNode {
-		return changeNamed(verb, c.setField(field)).Param(paramValue, clitext.CmdParamAgentValue, true)
+		return changeNamed(verb, c.setField(field)).Param(paramValue, clitext.CmdParamAgentValue, true).Operand()
 	}
 	node := contracts.Family(
 		cli.TreeName(Family, &failures), contracts.RoleOperator,
 		change(verbCreate, c.create).
-			Param(paramName, clitext.CmdParamAgentCreateName, false).
+			Param(paramName, clitext.CmdParamAgentCreateName, true).Operand().
 			Param(paramSoul, clitext.CmdParamAgentCreateSoul, false).
 			Param(paramMCP, clitext.CmdParamAgentCreateMcp, false).Secret().
 			Param(paramBackend, clitext.CmdParamAgentCreateBackend, false).
@@ -100,25 +101,23 @@ func (c commands) family() (contracts.FamilyNode, error) {
 			Param(paramTags, clitext.CmdParamAgentCreateTags, false),
 		leaf(verbList, contracts.EffectRead, c.list).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
 		leaf(verbShow, contracts.EffectRead, c.show).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
-			Param(paramName, clitext.CmdParamAgentShowName, true),
+			Param(paramName, clitext.CmdParamAgentShowName, true).Operand(),
 		contracts.Group(cli.TreeName(verbSoul, &failures),
 			leaf(verbHistory, contracts.EffectRead, c.soulHistory).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
-				Param(paramName, clitext.CmdParamAgentShowName, true),
+				Param(paramName, clitext.CmdParamAgentShowName, true).Operand(),
 		),
 		change(verbSetSoul, c.setSoul).
-			Param(paramName, clitext.CmdParamAgentShowName, false).
+			Param(paramName, clitext.CmdParamAgentShowName, true).Operand().
 			Param(paramSoul, clitext.CmdParamAgentSetSoulSoul, true),
 		change(verbSetReply, c.setReply).
 			Param(paramName, clitext.CmdParamAgentSetReplyName, false).
 			Param(paramRule, clitext.CmdParamAgentSetReplyRule, false),
 		changeNamed(verbRename, c.rename).
-			Param(paramNewName, clitext.CmdParamAgentNewName, true),
+			Param(paramNewName, clitext.CmdParamAgentNewName, true).Operand(),
 		changeNamed(verbDelete, c.remove),
 		set(verbSetDescription, agent.FieldDescription),
 		set(verbSetColor, agent.FieldColor),
-		change(verbSetAvatar, c.setAvatar).
-			Param(paramName, clitext.CmdParamAgentShowName, false).
-			Param(paramValue, clitext.CmdParamAgentValue, false),
+		set(verbSetAvatar, agent.FieldAvatar),
 		set(verbSetLanguage, agent.FieldLanguage),
 		set(verbSetTags, agent.FieldTags),
 		set(verbSetModel, agent.FieldModel),
@@ -132,9 +131,9 @@ func (c commands) family() (contracts.FamilyNode, error) {
 			Param(string(agent.CapSkillsMenu), clitext.CmdParamAgentSkillsMenu, false).
 			Param(string(agent.CapSkillsExpansion), clitext.CmdParamAgentSkillsExpansion, false),
 		change(verbSetDefault, c.setDefault).
-			Param(paramName, clitext.CmdParamAgentName, false),
+			Param(paramName, clitext.CmdParamAgentName, false).Operand(),
 		change(verbSetDefaultReviewer, c.setDefaultReviewer).
-			Param(paramName, clitext.CmdParamAgentName, false),
+			Param(paramName, clitext.CmdParamAgentName, false).Operand(),
 	)
 	return node, errors.Join(failures...)
 }

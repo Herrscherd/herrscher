@@ -118,7 +118,6 @@ const (
 	HostSessionBudgetPersist        = "cli.host.session.budget_persist"
 	HostErrMissingSoul              = "cli.host.err.missing_soul"
 	HostErrSharedSoulName           = "cli.host.err.shared_soul_name"
-	HostErrOperandConflict          = "cli.host.err.operand_conflict"
 	HostErrAgentValue               = "cli.host.err.agent_value"
 	HostErrAgentHasBot              = "cli.host.err.agent_has_bot"
 	HostErrAgentSkillsBudgetRead    = "cli.host.err.agent_skills_budget_read"
@@ -350,7 +349,6 @@ func hostKeys() map[Key][]string {
 		HostErrMissingPath:              nil,
 		HostErrMissingSoul:              nil,
 		HostErrSharedSoulName:           {ParamName},
-		HostErrOperandConflict:          nil,
 		HostErrAgentValue:               {ParamField, ParamValue},
 		HostErrAgentHasBot:              {ParamName},
 		HostErrAgentSkillsBudgetRead:    {ParamName},

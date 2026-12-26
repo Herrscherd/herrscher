@@ -185,6 +185,11 @@
     "other": "{{.Command}} : l'option --{{.Name}} attend une valeur"
   },
   {
+    "id": "cli.operand.unexpected",
+    "description": "Erreur pour un argument donné sans option dont la commande n'a pas l'usage",
+    "other": "{{.Command}} : argument inattendu {{.Name}}"
+  },
+  {
     "id": "cli.first_run.hint",
     "description": "Printed by a bare herrscher on a machine with no settings and no state",
     "other": "rien n'est encore configuré : lancez {{.Command}} dans un terminal pour choisir les backends et vous connecter"
@@ -16808,11 +16813,6 @@
     "id": "cli.host.err.shared_soul_name",
     "description": "Réponse d'une commande hôte, erreur nom d'âme partagée",
     "other": "seul le fichier partagé USER.md peut être défini, pas {{.Name}}"
-  },
-  {
-    "id": "cli.host.err.operand_conflict",
-    "description": "Réponse d'une commande hôte, opérande donné deux fois",
-    "other": "le nom a été donné deux fois avec des valeurs différentes"
   },
   {
     "id": "cli.usage.soul.verbs",

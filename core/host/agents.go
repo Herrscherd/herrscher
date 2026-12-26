@@ -5,6 +5,7 @@ import (
 	"io"
 	"maps"
 	"slices"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -12,9 +13,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/agentcmd"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/memory"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
+
+const memoryCountWait = 2 * time.Second
 
 type agentHost struct {
 	messages *clitext.Messages
@@ -25,12 +30,14 @@ type agentHost struct {
 	voices   *agent.Directory
 	models   *modelcatalog.Discovery
 	gateways []string
+	memory   memorySource
 }
 
 func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 	return agentcmd.Mount(reg, agentcmd.Needs{
 		Messages: host.messages,
 		Language: host.lang,
+		Memories: host.memoriesOf,
 		Agents: agent.NewRoster(agent.RosterNeeds{
 			Store:               host.agents,
 			Voices:              host.voices,
@@ -80,4 +87,23 @@ func (h agentHost) sessionsOf(agentName string) []string {
 		}
 	}
 	return names
+}
+
+func (h agentHost) memoriesOf(ctx context.Context, name string) (int, bool) {
+	if err := sessionMemoryGate(h.store, projects.RoleRead)(ctx); err != nil {
+		return 0, false
+	}
+	bounded, cancel := context.WithTimeout(ctx, memoryCountWait)
+	defer cancel()
+	count := 0
+	_, err := lendMemory(h.memory)(bounded, func(held contracts.Memory) (contracts.Result, error) {
+		counted, err := memory.CountOfAgent(bounded, held, name)
+		count = counted
+		return contracts.Result{}, err
+	})
+	if err != nil {
+		operatorLogger(h.warnings).Warn("memories of the agent not counted", "agent", name, "err", err)
+		return 0, false
+	}
+	return count, true
 }

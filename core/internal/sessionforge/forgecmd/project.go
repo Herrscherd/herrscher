@@ -21,6 +21,8 @@ const (
 )
 
 type pullView struct {
+	assignedView
+
 	Number    int      `json:"number"`
 	Title     string   `json:"title"`
 	URL       string   `json:"url"`
@@ -32,8 +34,6 @@ type pullView struct {
 	Checks    string   `json:"checks"`
 	Labels    []string `json:"labels"`
 	UpdatedAt string   `json:"updatedAt,omitempty"`
-
-	assignedView
 }
 
 type assignedView struct {
@@ -109,11 +109,11 @@ func listed(values []string) []string {
 	return values
 }
 
-func stampOf(at time.Time) string {
-	if at.IsZero() {
+func stampOf(moment time.Time) string {
+	if moment.IsZero() {
 		return ""
 	}
-	return at.UTC().Format(time.RFC3339)
+	return moment.UTC().Format(time.RFC3339)
 }
 
 func assignedOf(assignees []contracts.ForgeActor, viewer string) assignedView {

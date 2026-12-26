@@ -8,11 +8,15 @@ import (
 	"strings"
 )
 
+const porcelainPathStart = 3
+
+// Uncommitted counts the files a worktree holds outside its last commit, and their size.
 type Uncommitted struct {
 	Files int   `json:"files"`
 	Bytes int64 `json:"bytes"`
 }
 
+// ReadUncommitted reads the state of the worktree at dir without taking its index lock.
 func ReadUncommitted(ctx context.Context, dir string) (Uncommitted, error) {
 	cmd := gitCommand(ctx, dir, nil, "--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all")
 	var stdout, stderr bytes.Buffer
@@ -24,10 +28,10 @@ func ReadUncommitted(ctx context.Context, dir string) (Uncommitted, error) {
 	entries := strings.Split(stdout.String(), "\x00")
 	for index := 0; index < len(entries); index++ {
 		entry := entries[index]
-		if len(entry) < 4 {
+		if len(entry) <= porcelainPathStart {
 			continue
 		}
-		status, path := entry[:2], entry[3:]
+		status, path := entry[:2], entry[porcelainPathStart:]
 		if isRenameOrCopy(status[0]) || isRenameOrCopy(status[1]) {
 			index++
 		}

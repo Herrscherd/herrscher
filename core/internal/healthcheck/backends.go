@@ -95,11 +95,11 @@ func (s *Suite) backendFacts(plugin contracts.Plugin, report contracts.ProbeRepo
 	return backend
 }
 
-func installOf(declaration *contracts.BackendDeclaration) []string {
-	if declaration == nil {
+func installOf(declared *contracts.BackendDeclaration) []string {
+	if declared == nil {
 		return nil
 	}
-	return slices.Clone(declaration.Install)
+	return slices.Clone(declared.Install)
 }
 
 func cliFacts(settings []contracts.Setting, getenv func(string) string) *health.CLI {

@@ -30,7 +30,7 @@ func runVaultListJSON(t *testing.T) []byte {
 	return raw
 }
 
-func decodeListing(t *testing.T, raw []byte) (key map[string]any, entries []map[string]any) {
+func decodeListing(t *testing.T, raw []byte) (map[string]any, []map[string]any) {
 	t.Helper()
 	var listing struct {
 		Key     map[string]any   `json:"key"`

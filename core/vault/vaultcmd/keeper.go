@@ -78,13 +78,18 @@ func (k Keeper) keyPlace(home vault.KeyHome) (string, error) {
 }
 
 func (k Keeper) keyFallback(reason error) (string, error) {
-	return k.text(fallbackKeys[fallbackCode(reason)], nil)
+	return k.text(fallbackKey(fallbackCode(reason)), nil)
 }
 
-var fallbackKeys = map[string]clitext.Key{
-	fallbackTimeout:     clitext.HostVaultKeyringTimeout,
-	fallbackUnreadable:  clitext.HostVaultKeyringUnreadable,
-	fallbackUnavailable: clitext.HostVaultKeyringUnavailable,
+func fallbackKey(code string) clitext.Key {
+	switch code {
+	case fallbackTimeout:
+		return clitext.HostVaultKeyringTimeout
+	case fallbackUnreadable:
+		return clitext.HostVaultKeyringUnreadable
+	default:
+		return clitext.HostVaultKeyringUnavailable
+	}
 }
 
 func (k Keeper) keyExpected(home vault.KeyHome) (string, error) {

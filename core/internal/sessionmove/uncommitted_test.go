@@ -36,9 +36,11 @@ func TestReadUncommittedCountsARenameOnceWhateverItsColumn(t *testing.T) {
 		rename func(t *testing.T, dir string)
 	}{
 		{name: "staged in the index column", rename: func(t *testing.T, dir string) {
+			t.Helper()
 			git(t, dir, "mv", "old.txt", "new.txt")
 		}},
 		{name: "in the worktree column after intent to add", rename: func(t *testing.T, dir string) {
+			t.Helper()
 			if err := os.Rename(filepath.Join(dir, "old.txt"), filepath.Join(dir, "new.txt")); err != nil {
 				t.Fatal(err)
 			}

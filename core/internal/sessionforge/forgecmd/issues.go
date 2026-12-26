@@ -28,6 +28,8 @@ const (
 )
 
 type issueView struct {
+	assignedView
+
 	Number    int         `json:"number"`
 	Title     string      `json:"title"`
 	State     string      `json:"state"`
@@ -38,8 +40,6 @@ type issueView struct {
 	Body      string      `json:"body,omitempty"`
 	Tasks     *issueTasks `json:"tasks,omitempty"`
 	Branch    string      `json:"branch"`
-
-	assignedView
 }
 
 type issueTasks struct {

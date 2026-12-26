@@ -216,26 +216,32 @@ func sessionMoveVerb(name func(string) contracts.Name, deps moveDeps) contracts.
 	}).Bound(moveWaitLimit+moveRunLimit).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionMoveName, true).Param(paramMoveHost, clitext.CmdParamSessionMoveHost, true).Param(paramMoveWait, clitext.CmdParamSessionMoveWait, false).Param(paramMoveCheck, clitext.CmdParamSessionMoveCheck, false)
 }
 
-func moveRequest(input contracts.Input) (name, destination string, err error) {
-	name = strings.TrimSpace(input.Get(paramName))
+type moveOrder struct {
+	session string
+	host    string
+}
+
+func moveRequest(input contracts.Input) (moveOrder, error) {
+	name := strings.TrimSpace(input.Get(paramName))
 	if name == "" {
-		return "", "", errMoveNoName
+		return moveOrder{}, errMoveNoName
 	}
-	destination = strings.TrimSpace(input.Get(paramMoveHost))
+	destination := strings.TrimSpace(input.Get(paramMoveHost))
 	if destination == "" {
-		return "", "", errMoveNoHost
+		return moveOrder{}, errMoveNoHost
 	}
 	if destination == fleet.Local {
 		destination = ""
 	}
-	return name, destination, nil
+	return moveOrder{session: name, host: destination}, nil
 }
 
 func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error) {
-	name, destination, err := moveRequest(input)
+	order, err := moveRequest(input)
 	if err != nil {
 		return "", err
 	}
+	name, destination := order.session, order.host
 	if _, err := d.admit(ctx, name, destination); err != nil {
 		return "", err
 	}

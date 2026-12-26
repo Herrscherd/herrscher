@@ -26,10 +26,11 @@ type moveCheckView struct {
 }
 
 func (d moveDeps) check(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	name, destination, err := moveRequest(input)
+	order, err := moveRequest(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	name, destination := order.session, order.host
 	view := moveCheckView{Session: name, Host: hostLabel(destination), Possible: true}
 	afterTurn, refusal := d.probe(ctx, name, destination, input.Bool(paramMoveWait))
 	view.AfterTurn = afterTurn
@@ -116,8 +117,9 @@ func awaitingApprovals(desk *approvaldesk.Desk) func(session string) bool {
 		if desk == nil {
 			return false
 		}
-		for _, waiting := range desk.Waiting() {
-			if waiting.Session == session {
+		waiting := desk.Waiting()
+		for index := range waiting {
+			if waiting[index].Session == session {
 				return true
 			}
 		}

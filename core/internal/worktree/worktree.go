@@ -567,11 +567,10 @@ func attachWorktreeArgs(wtPath, branch string) []string {
 }
 
 func createWorktreeArgs(wtPath, branch, base string) []string {
-	args := []string{"add", "--no-track", "-b", branch, gitenv.EndOfOptions, wtPath}
-	if base != "" {
-		args = append(args, base)
+	if base == "" {
+		return []string{"add", "-b", branch, gitenv.EndOfOptions, wtPath}
 	}
-	return args
+	return []string{"add", "--no-track", "-b", branch, gitenv.EndOfOptions, wtPath, base}
 }
 
 func removeWorktreeArgs(wtPath string, force bool) []string {

@@ -138,8 +138,8 @@ type Update struct {
 // Updated returns the rules with update applied. It refuses the whole update when one of its values is invalid.
 func (r Rules) Updated(update Update) (Rules, error) {
 	next := r.Clone()
-	for _, apply := range []func(Update) error{next.applyChoices, next.applyTemplate, next.applyForbidden} {
-		if err := apply(update); err != nil {
+	for _, apply := range []func(*Rules, Update) error{applyChoices, applyTemplate, applyForbidden} {
+		if err := apply(&next, update); err != nil {
 			return Rules{}, err
 		}
 	}
@@ -150,16 +150,16 @@ func (r Rules) Updated(update Update) (Rules, error) {
 	return next, nil
 }
 
-func (r *Rules) applyChoices(update Update) error {
+func applyChoices(next *Rules, update Update) error {
 	for _, choice := range []struct {
 		rule    string
 		asked   *string
 		target  *string
 		allowed []string
 	}{
-		{RuleBase, update.Base, &r.base, []string{BaseOrigin, BaseHead}},
-		{RuleAfterMerge, update.AfterMerge, &r.afterMerge, []string{AfterMergeKeep, AfterMergeDelete}},
-		{RulePush, update.Push, &r.push, []string{PushManual, PushTurnEnd}},
+		{RuleBase, update.Base, &next.base, []string{BaseOrigin, BaseHead}},
+		{RuleAfterMerge, update.AfterMerge, &next.afterMerge, []string{AfterMergeKeep, AfterMergeDelete}},
+		{RulePush, update.Push, &next.push, []string{PushManual, PushTurnEnd}},
 	} {
 		if choice.asked == nil {
 			continue
@@ -173,7 +173,7 @@ func (r *Rules) applyChoices(update Update) error {
 	return nil
 }
 
-func (r *Rules) applyTemplate(update Update) error {
+func applyTemplate(next *Rules, update Update) error {
 	if update.Template == nil {
 		return nil
 	}
@@ -181,11 +181,11 @@ func (r *Rules) applyTemplate(update Update) error {
 	if err != nil {
 		return err
 	}
-	r.template = template
+	next.template = template
 	return nil
 }
 
-func (r *Rules) applyForbidden(update Update) error {
+func applyForbidden(next *Rules, update Update) error {
 	if update.Forbidden == nil {
 		return nil
 	}
@@ -193,8 +193,8 @@ func (r *Rules) applyForbidden(update Update) error {
 	if err != nil {
 		return err
 	}
-	r.forbidden = forbidden
-	r.forbiddenSet = forbidden != nil
+	next.forbidden = forbidden
+	next.forbiddenSet = forbidden != nil
 	return nil
 }
 

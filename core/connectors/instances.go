@@ -139,7 +139,8 @@ func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, er
 	if err != nil {
 		return RevocationNotRequired, err
 	}
-	if err := s.posted.load(); err != nil {
+	err = s.posted.load()
+	if err != nil {
 		return RevocationNotRequired, err
 	}
 	deadline := time.Now().Add(s.forgetBound)

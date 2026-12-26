@@ -42,6 +42,28 @@ func memoryIsRemote(messages *clitext.Messages, lang i18n.Language) (bool, error
 	}
 }
 
+func servedRemoteMemory(messages *clitext.Messages, lang i18n.Language) (*host.RemoteMemory, error) {
+	remote, err := memoryIsRemote(messages, lang)
+	if err != nil || !remote {
+		return nil, err
+	}
+	resolver, err := newResolver(messages, slog.Default(), host.AnnounceKeySecret())
+	if err != nil {
+		return nil, err
+	}
+	return host.NewRemoteMemory(messages, func() (*host.Resolver, error) { return resolver, nil }), nil
+}
+
+func commandRemoteMemory(messages *clitext.Messages, lang i18n.Language) *host.RemoteMemory {
+	remote, err := memoryIsRemote(messages, lang)
+	if err == nil && !remote {
+		return nil
+	}
+	return host.NewRemoteMemory(messages, func() (*host.Resolver, error) {
+		return newResolver(messages, slog.New(slog.DiscardHandler), host.AnnounceKeySecret())
+	})
+}
+
 func bindAddr() string {
 	if a := strings.TrimSpace(os.Getenv("HERRSCHER_BIND")); a != "" {
 		return a

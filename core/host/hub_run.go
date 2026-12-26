@@ -206,6 +206,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	if err != nil {
 		return err
 	}
+	defer options.releaseRemoteMemory()
 	ctx, stopHub := context.WithCancelCause(ctx)
 	defer stopHub(nil)
 	log := base.With("component", "serve")
@@ -271,7 +272,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		ctx,
 		newHostWatch(store, dialer, sessions.notices),
 		newQuotaWatch(options.usage.Limits, sessions.notices),
-		newSkillWatch(messages, sessions.notices),
+		newSkillWatch(options.memorySource(messages), sessions.notices),
 	)
 	defer stopFleet()
 	sessions.compaction = settings.compaction

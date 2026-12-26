@@ -14192,6 +14192,11 @@
     "other": "resolver: remote memory unavailable after {{.Attempts}} attempt(s) in {{.Elapsed}}"
   },
   {
+    "id": "cli.remote.interrupted",
+    "description": "The connection to the remote memory dropped while a command was using it, Detail carries the cause",
+    "other": "the remote memory stopped answering during the command, which may have been applied: check, then run it again"
+  },
+  {
     "id": "cli.remote.no_remote",
     "description": "No remote memory has announced itself, Detail carries the cause",
     "other": "resolver: no remote memory announced"

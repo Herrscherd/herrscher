@@ -162,8 +162,8 @@ func TestStatusReadsEachVendorsAnswer(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, err := Status(context.Background(), run, tc.vendor, env)
-		if err != nil || got != tc.want {
-			t.Fatalf("Status(%s, %q) = %v %v, want %v", tc.vendor, tc.out, got, err, tc.want)
+		if err != nil || got.Connected != tc.want {
+			t.Fatalf("Status(%s, %q) = %+v %v, want connected %v", tc.vendor, tc.out, got, err, tc.want)
 		}
 	}
 }
@@ -235,9 +235,9 @@ func TestAnswerFallsBackToStderrWhenStdoutIsEmpty(t *testing.T) {
 
 func TestStatusStderrAnswerIsRecognised(t *testing.T) {
 	out := answerOf(nil, []byte("Logged in as the test account\n"))
-	loggedIn, err := parseLoggedIn(backendfixture.Kind, out)
-	if err != nil || !loggedIn {
-		t.Fatalf("parseLoggedIn(stderr) = %v, %v, want true, nil", loggedIn, err)
+	status, err := parseLoginStatus(backendfixture.Kind, out)
+	if err != nil || !status.Connected {
+		t.Fatalf("parseLoginStatus(stderr) = %+v, %v, want connected, nil", status, err)
 	}
 }
 
@@ -245,9 +245,9 @@ func TestUnrecognisedAnswerIsNotTakenForLoggedOut(t *testing.T) {
 	run := func(context.Context, string, map[string]string) ([]byte, error) {
 		return answerOf(nil, []byte("error: boom\n")), nil
 	}
-	loggedIn, err := Status(context.Background(), run, backendfixture.Kind, nil)
-	if err == nil || loggedIn {
-		t.Fatalf("Status(error answer) = %v, %v, want false and an error", loggedIn, err)
+	status, err := Status(context.Background(), run, backendfixture.Kind, nil)
+	if err == nil || status.Connected {
+		t.Fatalf("Status(error answer) = %+v, %v, want not connected and an error", status, err)
 	}
 }
 

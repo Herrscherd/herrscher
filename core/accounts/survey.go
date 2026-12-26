@@ -16,16 +16,21 @@ const StatusLimit = 10 * time.Second
 
 // StateOf returns the login state of the vendor CLI under env, unknown when the CLI does not say it within StatusLimit.
 func StateOf(ctx context.Context, run Runner, vendor string, env map[string]string) accountlist.State {
+	state, _ := stateAndLogin(ctx, run, vendor, env)
+	return state
+}
+
+func stateAndLogin(ctx context.Context, run Runner, vendor string, env map[string]string) (accountlist.State, string) {
 	ctx, cancel := context.WithTimeout(ctx, StatusLimit)
 	defer cancel()
-	connected, err := Status(ctx, run, vendor, env)
+	status, err := Status(ctx, run, vendor, env)
 	switch {
 	case err != nil:
-		return accountlist.Unknown
-	case connected:
-		return accountlist.Connected
+		return accountlist.Unknown, ""
+	case status.Connected:
+		return accountlist.Connected, status.Login
 	}
-	return accountlist.Disconnected
+	return accountlist.Disconnected, ""
 }
 
 // Survey lists the native login of each vendor then every stored profile, and reads their states side by side.
@@ -50,7 +55,9 @@ func (s Store) Survey(ctx context.Context, run Runner) (accountlist.List, error)
 	}
 	var reading sync.WaitGroup
 	for index := range listed {
-		reading.Go(func() { listed[index].State = StateOf(ctx, run, listed[index].Vendor, environments[index]) })
+		reading.Go(func() {
+			listed[index].State, listed[index].Login = stateAndLogin(ctx, run, listed[index].Vendor, environments[index])
+		})
 	}
 	reading.Wait()
 	return listed, nil

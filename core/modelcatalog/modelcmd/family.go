@@ -32,11 +32,17 @@ type modelJSON struct {
 	HiddenBy        string   `json:"hiddenBy,omitempty"`
 	Default         bool     `json:"default"`
 	Vendor          string   `json:"vendor"`
+	Maker           string   `json:"maker,omitempty"`
+	Access          string   `json:"access,omitempty"`
+	Description     string   `json:"description,omitempty"`
+	Role            string   `json:"role,omitempty"`
 }
 
 type modelsListing struct {
-	entries []modelcatalog.Entry
-	logins  []modelcatalog.PendingLogin
+	entries  []modelcatalog.Entry
+	logins   []modelcatalog.PendingLogin
+	messages *clitext.Messages
+	lang     i18n.Language
 }
 
 func (l modelsListing) MarshalJSON() ([]byte, error) {
@@ -54,13 +60,21 @@ func (l modelsListing) MarshalJSON() ([]byte, error) {
 			OutputPrice: entry.Rates.Output, CacheReadPrice: entry.Rates.CacheRead, CacheWritePrice: entry.Rates.CacheWrite,
 			ContextWindow: entry.ContextWindow, Hidden: entry.Hidden,
 			HiddenBy: string(entry.HiddenBy), Default: entry.Default,
-			Vendor: entry.Vendor,
+			Vendor: entry.Vendor, Maker: entry.Maker, Access: entry.Access,
+			Description: l.text(entry.Description), Role: l.text(entry.Role),
 		})
 	}
 	return json.Marshal(struct {
 		Models    []modelJSON                 `json:"models"`
 		SignedOut []modelcatalog.PendingLogin `json:"signedOut"`
 	}{Models: models, SignedOut: logins})
+}
+
+func (l modelsListing) text(key string) string {
+	if key == "" || l.messages == nil {
+		return ""
+	}
+	return l.messages.For(l.lang).Text(clitext.ExternalKey(key), nil)
 }
 
 func (l modelsListing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
@@ -169,7 +183,7 @@ func (n Needs) list(_ context.Context, input contracts.Input) (contracts.Result,
 	policy := modelcatalog.ResolvePolicy(envx.Getenv)
 	sources := n.DiscoveryAt(input.Get(modelsParamState)).Sources()
 	entries := listCatalog(input.Bool(modelsParamAll), plugins, policy, sources)
-	return contracts.DataResult(modelsListing{entries: entries, logins: sources.PendingLogins(plugins, policy)}), nil
+	return contracts.DataResult(modelsListing{entries: entries, logins: sources.PendingLogins(plugins, policy), messages: n.Messages, lang: n.Lang()}), nil
 }
 
 func (n Needs) refresh(ctx context.Context, input contracts.Input) (contracts.Result, error) {

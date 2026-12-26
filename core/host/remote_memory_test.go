@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"slices"
@@ -30,10 +31,16 @@ func (m *vaultMemory) EnsureAgent(_ context.Context, key, _ string) error {
 }
 
 func (m *vaultMemory) Locate(_ context.Context, key string) (contracts.Location, error) {
+	if _, kept := m.nodes[key]; !kept {
+		return contracts.Location{}, fmt.Errorf("note %q: %w", key, fs.ErrNotExist)
+	}
 	return contracts.Location{Link: "vault://" + key, File: key + ".md"}, nil
 }
 
 func (m *vaultMemory) Delete(_ context.Context, key string) error {
+	if _, kept := m.nodes[key]; !kept {
+		return fmt.Errorf("note %q: %w", key, fs.ErrNotExist)
+	}
 	delete(m.nodes, key)
 	return nil
 }
@@ -82,6 +89,12 @@ func TestANoteOfARemoteMemoryIsLocatedThenDeleted(t *testing.T) {
 	}
 	if _, kept := vault.nodes[key]; kept {
 		t.Error("the note deleted over remote is still in the vault")
+	}
+	if _, err := locator.Locate(t.Context(), key); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("locate of an absent note = %v, want fs.ErrNotExist", err)
+	}
+	if err := deleter.Delete(t.Context(), key); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("delete of an absent note = %v, want fs.ErrNotExist", err)
 	}
 }
 

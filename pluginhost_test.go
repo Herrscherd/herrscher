@@ -8,11 +8,12 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
+	natsserver "github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	transport "github.com/Herrscherd/herrscher-transport"
 )
 
@@ -101,25 +102,79 @@ func TestPluginHostHelpNeverShowsTheNATSURL(t *testing.T) {
 	}
 }
 
-func TestAHostedMemoryAnnouncesTheCapabilitiesItServes(t *testing.T) {
+func TestPluginHostAnnouncesTheCapabilitiesOfTheMemoryItServes(t *testing.T) {
 	t.Setenv("OBSIDIAN_VAULT", t.TempDir())
-	hosted, err := hostPlugin(t.Context(), testMessages(), i18n.English, contracts.CategoryMemory)
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	t.Setenv("HERRSCHER_ANNOUNCE_KEY", longAnnounceKey)
+	t.Setenv("HERRSCHER_BIND", "127.0.0.1:0")
+	broker := startBroker(t)
+	announced := watchAnnouncements(t, broker)
+	ctx, stop := context.WithCancel(t.Context())
+	served := make(chan error, 1)
+	go func() {
+		served <- runPluginHost(ctx, testMessages(), []string{"--category", "memory", "--nats", broker, "--instance", "memory-0"})
+	}()
+	select {
+	case got := <-announced:
+		want := transport.Announcement{
+			Kind:       "obsidian",
+			Category:   contracts.CategoryMemory,
+			GrpcAddr:   got.GrpcAddr,
+			InstanceID: "memory-0",
+			Memory:     transport.MemoryCapabilities{Provisioner: true, Locator: true, Deleter: true},
+		}
+		if got != want {
+			t.Errorf("announcement = %+v, want %+v", got, want)
+		}
+	case err := <-served:
+		t.Fatalf("plugin-host stopped before announcing: %v", err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("plugin-host announced nothing")
+	}
+	stop()
+	if err := <-served; err != nil {
+		t.Fatalf("plugin-host = %v, want a clean stop", err)
+	}
+}
+
+func startBroker(t *testing.T) string {
+	t.Helper()
+	broker, err := natsserver.NewServer(&natsserver.Options{Host: "127.0.0.1", Port: -1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if err := hosted.closeReal(); err != nil {
-			t.Error(err)
+	go broker.Start()
+	t.Cleanup(broker.Shutdown)
+	if !broker.ReadyForConnections(5 * time.Second) {
+		t.Fatal("the NATS server is not ready")
+	}
+	return broker.ClientURL()
+}
+
+func watchAnnouncements(t *testing.T, broker string) <-chan transport.Announcement {
+	t.Helper()
+	key, err := announceKeyFromSecret(longAnnounceKey, testMessages())
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := nats.Connect(broker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(conn.Close)
+	announced := make(chan transport.Announcement, 1)
+	keepFirst := func(ann transport.Announcement) {
+		select {
+		case announced <- ann:
+		default:
 		}
-	})
-	want := transport.Announcement{
-		Kind:       "obsidian",
-		Category:   contracts.CategoryMemory,
-		GrpcAddr:   "127.0.0.1:7000",
-		InstanceID: "memory-0",
-		Memory:     transport.MemoryCapabilities{Provisioner: true, Locator: true, Deleter: true},
 	}
-	if got := hosted.announcement("127.0.0.1:7000", "memory-0"); got != want {
-		t.Fatalf("announcement = %+v, want %+v", got, want)
+	rejected := func(err error) { t.Errorf("announcement rejected: %v", err) }
+	if _, err := transport.WatchAnnouncements(conn, key, keepFirst, rejected); err != nil {
+		t.Fatal(err)
 	}
+	if err := conn.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	return announced
 }

@@ -67,8 +67,10 @@ an exclusion or the storage cap of the plugin removes one. A message leaves once
 when Gmail gives no clear answer it is marked uncertain, it is never sent again
 on its own, and you get a notice.
 
-Attachments of received messages are described by name, type and size. Their
-content is not kept.
+Attachments of received messages are described by name, type and size. On an IMAP
+message over 2 MiB, only the attachments that start within the first 2 MiB are
+listed, and the size of one cut by that limit is partial. Their content is not
+kept.
 
 ## Follow-ups
 

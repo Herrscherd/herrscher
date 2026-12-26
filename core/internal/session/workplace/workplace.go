@@ -102,8 +102,8 @@ func (d *Desk) Place(ctx context.Context, wanted Wanted) (Placed, error) {
 	if placed.Homeless {
 		return d.placeScratch(placed, wanted, copyFailed)
 	}
-	if err := machine.Ensure(ctx, placed.Project, placed.Directory); err != nil {
-		return Placed{}, err
+	if ensureErr := machine.Ensure(ctx, placed.Project, placed.Directory); ensureErr != nil {
+		return Placed{}, ensureErr
 	}
 	if wanted.Shared {
 		return placed, nil

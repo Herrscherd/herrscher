@@ -129,9 +129,6 @@ func LocalizeError(messages *clitext.Messages, lang i18n.Language, err error) er
 	if terminalText, ok := terminalOnlyText(messages, resolved, err); ok {
 		return cli.Phrase(terminalText, err)
 	}
-	if moveText, ok := localizedMoveError(messages, resolved, err); ok {
-		return cli.Phrase(moveText, err)
-	}
 	return localizeResolvedHostError(messages, resolved, err)
 }
 

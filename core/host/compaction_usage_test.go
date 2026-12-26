@@ -13,6 +13,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -105,8 +106,8 @@ func TestRecordCompactionKeepsOnlyValidStageStats(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var capture usageCapture
-			d := testDriver(driverNeeds{name: "s1", sink: sessionSink{Usage: capture.add}})
-			d.recordCompaction(t.Context(), tc.runs)
+			spending := sessionSpending{session: "s1", model: unknownTerms, keep: capture.add, log: discardLogger()}
+			spending.compactions(t.Context(), tc.runs)
 			assertRecorded(t, capture.all(), tc.want)
 		})
 	}
@@ -146,9 +147,12 @@ func jsonOf(t *testing.T, value any) string {
 	return string(data)
 }
 
-func TestRecordCompactionWithoutUsageSinkDoesNotPanic(t *testing.T) {
-	d := testDriver(driverNeeds{name: "s1"})
-	d.recordCompaction(t.Context(), []compaction.StageRun{{Stats: stageStats("oak", contracts.CompactDone)}})
+func unknownTerms() modelcatalog.Terms {
+	return modelcatalog.Terms{}
+}
+
+func TestACompactionWithoutALedgerIsNotRecorded(t *testing.T) {
+	sessionSpending{session: "s1"}.compactions(t.Context(), []compaction.StageRun{{Stats: stageStats("oak", contracts.CompactDone)}})
 }
 
 func TestCompactionStatsReachTheUsageLedgerThroughTheBridge(t *testing.T) {

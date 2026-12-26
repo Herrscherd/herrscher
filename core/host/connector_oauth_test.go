@@ -322,7 +322,7 @@ func TestAnOAuthAddIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T
 	provider := newOAuthProvider(t)
 	rig, _ := newOAuthAddRig(t, provider)
 	plain := &plainGateway{}
-	rig.sessions.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}))
+	rig.sessions.register(startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}))
 
 	out, err := rig.dispatch(t, "alpha", "add", "box", "--kind", "oauth")
 	if err == nil || !strings.Contains(err.Error(), "nowhere safe") {

@@ -228,7 +228,7 @@ func followedLines(received <-chan string) []string {
 func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 	rig := newAddRig(t)
 	plain := &plainGateway{}
-	rig.sessions.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}))
+	rig.sessions.register(startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}))
 	rig.fake.Hold()
 
 	out, err := rig.dispatch(t, "alpha", "add", "box", "--kind", "linked")
@@ -248,7 +248,7 @@ func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 
 func TestAnOperatorChannelSessionMayAskForASignIn(t *testing.T) {
 	rig := newAddRig(t)
-	rig.sessions.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(&operatorGateway{})}}))
+	rig.sessions.register(startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(&operatorGateway{})}}))
 
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
 	pending := onlyPending(t, rig.approvals)
@@ -714,7 +714,7 @@ func TestNoConversationOfAnyGatewayReceivesAHostNotice(t *testing.T) {
 		name := "watch" + strconv.Itoa(index)
 		watcher := &recordingGateway{}
 		watchers = append(watchers, watcher)
-		rig.sessions.register(name, startedSessionDriver(t, name, []contracts.GatewaySet{{Gateway: watcher}}))
+		rig.sessions.register(startedSessionDriver(t, name, []contracts.GatewaySet{{Gateway: watcher}}))
 	}
 	notices := rig.hub.connectors.families["alpha"].operator.notices
 	sessions := []string{"s1", "watch0", "watch1"}

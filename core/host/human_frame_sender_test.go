@@ -9,6 +9,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -69,8 +72,8 @@ func TestParentSpawnedWorkersAreSeededAsDelegatedSenders(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			var senders []handoffSender
-			seed := func(_, _ string, sender handoffSender) bool { senders = append(senders, sender); return true }
+			var senders []backlog.Handoff
+			seed := func(_, _ string, sender backlog.Handoff) bool { senders = append(senders, sender); return true }
 			sessions := fakeSessions{list: []state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: backendfixture.Kind}}}
 			scripter := agent.Agent{Name: "scripter", Tags: []string{"lua"}, WorkerModels: map[string]string{"research": "gum-mini"}}
 			agents := fakeAgents{
@@ -83,7 +86,7 @@ func TestParentSpawnedWorkersAreSeededAsDelegatedSenders(t *testing.T) {
 			if err := tc.spawn(context.Background(), c); err != nil {
 				t.Fatalf("%s: %v", tc.name, err)
 			}
-			want := handoffSender{delegated: true, exchange: exchange{from: "lead", genre: state.GenreConsigne}}
+			want := backlog.Handoff{Delegated: true, Exchange: exchange.Exchange{From: "lead", Genre: exchange.Brief}}
 			if len(senders) != tc.wantSeeds {
 				t.Fatalf("%s seeded %d workers, want %d", tc.name, len(senders), tc.wantSeeds)
 			}
@@ -98,15 +101,15 @@ func TestParentSpawnedWorkersAreSeededAsDelegatedSenders(t *testing.T) {
 
 func TestHandoffIsSeededWithoutDelegatedSender(t *testing.T) {
 	cr := &fakeCreator{}
-	var senders []handoffSender
-	seed := func(_, _ string, sender handoffSender) bool { senders = append(senders, sender); return true }
+	var senders []backlog.Handoff
+	seed := func(_, _ string, sender backlog.Handoff) bool { senders = append(senders, sender); return true }
 	sessions := fakeSessions{list: []state.Session{{Name: "alpha", Project: "game", Worktree: "/wt/alpha", Vendor: backendfixture.Kind}}}
 	c := newCoordinator(clitext.NewMessages(), cr, fakeAgents{known: map[string]bool{"scripter": true}}, &fakeWTC{clean: true}, sessions, &fakeCloser{}, seed)
 
 	if _, err := c.Handoff(context.Background(), contracts.HandoffRequest{FromSession: "alpha", ToAgent: "scripter", Task: "finir"}); err != nil {
 		t.Fatalf("handoff: %v", err)
 	}
-	if len(senders) != 1 || senders[0] != (handoffSender{}) {
+	if len(senders) != 1 || senders[0] != (backlog.Handoff{}) {
 		t.Fatalf("handoff sender = %+v, want the zero sender", senders)
 	}
 }
@@ -114,45 +117,29 @@ func TestHandoffIsSeededWithoutDelegatedSender(t *testing.T) {
 func TestHumanFrameSenderPerOrigin(t *testing.T) {
 	cases := []struct {
 		name          string
-		trigger       func(ctx context.Context, d *sessionDriver)
+		trigger       func(ctx context.Context, d *live.Session)
 		wantWho       string
 		wantDelegated bool
 	}{
 		{
-			name: "agent delegated",
-			trigger: func(_ context.Context, d *sessionDriver) {
-				d.SeedFrom("task", handoffSender{delegated: true})
-			},
-			wantWho:       authorHandoff,
+			name:          "agent delegated",
+			trigger:       seedingWith(backlog.Handoff{Delegated: true}),
+			wantWho:       "handoff",
 			wantDelegated: true,
 		},
 		{
 			name:    "handoff",
-			trigger: func(_ context.Context, d *sessionDriver) { d.SeedFrom("task", handoffSender{}) },
-			wantWho: authorHandoff,
+			trigger: seedingWith(backlog.Handoff{}),
+			wantWho: "handoff",
 		},
 		{
-			name: "seed",
-			trigger: func(ctx context.Context, d *sessionDriver) {
-				go func() {
-					if _, err := d.SeedAndWait(ctx, "task"); err != nil && ctx.Err() == nil {
-						panic(err)
-					}
-				}()
-			},
-			wantWho: authorSeed,
+			name:    "seed",
+			trigger: askingInBackground,
+			wantWho: "seed",
 		},
 		{
-			name: "gateway",
-			trigger: func(ctx context.Context, d *sessionDriver) {
-				if err := d.submit(ctx, contracts.Inbound{
-					Author:       "alice",
-					Text:         "task",
-					Conversation: contracts.Conversation{Gateway: "terminal", ID: "chan-1"},
-				}, exchange{}); err != nil {
-					panic(err)
-				}
-			},
+			name:    "gateway",
+			trigger: submittingAsAlice,
 			wantWho: "alice",
 		},
 	}
@@ -163,7 +150,7 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 			d, emitted := identifiedTestDriver(toBridge, fromBridge)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			go d.pump(ctx)
+			go d.Engine.Run(ctx)
 
 			tc.trigger(ctx, d)
 			human := receiveTurnEvent(t, emitted)
@@ -174,5 +161,31 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 				t.Fatalf("human delegated = %v, want %v", human.Delegated, tc.wantDelegated)
 			}
 		})
+	}
+}
+
+func seedingWith(handoff backlog.Handoff) func(context.Context, *live.Session) {
+	return func(_ context.Context, d *live.Session) {
+		if err := d.Engine.Seed("task", handoff); err != nil {
+			panic(err)
+		}
+	}
+}
+
+func askingInBackground(ctx context.Context, d *live.Session) {
+	go func() {
+		if _, err := d.Backlog.Ask(ctx, backlog.Seed{Task: "task", TurnID: newTurnID()}); err != nil && ctx.Err() == nil {
+			panic(err)
+		}
+	}()
+}
+
+func submittingAsAlice(ctx context.Context, d *live.Session) {
+	if err := d.Engine.Submit(ctx, contracts.Inbound{
+		Author:       "alice",
+		Text:         "task",
+		Conversation: contracts.Conversation{Gateway: "terminal", ID: "chan-1"},
+	}, exchange.Exchange{}, nil); err != nil {
+		panic(err)
 	}
 }

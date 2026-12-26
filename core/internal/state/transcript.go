@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/timeline"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/internal/jsonl"
@@ -17,30 +18,19 @@ import (
 // KindTurnInterrupted marks the transcript entry that records a turn ended without a reply.
 const KindTurnInterrupted = "turn_interrupted"
 
-// ExchangeGenre names the kind of an exchange between a session and one of its sub-agents.
-type ExchangeGenre string
-
-// Exchange genres recorded on transcript entries that cross between a session and its sub-agents.
-const (
-	GenreConsigne    ExchangeGenre = "consigne"
-	GenreCompteRendu ExchangeGenre = "compte_rendu"
-	GenreFusion      ExchangeGenre = "fusion"
-	GenreMessage     ExchangeGenre = "message"
-)
-
 // TranscriptEntry is one recorded turn side. Kept separate from the learning
 // call-journal: this is the human-visible conversation, replayed as scrollback.
 type TranscriptEntry struct {
-	Ts        string        `json:"ts"`
-	Role      string        `json:"role"`
-	Text      string        `json:"text"`
-	Displayed string        `json:"displayed,omitempty"`
-	Cost      float64       `json:"cost,omitempty"`
-	Kind      string        `json:"kind,omitempty"`
-	TurnID    string        `json:"turn,omitempty"`
-	Origin    string        `json:"origin,omitempty"`
-	From      string        `json:"from,omitempty"`
-	Genre     ExchangeGenre `json:"genre,omitempty"`
+	Ts        string         `json:"ts"`
+	Role      string         `json:"role"`
+	Text      string         `json:"text"`
+	Displayed string         `json:"displayed,omitempty"`
+	Cost      float64        `json:"cost,omitempty"`
+	Kind      string         `json:"kind,omitempty"`
+	TurnID    string         `json:"turn,omitempty"`
+	Origin    string         `json:"origin,omitempty"`
+	From      string         `json:"from,omitempty"`
+	Genre     exchange.Genre `json:"genre,omitempty"`
 	// Per-turn usage, present on assistant entries. TokensOut is the turn's
 	// output tokens; TokensIn the input; CacheRead/CacheCreate the prompt-cache
 	// read/creation tokens; DurMs the turn's wall-clock duration in ms. All

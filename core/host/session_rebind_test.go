@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -28,7 +30,7 @@ func kindedDep(kind string) Deps {
 	return Deps{Gateway: kindedGateway{kind: kind}}
 }
 
-func boundKinds(driver *sessionDriver) []string {
+func boundKinds(driver *live.Session) []string {
 	var kinds []string
 	for _, gw := range roomsOf(driver) {
 		kinds = append(kinds, gw.Gateway.Manifest().Kind)
@@ -44,7 +46,7 @@ func TestRebindFollowsTheStoreOnALiveSession(t *testing.T) {
 	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(boundGateways([]Deps{kindedDep("chat"), kindedDep("relay")}, []string{"chat"})...)})
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.gateways = []Deps{kindedDep("chat"), kindedDep("relay")}
-	table.register("alpha", driver)
+	table.register(driver)
 
 	if _, err := st.FollowSessionGateway("alpha", "relay", audience.LevelAll, "", "", false); err != nil {
 		t.Fatalf("mirror: %v", err)
@@ -114,11 +116,11 @@ func TestRebindStartsAndStopsThePollersOfTheBoundGateways(t *testing.T) {
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.gateways = []Deps{readingDep("chat", chat), readingDep("relay", relay)}
 	driver := testDriver(driverNeeds{name: "alpha", channel: "chan", following: followedBy(boundGateways(table.gateways, []string{"chat"})...)})
-	table.register("alpha", driver)
+	table.register(driver)
 
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
-	go driver.run(ctx)
+	go driver.Run(ctx)
 	waitForReads(t, chat)
 
 	if _, err := st.FollowSessionGateway("alpha", "relay", audience.LevelAll, "", "", false); err != nil {
@@ -180,11 +182,11 @@ func TestRebindsAreSerializedSoTheLastStoreReadWins(t *testing.T) {
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.gateways = []Deps{readingDep("chat", &countingReader{}), readingDep("relay", &countingReader{})}
 	driver := testDriver(driverNeeds{name: "alpha", channel: "chan", following: followedBy(boundGateways(table.gateways, []string{"chat"})...)})
-	table.register("alpha", driver)
+	table.register(driver)
 
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
-	go driver.run(ctx)
+	go driver.Run(ctx)
 
 	store := &scriptedStore{
 		current: state.Session{Name: "alpha", Gateways: []string{"chat"}},

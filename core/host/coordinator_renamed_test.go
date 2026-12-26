@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 
@@ -17,7 +18,7 @@ import (
 
 func renamedCoordinator(t *testing.T, sessions []state.Session, cr *fakeCreator, seeded *[]string) *coordinator {
 	t.Helper()
-	seed := func(sess, task string, _ handoffSender) bool { *seeded = append(*seeded, sess+"|"+task); return true }
+	seed := func(sess, task string, _ backlog.Handoff) bool { *seeded = append(*seeded, sess+"|"+task); return true }
 	wt := worktree.NewWorktreer(clitext.NewMessages(), "inst")
 	return newCoordinator(clitext.NewMessages(), cr, fakeAgents{known: map[string]bool{"scripter": true}}, wt, fakeSessions{list: sessions}, &fakeCloser{}, seed)
 }

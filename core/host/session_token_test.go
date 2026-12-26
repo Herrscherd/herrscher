@@ -40,10 +40,10 @@ func TestApproveAskRefusesAnEmptyTokenForAKnownSession(t *testing.T) {
 
 func TestClosedSessionTokenIsRevoked(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	driver := testDriver(driverNeeds{})
-	sessionTab.register("s1", driver)
+	driver := testDriver(driverNeeds{name: "s1"})
+	sessionTab.register(driver)
 	old := sessionTab.issueToken("s1")
-	sessionTab.unregister("s1", driver)
+	sessionTab.unregister(driver)
 	if sessionTab.tokenMatches("s1", old) {
 		t.Fatal("the token of a closed session still answers approvals")
 	}
@@ -122,8 +122,8 @@ func TestDriverStartedDuringASeedKeepsItsToken(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	seedCtx, endSeed := context.WithCancel(context.Background())
 	seedTok := sessionTab.seedToken(seedCtx, "s1", allowEverySession)
-	driver := testDriver(driverNeeds{})
-	sessionTab.register("s1", driver)
+	driver := testDriver(driverNeeds{name: "s1"})
+	sessionTab.register(driver)
 	driverTok := sessionTab.issueToken("s1")
 	endSeed()
 	if !sessionTab.tokenMatches("s1", driverTok) {
@@ -132,7 +132,7 @@ func TestDriverStartedDuringASeedKeepsItsToken(t *testing.T) {
 	if sessionTab.tokenMatches("s1", seedTok) {
 		t.Fatal("the finished seed's token still answers for the session")
 	}
-	sessionTab.unregister("s1", driver)
+	sessionTab.unregister(driver)
 	if sessionTab.tokenMatches("s1", driverTok) {
 		t.Fatal("the driver's token outlived its run")
 	}

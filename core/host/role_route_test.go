@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -40,7 +41,7 @@ func routeCoordinator(cr sessionCreator, roster []agent.Agent, lead state.Sessio
 		&fakeWTC{clean: true},
 		fakeSessions{list: []state.Session{lead}},
 		&fakeCloser{},
-		func(sess, task string, _ handoffSender) bool {
+		func(sess, task string, _ backlog.Handoff) bool {
 			*seeded = append(*seeded, sess+"|"+task)
 			return true
 		},

@@ -19,7 +19,6 @@ func TestListMessagesNameEveryValueOfTheirSource(t *testing.T) {
 	}{
 		{"connection request level", clitext.HostFaultConnectionRequestLevel, clitext.ParamChoices, connection.LevelNames()},
 		{"connection share level", clitext.HostFaultConnectionShareLevel, clitext.ParamChoices, connection.LevelNames()},
-		{"checkpoint what", clitext.HostFaultWhatInvalid, clitext.ParamChoices, whatValues()},
 		{"org role", clitext.HostFaultOrgRoleInvalid, clitext.ParamChoices, organisation.RoleNames()},
 	}
 	for _, tc := range cases {

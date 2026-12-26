@@ -50,8 +50,8 @@ func TestTwoAnnouncedMemoriesAreRefused(t *testing.T) {
 	for name, second := range map[string]string{"under two names": farInstance, "under one name": localInstance} {
 		t.Run(name, func(t *testing.T) {
 			natsURL := startNATS(t)
-			defer announceMemoryAs(t, natsURL, localInstance, vaultHolding("skill/local"))()
-			defer announceMemoryAs(t, natsURL, second, vaultHolding("skill/far"))()
+			t.Cleanup(announceMemoryAs(t, natsURL, localInstance, vaultHolding("skill/local")))
+			t.Cleanup(announceMemoryAs(t, natsURL, second, vaultHolding("skill/far")))
 			resolver := quickResolver(t, natsURL)
 			var dials int
 			resolver.dialMemory = func(ctx context.Context) (contracts.Memory, error) {
@@ -100,8 +100,8 @@ func TestARelaunchedPluginHostIsOneMemory(t *testing.T) {
 
 func TestTheNamedPluginHostIsTheOnlyMemory(t *testing.T) {
 	natsURL := startNATS(t)
-	defer announceMemoryAs(t, natsURL, localInstance, vaultHolding("skill/local"))()
-	defer announceMemoryAs(t, natsURL, farInstance, vaultHolding("skill/far"))()
+	t.Cleanup(announceMemoryAs(t, natsURL, localInstance, vaultHolding("skill/local")))
+	t.Cleanup(announceMemoryAs(t, natsURL, farInstance, vaultHolding("skill/far")))
 	resolver := quickResolver(t, natsURL)
 	resolver.SetMemoryInstance(farInstance)
 	mem, _, err := resolver.Memory(t.Context(), remotePlugin(), func(string) string { return "" })

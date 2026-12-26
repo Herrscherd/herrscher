@@ -121,7 +121,7 @@ func announceMemory(t *testing.T, natsURL string, mem contracts.Memory, opts ...
 	return announceMemoryAs(t, natsURL, "memory-0", mem, opts...)
 }
 
-func announceMemoryAs(t *testing.T, natsURL, instance string, mem contracts.Memory, opts ...grpc.ServerOption) (stop func()) {
+func announceMemoryAs(t *testing.T, natsURL, instance string, mem contracts.Memory, opts ...grpc.ServerOption) func() {
 	t.Helper()
 	lis, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {

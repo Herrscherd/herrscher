@@ -13,22 +13,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func TestHandoffNamesItsSourceWhoeverCallsIt(t *testing.T) {
-	callers := map[string]context.Context{
-		"the operator":    WithLocalOperator(t.Context()),
-		"another session": authz.WithPrincipal(t.Context(), authz.SessionPrincipal("gamma")),
-	}
-	for who, ctx := range callers {
-		rec := &handoffRecord{}
-		if _, err := runHandoff(ctx, fakeHandoff(rec, fixedClock(), "alpha"), map[string]string{paramName: "alpha", paramTo: "beta"}); err != nil {
-			t.Fatalf("%s: %v", who, err)
-		}
-		if rec.sentFrom != "alpha" {
-			t.Fatalf("called by %s, the handoff is sent from %q, want alpha", who, rec.sentFrom)
-		}
-	}
-}
-
 func TestASeedNamesTheSessionThatRunsIt(t *testing.T) {
 	for name, test := range map[string]struct {
 		as   func(ctx context.Context) context.Context

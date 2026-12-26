@@ -13,17 +13,17 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
+	"github.com/Herrscherd/herrscher/core/startupsecret"
 )
 
 const (
 	envLanguage     = language.EnvVar
 	envPolicy       = modelcatalog.EnvRoutePolicy
 	envModel        = modelcatalog.EnvDefaultModel
-	envGatewayURL   = host.EnvGatewayURL
-	envGatewayToken = host.EnvGatewayToken
+	envGatewayURL   = startupsecret.GatewayURLVar
+	envGatewayToken = startupsecret.GatewayTokenVar
 )
 
 //go:embed modules.json

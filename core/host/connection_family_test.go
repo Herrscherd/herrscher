@@ -104,7 +104,8 @@ func TestRemoteConnectionRightRefusalReachesTheClientInTheCallerLanguage(t *test
 		t.Run(tc.tag, func(t *testing.T) {
 			store := shareTestStore(t, shareTestConnection)
 			linkedGateway(t, store, "operator")
-			reg := connectionTestRegistry(t, store, connectionTestCatalog(t), shareTestRelay(t, shareTestConnection), nil)
+			leases, _ := shareTestRelay(t)
+			reg := connectionTestRegistry(t, store, connectionTestCatalog(t), leases, nil)
 			h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: store, reg: reg, live: make(map[string]liveSession)})
 			ctx := clitext.WithCallerLanguage(contracts.WithPrincipal(context.Background(), linkedChatIdentity), tc.tag)
 			_, err := h.Dispatch(ctx, []string{"connection", "share", shareTestConnection, "ana"})

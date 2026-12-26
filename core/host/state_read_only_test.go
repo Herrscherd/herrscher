@@ -5,10 +5,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 type readOnlyStateFile struct {
@@ -71,9 +73,16 @@ func readStoredInstance(t *testing.T, path string) {
 func readPersistedSessions(t *testing.T, path string) {
 	t.Helper()
 	t.Setenv("HERRSCHER_STATE_DIR", filepath.Dir(path))
-	sessions, err := persistedSessions(clitext.NewMessages())
-	if err != nil || len(sessions) != 1 || sessions[0].Incarnation != "inc_alpha" {
-		t.Fatalf("persistedSessions = %+v, %v, want alpha with its incarnation", sessions, err)
+	incarnations := func(sessions []state.Session) []string {
+		listed := make([]string, 0, len(sessions))
+		for index := range sessions {
+			listed = append(listed, sessions[index].Incarnation)
+		}
+		return listed
+	}
+	got, err := persistedNames(clitext.NewMessages(), incarnations)
+	if err != nil || !slices.Equal(got, []string{"inc_alpha"}) {
+		t.Fatalf("persisted incarnations = %v, %v, want inc_alpha", got, err)
 	}
 }
 

@@ -16,12 +16,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
+	"github.com/Herrscherd/herrscher/core/startupsecret"
 )
 
 const envWebhookAddr = "WEBHOOK_ADDR"
 
 func issueWebhookSettings(messages *clitext.Messages) (issuewebhook.Config, error) {
-	cfg, err := issuewebhook.ParseConfig(envx.Get(envWebhookAddr), webhookSecret())
+	cfg, err := issuewebhook.ParseConfig(envx.Get(envWebhookAddr), startupsecret.WebhookSecret.Value(startupsecret.WebhookSecretVar))
 	if err != nil {
 		return issuewebhook.Config{}, messages.CausedFailure(i18n.English, err, clitext.ServeWebhook, nil)
 	}

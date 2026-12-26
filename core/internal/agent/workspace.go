@@ -15,12 +15,12 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
-	backendEnv             = "HERRSCHER_BACKEND"
 	approvalEvent          = "PreToolUse"
 	approvalArg            = "approve"
 	hookArg                = "hook"
@@ -286,7 +286,7 @@ func resolveKind(kind string) (string, error) {
 	if kind != "" {
 		return kind, nil
 	}
-	if chosen := strings.TrimSpace(os.Getenv(backendEnv)); chosen != "" {
+	if chosen := strings.TrimSpace(os.Getenv(envx.BackendVar)); chosen != "" {
 		return chosen, nil
 	}
 	preparing := declaration.Kinds(func(decl *contracts.BackendDeclaration) bool { return decl.Workspace != nil })

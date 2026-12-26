@@ -8,6 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accountview"
 )
 
 type signInWaits struct {
@@ -47,7 +48,7 @@ func (w *signInWaits) waiting(sessions []state.Session, vendor string, account c
 	for index := range sessions {
 		sess := &sessions[index]
 		failedAt, failed := w.failed[sess.Name]
-		if !failed || !waitsOn(sess, vendor, account, isDefault) {
+		if !failed || sess.Archived || !accountview.UsesProfile(sess, vendor, string(account), isDefault) {
 			continue
 		}
 		if oldest == nil || failedAt.Before(since) || (failedAt.Equal(since) && sess.Name < oldest.Name) {
@@ -58,11 +59,4 @@ func (w *signInWaits) waiting(sessions []state.Session, vendor string, account c
 		return nil
 	}
 	return &health.WaitingSession{Session: oldest.Name, Account: oldest.Account}
-}
-
-func waitsOn(sess *state.Session, vendor string, account contracts.ProfileName, isDefault bool) bool {
-	if sess.Vendor != vendor || sess.Archived || !usesLocalAccounts(sess) {
-		return false
-	}
-	return sess.Account == string(account) || (isDefault && sess.Account == "")
 }

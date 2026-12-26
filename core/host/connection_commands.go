@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
@@ -19,7 +20,7 @@ type connectionFamily struct {
 	lang      languageSource
 	store     *state.State
 	directory *connection.Directory
-	relay     *relayHub
+	relay     *relay.Hub
 	access    *connection.Access
 	secrets   vaultcmd.Console
 	tokens    connection.Tokens
@@ -54,7 +55,7 @@ func (f connectionFamily) node() (contracts.FamilyNode, error) {
 			Clock:     time.Now,
 		}),
 		Access:   f.access,
-		Log:      connection.NewLog(rights, relayJournal{relay: f.relay}),
+		Log:      connection.NewLog(rights, relay.NewCalls(f.relay)),
 		Messages: f.messages,
 		Language: f.lang,
 		Secret:   func() (string, error) { return f.secrets.Read(f.messages, f.lang()) },
@@ -96,40 +97,4 @@ func (c connectionCallers) Known(person string) bool {
 
 func (c connectionCallers) PersonOfSession(session string) string {
 	return c.store.PersonOfSession(session)
-}
-
-type relayJournal struct {
-	relay *relayHub
-}
-
-func (j relayJournal) Read(connID string, limit int) ([]connection.Record, int, error) {
-	journal := j.relay.journalOf()
-	if journal == nil {
-		return nil, 0, nil
-	}
-	calls, skipped, err := journal.Read(connID, limit)
-	if err != nil {
-		return nil, 0, err
-	}
-	records := make([]connection.Record, 0, len(calls))
-	for _, call := range calls {
-		records = append(records, connection.Record(call))
-	}
-	return records, skipped, nil
-}
-
-func (j relayJournal) HasCalls(connID string) (bool, error) {
-	journal := j.relay.journalOf()
-	if journal == nil {
-		return false, nil
-	}
-	return journal.HasCalls(connID)
-}
-
-func (j relayJournal) SkippedLines(connID string) (int, error) {
-	journal := j.relay.journalOf()
-	if journal == nil {
-		return 0, nil
-	}
-	return journal.SkippedLines(connID)
 }

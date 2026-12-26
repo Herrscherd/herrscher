@@ -24,6 +24,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -248,7 +249,7 @@ func TestAnOAuthAddWithDefaultMakesTheSessionOwnersConnectionTheDefault(t *testi
 	if owner != "sam" || !isDefault {
 		t.Fatalf("alpha:box has owner %q and default %v in connection list, want owner sam and the default", owner, isDefault)
 	}
-	listing, err := dispatchText(WithLocalOperator(t.Context()), connectionTestRegistry(t, rig.store, catalog, &relayHub{}, nil), []string{nsConnection, "list", "--json"})
+	listing, err := dispatchText(WithLocalOperator(t.Context()), connectionTestRegistry(t, rig.store, catalog, &relay.Hub{}, nil), []string{nsConnection, "list", "--json"})
 	if err != nil {
 		t.Fatal(err)
 	}

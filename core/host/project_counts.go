@@ -3,6 +3,7 @@ package host
 import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accountview"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -20,7 +21,7 @@ func projectAttachments(sessions []state.Session) []usage.Attachment {
 	attachments := make([]usage.Attachment, 0, len(sessions))
 	for index := range sessions {
 		sess := &sessions[index]
-		if !usesLocalAccounts(sess) {
+		if !accountview.UsesLocalAccounts(sess) {
 			continue
 		}
 		attachments = append(attachments, usage.Attachment{

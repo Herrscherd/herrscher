@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -19,7 +20,7 @@ var (
 	errConnectionMoveRight = localized.NewSentinel(clitext.HostFaultConnectionMove, "herrscher: moving a connection needs its owner, or an admin of the organisation that owns it: a share never moves one")
 )
 
-func moveConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, connID, target string) (string, error) {
+func moveConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, relay *relay.Hub, connID, target string) (string, error) {
 	org, err := orgTargetOf(messages, target)
 	if err != nil {
 		return "", err

@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/scope"
 	"github.com/Herrscherd/herrscher/core/skills"
+	"github.com/Herrscherd/herrscher/core/startupsecret"
 )
 
 func agentSwitches(messages *clitext.Messages, log *slog.Logger, rosterRoot, name string) (bool, bool) {
@@ -77,12 +78,12 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
 	}
 
-	host.CaptureGatewayCreds()
-	host.CaptureAnnounceKey()
+	startupsecret.Gateway.Capture()
+	startupsecret.AnnounceKey.Capture()
 
 	log := host.Logger(*verbose).With("component", "bridge", "session", *session)
 
-	resolver, err := newResolver(messages, log, host.AnnounceKeySecret())
+	resolver, err := newResolver(messages, log, startupsecret.AnnounceKey.Value(startupsecret.AnnounceKeyVar))
 	if err != nil {
 		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
 	}

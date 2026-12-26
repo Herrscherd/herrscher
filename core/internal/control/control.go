@@ -37,10 +37,3 @@ func RemoteSocketPath(remoteDir, instanceID, session string) string {
 func RemoteCommandSocketPath(remoteDir, instanceID, session string) string {
 	return runtimedir.Name(remoteDir, "herrscher-command-"+instancePrefix(instanceID)+runtimedir.SafeName(session))
 }
-
-// Daemon credentials, which a remote host never receives.
-const (
-	GatewayURLVar  = "NEUBLOX_GATEWAY_URL"
-	GatewayAuthVar = "NEUBLOX_GATEWAY_TOKEN"
-	AnnounceKeyVar = "HERRSCHER_ANNOUNCE_KEY"
-)

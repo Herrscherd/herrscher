@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -63,7 +64,7 @@ func newListControlFixtureFor(t *testing.T, waiting approval.Request) listContro
 		Directory: connectionTestCatalog(t).over(store),
 		Rights:    connectionRights(store),
 		Ledger:    store,
-		Leases:    &relayHub{},
+		Leases:    &relay.Hub{},
 		Desk:      deskAt("beta"),
 		Clock:     time.Now,
 		NewID:     rand.Text,

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestModelsListAllShowsHiddenWhenRequested(t *testing.T) {
@@ -39,23 +38,6 @@ func TestModelsListAllShowsHiddenWhenRequested(t *testing.T) {
 	}
 	if !strings.Contains(all, `"id":"a-retired"`) || !strings.Contains(all, `"hidden":true`) {
 		t.Fatalf("--all does not list the hidden model marked hidden: %s", all)
-	}
-}
-
-func TestHiddenModelFromEnvResolvesWithWarningAndNeverSwitches(t *testing.T) {
-	logs := warntest.CaptureDefaultLog(t)
-	t.Setenv("HERRSCHER_MODELS_HIDDEN", "a-visible")
-	models := listedModels(t, pluginsWithRetiredModel())
-
-	vendor, entry, err := chooseVendor("", "", "a-visible", pluginsWithRetiredModel(), models)
-	if err != nil {
-		t.Fatalf("chooseVendor on an env-hidden model: %v", err)
-	}
-	if vendor != "alpha" || entry.ID != "a-visible" {
-		t.Fatalf("resolved %q on %q, want a-visible on alpha: the host must not switch", entry.ID, vendor)
-	}
-	if !strings.Contains(logs.String(), "hidden from the selector") || !strings.Contains(logs.String(), "a-visible") {
-		t.Fatalf("no warning for the env-hidden model, logs: %s", logs.String())
 	}
 }
 

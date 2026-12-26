@@ -3,6 +3,7 @@ package usage
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -97,6 +98,13 @@ func (e AccountLimits) ProjectCount() int {
 // Refused tells whether the vendor refused the credential of the account, which has expired or was revoked.
 func (e AccountLimits) Refused() bool {
 	return e.refused
+}
+
+// Spent reports whether a window of the whole account has no quota left.
+func (e AccountLimits) Spent() bool {
+	return e.Status == LimitsReady && slices.ContainsFunc(e.Limits, func(limit contracts.Limit) bool {
+		return limit.Scope == "" && Remaining(limit) <= 0
+	})
 }
 
 // LimitsCache reuses each account's limits for LimitsTTL and never reuses a refused reading.

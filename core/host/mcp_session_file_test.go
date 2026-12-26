@@ -138,9 +138,10 @@ func TestSessionMCPConfigIsWrittenOnlyForABackendThatDeclaresIt(t *testing.T) {
 
 func TestSeedKindOfASessionWithoutVendorIsTheBackendItsCommandLaunches(t *testing.T) {
 	t.Setenv("HERRSCHER_BACKEND", "")
-	kind, err := seedKind(t.Context(), nil, state.Session{Person: authz.LocalPersonID, Name: "s1", Cmd: backendfixture.Kind + " -p"})
+	session := state.Session{Person: authz.LocalPersonID, Name: "s1", Cmd: backendfixture.Kind + " -p"}
+	kind, err := installedBackends(nil).KindIfAny(t.Context(), wishOf(&session))
 	if err != nil {
-		t.Fatalf("seedKind: %v", err)
+		t.Fatalf("KindIfAny: %v", err)
 	}
 	if kind != backendfixture.Kind {
 		t.Fatalf("kind = %q, want %s, the backend its command launches", kind, backendfixture.Kind)

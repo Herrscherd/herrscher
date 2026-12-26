@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
@@ -89,7 +90,7 @@ func defaultModelVendor(defaultCmd string, models *modelcatalog.Discovery) func(
 		if modelID == "" {
 			return ""
 		}
-		vendor, err := launchVendor(models, "", modelID, defaultCmd)
+		vendor, err := installedBackends(models).Kind(backends.Wish{Model: modelID, Cmd: defaultCmd})
 		if err != nil {
 			slog.Warn("usage: default model vendor not resolved", "err", err)
 			return ""
@@ -129,7 +130,7 @@ type usageAccounts struct {
 }
 
 func newUsageAccounts(messages *clitext.Messages, models *modelcatalog.Discovery, sessions func() []state.Session) *usageAccounts {
-	store, err := accountStore(messages, BackendRequest{})
+	store, err := accountStore(messages, "")
 	if err != nil {
 		slog.Warn("usage: account store unavailable", "err", err)
 	}

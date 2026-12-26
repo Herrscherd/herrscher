@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -62,7 +63,7 @@ func createTestProfile(t *testing.T, catalog connectionSources, name string) {
 	}
 }
 
-func connectionTestRegistry(t *testing.T, store *state.State, catalog connectionSources, relay *relayHub, access *connection.Access) *cli.Registry {
+func connectionTestRegistry(t *testing.T, store *state.State, catalog connectionSources, leases *relay.Hub, access *connection.Access) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	family := connectionFamily{
@@ -70,7 +71,7 @@ func connectionTestRegistry(t *testing.T, store *state.State, catalog connection
 		lang:      fixedLanguage(i18n.English),
 		store:     store,
 		directory: catalog.over(store),
-		relay:     relay,
+		relay:     leases,
 		access:    access,
 		secrets:   vaultcmd.StandardConsole(),
 		tokens:    storedTokens(),
@@ -108,20 +109,18 @@ func addShareTestConnectionOwnedBy(t *testing.T, store *state.State, connID, own
 	}
 }
 
-func shareTestRelay(t *testing.T, connections ...string) *relayHub {
+func shareTestRelay(t *testing.T) (*relay.Hub, *keyproxy.Proxy) {
 	t.Helper()
-	proxy := relayTestProxy(t, nil)
-	for _, connID := range connections {
-		grantRelayed(t, proxy, connID, "s1")
-	}
-	relay := &relayHub{}
-	relay.attach(proxy, nil)
-	return relay
+	proxy := relayTestProxy(t)
+	grantRelayed(t, proxy, shareTestConnection)
+	leases := &relay.Hub{}
+	leases.Attach(proxy, nil)
+	return leases, proxy
 }
 
 func grantAna(t *testing.T, proxy *keyproxy.Proxy) {
 	t.Helper()
-	lease := keyproxy.Lease{Connection: shareTestConnection, Session: "s-ana", Person: "ana", Level: contracts.LevelRead, TTL: relayLeaseTTL}
+	lease := keyproxy.Lease{Connection: shareTestConnection, Session: "s-ana", Person: "ana", Level: contracts.LevelRead, TTL: time.Hour}
 	if _, err := proxy.Grant(relayTestRoute(t), lease); err != nil {
 		t.Fatalf("Grant: %v", err)
 	}

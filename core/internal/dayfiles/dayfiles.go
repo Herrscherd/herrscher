@@ -18,7 +18,6 @@ import (
 	"github.com/Herrscherd/herrscher/internal/jsonl"
 )
 
-// Layout and limits of the day files and their lock files.
 const (
 	Ext        = ".jsonl"
 	LockExt    = ".lock"

@@ -536,13 +536,20 @@ memories are living ones when each is heard more than one second after the first
 announcement of the other, so the last announcement of a stopped plugin-host may
 arrive up to one second late.
 
-The check happens when a connection opens, not after. When a second memory starts
-later, the connections already open stay on the first one: a session keeps its own
-until it ends, and the daemon keeps its own as long as that memory answers, so the
-`memory` commands go on without a word. A session started from then on runs without
-memory, as it does when no memory answers, and the log of the daemon warns with the
-two names. This lasts until one of the two memories stops or
-`HERRSCHER_MEMORY_INSTANCE` names the right one.
+The refusal happens when a connection opens. When a second memory starts later, the
+connections already open stay on the first one: a session keeps its own until it
+ends, and the daemon keeps its own as long as that memory answers. Nothing is cut,
+and the daemon warns. It goes on listening to the announcements for as long as it
+holds the memory, and its log says which memory goes on serving it, which one has
+just appeared, and to set `HERRSCHER_MEMORY_INSTANCE`. The warning is written once
+for each memory that appears, and again when one comes back after more than six
+seconds of silence. With `HERRSCHER_MEMORY_INSTANCE` set, the choice is
+already made: the daemon does not listen after opening.
+
+A session started while two memories announce themselves runs without memory, as it
+does when no memory answers, and the log of the daemon warns with the two names.
+This lasts until one of the two stops or `HERRSCHER_MEMORY_INSTANCE` names the right
+one.
 
 Everything that reads or writes the memory goes through that one: the sessions, the
 `memory` commands, `skill list`, `skill promote`, the skill watch and a one-shot

@@ -156,7 +156,25 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, args []strin
 		return renderCaused(messages, lang, err, clitext.PluginHostFailed, clitext.Params{})
 	}
 
-	hosted, err := hostPlugin(ctx, messages, lang, contracts.Category(*category))
+	return servePlugin(ctx, messages, lang, pluginService{
+		category:    contracts.Category(*category),
+		instanceID:  *instanceID,
+		natsURL:     pluginHostNATSURL(*natsURL),
+		announceKey: announceKey,
+		tls:         tlsCfg,
+	})
+}
+
+type pluginService struct {
+	category    contracts.Category
+	instanceID  string
+	natsURL     string
+	announceKey transport.AnnounceKey
+	tls         transport.TLSConfig
+}
+
+func servePlugin(ctx context.Context, messages *clitext.Messages, lang i18n.Language, service pluginService) error {
+	hosted, err := hostPlugin(ctx, messages, lang, service.category)
 	if err != nil {
 		return err
 	}
@@ -173,7 +191,7 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, args []strin
 	if err != nil {
 		return err
 	}
-	server, err := newPluginServer(messages, lang, tlsCfg)
+	server, err := newPluginServer(messages, lang, service.tls)
 	if err != nil {
 		return err
 	}
@@ -181,13 +199,13 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, args []strin
 		return regErr
 	}
 
-	conn, err := host.ConnectNATS(pluginHostNATSURL(*natsURL))
+	conn, err := host.ConnectNATS(service.natsURL)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
 
-	go announceEvery(ctx, conn, hosted.announcement(lis.Addr().String(), *instanceID), announceKey)
+	go announceEvery(ctx, conn, hosted.announcement(lis.Addr().String(), service.instanceID), service.announceKey)
 	go func() { <-ctx.Done(); server.GracefulStop() }()
 	return server.Serve(lis)
 }

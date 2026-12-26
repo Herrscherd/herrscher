@@ -14,6 +14,7 @@ import (
 	"github.com/nats-io/nats.go"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	transport "github.com/Herrscherd/herrscher-transport"
 )
 
@@ -104,15 +105,22 @@ func TestPluginHostHelpNeverShowsTheNATSURL(t *testing.T) {
 
 func TestPluginHostAnnouncesTheCapabilitiesOfTheMemoryItServes(t *testing.T) {
 	t.Setenv("OBSIDIAN_VAULT", t.TempDir())
-	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	t.Setenv("HERRSCHER_ANNOUNCE_KEY", longAnnounceKey)
-	t.Setenv("HERRSCHER_BIND", "127.0.0.1:0")
+	t.Setenv("HERRSCHER_BIND", "")
+	key, err := announceKeyFromSecret(longAnnounceKey, testMessages())
+	if err != nil {
+		t.Fatal(err)
+	}
 	broker := startBroker(t)
-	announced := watchAnnouncements(t, broker)
+	announced := watchAnnouncements(t, broker, key)
 	ctx, stop := context.WithCancel(t.Context())
 	served := make(chan error, 1)
 	go func() {
-		served <- runPluginHost(ctx, testMessages(), []string{"--category", "memory", "--nats", broker, "--instance", "memory-0"})
+		served <- servePlugin(ctx, testMessages(), i18n.English, pluginService{
+			category:    contracts.CategoryMemory,
+			instanceID:  "memory-0",
+			natsURL:     broker,
+			announceKey: key,
+		})
 	}()
 	select {
 	case got := <-announced:
@@ -151,12 +159,8 @@ func startBroker(t *testing.T) string {
 	return broker.ClientURL()
 }
 
-func watchAnnouncements(t *testing.T, broker string) <-chan transport.Announcement {
+func watchAnnouncements(t *testing.T, broker string, key transport.AnnounceKey) <-chan transport.Announcement {
 	t.Helper()
-	key, err := announceKeyFromSecret(longAnnounceKey, testMessages())
-	if err != nil {
-		t.Fatal(err)
-	}
 	conn, err := nats.Connect(broker)
 	if err != nil {
 		t.Fatal(err)

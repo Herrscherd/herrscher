@@ -91,8 +91,12 @@ func TestGrantedCountsTheApprovalsOfTheDay(t *testing.T) {
 	if shown := rig.must(t, i18n.English, "granted"); shown != "2" {
 		t.Errorf("granted = %q, want 2", shown)
 	}
-	if shown := rig.must(t, i18n.English, "granted", "--json"); shown != `{"granted":2}` {
-		t.Errorf("granted --json = %s", shown)
+	if shown := rig.must(t, i18n.English, "granted", "--json"); shown != `{"granted":2,"remote":0}` {
+		t.Errorf("granted --json = %s, want the known zero remote shown", shown)
+	}
+	rig.settings.remote = 1
+	if shown := rig.must(t, i18n.English, "granted", "--json"); shown != `{"granted":2,"remote":1}` {
+		t.Errorf("granted --json = %s, want the remote count", shown)
 	}
 	if want := time.Date(2026, 12, 21, 23, 0, 0, 0, time.UTC); !rig.settings.day.Equal(want) {
 		t.Errorf("counted the day of %s, want %s", rig.settings.day, want)

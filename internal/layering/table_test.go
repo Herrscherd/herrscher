@@ -92,6 +92,7 @@ func table() []shelf {
 			"core/internal/deadline",
 			"core/internal/gitref",
 			"core/internal/inflight",
+			"core/internal/launchcmd",
 			"core/internal/metrics",
 			"core/internal/oauthflow",
 			"core/internal/obs",

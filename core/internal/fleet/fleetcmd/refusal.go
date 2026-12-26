@@ -69,3 +69,30 @@ func fieldBehind(err error) (string, bool) {
 	}
 	return "", false
 }
+
+func startRefusal(messages *clitext.Messages, err error) error {
+	failure, ok := errors.AsType[*fleet.StartError](err)
+	if !ok {
+		return err
+	}
+	refusal := clitext.Refusal{Cause: err}
+	switch {
+	case !failure.Exited:
+		refusal.Key = clitext.HostFaultStartMissing
+		refusal.Params = clitext.Params{clitext.ParamCommand: failure.Program}
+		refusal.Notice = startNotice(failure.Program)
+	case failure.Output == "":
+		refusal.Key = clitext.HostFaultStartExitSilent
+		refusal.Params = clitext.Params{clitext.ParamCode: strconv.Itoa(failure.Code)}
+		refusal.Notice = startNotice(failure.Output)
+	default:
+		refusal.Key = clitext.HostFaultStartExit
+		refusal.Params = clitext.Params{clitext.ParamCode: strconv.Itoa(failure.Code), clitext.ParamOutput: failure.Output}
+		refusal.Notice = startNotice(failure.Output)
+	}
+	return clitext.Refuse(messages, refusal)
+}
+
+func startNotice(detail string) contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text(clitext.ParamDetail, detail)}}
+}

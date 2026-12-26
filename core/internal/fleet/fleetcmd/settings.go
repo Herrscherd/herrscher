@@ -11,7 +11,7 @@ import (
 
 func changeOf(input contracts.Input) (fleet.Change, error) {
 	var change fleet.Change
-	for _, read := range []func(contracts.Input, *fleet.Change) error{readProjects, readMaxSessions, readWhenFull, readEphemeral, readStart} {
+	for _, read := range []func(contracts.Input, *fleet.Change) error{readProjects, readMaxSessions, readWhenFull, readEphemeral, readStart, readStartCommand} {
 		if err := read(input, &change); err != nil {
 			return fleet.Change{}, err
 		}
@@ -84,6 +84,19 @@ func readEphemeral(input contracts.Input, change *fleet.Change) error {
 		return refusedField(paramEphemeral, raw, errEphemeralInvalid)
 	}
 	change.Ephemeral = new(flag == strconv.FormatBool(true))
+	return nil
+}
+
+func readStartCommand(input contracts.Input, change *fleet.Change) error {
+	raw, given := input.Lookup(paramStartCommand)
+	if !given {
+		return nil
+	}
+	argv, err := fleet.SplitCommand(raw)
+	if err != nil {
+		return refusedWith(err, contracts.CodeInvalidValue, contracts.Text("Field", paramStartCommand))
+	}
+	change.StartCommand = &argv
 	return nil
 }
 

@@ -55,7 +55,7 @@ func (c commands) allow(ctx context.Context, input contracts.Input) (contracts.R
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return c.settle(ctx, requestID, approvaldesk.Answer{Scope: scope}, clitext.HostApproveAllowed)
+	return c.settle(ctx, requestID, approvaldesk.Answer{Scope: scope, Remote: approvalview.RemoteOrigin(ctx)}, clitext.HostApproveAllowed)
 }
 
 func (c commands) deny(ctx context.Context, input contracts.Input) (contracts.Result, error) {

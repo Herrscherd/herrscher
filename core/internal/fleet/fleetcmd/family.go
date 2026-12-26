@@ -27,6 +27,7 @@ const (
 	verbForget    = "rm"
 	verbProvision = "provision"
 	verbSet       = "set"
+	verbStart     = "start"
 	verbTrust     = "trust"
 
 	paramName         = "name"
@@ -41,6 +42,7 @@ const (
 	paramHourlyPrice  = "hourly-price"
 	paramCurrency     = "currency"
 	paramStartAt      = "start-at"
+	paramStartCommand = "start-command"
 	paramTailnetPort  = "tailnet-port"
 )
 
@@ -67,7 +69,7 @@ func (c commands) node() (contracts.FamilyNode, error) {
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
 		name(FamilyName), contracts.RoleOperator,
-		contracts.Leaf(name("add"), contracts.EffectAdmin, c.addRun).HumanDecides(confirmsKey).Bound(c.addLimit()).Access(hostResource).
+		contracts.Leaf(name("add"), contracts.EffectAdmin, c.addRun).HumanDecides(confirmsAdd).Bound(c.addLimit()).Access(hostResource).
 			ValueParam(paramName, clitext.CmdParamHostAddName, false).
 			Param(paramSSH, clitext.CmdParamHostAddSSH, true).
 			Param(paramWorkspace, clitext.CmdParamHostAddWorkspace, true).
@@ -79,7 +81,8 @@ func (c commands) node() (contracts.FamilyNode, error) {
 			ValueParam(paramEphemeral, clitext.CmdParamHostAddEphemeral, false).
 			ValueParam(paramHourlyPrice, clitext.CmdParamHostAddHourlyPrice, false).
 			ValueParam(paramCurrency, clitext.CmdParamHostAddCurrency, false).
-			ValueParam(paramStartAt, clitext.CmdParamHostAddStartAt, false),
+			ValueParam(paramStartAt, clitext.CmdParamHostAddStartAt, false).
+			ValueParam(paramStartCommand, clitext.CmdParamHostAddStartCommand, false).CommandLine(),
 		contracts.Leaf(name("list"), contracts.EffectRead, c.listRun).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
 		contracts.Leaf(name(verbAccounts), contracts.EffectRead, c.accountsRun).Bound(fleet.AccountsLimit).
 			ValueParam(paramName, clitext.CmdParamHostAccountsName, false),
@@ -90,7 +93,7 @@ func (c commands) node() (contracts.FamilyNode, error) {
 		contracts.Leaf(name(verbTrust), contracts.EffectAdmin, c.trustRun).HumanDecides(cli.AlwaysHuman).Access(hostResource).
 			ValueParam(paramName, clitext.CmdParamHostSetName, false).
 			ValueParam(paramHostKey, clitext.CmdParamHostTrustKey, false),
-		contracts.Leaf(name(verbSet), contracts.EffectAdmin, c.setRun).HumanDecides(allowsProjects).Access(hostResource).
+		contracts.Leaf(name(verbSet), contracts.EffectAdmin, c.setRun).HumanDecides(decidesSet).Access(hostResource).
 			ValueParam(paramName, clitext.CmdParamHostSetName, false).
 			ValueParam(paramAllowProject, clitext.CmdParamHostSetProjects, false).
 			Param(paramAllowAll, clitext.CmdParamHostSetAllowAll, false).
@@ -99,7 +102,10 @@ func (c commands) node() (contracts.FamilyNode, error) {
 			ValueParam(paramEphemeral, clitext.CmdParamHostSetEphemeral, false).
 			ValueParam(paramHourlyPrice, clitext.CmdParamHostSetHourlyPrice, false).
 			ValueParam(paramCurrency, clitext.CmdParamHostSetCurrency, false).
-			ValueParam(paramStartAt, clitext.CmdParamHostSetStartAt, false),
+			ValueParam(paramStartAt, clitext.CmdParamHostSetStartAt, false).
+			ValueParam(paramStartCommand, clitext.CmdParamHostSetStartCommand, false).CommandLine(),
+		contracts.Leaf(name(verbStart), contracts.EffectAdmin, c.startRun).HumanDecides(cli.AlwaysHuman).Bound(fleet.StartLimit).Access(hostResource).
+			ValueParam(paramName, clitext.CmdParamHostStartName, false),
 		contracts.Leaf(name(verbForget), contracts.EffectAdmin, c.forgetRun).Access(hostResource).
 			ValueParam(paramName, clitext.CmdParamHostCheckName, false),
 		contracts.Leaf(name("discover"), contracts.EffectRead, c.discoverRun).
@@ -119,6 +125,18 @@ func allowsProjects(args []string) bool {
 	return cli.HasPrefixWord(args, "--allow-")
 }
 
+func confirmsAdd(args []string) bool {
+	return confirmsKey(args) || runsStartCommand(args)
+}
+
+func decidesSet(args []string) bool {
+	return allowsProjects(args) || runsStartCommand(args)
+}
+
+func runsStartCommand(args []string) bool {
+	return cli.HasFlag(args, "--"+paramStartCommand)
+}
+
 func nameOf(input contracts.Input) string {
 	return cli.FirstOperand(input.Get(paramName), input.Rest)
 }
@@ -134,13 +152,19 @@ func (c commands) target(input contracts.Input, verb string) (string, error) {
 	return "", fleet.NameRequired(hosts, verb)
 }
 
-func (c commands) listRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) listRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 	hosts := c.Desk.Hosts()
 	running := make([]int, len(hosts))
 	for index := range hosts {
 		running[index] = c.Desk.Running(hosts[index].Name)
 	}
-	return contracts.DataResult(hostListing{hosts: hosts, running: running}), nil
+	listing := hostListing{
+		hosts:         hosts,
+		running:       running,
+		local:         fleet.ReadLocal(ctx),
+		localSessions: c.Desk.Running(""),
+	}
+	return contracts.DataResult(listing), nil
 }
 
 func (c commands) checkRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -213,6 +237,21 @@ func (c commands) set(input contracts.Input) (string, error) {
 		return "", refusedInput(err, input)
 	}
 	return c.Messages.Text(c.Lang(), clitext.HostSetDone, clitext.Params{clitext.ParamHost: name})
+}
+
+func (c commands) startRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return cli.Data(c.start(ctx, input))
+}
+
+func (c commands) start(ctx context.Context, input contracts.Input) (string, error) {
+	name, err := c.target(input, verbStart)
+	if err != nil {
+		return "", err
+	}
+	if err := c.Desk.Start(ctx, name); err != nil {
+		return "", startRefusal(c.Messages, err)
+	}
+	return c.Messages.Text(c.Lang(), clitext.HostStarted, clitext.Params{clitext.ParamHost: name})
 }
 
 func (c commands) forgetRun(_ context.Context, input contracts.Input) (contracts.Result, error) {

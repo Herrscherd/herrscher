@@ -76,6 +76,12 @@ session switch	steward	true	0
 session switch	member	false	6
 session switch	viewer	false	6
 session switch	agent	false	5
+session effort	owner	true	0
+session effort	operator	true	0
+session effort	steward	true	0
+session effort	member	false	6
+session effort	viewer	false	6
+session effort	agent	false	5
 session set-budget	owner	true	0
 session set-budget	operator	true	0
 session set-budget	steward	true	0

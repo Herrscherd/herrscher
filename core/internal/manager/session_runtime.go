@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -65,7 +66,11 @@ func (h *Handler) chooseRuntime(input contracts.Input) (runtimeChoice, error) {
 		runtime.backend = "stream"
 	}
 	runtime.agent, _ = input.Lookup("agent")
-	if runtime.agent == "" {
+	noAgent := input.Bool("no-agent")
+	if noAgent && runtime.agent != "" {
+		return runtimeChoice{}, h.failure(clitext.HostErrConflictingAgent, nil, ErrConflictingAgent)
+	}
+	if runtime.agent == "" && !noAgent {
 		runtime.agent = h.defaultAgent()
 	}
 	runtime.vendor, _ = input.Lookup("vendor")
@@ -86,18 +91,13 @@ func (h *Handler) chooseRuntime(input contracts.Input) (runtimeChoice, error) {
 	if err := h.checkEffort(runtime.cmd, runtime.model, effort); err != nil {
 		return runtimeChoice{}, err
 	}
-	runtime.cmd = withEffort(runtime.cmd, effort)
+	if effort != "" {
+		runtime.cmd = launchcmd.WithEffort(runtime.cmd, effort)
+	}
 	if err := h.checkSpawnSource(runtime.explicit, runtime.model); err != nil {
 		return runtimeChoice{}, err
 	}
 	return runtime, nil
-}
-
-func withEffort(cmd, effort string) string {
-	if effort == "" {
-		return cmd
-	}
-	return strings.TrimSpace(cmd) + " --effort " + effort
 }
 
 func (h *Handler) vendorOf(runtime runtimeChoice) string {

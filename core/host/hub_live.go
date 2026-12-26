@@ -64,7 +64,7 @@ func (m liveMarks) Opened(ctx context.Context, turnID, text string) {
 func (m liveMarks) Finished(turnID, token string) {
 	m.hub.sessions.turnWaits.clear(m.session.Name)
 	m.hub.markTurnFinishedOf(m.session, turnID, token)
-	m.hub.pushAtTurnEnd(m.session.Name)
+	m.hub.turnPushes.AtTurnEnd(m.session.Name)
 }
 
 func (m liveMarks) Failed(string) {

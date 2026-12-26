@@ -18,11 +18,6 @@ const (
 	paramAxes     = "axes"
 )
 
-var (
-	errSessionPreReviewRemote = sessionRefusalError{clitext.SessionPreReviewRemote}
-	errSessionPreReviewNoDir  = sessionRefusalError{clitext.SessionPreReviewNoDir}
-)
-
 func sessionPreReviewVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State) contracts.LeafNode {
 	return contracts.Leaf(name(verbPreReview), contracts.EffectSend, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		target := input.Get(paramName)
@@ -32,17 +27,18 @@ func sessionPreReviewVerb(name func(string) contracts.Name, messages *clitext.Me
 		}
 		language := clitext.CallerLanguage(ctx, lang)
 		params := clitext.Printable(clitext.Params{clitext.ParamName: target})
-		dir, err := localChangesDir(messages, language, sess, params, errSessionPreReviewRemote, errSessionPreReviewNoDir)
+		checkout := gitCheckoutOf(sess)
+		err := checkout.Local()
 		if err != nil {
-			return contracts.Result{}, err
+			return contracts.Result{}, explainReview(messages, language, err, params)
 		}
 		axes, err := forge.ParseAxes(input.Get(paramAxes))
 		if err != nil {
 			return contracts.Result{}, messages.Failure(language, err, clitext.SessionPreReviewAxes, clitext.Printable(clitext.Params{clitext.ParamValue: input.Get(paramAxes)}))
 		}
-		head, err := sessiondiff.Head(ctx, dir)
+		head, err := sessiondiff.Head(ctx, checkout.Dir)
 		if err != nil {
-			return contracts.Result{}, localizeFailure(messages, language, params, err, sessionChangesFailures())
+			return contracts.Result{}, explainReview(messages, language, err, params)
 		}
 		err = store.SetPreReview(target, state.PreReview{Commit: head, Axes: axes})
 		if err != nil {

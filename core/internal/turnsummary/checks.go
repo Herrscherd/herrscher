@@ -117,10 +117,10 @@ func chainParts(script string) []string {
 	var parts []string
 	var reader quoteReader
 	start := 0
-	for i, char := range script {
+	for offset, char := range script {
 		if reader.quote == 0 && !reader.escaped && strings.ContainsRune(chainSeps, char) {
-			parts = append(parts, script[start:i])
-			start = i + utf8.RuneLen(char)
+			parts = append(parts, script[start:offset])
+			start = offset + utf8.RuneLen(char)
 		}
 		reader.read(char)
 	}

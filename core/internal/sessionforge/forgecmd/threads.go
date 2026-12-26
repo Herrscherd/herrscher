@@ -3,7 +3,6 @@ package forgecmd
 import (
 	"context"
 	"strings"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -11,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
+	"github.com/Herrscherd/herrscher/core/internal/reviewview"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
@@ -22,24 +22,6 @@ const (
 
 	paramThread = "thread"
 )
-
-// ThreadView is one review thread as the session commands show it.
-type ThreadView struct {
-	ID       string        `json:"id"`
-	Path     string        `json:"path"`
-	Line     int           `json:"line"`
-	Resolved bool          `json:"resolved"`
-	Comments []CommentView `json:"comments"`
-}
-
-// CommentView is one comment of a review thread.
-type CommentView struct {
-	Author    string    `json:"author"`
-	Body      string    `json:"body"`
-	CreatedAt time.Time `json:"createdAt"`
-	Reviewer  bool      `json:"reviewer"`
-	Mine      *bool     `json:"mine,omitempty"`
-}
 
 func (c commands) threads(name naming) contracts.LeafNode {
 	return c.readPull(name(verbComments), c.listThreads).Sessions(contracts.SessionAll)
@@ -74,7 +56,7 @@ func (c commands) listThreads(ctx context.Context, asked request) (contracts.Res
 		return contracts.Result{}, err
 	}
 	trust := c.Trust()
-	views := make([]ThreadView, 0, len(threads.Items))
+	views := make([]reviewview.Thread, 0, len(threads.Items))
 	for _, thread := range threads.Items {
 		views = append(views, viewOfThread(thread, trust, threads.Viewer))
 	}
@@ -83,10 +65,10 @@ func (c commands) listThreads(ctx context.Context, asked request) (contracts.Res
 	}), nil
 }
 
-func viewOfThread(thread contracts.ReviewThread, trust reviewloop.Trust, viewer string) ThreadView {
-	view := ThreadView{ID: thread.ID, Path: thread.Path, Line: thread.Line, Resolved: thread.Resolved, Comments: make([]CommentView, 0, len(thread.Comments))}
+func viewOfThread(thread contracts.ReviewThread, trust reviewloop.Trust, viewer string) reviewview.Thread {
+	view := reviewview.Thread{ID: thread.ID, Path: thread.Path, Line: thread.Line, Resolved: thread.Resolved, Comments: make([]reviewview.Comment, 0, len(thread.Comments))}
 	for _, comment := range thread.Comments {
-		view.Comments = append(view.Comments, CommentView{Author: comment.Author.Login, Body: comment.Body, CreatedAt: comment.CreatedAt, Reviewer: trust.Trusts(comment), Mine: mineComment(comment, viewer)})
+		view.Comments = append(view.Comments, reviewview.Comment{Author: comment.Author.Login, Body: comment.Body, CreatedAt: comment.CreatedAt, Reviewer: trust.Trusts(comment), Mine: mineComment(comment, viewer)})
 	}
 	return view
 }

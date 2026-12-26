@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"time"
@@ -90,11 +91,11 @@ func sessionCommentWriteVerb(name contracts.Name, messages *clitext.Messages, la
 		params := clitext.Printable(clitext.Params{clitext.ParamName: target, clitext.ParamPath: input.Get(paramLinePath), clitext.ParamID: input.Get(paramCommentID)})
 		author, err := lineAuthorFor(ctx, sess)
 		if err != nil {
-			return contracts.Result{}, localizeFailure(messages, language, params, err, sessionCommentFailures())
+			return contracts.Result{}, explainReview(messages, language, err, params)
 		}
 		result, err := write(ctx, input, sess, author)
 		if err != nil {
-			return contracts.Result{}, localizeFailure(messages, language, withBound(params, err), err, sessionCommentFailures())
+			return contracts.Result{}, explainReview(messages, language, err, withBound(params, err))
 		}
 		return result, nil
 	}).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Sessions(contracts.SessionAll).Access(authz.SessionResource)
@@ -111,26 +112,14 @@ func sessionCommentListVerb(name contracts.Name, store *state.State) contracts.L
 		if comments == nil {
 			comments = []state.LineComment{}
 		}
-		return marshalChanges(sessionCommentsView{Session: target, Comments: comments})
+		encoded, err := json.Marshal(sessionCommentsView{Session: target, Comments: comments})
+		return contracts.DataResult(string(encoded)), err
 	}).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 type sessionCommentsView struct {
 	Session  string              `json:"session"`
 	Comments []state.LineComment `json:"comments"`
-}
-
-func sessionCommentFailures() []failureCause {
-	return []failureCause{
-		{errSessionCommentOther, clitext.SessionCommentOtherAgent},
-		{state.ErrLineCommentPath, clitext.SessionCommentPath},
-		{state.ErrLineCommentLine, clitext.SessionCommentLine},
-		{state.ErrLineCommentEmpty, clitext.SessionCommentEmpty},
-		{state.ErrLineCommentBody, clitext.SessionCommentBody},
-		{state.ErrLineCommentLimit, clitext.SessionCommentLimit},
-		{state.ErrLineCommentMissing, clitext.SessionCommentMissing},
-		{state.ErrLineCommentPerson, clitext.SessionCommentPerson},
-	}
 }
 
 func withBound(params clitext.Params, err error) clitext.Params {

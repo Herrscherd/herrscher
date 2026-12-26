@@ -7,33 +7,12 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
+	"github.com/Herrscherd/herrscher/core/internal/sessiongit/sessiongittest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
-
-func reviewRegistry(t *testing.T, st *state.State) *cli.Registry {
-	t.Helper()
-	reg := cli.NewRegistry(clitext.NewMessages())
-	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	messages := clitext.NewMessages()
-	lang := fixedLanguage(i18n.English)
-	node := contracts.Family(name(nsSession), contracts.RoleOperator,
-		sessionChangesVerb(name, messages, lang, st),
-		sessionPreReviewVerb(name, messages, lang, st),
-		sessionCommentGroup(name, messages, lang, st),
-	).Stewards(contracts.SessionAll)
-	if err := errors.Join(append(failures, reg.MountNative(node))...); err != nil {
-		t.Fatal(err)
-	}
-	return reg
-}
 
 func runSessionVerb(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 	t.Helper()
@@ -60,8 +39,8 @@ func changesJSON(t *testing.T, reg *cli.Registry) map[string]json.RawMessage {
 }
 
 func TestSessionCommentAddThenListShowsTheNote(t *testing.T) {
-	st := sessionforgetest.State(t, changesFixtureRepo(t), "")
-	reg := reviewRegistry(t, st)
+	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
+	reg := checkoutsRegistry(t, st)
 
 	if _, err := runSessionVerb(t, reg, "comment", "add", "--name=alpha", "--path=frame.go", "--line=2", "--body=check this"); err != nil {
 		t.Fatal(err)
@@ -87,8 +66,8 @@ func TestSessionCommentAddThenListShowsTheNote(t *testing.T) {
 }
 
 func TestSessionCommentRefusesAPathOutsideTheRepository(t *testing.T) {
-	st := sessionforgetest.State(t, changesFixtureRepo(t), "")
-	reg := reviewRegistry(t, st)
+	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
+	reg := checkoutsRegistry(t, st)
 
 	_, err := runSessionVerb(t, reg, "comment", "add", "--name=alpha", "--path=../escape.go", "--line=1", "--body=nope")
 	if err == nil {
@@ -100,8 +79,8 @@ func TestSessionCommentRefusesAPathOutsideTheRepository(t *testing.T) {
 }
 
 func TestSessionChangesOmitsReviewFieldsWhenEmpty(t *testing.T) {
-	st := sessionforgetest.State(t, changesFixtureRepo(t), "")
-	fields := changesJSON(t, reviewRegistry(t, st))
+	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
+	fields := changesJSON(t, checkoutsRegistry(t, st))
 
 	for _, key := range []string{"notes", "threads", "preReview"} {
 		if _, present := fields[key]; present {
@@ -111,14 +90,14 @@ func TestSessionChangesOmitsReviewFieldsWhenEmpty(t *testing.T) {
 }
 
 func TestSessionChangesShowsOpenAgentNotesAndPersonThreads(t *testing.T) {
-	st := sessionforgetest.State(t, changesFixtureRepo(t), "")
+	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
 	if _, err := st.AddLineComment("alpha", state.LineAuthor{Name: "worker", Agent: true}, "frame.go", 1, "agent note", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.AddLineComment("alpha", state.LineAuthor{Name: "bob"}, "frame.go", 2, "person thread", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	fields := changesJSON(t, reviewRegistry(t, st))
+	fields := changesJSON(t, checkoutsRegistry(t, st))
 
 	if notes := string(fields["notes"]); !strings.Contains(notes, `"agent":"worker"`) || !strings.Contains(notes, "agent note") {
 		t.Fatalf("notes = %s", notes)
@@ -129,9 +108,9 @@ func TestSessionChangesShowsOpenAgentNotesAndPersonThreads(t *testing.T) {
 }
 
 func TestPreReviewShowsOnlyWhileTheRecordedCommitIsHead(t *testing.T) {
-	dir := changesFixtureRepo(t)
+	dir := sessiongittest.Edited(t)
 	st := sessionforgetest.State(t, dir, "")
-	reg := reviewRegistry(t, st)
+	reg := checkoutsRegistry(t, st)
 
 	if _, err := runSessionVerb(t, reg, "pre-review", "--name=alpha", "--axes=bugs=0,quality=1"); err != nil {
 		t.Fatal(err)
@@ -147,8 +126,8 @@ func TestPreReviewShowsOnlyWhileTheRecordedCommitIsHead(t *testing.T) {
 }
 
 func TestSessionCommentListIsAnEmptyArrayWhenNothingWasWritten(t *testing.T) {
-	st := sessionforgetest.State(t, changesFixtureRepo(t), "")
-	out, err := runSessionVerb(t, reviewRegistry(t, st), "comment", "list", "--name=alpha", "--json")
+	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
+	out, err := runSessionVerb(t, checkoutsRegistry(t, st), "comment", "list", "--name=alpha", "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +137,7 @@ func TestSessionCommentListIsAnEmptyArrayWhenNothingWasWritten(t *testing.T) {
 }
 
 func TestAgentCommentIsSignedWithItsAgentAndOnlyItsOwnSession(t *testing.T) {
-	st := sessionforgetest.State(t, changesFixtureRepo(t), "")
+	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
 	sess, ok := st.FindSession("alpha")
 	if !ok {
 		t.Fatal("fixture session alpha is missing")
@@ -179,8 +158,8 @@ func TestAgentCommentIsSignedWithItsAgentAndOnlyItsOwnSession(t *testing.T) {
 }
 
 func TestPreReviewCarriesTheLastCheckUntilItIsCleared(t *testing.T) {
-	st := sessionforgetest.State(t, changesFixtureRepo(t), "")
-	reg := reviewRegistry(t, st)
+	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
+	reg := checkoutsRegistry(t, st)
 	st.SetCheckRun("alpha", state.CheckRun{Command: "make check", State: "running"})
 
 	got := string(changesJSON(t, reg)["preReview"])

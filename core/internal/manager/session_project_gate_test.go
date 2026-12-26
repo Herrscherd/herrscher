@@ -42,14 +42,14 @@ func TestCreateRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	hosts := &fakeHosts{name: "box"}
-	h.SetHosts(&projectGate{fakeHosts: hosts, t: t, allowed: "app"})
+	world := launchWorld(h)
+	h.SetHosts(&projectGate{fakeHosts: &fakeHosts{name: "box"}, t: t, allowed: "app"})
 	_, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan", "host", "box", "project", "secret", "account", "perso"))
 	if !errors.Is(err, errProjectRefused) {
 		t.Fatalf("a project off the host's list must be refused, got %v", err)
 	}
-	if len(hosts.accountSeen) != 0 {
-		t.Fatalf("the host was asked for the account of a refused project: %v", hosts.accountSeen)
+	if len(world.Accounts) != 0 {
+		t.Fatalf("the host was asked for the account of a refused project: %v", world.Accounts)
 	}
 }
 

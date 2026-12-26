@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -82,7 +83,7 @@ func provisionChild(t *testing.T, h *Handler, wt *fakeWT, parent string) (string
 	space := workspace{path: dir}
 	req := &createRequest{
 		name:    "child",
-		runtime: runtimeChoice{agent: "roblox"},
+		runtime: launch.Runtime{Agent: "roblox"},
 		options: sessionOptions{parent: parent},
 		mode:    approval.ModeBypass.String(),
 	}

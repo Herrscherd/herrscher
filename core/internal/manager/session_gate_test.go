@@ -147,12 +147,7 @@ func TestSessionCreateGatesASessionWithoutVendorThroughTheBackendItLaunches(t *t
 	t.Setenv("HERRSCHER_BACKEND", "")
 	dir := t.TempDir()
 	h := gateHandler(t, dir, "tool", "")
-	h.resolveVendor = func(vendor, _, _ string) (string, error) {
-		if vendor == "" {
-			return "banyan", nil
-		}
-		return vendor, nil
-	}
+	launchWorld(h).Commands = map[string]string{"banyan": "banyan"}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "strict")); err != nil {
 		t.Fatalf("create a session without vendor: %v", err)
 	}

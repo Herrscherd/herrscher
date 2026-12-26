@@ -38,7 +38,8 @@ func TestSessionCreateRollsBackWhenPersistFails(t *testing.T) {
 			wt := &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}
 			st := unwritableState(t)
 			st.Home = tc.home
-			h := NewHandler(clitext.NewMessages(), d, sup, wt, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st), transcripts.NewCache(quietLog()))
+			h := NewHandler(clitext.NewMessages(), d, sup, wt, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
+			launchWorld(h)
 
 			if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err == nil {
 				t.Fatal("expected a persist error")

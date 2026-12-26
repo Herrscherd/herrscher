@@ -3,7 +3,6 @@ package manager
 import (
 	"context"
 	"errors"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -11,28 +10,15 @@ import (
 )
 
 func knownModels(h *Handler, ids ...string) {
-	h.SetModelValidator(func(_, modelID string) error {
-		for _, id := range ids {
-			if id == modelID {
-				return nil
-			}
-		}
-		return errors.New("unknown model " + strconv.Quote(modelID))
-	})
+	ofAnyVendor := make(map[string]string, len(ids))
+	for _, id := range ids {
+		ofAnyVendor[id] = ""
+	}
+	ownedModels(h, ofAnyVendor)
 }
 
 func ownedModels(h *Handler, owner map[string]string) {
-	h.SetModelValidator(func(vendor, modelID string) error {
-		own, ok := owner[modelID]
-		if !ok {
-			return errors.New("unknown model " + strconv.Quote(modelID))
-		}
-		if vendor != "" && vendor != own {
-			return errors.New("model " + strconv.Quote(modelID) + " belongs to backend " +
-				strconv.Quote(own) + ", not " + strconv.Quote(vendor))
-		}
-		return nil
-	})
+	launchWorld(h).Catalogue = owner
 }
 
 func TestSessionCreateRejectsVendorModelMismatch(t *testing.T) {

@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -74,7 +75,7 @@ func TestProvisionAgentPreparesTheBackendTheSessionLaunches(t *testing.T) {
 	} {
 		h, _ := twoAgentHandler(t)
 		dir := t.TempDir()
-		req := &createRequest{name: "child", runtime: runtimeChoice{agent: tc.agent, vendor: tc.vendor}, mode: "strict"}
+		req := &createRequest{name: "child", runtime: launch.Runtime{Agent: tc.agent, Vendor: tc.vendor}, mode: "strict"}
 		if _, err := h.provisionAgent(t.Context(), req, &fakeWT{}, "repo", &workspace{path: dir}); err != nil {
 			t.Fatal(err)
 		}
@@ -158,13 +159,13 @@ func TestSessionSwitchNeedsItsWorkspaceOnlyWhenItIsGated(t *testing.T) {
 func TestASessionThatAsksForApprovalsRecordsTheBackendItLaunches(t *testing.T) {
 	for mode, want := range map[string]string{"strict": "banyan", "": ""} {
 		h, _ := twoAgentHandler(t)
-		h.resolveVendor = func(string, string, string) (string, error) { return "banyan", nil }
+		launchWorld(h).Commands = map[string]string{"": "banyan"}
 		req := &createRequest{name: "s1", mode: mode}
 		if _, err := h.provisionSessionMCP(t.Context(), req, &workspace{path: t.TempDir()}); err != nil {
 			t.Fatal(err)
 		}
-		if req.runtime.vendor != want {
-			t.Fatalf("mode %q recorded the vendor %q, want %q", mode, req.runtime.vendor, want)
+		if req.runtime.Vendor != want {
+			t.Fatalf("mode %q recorded the vendor %q, want %q", mode, req.runtime.Vendor, want)
 		}
 	}
 }

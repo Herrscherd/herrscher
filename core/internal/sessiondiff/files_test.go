@@ -23,7 +23,7 @@ func TestListFilesKeepsTrackedAndUntrackedButNotIgnored(t *testing.T) {
 	dir := newRepo(t)
 	writeFile(t, filepath.Join(dir, ".gitignore"), "secret.env\n")
 	writeFile(t, filepath.Join(dir, "secret.env"), "x\n")
-	writeFile(t, filepath.Join(dir, "new/file.go"), "package new\n")
+	writeFile(t, filepath.Join(dir, "new", "file.go"), "package new\n")
 
 	got := listFiles(t, dir, "", testFileLimit).Files
 	want := []string{".gitignore", "a.txt", "new/file.go"}
@@ -86,7 +86,7 @@ func TestListFilesRanksNamePrefixThenNameThenPath(t *testing.T) {
 func TestListFilesMatchesWithoutRegardToCase(t *testing.T) {
 	dir := newRepo(t)
 	writeFile(t, filepath.Join(dir, "Read.txt"), "x\n")
-	writeFile(t, filepath.Join(dir, "ab/other-read.txt"), "x\n")
+	writeFile(t, filepath.Join(dir, "ab", "other-read.txt"), "x\n")
 
 	got := listFiles(t, dir, "READ", testFileLimit).Files
 	if want := []string{"Read.txt", "ab/other-read.txt"}; !slices.Equal(got, want) {

@@ -85,7 +85,7 @@ func TestSessionFilesQueryAndLimitReachTheReader(t *testing.T) {
 
 func TestSessionFilesTextPrintsOneEscapedPathPerLine(t *testing.T) {
 	dir := changesFixtureRepo(t)
-	writeFile(t, filepath.Join(dir, "tab\there.txt"), "t\n")
+	writeFile(t, dir+"/tab\there.txt", "t\n")
 	st := sessionforgetest.State(t, dir, "")
 
 	out, err := runFiles(t, filesRegistry(t, st), "--name=alpha")
@@ -114,7 +114,7 @@ func TestSessionFilesRefusesRemoteSession(t *testing.T) {
 }
 
 func TestSessionFilesLimitIsDefaultedAndCapped(t *testing.T) {
-	if got := sessionFilesLimit(contracts.Input{Args: map[string]string{}}); got != sessionFilesDefaultLimit {
+	if got := sessionFilesLimit(contracts.Input{}); got != sessionFilesDefaultLimit {
 		t.Fatalf("default limit = %d, want %d", got, sessionFilesDefaultLimit)
 	}
 	if got := sessionFilesLimit(contracts.Input{Args: map[string]string{sessionFilesLimitParam: "5000"}}); got != sessionFilesMaxLimit {

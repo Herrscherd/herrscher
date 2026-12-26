@@ -1,5 +1,6 @@
 package clitext
 
+// Help keys of the session files verb.
 const (
 	CmdParamSessionFilesQuery = "cli.help.param.session.files.query"
 	CmdParamSessionFilesLimit = "cli.help.param.session.files.limit"

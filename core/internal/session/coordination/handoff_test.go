@@ -36,6 +36,21 @@ func TestHandoffCreatesBOnABranchAndSeeds(t *testing.T) {
 	}
 }
 
+func TestHandoffStartsFromTheBranchChosenForTheSource(t *testing.T) {
+	cr := &fakeCreator{}
+	var seeded []string
+	c := newTestCoordinator(cr, []string{"scripter"}, true,
+		[]Session{{Name: "alpha", Project: "game", Worktree: "/wt/alpha"}}, &seeded)
+	worktreesOf(t, c).branchAt = map[string]string{"/wt/alpha": "feat/custom"}
+
+	if _, err := c.Handoff(t.Context(), contracts.HandoffRequest{FromSession: "alpha", ToAgent: "scripter", Task: "finir le module"}); err != nil {
+		t.Fatalf("handoff: %v", err)
+	}
+	if cr.spec.Base != "feat/custom" {
+		t.Fatalf("B based on %q, want the branch chosen at creation feat/custom", cr.spec.Base)
+	}
+}
+
 func TestHandoffUnknownAgent(t *testing.T) {
 	cr := &fakeCreator{}
 	var seeded []string

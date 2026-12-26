@@ -26,7 +26,8 @@ func (c *Coordinator) Seal(_ context.Context, req contracts.SealRequest) (string
 	return req.FromSession, nil
 }
 
-// Report tells the lead of a worker that its work is committed, with where the cohort stands. It returns the lead.
+// Report tells the lead of a worker that its work is committed, with where the cohort stands, and marks the worker as done. It
+// returns the lead.
 func (c *Coordinator) Report(ctx context.Context, req contracts.ReportRequest) (string, error) {
 	sessions := c.Sessions.All()
 	worker, found := named(sessions, req.FromSession)
@@ -73,6 +74,7 @@ func (c *Coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 		}
 		return "", c.failure(&deliveryTimeoutError{Role: roleParent, Name: lead.Name}, clitext.ReportWrap)
 	}
+	c.Sessions.MarkDone(worker.Name)
 	return lead.Name, nil
 }
 

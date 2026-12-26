@@ -1288,6 +1288,8 @@ authority did not sign for the new key.
   pairing limit. It marks a certificate in its window as renewal due, an expired one as
   expired, and a pairing in its last renewal window as approaching its limit. The daemon
   logs each renewal with the device identifier and the new expiry, never a key.
+- **Link lifetime.** `device list --json` carries `linkSeconds`, the length in seconds of
+  a pairing link once opened, read from the daemon's pairing window and never copied.
 
 ## Network listener
 

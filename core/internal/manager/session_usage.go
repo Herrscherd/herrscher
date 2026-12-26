@@ -62,6 +62,7 @@ func usageView(tally transcripts.Tally) *protocol.SessionUsage {
 		Messages:    tally.Messages,
 		LastTurnMs:  tally.LastTurnMs,
 		LastReply:   tally.LastReply,
+		LastReplyAt: tally.LastReplyAt,
 	}
 }
 

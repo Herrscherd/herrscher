@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"fmt"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -80,6 +81,7 @@ func (fakeWorktrees) Merge(context.Context, string, string) (coordination.Merge,
 type workerJournal struct {
 	events     []string
 	postureErr error
+	doneErr    error
 }
 
 func (j *workerJournal) SeedAttempt(session, text string, _ backlog.Handoff) bool {
@@ -88,6 +90,11 @@ func (j *workerJournal) SeedAttempt(session, text string, _ backlog.Handoff) boo
 }
 
 func (*workerJournal) RefuseSeed(string, string, backlog.Handoff) {}
+
+func (j *workerJournal) setDone(session string, done bool) error {
+	j.events = append(j.events, fmt.Sprintf("done:%s:%t", session, done))
+	return j.doneErr
+}
 
 func (j *workerJournal) setPosture(_ context.Context, worker, mode string) error {
 	j.events = append(j.events, "posture:"+worker+":"+mode)
@@ -126,7 +133,7 @@ func (w *coordinationWorld) coordinator() *coordination.Coordinator {
 	messages := clitext.NewMessages()
 	return coordination.New(coordination.Needs{
 		Messages:  messages,
-		Sessions:  coordinatedSessions{recorded: fakeSessions{list: w.sessions}, lifecycle: w.lifecycle},
+		Sessions:  coordinatedSessions{recorded: fakeSessions{list: w.sessions}, lifecycle: w.lifecycle, setDone: w.journal.setDone},
 		Agents:    coordinatedAgents{agents: w.agents, messages: messages},
 		Worktrees: w.worktrees,
 		Postures:  workerPostures{standing: func() string { return "bypass" }, set: w.journal.setPosture},

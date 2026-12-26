@@ -49,6 +49,7 @@ type oneShotSeedRuntime struct {
 	record          func(session string, entry state.TranscriptEntry) error
 	recordUsage     func(ctx context.Context, sess state.Session, records []usage.Record)
 	resume          func(session, token string)
+	clearTaskDone   func(session string)
 	timeout         time.Duration
 	backend         func(context.Context, state.Session) (contracts.Backend, error)
 	models          *modelcatalog.Discovery
@@ -120,12 +121,23 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 	if runtime.holder == nil {
 		runtime.holder = connection.NewStanding(store, time.Now)
 	}
+	if runtime.clearTaskDone == nil {
+		runtime.clearTaskDone = clearTaskDoneIn(store)
+	}
 	memProject, _ := sess.MemoryRoots()
 	orch, mem, err := seedOrchestrator(ctx, runtime.messages, sess, store.ProjectGoverned(memProject), store.ExecutionDefaults().LearnedSkills)
 	if err != nil {
 		return "", LocalizeError(runtime.messages, runtime.languageOf(sess)(), err)
 	}
 	return runOneShotSeedWithIDRuntime(ctx, sess, task, turnID, orch, runtime, mem)
+}
+
+func clearTaskDoneIn(store *state.State) func(session string) {
+	return func(session string) {
+		if err := store.SetTaskDone(session, false); err != nil {
+			slog.Warn("task done mark not cleared", "session", session, "err", err)
+		}
+	}
 }
 
 func requireApprovalDesk(runtime oneShotSeedRuntime) error {
@@ -290,19 +302,33 @@ func (r oneShotSeedRuntime) sinkThrough(gate *seedGate, sess state.Session) sess
 			gate.admit(clitext.SeedLateUsage, func() { r.recordUsage(turnCtx, sess, records) })
 		}
 	}
-	if r.resume != nil {
-		sink.Marks = seedMarks{resume: func(token string) {
-			gate.admit(clitext.SeedLateResume, func() { r.resume(sess.Name, token) })
-		}}
-	}
+	sink.Marks = r.marksThrough(gate, sess.Name)
 	return sink
 }
 
+func (r oneShotSeedRuntime) marksThrough(gate *seedGate, session string) seedMarks {
+	var marks seedMarks
+	if r.resume != nil {
+		marks.resume = func(token string) {
+			gate.admit(clitext.SeedLateResume, func() { r.resume(session, token) })
+		}
+	}
+	if r.clearTaskDone != nil {
+		marks.opened = func() { r.clearTaskDone(session) }
+	}
+	return marks
+}
+
 type seedMarks struct {
+	opened func()
 	resume func(token string)
 }
 
-func (seedMarks) Opened(context.Context, string, string) {}
+func (m seedMarks) Opened(context.Context, string, string) {
+	if m.opened != nil {
+		m.opened()
+	}
+}
 
 func (m seedMarks) Finished(_, token string) {
 	m.keep(token)
@@ -315,7 +341,7 @@ func (m seedMarks) Interrupted(_, token string) {
 func (seedMarks) Settled(string) {}
 
 func (m seedMarks) keep(token string) {
-	if token != "" {
+	if token != "" && m.resume != nil {
 		m.resume(token)
 	}
 }

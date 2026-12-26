@@ -258,3 +258,11 @@ func TestTurnEndWarnsWithTheReviewKeyWhenTheReviewCannotFail(t *testing.T) {
 		t.Fatalf("warnings = %q, want the review warning %q", warnings.String(), want)
 	}
 }
+
+func TestOpeningATurnClearsTheTaskDoneOfTheLastOne(t *testing.T) {
+	h, st := newMarkHub(t, t.TempDir(), state.Session{Person: authz.LocalPersonID, Name: "main", TaskDone: true})
+	h.openTurnMark("main", "turn-2")
+	if got, _ := st.FindSession("main"); got.TaskDone {
+		t.Fatal("task done survived into the next turn")
+	}
+}

@@ -3,6 +3,7 @@ package coordination
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -39,6 +40,37 @@ func TestReportDeliversBranchRefAndSummaryToParent(t *testing.T) {
 	}
 	if !strings.Contains(seeded[0], "session/worker") || !strings.Contains(seeded[0], "12 tests verts") {
 		t.Fatalf("message de livraison incomplet: %q", seeded[0])
+	}
+}
+
+func TestADeliveredReportMarksTheWorkerDone(t *testing.T) {
+	for name, tc := range map[string]struct {
+		delivered bool
+		want      []string
+	}{
+		"delivered": {delivered: true, want: []string{"worker"}},
+		"refused":   {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, giveUp := context.WithCancel(t.Context())
+			defer giveUp()
+			closer := &fakeCloser{}
+			c := newCoordinator(&fakeCreator{}, fakeAgents{}, &fakeWorktrees{clean: true}, fakeSessions{list: []Session{
+				{Name: "lead", Worktree: "/wt/lead"},
+				{Name: "worker", Worktree: "/wt/worker", Parent: "lead"},
+			}}, closer, func(string, string, backlog.Handoff) bool {
+				if !tc.delivered {
+					giveUp()
+				}
+				return tc.delivered
+			})
+			if _, err := c.Report(ctx, contracts.ReportRequest{FromSession: "worker", Summary: "done"}); (err == nil) != tc.delivered {
+				t.Fatalf("report err = %v with a delivery %v", err, tc.delivered)
+			}
+			if !slices.Equal(closer.done, tc.want) {
+				t.Fatalf("marked done %q, want %q", closer.done, tc.want)
+			}
+		})
 	}
 }
 

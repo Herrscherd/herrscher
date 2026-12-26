@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"io"
+	"log/slog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -50,7 +51,7 @@ func (s *coordinatorSlot) seedForwarder(layout RuntimeLayout) seedCommandForward
 func wireCoordination(hubCore *hub, deps hostDeps, store *state.State, sessions *sessionTable) *coordination.Coordinator {
 	coord := coordination.New(coordination.Needs{
 		Messages:  hubCore.messages,
-		Sessions:  coordinatedSessions{recorded: store, lifecycle: hubCore},
+		Sessions:  coordinatedSessions{recorded: store, lifecycle: hubCore, setDone: store.SetTaskDone},
 		Agents:    coordinatedAgents{agents: deps.agents, messages: hubCore.messages},
 		Worktrees: coordinatedWorktrees{deps.wt},
 		Postures: workerPostures{
@@ -93,6 +94,13 @@ type coordinatedLifecycle interface {
 type coordinatedSessions struct {
 	recorded  sessionLister
 	lifecycle coordinatedLifecycle
+	setDone   func(name string, done bool) error
+}
+
+func (s coordinatedSessions) MarkDone(name string) {
+	if err := s.setDone(name, true); err != nil {
+		slog.Warn("task done mark not saved", "session", name, "err", err)
+	}
 }
 
 func (s coordinatedSessions) All() []coordination.Session {

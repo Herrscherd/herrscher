@@ -133,20 +133,24 @@ func verdictRegistry(t *testing.T, st *state.State, client contracts.Forge) *cli
 	return newPRRegistryWithGate(t, st, &recordingGate{}, sessionforgetest.Opener(client))
 }
 
-func requireOneReview(t *testing.T, fake *fakeReviewForge, verdict contracts.ReviewVerdict, body string) {
+func requireOneReview(t *testing.T, fake *fakeReviewForge, verdict contracts.ReviewVerdict, body string, head ...string) {
 	t.Helper()
 	if len(fake.reviews) != 1 {
 		t.Fatalf("reviews submitted = %d, want 1", len(fake.reviews))
 	}
+	wantHead := verdictRecordedHead
+	if len(head) > 0 {
+		wantHead = head[0]
+	}
 	review := fake.reviews[0]
-	if review.Verdict() != verdict || review.Body() != body || review.Head().String() != verdictRecordedHead || review.Ref().Number() != forgefake.Number {
-		t.Fatalf("review = verdict %v body %q head %s number %d, want verdict %v body %q head %s number %d", review.Verdict(), review.Body(), review.Head(), review.Ref().Number(), verdict, body, verdictRecordedHead, forgefake.Number)
+	if review.Verdict() != verdict || review.Body() != body || review.Head().String() != wantHead || review.Ref().Number() != forgefake.Number {
+		t.Fatalf("review = verdict %v body %q head %s number %d, want verdict %v body %q head %s number %d", review.Verdict(), review.Body(), review.Head(), review.Ref().Number(), verdict, body, wantHead, forgefake.Number)
 	}
 }
 
 func TestApproveSubmitsAnApprovalOnTheRecordedHead(t *testing.T) {
 	fake := reviewFake(t)
-	out, err := runPR(t, verdictRegistry(t, verdictSession(t, verdictRecordedHead), fake), "approve", "--name", "alpha")
+	out, err := runPR(t, verdictRegistry(t, verdictSession(t, verdictRecordedHead), fake), "approve", "--name", "alpha", "--confirm", verdictRecordedHead)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +162,7 @@ func TestApproveSubmitsAnApprovalOnTheRecordedHead(t *testing.T) {
 
 func TestRequestChangesSubmitsTheReviewWithItsText(t *testing.T) {
 	fake := reviewFake(t)
-	out, err := runPR(t, verdictRegistry(t, verdictSession(t, verdictRecordedHead), fake), "request-changes", "--name", "alpha", "--body", "Corrige le test")
+	out, err := runPR(t, verdictRegistry(t, verdictSession(t, verdictRecordedHead), fake), "request-changes", "--name", "alpha", "--body", "Corrige le test", "--confirm", verdictRecordedHead)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +177,7 @@ func TestRequestChangesRefusesABlankTextBeforeAnyContact(t *testing.T) {
 	gate := &recordingGate{}
 	opened := 0
 	reg := newPRRegistryWithGate(t, verdictSession(t, verdictRecordedHead), gate, countingOpener(fake, &opened))
-	_, err := runPR(t, reg, "request-changes", "--name", "alpha", "--body", "   ")
+	_, err := runPR(t, reg, "request-changes", "--name", "alpha", "--body", "   ", "--confirm", verdictRecordedHead)
 	if want := englishText(t, clitext.SessionPRReviewBodyRequired, clitext.Params{clitext.ParamNumber: forgefake.Number}); err == nil || err.Error() != want {
 		t.Fatalf("request-changes with a blank text = %v, want %q", err, want)
 	}
@@ -187,7 +191,7 @@ func TestRequestChangesWithABlankTextOnASessionWithoutAPullRequestSaysThereIsNon
 	gate := &recordingGate{}
 	opened := 0
 	reg := newPRRegistryWithGate(t, sessionforgetest.State(t, sessionforgetest.Clone(t), ""), gate, countingOpener(fake, &opened))
-	_, err := runPR(t, reg, "request-changes", "--name", "alpha", "--body", "   ")
+	_, err := runPR(t, reg, "request-changes", "--name", "alpha", "--body", "   ", "--confirm", verdictRecordedHead)
 	if want := englishText(t, clitext.SessionPRNone, clitext.Params{clitext.ParamName: "alpha"}); err == nil || err.Error() != want {
 		t.Fatalf("request-changes with a blank text and no pull request = %v, want %q", err, want)
 	}
@@ -196,21 +200,62 @@ func TestRequestChangesWithABlankTextOnASessionWithoutAPullRequestSaysThereIsNon
 	}
 }
 
-func TestApproveRefusesARecordedHeadThatIsNoSHA(t *testing.T) {
+func TestApproveWithAMalformedConfirmTouchesNothing(t *testing.T) {
 	fake := reviewFake(t)
-	_, err := runPR(t, verdictRegistry(t, verdictSession(t, ""), fake), "approve", "--name", "alpha")
-	if want := englishText(t, clitext.SessionPRHeadUnrecorded, clitext.Params{clitext.ParamNumber: forgefake.Number}); err == nil || err.Error() != want {
-		t.Fatalf("approve on an unrecorded head = %v, want %q", err, want)
+	gate := &recordingGate{}
+	opened := 0
+	reg := newPRRegistryWithGate(t, verdictSession(t, verdictRecordedHead), gate, countingOpener(fake, &opened))
+	_, err := runPR(t, reg, "approve", "--name", "alpha", "--confirm", "pas-un-sha")
+	if want := englishText(t, clitext.SessionPRMergeUnconfirmed, clitext.Params{clitext.ParamName: "alpha"}); err == nil || err.Error() != want {
+		t.Fatalf("approve with a malformed confirm = %v, want %q", err, want)
 	}
-	if fake.attempts != 0 {
-		t.Fatalf("the forge was asked %d times, want 0", fake.attempts)
+	if len(gate.calls) != 0 || opened != 0 || fake.reads != 0 || fake.attempts != 0 {
+		t.Fatalf("approve with a malformed confirm asked the gate %d times, opened the forge %d times, read it %d times and wrote %d times, want 0 0 0 0", len(gate.calls), opened, fake.reads, fake.attempts)
+	}
+}
+
+func TestApproveCarriesTheConfirmedHeadWhenTheRecordedOneDiffers(t *testing.T) {
+	fake := reviewFake(t)
+	fake.Pull.HeadSHA = mustCommitSHA(t, verdictConfirmedHead)
+	_, err := runPR(t, verdictRegistry(t, verdictSession(t, verdictRecordedHead), fake), "approve", "--name", "alpha", "--confirm", verdictConfirmedHead)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireOneReview(t, fake, contracts.ReviewVerdictApprove, "", verdictConfirmedHead)
+}
+
+func TestRequestChangesRefusesAMovedHeadBeforeAnyWrite(t *testing.T) {
+	fake := reviewFake(t)
+	fake.Pull.HeadSHA = mustCommitSHA(t, verdictMovedHead)
+	_, err := runPR(t, verdictRegistry(t, verdictSession(t, verdictRecordedHead), fake), "request-changes", "--name", "alpha", "--body", "Corrige", "--confirm", verdictRecordedHead)
+	want := englishText(t, clitext.SessionPRHeadChanged, clitext.Params{clitext.ParamNumber: forgefake.Number, clitext.ParamHead: verdictRecordedHead, clitext.ParamLive: verdictMovedHead})
+	if err == nil || err.Error() != want {
+		t.Fatalf("request-changes on a moved head = %v, want %q", err, want)
+	}
+	if fake.attempts != 0 || fake.reads != 1 {
+		t.Fatalf("request-changes on a moved head read the forge %d times and wrote %d times, want 1 and 0", fake.reads, fake.attempts)
+	}
+}
+
+func TestApproveDeclaresConfirmAsRequiredAndRefusesItsAbsenceAtParse(t *testing.T) {
+	fake := reviewFake(t)
+	gate := &recordingGate{}
+	opened := 0
+	reg := newPRRegistryWithGate(t, verdictSession(t, verdictRecordedHead), gate, countingOpener(fake, &opened))
+	requireRequiredParam(t, reg, []string{"session", "pr", "approve"}, "confirm")
+	requireRequiredParam(t, reg, []string{"session", "pr", "request-changes"}, "confirm")
+	if _, err := runPR(t, reg, "approve", "--name", "alpha"); err == nil {
+		t.Fatal("approve without --confirm was admitted")
+	}
+	if len(gate.calls) != 0 || opened != 0 || fake.reads != 0 || fake.attempts != 0 {
+		t.Fatalf("approve without --confirm asked the gate %d times, opened the forge %d times, read it %d times and wrote %d times, want 0 0 0 0", len(gate.calls), opened, fake.reads, fake.attempts)
 	}
 }
 
 func TestVerdictRefusesAMovedHeadWithoutRetrying(t *testing.T) {
 	fake := reviewFake(t)
 	fake.reviewErr = contracts.ErrHeadMoved
-	_, err := runPR(t, verdictRegistry(t, verdictSession(t, verdictRecordedHead), fake), "approve", "--name", "alpha")
+	_, err := runPR(t, verdictRegistry(t, verdictSession(t, verdictRecordedHead), fake), "approve", "--name", "alpha", "--confirm", verdictRecordedHead)
 	if want := englishText(t, clitext.SessionPRHeadMoved, clitext.Params{clitext.ParamNumber: forgefake.Number, clitext.ParamHead: verdictRecordedHead}); err == nil || err.Error() != want {
 		t.Fatalf("approve on a moved head = %v, want %q", err, want)
 	}
@@ -222,7 +267,7 @@ func TestVerdictRefusesAMovedHeadWithoutRetrying(t *testing.T) {
 func TestVerdictNamesAForgeRefusalAsInvalid(t *testing.T) {
 	fake := reviewFake(t)
 	fake.reviewErr = contracts.ErrForgeWriteRefused
-	_, err := runPR(t, verdictRegistry(t, verdictSession(t, verdictRecordedHead), fake), "approve", "--name", "alpha")
+	_, err := runPR(t, verdictRegistry(t, verdictSession(t, verdictRecordedHead), fake), "approve", "--name", "alpha", "--confirm", verdictRecordedHead)
 	if want := englishText(t, clitext.SessionPRWriteRefused, clitext.Params{clitext.ParamNumber: forgefake.Number}); err == nil || err.Error() != want {
 		t.Fatalf("approve refused as invalid = %v, want %q", err, want)
 	}
@@ -357,8 +402,8 @@ func TestVerdictVerbsRefuseAForgeThatCannotReview(t *testing.T) {
 	reg := verdictRegistry(t, st, client)
 	want := englishText(t, clitext.SessionPRReviewUnsupported, clitext.Params{clitext.ParamForge: forgeport.Name()})
 	for _, args := range [][]string{
-		{"approve"},
-		{"request-changes", "--body", "Corrige"},
+		{"approve", "--confirm", verdictRecordedHead},
+		{"request-changes", "--body", "Corrige", "--confirm", verdictRecordedHead},
 		{"merge", "--confirm", verdictRecordedHead},
 	} {
 		_, err := runPR(t, reg, append(args, "--name", "alpha")...)
@@ -373,8 +418,8 @@ func TestVerdictVerbsRefuseARedirectedOriginBeforeAskingIt(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"approve", []string{"approve"}},
-		{"request-changes", []string{"request-changes", "--body", "Corrige"}},
+		{"approve", []string{"approve", "--confirm", verdictRecordedHead}},
+		{"request-changes", []string{"request-changes", "--body", "Corrige", "--confirm", verdictRecordedHead}},
 		{"merge", []string{"merge", "--confirm", verdictRecordedHead}},
 	}
 	for _, verb := range verbs {
@@ -413,8 +458,8 @@ func TestVerdictVerbsAskTheGateForTheEffectOfTheirWeight(t *testing.T) {
 		args   []string
 		effect contracts.Effect
 	}{
-		{"approve", []string{"approve"}, contracts.EffectSend},
-		{"request-changes", []string{"request-changes", "--body", "Corrige"}, contracts.EffectSend},
+		{"approve", []string{"approve", "--confirm", verdictRecordedHead}, contracts.EffectSend},
+		{"request-changes", []string{"request-changes", "--body", "Corrige", "--confirm", verdictRecordedHead}, contracts.EffectSend},
 		{"merge", []string{"merge", "--confirm", verdictRecordedHead}, contracts.EffectAdmin},
 	}
 	for _, tc := range cases {

@@ -31,11 +31,13 @@ func TestHandoffNamesItsSourceWhoeverCallsIt(t *testing.T) {
 
 func TestASeedNamesTheSessionThatRunsIt(t *testing.T) {
 	for name, test := range map[string]struct {
-		ctx  context.Context
+		as   func(ctx context.Context) context.Context
 		want string
 	}{
-		"a session":    {authz.WithPrincipal(t.Context(), authz.SessionPrincipal("lead")), "lead"},
-		"the operator": {WithLocalOperator(t.Context()), ""},
+		"a session": {func(ctx context.Context) context.Context {
+			return authz.WithPrincipal(ctx, authz.SessionPrincipal("lead"))
+		}, "lead"},
+		"the operator": {WithLocalOperator, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var published []contracts.Event
@@ -45,7 +47,7 @@ func TestASeedNamesTheSessionThatRunsIt(t *testing.T) {
 				publish: func(_ string, event contracts.Event) { published = append(published, event) },
 			}
 			sess := state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "channel"}
-			if _, err := runOneShotSeedWithIDRuntime(test.ctx, sess, "task", "turn-1", nil, runtime); err != nil {
+			if _, err := runOneShotSeedWithIDRuntime(test.as(t.Context()), sess, "task", "turn-1", nil, runtime); err != nil {
 				t.Fatal(err)
 			}
 			index := slices.IndexFunc(published, func(event contracts.Event) bool { return event.T == eventwire.EventHuman })

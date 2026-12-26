@@ -63,7 +63,7 @@ func TestAPostponedMoveChecksAgainWhenItRuns(t *testing.T) {
 				w := inATurn()
 				mustPostpone(t, w.mover(t.Context()), "spare")
 				synctest.Wait()
-				tc.arrange(w)
+				w.arrange(tc.arrange)
 				time.Sleep(turnLength + time.Second)
 				synctest.Wait()
 				w.requireUntouched(t)

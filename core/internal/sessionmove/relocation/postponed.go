@@ -6,7 +6,7 @@ import (
 )
 
 type postponedMoves struct {
-	begin   func() (context.Context, context.CancelFunc)
+	outlive func(ctx context.Context) (context.Context, context.CancelFunc)
 	mu      sync.Mutex
 	waiting map[string]bool
 	closed  bool
@@ -15,14 +15,19 @@ type postponedMoves struct {
 
 func newPostponedMoves(lifetime context.Context) *postponedMoves {
 	return &postponedMoves{
-		begin: func() (context.Context, context.CancelFunc) {
-			return context.WithCancel(lifetime)
+		outlive: func(ctx context.Context) (context.Context, context.CancelFunc) {
+			ctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+			release := context.AfterFunc(lifetime, cancel)
+			return ctx, func() {
+				release()
+				cancel()
+			}
 		},
 		waiting: make(map[string]bool),
 	}
 }
 
-func (p *postponedMoves) start(session string, move func(ctx context.Context)) error {
+func (p *postponedMoves) start(ctx context.Context, session string, move func(ctx context.Context)) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.waiting[session] {
@@ -34,7 +39,7 @@ func (p *postponedMoves) start(session string, move func(ctx context.Context)) e
 	p.waiting[session] = true
 	p.running.Go(func() {
 		defer p.forget(session)
-		ctx, cancel := p.begin()
+		ctx, cancel := p.outlive(ctx)
 		defer cancel()
 		move(ctx)
 	})

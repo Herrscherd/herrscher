@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
@@ -163,45 +162,6 @@ func appendBackstage(t *testing.T, st *state.State, partDir, session string, ent
 	t.Helper()
 	if err := state.AppendTranscript(st.Log(), state.TranscriptPath(partDir, session), entry); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestSpawnSenderNamesTheDelegatingParent(t *testing.T) {
-	if got, want := spawnSender(spawnPlan{parent: "lead"}), (backlog.Handoff{Delegated: true, Exchange: exchange.Exchange{From: "lead", Genre: exchange.Brief}}); got != want {
-		t.Fatalf("delegated spawn sender = %+v, want %+v", got, want)
-	}
-	if got := spawnSender(spawnPlan{}); got != (backlog.Handoff{}) {
-		t.Fatalf("plain spawn sender = %+v, want none", got)
-	}
-}
-
-func TestReportAndDelegateSeedTheExchangeGenre(t *testing.T) {
-	var senders []backlog.Handoff
-	sessions := []state.Session{
-		{Name: "lead", Worktree: "/wt/lead"},
-		{Name: "worker", Worktree: "/wt/worker", Parent: "lead"},
-	}
-	known := map[string]bool{"scripter": true}
-	seed := func(_, _ string, sender backlog.Handoff) bool { senders = append(senders, sender); return true }
-	c := newCoordinator(clitext.NewMessages(), &fakeCreator{}, fakeAgents{known: known}, &fakeWTC{clean: true}, fakeSessions{list: sessions}, &fakeCloser{}, seed)
-
-	if _, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: "worker", Summary: "ok"}); err != nil {
-		t.Fatalf("report: %v", err)
-	}
-	if _, err := c.Delegate(context.Background(), contracts.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Task: "écris"}); err != nil {
-		t.Fatalf("delegate: %v", err)
-	}
-	want := []backlog.Handoff{
-		{Exchange: exchange.Exchange{From: "worker", Genre: exchange.Report}},
-		{Delegated: true, Exchange: exchange.Exchange{From: "lead", Genre: exchange.Brief}},
-	}
-	if len(senders) != len(want) {
-		t.Fatalf("senders = %+v, want %+v", senders, want)
-	}
-	for i := range want {
-		if senders[i] != want[i] {
-			t.Fatalf("sender %d = %+v, want %+v", i, senders[i], want[i])
-		}
 	}
 }
 

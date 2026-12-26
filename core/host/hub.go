@@ -38,6 +38,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -74,7 +75,7 @@ type hub struct {
 	stopped     <-chan struct{}
 	resumeClaim func(state.Session) (worktree.Claim, error)
 
-	coordinator    contracts.Coordinator
+	coordinator    *coordination.Coordinator
 	eventPublisher func(session string, event contracts.Event)
 	eventSocket    *eventsocket.Socket
 
@@ -121,8 +122,6 @@ type hub struct {
 	asked        *consent.Broker
 	selfRestarts *selfRestarts
 }
-
-type forgetter interface{ forget(string) }
 
 type hubOption func(*hub)
 

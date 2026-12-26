@@ -11,20 +11,18 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-func newWorkerModeCoordinator(t *testing.T, vendor, leadApprovals string, creator *fakeCreator, events *[]string) *coordinator {
+func workerModeWorld(t *testing.T, vendor, leadApprovals string) (*coordinationWorld, *fakeLifecycle) {
 	t.Helper()
 	gateRegistry(t)
-	c := newCappedPostureCoordinator(t, leadApprovals, "bypass", creator, events)
-	c.sessions = fakeSessions{list: []state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead", Approvals: leadApprovals, Vendor: vendor}}}
-	c.workerMode = func(name, workerVendor, mode string) error {
-		return manager.CheckWorkerMode(GateFor, name, workerVendor, mode)
-	}
-	return c
+	lifecycle := &fakeLifecycle{}
+	lead := leadSession()
+	lead.Vendor, lead.Approvals = vendor, leadApprovals
+	return newCoordinationWorld(lifecycle, lead), lifecycle
 }
 
 func keyedKey(err error) (localized.Key, bool) {
@@ -35,61 +33,45 @@ func keyedKey(err error) (localized.Key, bool) {
 	return keyed.MessageKey(), true
 }
 
-func TestDelegateRefusesAGatedModeAnUnenforcedWorkerCannotHoldBeforeCreating(t *testing.T) {
-	var events []string
-	creator := &fakeCreator{}
-	c := newWorkerModeCoordinator(t, "cypress", "bypass", creator, &events)
+func TestDelegateRefusesAModeAnUnenforcedWorkerCannotHoldBeforeCreating(t *testing.T) {
+	for _, tc := range []struct{ name, leadApprovals, asked string }{
+		{name: "asked", leadApprovals: "bypass", asked: "ask"},
+		{name: "inherited", leadApprovals: "ask"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			world, lifecycle := workerModeWorld(t, "cypress", tc.leadApprovals)
 
-	_, err := c.DelegateWithPosture(context.Background(), contracts.DelegateRequest{
-		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
-	}, "ask")
-	if key, ok := keyedKey(err); !ok || key != clitext.SessionModeUnsupported {
-		t.Fatalf("an unenforced vendor must refuse ask with the localized refusal: got %v", err)
-	}
-	if creator.spec.Name != "" || len(events) != 0 {
-		t.Fatalf("the refused worker must not be created or posted: spec=%+v events=%v", creator.spec, events)
-	}
-}
-
-func TestDelegateRefusesAnInheritedModeAnUnenforcedWorkerCannotHold(t *testing.T) {
-	var events []string
-	creator := &fakeCreator{}
-	c := newWorkerModeCoordinator(t, "cypress", "ask", creator, &events)
-
-	_, err := c.DelegateWithPosture(context.Background(), contracts.DelegateRequest{
-		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
-	}, "")
-	if err == nil {
-		t.Fatal("a stricter caller on an unenforced vendor must not hand out a worker that ignores its mode")
-	}
-	if creator.spec.Name != "" || len(events) != 0 {
-		t.Fatalf("the refused worker must not be created: spec=%+v events=%v", creator.spec, events)
+			_, err := world.coordinator().DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+				FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
+			}, tc.asked)
+			if key, ok := keyedKey(err); !ok || key != clitext.SessionModeUnsupported {
+				t.Fatalf("an unenforced vendor must refuse ask with the localized refusal: got %v", err)
+			}
+			if lifecycle.created != 0 || len(world.journal.events) != 0 {
+				t.Fatalf("the refused worker must not be created or posted: created=%d events=%v", lifecycle.created, world.journal.events)
+			}
+		})
 	}
 }
 
-func TestDelegateAcceptsBypassOnAnUnenforcedWorker(t *testing.T) {
-	var events []string
-	c := newWorkerModeCoordinator(t, "cypress", "bypass", &fakeCreator{}, &events)
+func TestDelegateAcceptsAModeTheWorkerCanHold(t *testing.T) {
+	for _, tc := range []struct{ name, vendor, asked string }{
+		{name: "bypass on an unenforced worker", vendor: "cypress", asked: "bypass"},
+		{name: "gated mode on an enforced worker", vendor: "banyan", asked: "ask"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			world, _ := workerModeWorld(t, tc.vendor, "bypass")
 
-	worker, err := c.DelegateWithPosture(context.Background(), contracts.DelegateRequest{
-		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
-	}, "bypass")
-	if err != nil {
-		t.Fatalf("bypass gates nothing, so it holds on any vendor: %v", err)
-	}
-	if want := []string{"posture:" + worker + ":bypass", "seed:" + worker}; !slices.Equal(events, want) {
-		t.Fatalf("events: got %v, want %v", events, want)
-	}
-}
-
-func TestDelegateAcceptsAGatedModeOnAnEnforcedWorker(t *testing.T) {
-	var events []string
-	c := newWorkerModeCoordinator(t, "banyan", "bypass", &fakeCreator{}, &events)
-
-	if _, err := c.DelegateWithPosture(context.Background(), contracts.DelegateRequest{
-		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
-	}, "ask"); err != nil {
-		t.Fatalf("an enforcing vendor holds ask: %v", err)
+			worker, err := world.coordinator().DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+				FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
+			}, tc.asked)
+			if err != nil {
+				t.Fatalf("%s must hold on %s: %v", tc.asked, tc.vendor, err)
+			}
+			if want := []string{"posture:" + worker + ":" + tc.asked, "seed:" + worker + "|lis le module"}; !slices.Equal(world.journal.events, want) {
+				t.Fatalf("events: got %v, want %v", world.journal.events, want)
+			}
+		})
 	}
 }
 
@@ -158,69 +140,26 @@ func TestPostureAcceptsAnEnforcedWorkerWhenTheHookWrites(t *testing.T) {
 	}
 }
 
-func TestSpawnClosesTheWorkerWhenItsPostureFailsAfterCreation(t *testing.T) {
-	var events []string
-	c := newWorkerModeCoordinator(t, "banyan", "bypass", &fakeCreator{}, &events)
-	closer := &fakeCloser{}
-	c.closer = closer
-	postureErr := errors.New("approval hook refused the mode")
-	c.posture = func(context.Context, string, string) error { return postureErr }
-
-	_, err := c.DelegateWithPosture(context.Background(), contracts.DelegateRequest{
-		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
-	}, "ask")
-	if !errors.Is(err, postureErr) {
-		t.Fatalf("the posture failure must reach the caller: got %v", err)
-	}
-	if len(closer.closed) != 1 || closer.closed[0] != "lead-scripter" {
-		t.Fatalf("the worker must be closed by force after a failed posture: closed %v", closer.closed)
-	}
-	if slices.Contains(events, "seed:lead-scripter") {
-		t.Fatal("a worker whose posture failed must never receive its task")
-	}
-}
-
-func TestDelegateToABackendAgentChecksTheModeAgainstItsBackend(t *testing.T) {
-	var events []string
-	creator := &fakeCreator{}
-	c := newWorkerModeCoordinator(t, "cypress", "bypass", creator, &events)
-	c.agents = fakeAgents{profiles: map[string]agent.Agent{"scripter": {Name: "scripter", Backend: "banyan"}}}
-
-	var checked string
-	enforce := c.workerMode
-	c.workerMode = func(name, vendor, mode string) error {
-		checked = vendor
-		return enforce(name, vendor, mode)
-	}
-
-	if _, err := c.DelegateWithPosture(context.Background(), contracts.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Task: "lis"}, "ask"); err != nil {
-		t.Fatalf("ask on a worker whose backend enforces it was refused before creation: %v", err)
-	}
-	if checked != "banyan" {
-		t.Fatalf("the mode must be checked against the backend the agent names: got %q", checked)
-	}
-}
-
 type spawnPath struct {
 	name  string
-	spawn func(*coordinator) error
+	spawn func(*coordination.Coordinator) error
 }
 
 func spawnPathsWithoutApprovals() []spawnPath {
 	return []spawnPath{
-		{name: "delegate", spawn: func(c *coordinator) error {
+		{name: "delegate", spawn: func(c *coordination.Coordinator) error {
 			_, err := c.Delegate(context.Background(), contracts.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Task: "lis"})
 			return err
 		}},
-		{name: "handoff", spawn: func(c *coordinator) error {
+		{name: "handoff", spawn: func(c *coordination.Coordinator) error {
 			_, err := c.Handoff(context.Background(), contracts.HandoffRequest{FromSession: "lead", ToAgent: "scripter", Task: "lis"})
 			return err
 		}},
-		{name: "fanout", spawn: func(c *coordinator) error {
+		{name: "fanout", spawn: func(c *coordination.Coordinator) error {
 			_, err := c.FanOut(context.Background(), contracts.FanOutRequest{FromSession: "lead", ToAgent: "scripter", Tasks: []string{"lis"}})
 			return err
 		}},
-		{name: "route", spawn: func(c *coordinator) error {
+		{name: "route", spawn: func(c *coordination.Coordinator) error {
 			_, _, err := c.Route(context.Background(), contracts.RouteRequest{FromSession: "lead", Task: "lis"})
 			return err
 		}},
@@ -234,15 +173,12 @@ type spawnBackendCase struct {
 	wantVendor   string
 }
 
-func spawnOnBackend(t *testing.T, tc spawnBackendCase, path spawnPath) (*fakeCreator, []string, error) {
+func spawnOnBackend(t *testing.T, tc spawnBackendCase, path spawnPath) (*fakeLifecycle, []string, error) {
 	t.Helper()
-	var events []string
-	creator := &fakeCreator{}
-	c := newWorkerModeCoordinator(t, tc.leadVendor, "plan", creator, &events)
-	scripter := agent.Agent{Name: "scripter", Backend: tc.agentBackend, Tags: []string{"lis"}}
-	c.agents = fakeAgents{profiles: map[string]agent.Agent{"scripter": scripter}, roster: []agent.Agent{scripter}}
-	err := path.spawn(c)
-	return creator, events, err
+	world, lifecycle := workerModeWorld(t, tc.leadVendor, "plan")
+	world.hire(agent.Agent{Name: "scripter", Backend: tc.agentBackend, Tags: []string{"lis"}})
+	err := path.spawn(world.coordinator())
+	return lifecycle, world.journal.events, err
 }
 
 func TestEverySpawnPathAcceptsTheCapOnABackendThatEnforcesIt(t *testing.T) {
@@ -252,15 +188,15 @@ func TestEverySpawnPathAcceptsTheCapOnABackendThatEnforcesIt(t *testing.T) {
 	} {
 		for _, path := range spawnPathsWithoutApprovals() {
 			t.Run(tc.name+"/"+path.name, func(t *testing.T) {
-				creator, events, err := spawnOnBackend(t, tc, path)
+				lifecycle, events, err := spawnOnBackend(t, tc, path)
 				if err != nil {
 					t.Fatalf("plan on a backend that holds it was refused: %v", err)
 				}
-				if want := []string{"posture:lead-scripter:plan", "seed:lead-scripter"}; !slices.Equal(events, want) {
+				if want := []string{"posture:lead-scripter:plan", "seed:lead-scripter|lis"}; !slices.Equal(events, want) {
 					t.Fatalf("events = %v, want %v", events, want)
 				}
-				if creator.vendor != tc.wantVendor {
-					t.Fatalf("created on vendor %q, want %q", creator.vendor, tc.wantVendor)
+				if lifecycle.vendor != tc.wantVendor {
+					t.Fatalf("created on vendor %q, want %q", lifecycle.vendor, tc.wantVendor)
 				}
 			})
 		}
@@ -274,12 +210,12 @@ func TestEverySpawnPathRefusesTheCapOnABackendThatCannotEnforceIt(t *testing.T) 
 	} {
 		for _, path := range spawnPathsWithoutApprovals() {
 			t.Run(tc.name+"/"+path.name, func(t *testing.T) {
-				creator, events, err := spawnOnBackend(t, tc, path)
+				lifecycle, events, err := spawnOnBackend(t, tc, path)
 				if key, ok := keyedKey(err); !ok || key != clitext.SessionModeUnsupported {
 					t.Fatalf("plan on a backend that cannot hold it = %v, want the localized refusal", err)
 				}
-				if creator.spec.Name != "" || len(events) != 0 {
-					t.Fatalf("the refused worker must not be created: spec=%+v events=%v", creator.spec, events)
+				if lifecycle.created != 0 || len(events) != 0 {
+					t.Fatalf("the refused worker must not be created: created=%d events=%v", lifecycle.created, events)
 				}
 			})
 		}

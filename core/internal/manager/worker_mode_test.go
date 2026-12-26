@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -31,9 +33,9 @@ func TestCheckWorkerModeAlwaysHoldsBypass(t *testing.T) {
 }
 
 func TestCheckWorkerModeRefusesAnUnknownMode(t *testing.T) {
-	var unknown *UnknownApprovalModeError
+	var unknown *approval.UnknownModeError
 	if err := CheckWorkerMode(enforcingGate, "w", "banyan", "nonsense"); !errors.As(err, &unknown) {
-		t.Fatalf("unknown mode: got %v, want UnknownApprovalModeError", err)
+		t.Fatalf("unknown mode: got %v, want UnknownModeError", err)
 	}
 }
 

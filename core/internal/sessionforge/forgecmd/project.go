@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
+	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
 )
 
 const (
@@ -49,7 +50,7 @@ type pullListing struct {
 func (c commands) projectIssues(name naming) contracts.LeafNode {
 	return c.onProject(name(verbProjectIssues), func(ctx context.Context, clone string) (any, error) {
 		list, err := c.Desk.ProjectIssues(ctx, clone)
-		return viewOfIssues(list), err
+		return viewOfIssues(list, worktreerules.Template{}), err
 	})
 }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
+	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
 )
 
 // FamilyName is the word every project listing starts with.
@@ -49,6 +50,7 @@ type Needs struct {
 	Listed         func(ctx context.Context, session string) bool
 	Close          func(ctx context.Context, session string) error
 	Clone          func(ctx context.Context, project, repository string) (string, error)
+	Template       func(session string) worktreerules.Template
 	Trust          func() reviewloop.Trust
 	Limit          time.Duration
 	SpawnLimit     time.Duration

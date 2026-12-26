@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
+	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
@@ -95,6 +96,13 @@ func (c commands) commentIssue(name naming) contracts.LeafNode {
 		ValueParam(paramBody, clitext.CmdParamSessionIssueBody, true)
 }
 
+func (c commands) template(session string) worktreerules.Template {
+	if c.Template == nil {
+		return worktreerules.Template{}
+	}
+	return c.Template(session)
+}
+
 func (c commands) listIssues(ctx context.Context, asked request) (contracts.Result, error) {
 	list, err := c.Desk.Issues(ctx, asked.session, sessionforge.IssueFilter{
 		State:  asked.Get(paramState),
@@ -104,7 +112,7 @@ func (c commands) listIssues(ctx context.Context, asked request) (contracts.Resu
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return cli.Rendered(viewOfIssues(list), func(*clitext.Messages, i18n.Language) (string, error) {
+	return cli.Rendered(viewOfIssues(list, c.template(asked.session)), func(*clitext.Messages, i18n.Language) (string, error) {
 		return c.issuesText(asked.language, list)
 	}), nil
 }
@@ -133,7 +141,7 @@ func (c commands) showIssue(ctx context.Context, asked request) (contracts.Resul
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	view := viewOfIssue(issue, "")
+	view := viewOfIssue(issue, "", c.template(asked.session))
 	return cli.Rendered(view, func(*clitext.Messages, i18n.Language) (string, error) {
 		return issueText(view), nil
 	}), nil
@@ -160,22 +168,22 @@ func (c commands) recordIssue(ctx context.Context, asked request) (contracts.Res
 	if !linked {
 		key = clitext.SessionIssueOpenedUnlinked
 	}
-	return cli.Rendered(openedIssueView{issueView: viewOfIssue(opened, ""), Linked: linked}, func(*clitext.Messages, i18n.Language) (string, error) {
+	return cli.Rendered(openedIssueView{issueView: viewOfIssue(opened, "", c.template(asked.session)), Linked: linked}, func(*clitext.Messages, i18n.Language) (string, error) {
 		return c.say(asked.language, key, clitext.Params{clitext.ParamNumber: opened.Ref.Number(), clitext.ParamURL: opened.URL})
 	}), nil
 }
 
-func viewOfIssues(list sessionforge.IssueList) issueListing {
+func viewOfIssues(list sessionforge.IssueList, template worktreerules.Template) issueListing {
 	views := make([]issueView, 0, len(list.Items))
 	for index := range list.Items {
-		view := viewOfIssue(list.Items[index], list.Viewer)
+		view := viewOfIssue(list.Items[index], list.Viewer, template)
 		view.Body = ""
 		views = append(views, view)
 	}
 	return issueListing{Issues: views, Truncated: list.Truncated}
 }
 
-func viewOfIssue(issue contracts.Issue, viewer string) issueView {
+func viewOfIssue(issue contracts.Issue, viewer string, template worktreerules.Template) issueView {
 	view := issueView{
 		Number:       issue.Ref.Number(),
 		Title:        issue.Title,
@@ -184,7 +192,7 @@ func viewOfIssue(issue contracts.Issue, viewer string) issueView {
 		Author:       issue.Author.Login,
 		Labels:       listed(issue.Labels),
 		Body:         issue.Body,
-		Branch:       sessionforge.IssueBranch(issue),
+		Branch:       sessionforge.IssueBranch(issue, template),
 		UpdatedAt:    stampOf(issue.UpdatedAt),
 		assignedView: assignedOf(issue.Assignees, viewer),
 	}

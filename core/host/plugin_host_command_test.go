@@ -20,7 +20,7 @@ func daemonPluginHost(t *testing.T) *exec.Cmd {
 
 func TestTheDaemonHoldsTheInputThatEndsItsPluginHost(t *testing.T) {
 	cmd := daemonPluginHost(t)
-	if !slices.Contains(cmd.Args, "--"+PluginHostStopWithStdinFlag) {
+	if !slices.Contains(cmd.Args, "--"+PluginHostStdinStopFlag) {
 		t.Fatalf("plugin-host argv %q does not tie it to its input", cmd.Args)
 	}
 	if cmd.Stdin == nil {

@@ -299,11 +299,11 @@ func startHubProbes(ctx context.Context, messages *clitext.Messages, gws []Deps,
 	}
 }
 
-// PluginHostStopWithStdinFlag names the plugin-host flag that ends it when its standard input closes.
-const PluginHostStopWithStdinFlag = "stop-with-stdin"
+// PluginHostStdinStopFlag names the plugin-host flag that ends it when its standard input closes.
+const PluginHostStdinStopFlag = "stop-with-stdin"
 
 func pluginHostCommand(ctx context.Context, self string) (*exec.Cmd, error) {
-	cmd := exec.CommandContext(ctx, self, "plugin-host", "--instance", "memory-0", "--"+PluginHostStopWithStdinFlag)
+	cmd := exec.CommandContext(ctx, self, "plugin-host", "--instance", "memory-0", "--"+PluginHostStdinStopFlag)
 	if _, err := cmd.StdinPipe(); err != nil {
 		return nil, err
 	}

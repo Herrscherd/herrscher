@@ -24,7 +24,7 @@ func runPluginHostChild() int {
 }
 
 func TestAPluginHostTiedToItsInputStopsWhenItsDaemonIsGone(t *testing.T) {
-	child, announced := pluginHostChild(t, "--"+host.PluginHostStopWithStdinFlag)
+	child, announced := pluginHostChild(t, "--"+host.PluginHostStdinStopFlag)
 	daemonEnd, err := child.StdinPipe()
 	if err != nil {
 		t.Fatal(err)

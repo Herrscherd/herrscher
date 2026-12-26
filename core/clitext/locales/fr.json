@@ -15354,6 +15354,66 @@
     "other": "skill {{.Name}} importée en version {{.Version}} ; le dossier source n'a pas été modifié, déplacé ni supprimé"
   },
   {
+    "id": "cli.host.skill_lib.copy",
+    "description": "cli.host.skill_lib.copy",
+    "other": "copie dans {{.Root}} : {{.State}}"
+  },
+  {
+    "id": "cli.host.skill_lib.root_unreadable",
+    "description": "cli.host.skill_lib.root_unreadable",
+    "other": "racine {{.Root}} illisible : {{.Reason}}"
+  },
+  {
+    "id": "cli.host.skill_lib.use_agent",
+    "description": "cli.host.skill_lib.use_agent",
+    "other": "utilisée par l'agent {{.Agent}}"
+  },
+  {
+    "id": "cli.host.skill_lib.use_default",
+    "description": "cli.host.skill_lib.use_default",
+    "other": "utilisée par les sessions sans agent"
+  },
+  {
+    "id": "cli.host.skill_lib.use_always",
+    "description": "cli.host.skill_lib.use_always",
+    "other": "toujours"
+  },
+  {
+    "id": "cli.host.skill_lib.use_when",
+    "description": "cli.host.skill_lib.use_when",
+    "other": "quand {{.When}} existe dans le dossier de la session"
+  },
+  {
+    "id": "cli.host.skill_reason.active",
+    "description": "cli.host.skill_reason.active",
+    "other": "chargée"
+  },
+  {
+    "id": "cli.host.skill_reason.not_activated",
+    "description": "cli.host.skill_reason.not_activated",
+    "other": "non activée"
+  },
+  {
+    "id": "cli.host.skill_reason.condition_unmet",
+    "description": "cli.host.skill_reason.condition_unmet",
+    "other": "sa condition n'est pas remplie dans le dossier de la session"
+  },
+  {
+    "id": "cli.host.skill_reason.unreadable",
+    "description": "cli.host.skill_reason.unreadable",
+    "other": "sa fiche ne peut pas être lue"
+  },
+  {
+    "id": "cli.host.skill_reason.not_visible",
+    "description": "cli.host.skill_reason.not_visible",
+    "other": "son propriétaire n'est pas visible pour cet appelant"
+  },
+  {
+    "id": "cli.host.skill_reason.condition_unknown",
+    "description": "cli.host.skill_reason.condition_unknown",
+    "other": "sa condition ne peut pas être vérifiée : {{.Reason}}"
+  },
+  {
     "id": "cli.host.skill_lib.promoted",
     "description": "cli.host.skill_lib.promoted",
     "other": "skill {{.Name}} promue en version {{.Version}} depuis {{.Key}} ; la mémoire n'a pas été modifiée"

@@ -313,3 +313,30 @@ func TestAbandonedSessionsReportsAFailedListing(t *testing.T) {
 		t.Fatal("a failed listing returned no error")
 	}
 }
+
+func TestAnUnreadableManifestWhoseDirectoryCannotBeRetiredSetsTheWholeDirectoryAside(t *testing.T) {
+	lib, _ := libraryWithSkills(t, "web")
+	base := projectionBase(t)
+	projectSession(t, lib, base, "alpha", "web")
+	writeText(t, filepath.Join(base, ".manifest-alpha.json"), "{not json")
+	if err := os.RemoveAll(filepath.Join(base, "alpha")); err != nil {
+		t.Fatal(err)
+	}
+	writeText(t, filepath.Join(base, "alpha"), "a file where the session directory was")
+	standings := activeWeb(t, lib)
+	report, err := lib.Project(context.Background(), Projection{Base: base, Session: "alpha", Dirs: projectionDirs()}, standings)
+	if err == nil {
+		t.Fatal("err = nil, want the failed retirement returned")
+	}
+	if !slices.Contains(report.SetAside, ".kept/alpha/alpha-1") {
+		t.Fatalf("set aside = %v, want the blocking entry reported", report.SetAside)
+	}
+	assertGone(t, filepath.Join(base, "alpha"))
+	if got := readText(t, filepath.Join(base, ".kept", "alpha", "alpha-1")); got != "a file where the session directory was" {
+		t.Fatalf("set-aside entry kept as %q", got)
+	}
+	projectAs(t, lib, base, "")
+	if _, err := os.Stat(copyPath(base, "alpha", testSkillsDir(), "web")); err != nil {
+		t.Fatalf("the next tour did not project the skill, stat err = %v", err)
+	}
+}

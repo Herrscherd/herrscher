@@ -65,45 +65,66 @@ func (p projects) ProjectName(id string) (string, bool) {
 }
 
 type uses struct {
-	byDefault map[string]bool
-	byAgent   map[string]map[string]bool
+	byDefault map[string]skilllibrary.Activation
+	byAgent   map[string]map[string]skilllibrary.Activation
 }
 
 func (u uses) SkillAgentUseHas(agent, name string) bool {
-	return u.byAgent[agent][name]
+	_, held := u.byAgent[agent][name]
+	return held
 }
 
 func (u uses) SkillDefaultUseHas(name string) bool {
-	return u.byDefault[name]
+	_, held := u.byDefault[name]
+	return held
 }
 
 func (u uses) SetSkillAgentUse(agent string, activation skilllibrary.Activation, use bool) (bool, error) {
 	kept := u.byAgent[agent]
 	if kept == nil {
-		kept = make(map[string]bool)
+		kept = make(map[string]skilllibrary.Activation)
 		u.byAgent[agent] = kept
 	}
-	turn(kept, activation.Name, use)
+	turn(kept, activation, use)
 	return !use && len(kept) == 0, nil
 }
 
 func (u uses) SetSkillDefaultUse(activation skilllibrary.Activation, use bool) error {
-	turn(u.byDefault, activation.Name, use)
+	turn(u.byDefault, activation, use)
 	return nil
 }
 
-func turn(kept map[string]bool, name string, use bool) {
+func (u uses) SkillUsesOf(name string) []skilllibrary.SkillUse {
+	var found []skilllibrary.SkillUse
+	for agent, kept := range u.byAgent {
+		if activation, held := kept[name]; held {
+			found = append(found, skilllibrary.SkillUse{Agent: agent, Condition: activation.Condition})
+		}
+	}
+	if activation, held := u.byDefault[name]; held {
+		found = append(found, skilllibrary.SkillUse{Condition: activation.Condition})
+	}
+	return found
+}
+
+func turn(kept map[string]skilllibrary.Activation, activation skilllibrary.Activation, use bool) {
 	if use {
-		kept[name] = true
+		kept[activation.Name] = activation
 		return
 	}
-	delete(kept, name)
+	delete(kept, activation.Name)
 }
+
+const hiddenAgent = "hidden"
 
 type agents []string
 
 func (a agents) Has(name string) bool {
 	return slices.Contains(a, name)
+}
+
+func (a agents) Visible(_ authz.Actor, name string) bool {
+	return name != hiddenAgent
 }
 
 type memory struct {
@@ -174,7 +195,7 @@ func newBench(t *testing.T) *bench {
 		registry: cli.NewRegistry(clitext.NewMessages()),
 		library:  skilllibrary.Open(root, nil),
 		circles:  make(circles),
-		uses:     uses{byDefault: make(map[string]bool), byAgent: make(map[string]map[string]bool)},
+		uses:     uses{byDefault: make(map[string]skilllibrary.Activation), byAgent: make(map[string]map[string]skilllibrary.Activation)},
 		memory:   holding(),
 		settings: Settings{Offered: true},
 	}
@@ -185,7 +206,7 @@ func newBench(t *testing.T) *bench {
 			Library: b.library,
 			Circles: b.circles,
 			Uses:    b.uses,
-			Agents:  agents{"writer"},
+			Agents:  agents{"writer", hiddenAgent},
 		}),
 		Acting: acting,
 		Lend: func(_ context.Context, use func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {

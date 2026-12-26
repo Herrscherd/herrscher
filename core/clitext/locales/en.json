@@ -15354,6 +15354,66 @@
     "other": "skill {{.Name}} imported as version {{.Version}}; the source folder was not modified, moved or deleted"
   },
   {
+    "id": "cli.host.skill_lib.copy",
+    "description": "cli.host.skill_lib.copy",
+    "other": "copy in {{.Root}}: {{.State}}"
+  },
+  {
+    "id": "cli.host.skill_lib.root_unreadable",
+    "description": "cli.host.skill_lib.root_unreadable",
+    "other": "root {{.Root}} cannot be read: {{.Reason}}"
+  },
+  {
+    "id": "cli.host.skill_lib.use_agent",
+    "description": "cli.host.skill_lib.use_agent",
+    "other": "used by agent {{.Agent}}"
+  },
+  {
+    "id": "cli.host.skill_lib.use_default",
+    "description": "cli.host.skill_lib.use_default",
+    "other": "used by the sessions without agent"
+  },
+  {
+    "id": "cli.host.skill_lib.use_always",
+    "description": "cli.host.skill_lib.use_always",
+    "other": "always"
+  },
+  {
+    "id": "cli.host.skill_lib.use_when",
+    "description": "cli.host.skill_lib.use_when",
+    "other": "when {{.When}} exists in the session folder"
+  },
+  {
+    "id": "cli.host.skill_reason.active",
+    "description": "cli.host.skill_reason.active",
+    "other": "loaded"
+  },
+  {
+    "id": "cli.host.skill_reason.not_activated",
+    "description": "cli.host.skill_reason.not_activated",
+    "other": "not activated"
+  },
+  {
+    "id": "cli.host.skill_reason.condition_unmet",
+    "description": "cli.host.skill_reason.condition_unmet",
+    "other": "its condition is not met in the session folder"
+  },
+  {
+    "id": "cli.host.skill_reason.unreadable",
+    "description": "cli.host.skill_reason.unreadable",
+    "other": "its record cannot be read"
+  },
+  {
+    "id": "cli.host.skill_reason.not_visible",
+    "description": "cli.host.skill_reason.not_visible",
+    "other": "its owner is not visible to this caller"
+  },
+  {
+    "id": "cli.host.skill_reason.condition_unknown",
+    "description": "cli.host.skill_reason.condition_unknown",
+    "other": "its condition cannot be checked: {{.Reason}}"
+  },
+  {
     "id": "cli.host.skill_lib.promoted",
     "description": "cli.host.skill_lib.promoted",
     "other": "skill {{.Name}} promoted as version {{.Version}} from {{.Key}}; the memory was not modified"

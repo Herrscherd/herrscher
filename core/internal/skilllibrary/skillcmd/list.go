@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -19,6 +20,7 @@ const (
 	originInstalled = "installed"
 	originConfig    = "config"
 	originLibrary   = "library"
+	originRoot      = "root"
 	scopeAgent      = "agent"
 	scopeProject    = "project"
 	scopeUser       = "user"
@@ -29,23 +31,26 @@ const (
 )
 
 type row struct {
-	Name        string   `json:"name"`
-	Label       string   `json:"label"`
-	Origin      string   `json:"origin"`
-	State       string   `json:"state,omitempty"`
-	Unreadable  bool     `json:"unreadable,omitempty"`
-	Approved    bool     `json:"approved"`
-	Sharing     string   `json:"sharing,omitempty"`
-	Scope       string   `json:"scope"`
-	Agents      []string `json:"agents,omitempty"`
-	LastSeen    string   `json:"lastSeen,omitempty"`
-	Description string   `json:"description,omitempty"`
-	Version     string   `json:"version,omitempty"`
-	MenuTokens  int      `json:"menuTokens"`
-	Path        string   `json:"path,omitempty"`
-	Offered     bool     `json:"offered"`
-	Owner       string   `json:"owner,omitempty"`
-	Source      string   `json:"source,omitempty"`
+	Name        string     `json:"name"`
+	Label       string     `json:"label"`
+	Origin      string     `json:"origin"`
+	State       string     `json:"state,omitempty"`
+	Unreadable  bool       `json:"unreadable,omitempty"`
+	Approved    bool       `json:"approved"`
+	Sharing     string     `json:"sharing,omitempty"`
+	Scope       string     `json:"scope"`
+	Agents      []string   `json:"agents,omitempty"`
+	LastSeen    string     `json:"lastSeen,omitempty"`
+	Description string     `json:"description,omitempty"`
+	Version     string     `json:"version,omitempty"`
+	MenuTokens  int        `json:"menuTokens"`
+	Path        string     `json:"path,omitempty"`
+	Offered     bool       `json:"offered"`
+	Owner       string     `json:"owner,omitempty"`
+	Source      string     `json:"source,omitempty"`
+	Uses        []setView  `json:"uses,omitempty"`
+	Copies      []copyView `json:"copies,omitempty"`
+	Reason      string     `json:"reason,omitempty"`
 }
 
 func (c commands) list(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -55,12 +60,19 @@ func (c commands) list(ctx context.Context, input contracts.Input) (contracts.Re
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		library, err := c.Desk.List(c.reader(ctx))
+		actor := c.reader(ctx)
+		library, err := c.Desk.List(actor)
+		if err != nil {
+			return contracts.Result{}, c.storageFault("", err)
+		}
+		copies, err := c.Desk.CopiesIn(actor, c.knownRoots())
 		if err != nil {
 			return contracts.Result{}, c.storageFault("", err)
 		}
 		limit := cli.Limit(input, paramLimit, cli.ListLimit)
 		kept := c.libraryRows(library)
+		c.placeRows(actor, kept, copies)
+		kept = append(kept, rootRows(copies.Roots)...)
 		rows := append(sessionRows(learned, settings, limit), kept...)
 		for _, name := range library.Damaged {
 			rows = append(rows, row{Name: name, Label: name, Origin: originLibrary, Unreadable: true})
@@ -164,6 +176,24 @@ func (c commands) libraryRows(library skilllibrary.Listing) []row {
 	return rows
 }
 
+func (c commands) placeRows(actor authz.Actor, rows []row, copies skilllibrary.Copies) {
+	for index := range rows {
+		uses, err := c.Desk.UsesOf(actor, rows[index].Name)
+		if err == nil {
+			rows[index].Uses = setViews(uses)
+		}
+		rows[index].Copies = copyViews(copies.Found, rows[index].Name)
+	}
+}
+
+func rootRows(faults []skilllibrary.RootFault) []row {
+	rows := make([]row, 0, len(faults))
+	for _, fault := range faults {
+		rows = append(rows, row{Name: fault.Root, Label: fault.Root, Origin: originRoot, Unreadable: true, Path: fault.Root, Reason: fault.Err.Error()})
+	}
+	return rows
+}
+
 func scopeOf(owner skilllibrary.Owner) string {
 	switch owner.Kind() {
 	case skilllibrary.OwnerPerson:
@@ -188,11 +218,21 @@ func (c commands) listText(lang i18n.Language, learned []contracts.Node, library
 	}
 	for index := range library {
 		found := &library[index]
+		if found.Origin == originRoot {
+			lines = append(lines, c.escapedText(lang, clitext.HostSkillLibRootUnreadable, clitext.Params{clitext.ParamRoot: found.Path, clitext.ParamReason: found.Reason}))
+			continue
+		}
 		key := clitext.Key(clitext.HostSkillLibListRow)
 		if found.Unreadable {
 			key = clitext.HostSkillLibContentUnreadable
 		}
 		lines = append(lines, texts.Text(key, clitext.Params{clitext.ParamName: found.Name, clitext.ParamOwner: found.Owner, clitext.ParamSource: found.Source, clitext.ParamVersion: found.Version}))
+		for _, use := range found.Uses {
+			lines = append(lines, "\t"+c.useText(lang, use))
+		}
+		for _, copied := range found.Copies {
+			lines = append(lines, "\t"+c.copyText(lang, copied))
+		}
 	}
 	for _, name := range damaged {
 		lines = append(lines, texts.Text(clitext.HostSkillLibUnreadable, clitext.Params{clitext.ParamName: name}))

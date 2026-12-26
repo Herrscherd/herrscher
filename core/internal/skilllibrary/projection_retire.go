@@ -88,7 +88,7 @@ func setAsideUnreadable(base *os.Root, session string, dirs []string) (Projectio
 		return report, err
 	}
 	report.SetAside = append(report.SetAside, kept)
-	retired, err := retireHeld(base, session, dirs, make(manifest))
+	retired, err := retireOrSetAside(base, session, dirs, make(manifest))
 	report.SetAside = append(report.SetAside, retired.SetAside...)
 	report.Diverged = append(report.Diverged, retired.Diverged...)
 	return report, err
@@ -105,16 +105,16 @@ func retireHeld(base *os.Root, session string, dirs []string, held manifest) (Pr
 	)
 }
 
-func retireReplaced(base *os.Root, projection Projection, held manifest) (ProjectionReport, error) {
-	report, err := retireHeld(base, projection.Session, projection.Dirs, held)
+func retireOrSetAside(base *os.Root, session string, dirs []string, held manifest) (ProjectionReport, error) {
+	report, err := retireHeld(base, session, dirs, held)
 	if err == nil {
 		return report, nil
 	}
-	setAside, setErr := setAsideSession(base, projection.Session)
+	setAside, setErr := setAsideSession(base, session)
 	if setAside != "" {
 		report.SetAside = append(report.SetAside, setAside)
 	}
-	return report, errors.Join(err, setErr, removeIfPresent(base, recordName(projection.Session)))
+	return report, errors.Join(err, setErr, removeIfPresent(base, recordName(session)))
 }
 
 func setAsideSession(base *os.Root, session string) (string, error) {

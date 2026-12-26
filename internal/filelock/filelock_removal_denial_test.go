@@ -58,3 +58,22 @@ func TestALockHeldByAnotherWaitsForTheContext(t *testing.T) {
 		t.Fatalf("err = %v, want the context error: a lock held by another is not a refusal", err)
 	}
 }
+
+var errLooped = errors.New("the attempt looped without the context ending")
+
+func TestAStaleLockStopsWhenTheContextEnds(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	calls := 0
+	attempt := func() (func(), lockState, error) {
+		calls++
+		if calls > 1000 {
+			return nil, lockBusy, errLooped
+		}
+		return nil, lockStale, nil
+	}
+	_, err := acquireRemovable(ctx, attempt, isDenied, time.Second)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v after %d attempts, want context.Canceled before the attempts loop", err, calls)
+	}
+}

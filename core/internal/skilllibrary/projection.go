@@ -127,7 +127,7 @@ func (l *Library) projectIn(ctx context.Context, base *os.Root, projection Proje
 		return report, err
 	}
 	if prior.Incarnation != projection.Incarnation {
-		replaced, replaceErr := retireReplaced(base, projection, prior.Copies)
+		replaced, replaceErr := retireOrSetAside(base, projection.Session, projection.Dirs, prior.Copies)
 		report.SetAside = append(report.SetAside, replaced.SetAside...)
 		report.Diverged = append(report.Diverged, replaced.Diverged...)
 		if replaceErr != nil {

@@ -78,7 +78,6 @@ func acquireRemovable(ctx context.Context, attempt func() (func(), lockState, er
 		case err == nil && state == lockHeld:
 			return release, nil
 		case err == nil && state == lockStale:
-			continue
 		case err == nil:
 			denials.reset()
 		case !denied(err):

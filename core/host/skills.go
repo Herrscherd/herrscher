@@ -74,6 +74,10 @@ func (agentHomes) Has(name string) bool {
 	return known
 }
 
+func (agentHomes) Visible(authz.Actor, string) bool {
+	return true
+}
+
 type skillCircles struct {
 	store *state.State
 }

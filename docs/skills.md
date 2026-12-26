@@ -496,6 +496,21 @@ is active in a session only once `skill activate` adds it to that session's set 
 "Activating library skills"), so right after a promotion the learned skill is still the only one
 that loads.
 
+## Where a skill is used and where its copies are
+
+`skill show <name>` and `skill list` tell the operator of this machine where a library skill is
+used and where copies of it sit outside the library. Both are reserved to the local operator: a
+linked person and a session get neither the roots nor the paths, and the fields are absent from
+`--json` rather than empty.
+
+- Uses: each agent that activates the skill, with its condition (`always`, or `when <file>
+  exists in the session folder`), and the sessions without agent when the default set holds it.
+  An agent the caller may not see is neither named nor counted.
+- Copies: each folder of an installed or configured root that holds a skill of the same name,
+  with the same states as `skill import` (identical, older, diverged, unreadable). The roots are
+  read once per command, and a root that cannot be read is reported with its reason without
+  failing the command. Nothing is written to a root: the copies are only described.
+
 ## Projection into each session
 
 Each session gets its own copy of the library skills it may load, in a directory herrscher owns:
@@ -562,15 +577,17 @@ incarnation that is no longer the session's touches nothing, and so does a sync 
 cannot be read. If `.kept` or `.kept/<session>` is a symbolic link or a file, the sync that needs it
 fails with an error and moves nothing, so no copy is written outside the projection.
 
-A manifest that cannot be parsed is set aside with the session directory under `.kept` and reported,
-and nothing is erased. The sync then projects into an empty directory in the same turn. If the
-manifest cannot be set aside, the sync fails and projects nothing.
+A manifest that cannot be parsed is set aside under `.kept` and reported, with the copies of the session
+directory, and nothing is erased. The session directory itself stays in place and is reused: the sync
+then projects into it in the same turn. If the manifest cannot be set aside, the sync fails and projects
+nothing. If the copies cannot be retired either, the whole session directory is set aside as well, so
+the turn reads none of it.
 
 When a session is closed, its projection is retired in the same way and its directory, manifest and
 lock are removed. The wait for the projection lock is bounded to 5 seconds per session, both at a
 close and when the daemon starts and sweeps the projections of sessions gone while it was stopped. A
-projection that cannot be retired within the bound is logged and left in place, and the next start
-retries it. A lock file that the system refuses to open for more than 2 seconds makes the sync fail
+close does not fail on that bound: a projection that cannot be retired within it is logged and left in
+place, and the next start retries it. A lock file that the system refuses to open for more than 2 seconds makes the sync fail
 with that error, instead of waiting for the sync's own deadline.
 
 Copies in the session's own roots (repo, `~/.claude/skills`, config roots) are left byte for byte

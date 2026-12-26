@@ -62,6 +62,11 @@ type Standing struct {
 	Current Version
 }
 
+// Reasons lists every reason a library skill can have in a session.
+func Reasons() []Reason {
+	return []Reason{ReasonActive, ReasonNotActivated, ReasonConditionUnmet, ReasonUnreadable, ReasonNotVisible, ReasonConditionUnknown}
+}
+
 // Standings returns the standing of every skill of the library for a session whose skill directory is dir, sorted by name. A skill whose owner the visible func does not admit is ReasonNotVisible, whatever its activation: activating a skill does not share it. A nil visible admits no owner. A skill whose condition cannot be checked is ReasonConditionUnknown, and its error is joined into the returned error. A skill whose record cannot be read is listed as ReasonUnreadable and its error is joined into the returned error; the readable standings are returned with it, so a broken record never hides the others. A library that cannot be listed returns no standings at all, so the caller keeps the set it already has.
 func Standings(lib *Library, uses []Activation, dir string, visible func(Owner) bool) ([]Standing, error) {
 	listed, listErr := lib.scan()

@@ -13,7 +13,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
-	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/launchtest"
 )
@@ -422,8 +421,9 @@ func TestTheAccountNoticeOfAnAdoptedSessionNamesItsGateway(t *testing.T) {
 	}
 }
 
-func TestNewSessionRecordKeepsTheChosenConnection(t *testing.T) {
-	sess := newSessionRecord(createRequest{name: "revue", connection: "banyan:key-1"}, workplace.Placed{})
+func TestACreatedSessionKeepsTheChosenConnection(t *testing.T) {
+	h, _, st := forumHandler(t)
+	sess := createdSession(t, h, st, args("name", "revue", "vendor", "banyan", "connection", "banyan:key-1"))
 	if sess.Connection != "banyan:key-1" {
 		t.Fatalf("session connection = %q, want banyan:key-1", sess.Connection)
 	}

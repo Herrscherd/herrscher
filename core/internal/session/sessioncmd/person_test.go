@@ -104,7 +104,7 @@ func TestASessionStartedByALinkedIdentityIsNotAGuest(t *testing.T) {
 
 func sessionVerb(t *testing.T, h *stage, verb string) authz.Verb {
 	t.Helper()
-	leaves, err := h.SessionLifecycleCommands()
+	leaves, err := LifecycleCommands(h.needs())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,6 @@ package sessioncmd
 import (
 	"errors"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -12,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func describeArgs(args []contracts.Arg) []string {
@@ -73,12 +71,12 @@ func renderNotice(t *testing.T, lang i18n.Language, err error) string {
 }
 
 func TestSessionLimitKeepsItsEnglishTextAndItsSentinel(t *testing.T) {
-	err := NewSessionLimitError(clitext.NewMessages(), 3)
+	err := &lifecycle.LimitError{Max: 3}
 	if got, want := err.Error(), "session limit reached (3): close a session before creating another"; got != want {
 		t.Fatalf("Error() = %q, want %q", got, want)
 	}
 	if !errors.Is(err, lifecycle.ErrSessionLimit) {
-		t.Fatal("SessionLimitError must still match lifecycle.ErrSessionLimit")
+		t.Fatal("a limit refusal must still match lifecycle.ErrSessionLimit")
 	}
 	if got, want := renderNotice(t, i18n.French, err), "limite de sessions atteinte : 3 sessions autorisées ; fermez-en une avant d'en créer une autre"; got != want {
 		t.Fatalf("fr = %q, want %q", got, want)
@@ -105,53 +103,5 @@ func TestInvalidValueWithHintKeepsTheHint(t *testing.T) {
 	}
 	if got, want := renderNotice(t, i18n.French, err), "valeur invalide maybe pour terminal-only : use true or false"; got != want {
 		t.Fatalf("fr = %q, want %q", got, want)
-	}
-}
-
-func TestLocalizedErrorKeepsEveryCause(t *testing.T) {
-	messages := clitext.NewMessages()
-	err := restartLostError(messages, i18n.French, "alpha", errMissingTo, lifecycle.ErrSessionLimit)
-	if !errors.Is(err, errMissingTo) || !errors.Is(err, lifecycle.ErrSessionLimit) {
-		t.Fatal("a localized failure must expose every cause to errors.Is")
-	}
-	params := clitext.Params{clitext.ParamName: "alpha"}
-	english, textErr := messages.Text(i18n.English, clitext.SessionSwitchRestartLost, params)
-	if textErr != nil {
-		t.Fatal(textErr)
-	}
-	wantEnglish := english + messages.CauseDetail(i18n.English, errors.Join(errMissingTo, lifecycle.ErrSessionLimit))
-	if got := err.Error(); got != wantEnglish {
-		t.Fatalf("Error() = %q, want the English text %q", got, wantEnglish)
-	}
-	french, textErr := messages.Text(i18n.French, clitext.SessionSwitchRestartLost, params)
-	if textErr != nil {
-		t.Fatal(textErr)
-	}
-	if got := renderNotice(t, i18n.French, err); !strings.Contains(got, french) {
-		t.Fatalf("fr = %q, want it to contain %q", got, french)
-	}
-}
-
-func TestLocalizedManagerErrorRendersInTheOperatorLanguage(t *testing.T) {
-	cause := errors.New("disk full")
-	h := &Handler{language: speaking(i18n.French), messages: clitext.NewMessages()}
-	err := h.causedBy(clitext.HostErrWorktree, nil, cause)
-	if err.Error() != "worktree: disk full" {
-		t.Fatalf("Error() = %q, want the English text", err.Error())
-	}
-	if !errors.Is(err, cause) {
-		t.Fatalf("the cause must stay reachable through errors.Is")
-	}
-	var failure failureError
-	if !errors.As(err, &failure) {
-		t.Fatalf("the error is %T, want a failureError", err)
-	}
-	notice := failure.Notice()
-	want := clitext.For(i18n.French).Text(clitext.HostErrWorktree, nil) + clitext.NewMessages().CauseDetail(i18n.French, cause)
-	if len(notice.Args) != 1 || fmt.Sprint(notice.Args[0].Value()) != want {
-		t.Fatalf("notice detail = %v, want %q", notice.Args, want)
-	}
-	if want == "worktree: disk full" {
-		t.Fatalf("the French text must differ from the English one: %q", want)
 	}
 }

@@ -60,7 +60,7 @@ func TestSessionCreateWithoutProjectRunsInAScratchFolderNotARootCheckout(t *test
 
 func TestSessionCreateWithoutProjectReplyNamesTheMissingProject(t *testing.T) {
 	f := newHomeFixture(t)
-	if !strings.Contains(f.reply, f.h.text(clitext.SessionNoProjectBanner, nil)) {
+	if !strings.Contains(f.reply, f.h.needs().text(clitext.SessionNoProjectBanner, nil)) {
 		t.Fatalf("reply %q does not announce the missing project", f.reply)
 	}
 }
@@ -165,7 +165,7 @@ func TestAttachSessionRefusesASessionThatJoinedAProjectMeanwhile(t *testing.T) {
 	if _, err := f.h.needs().openProject(localCtx(), args("name", "demo", "project", "lib")); err != nil {
 		t.Fatal(err)
 	}
-	_, err := f.h.attachSession(openProjectRequest{name: "demo", project: "lib"}, workplace.Placed{Project: "lib", Repository: "api", Folder: "/ws/api/other", Base: "main"})
+	_, _, err := f.h.needs().Desk.Memberships.Attach(localCtx(), "demo", workplace.Placed{Project: "lib", Repository: "api", Folder: "/ws/api/other", Base: "main"})
 	if !errors.Is(err, lifecycle.ErrHasProject) {
 		t.Fatalf("err = %v, want lifecycle.ErrHasProject", err)
 	}

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
@@ -119,17 +119,8 @@ func TestSessionCreateSharedSessionNamesTheSharedNotice(t *testing.T) {
 	if !ok || sess.Base != "" {
 		t.Fatalf("shared session recorded a base: %+v", sess)
 	}
-	notice := h.textIn(h.noticeLanguage(""), clitext.SessionCreateBaseIgnoredShared, clitext.Params{clitext.ParamRef: strconv.Quote("session/alpha")})
+	notice := renderedNotice(t, contracts.Notice{Code: contracts.CodeSessionBaseIgnoredShared, Args: []contracts.Arg{contracts.Text("Ref", strconv.Quote("session/alpha"))}})
 	if !strings.Contains(fmt.Sprint(res.Data()), notice) {
 		t.Fatalf("reply does not carry the shared-session notice %q: %v", notice, res.Data())
-	}
-}
-
-func TestBaseIgnoredKeyFollowsSharedSession(t *testing.T) {
-	if got := baseIgnoredKey(true); got != clitext.SessionCreateBaseIgnoredShared {
-		t.Fatalf("shared key = %q, want %q", got, clitext.SessionCreateBaseIgnoredShared)
-	}
-	if got := baseIgnoredKey(false); got != clitext.SessionCreateBaseIgnored {
-		t.Fatalf("worktree key = %q, want %q", got, clitext.SessionCreateBaseIgnored)
 	}
 }

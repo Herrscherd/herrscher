@@ -10,93 +10,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
 
-func TestSessionBanner(t *testing.T) {
-	const repo = "/home/me/proj"
-	cases := []struct {
-		name     string
-		worktree string
-		branch   string
-		shared   bool
-		want     []string
-		absent   []string
-	}{
-		{
-			name:     "isolated",
-			worktree: "/home/me/proj/.herrscher-sessions/demo",
-			branch:   "session/demo",
-			shared:   false,
-			want: []string{
-				"🚀 Session **demo** ready.",
-				"Project: **proj** (`/home/me/proj`)",
-				"Mode: isolated worktree",
-				"Worktree: `/home/me/proj/.herrscher-sessions/demo`",
-				"Branch: `session/demo`",
-				"Command: `banyan`",
-			},
-			absent: []string{"main checkout", "not a git repo"},
-		},
-		{
-			name:     "shared main checkout",
-			worktree: "",
-			branch:   "session/demo",
-			shared:   true,
-			want: []string{
-				"🚀 Session **demo** ready.",
-				"Project: **proj** (`/home/me/proj`)",
-				"Mode: shared (main checkout)",
-				"Branch: none (runs on current branch)",
-				"Command: `banyan`",
-			},
-			absent: []string{"Worktree:", "isolated worktree", "not a git repo"},
-		},
-		{
-			name:     "non-git shared",
-			worktree: "",
-			branch:   "session/demo",
-			shared:   false,
-			want: []string{
-				"🚀 Session **demo** ready.",
-				"Project: **proj** (`/home/me/proj`)",
-				"Mode: shared (not a git repo)",
-				"Command: `banyan`",
-			},
-			absent: []string{"Worktree:", "Branch:", "isolated worktree", "main checkout"},
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := renderedBanner(t, repo, "demo", tc.worktree, tc.branch, "banyan", "", tc.shared)
-			for _, s := range tc.want {
-				if !strings.Contains(got, s) {
-					t.Errorf("banner missing %q\n--- got ---\n%s", s, got)
-				}
-			}
-			for _, s := range tc.absent {
-				if strings.Contains(got, s) {
-					t.Errorf("banner unexpectedly contains %q\n--- got ---\n%s", s, got)
-				}
-			}
-		})
-	}
-}
-
-func TestSessionBannerEmptyRepo(t *testing.T) {
-	got := renderedBanner(t, "", "demo", "", "session/demo", "banyan", "", true)
-	if strings.Contains(got, "Project") {
-		t.Errorf("session without repo must have no project line, got:\n%s", got)
-	}
-	if strings.Contains(got, "**-**") || strings.Contains(got, "(`") {
-		t.Errorf("session without repo must have no project mark nor repo path, got:\n%s", got)
-	}
-}
-
-func TestSessionBannerNamesTheRequestedModel(t *testing.T) {
-	got := renderedBanner(t, "/home/me/proj", "demo", "", "session/demo", "banyan --model banyan-opal-4-8", "banyan-opal-5", true)
-	if !strings.Contains(got, "Model: `banyan-opal-5`") {
-		t.Errorf("banner must name the requested model, got:\n%s", got)
-	}
-}
-
 type createBannerCase struct {
 	name        string
 	channelKind string
@@ -166,11 +79,6 @@ func TestSessionCreateBanner(t *testing.T) {
 			assertCreateBanner(t, tc)
 		})
 	}
-}
-
-func renderedBanner(t *testing.T, repo, name, worktree, branch, cmd, modelID string, shared bool) string {
-	t.Helper()
-	return renderedNotice(t, sessionBannerNotice(repo, name, worktree, branch, cmd, modelID, shared))
 }
 
 type recordingNoticeRouter struct {

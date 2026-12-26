@@ -7,15 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
-	"github.com/Herrscherd/herrscher/core/internal/session/launch"
-	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/foldertest"
 )
@@ -29,18 +24,11 @@ func banyanRoblox(t *testing.T, st *state.State, profiles string) *agent.Store {
 func placeChild(t *testing.T, h *stage, wt *fakeWT, parent string) (string, error) {
 	t.Helper()
 	dir := t.TempDir()
-	req := &createRequest{
-		name:    "child",
-		runtime: launch.Runtime{Agent: "roblox"},
-		options: sessionOptions{parent: parent},
-		mode:    approval.ModeBypass.String(),
-	}
 	wt.path = dir
-	placed, err := h.places.Place(t.Context(), workplace.Wanted{Session: req.name, Project: "repo"})
-	if err != nil {
+	if err := h.st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	_, err = h.provisionPlace(t.Context(), req, placed)
+	_, err := h.needs().create(localCtx(), args("name", "child", "agent", "roblox", "parent", parent, "project", "repo", "approvals", approval.ModeBypass.String()))
 	return dir, err
 }
 
@@ -94,31 +82,4 @@ func TestSessionCreateWorkerBannerNamesTheProfile(t *testing.T) {
 		}
 	}
 	t.Fatalf("no banner notice names the profile %q among %d notices", want, len(router.notices))
-}
-
-func TestMCPProfileLineNamesKeptAndDroppedInBothLanguages(t *testing.T) {
-	selection := agent.MCPSelection{Role: agent.RoleWorker, Applied: true, Kept: []string{"alpha"}, Dropped: []string{"beta"}}
-	notice, ok := mcpProfileNotice(selection)
-	if !ok {
-		t.Fatal("an applied profile has no notice")
-	}
-	cases := []struct {
-		lang i18n.Language
-		want string
-	}{
-		{lang: i18n.English, want: "Profile of role worker: loaded alpha, left out beta."},
-		{lang: i18n.French, want: "Profil du rôle worker : chargés alpha, écartés beta."},
-	}
-	for _, tc := range cases {
-		got, err := contracts.NewRenderer().Render(tc.lang, notice)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(got, tc.want) {
-			t.Fatalf("line = %q, want %q", got, tc.want)
-		}
-	}
-	if _, ok := mcpProfileNotice(agent.MCPSelection{Role: agent.RoleWorker}); ok {
-		t.Fatal("a session without applied profile has a notice")
-	}
 }

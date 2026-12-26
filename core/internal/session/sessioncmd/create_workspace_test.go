@@ -1,7 +1,6 @@
 package sessioncmd
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -9,8 +8,11 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -198,13 +200,15 @@ func TestSessionCreateRejectedAtLimit(t *testing.T) {
 	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	for i := range maxSessions {
+	const limit = 64
+	for i := range limit {
 		if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: fmt.Sprintf("s%d", i), ChannelID: fmt.Sprintf("c%d", i), Type: "text"}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := h.needs().create(localCtx(), args("name", "overflow")); err == nil {
-		t.Fatal("expected create to be rejected at the session limit")
+	_, err := h.needs().create(localCtx(), args("name", "overflow"))
+	if refused, ok := errors.AsType[*lifecycle.LimitError](err); !ok || refused.Max != limit {
+		t.Fatalf("err = %v, want the refusal at %d sessions", err, limit)
 	}
 }
 
@@ -304,7 +308,14 @@ func TestArchivingWithoutAnyChannelAdminSaysTheChannelStaysOpen(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
 	h := stageOver(t, homesOf(home.Needs{}), &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, st)
 
-	if note := h.tidyChannel(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1", Owned: true}); note == "" {
-		t.Fatal("the channel stayed open without a word")
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1", Owned: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	out, err := plain(h.needs().archive(localCtx(), args("name", "s1")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left := h.messages.For(i18n.English).Text(clitext.SessionChannelLeftOpen, nil); !strings.Contains(out, left) {
+		t.Fatalf("archive replied %q, want it to say the channel stays open", out)
 	}
 }

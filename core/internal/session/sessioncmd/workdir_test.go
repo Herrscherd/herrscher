@@ -218,12 +218,8 @@ func TestAStaleFolderSnapshotDoesNotClearABudgetPauseAtAdmission(t *testing.T) {
 	if err := st.SetPausedReason("keep", pause.Cost); err != nil {
 		t.Fatal(err)
 	}
-	sess, _ := st.FindSession("keep")
-	stale := sess
-	stale.PausedReason = pause.WorkdirGone
-
-	if err := h.admitWorkdir(stale); err != nil {
-		t.Fatalf("admitWorkdir = %v, want nil for a folder that is back", err)
+	if err := h.needs().Desk.Pauses.Lift("keep", pause.WorkdirGone); err != nil {
+		t.Fatalf("Lift = %v, want nil for a folder that is back", err)
 	}
 	current, _ := st.FindSession("keep")
 	if current.PausedReason != pause.Cost {

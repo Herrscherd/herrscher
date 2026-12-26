@@ -11,8 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/session/launch"
-	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/foldertest"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -62,13 +61,16 @@ func TestProvisionAgentPreparesTheBackendTheSessionLaunches(t *testing.T) {
 		{agent: "of-banyan", vendor: "cypress"},
 		{agent: "of-banyan", vendor: "", hooked: true},
 	} {
-		h, _ := twoAgentHandler(t)
-		dir := t.TempDir()
-		req := &createRequest{name: "child", runtime: launch.Runtime{Agent: tc.agent, Vendor: tc.vendor}, mode: "strict"}
-		place, err := h.provisionPlace(t.Context(), req, workplace.Placed{Folder: dir})
+		h, st := twoAgentHandler(t)
+		if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
+			t.Fatal(err)
+		}
+		out, err := plain(h.needs().create(localCtx(), args("name", "child", "agent", tc.agent, "vendor", tc.vendor, "project", "repo", "approvals", "strict")))
 		if err != nil {
 			t.Fatal(err)
 		}
+		sess, _ := st.FindSession("child")
+		dir := sess.Worktree
 		document := foldertest.Read(t, dir)
 		want := tc.vendor
 		if want == "" {
@@ -78,7 +80,7 @@ func TestProvisionAgentPreparesTheBackendTheSessionLaunches(t *testing.T) {
 		if !strings.HasPrefix(document.Persona, "SOUL OF ") || !foldertest.ServesSelfTools(t, dir) || len(foldertest.ServerNames(t, dir)) != 1 {
 			t.Fatalf("%s on %s: workspace = %+v, want the persona, the MCP server and the self tools", tc.agent, want, document)
 		}
-		warned := strings.Contains(h.approvalsNote(*req, place), "ungated")
+		warned := strings.Contains(out, "ungated")
 		if warned == tc.hooked {
 			t.Fatalf("%s on %s: warned ungated = %v, hooked = %v", tc.agent, want, warned, tc.hooked)
 		}
@@ -148,14 +150,13 @@ func TestSessionSwitchNeedsItsWorkspaceOnlyWhenItIsGated(t *testing.T) {
 
 func TestASessionThatAsksForApprovalsRecordsTheBackendItLaunches(t *testing.T) {
 	for mode, want := range map[string]string{"strict": "banyan", "": ""} {
-		h, _ := twoAgentHandler(t)
-		launchWorld(h).Commands = map[string]string{"": "banyan"}
-		req := &createRequest{name: "s1", mode: mode}
-		if _, err := h.provisionPlace(t.Context(), req, workplace.Placed{Folder: t.TempDir()}); err != nil {
+		h, st := twoAgentHandler(t)
+		if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 			t.Fatal(err)
 		}
-		if req.runtime.Vendor != want {
-			t.Fatalf("mode %q recorded the vendor %q, want %q", mode, req.runtime.Vendor, want)
+		launchWorld(h).Commands = map[string]string{"": "banyan"}
+		if sess := createdSession(t, h, st, args("name", "s1", "project", "repo", "approvals", mode)); sess.Vendor != want {
+			t.Fatalf("mode %q recorded the vendor %q, want %q", mode, sess.Vendor, want)
 		}
 	}
 }

@@ -105,10 +105,10 @@ func TestAReadOnlyMemberCannotResumeAProjectSession(t *testing.T) {
 	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.resumeSlot(asPrincipal("chat:2"), sess); !errors.Is(err, projects.ErrRole) {
+	if _, err := h.needs().resume(asPrincipal("chat:2"), args("name", "alpha")); !errors.Is(err, projects.ErrRole) {
 		t.Fatalf("a read-only member must not resume a session: got %v", err)
 	}
-	if _, err := h.resumeSlot(asPrincipal("chat:1"), sess); err != nil {
+	if _, err := h.needs().resume(asPrincipal("chat:1"), args("name", "alpha")); err != nil {
 		t.Fatalf("an admin resumes a session of the project: %v", err)
 	}
 }

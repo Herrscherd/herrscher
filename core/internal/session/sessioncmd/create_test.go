@@ -161,8 +161,8 @@ func TestSessionCreateRejectsUnknownLanguage(t *testing.T) {
 	}
 	_, err := h.needs().create(localCtx(), args("name", "beta", "lang", "klingon"))
 	var invalid *cli.InvalidValueError
-	if !errors.As(err, &invalid) || invalid.Field != langParam {
-		t.Fatalf("err %v, want cli.InvalidValueError on %s", err, langParam)
+	if !errors.As(err, &invalid) || invalid.Field != paramLanguage {
+		t.Fatalf("err %v, want cli.InvalidValueError on %s", err, paramLanguage)
 	}
 	if len(wt.created) != 0 || len(d.created) != 0 {
 		t.Fatalf("nothing should be created on rejection (wt=%v ch=%v)", wt.created, d.created)

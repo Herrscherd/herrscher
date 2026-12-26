@@ -144,6 +144,7 @@ type shownProfile struct {
 	FallbackModel   string          `json:"fallbackModel"`
 	SessionCost     float64         `json:"sessionCostBudget"`
 	Default         bool            `json:"default"`
+	DefaultReviewer bool            `json:"defaultReviewer"`
 	Tags            []string        `json:"tags"`
 	Reply           string          `json:"reply"`
 	Channels        []string        `json:"channels"`

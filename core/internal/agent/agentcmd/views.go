@@ -43,12 +43,13 @@ type profileView struct {
 type listedView struct {
 	profileView
 
-	Name      string   `json:"name"`
-	Home      string   `json:"home"`
-	Tags      []string `json:"tags"`
-	Backend   string   `json:"backend"`
-	Soul      string   `json:"soul"`
-	SoulError string   `json:"soul_error,omitempty"`
+	Name            string   `json:"name"`
+	Home            string   `json:"home"`
+	Tags            []string `json:"tags"`
+	Backend         string   `json:"backend"`
+	Soul            string   `json:"soul"`
+	SoulError       string   `json:"soul_error,omitempty"`
+	DefaultReviewer bool     `json:"defaultReviewer"`
 }
 
 type memoryBudgetView struct {
@@ -162,12 +163,13 @@ func rendered(view any, text string) contracts.Result {
 
 func viewOfListed(listed *agent.Listed) listedView {
 	view := listedView{
-		profileView: viewOfAgent(&listed.Agent, listed.Default),
-		Name:        listed.Agent.Name,
-		Home:        listed.Agent.Home,
-		Tags:        cli.Rows(listed.Agent.Tags),
-		Backend:     listed.Agent.Backend,
-		Soul:        listed.Soul,
+		profileView:     viewOfAgent(&listed.Agent, listed.Default),
+		Name:            listed.Agent.Name,
+		Home:            listed.Agent.Home,
+		Tags:            cli.Rows(listed.Agent.Tags),
+		Backend:         listed.Agent.Backend,
+		Soul:            listed.Soul,
+		DefaultReviewer: listed.DefaultReviewer,
 	}
 	if listed.SoulErr != nil {
 		view.SoulError = listed.SoulErr.Error()

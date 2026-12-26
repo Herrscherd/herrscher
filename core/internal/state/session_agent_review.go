@@ -56,7 +56,7 @@ func (s *State) SetAgentReview(name string, review *forge.AgentReview) error {
 }
 
 // FinishAgentReview records a verdict once, from the reviewer of the running review on its commit.
-func (s *State) FinishAgentReview(name, reviewer, incarnation, commit string, verdict forge.AgentReviewState, summary string, decidedAt time.Time) (bool, error) {
+func (s *State) FinishAgentReview(name, reviewer, incarnation, commit string, verdict forge.AgentReviewState, summary string, axes []forge.AxisRemarks, decidedAt time.Time) (bool, error) {
 	if !verdict.Decides() {
 		return false, fmt.Errorf("%w: %s", forge.ErrAgentReviewState, verdict)
 	}
@@ -70,7 +70,7 @@ func (s *State) FinishAgentReview(name, reviewer, incarnation, commit string, ve
 		return true
 	}
 	next := func(session *Session) {
-		session.AgentReview = session.AgentReview.Decided(verdict, summary, decidedAt)
+		session.AgentReview = session.AgentReview.Decided(verdict, summary, axes, decidedAt)
 	}
 	restore := func(session *Session) { session.AgentReview = previous }
 	return s.compareAndSetSession(name, holds, next, restore)

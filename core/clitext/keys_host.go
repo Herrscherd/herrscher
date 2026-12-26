@@ -20,6 +20,8 @@ const (
 	HostAgentBudgetSet              = "cli.host.agent.budget_set"
 	HostAgentDefaultSet             = "cli.host.agent.default_set"
 	HostAgentDefaultCleared         = "cli.host.agent.default_cleared"
+	HostAgentDefaultReviewerSet     = "cli.host.agent.default_reviewer_set"
+	HostAgentDefaultReviewerCleared = "cli.host.agent.default_reviewer_cleared"
 	HostAgentReplySet               = "cli.host.agent.reply_set"
 	HostAgentShowReply              = "cli.host.agent.show_reply"
 	HostAgentShowChannels           = "cli.host.agent.show_channels"
@@ -237,6 +239,8 @@ func hostKeys() map[Key][]string {
 		HostAgentBudgetSet:              {ParamName},
 		HostAgentDefaultSet:             {ParamName},
 		HostAgentDefaultCleared:         nil,
+		HostAgentDefaultReviewerSet:     {ParamName},
+		HostAgentDefaultReviewerCleared: nil,
 		HostAgentReplySet:               {ParamName, ParamRule},
 		HostAgentShowReply:              {ParamRule},
 		HostAgentShowChannels:           {ParamChannels},

@@ -8,7 +8,7 @@ import (
 )
 
 func TestTrustedLimitsKeepsOnlyWellFormedRows(t *testing.T) {
-	good := LimitRow{Window: contracts.LimitWeekly, Scope: "opus", UsedPercent: 42}
+	good := LimitRow{Window: contracts.LimitWeekly, Scope: "shared", UsedPercent: 42}
 	rows := []LimitRow{
 		good,
 		{Window: 0, UsedPercent: 1},

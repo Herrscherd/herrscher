@@ -1,7 +1,6 @@
 package host
 
 import (
-	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -54,6 +53,12 @@ func newConfiguredRelayFixture(t *testing.T, st *state.State, configure func(lea
 func (fx *relayFixture) fromLead(t *testing.T, inbound contracts.Inbound) (string, bool, error) {
 	t.Helper()
 	return fx.table.relayFrom("lead")(t.Context(), inbound)
+}
+
+func (fx *relayFixture) editQueued(t *testing.T, id, text string) error {
+	t.Helper()
+	_, err := runQueue(contracts.WithPrincipal(t.Context(), "chat:1"), t, fx.table, "edit", "--name", "lead", "--id", id, "--text", text)
+	return err
 }
 
 func (fx *relayFixture) staysWithLead(t *testing.T, inbound contracts.Inbound) {
@@ -153,8 +158,7 @@ func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := fx.lead.Backlog.Waiting()[0].ID
-	family := queueFamily{sessions: fx.table}
-	if err := family.moveToChild(context.Background(), fx.lead, id, "worker", "relis le diff"); err != nil {
+	if err := fx.editQueued(t, id, "@reviewer relis le diff"); err != nil {
 		t.Fatal(err)
 	}
 	if got := queuedTexts(fx.worker); len(got) != 1 || got[0] != "relis le diff" {
@@ -171,15 +175,12 @@ func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 }
 
 func TestAQueuedMessageWithAFileMovesToTheChildNamedAlone(t *testing.T) {
-	st := mentionState(t)
-	fx := newRelayFixtureOver(t, st)
+	fx := newRelayFixture(t)
 	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon", Attachments: []string{"plan.png"}}}); err != nil {
 		t.Fatal(err)
 	}
 	id := fx.lead.Backlog.Waiting()[0].ID
-	family := queueFamily{store: st, sessions: fx.table, messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}
-	input := contracts.Input{Args: map[string]string{paramName: "lead", paramQueueID: id, paramQueueText: "@reviewer"}}
-	if _, err := family.editRun(contracts.WithPrincipal(context.Background(), "chat:1"), input); err != nil {
+	if err := fx.editQueued(t, id, "@reviewer"); err != nil {
 		t.Fatal(err)
 	}
 	moved := fx.worker.Backlog.Waiting()
@@ -201,8 +202,7 @@ func TestAQueuedMessageRefusedByItsChildStaysAtItsPlaceInTheParent(t *testing.T)
 		t.Fatal(err)
 	}
 	before := fx.lead.Backlog.Waiting()
-	family := queueFamily{sessions: fx.table}
-	if err := family.moveToChild(context.Background(), fx.lead, before[1].ID, "worker", "relis"); err == nil {
+	if err := fx.editQueued(t, before[1].ID, "@reviewer relis"); err == nil {
 		t.Fatal("a full child accepted the moved message")
 	}
 	after := fx.lead.Backlog.Waiting()

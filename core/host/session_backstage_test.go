@@ -3,13 +3,10 @@ package host
 import (
 	"context"
 	"errors"
-	"fmt"
-	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -83,82 +80,6 @@ func hasHumanText(events []contracts.Event, text string) bool {
 	return false
 }
 
-func TestBackstageListsExchangesOfLiveAndClosedSubAgents(t *testing.T) {
-	st, partDir := backstageState(t)
-	sessions := &sessionTable{readAdmission: func(_ context.Context, session string) error {
-		if session == "w3" {
-			return &accessDeniedError{Reason: "w3"}
-		}
-		return nil
-	}}
-
-	view, err := backstageFor(context.Background(), st, partDir, sessions, "lead", 10)
-	if err != nil {
-		t.Fatalf("backstageFor: %v", err)
-	}
-	want := []backstageLine{
-		{Date: "2026-01-01T10:00:00Z", From: "lead", To: "w1", Kind: exchange.Brief, Text: "brief w1"},
-		{Date: "2026-01-01T10:01:00Z", From: "lead", To: "w2", Kind: exchange.Brief, Text: "brief w2"},
-		{Date: "2026-01-01T10:02:00Z", From: "w1", To: "lead", Kind: exchange.Report, Text: "rapport w1"},
-	}
-	if len(view.Entries) != len(want) {
-		t.Fatalf("entries = %+v, want %+v", view.Entries, want)
-	}
-	for i := range want {
-		if view.Entries[i] != want[i] {
-			t.Fatalf("entry %d = %+v, want %+v", i, view.Entries[i], want[i])
-		}
-	}
-	if !view.Hidden || view.Truncated {
-		t.Fatalf("hidden = %v truncated = %v, want true and false", view.Hidden, view.Truncated)
-	}
-}
-
-func TestBackstageTruncatesToTheNewestEntries(t *testing.T) {
-	st, partDir := backstageState(t)
-	sessions := &sessionTable{readAdmission: func(context.Context, string) error { return nil }}
-
-	view, err := backstageFor(context.Background(), st, partDir, sessions, "lead", 2)
-	if err != nil {
-		t.Fatalf("backstageFor: %v", err)
-	}
-	if !view.Truncated || len(view.Entries) != 2 || view.Entries[0].Text != "rapport w1" || view.Entries[1].Text != "secret" {
-		t.Fatalf("view = %+v, want the two newest entries and truncated true", view)
-	}
-}
-
-func TestBackstageRefusesAnUnknownSession(t *testing.T) {
-	st, partDir := backstageState(t)
-	sessions := &sessionTable{readAdmission: func(context.Context, string) error { return nil }}
-
-	if _, err := backstageFor(context.Background(), st, partDir, sessions, "absent", 10); err == nil {
-		t.Fatal("backstageFor on an unknown session returned no error")
-	}
-}
-
-func backstageState(t *testing.T) (*state.State, string) {
-	t.Helper()
-	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	partDir := t.TempDir()
-	mustAdd := func(sess state.Session) {
-		if err := st.AddSessionInSlot(sess, nil); err != nil {
-			t.Fatal(err)
-		}
-	}
-	mustAdd(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2", Transcript: "w2.closed-1"}}})
-	mustAdd(state.Session{Person: authz.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"})
-	mustAdd(state.Session{Person: authz.LocalPersonID, Name: "w3", ChannelID: "c-w3", Parent: "lead"})
-	appendBackstage(t, st, partDir, "lead", transcripts.Entry{Ts: "2026-01-01T10:02:00Z", Role: "user", Text: "rapport w1", From: "w1", Genre: exchange.Report})
-	appendBackstage(t, st, partDir, "lead", transcripts.Entry{Ts: "2026-01-01T10:03:00Z", Role: "user", Text: "question libre"})
-	appendBackstage(t, st, partDir, "w1", transcripts.Entry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "brief w1", From: "lead", Genre: exchange.Brief})
-	appendBackstage(t, st, partDir, "w2.closed-1", transcripts.Entry{Ts: "2026-01-01T10:01:00Z", Role: "user", Text: "brief w2", From: "lead", Genre: exchange.Brief})
-	appendBackstage(t, st, partDir, "w3", transcripts.Entry{Ts: "2026-01-01T10:04:00Z", Role: "user", Text: "secret", From: "lead", Genre: exchange.Brief})
-	return st, partDir
-}
-
 func appendBackstage(t *testing.T, st *state.State, partDir, session string, entry transcripts.Entry) {
 	t.Helper()
 	if err := transcripts.Append(st.Log(), transcripts.Path(partDir, session), entry); err != nil {
@@ -166,122 +87,24 @@ func appendBackstage(t *testing.T, st *state.State, partDir, session string, ent
 	}
 }
 
-func TestBackstageLimitRefusesANonNumericOrNegativeValue(t *testing.T) {
-	for _, raw := range []string{"abc", "-1", "1.5"} {
-		_, err := backstageLimit(contracts.Input{Args: map[string]string{backstageLimitParam: raw}})
-		if !errors.Is(err, errBackstageLimit) {
-			t.Fatalf("backstageLimit(%q) error = %v, want errBackstageLimit", raw, err)
-		}
+func TestBackstageLetsAnOrdinaryAdmissionErrorPropagate(t *testing.T) {
+	h, partDir := backstageRulesHub(t)
+	boom := errors.New("autorisation indisponible")
+	sessions := &sessionTable{readAdmission: func(context.Context, string) error { return boom }}
+
+	if _, err := newBackstage(h.st, partDir, sessions).Read(context.Background(), "revue", 10); !errors.Is(err, boom) {
+		t.Fatalf("backstage error = %v, want the ordinary admission error", err)
 	}
 }
 
-func TestBackstageLimitHasNoCeiling(t *testing.T) {
-	limit, err := backstageLimit(contracts.Input{Args: map[string]string{backstageLimitParam: "5000"}})
-	if err != nil || limit != 5000 {
-		t.Fatalf("backstageLimit(5000) = %d, %v, want 5000 and nil", limit, err)
-	}
-}
+func TestBackstageWithoutAnAdmissionHidesEverything(t *testing.T) {
+	h, partDir := backstageRulesHub(t)
 
-func TestBackstageLimitZeroReturnsEveryEntry(t *testing.T) {
-	st, partDir := backstageState(t)
-	sessions := &sessionTable{readAdmission: func(context.Context, string) error { return nil }}
-
-	all, err := backstageFor(context.Background(), st, partDir, sessions, "lead", 0)
+	view, err := newBackstage(h.st, partDir, &sessionTable{}).Read(context.Background(), "revue", 10)
 	if err != nil {
-		t.Fatalf("backstageFor: %v", err)
+		t.Fatalf("backstage: %v", err)
 	}
-	if all.Truncated || len(all.Entries) < 3 {
-		t.Fatalf("view = %+v, want every entry and truncated false", all)
+	if !view.Hidden || len(view.Lines) != 0 {
+		t.Fatalf("view = %+v, want nothing read and hidden true", view)
 	}
-}
-
-func TestBackstageTruncatedOnlyWhenAnExchangeIsDropped(t *testing.T) {
-	for _, tc := range []struct {
-		name      string
-		exchanges int
-		truncated bool
-	}{
-		{name: "exactly the limit", exchanges: 2, truncated: false},
-		{name: "one over the limit", exchanges: 3, truncated: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			st, partDir := exchangesOfOneSubagent(t, tc.exchanges)
-			sessions := &sessionTable{readAdmission: func(context.Context, string) error { return nil }}
-
-			view, err := backstageFor(context.Background(), st, partDir, sessions, "lead", 2)
-			if err != nil {
-				t.Fatalf("backstageFor: %v", err)
-			}
-			if view.Truncated != tc.truncated {
-				t.Fatalf("truncated = %v, want %v (view %+v)", view.Truncated, tc.truncated, view)
-			}
-			if len(view.Entries) != min(tc.exchanges, 2) {
-				t.Fatalf("entries = %+v, want %d", view.Entries, min(tc.exchanges, 2))
-			}
-			if last := view.Entries[len(view.Entries)-1].Text; last != fmt.Sprintf("brief %d", tc.exchanges-1) {
-				t.Fatalf("newest entry = %q, want brief %d", last, tc.exchanges-1)
-			}
-		})
-	}
-}
-
-func exchangesOfOneSubagent(t *testing.T, exchanges int) (*state.State, string) {
-	t.Helper()
-	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	partDir := t.TempDir()
-	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c-lead"}, nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"}, nil); err != nil {
-		t.Fatal(err)
-	}
-	for idx := range exchanges {
-		appendBackstage(t, st, partDir, "w1", transcripts.Entry{Ts: fmt.Sprintf("2026-01-01T10:%02d:00Z", idx), Role: "user", Text: fmt.Sprintf("brief %d", idx), From: "lead", Genre: exchange.Brief})
-	}
-	return st, partDir
-}
-
-func TestBackstageLeavesOutTheArchiveOfASubagentOfAnotherPerson(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		person string
-		listed bool
-	}{
-		{name: "the parent's person", person: authz.LocalPersonID, listed: true},
-		{name: "no person", person: "", listed: true},
-		{name: "another person", person: "other-person", listed: false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			st, partDir := closedSubagentOfPerson(t, tc.person)
-			sessions := &sessionTable{readAdmission: func(context.Context, string) error { return nil }}
-
-			view, err := backstageFor(context.Background(), st, partDir, sessions, "lead", 0)
-			if err != nil {
-				t.Fatalf("backstageFor: %v", err)
-			}
-			if listed := len(view.Entries) == 1; listed != tc.listed {
-				t.Fatalf("entries = %+v, want listed = %v", view.Entries, tc.listed)
-			}
-			if view.Hidden != !tc.listed {
-				t.Fatalf("hidden = %v, want %v", view.Hidden, !tc.listed)
-			}
-		})
-	}
-}
-
-func closedSubagentOfPerson(t *testing.T, person string) (*state.State, string) {
-	t.Helper()
-	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	partDir := t.TempDir()
-	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2", Transcript: "w2.closed-1", Person: person}}}, nil); err != nil {
-		t.Fatal(err)
-	}
-	appendBackstage(t, st, partDir, "w2.closed-1", transcripts.Entry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "brief w2", From: "lead", Genre: exchange.Brief})
-	return st, partDir
 }

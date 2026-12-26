@@ -1,11 +1,17 @@
 package host
 
 import (
+	"context"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
+	"github.com/Herrscherd/herrscher/core/internal/session/queuecmd"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func inputFrame(text string) backlog.Item {
@@ -26,4 +32,18 @@ func mustTake(t *testing.T, waiting *backlog.Backlog) backlog.Item {
 		t.Fatal("take found the queue empty")
 	}
 	return got
+}
+
+func runQueue(ctx context.Context, t *testing.T, sessions *sessionTable, args ...string) (string, error) {
+	t.Helper()
+	store := languageStore(t, state.Session{Person: authz.LocalPersonID, Name: "api"}, state.Session{Person: authz.LocalPersonID, Name: "lead"})
+	family, err := queuecmd.Family(queueNeeds(clitext.NewMessages(), fixedLanguage(i18n.English), store, sessions))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := newRegistry(clitext.NewMessages())
+	if err := reg.MountNative(family); err != nil {
+		t.Fatal(err)
+	}
+	return dispatchText(ctx, reg, append([]string{"queue"}, args...))
 }

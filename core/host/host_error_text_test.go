@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 )
 
 func TestEveryDeclaredHostErrorHasItsTextInEveryLanguage(t *testing.T) {
@@ -36,12 +37,12 @@ func TestEveryDeclaredHostErrorHasItsTextInEveryLanguage(t *testing.T) {
 }
 
 func TestHostErrorIsWrittenInTheCommandLanguage(t *testing.T) {
-	err := fmt.Errorf("session %q %w", "alpha", errNoPendingChoice)
+	err := fmt.Errorf("session %q %w", "alpha", live.ErrNoPendingChoice)
 	french := LocalizeError(clitext.NewMessages(), i18n.French, err)
 	if want := `session "alpha" n'a aucun choix en attente`; french.Error() != want {
 		t.Fatalf("french = %q, want %q", french.Error(), want)
 	}
-	if !errors.Is(french, errNoPendingChoice) {
+	if !errors.Is(french, live.ErrNoPendingChoice) {
 		t.Fatal("the localized error lost its sentinel")
 	}
 	if english := LocalizeError(clitext.NewMessages(), i18n.English, err); english.Error() != err.Error() {
@@ -71,12 +72,12 @@ func TestRegistryCommandErrorsAreWrittenInTheHostLanguage(t *testing.T) {
 }
 
 func TestRegistryErrorsFollowTheLiveOperatorLanguage(t *testing.T) {
-	live := newOperatorLanguage(i18n.English)
-	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: instance.Request{Instance: instance.Setting{Value: "inst"}}, StatePath: t.TempDir() + "/s.json", Language: i18n.English, live: live})
+	operator := newOperatorLanguage(i18n.English)
+	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: instance.Request{Instance: instance.Setting{Value: "inst"}}, StatePath: t.TempDir() + "/s.json", Language: i18n.English, live: operator})
 	if err != nil {
 		t.Fatal(err)
 	}
-	live.set(i18n.French)
+	operator.set(i18n.French)
 	_, err = reg.Dispatch(context.Background(), []string{"role", "revoke"})
 	if want := "nommez un principal (voir `role list`)"; err == nil || err.Error() != want {
 		t.Fatalf("role revoke error = %v, want %q after the live switch", err, want)

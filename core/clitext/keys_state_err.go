@@ -30,13 +30,6 @@ const (
 	StateFaultProjectRole            = "cli.state.err.project_role"
 	StateFaultPullRequestMismatch    = "cli.state.err.pull_request_mismatch"
 	StateFaultSalonInUse             = "cli.state.err.salon_in_use"
-	StateFaultLineCommentLimit       = "cli.state.err.line_comment_limit"
-	StateFaultLineCommentEmpty       = "cli.state.err.line_comment_empty"
-	StateFaultLineCommentBody        = "cli.state.err.line_comment_body"
-	StateFaultLineCommentPath        = "cli.state.err.line_comment_path"
-	StateFaultLineCommentLine        = "cli.state.err.line_comment_line"
-	StateFaultLineCommentMissing     = "cli.state.err.line_comment_missing"
-	StateFaultLineCommentPerson      = "cli.state.err.line_comment_person"
 	StateFaultNoSkillName            = "cli.state.err.skill_name_missing"
 	StateFaultSkillCondition         = "cli.state.err.skill_condition_invalid"
 	StateFaultPullRequestOpening     = "cli.state.err.pull_request_opening"
@@ -86,13 +79,6 @@ func stateErrKeys() map[Key][]string {
 		StateFaultProjectRole:            nil,
 		StateFaultPullRequestMismatch:    nil,
 		StateFaultSalonInUse:             nil,
-		StateFaultLineCommentLimit:       nil,
-		StateFaultLineCommentEmpty:       nil,
-		StateFaultLineCommentBody:        nil,
-		StateFaultLineCommentPath:        nil,
-		StateFaultLineCommentLine:        nil,
-		StateFaultLineCommentMissing:     nil,
-		StateFaultLineCommentPerson:      nil,
 		StateFaultNoSkillName:            nil,
 		StateFaultSkillCondition:         nil,
 		StateFaultPullRequestOpening:     nil,

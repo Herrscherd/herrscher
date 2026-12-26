@@ -19,8 +19,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
-	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/mention"
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/otelexport"
@@ -51,10 +51,7 @@ type sessionTable struct {
 	keeper        *mcpregistry.Keeper
 	relay         relay.Hub
 	readAdmission func(ctx context.Context, session string) error
-	salons        gatewaySalons
-	followGate    sync.Mutex
-	followLocks   map[string]*sync.Mutex
-	routes        mentionResolver
+	routes        mention.Resolver
 	mentionReads  mentionFacts
 
 	outboundMaxBytes int64
@@ -198,18 +195,6 @@ func (t *sessionTable) remindApproval(ctx context.Context, session, approvalID s
 	if driver := t.Asking(session); driver != nil {
 		remindApproval(ctx, driver, approvalID)
 	}
-}
-
-func (t *sessionTable) Submit(ctx context.Context, session string, inbound contracts.Inbound) error {
-	return t.SubmitFrom(ctx, session, inbound, exchange.Exchange{})
-}
-
-func (t *sessionTable) SubmitFrom(ctx context.Context, session string, inbound contracts.Inbound, sent exchange.Exchange) error {
-	driver := t.Lookup(session)
-	if driver == nil {
-		return &NotFoundError{Kind: liveSessionKind, Name: session}
-	}
-	return driver.Engine.Submit(ctx, inbound, sent, nil)
 }
 
 func (t *sessionTable) admitRead(ctx context.Context, session string) error {

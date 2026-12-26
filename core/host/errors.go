@@ -41,7 +41,7 @@ func (e *NotFoundError) Error() string {
 // Notice returns the notice that renders NotFoundError in the caller's language.
 func (e *NotFoundError) Notice() contracts.Notice {
 	switch e.Kind {
-	case kindSession, liveSessionKind:
+	case kindSession:
 		return clitext.NamedNotice(contracts.CodeSessionNotFound, e.Name)
 	case kindAgent:
 		return clitext.NamedNotice(contracts.CodeAgentNotFound, e.Name)
@@ -65,26 +65,6 @@ func (e *UnknownError) Notice() contracts.Notice {
 		return clitext.NamedNotice(contracts.CodeUnknownAgent, e.Name)
 	}
 	return contracts.Notice{Code: contracts.CodeEntityUnknown, Args: []contracts.Arg{contracts.Text("Kind", e.Kind), contracts.Text("Name", e.Name)}}
-}
-
-type choiceRefusedError struct {
-	Name string
-}
-
-func (e *choiceRefusedError) Error() string {
-	return fmt.Sprintf("session %q did not take this choice", e.Name)
-}
-
-func (e *choiceRefusedError) Unwrap() error {
-	return errNoPendingChoice
-}
-
-func (e *choiceRefusedError) Notice() contracts.Notice {
-	return clitext.NamedNotice(contracts.CodeChoiceRefused, e.Name)
-}
-
-func (e *choiceRefusedError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
-	return messages.For(lang).Text(clitext.SessionChoiceRefused, map[string]any{clitext.ParamName: e.Name})
 }
 
 var (
@@ -115,14 +95,6 @@ func (e *accessDeniedError) Error() string {
 		return e.Reason
 	}
 	return "herrscher: `" + e.Refusal.Verb + "` is refused"
-}
-
-type noTurnInFlightError struct {
-	Session string
-}
-
-func (e *noTurnInFlightError) Error() string {
-	return fmt.Sprintf("session %q has no turn in flight", e.Session)
 }
 
 type pluginRefusedError struct {

@@ -17,7 +17,8 @@ func operandRegistry(t *testing.T, received *contracts.Input) *cli.Registry {
 			return contracts.Result{}, nil
 		}).Param("name", "", true).Operand().Param("value", "", false).Operand()
 	}
-	return build(t, contracts.Family(mustName("box"), contracts.RoleOperator,
+	return build(t, contracts.Family(
+		mustName("box"), contracts.RoleOperator,
 		leaf("fill"),
 		leaf("lock").Param("code", "", false).Secret(),
 	))

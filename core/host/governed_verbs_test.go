@@ -33,6 +33,7 @@ func governedReads() []string {
 	return []string{
 		"agent list",
 		"agent show",
+		"bot list",
 		"agent soul history",
 		"agent avatar versions",
 		"agent avatar content",
@@ -120,6 +121,7 @@ func governedLevels() map[string]contracts.Level {
 	m["agent set-memory-budget"] = contracts.LevelWrite
 	m["agent set-model"] = contracts.LevelWrite
 	m["agent set-reply"] = contracts.LevelWrite
+	m["bot set"] = contracts.LevelWrite
 	m["agent set-soul"] = contracts.LevelWrite
 	m["agent soul write"] = contracts.LevelWrite
 	m["agent set-tags"] = contracts.LevelWrite

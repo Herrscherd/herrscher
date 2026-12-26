@@ -72,10 +72,11 @@ func Mount(reg *cli.Registry, needs Needs) error {
 	agents := commands{Needs: needs}
 	node, nodeErr := agents.family()
 	soul, soulErr := agents.soulFamily()
-	if err := errors.Join(nodeErr, soulErr); err != nil {
+	bot, botErr := agents.botFamily()
+	if err := errors.Join(nodeErr, soulErr, botErr); err != nil {
 		return err
 	}
-	return errors.Join(reg.MountNative(node), reg.MountNative(soul))
+	return errors.Join(reg.MountNative(node), reg.MountNative(soul), reg.MountNative(bot))
 }
 
 func (c commands) family() (contracts.FamilyNode, error) {

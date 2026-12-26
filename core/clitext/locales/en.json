@@ -17115,5 +17115,70 @@
     "id": "cli.session.no_turn",
     "description": "Refusal of session interrupt: Name names a session that has no turn in flight",
     "other": "the session \"{{.Name}}\" has no turn in flight"
+  },
+  {
+    "id": "cli.usage.bot.verbs",
+    "description": "Usage line: the bot verbs",
+    "other": "bot rules of agents per gateway (list, set)"
+  },
+  {
+    "id": "cli.help.cmd.bot.list",
+    "description": "Help of the command bot list",
+    "other": "lists each agent's bots and how each answers on each gateway"
+  },
+  {
+    "id": "cli.help.cmd.bot.set",
+    "description": "Help of the command bot set",
+    "other": "sets how an agent answers on a gateway; a setting left out keeps its value"
+  },
+  {
+    "id": "cli.help.param.bot.set.name",
+    "description": "Help of the --name param of the command bot set",
+    "other": "the agent"
+  },
+  {
+    "id": "cli.help.param.bot.set.gateway",
+    "description": "Help of the --gateway param of the command bot set",
+    "other": "the gateway the bot is on"
+  },
+  {
+    "id": "cli.help.param.bot.set.active",
+    "description": "Help of the --active param of the command bot set",
+    "other": "{{.Choices}}; off stays silent to every message"
+  },
+  {
+    "id": "cli.help.param.bot.set.answers_to",
+    "description": "Help of the --answers-to param of the command bot set",
+    "other": "{{.Choices}}, comma-separated; empty answers to nothing"
+  },
+  {
+    "id": "cli.help.param.bot.set.hourly",
+    "description": "Help of the --hourly param of the command bot set",
+    "other": "messages accepted per hour; 0 removes the limit"
+  },
+  {
+    "id": "cli.help.param.bot.set.per_minute",
+    "description": "Help of the --per-minute param of the command bot set",
+    "other": "messages accepted per minute; 0 removes the limit"
+  },
+  {
+    "id": "cli.host.bot.set",
+    "description": "Reply of a host command, bot rule set",
+    "other": "bot of {{.Name}} on {{.Gateway}} updated."
+  },
+  {
+    "id": "cli.host.err.bot_value",
+    "description": "Reply of a host command, err bot value",
+    "other": "{{.Field}} takes {{.Choices}}, not {{.Value}}"
+  },
+  {
+    "id": "cli.host.err.bot_gateway",
+    "description": "Reply of a host command, err bot gateway",
+    "other": "gateway {{.Gateway}} does not run here, use {{.Choices}}"
+  },
+  {
+    "id": "cli.host.err.bot_nothing",
+    "description": "Reply of a host command, err bot nothing",
+    "other": "nothing to set: give --active, --answers-to, --hourly or --per-minute"
   }
 ]

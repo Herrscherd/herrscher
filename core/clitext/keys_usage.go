@@ -18,6 +18,7 @@ const (
 	UsageStartSetup       = "cli.usage.start.setup"
 	UsageSessionVerbs     = "cli.usage.session.verbs"
 	UsageAgentVerbs       = "cli.usage.agent.verbs"
+	UsageBotVerbs         = "cli.usage.bot.verbs"
 	UsageSoulVerbs        = "cli.usage.soul.verbs"
 	UsagePersonVerbs      = "cli.usage.person.verbs"
 	UsageProjectVerbs     = "cli.usage.project.verbs"
@@ -85,6 +86,7 @@ func usageKeys() map[Key][]string {
 		UsageStartSetup:       nil,
 		UsageSessionVerbs:     nil,
 		UsageAgentVerbs:       nil,
+		UsageBotVerbs:         nil,
 		UsageSoulVerbs:        nil,
 		UsagePersonVerbs:      nil,
 		UsageProjectVerbs:     nil,

@@ -13,6 +13,7 @@ const (
 	paramProject = "project"
 	nsSession    = "session"
 	nsAgent      = "agent"
+	nsBot        = "bot"
 	verbList     = "list"
 	verbAdd      = "add"
 	verbRemove   = "remove"

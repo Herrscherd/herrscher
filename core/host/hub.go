@@ -92,6 +92,7 @@ type hub struct {
 	budget *budget.Budget
 
 	voices *agent.Directory
+	agents *agent.Store
 
 	instanceID string
 	runtime    runtimedir.Layout
@@ -710,6 +711,9 @@ func (h *hub) Submit(name string, in contracts.Inbound) bool {
 }
 
 func (h *hub) Send(ctx context.Context, name string, inbound contracts.Inbound) error {
+	if err := h.admitBot(ctx, name, inbound); err != nil {
+		return err
+	}
 	route, routed, err := h.routeMention(ctx, name, inbound.Text, len(inbound.Attachments) > 0)
 	if err != nil {
 		return err

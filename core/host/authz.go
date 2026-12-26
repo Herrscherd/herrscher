@@ -524,15 +524,23 @@ func (h *hub) admitSpeaker(ctx context.Context, verb, name string) (bool, error)
 	if principal.ID == "" {
 		return false, nil
 	}
-	unlinked, err := h.unlinkedIdentity(principal)
+	guest, err := h.unlinkedGuest(principal)
 	if err != nil {
 		return false, err
 	}
-	if unlinked != "" && !principal.OnlyClaimed() {
+	if guest {
 		return true, nil
 	}
 	_, err = h.authorize(ctx, []string{nsSession, verb, "--" + paramName, name})
 	return false, err
+}
+
+func (h *hub) unlinkedGuest(principal authz.Principal) (bool, error) {
+	unlinked, err := h.unlinkedIdentity(principal)
+	if err != nil {
+		return false, err
+	}
+	return unlinked != "" && !principal.OnlyClaimed(), nil
 }
 
 func (h *hub) guestMayTalkTo(name string) bool {

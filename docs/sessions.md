@@ -1336,6 +1336,23 @@ session, so an operator sees what a session will use. A file holding a rule that
 is not one of the three is an error: the directory logs it and the agent answers
 nowhere, so a bad file cannot make an agent talk everywhere.
 
+`herrscher bot list --json` returns `{"bots":[…]}`, one row per agent and gateway
+that has its own bot token or a saved rule: `agent`, `gateway`, `active`,
+`answers` (messages accepted in the last 7 days), `vendor`, `model`, `account`,
+`answersTo` (the triggers answered), `hourly` and `perMinute` (`null` when no
+limit applies). An agent without a rule answers every trigger, without limits.
+
+`herrscher bot set rin discord --active off` sets how `rin` answers on `discord`.
+It takes `--active on|off`, `--answers-to mentions,replies,private` (empty answers
+to nothing), `--hourly N` and `--per-minute N` (0 removes the limit). The name and
+the gateway can also be given as the two operands, in that order. At least one
+setting is needed, and a value the command does not accept refuses the whole change,
+which then writes nothing. The gateway must run here. `active off` silences the
+agent on that gateway at once, and an agent that is off or does not answer a trigger
+drops that message in silence. The limits apply to unlinked people only: an operator
+is never counted nor limited, and neither is the terminal. A refused message is not
+counted.
+
 `herrscher agent soul history <name> --json` returns the versions of the persona
 as `[{"soul","createdAt"}]`, the newest first. Each `set-soul` that changes the
 persona keeps the version it replaces, up to 50 versions per agent (the oldest

@@ -1,0 +1,32 @@
+package clitext
+
+// Keys of the bot family, which sets how an agent answers on one gateway.
+const (
+	ParamGateway = "Gateway"
+
+	HostBotSet           = "cli.host.bot.set"
+	HostErrBotValue      = "cli.host.err.bot_value"
+	HostErrBotGateway    = "cli.host.err.bot_gateway"
+	HostErrBotNothing    = "cli.host.err.bot_nothing"
+	CmdParamBotName      = "cli.help.param.bot.set.name"
+	CmdParamBotGateway   = "cli.help.param.bot.set.gateway"
+	CmdParamBotActive    = "cli.help.param.bot.set.active"
+	CmdParamBotAnswersTo = "cli.help.param.bot.set.answers_to"
+	CmdParamBotHourly    = "cli.help.param.bot.set.hourly"
+	CmdParamBotPerMinute = "cli.help.param.bot.set.per_minute"
+)
+
+func botKeys() map[Key][]string {
+	return map[Key][]string{
+		HostBotSet:           {ParamName, ParamGateway},
+		HostErrBotValue:      {ParamField, ParamValue, ParamChoices},
+		HostErrBotGateway:    {ParamGateway, ParamChoices},
+		HostErrBotNothing:    nil,
+		CmdParamBotName:      nil,
+		CmdParamBotGateway:   nil,
+		CmdParamBotActive:    {ParamChoices},
+		CmdParamBotAnswersTo: {ParamChoices},
+		CmdParamBotHourly:    nil,
+		CmdParamBotPerMinute: nil,
+	}
+}

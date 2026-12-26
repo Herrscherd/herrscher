@@ -123,9 +123,9 @@ func listThroughTheSkillVerb(t *testing.T, source memorySource) (string, error) 
 	return dispatchText(WithLocalOperator(t.Context()), reg, []string{"skill", "list"})
 }
 
-func searchThroughAPluginVerb(t *testing.T, source memorySource) (string, error) {
+func probingPlugin(t *testing.T) contracts.Plugin {
 	t.Helper()
-	plugin := memoryPlugin(func(lend contracts.MemoryLender) ([]contracts.FamilyNode, error) {
+	return memoryPlugin(func(lend contracts.MemoryLender) ([]contracts.FamilyNode, error) {
 		probe := func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			return lend(ctx, func(mem contracts.Memory) (contracts.Result, error) {
 				return contracts.DataResult(firstKey(ctx, t, mem)), nil
@@ -133,8 +133,12 @@ func searchThroughAPluginVerb(t *testing.T, source memorySource) (string, error)
 		}
 		return []contracts.FamilyNode{contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, probe).Access(contracts.ResourceConnection))}, nil
 	})
+}
+
+func searchThroughAPluginVerb(t *testing.T, source memorySource) (string, error) {
+	t.Helper()
 	reg := memoryRegistry(t)
-	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{plugin}, source); err != nil {
+	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{probingPlugin(t)}, source); err != nil {
 		t.Fatal(err)
 	}
 	return dispatchText(t.Context(), reg, []string{"memory", "probe"})

@@ -27,6 +27,7 @@ const (
 	paramTerminalOnly  = "terminal-only"
 	paramClone         = "clone"
 	paramBranch        = "branch"
+	paramWorktree      = "worktree"
 	paramShared        = "shared"
 	paramBackend       = "backend"
 	paramGateways      = "gateways"
@@ -80,6 +81,7 @@ func createLeaf(name contracts.Name, needs LifecycleNeeds) contracts.LeafNode {
 		Param(paramLanguage, clitext.CmdParamSessionCreateLang, false).
 		Param(paramBase, clitext.CmdParamSessionCreateBase, false).
 		Param(paramBranch, clitext.CmdParamSessionCreateBranch, false).
+		Param(paramWorktree, clitext.CmdParamSessionCreateWorktree, false).
 		Param(paramRepo, clitext.CmdParamSessionCreateRepo, false).
 		Param(paramParent, clitext.CmdParamSessionCreateParent, false).
 		Param(string(budget.CostCap), clitext.CmdParamSessionCreateCostCap, false).
@@ -145,6 +147,7 @@ func (n LifecycleNeeds) wantedSession(input contracts.Input) (lifecycle.Wanted, 
 		Branch:     input.Get(paramBranch),
 		Base:       input.Get(paramBase),
 		Shared:     input.Bool(paramShared),
+		Worktree:   input.Get(paramWorktree),
 		Account:    input.Get(paramAccount),
 		Connection: input.Get(paramConnection),
 		Approvals:  strings.TrimSpace(input.Get(paramApprovals)),

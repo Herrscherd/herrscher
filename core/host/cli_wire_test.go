@@ -42,6 +42,10 @@ func (stoppingWorktrees) DropBranch(context.Context, string, worktree.BranchCrea
 	return false, nil
 }
 
+func (stoppingWorktrees) Resume(context.Context, string, string) (worktree.Checkout, error) {
+	return worktree.Checkout{}, errors.New("resume is not faked")
+}
+
 func (stoppingWorktrees) PreExisting(context.Context, string, string) bool { return false }
 
 func (stoppingWorktrees) Claim(string) (worktree.Claim, error) { return worktree.Claim{}, nil }

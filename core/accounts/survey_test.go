@@ -1,9 +1,10 @@
 package accounts
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
-	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -48,7 +49,7 @@ func TestSurveyListsTheNativeLoginsThenTheProfiles(t *testing.T) {
 		want = append(want, accountlist.Account{Vendor: vendor, Name: contracts.NativeProfile, State: state})
 	}
 	want = append(want, accountlist.Account{Vendor: backendfixture.Kind, Name: "work", Default: true, State: accountlist.Connected})
-	if !slices.Equal(listed, want) {
+	if !sameAccounts(listed, want) {
 		t.Fatalf("Survey = %+v, want %+v", listed, want)
 	}
 }
@@ -132,4 +133,10 @@ func TestOpenForLoginReopensOnlyADisconnectedProfile(t *testing.T) {
 			}
 		})
 	}
+}
+
+func sameAccounts(left, right accountlist.List) bool {
+	a, errA := json.Marshal(left)
+	b, errB := json.Marshal(right)
+	return errA == nil && errB == nil && bytes.Equal(a, b)
 }

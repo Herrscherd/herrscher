@@ -20,6 +20,7 @@ type TurnJournal interface {
 type LimitReadings interface {
 	Read(ctx context.Context, targets []Target) []AccountLimits
 	ReadRecent(ctx context.Context, targets []Target) []AccountLimits
+	Known(targets []Target) []AccountLimits
 }
 
 // TranscriptTotals counts what the vendors wrote down on their own. Scan reads the sources again, View answers from the last scan.
@@ -125,6 +126,13 @@ func (r *Reporter) Report(ctx context.Context, query Query) Snapshot {
 // Limits reads the limits of every account.
 func (r *Reporter) Limits(ctx context.Context) []AccountLimits {
 	return r.needs.Limits.Read(ctx, r.targets(Query{}))
+}
+
+// KnownLimits is what the accounts already show, with the projects and labels they have, without asking any vendor.
+func (r *Reporter) KnownLimits() []AccountLimits {
+	limits := r.needs.Limits.Known(r.targets(Query{}))
+	r.attachAccountFacts(limits)
+	return limits
 }
 
 // Balance chooses the account a new session of a vendor starts on, from the limits read

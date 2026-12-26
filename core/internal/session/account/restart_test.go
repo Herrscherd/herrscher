@@ -1,12 +1,11 @@
-package host
+package account_test
 
 import (
 	"context"
 	"errors"
 	"testing"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/account"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -22,10 +21,8 @@ type restartRecorder struct {
 	unreleased []bool
 }
 
-func (r *restartRecorder) RestartWithResume(string, string) error { return nil }
-
-func (r *restartRecorder) RestartBridge(name string) error {
-	sess, ok := findSession(r.st, name)
+func (r *restartRecorder) restart(_ context.Context, name string) error {
+	sess, ok := r.st.FindSession(name)
 	if !ok {
 		r.t.Fatalf("restart of unknown session %q", name)
 	}
@@ -44,8 +41,11 @@ func trackedClaim(released *bool) turnClaim {
 	}
 }
 
-func setAccountWith(ctx context.Context, f carryFixture, claim turnClaim) (string, error) {
-	return setSessionAccount(ctx, clitext.NewMessages(), i18n.French, f.store, claim, localEnds(f.messages), "alpha", "pro", false)
+func setAccountWith(f carryFixture, claim turnClaim, restart func(ctx context.Context, name string) error) error {
+	f.t.Helper()
+	needs := f.needs(claim, f.localEnd)
+	needs.Restart = restart
+	return account.New(needs).Set(f.t.Context(), toPro())
 }
 
 func TestSetAccountRestartsTheBridgeOnlyOnceTheNewAccountAndTokenAreSaved(t *testing.T) {
@@ -53,7 +53,7 @@ func TestSetAccountRestartsTheBridgeOnlyOnceTheNewAccountAndTokenAreSaved(t *tes
 	released := false
 	rec := &restartRecorder{t: t, st: f.store, released: &released}
 
-	if _, err := setAccountWith(withRestarter(context.Background(), rec), f, trackedClaim(&released)); err != nil {
+	if err := setAccountWith(f, trackedClaim(&released), rec.restart); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.restarts) != 1 || rec.restarts[0] != "alpha" {
@@ -69,7 +69,7 @@ func TestSetAccountHoldsTheTurnClaimThroughTheRestart(t *testing.T) {
 	released := false
 	rec := &restartRecorder{t: t, st: f.store, released: &released}
 
-	if _, err := setAccountWith(withRestarter(context.Background(), rec), f, trackedClaim(&released)); err != nil {
+	if err := setAccountWith(f, trackedClaim(&released), rec.restart); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.unreleased) != 1 || !rec.unreleased[0] {
@@ -86,7 +86,7 @@ func TestSetAccountReleasesTheTurnClaimWhenTheRestartFails(t *testing.T) {
 	failure := errors.New("bridge refused to start")
 	rec := &restartRecorder{t: t, st: f.store, released: &released, err: failure}
 
-	_, err := setAccountWith(withRestarter(context.Background(), rec), f, trackedClaim(&released))
+	err := setAccountWith(f, trackedClaim(&released), rec.restart)
 	if !errors.Is(err, failure) {
 		t.Fatalf("err = %v, want the restart failure", err)
 	}
@@ -95,23 +95,11 @@ func TestSetAccountReleasesTheTurnClaimWhenTheRestartFails(t *testing.T) {
 	}
 }
 
-func TestSetAccountWithoutADaemonSavesTheAccountAndRestartsNothing(t *testing.T) {
-	f := newCarryFixture(t, carrySession(""), threeMessages()...)
-	released := false
-
-	if _, err := setAccountWith(context.Background(), f, trackedClaim(&released)); err != nil {
-		t.Fatal(err)
-	}
-	if sess := f.session(); sess.Account != "pro" {
-		t.Fatalf("account = %q, want pro", sess.Account)
-	}
-}
-
 func TestSetAccountRefusesAClaimedSessionWithTheSingleSessionSentinel(t *testing.T) {
 	f := newCarryFixture(t, carrySession(""), threeMessages()...)
 	rec := &restartRecorder{t: t, st: f.store}
 
-	_, err := setAccountWith(withRestarter(context.Background(), rec), f, idleClaim(true))
+	err := setAccountWith(f, idleClaim(true), rec.restart)
 	if !errors.Is(err, lifecycle.ErrInTurn) {
 		t.Fatalf("err = %v, want lifecycle.ErrInTurn", err)
 	}
@@ -125,10 +113,9 @@ func TestSetAccountRetriesTheRestartOnARerunAfterItFailed(t *testing.T) {
 	released := false
 	failure := errors.New("bridge refused to start")
 	rec := &restartRecorder{t: t, st: f.store, released: &released, err: failure}
-	ctx := withRestarter(context.Background(), rec)
 
-	_, err := setAccountWith(ctx, f, trackedClaim(&released))
-	if !errors.Is(err, errAccountSavedRestart) || !errors.Is(err, failure) {
+	err := setAccountWith(f, trackedClaim(&released), rec.restart)
+	if !errors.Is(err, account.ErrSavedWithoutRestart) || !errors.Is(err, failure) {
 		t.Fatalf("err = %v, want the saved-account sentinel wrapping the restart failure", err)
 	}
 	if got := f.session().Account; got != "pro" {
@@ -136,7 +123,7 @@ func TestSetAccountRetriesTheRestartOnARerunAfterItFailed(t *testing.T) {
 	}
 
 	rec.err = nil
-	if _, err := setAccountWith(ctx, f, trackedClaim(&released)); err != nil {
+	if err := setAccountWith(f, trackedClaim(&released), rec.restart); err != nil {
 		t.Fatalf("rerun err = %v, want the restart to succeed", err)
 	}
 	if len(rec.restarts) != 2 {
@@ -151,7 +138,7 @@ func TestSetAccountRestartsTheBridgeWithoutAResumeToken(t *testing.T) {
 	released := false
 	rec := &restartRecorder{t: t, st: f.store, released: &released}
 
-	if _, err := setAccountWith(withRestarter(context.Background(), rec), f, trackedClaim(&released)); err != nil {
+	if err := setAccountWith(f, trackedClaim(&released), rec.restart); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.restarts) != 1 || rec.accounts[0] != "pro" || rec.tokens[0] != "" {

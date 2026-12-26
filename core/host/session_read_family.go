@@ -30,13 +30,12 @@ type sessionReadSource struct {
 
 func sessionReadCommands(src sessionReadSource) ([]contracts.Command, error) {
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	name := sessionLeafNames(&failures)
 	commands := []contracts.Command{
 		sessionInfoLeaf(name("info"), src),
 		sessionOverviewLeaf(name("overview"), src),
 		sessionScrollbackLeaf(name("scrollback"), src),
 		sessionContextLeaf(name("context"), src),
-		sessionAccountsLeaf(name("accounts"), src),
 	}
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)
@@ -81,12 +80,5 @@ func sessionContextLeaf(name contracts.Name, src sessionReadSource) contracts.Le
 	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		return cli.Data(sizeSessionContext(ctx, src.store, src.sessions, in.Get(paramName)))
 	}).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(paramName).
-		Param(paramName, clitext.CmdParamSessionName, true)
-}
-
-func sessionAccountsLeaf(name contracts.Name, src sessionReadSource) contracts.LeafNode {
-	return contracts.Leaf(name, contracts.EffectRead, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-		return cli.Data(listSessionAccounts(src.sessions.messages, src.lang(), src.store, input.Get(paramName)))
-	}).Role(contracts.RoleOperator).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true)
 }

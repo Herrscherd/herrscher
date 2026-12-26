@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/session/account"
 	"github.com/Herrscherd/herrscher/core/internal/session/handover"
 	"github.com/Herrscherd/herrscher/core/internal/session/handover/handovercmd"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
@@ -107,7 +108,7 @@ func (o handoverOpenings) Open(ctx context.Context, opening handover.Opening) (s
 
 func (handoverOpenings) RefusesAccount(err error) bool {
 	return errors.Is(err, accounts.ErrNotFound) || errors.Is(err, launch.ErrAccountVendor) ||
-		errors.Is(err, errRemoteProfileAbsent)
+		errors.Is(err, account.ErrAbsentThere)
 }
 
 func creationInput(opening handover.Opening) contracts.Input {

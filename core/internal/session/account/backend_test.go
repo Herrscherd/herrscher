@@ -1,17 +1,16 @@
-package host
+package account_test
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
+	"github.com/Herrscherd/herrscher/core/internal/session/account"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
 const absentBackendCommand = "herrscher-backend-absent-7f3a --model m"
@@ -21,10 +20,10 @@ func TestSetAccountRefusesWhenTheBackendCLIIsMissingAndWritesNothing(t *testing.
 	sess.Cmd = absentBackendCommand
 	f := newCarryFixture(t, sess, threeMessages()...)
 
-	_, err := f.run(false)
+	err := f.run(false)
 
-	if !errors.Is(err, errBackendCLIMissing) {
-		t.Fatalf("err = %v, want errBackendCLIMissing", err)
+	if !errors.Is(err, account.ErrBackendMissing) {
+		t.Fatalf("err = %v, want account.ErrBackendMissing", err)
 	}
 	if got := f.session(); got.Account != "perso" || got.ResumeToken != "tok" {
 		t.Fatalf("session = account %q token %q; a refused change must keep perso tok", got.Account, got.ResumeToken)
@@ -37,7 +36,7 @@ func TestSetAccountAcceptsABackendCommandOnThePath(t *testing.T) {
 	sess.Cmd = "sh --model m"
 	f := newCarryFixture(t, sess, threeMessages()...)
 
-	if _, err := f.run(false); err != nil {
+	if err := f.run(false); err != nil {
 		t.Fatalf("err = %v, want the change to go through", err)
 	}
 	if got := f.session(); got.Account != "pro" {
@@ -63,10 +62,9 @@ func requireNoTranscriptIn(t *testing.T, store conversation.Store) {
 func TestSetAccountOnARemoteSessionIgnoresTheLocalBackendCLI(t *testing.T) {
 	sess := state.Session{Name: "alpha", Vendor: backendfixture.Kind, Dir: carryDir, Host: "remote-box", Cmd: absentBackendCommand}
 	f := newCarryFixture(t, sess)
-	released := false
 
-	_, err := setSessionAccount(context.Background(), clitext.NewMessages(), i18n.French, f.store, trackedClaim(&released), localEnds(f.messages), "alpha", "", false)
-	if errors.Is(err, errBackendCLIMissing) {
+	err := account.New(f.needs(idleClaim(false), f.localEnd)).Set(t.Context(), account.Change{Session: "alpha"})
+	if errors.Is(err, account.ErrBackendMissing) {
 		t.Fatal("a remote session runs its backend on the other machine: the local absence of the command must not refuse the change")
 	}
 	if err != nil {
@@ -80,12 +78,12 @@ func TestRequireBackendCLIResolvesARelativeCommandFromTheSessionDirectory(t *tes
 		t.Fatal(err)
 	}
 	present := state.Session{Name: "alpha", Dir: dir, Cmd: "./backend-7f3a --model m"}
-	if err := requireBackendCLI(present); err != nil {
+	if err := account.RequireBackend(recorded(t, present)); err != nil {
 		t.Fatalf("err = %v, want the script found in the session directory", err)
 	}
 	absent := state.Session{Name: "alpha", Dir: t.TempDir(), Cmd: "./backend-7f3a --model m"}
-	if err := requireBackendCLI(absent); !errors.Is(err, errBackendCLIMissing) {
-		t.Fatalf("err = %v, want errBackendCLIMissing when the session directory lacks the script", err)
+	if err := account.RequireBackend(recorded(t, absent)); !errors.Is(err, account.ErrBackendMissing) {
+		t.Fatalf("err = %v, want account.ErrBackendMissing when the session directory lacks the script", err)
 	}
 }
 
@@ -99,7 +97,7 @@ func TestBackendCLIIsFoundInTheWorktreeOfAWorktreeOnlySession(t *testing.T) {
 	}
 	sess := state.Session{Name: "alpha", Vendor: backendfixture.Kind, Worktree: worktree, Cmd: "./bin/backend --model m"}
 
-	if err := requireBackendCLI(sess); err != nil {
+	if err := account.RequireBackend(recorded(t, sess)); err != nil {
 		t.Fatalf("a backend that lives in the session worktree must be found there: %v", err)
 	}
 }
@@ -107,7 +105,18 @@ func TestBackendCLIIsFoundInTheWorktreeOfAWorktreeOnlySession(t *testing.T) {
 func TestBackendCLIMissingFromTheWorktreeOfAWorktreeOnlySessionIsRefused(t *testing.T) {
 	sess := state.Session{Name: "alpha", Vendor: backendfixture.Kind, Worktree: t.TempDir(), Cmd: "./bin/backend --model m"}
 
-	if err := requireBackendCLI(sess); !errors.Is(err, errBackendCLIMissing) {
-		t.Fatalf("err = %v, want errBackendCLIMissing", err)
+	if err := account.RequireBackend(recorded(t, sess)); !errors.Is(err, account.ErrBackendMissing) {
+		t.Fatalf("err = %v, want account.ErrBackendMissing", err)
 	}
+}
+
+func recorded(t *testing.T, sess state.Session) account.Session {
+	t.Helper()
+	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	store.Sessions = append(store.Sessions, sess)
+	session, found := sessionstore.Accounts{Store: store}.Find(sess.Name)
+	if !found {
+		t.Fatalf("session %q is not recorded", sess.Name)
+	}
+	return session
 }

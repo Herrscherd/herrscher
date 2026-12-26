@@ -31,6 +31,7 @@ func TestMain(m *testing.M) {
 }
 
 func runSandboxed(m *testing.M) (int, error) {
+	backendfixture.Declare(&contracts.Default)
 	backendfixture.DeclareVendors(&contracts.Default)
 	err := errors.Join(
 		gitenvtest.PinGoCaches(),

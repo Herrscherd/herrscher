@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/internal/session/account"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -152,18 +153,18 @@ func (p hostPlacer) CheckAccount(ctx context.Context, name, vendor, profile stri
 	if err != nil {
 		return err
 	}
-	return checkAccountChoice(ctx, newRemoteAccounts(name, remote), profile)
+	return account.CheckChoice(ctx, account.NewRemote(name, remote), profile)
 }
 
-func (p hostPlacer) accountEndFor(sess state.Session) (accountEnd, error) {
-	if sess.Host == "" {
-		return localAccounts{messages: p.messages, vendor: sess.Vendor, dir: seedBackendDir(sess)}, nil
+func (p hostPlacer) accountEndFor(session account.Session) (account.End, error) {
+	if session.Host == "" {
+		return account.Local{Vendor: session.Vendor, Dir: session.Dir, Profiles: localProfiles(p.messages)}, nil
 	}
-	remote, err := p.remoteWorktreeOn(sess.Host, sess.RepoName(), sess.RemoteDir(), sess.Vendor)
+	remote, err := p.remoteWorktreeOn(session.Host, session.Project, session.RemoteDir, session.Vendor)
 	if err != nil {
 		return nil, err
 	}
-	return newRemoteAccounts(sess.Host, remote), nil
+	return account.NewRemote(session.Host, remote), nil
 }
 
 func (p hostPlacer) remoteWorktreeOn(hostName, project, dir, backend string) (sessionmove.RemoteWorktree, error) {

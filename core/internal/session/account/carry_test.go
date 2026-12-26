@@ -1,4 +1,4 @@
-package host
+package account_test
 
 import (
 	"context"
@@ -11,14 +11,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
+	"github.com/Herrscherd/herrscher/core/internal/session/account"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
 const carryDir = "/work/carry"
@@ -26,7 +26,7 @@ const carryDir = "/work/carry"
 type carryFixture struct {
 	t        *testing.T
 	store    *state.State
-	messages *clitext.Messages
+	profiles sessionstore.Profiles
 	from     conversation.Store
 	to       conversation.Store
 }
@@ -34,12 +34,6 @@ type carryFixture struct {
 func newCarryFixture(t *testing.T, sess state.Session, lines ...string) carryFixture {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
-
 	root := accounts.DefaultRoot(home)
 	accountsStore := accounts.Store{Root: root}
 	for _, name := range []string{"perso", "pro"} {
@@ -64,11 +58,14 @@ func newCarryFixture(t *testing.T, sess state.Session, lines ...string) carryFix
 	st := state.NewState(path)
 	st.Sessions = append(st.Sessions, sess)
 	return carryFixture{
-		t:        t,
-		store:    st,
-		messages: clitext.NewMessages(),
-		from:     from,
-		to:       conversation.Store{Backend: backendfixture.Kind, Profile: toDir},
+		t:     t,
+		store: st,
+		profiles: sessionstore.Profiles{
+			Open: func() (accounts.Store, error) { return accountsStore, nil },
+			Home: func() (string, error) { return home, nil },
+		},
+		from: from,
+		to:   conversation.Store{Backend: backendfixture.Kind, Profile: toDir},
 	}
 }
 
@@ -94,20 +91,34 @@ func threeMessages() []string {
 	return []string{`{"uuid":"a","sessionId":"tok"}`, `{"uuid":"b","sessionId":"tok"}`}
 }
 
-func localEnds(messages *clitext.Messages) accountEndOf {
-	return func(sess state.Session) (accountEnd, error) {
-		return localAccounts{messages: messages, vendor: sess.Vendor, dir: seedBackendDir(sess)}, nil
+func (f carryFixture) needs(claim turnClaim, ends func(account.Session) (account.End, error)) account.Needs {
+	return account.Needs{
+		Sessions: sessionstore.Accounts{Store: f.store},
+		Profiles: f.profiles,
+		Claim:    claim,
+		Ends:     ends,
+		Restart:  func(context.Context, string) error { return nil },
 	}
 }
 
-func (f carryFixture) run(inTurn bool) (string, error) {
-	return setSessionAccount(context.Background(), clitext.NewMessages(), i18n.French, f.store, idleClaim(inTurn), localEnds(f.messages), "alpha", "pro", false)
+func (f carryFixture) localEnd(session account.Session) (account.End, error) {
+	return account.Local{Vendor: session.Vendor, Dir: session.Dir, Profiles: f.profiles}, nil
 }
 
-func (f carryFixture) runWith(end accountEnd) (string, error) {
-	ends := func(state.Session) (accountEnd, error) { return end, nil }
-	return setSessionAccount(context.Background(), clitext.NewMessages(), i18n.French, f.store, idleClaim(false), ends, "alpha", "pro", false)
+func toPro() account.Change {
+	return account.Change{Session: "alpha", Account: "pro"}
 }
+
+func (f carryFixture) run(inTurn bool) error {
+	return account.New(f.needs(idleClaim(inTurn), f.localEnd)).Set(f.t.Context(), toPro())
+}
+
+func (f carryFixture) runWith(end account.End) error {
+	ends := func(account.Session) (account.End, error) { return end, nil }
+	return account.New(f.needs(idleClaim(false), ends)).Set(f.t.Context(), toPro())
+}
+
+type turnClaim func(name string) (release func(), free bool)
 
 type fakeEnd struct {
 	checkErr  error
@@ -119,24 +130,24 @@ type fakeEnd struct {
 	uncarried []string
 }
 
-func (e *fakeEnd) check(_ context.Context, profile string) error {
+func (e *fakeEnd) Check(_ context.Context, profile string) error {
 	e.checked = append(e.checked, profile)
 	return e.checkErr
 }
 
-func (e *fakeEnd) carry(_ context.Context, from, to, token, copyToken string) (string, error) {
-	e.carries = append(e.carries, from+">"+to+":"+token)
-	e.copies = append(e.copies, copyToken)
+func (e *fakeEnd) Carry(_ context.Context, transfer account.Transfer) (string, error) {
+	e.carries = append(e.carries, transfer.From+">"+transfer.To+":"+transfer.Token)
+	e.copies = append(e.copies, transfer.Copy)
 	return e.carried, e.carryErr
 }
 
-func (e *fakeEnd) uncarry(_ context.Context, profile, token string) error {
+func (e *fakeEnd) Uncarry(_ context.Context, profile, token string) error {
 	e.uncarried = append(e.uncarried, profile+":"+token)
 	return nil
 }
 
 func (f carryFixture) session() state.Session {
-	sess, ok := findSession(f.store, "alpha")
+	sess, ok := f.store.FindSession("alpha")
 	if !ok {
 		f.t.Fatal("session alpha vanished")
 	}
@@ -146,7 +157,7 @@ func (f carryFixture) session() state.Session {
 func TestSetAccountCarriesTheConversationToTheOtherProfile(t *testing.T) {
 	f := newCarryFixture(t, carrySession(""), threeMessages()...)
 
-	if _, err := f.run(false); err != nil {
+	if err := f.run(false); err != nil {
 		t.Fatalf("set-account = %v", err)
 	}
 	sess := f.session()
@@ -164,7 +175,7 @@ func TestSetAccountCarriesTheConversationToTheOtherProfile(t *testing.T) {
 func TestSetAccountWithoutMessagesClearsTheTokenWithoutACopy(t *testing.T) {
 	f := newCarryFixture(t, carrySession(""), `{"type":"attachment"}`)
 
-	if _, err := f.run(false); err != nil {
+	if err := f.run(false); err != nil {
 		t.Fatalf("set-account = %v", err)
 	}
 	sess := f.session()
@@ -177,7 +188,7 @@ func TestSetAccountOnAnotherMachineRecordsTheTokenTheRemoteCopyReturned(t *testi
 	f := newCarryFixture(t, carrySession("box"), threeMessages()...)
 	end := &fakeEnd{carried: "remote-tok"}
 
-	if _, err := f.runWith(end); err != nil {
+	if err := f.runWith(end); err != nil {
 		t.Fatalf("set-account = %v", err)
 	}
 	if sess := f.session(); sess.Account != "pro" || sess.ResumeToken != "remote-tok" {
@@ -196,11 +207,11 @@ func TestSetAccountOnAnotherMachineRecordsTheTokenTheRemoteCopyReturned(t *testi
 
 func TestSetAccountOnAnotherMachineRefusesAProfileAbsentThere(t *testing.T) {
 	f := newCarryFixture(t, carrySession("box"), threeMessages()...)
-	end := &fakeEnd{checkErr: errRemoteProfileAbsent}
+	end := &fakeEnd{checkErr: account.ErrAbsentThere}
 
-	_, err := f.runWith(end)
-	if !errors.Is(err, errRemoteProfileAbsent) {
-		t.Fatalf("err = %v, want errRemoteProfileAbsent", err)
+	err := f.runWith(end)
+	if !errors.Is(err, account.ErrAbsentThere) {
+		t.Fatalf("err = %v, want account.ErrAbsentThere", err)
 	}
 	if len(end.carries) != 0 {
 		t.Fatalf("no copy may start for a profile the other machine lacks: %v", end.carries)
@@ -212,11 +223,11 @@ func TestSetAccountOnAnotherMachineRefusesAProfileAbsentThere(t *testing.T) {
 
 func TestSetAccountOnAnotherMachineLeavesTheSessionWhenTheHostFails(t *testing.T) {
 	f := newCarryFixture(t, carrySession("box"), threeMessages()...)
-	end := &fakeEnd{carryErr: errRemoteAccount}
+	end := &fakeEnd{carryErr: account.ErrHostFailed}
 
-	_, err := f.runWith(end)
-	if !errors.Is(err, errRemoteAccount) {
-		t.Fatalf("err = %v, want errRemoteAccount", err)
+	err := f.runWith(end)
+	if !errors.Is(err, account.ErrHostFailed) {
+		t.Fatalf("err = %v, want account.ErrHostFailed", err)
 	}
 	if want := []string{"pro:" + end.copies[0]}; !slices.Equal(end.uncarried, want) {
 		t.Fatalf("uncarried = %v, want %v: a lost reply must be undone under the token the caller sent", end.uncarried, want)
@@ -230,7 +241,7 @@ func TestSetAccountNeverUndoesACopyWhoseTokenWasTaken(t *testing.T) {
 	f := newCarryFixture(t, carrySession("box"), threeMessages()...)
 	end := &fakeEnd{carryErr: fmt.Errorf("%w: taken", conversation.ErrTokenTaken)}
 
-	if _, err := f.runWith(end); !errors.Is(err, conversation.ErrTokenTaken) {
+	if err := f.runWith(end); !errors.Is(err, conversation.ErrTokenTaken) {
 		t.Fatalf("err = %v, want ErrTokenTaken", err)
 	}
 	if len(end.uncarried) != 0 {
@@ -248,7 +259,7 @@ func TestSetAccountOnAnotherMachineUndoesTheCopyWhenTheSaveFails(t *testing.T) {
 	f.store.Sessions = append(f.store.Sessions, carrySession("box"))
 	end := &fakeEnd{carried: "remote-tok"}
 
-	if _, err := f.runWith(end); err == nil {
+	if err := f.runWith(end); err == nil {
 		t.Fatal("a session that cannot be saved must be reported")
 	}
 	if want := []string{"pro:" + end.copies[0]}; !slices.Equal(end.uncarried, want) {
@@ -259,7 +270,7 @@ func TestSetAccountOnAnotherMachineUndoesTheCopyWhenTheSaveFails(t *testing.T) {
 func TestSetAccountRefusesWhileTheSessionIsInATurn(t *testing.T) {
 	f := newCarryFixture(t, carrySession(""), threeMessages()...)
 
-	_, err := f.run(true)
+	err := f.run(true)
 	if !errors.Is(err, lifecycle.ErrInTurn) {
 		t.Fatalf("err = %v, want lifecycle.ErrInTurn", err)
 	}
@@ -273,9 +284,9 @@ func TestSetAccountRefusesAConversationTheBackendCannotRead(t *testing.T) {
 	sess.ResumeToken = "unknown"
 	f := newCarryFixture(t, sess)
 
-	_, err := f.run(false)
-	if !errors.Is(err, errConversationAccount) {
-		t.Fatalf("err = %v, want errConversationAccount", err)
+	err := f.run(false)
+	if !errors.Is(err, account.ErrConversation) {
+		t.Fatalf("err = %v, want account.ErrConversation", err)
 	}
 	if got := f.session(); got.Account != "perso" || got.ResumeToken != "unknown" {
 		t.Fatalf("a refused change must leave the session as it was: %+v", got)
@@ -295,7 +306,7 @@ func TestSetAccountFailedCopyLeavesTheSessionAsItWas(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := f.run(false); err == nil {
+	if err := f.run(false); err == nil {
 		t.Fatal("a copy that cannot be written must be reported")
 	}
 	if sess := f.session(); sess.Account != "perso" || sess.ResumeToken != "tok" {
@@ -312,7 +323,7 @@ func TestSetAccountDiscardsTheCopyWhenTheSaveFails(t *testing.T) {
 	f.store = state.NewState(filepath.Join(blocker, "state.json"))
 	f.store.Sessions = append(f.store.Sessions, carrySession(""))
 
-	if _, err := f.run(false); err == nil {
+	if err := f.run(false); err == nil {
 		t.Fatal("a session that cannot be saved must be reported")
 	}
 	if sess := f.session(); sess.Account != "perso" || sess.ResumeToken != "tok" {
@@ -342,14 +353,14 @@ func TestRemoteAccountFaultsReachTheSessionAsTheirOwnRefusal(t *testing.T) {
 		err  error
 		want error
 	}{
-		{"profile absent on the other machine", fmt.Errorf("carry: %w", sessionmove.ErrProfileUnavailable), errRemoteProfileAbsent},
-		{"other machine unreachable", transport, errRemoteAccount},
+		{"profile absent on the other machine", fmt.Errorf("carry: %w", sessionmove.ErrProfileUnavailable), account.ErrAbsentThere},
+		{"other machine unreachable", transport, account.ErrHostFailed},
 	} {
-		if err := remoteAccountFault(tc.err); !errors.Is(err, tc.want) {
+		if err := account.HostFault(tc.err); !errors.Is(err, tc.want) {
 			t.Fatalf("%s: err = %v, want %v", tc.name, err, tc.want)
 		}
 	}
-	if err := remoteAccountFault(nil); err != nil {
+	if err := account.HostFault(nil); err != nil {
 		t.Fatalf("no fault must stay no fault: %v", err)
 	}
 }

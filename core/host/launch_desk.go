@@ -138,7 +138,7 @@ type launchAccounts struct {
 
 func (a launchAccounts) Check(ctx context.Context, host, vendor, account string) error {
 	if host == "" {
-		return validateProfileChoice(a.messages, vendor, account)
+		return localProfiles(a.messages).Check(vendor, account)
 	}
 	return a.placer.CheckAccount(ctx, host, vendor, account)
 }

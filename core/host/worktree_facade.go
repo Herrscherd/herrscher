@@ -64,6 +64,7 @@ func moveRequest(messages *clitext.Messages, step worktreecmd.MoveStep, home str
 	if err != nil {
 		return sessionmove.Request{}, err
 	}
+	profiles := localProfiles(messages)
 	return sessionmove.Request{
 		Op:      sessionmove.Op(step.Op),
 		Dir:     step.Worktree,
@@ -75,10 +76,10 @@ func moveRequest(messages *clitext.Messages, step worktreecmd.MoveStep, home str
 		Target:  step.Target,
 		Copy:    step.Copy,
 		Stores: func(profile string) (conversation.Store, error) {
-			return conversationStoreOf(messages, step.Backend, profile)
+			return profiles.Conversations(step.Backend, profile)
 		},
 		Usable: func(ctx context.Context, profile string) error {
-			return requireConnectedProfile(ctx, accounts.OSRunner, messages, step.Backend, profile)
+			return profiles.Usable(ctx, accounts.OSRunner, step.Backend, profile)
 		},
 	}, nil
 }

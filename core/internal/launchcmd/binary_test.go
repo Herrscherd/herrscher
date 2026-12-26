@@ -1,4 +1,4 @@
-package host
+package launchcmd
 
 import (
 	"strings"
@@ -35,8 +35,8 @@ func TestEnvWrappedCommandName(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := commandBinary(commandWords(tt.cmd)); got != tt.want {
-				t.Fatalf("commandBinary(%q) = %q, want %q", tt.cmd, got, tt.want)
+			if got := Binary(tt.cmd); got != tt.want {
+				t.Fatalf("Binary(%q) = %q, want %q", tt.cmd, got, tt.want)
 			}
 		})
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
@@ -61,11 +62,11 @@ func agentReading(session relocation.Session, listed accountlist.List) relocatio
 }
 
 func chosenRow(listed accountlist.List, vendor, account string) (int, bool) {
-	if account == noProfileChoice {
+	if account == "" {
 		if row, found := indexRow(listed, vendor, func(row accountlist.Account) bool { return row.Default }); found {
 			return row, true
 		}
-		account = nativeChoice
+		account = contracts.NativeProfile
 	}
 	return indexRow(listed, vendor, func(row accountlist.Account) bool { return row.Name == account })
 }

@@ -5,12 +5,11 @@ import (
 	"errors"
 	"maps"
 	"os"
-	"path/filepath"
-	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
 	"github.com/Herrscherd/herrscher/core/internal/lease"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -224,11 +223,7 @@ func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, se
 }
 
 func seedBackendDir(sess state.Session) string {
-	dir := sess.Dir
-	if dir == "" {
-		dir = sess.Worktree
-	}
-	return resolveBackendDir(dir)
+	return launchcmd.Folder(sess.Dir, sess.Worktree)
 }
 
 func seedRunDir(sess state.Session) string {
@@ -247,27 +242,6 @@ func learnedHomeOf(dir string) string {
 		return ""
 	}
 	return skills.LearnedHome(dir)
-}
-
-func resolveBackendDir(dir string) string {
-	if dir == "" {
-		return ""
-	}
-	dir = filepath.Clean(dir)
-	if filepath.IsAbs(dir) {
-		return dir
-	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		return dir
-	}
-	cwd = filepath.Clean(cwd)
-	suffix := string(os.PathSeparator) + dir
-	if (os.PathSeparator == '\\' && strings.HasSuffix(strings.ToLower(cwd), strings.ToLower(suffix))) ||
-		(os.PathSeparator != '\\' && strings.HasSuffix(cwd, suffix)) {
-		return cwd
-	}
-	return filepath.Join(cwd, dir)
 }
 
 // PreferredBackend names the backend the operator chose through HERRSCHER_BACKEND.

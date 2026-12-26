@@ -187,6 +187,28 @@ func TestARefusalShowsALabelAndLogsItsCause(t *testing.T) {
 	}
 }
 
+func TestAPartialFanOutKeepsTheLaunchedCountNextToTheSessionLeftBehind(t *testing.T) {
+	left := errors.Join(&coordination.OrphanedSessionError{Session: "lead-scripter"}, errRaw)
+	for lang, want := range map[i18n.Language]string{
+		i18n.English: `partial fan-out: 1 launched, then session "lead-scripter"`,
+		i18n.French:  `lancement incomplet : 1 lancé, puis la session "lead-scripter"`,
+	} {
+		t.Run(lang.String(), func(t *testing.T) {
+			d := deskOf(t, lang, &askedCoordinator{launched: []string{"w1"}, refusal: left})
+			if _, err := d.run(fromLead(t), fanOut()); !errors.Is(err, errRaw) {
+				t.Fatalf("err = %v, want the cause kept", err)
+			}
+			got := d.firstStatus()
+			if !strings.HasPrefix(got, want) || !strings.HasSuffix(got, "herrscher session close lead-scripter") {
+				t.Fatalf("status = %q, want %q then the close command", got, want)
+			}
+			if strings.Contains(got, leakedPath) || strings.Contains(got, leakedSecret) {
+				t.Fatalf("status %q carries the raw cause", got)
+			}
+		})
+	}
+}
+
 func TestEveryVerbNamesTheSessionLeftBehindWithoutItsCause(t *testing.T) {
 	left := errors.Join(&coordination.OrphanedSessionError{Session: "lead-scripter"}, errRaw)
 	for _, asked := range everyVerb() {

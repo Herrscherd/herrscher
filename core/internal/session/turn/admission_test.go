@@ -103,8 +103,8 @@ func TestTheMessageOfAnotherSessionIsKeptFromTheGateways(t *testing.T) {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		if shown := fx.shown(eventwire.EventHuman); len(shown) != 1 || shown[0].Text != "find the bug" || !shown[0].Delegated {
-			t.Fatalf("messages published = %+v, want the brief", shown)
+		if shown := fx.shown(eventwire.EventHuman); len(shown) != 1 || shown[0].Text != "find the bug" || !shown[0].Delegated || shown[0].From != "lead" {
+			t.Fatalf("messages published = %+v, want the brief of lead", shown)
 		}
 		if shown := fx.screen.of(eventwire.EventHuman); len(shown) != 0 {
 			t.Fatalf("the gateway received %+v, want nothing of an exchange between sessions", shown)

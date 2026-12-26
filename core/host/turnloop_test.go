@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -417,7 +418,7 @@ func TestSeedAndWaitReturnsReply(t *testing.T) {
 			from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: "j'ai appris X"}
 		}()
 
-		reply, err := d.Backlog.Ask(ctx, "crée un ModuleScript Greeter", newTurnID())
+		reply, err := d.Backlog.Ask(ctx, backlog.Seed{Task: "crée un ModuleScript Greeter", TurnID: newTurnID()})
 		if err != nil || reply != "j'ai appris X" {
 			t.Fatalf("SeedAndWait = %q, %v; want %q, nil", reply, err, "j'ai appris X")
 		}
@@ -435,7 +436,7 @@ func TestSeedAndWaitAbandonOnCancel(t *testing.T) {
 		cancel()
 	}()
 
-	if _, err := d.Backlog.Ask(ctx, "tâche", newTurnID()); err == nil {
+	if _, err := d.Backlog.Ask(ctx, backlog.Seed{Task: "tâche", TurnID: newTurnID()}); err == nil {
 		t.Fatal("expected an error on cancel")
 	}
 }

@@ -338,6 +338,7 @@ const (
 	ParamCommand     = "Command"
 	ParamRepo        = "Repo"
 	ParamReason      = "Reason"
+	ParamRow         = "Row"
 	ParamStderr      = "Stderr"
 	ParamTransport   = "Transport"
 	ParamTools       = "Tools"

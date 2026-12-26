@@ -31,10 +31,11 @@ func NewRoster(needs RosterNeeds) *Roster {
 
 // Listed is one agent of a listing. SoulErr is why its persona cannot be read, in which case Soul is empty.
 type Listed struct {
-	Agent   Agent
-	Soul    string
-	SoulErr error
-	Default bool
+	Agent           Agent
+	Soul            string
+	SoulErr         error
+	Default         bool
+	DefaultReviewer bool
 }
 
 // Profile is everything the roster knows of one agent. Tokens says, for each gateway, whether the agent has its own bot there.
@@ -61,11 +62,18 @@ func (r *Roster) List() ([]Listed, error) {
 		return nil, err
 	}
 	defaultName := r.defaultName()
+	reviewerName := r.reviewerName()
 	listed := make([]Listed, 0, len(agents))
 	for index := range agents {
 		name := agents[index].Name
 		soul, soulErr := r.needs.Store.Soul(name)
-		listed = append(listed, Listed{Agent: agents[index], Soul: soul, SoulErr: soulErr, Default: name == defaultName})
+		listed = append(listed, Listed{
+			Agent:           agents[index],
+			Soul:            soul,
+			SoulErr:         soulErr,
+			Default:         name == defaultName,
+			DefaultReviewer: name == reviewerName,
+		})
 	}
 	return listed, nil
 }
@@ -141,8 +149,17 @@ func (r *Roster) SetDefault(name string) error {
 	return r.needs.Store.SetDefault(name)
 }
 
+// SetDefaultReviewer makes an agent the one that reviews pull requests, replacing the previous reviewer. An empty name leaves no default reviewer.
+func (r *Roster) SetDefaultReviewer(name string) error {
+	return r.needs.Store.SetDefaultReviewer(name)
+}
+
 func (r *Roster) defaultName() string {
 	return DefaultInUse(r.needs.Store, r.needs.Log)
+}
+
+func (r *Roster) reviewerName() string {
+	return namedInUse(r.needs.Store.DefaultReviewer, r.needs.Store.Get, r.needs.Log, "default reviewer")
 }
 
 func (r *Roster) tokens(name string) map[string]bool {
@@ -171,16 +188,20 @@ type DefaultSource interface {
 
 // DefaultInUse returns the name of the default agent, or nothing when source has none. A default that cannot be read, or that names an agent that no longer exists, counts as none and is logged.
 func DefaultInUse(source DefaultSource, log *slog.Logger) string {
-	name, err := source.Default()
+	return namedInUse(source.Default, source.Get, log, "default agent")
+}
+
+func namedInUse(read func() (string, error), get func(string) (Agent, bool), log *slog.Logger, role string) string {
+	name, err := read()
 	if err != nil {
-		log.Warn("default agent ignored, its file cannot be read", "err", err)
+		log.Warn("default ignored, its file cannot be read", "role", role, "err", err)
 		return ""
 	}
 	if name == "" {
 		return ""
 	}
-	if _, found := source.Get(name); !found {
-		log.Warn("default agent ignored, the agent it names does not exist", "agent", name)
+	if _, found := get(name); !found {
+		log.Warn("default ignored, the agent it names does not exist", "role", role, "agent", name)
 		return ""
 	}
 	return name

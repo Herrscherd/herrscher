@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -392,15 +391,6 @@ func registerOnlyForgePlugin(t *testing.T, plugin contracts.Plugin) {
 	contracts.Register(plugin)
 }
 
-func recordDefaultLogs(t *testing.T) *bytes.Buffer {
-	t.Helper()
-	var logs bytes.Buffer
-	saved := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(saved) })
-	return &logs
-}
-
 func workspaceWithLocalCheckout(t *testing.T) string {
 	t.Helper()
 	workspace := t.TempDir()
@@ -413,7 +403,7 @@ func workspaceWithLocalCheckout(t *testing.T) string {
 func TestReposWithForgeNotConnectedListsLocalCheckoutsWithoutWarning(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	registerOnlyForgePlugin(t, testForgePlugin(notConnectedForge{}))
-	logs := recordDefaultLogs(t)
+	logs := captureLogs(t)
 	h := newTestHub(t)
 	if err := h.st.SetWorkspace(workspaceWithLocalCheckout(t)); err != nil {
 		t.Fatal(err)
@@ -434,7 +424,7 @@ func TestReposWithForgeNotConnectedListsLocalCheckoutsWithoutWarning(t *testing.
 func TestReposWhenTheForgeFailsLogsAWarning(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	registerOnlyForgePlugin(t, testForgePlugin(failingForge{}))
-	logs := recordDefaultLogs(t)
+	logs := captureLogs(t)
 	h := newTestHub(t)
 	h.forges = testConnectorHost(t, "octo", "gh-octo")
 	if err := h.st.SetWorkspace(workspaceWithLocalCheckout(t)); err != nil {

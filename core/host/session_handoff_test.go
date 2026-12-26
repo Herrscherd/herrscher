@@ -26,6 +26,7 @@ type handoffRecord struct {
 	briefed  []string
 	created  []contracts.Input
 	sentTo   string
+	sentFrom string
 	sentText string
 }
 
@@ -49,8 +50,8 @@ func fakeHandoff(rec *handoffRecord, clock func() time.Time, known ...string) ha
 			rec.created = append(rec.created, in)
 			return "created " + in.Get(paramName), nil
 		},
-		send: func(_ context.Context, target, _, text string) error {
-			rec.sentTo, rec.sentText = target, text
+		send: func(_ context.Context, target, from, text string) error {
+			rec.sentTo, rec.sentFrom, rec.sentText = target, from, text
 			return nil
 		},
 		checkHost:    func(string) error { return nil },

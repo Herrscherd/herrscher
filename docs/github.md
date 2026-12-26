@@ -184,8 +184,10 @@ the same token and only for github.com:
   a recorded pull request it says `no pull request recorded for session <name>`; in
   `--json` it prints `{"recorded":false}`. With one, `--json` prints `recorded`, `number`,
   `url`, `state`, `draft`, `merge`, `checks`, `headSha`, `revision` and `latestReview`, the
-  last values as the daemon stored them at the last refresh. Use `session pr status` to read
-  the forge again.
+  last values as the daemon stored them at the last refresh, with `title` and, when
+  the last review is decided, its `remarks` (their sum) and `axes`, the remarks of each axis
+  given to the verdict (see `session pr verdict`). `remarks` and `axes` are absent when the
+  review gave no axis list. Use `session pr status` to read the forge again.
 - `herrscher session pr checks --name <session>` lists the check runs of its head
   commit, reading every page up to a fixed bound. Its `--json` gives, for each check,
   `name`, `status`, `conclusion` and `url`, then `startedAt` and `completedAt` in RFC 3339
@@ -196,14 +198,29 @@ the same token and only for github.com:
   unresolved ones first, with their comments. Forge text is sanitized before it
   is printed. In `--json`, each comment's `reviewer` is true when its author is
   trusted by the rule above (owner, members or a login in
-  `HERRSCHER_REVIEW_AUTHORS`); a bot is never a reviewer.
+  `HERRSCHER_REVIEW_AUTHORS`); a bot is never a reviewer. Each comment carries `mine`, true
+  when its author login is the login of the forge connection of the host, compared without
+  regard to case, never by display name. `mine` is absent when that login is unknown.
 - `herrscher session pr inbox` lists the open pull requests the sessions you can see
   record, those awaiting you first. Each row gives the session, its `host`, the
-  number, URL, draft, merge, checks, author and latest review, and `awaitsUser`.
+  number, title, URL, draft, merge, checks, author and latest review, `awaitsUser`
+  and `mine`.
   `awaitsUser` is true only when all of these hold: the pull request is not a draft;
-  its merge state is `clean`; its checks are `passed` or absent; the reviewers were
-  read for the revision the record holds; no reviewer has requested changes; and no
-  approval is left only on an older commit. An approval on an older commit is stale:
+  its merge state is `clean`; the reviewers were read for the revision the record holds;
+  no reviewer has requested changes; and no approval is left only on an older commit.
+  The state of the checks does not enter it: checks that run or fail leave `awaitsUser`
+  as it is, and the merge guard of `session pr merge` is unchanged.
+  `mine` is true when the author login of the pull request is the login of the forge
+  connection that covers the repository of its session, compared without regard to case.
+  That login is read once per repository for the whole command, never once per row. A
+  remote session has no local checkout, so its `mine` is absent; so is `mine` when the
+  connection cannot be read, which is logged as a warning and does not fail the command.
+  The reads of the connection of one command share a bound of 3 seconds in all, not per
+  repository: past it, the repositories not yet read keep `mine` absent, each logs one
+  warning, and the command still lists all its rows in the same order. `session pr comments`
+  has the same bound on its read of the connection, so a slow account never holds up the
+  threads.
+  An approval on an older commit is stale:
   after a push, `awaitsUser` stays false until a reviewer approves the new head, while
   a pull request that nobody has approved keeps `awaitsUser` true, as before. A reviewer
   whose latest state is `changes_requested` hands the pull request back to the agent, whatever the other reviewers say, and keeps
@@ -251,7 +268,12 @@ the same token and only for github.com:
   request, an unknown agent, and a second review of the same commit while one runs.
   It needs the operator role and reads the forge at the `read` level.
 - `herrscher session pr verdict --name <session> --verdict approve|changes --head <sha>
-  --summary <text>` is the verdict the reviewer gives. The reviewer runs it on its
+  --summary <text> [--axes <axis=remarks,...>]` is the verdict the reviewer gives. `--axes`
+  is optional and gives the remarks it made on each of the eight axes (`ci`, `architecture`,
+  `performance`, `quality`, `security`, `bugs`, `comments`, `docs`), for example
+  `--axes bugs=1,quality=2`. Each axis appears once, with a whole number of remarks; an
+  axis left out is not counted as zero remarks, so `remarks` and `axes` are then absent. An
+  unknown axis or a malformed count is refused and names the word that failed. The reviewer runs it on its
   own session: `--name` is the reviewer's own session name, which the brief gives as
   `$HERRSCHER_SESSION`, and the access decision refuses any other session, the
   author included, with `attach-other`. The daemon then records the verdict on the

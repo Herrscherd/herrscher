@@ -120,7 +120,7 @@ func TestRefusedSeedReturnsItsRefusalAtOnce(t *testing.T) {
 	startDriver(ctx, t, d)
 	done := make(chan error, 1)
 	go func() {
-		_, err := d.Backlog.Ask(context.Background(), "task", newTurnID())
+		_, err := d.Backlog.Ask(context.Background(), backlog.Seed{Task: "task", TurnID: newTurnID()})
 		done <- err
 	}()
 	select {
@@ -162,7 +162,7 @@ func seedGetsItsOwnReply(t *testing.T, d *live.Session, toBridge, fromBridge cha
 	t.Helper()
 	got := make(chan string, 1)
 	go func() {
-		r, err := d.Backlog.Ask(context.Background(), "task2", newTurnID())
+		r, err := d.Backlog.Ask(context.Background(), backlog.Seed{Task: "task2", TurnID: newTurnID()})
 		if err != nil {
 			r = err.Error()
 		}

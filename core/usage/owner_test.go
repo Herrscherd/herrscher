@@ -21,7 +21,7 @@ func TestAnOwnerSignsEveryRecordAndKeepsWhatTheTurnMeasured(t *testing.T) {
 	}
 }
 
-func TestTheTokenOfAConnectionPaysOnlyWhenNoAccountDoes(t *testing.T) {
+func TestTheOwnerIsNamedAfterWhatPaysForItsTurns(t *testing.T) {
 	held := func(connection string) bool { return connection == "banyan:work" }
 	for _, tc := range []struct {
 		name  string
@@ -32,9 +32,12 @@ func TestTheTokenOfAConnectionPaysOnlyWhenNoAccountDoes(t *testing.T) {
 		{name: "no token held", owner: Owner{Connection: "banyan:plain"}, want: ""},
 		{name: "account chosen", owner: Owner{Connection: "banyan:work", Account: "pro"}, want: "pro"},
 		{name: "no connection", owner: Owner{}, want: ""},
+		{name: "account of a host", owner: Owner{Host: "box", Account: "pro"}, want: "host:box:pro"},
+		{name: "default account of a host", owner: Owner{Host: "box"}, want: "host:box"},
+		{name: "token held for a session of a host", owner: Owner{Host: "box", Connection: "banyan:work"}, want: "connection:banyan:work"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := tc.owner.PaidByToken(held).Account; got != tc.want {
+			if got := tc.owner.NamePayer(held).Account; got != tc.want {
 				t.Errorf("account = %q, want %q", got, tc.want)
 			}
 		})

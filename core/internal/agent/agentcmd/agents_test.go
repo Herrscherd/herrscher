@@ -120,6 +120,54 @@ func TestAgentSetDefaultRefusesAnUnknownAgent(t *testing.T) {
 	requireCode(t, newDesk(t).refused(t, "agent", "set-default", "--name", "ghost"), contracts.CodeAgentNotFound)
 }
 
+func TestAgentSetDefaultReviewerHoldsOneReviewerAtATime(t *testing.T) {
+	opened := deskWithRin(t)
+	opened.must(t, "agent", "create", "--name", "vera", "--soul", "persona")
+	opened.must(t, "agent", "set-default-reviewer", "--name", rin)
+	opened.must(t, "agent", "set-default-reviewer", "--name", "vera")
+	if got := reviewersOf(opened.listed(t)); strings.Join(got, " ") != "vera" {
+		t.Fatalf("default reviewers = %v, want only vera", got)
+	}
+	if opened.shown(t, rin).Default {
+		t.Fatal("setting the default reviewer changed the default agent")
+	}
+	opened.must(t, "agent", "set-default-reviewer")
+	if got := reviewersOf(opened.listed(t)); len(got) != 0 {
+		t.Fatalf("default reviewers = %v after clearing, want none", got)
+	}
+}
+
+func TestDefaultReviewerFollowsTheAgentThroughRenameAndDelete(t *testing.T) {
+	opened := deskWithRin(t)
+	opened.must(t, "agent", "set-default-reviewer", "--name", rin)
+	opened.must(t, "agent", "rename", "--name", rin, "--new-name", "ren")
+	if got := reviewersOf(opened.listed(t)); strings.Join(got, " ") != "ren" {
+		t.Fatalf("default reviewers after the rename = %v, want ren", got)
+	}
+	opened.must(t, "agent", "delete", "--name", "ren")
+	if got := reviewersOf(opened.listed(t)); len(got) != 0 {
+		t.Fatalf("default reviewers after the delete = %v, want none", got)
+	}
+	opened.must(t, "agent", "create", "--name", "ren", "--soul", "persona")
+	if got := reviewersOf(opened.listed(t)); len(got) != 0 {
+		t.Fatalf("an agent created under the deleted reviewer's name = default reviewers %v, want none", got)
+	}
+}
+
+func TestAgentSetDefaultReviewerRefusesAnUnknownAgent(t *testing.T) {
+	requireCode(t, newDesk(t).refused(t, "agent", "set-default-reviewer", "--name", "ghost"), contracts.CodeAgentNotFound)
+}
+
+func reviewersOf(agents []shownProfile) []string {
+	var names []string
+	for index := range agents {
+		if agents[index].DefaultReviewer {
+			names = append(names, agents[index].Name)
+		}
+	}
+	return names
+}
+
 func TestSetReplyTakesTheRuleAndChannelsAsOperands(t *testing.T) {
 	opened := deskWithRin(t)
 	opened.must(t, "agent", "set-reply", rin, "channels", "chat:111", "other:-9")

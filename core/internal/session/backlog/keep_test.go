@@ -156,7 +156,7 @@ func TestABudgetRaisedWhileATurnIsBeingKeptRelaunchesItOnce(t *testing.T) {
 
 func TestARefusedTurnReadsTheSentenceOfItsRefusal(t *testing.T) {
 	costParams := clitext.Params{clitext.ParamReason: english(clitext.PauseReasonCost, nil)}
-	stillStored := seed("task", "turn")
+	stillStored := Seed{Task: "task", TurnID: "turn"}.item()
 	stillStored.keptID = "kept"
 	for name, refused := range map[string]struct {
 		item      Item
@@ -166,7 +166,7 @@ func TestARefusedTurnReadsTheSentenceOfItsRefusal(t *testing.T) {
 	}{
 		"kept until the cost cap is raised": {input("hello"), pause.Cost, english(clitext.TurnBudgetRefusedParked, costParams), nil},
 		"kept until the day cap frees":      {input("hello"), pause.DayCost, english(clitext.TurnBudgetRefusedParkedDay, nil), nil},
-		"not kept":                          {seed("task", "turn"), pause.Cost, english(clitext.TurnBudgetRefused, costParams), []string{"task"}},
+		"not kept":                          {Seed{Task: "task", TurnID: "turn"}.item(), pause.Cost, english(clitext.TurnBudgetRefused, costParams), []string{"task"}},
 		"stays in the store":                {stillStored, pause.Cost, english(clitext.TurnParkStoreFailed, nil), nil},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -65,7 +65,7 @@ func (e *Engine) open(ctx context.Context, item backlog.Item, allowance Allowanc
 }
 
 func (e *Engine) echo(ctx context.Context, event contracts.Event, fromSession bool) {
-	human := contracts.Event{T: eventwire.EventHuman, Who: event.Who, Origin: event.Origin, Text: event.Text, Delegated: event.Delegated}
+	human := contracts.Event{T: eventwire.EventHuman, Who: event.Who, Origin: event.Origin, Text: event.Text, Delegated: event.Delegated, AuthorID: event.AuthorID, From: event.From}
 	if fromSession {
 		e.needs.Voice.Publish(human)
 		return

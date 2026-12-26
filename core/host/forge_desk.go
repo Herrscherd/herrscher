@@ -33,13 +33,21 @@ func (closedRepositoryGate) ForgeCredentials(context.Context, connectors.Caller,
 }
 
 func forgeRepositoryGate(stateFile string, store *state.State) repositoryGate {
+	service, ok := forgeService(stateFile, store)
+	if !ok {
+		return closedRepositoryGate{}
+	}
+	return service
+}
+
+func forgeService(stateFile string, store *state.State) (connectors.Service, bool) {
 	plugins := contracts.Default.Connectors()
 	for index := range plugins {
 		if plugins[index].Connector.Family() == forgeport.Family() {
-			return connectorService(filepath.Dir(stateFile), store, plugins[index].Connector)
+			return connectorService(filepath.Dir(stateFile), store, plugins[index].Connector), true
 		}
 	}
-	return closedRepositoryGate{}
+	return connectors.Service{}, false
 }
 
 type callerCredentials struct {
@@ -65,18 +73,19 @@ func openForge(ctx context.Context, forgeHost contracts.ForgeHost, credentials c
 
 func newForgeDesk(sessions *sessionTable, options Options, store *state.State, coord *coordinatorSlot) *sessionforge.Desk {
 	return sessionforge.NewDesk(sessionforge.Needs{
-		Messages:    sessions.messages,
-		Language:    languageOfSessions(store, options.languageSource()),
-		Store:       store,
-		Credentials: callerCredentials{store: store, gate: forgeRepositoryGate(options.StatePath, store)}.forRepository,
-		Open:        openForge,
-		Git:         checkout.Git,
-		Clock:       prwatch.SystemClock(),
-		Limit:       forgeLimit,
-		SpawnLimit:  sessionSpawnLimit,
-		Reviews:     sessions.reviews,
-		Announcer:   sessions.notices,
-		Delegate:    coord.delegateReview,
+		Messages:     sessions.messages,
+		Language:     languageOfSessions(store, options.languageSource()),
+		Store:        store,
+		Credentials:  callerCredentials{store: store, gate: forgeRepositoryGate(options.StatePath, store)}.forRepository,
+		Open:         openForge,
+		Git:          checkout.Git,
+		Clock:        prwatch.SystemClock(),
+		Limit:        forgeLimit,
+		AccountLimit: forgeAccountLimit,
+		SpawnLimit:   sessionSpawnLimit,
+		Reviews:      sessions.reviews,
+		Announcer:    sessions.notices,
+		Delegate:     coord.delegateReview,
 	})
 }
 

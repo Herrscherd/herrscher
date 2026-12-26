@@ -71,7 +71,7 @@ func seedingWith(handoff backlog.Handoff) func(context.Context, *live.Session) {
 
 func askingInBackground(ctx context.Context, d *live.Session) {
 	go func() {
-		if _, err := d.Backlog.Ask(ctx, "task", newTurnID()); err != nil && ctx.Err() == nil {
+		if _, err := d.Backlog.Ask(ctx, backlog.Seed{Task: "task", TurnID: newTurnID()}); err != nil && ctx.Err() == nil {
 			panic(err)
 		}
 	}()

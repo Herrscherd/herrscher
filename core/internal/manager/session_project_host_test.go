@@ -2,6 +2,7 @@ package manager
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -39,6 +40,29 @@ func TestASessionWithoutHostLandsOnTheHostOfItsProject(t *testing.T) {
 	}
 	if sess, _ := st.FindSession("demo"); sess.Host != "build1" {
 		t.Fatalf("the session must record the project's host, got %q", sess.Host)
+	}
+}
+
+func TestTheAccountOfASessionIsCheckedOnTheHostOfItsProject(t *testing.T) {
+	h, hs, localWT, st := handlerWithHosts(t)
+	declareProjectHost(t, st)
+	refusal := errors.New("the host does not have the account")
+	hs.accountErr = refusal
+	asked := args("name", "demo", "project", "app", "vendor", "banyan", "account", "perso")
+	if err := h.PreflightAccount(asked); !errors.Is(err, refusal) {
+		t.Fatalf("preflight err = %v, want the refusal of the project's host", err)
+	}
+	if _, err := h.sessionCreateRun(localCtx(), asked); !errors.Is(err, refusal) {
+		t.Fatalf("create err = %v, want the refusal of the project's host", err)
+	}
+	if want := []string{"build1/banyan/perso", "build1/banyan/perso"}; !slices.Equal(hs.accountSeen, want) {
+		t.Fatalf("accounts checked = %v, want %v", hs.accountSeen, want)
+	}
+	if len(hs.wt.created) != 0 || len(localWT.created) != 0 {
+		t.Fatalf("a refused account must not create a worktree, remote=%v local=%v", hs.wt.created, localWT.created)
+	}
+	if _, ok := st.FindSession("demo"); ok {
+		t.Fatal("a refused account must not record the session")
 	}
 }
 

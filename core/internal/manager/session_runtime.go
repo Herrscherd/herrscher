@@ -25,9 +25,13 @@ const AccountCheckTimeout = 30 * time.Second
 
 func (h *Handler) checkSessionAccount(ctx context.Context, input contracts.Input, runtime runtimeChoice) (string, string, error) {
 	explicitAccount, _ := input.Lookup("account")
-	hostName := normalizeHost(h.requestedHost(input, runtime.agent))
+	requested, err := h.projectHostFor(input, h.requestedHost(input, runtime.agent))
+	if err != nil {
+		return "", "", err
+	}
+	hostName := normalizeHost(requested)
 	account := chooseSessionAccount(explicitAccount, h.agentAccount(runtime.agent))
-	err := h.checkAccountUsable(ctx, hostName, runtime, account)
+	err = h.checkAccountUsable(ctx, hostName, runtime, account)
 	if err != nil {
 		if account != explicitAccount {
 			err = h.causedBy(clitext.HostErrAccountOfAgent, clitext.Params{clitext.ParamAgent: runtime.agent}, err)

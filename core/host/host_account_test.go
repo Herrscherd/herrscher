@@ -73,8 +73,16 @@ func TestAHostRefusesAProfileItDoesNotHave(t *testing.T) {
 		return nil, nil
 	}
 	err := requireConnectedProfile(t.Context(), run, clitext.NewMessages(), backendfixture.Kind, "ghost")
-	if !errors.Is(err, accounts.ErrNotFound) {
-		t.Fatalf("err = %v, want accounts.ErrNotFound", err)
+	if !errors.Is(err, accounts.ErrNotFound) || !errors.Is(err, sessionmove.ErrProfileUnavailable) {
+		t.Fatalf("err = %v, want an unavailable profile that is not found", err)
+	}
+}
+
+func TestAHostThatCannotReadItsAccountsDoesNotCallTheProfileUnavailable(t *testing.T) {
+	t.Setenv("HOME", "")
+	err := requireConnectedProfile(t.Context(), nil, clitext.NewMessages(), backendfixture.Kind, "perso")
+	if err == nil || errors.Is(err, sessionmove.ErrProfileUnavailable) {
+		t.Fatalf("err = %v, want a failure that does not name the profile", err)
 	}
 }
 
@@ -100,6 +108,27 @@ func TestTheRefusalOfAHostAccountNamesTheCommandThatConnectsIt(t *testing.T) {
 		if text, _ := clitext.NewMessages().ErrorText(lang, err); !strings.Contains(text, command) {
 			t.Fatalf("refusal in %s = %q, want the command %q", lang, text, command)
 		}
+	}
+}
+
+func TestTheSuggestedCommandOfAHostAccountIsSafeToPaste(t *testing.T) {
+	refusal := &hostAccountError{Vendor: backendfixture.Kind, Name: "x; id", Host: "$(id)"}
+	want := "herrscher account add " + backendfixture.Kind + " 'x; id' --host '$(id)'"
+	if text := refusal.Error(); !strings.Contains(text, want) {
+		t.Fatalf("refusal = %q, want the command %q", text, want)
+	}
+}
+
+func TestAnImpossibleAccountNameIsRefusedWithoutAskingTheHost(t *testing.T) {
+	asked := t.TempDir() + "/asked"
+	end := hostAnswering(t, "touch "+asked)
+	for _, name := range []string{"x; id", "../x", "a/b", "$(id)"} {
+		if err := end.check(t.Context(), name); !errors.Is(err, errAccountBadValue) {
+			t.Fatalf("check(%q) = %v, want errAccountBadValue", name, err)
+		}
+	}
+	if _, err := os.Stat(asked); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the host was asked, stat err = %v", err)
 	}
 }
 

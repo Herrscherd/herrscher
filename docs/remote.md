@@ -255,9 +255,10 @@ herrscher session create --name x --host build1 --account perso
 - `session create` says in its reply that the session runs on the host, and under which account.
 - A named account that the host does not have, or that its vendor CLI says is disconnected, is refused
   before anything is created, with the `account add` command that connects it. The same check runs when a
-  session changes account, is handed off, or moves to the host with `session move`. Herrscher never falls
-  back to an account of this machine. An account whose state is `unknown` is accepted, and the vendor CLI
-  has the last word.
+  session changes account, is handed off, or moves to the host with `session move`. A session that moves
+  back is checked against the accounts of this machine. When the host comes from the project, the account
+  is checked there too. Herrscher never falls back to an account of this machine. An account whose state is
+  `unknown` is accepted, and the vendor CLI has the last word.
 - The usage limits of an account of a host are not read from here. When the account is exhausted, the
   message of the vendor CLI shows in the conversation.
 - Without `--account`, a session of a host uses the default account of the host: the one chosen over there

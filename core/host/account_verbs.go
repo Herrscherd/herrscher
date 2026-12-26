@@ -113,6 +113,9 @@ func newRemoteAccounts(host string, remote sessionmove.RemoteWorktree) remoteAcc
 }
 
 func (r remoteAccounts) check(ctx context.Context, profile string) error {
+	if _, err := contracts.ParseProfileName(profile); err != nil {
+		return errAccountBadValue
+	}
 	ctx, cancel := context.WithTimeout(ctx, r.bounds.check)
 	defer cancel()
 	err := r.remote.CheckProfile(ctx, profile)

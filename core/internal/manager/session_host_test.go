@@ -160,6 +160,23 @@ func TestSessionCreateOnAHostSaysWhereItRunsAndUnderWhichAccount(t *testing.T) {
 	}
 }
 
+func TestSessionCreateSaysWhereItRunsInTheLanguageOfTheSession(t *testing.T) {
+	h, _, _, _ := handlerWithHosts(t)
+	reply, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "host", "build1", "vendor", "banyan", "account", "perso", "lang", "fr")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	french := clitext.NewMessages().For(i18n.French)
+	for _, want := range []string{
+		french.Text(clitext.SessionHostBanner, clitext.Params{clitext.ParamHost: "build1", clitext.ParamAccount: "perso"}),
+		french.Text(clitext.SessionNoProjectBanner, nil),
+	} {
+		if !strings.Contains(reply, want) {
+			t.Fatalf("reply %q, want it to say %q", reply, want)
+		}
+	}
+}
+
 func TestSessionCreateHereNamesNoHost(t *testing.T) {
 	h, _, _, _ := handlerWithHosts(t)
 	reply, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "host", fleet.Local)))

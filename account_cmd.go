@@ -40,7 +40,7 @@ func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages) hos
 
 func accountListRun(messages *clitext.Messages) host.TerminalRun {
 	return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-		return host.AccountNeeds(messages, clitext.ClientLanguage).List(ctx)
+		return host.AccountNeeds(messages, clitext.ClientLanguage, nil).List(ctx)
 	}
 }
 
@@ -65,7 +65,7 @@ func accountRemoveRun(messages *clitext.Messages) host.TerminalRun {
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		return contracts.Result{}, removeAccount(ctx, messages, host.AccountNeeds(messages, clitext.ClientLanguage), vendor, name, os.Stdin, os.Stdout)
+		return contracts.Result{}, removeAccount(ctx, messages, host.AccountNeeds(messages, clitext.ClientLanguage, nil), vendor, name, os.Stdin, os.Stdout)
 	}
 }
 
@@ -75,7 +75,7 @@ func accountDefaultRun(messages *clitext.Messages) host.TerminalRun {
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		text, err := host.AccountNeeds(messages, clitext.ClientLanguage).Default(ctx, vendor, name)
+		text, err := host.AccountNeeds(messages, clitext.ClientLanguage, nil).Default(ctx, vendor, name)
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -85,7 +85,7 @@ func accountDefaultRun(messages *clitext.Messages) host.TerminalRun {
 
 func accountLabelRun(messages *clitext.Messages) host.TerminalRun {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		text, err := host.AccountNeeds(messages, clitext.ClientLanguage).LabelRest(ctx, input.Rest)
+		text, err := host.AccountNeeds(messages, clitext.ClientLanguage, nil).LabelRest(ctx, input.Rest)
 		if err != nil {
 			return contracts.Result{}, err
 		}

@@ -60,3 +60,14 @@ func newConsent(messages *clitext.Messages, lang languageSource, warn io.Writer,
 		},
 	})
 }
+
+func waitingSessions(approvals *approvaldesk.Desk) func() map[string]bool {
+	return func() map[string]bool {
+		pending := approvals.Waiting()
+		waiting := make(map[string]bool, len(pending))
+		for idx := range pending {
+			waiting[pending[idx].Session] = true
+		}
+		return waiting
+	}
+}

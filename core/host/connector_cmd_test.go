@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -106,10 +107,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	hosted := newConnectorHost(clitext.NewMessages(), testLanguage(), st, notices, []connectors.Service{serve(connectorService(partDir, st, connector).WithPeerFamilies([]*contracts.Connector{connector}))})
 	hosted.register(reg)
 	journal := eventjournal.New(time.Now())
-	watch, err := sessionWatchNode(clitext.NewMessages(), st, journal)
-	if err != nil {
-		t.Fatal(err)
-	}
+	watch := sessioncmd.Watch(testSessionLeafNames(), watchNeeds(clitext.NewMessages(), st, journal))
 	if err = mountSessionFamily(reg, watch); err != nil {
 		t.Fatal(err)
 	}

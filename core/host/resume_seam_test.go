@@ -22,7 +22,7 @@ func TestHubScrollbackAndResume(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	partDir := t.TempDir()
-	h := newHub(st, sup, nil, partDir, cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, config.PluginWritesAllow)
+	h := newHub(st, sup, nil, partDir, cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, config.PluginWritesAllow, withInfos(testInfos(st, partDir)))
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 

@@ -59,9 +59,14 @@ func stampBudget(row *protocol.SessionRow, session state.Session) {
 }
 
 func (v *View) stampBranch(ctx context.Context, row *protocol.SessionRow, session state.Session) {
-	if session.Host == "" {
-		row.Branch = worktree.CheckedOutBranch(ctx, v.needs.Branches, session.Worktree)
+	row.Branch = localBranch(ctx, v.needs.Branches, session)
+}
+
+func localBranch(ctx context.Context, branches worktree.BranchReader, session state.Session) string {
+	if session.Host != "" {
+		return ""
 	}
+	return worktree.CheckedOutBranch(ctx, branches, session.Worktree)
 }
 
 func (v *View) stampTurn(row *protocol.SessionRow) {

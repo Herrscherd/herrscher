@@ -65,7 +65,7 @@ func runSessionShell(ctx context.Context, store *state.State, asked *consent.Bro
 	out := boundedbuf.New(shellOutputCap)
 	cmd := exec.CommandContext(runCtx, "sh", "-c", command)
 	cmd.Env = sessionShellEnv()
-	cmd.Dir = sessionDir(session)
+	cmd.Dir = session.RunDir()
 	cmd.Stdout = out
 	cmd.Stderr = out
 	cmd.WaitDelay = shellWaitDelay

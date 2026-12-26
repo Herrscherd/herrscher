@@ -11494,7 +11494,7 @@
     "other": "son dossier n'existe plus, donc la session ne peut pas être reprise. Fermez-la avec force:true pour la supprimer, ou rétablissez d'abord le dossier"
   },
   {
-    "id": "cli.host.fault.session_watch_local",
+    "id": "cli.session.watch.local_only",
     "description": "Erreur du verbe session watch du démon quand il lui est demandé de rejouer la transcription, ce que seul le CLI local fait",
     "other": "session watch --history et --since-turn rejouent la transcription : lance-les depuis le CLI local, le démon ne suit que les événements en direct"
   },

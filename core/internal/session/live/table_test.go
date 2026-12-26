@@ -1,6 +1,7 @@
 package live
 
 import (
+	"errors"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -10,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
+	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 )
 
 func tableOf(sessions ...*fixture) *Table {
@@ -85,8 +87,14 @@ func TestASessionThatDoesNotRunTakesNothing(t *testing.T) {
 	if _, open := table.TurnStartedAt("ghost"); open {
 		t.Error("a session that does not run has a turn")
 	}
+	if table.Working("ghost") {
+		t.Error("a session that does not run is said to work")
+	}
 	if text, busy := table.ActivityOf("ghost"); busy {
 		t.Errorf("a session that does not run is busy with %q", text)
+	}
+	if err := table.HandOver(t.Context(), newFixture("alpha", plain).Session, "m1", "ghost", "relis"); !errors.Is(err, turnqueue.ErrNotWaiting) {
+		t.Errorf("handing a message over to a session that does not run = %v, want it said not to wait", err)
 	}
 	table.RefuseSeed("ghost", "relis", backlog.Handoff{})
 	table.PostponeResume("ghost")
@@ -121,6 +129,9 @@ func TestTheTableTellsWhatTheRunningTurnDoes(t *testing.T) {
 		if _, open := table.TurnStartedAt("alpha"); !open {
 			t.Fatal("the running turn has no start")
 		}
+		if !table.Working("alpha") {
+			t.Fatal("a session in a turn is said to be idle")
+		}
 		fx.says <- contracts.Event{T: eventwire.EventStatus, Text: "lecture du dépôt"}
 		synctest.Wait()
 		if got, busy := table.ActivityOf("alpha"); !busy || got != "lecture du dépôt" {
@@ -130,6 +141,9 @@ func TestTheTableTellsWhatTheRunningTurnDoes(t *testing.T) {
 		synctest.Wait()
 		if _, open := table.TurnStartedAt("alpha"); open {
 			t.Fatal("the ended turn is still open")
+		}
+		if table.Working("alpha") {
+			t.Fatal("a session is said to work after its turn")
 		}
 		if got, busy := table.ActivityOf("alpha"); busy {
 			t.Fatalf("activity = %q after the turn, want nothing", got)

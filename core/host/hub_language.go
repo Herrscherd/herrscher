@@ -24,18 +24,10 @@ func (h *hub) sessionLanguageSource(name string) languageSource {
 }
 
 func sessionLanguage(sess state.Session, operator i18n.Language) i18n.Language {
-	if lang := knownSessionLanguage(sess); lang != 0 {
+	if lang := sess.SpokenLanguage(); lang != 0 {
 		return lang
 	}
 	return operator
-}
-
-func knownSessionLanguage(sess state.Session) i18n.Language {
-	lang, err := i18n.ParseLanguage(sess.Language)
-	if err != nil {
-		return 0
-	}
-	return lang
 }
 
 func liveSessionLanguage(store *state.State, name string) func() i18n.Language {
@@ -47,6 +39,6 @@ func liveSessionLanguage(store *state.State, name string) func() i18n.Language {
 		if !ok {
 			return 0
 		}
-		return knownSessionLanguage(session)
+		return session.SpokenLanguage()
 	}
 }

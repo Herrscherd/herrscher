@@ -185,6 +185,7 @@ func table() []shelf {
 			"core/internal/session/audience",
 			"core/internal/session/backstage",
 			"core/internal/session/backlog",
+			"core/internal/session/board",
 			"core/internal/session/bridgecall",
 			"core/internal/session/bridgelink",
 			"core/internal/session/budget",

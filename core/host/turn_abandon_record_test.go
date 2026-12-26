@@ -28,7 +28,7 @@ func abandonNeeds(h *hub, agent standInAgent) driverNeeds {
 func refusingNotices(needs driverNeeds) driverNeeds {
 	transcript := needs.sink.Transcript
 	needs.sink.Transcript = func(e transcripts.Entry) error {
-		if e.Kind == turnInterruptedKind {
+		if e.Kind == transcripts.KindTurnInterrupted {
 			return errTraceRefused
 		}
 		return transcript(e)
@@ -43,7 +43,7 @@ func TestTurnAbandonedWhileAwaitingWritesItsNoticeBeforeSettling(t *testing.T) {
 	event := agent.hangsUp(t, testDriver(abandonNeeds(h, agent)), inputFrame("question"))
 
 	entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10)
-	if len(entries) != 2 || entries[0].Role != "user" || entries[1].Kind != turnInterruptedKind || entries[1].TurnID != event.TurnID {
+	if len(entries) != 2 || entries[0].Role != "user" || entries[1].Kind != transcripts.KindTurnInterrupted || entries[1].TurnID != event.TurnID {
 		t.Fatalf("transcript = %+v, want the question then the interruption of its turn", entries)
 	}
 	if got, _ := st.FindSession("main"); got.InterruptedTurn != "" {
@@ -83,7 +83,7 @@ func TestTurnAbandonedWhenTheBridgeCannotBeReachedWritesItsNotice(t *testing.T) 
 	stop()
 
 	entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10)
-	if len(entries) != 2 || entries[1].Kind != turnInterruptedKind {
+	if len(entries) != 2 || entries[1].Kind != transcripts.KindTurnInterrupted {
 		t.Fatalf("transcript = %+v, want the question then the interruption", entries)
 	}
 	if got, _ := st.FindSession("main"); got.InterruptedTurn != "" {
@@ -105,7 +105,7 @@ func TestTurnAbandonedByHostStopLeavesItsMarkForTheNextStart(t *testing.T) {
 		t.Fatalf("mark = %q, want %q kept for the next start", sess.InterruptedTurn, event.TurnID)
 	}
 	h.announceInterruptedTurn(sess)
-	if entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10); len(entries) != 2 || entries[1].Kind != turnInterruptedKind {
+	if entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10); len(entries) != 2 || entries[1].Kind != transcripts.KindTurnInterrupted {
 		t.Fatalf("transcript = %+v, want the notice written at the next start", entries)
 	}
 }

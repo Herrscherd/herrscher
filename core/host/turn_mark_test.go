@@ -23,7 +23,7 @@ func newMarkHub(t *testing.T, partDir string, sess state.Session) (*hub, *state.
 	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, partDir: partDir, live: make(map[string]liveSession)}), st
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, partDir: partDir, infos: testInfos(st, partDir), live: make(map[string]liveSession)}), st
 }
 
 func TestAnnounceInterruptedTurnAppendsNoticeAndClearsMark(t *testing.T) {
@@ -226,7 +226,7 @@ func TestAnnounceInterruptedTurnIsNotRepeatedWhenLaterTurnsFillTheTranscript(t *
 
 	notices := 0
 	for _, entry := range transcripts.Read(discardLogger(), path, 0) {
-		if entry.Kind == turnInterruptedKind && entry.TurnID == "turn-1" {
+		if entry.Kind == transcripts.KindTurnInterrupted && entry.TurnID == "turn-1" {
 			notices++
 		}
 	}

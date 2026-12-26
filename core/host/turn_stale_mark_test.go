@@ -16,7 +16,7 @@ func TestOpenTurnMarkAnnouncesAStaleTurnBeforeReplacingIt(t *testing.T) {
 	h.openTurnMark("main", "turn-2")
 
 	entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10)
-	if len(entries) != 1 || entries[0].Kind != turnInterruptedKind || entries[0].TurnID != "turn-1" {
+	if len(entries) != 1 || entries[0].Kind != transcripts.KindTurnInterrupted || entries[0].TurnID != "turn-1" {
 		t.Fatalf("transcript = %+v, want the notice of the stale turn-1", entries)
 	}
 	if got, _ := st.FindSession("main"); got.InterruptedTurn != "turn-2" {
@@ -55,7 +55,7 @@ func TestStaleNoticeIsWrittenOnceWhenALaterOpenCanWrite(t *testing.T) {
 
 	var notices int
 	for _, e := range transcripts.Read(discardLogger(), transcripts.Path(blocked, "main"), 10) {
-		if e.Kind == turnInterruptedKind && e.TurnID == "turn-1" {
+		if e.Kind == transcripts.KindTurnInterrupted && e.TurnID == "turn-1" {
 			notices++
 		}
 	}
@@ -84,7 +84,7 @@ func TestStaleNoticeSurvivesTheSettlingOfTheTurnThatCouldNotOpen(t *testing.T) {
 	h.openTurnMark("main", "turn-3")
 
 	entries := transcripts.Read(discardLogger(), transcripts.Path(blocked, "main"), 10)
-	if len(entries) != 1 || entries[0].Kind != turnInterruptedKind || entries[0].TurnID != "turn-1" {
+	if len(entries) != 1 || entries[0].Kind != transcripts.KindTurnInterrupted || entries[0].TurnID != "turn-1" {
 		t.Fatalf("transcript = %+v, want the notice of the stale turn-1 after turn-2 settles", entries)
 	}
 }

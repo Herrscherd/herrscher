@@ -13,7 +13,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
 const (
@@ -26,7 +25,7 @@ func skillProjectionBase(statePath string) string {
 }
 
 func skillProjectionRoot(statePath, session string) (string, error) {
-	if err := localname.Check(session); err != nil {
+	if err := skilllibrary.CheckProjectionSession(session); err != nil {
 		return "", err
 	}
 	return filepath.Join(skillProjectionBase(statePath), session), nil
@@ -87,9 +86,30 @@ func SkillProjectionSync(ctx context.Context, statePath, dir, session string) fu
 		if standings == nil {
 			return bridge.ProjectionReport{}, listErr
 		}
+		incarnation := live.SessionIncarnation(session)
 		lib := skilllibrary.Open(skillLibraryRoot(statePath), nil)
-		report, projectErr := lib.Project(ctx, skilllibrary.Projection{Base: skillProjectionBase(statePath), Session: session, Dirs: declaration.SkillsDirs()}, standings)
+		report, projectErr := lib.Project(ctx, skilllibrary.Projection{Base: skillProjectionBase(statePath), Session: session, Incarnation: incarnation, Dirs: declaration.SkillsDirs(), Live: sessionLiveAs(statePath, session, incarnation)}, standings)
 		return bridge.ProjectionReport{Diverged: report.Diverged, SetAside: report.SetAside, Unseen: unseenSkills(standings)}, errors.Join(listErr, projectErr)
+	}
+}
+
+func sessionLive(statePath, session string) func() (bool, error) {
+	return func() (bool, error) {
+		live, err := state.ReadState(statePath)
+		if err != nil {
+			return false, err
+		}
+		return live.SessionNamed(session), nil
+	}
+}
+
+func sessionLiveAs(statePath, session, incarnation string) func() (bool, error) {
+	return func() (bool, error) {
+		live, err := state.ReadState(statePath)
+		if err != nil {
+			return false, err
+		}
+		return live.SessionNamed(session) && live.SessionIncarnation(session) == incarnation, nil
 	}
 }
 

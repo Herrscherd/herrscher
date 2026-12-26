@@ -8,7 +8,10 @@ import (
 	"syscall"
 )
 
-const errWindowsInvalidName = syscall.Errno(123)
+const (
+	errWindowsInvalidName     = syscall.Errno(123)
+	errWindowsFilenameTooLong = syscall.Errno(206)
+)
 
 type conditionProbe struct {
 	dir     string
@@ -85,7 +88,11 @@ func hidesAMatch(err error) bool {
 }
 
 func namesNothing(errno syscall.Errno) bool {
-	if runtime.GOOS == "windows" && errno == errWindowsInvalidName {
+	return namesNothingOn(runtime.GOOS, errno)
+}
+
+func namesNothingOn(goos string, errno syscall.Errno) bool {
+	if goos == "windows" && (errno == errWindowsInvalidName || errno == errWindowsFilenameTooLong) {
 		return true
 	}
 	return errno == syscall.ENOTDIR || errno == syscall.ELOOP || errno == syscall.ENAMETOOLONG

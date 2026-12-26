@@ -6,6 +6,7 @@ const (
 	CmdParamSessionPRVerdict     = "cli.help.param.session.pr.verdict"
 	CmdParamSessionPRSummary     = "cli.help.param.session.pr.summary"
 	CmdParamSessionPRHead        = "cli.help.param.session.pr.head"
+	CmdParamSessionPRAxes        = "cli.help.param.session.pr.axes"
 
 	SessionPRReviewStarted        = "cli.session.pr.review_started"
 	SessionPRReviewEnded          = "cli.session.pr.review_ended"
@@ -19,6 +20,8 @@ const (
 	SessionPRVerdictUnknown       = "cli.session.pr.verdict_unknown"
 	SessionPRVerdictSummaryNeeded = "cli.session.pr.verdict_summary_needed"
 	SessionPRVerdictSummaryLong   = "cli.session.pr.verdict_summary_long"
+	SessionPRAxisUnknown          = "cli.session.pr.axis_unknown"
+	SessionPRAxisInvalid          = "cli.session.pr.axis_invalid"
 	SessionPRVerdictRecorded      = "cli.session.pr.verdict_recorded"
 	SessionPRReviewLine           = "cli.session.pr.review_line"
 	SessionPRReviewLineSummary    = "cli.session.pr.review_line_summary"
@@ -40,6 +43,7 @@ func sessionPRReviewKeys() map[Key][]string {
 		CmdParamSessionPRVerdict:      nil,
 		CmdParamSessionPRSummary:      nil,
 		CmdParamSessionPRHead:         nil,
+		CmdParamSessionPRAxes:         nil,
 		SessionPRReviewStarted:        {ParamName, ParamNumber},
 		SessionPRReviewEnded:          {ParamNumber, ParamState},
 		SessionPRReviewRunning:        {ParamNumber, ParamHead},
@@ -52,6 +56,8 @@ func sessionPRReviewKeys() map[Key][]string {
 		SessionPRVerdictUnknown:       {ParamValue},
 		SessionPRVerdictSummaryNeeded: nil,
 		SessionPRVerdictSummaryLong:   {ParamLimit},
+		SessionPRAxisUnknown:          {ParamValue},
+		SessionPRAxisInvalid:          {ParamValue},
 		SessionPRVerdictRecorded:      {ParamNumber, ParamState},
 		SessionPRReviewLine:           {ParamState, ParamHead},
 		SessionPRReviewLineSummary:    {ParamState, ParamHead, ParamSummary},

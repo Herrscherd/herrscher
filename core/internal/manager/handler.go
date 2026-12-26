@@ -51,6 +51,8 @@ type Handler struct {
 	validateEffort        func(cmd, modelID, effort string) error
 	validateAccount       func(vendor, profile string) error
 	vendorInstalled       func(vendor string) bool
+	backendEnabled        func(vendor string) (bool, error)
+	effectiveVendor       func(requested, cmd, modelID string) string
 	sessionClaim          func(name string) (release func(), ok bool)
 	sessionStart          func(name string) (release func(), ok bool)
 	retireProjection      func(ctx context.Context, session string) ([]string, error)

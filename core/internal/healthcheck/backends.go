@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"os/exec"
+	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -12,6 +14,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/health"
 )
+
+const commandKey = "cmd"
 
 func (s *Suite) backendProbes() []health.Probe {
 	accounts, err := s.needs.Accounts.List()
@@ -51,6 +55,16 @@ func profileFailure(err error) contracts.ProbeReport {
 }
 
 func (s *Suite) backendRun(plugin contracts.Plugin, account contracts.ProfileName, env map[string]string) probeRun {
+	getenv := envx.Over(env, os.Getenv)
+	run := s.backendReport(plugin, account, env, getenv)
+	return func(ctx context.Context, deep bool) (contracts.ProbeReport, health.Measured) {
+		report, measured := run(ctx, deep)
+		measured.Backend = s.backendFacts(plugin, report, getenv)
+		return report, measured
+	}
+}
+
+func (s *Suite) backendReport(plugin contracts.Plugin, account contracts.ProfileName, env map[string]string, getenv func(string) string) probeRun {
 	vendor := plugin.Manifest.Kind
 	if plugin.Probe == nil {
 		return func(ctx context.Context, _ bool) (contracts.ProbeReport, health.Measured) {
@@ -60,7 +74,60 @@ func (s *Suite) backendRun(plugin contracts.Plugin, account contracts.ProfileNam
 	probe := func(ctx context.Context, access contracts.ProbeAccess) contracts.ProbeReport {
 		return plugin.Probe(ctx, s.needs.Models(vendor, access))
 	}
-	return pluginRun(plugin.Manifest.Config, probe, account, envx.Over(env, os.Getenv))
+	return pluginRun(plugin.Manifest.Config, probe, account, getenv)
+}
+
+func (s *Suite) backendFacts(plugin contracts.Plugin, report contracts.ProbeReport, getenv func(string) string) *health.Backend {
+	backend := &health.Backend{CLI: cliFacts(plugin.Manifest.Config, getenv), Login: loginOf(report)}
+	if s.needs.BackendEnabled != nil {
+		enabled, err := s.needs.BackendEnabled(plugin.Manifest.Kind)
+		if err != nil {
+			slog.Warn("health: backend configuration unreadable", "vendor", plugin.Manifest.Kind, "err", err)
+		} else {
+			backend.Enabled = &enabled
+		}
+	}
+	return backend
+}
+
+func cliFacts(settings []contracts.Setting, getenv func(string) string) *health.CLI {
+	setting, found := commandSetting(settings)
+	if !found {
+		return nil
+	}
+	fields := strings.Fields(setting.Default)
+	origin := health.CLIFromDefault
+	if setting.Env != "" && getenv(setting.Env) != "" {
+		fields = strings.Fields(getenv(setting.Env))
+		origin = health.CLIFromEnv
+	}
+	if len(fields) == 0 {
+		return nil
+	}
+	cli := &health.CLI{Command: fields[0], Origin: origin}
+	if path, err := exec.LookPath(cli.Command); err == nil {
+		cli.Path = path
+	}
+	return cli
+}
+
+func commandSetting(settings []contracts.Setting) (contracts.Setting, bool) {
+	for _, setting := range settings {
+		if setting.Key == commandKey {
+			return setting, true
+		}
+	}
+	return contracts.Setting{}, false
+}
+
+func loginOf(report contracts.ProbeReport) health.Login {
+	switch report.Detail.Code {
+	case contracts.CodeHealthConnected:
+		return health.LoginConnected
+	case contracts.CodeHealthNotLoggedIn:
+		return health.LoginSignedOut
+	}
+	return ""
 }
 
 func (s *Suite) loginReport(ctx context.Context, vendor string, account contracts.ProfileName, env map[string]string) contracts.ProbeReport {

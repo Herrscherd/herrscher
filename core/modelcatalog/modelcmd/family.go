@@ -29,6 +29,8 @@ type modelJSON struct {
 	CacheWritePrice float64  `json:"cacheWritePrice"`
 	ContextWindow   int      `json:"contextWindow"`
 	Hidden          bool     `json:"hidden"`
+	HiddenBy        string   `json:"hiddenBy,omitempty"`
+	Default         bool     `json:"default"`
 	Vendor          string   `json:"vendor"`
 }
 
@@ -51,6 +53,7 @@ func (l modelsListing) MarshalJSON() ([]byte, error) {
 			Route: string(entry.Route), InputPrice: entry.Rates.Input,
 			OutputPrice: entry.Rates.Output, CacheReadPrice: entry.Rates.CacheRead, CacheWritePrice: entry.Rates.CacheWrite,
 			ContextWindow: entry.ContextWindow, Hidden: entry.Hidden,
+			HiddenBy: string(entry.HiddenBy), Default: entry.Default,
 			Vendor: entry.Vendor,
 		})
 	}
@@ -132,10 +135,11 @@ const (
 
 // Needs is everything the model commands work with.
 type Needs struct {
-	Messages     *clitext.Messages
-	Lang         func() i18n.Language
-	DiscoveryAt  func(statePath string) *modelcatalog.Discovery
-	RefreshLimit time.Duration
+	Messages       *clitext.Messages
+	Lang           func() i18n.Language
+	DiscoveryAt    func(statePath string) *modelcatalog.Discovery
+	RefreshLimit   time.Duration
+	BackendEnabled func(vendor string) (bool, error)
 }
 
 // Family declares the commands that list the models and ask the backends for them.
@@ -158,7 +162,11 @@ func Family(needs Needs) (contracts.FamilyNode, error) {
 }
 
 func (n Needs) list(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	plugins, policy := contracts.Default.Backends(), modelcatalog.ResolvePolicy(envx.Getenv)
+	plugins, err := n.enabledBackends()
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	policy := modelcatalog.ResolvePolicy(envx.Getenv)
 	sources := n.DiscoveryAt(input.Get(modelsParamState)).Sources()
 	entries := listCatalog(input.Bool(modelsParamAll), plugins, policy, sources)
 	return contracts.DataResult(modelsListing{entries: entries, logins: sources.PendingLogins(plugins, policy)}), nil
@@ -172,4 +180,22 @@ func (n Needs) refresh(ctx context.Context, input contracts.Input) (contracts.Re
 		return contracts.Result{}, err
 	}
 	return contracts.DataResult(RefreshText(n.Messages, n.Lang(), outcomes)), nil
+}
+
+func (n Needs) enabledBackends() ([]contracts.Plugin, error) {
+	var enabled []contracts.Plugin
+	for _, plugin := range contracts.Default.Backends() {
+		if n.BackendEnabled == nil {
+			enabled = append(enabled, plugin)
+			continue
+		}
+		on, err := n.BackendEnabled(plugin.Manifest.Kind)
+		if err != nil {
+			return nil, err
+		}
+		if on {
+			enabled = append(enabled, plugin)
+		}
+	}
+	return enabled, nil
 }

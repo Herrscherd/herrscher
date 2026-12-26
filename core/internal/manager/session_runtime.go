@@ -73,6 +73,9 @@ func (h *Handler) chooseRuntime(input contracts.Input) (runtimeChoice, error) {
 	if err := h.checkModel(runtime.vendor, runtime.model); err != nil {
 		return runtimeChoice{}, err
 	}
+	if err := h.checkEffectiveBackend(h.vendorOf(runtime), runtime.cmd, runtime.model); err != nil {
+		return runtimeChoice{}, err
+	}
 	effort, _ := input.Lookup("effort")
 	if err := h.checkEffort(runtime.cmd, runtime.model, effort); err != nil {
 		return runtimeChoice{}, err

@@ -4837,6 +4837,11 @@
     "other": "down"
   },
   {
+    "id": "cli.health.backend_disabled",
+    "description": "Label after a provider the configuration disables, in health",
+    "other": "disabled"
+  },
+  {
     "id": "cli.health.state.off",
     "description": "State off in health",
     "other": "off"
@@ -13790,6 +13795,11 @@
     "id": "cli.worker_models.duplicate_role",
     "description": "A worker-models role is set twice, Name is the agent, Line the line number",
     "other": "worker-models of agent {{.Name}}, line {{.Line}}: this role is already set above"
+  },
+  {
+    "id": "cli.model.backend_disabled",
+    "description": "A new session on a backend the configuration disables, Vendor is the backend, Command the config set command that enables it",
+    "other": "backend \"{{.Vendor}}\" is disabled in the configuration, so no new session can start on it. To enable it, run: {{.Command}}"
   },
   {
     "id": "cli.model.unknown",

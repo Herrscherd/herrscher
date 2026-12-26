@@ -51,6 +51,7 @@ type wireCheck struct {
 	SelfTools      *wireSelfTools        `json:"self_tools,omitempty"`
 	RTK            *wireRTK              `json:"rtk,omitempty"`
 	Connector      *wireConnector        `json:"connector,omitempty"`
+	Backend        *wireBackend          `json:"backend,omitempty"`
 	Ignored        []wireConfigValue     `json:"config_ignored,omitempty"`
 }
 
@@ -65,6 +66,18 @@ type wireRTK struct {
 	Present  bool   `json:"present"`
 	Version  string `json:"version,omitempty"`
 	UserHook bool   `json:"user_hook,omitempty"`
+}
+
+type wireBackend struct {
+	CLI     *wireCLI `json:"cli,omitempty"`
+	Enabled *bool    `json:"enabled,omitempty"`
+	Login   string   `json:"login,omitempty"`
+}
+
+type wireCLI struct {
+	Command string `json:"command"`
+	Path    string `json:"path,omitempty"`
+	Origin  string `json:"origin"`
 }
 
 type wireConnector struct {
@@ -180,6 +193,7 @@ func encodeCheck(check Check) (wireCheck, error) {
 	if connector := check.Facts.Connector; connector != nil {
 		wire.Connector = (*wireConnector)(connector)
 	}
+	wire.Backend = wireBackendOf(check.Facts.Backend)
 	if pool := check.Facts.Pool; pool != nil {
 		wire.Pool = &wirePool{Keys: pool.Keys, Usable: pool.Usable, LastStatus: pool.LastStatus, CoolingFor: int64(pool.CoolingFor)}
 	}
@@ -255,6 +269,7 @@ func decodeCheck(wire wireCheck) (Check, error) {
 	if connector := wire.Connector; connector != nil {
 		check.Facts.Connector = (*Connector)(connector)
 	}
+	check.Facts.Backend = backendOf(wire.Backend)
 	if pool := wire.Pool; pool != nil {
 		check.Facts.Pool = &Pool{Keys: pool.Keys, Usable: pool.Usable, LastStatus: pool.LastStatus, CoolingFor: time.Duration(pool.CoolingFor)}
 	}
@@ -288,4 +303,26 @@ func forgeOf(wire *wireForge) *Forge {
 		forge.Quota = &Quota{Remaining: wire.Quota.Remaining, Reset: wire.Quota.Reset}
 	}
 	return forge
+}
+
+func wireBackendOf(backend *Backend) *wireBackend {
+	if backend == nil {
+		return nil
+	}
+	wire := &wireBackend{Enabled: backend.Enabled, Login: string(backend.Login)}
+	if cli := backend.CLI; cli != nil {
+		wire.CLI = &wireCLI{Command: cli.Command, Path: cli.Path, Origin: string(cli.Origin)}
+	}
+	return wire
+}
+
+func backendOf(wire *wireBackend) *Backend {
+	if wire == nil {
+		return nil
+	}
+	backend := &Backend{Enabled: wire.Enabled, Login: Login(wire.Login)}
+	if cli := wire.CLI; cli != nil {
+		backend.CLI = &CLI{Command: cli.Command, Path: cli.Path, Origin: CLIOrigin(cli.Origin)}
+	}
+	return backend
 }

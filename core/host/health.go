@@ -14,6 +14,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/health"
@@ -22,9 +23,48 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
+	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 )
 
 var errHealthNotReady = localized.NewSentinel(clitext.HostFaultHealthNotReady, "health probes not ready")
+
+type healthSources struct {
+	messages   *clitext.Messages
+	instanceID string
+	ignored    []config.IgnoredValue
+	keys       *keyproxy.Proxy
+	gateways   []Deps
+	forges     []connectors.ForgeConnection
+	selfTools  func() health.SelfTools
+	interfaces func() []healthcheck.RejectedInterface
+	connectors *connectorHost
+	compaction *compaction.Policy
+}
+
+func (options Options) healthNeeds(src healthSources) healthcheck.Needs {
+	return healthcheck.Needs{
+		Now:            time.Now,
+		Daemon:         servedDaemon(options.Runtime, src.instanceID),
+		ConfigIgnored:  ignoredConfigFacts(src.ignored),
+		Keys:           checkedKeys(src.keys),
+		LiveGateways:   kindsOf(src.gateways),
+		Accounts:       accountsToCheck(src.messages),
+		BackendEnabled: options.backendEnabled(),
+		Models: func(vendor string, access contracts.ProbeAccess) contracts.ProbeAccess {
+			return options.Models.ProbeAccess(contracts.Default.Backends(), vendor, access)
+		},
+		Forges:    checkedForges(src.forges),
+		SelfTools: src.selfTools,
+		AskSelfTools: func(ctx context.Context) (int, error) {
+			return askSelfToolsServer(ctx, daemonlink.CommandPath(options.Runtime, src.instanceID))
+		},
+		Interfaces:  src.interfaces,
+		RTK:         measuredRTK,
+		Connectors:  src.connectors.checked(),
+		Compactors:  src.compaction.Stack(),
+		Compactions: func() healthcheck.CompactionHistory { return lastCompactions(options.ledger) },
+	}
+}
 
 type healthSource struct {
 	suite *healthcheck.Suite

@@ -50,7 +50,7 @@ func newBudgetBox(t *testing.T, sessions ...state.Session) *budgetBox {
 
 func (b *budgetBox) budget() *budget.Budget {
 	sessions := newSessionTable(clitext.NewMessages(), fixedLanguage(i18n.English), nil)
-	ledger := transcriptLedger{store: b.store, folds: &transcripts.Cache{}, partDir: b.partDir, day: b.day.spend}
+	ledger := transcriptLedger{store: b.store, folds: transcripts.NewCache(discardLogger()), partDir: b.partDir, day: b.day.spend}
 	return newSessionBudget(b.store, sessions, ledger, discardLogger())
 }
 

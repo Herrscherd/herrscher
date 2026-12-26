@@ -45,19 +45,21 @@ func TestSettingTheLanguageRepliesInTheNewOne(t *testing.T) {
 
 func TestARefusedChoiceKeepsItsCauseAndSaysWhatWentWrong(t *testing.T) {
 	broken := errors.New("broken")
+	_, unsupported := language.FromLocale("xx")
 	cases := []struct {
 		name  string
 		given choices
 		argv  []string
 		cause error
+		told  error
 		key   clitext.Key
 		data  clitext.Params
 	}{
-		{name: "unknown language", argv: []string{"lang", "--lang", "xx"}, cause: language.ErrUnsupportedLang, key: clitext.HostErrUnsupportedLang, data: clitext.Params{clitext.ParamLang: "xx", clitext.ParamChoices: clitext.Choices(language.Settings())}},
-		{name: "unreadable channel", given: choices{unseen: broken}, argv: []string{"home", "--channel", "c1"}, cause: broken, key: clitext.HostErrInspectChannel},
-		{name: "unsaved home", given: choices{kind: "category", unkept: broken}, argv: []string{"home", "--channel", "c1"}, cause: broken, key: clitext.HostErrPersist},
-		{name: "unsaved source", given: choices{unkept: broken}, argv: []string{"source", "--path", "/src"}, cause: broken, key: clitext.HostErrPersist},
-		{name: "unsaved language", given: choices{unkept: broken}, argv: []string{"lang", "--lang", "fr"}, cause: broken, key: clitext.HostErrPersist},
+		{name: "unknown language", argv: []string{"lang", "--lang", "xx"}, cause: language.ErrUnsupportedLang, told: unsupported, key: clitext.HostErrUnsupportedLang, data: clitext.Params{clitext.ParamLang: "xx", clitext.ParamChoices: clitext.Choices(language.Settings())}},
+		{name: "unreadable channel", given: choices{unseen: broken}, argv: []string{"home", "--channel", "c1"}, cause: broken, told: broken, key: clitext.HostErrInspectChannel},
+		{name: "unsaved home", given: choices{kind: "category", unkept: broken}, argv: []string{"home", "--channel", "c1"}, cause: broken, told: broken, key: clitext.HostErrPersist},
+		{name: "unsaved source", given: choices{unkept: broken}, argv: []string{"source", "--path", "/src"}, cause: broken, told: broken, key: clitext.HostErrPersist},
+		{name: "unsaved language", given: choices{unkept: broken}, argv: []string{"lang", "--lang", "fr"}, cause: broken, told: broken, key: clitext.HostErrPersist},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -69,8 +71,8 @@ func TestARefusedChoiceKeepsItsCauseAndSaysWhatWentWrong(t *testing.T) {
 			}
 			messages := clitext.NewMessages()
 			for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-				want := messages.CausedText(lang, tc.cause, tc.key, tc.data)
-				if got := cli.Localize(messages, err, lang).Error(); got != want {
+				want := messages.CausedText(lang, tc.told, tc.key, tc.data)
+				if got, _ := messages.ErrorText(lang, err); got != want {
 					t.Errorf("%v: %q, want %q", lang, got, want)
 				}
 			}

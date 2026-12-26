@@ -7,7 +7,7 @@ import (
 )
 
 func TestTerminalOpensItsOwnConnectionOnATerminal(t *testing.T) {
-	transport := SSH{Version: testVersion(), Target: "me@build1", ControlPath: "/run/hs/ctl", KnownHosts: "/state/known"}
+	transport := SSH{Version: testVersion(), Target: "me@build1", ControlPath: "/run/hs/ctl", KnownHosts: "/state/known", longLived: true}
 	args := transport.Terminal(t.Context(), "/hs", "account", "add").Args
 	if tail := args[len(args)-4:]; !slices.Equal(tail, []string{"-t", "--", "me@build1", "exec '/hs' 'account' 'add'"}) {
 		t.Fatalf("argv ends with %q", tail)

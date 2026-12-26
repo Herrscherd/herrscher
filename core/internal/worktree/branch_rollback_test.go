@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -100,4 +101,41 @@ func branchExistsOrFail(t *testing.T, w *Worktreer, repo, branch string) bool {
 		t.Fatalf("branch exists at %s: %v", branch, err)
 	}
 	return exists
+}
+
+func TestCheckoutBranchRefusesABranchCreatedByAnotherPartyBeforeItsCreation(t *testing.T) {
+	w := NewWorktreer(clitext.NewMessages(), "inst")
+	repo := initRepo(t)
+	w.beforeBranch = func(dir, branch string) {
+		checkoutGit(t, dir, "branch", branch)
+	}
+
+	checkout, err := w.CheckoutBranch(t.Context(), repo, "x", "feature/raced", "")
+	var refused *RefusedError
+	if !errors.As(err, &refused) || refused.Refusal != RefusedBranchExists {
+		t.Fatalf("err = %v, want RefusedBranchExists", err)
+	}
+	if checkout.Created != (BranchCreation{}) {
+		t.Fatalf("raced checkout reports created branch %+v", checkout.Created)
+	}
+	if !branchExistsOrFail(t, w, repo, "feature/raced") {
+		t.Fatal("branch created by another party was dropped")
+	}
+	if _, statErr := os.Stat(w.Path(repo, "x")); !os.IsNotExist(statErr) {
+		t.Fatalf("worktree added on a raced branch: %v", statErr)
+	}
+}
+
+func TestDropBranchRefusesAnInvalidNameBeforeGit(t *testing.T) {
+	w := NewWorktreer(clitext.NewMessages(), "inst")
+	repo := initRepo(t)
+	start := checkoutGit(t, repo, "rev-parse", "HEAD")
+
+	dropped, err := w.DropBranch(t.Context(), repo, BranchCreation{Branch: "..x", Start: start})
+	if err == nil || dropped {
+		t.Fatalf("drop branch ..x = %v, %v; want false and an error", dropped, err)
+	}
+	if !strings.Contains(err.Error(), "..x") {
+		t.Fatalf("error %q does not name the refused branch", err)
+	}
 }

@@ -73,17 +73,16 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		if _, unsupported := errors.AsType[*UnsupportedHomeTypeError](err); unsupported {
 			return contracts.Result{}, err
 		}
-		h.rollbackPlacement(ctx, place, req.name)
-		return contracts.Result{}, err
+		return contracts.Result{}, errors.Join(err, h.rollbackPlacement(ctx, place, req.name))
 	}
 	sess.ChannelID, sess.Owned, sess.Type = slot.id, slot.owned, slot.typ
 	sess.Approvals = req.mode
 	if err := h.persisted(func() error { return h.st.AddSessionInSlot(sess, placeSlot) }); err != nil {
-		h.rollbackPlacement(ctx, place, req.name)
+		rollbackErr := h.rollbackPlacement(ctx, place, req.name)
 		if note := h.tidyChannel(ctx, sess); note != "" {
 			h.log.Warn("channel rollback", "session", req.name, "note", note)
 		}
-		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
+		return contracts.Result{}, errors.Join(h.causedBy(clitext.HostErrPersist, clitext.Params{}, err), rollbackErr)
 	}
 	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+req.name)
 	notices := sessionCreateNotices(place, req)

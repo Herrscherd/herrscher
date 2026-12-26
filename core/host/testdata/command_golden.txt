@@ -4097,6 +4097,11 @@ worktree-flags	materialize	--repo=/golden/repo --name=golden --force	{sub: repo:
 worktree-flags	materialize	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: profile: target: copy: mcp:false}	err=cli.usageError
 worktree-flags	materialize	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: profile: target: copy: mcp:false}	err=cli.usageError
 worktree-flags	materialize	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: profile: target: copy: mcp:false}	err=cli.usageError
+worktree-flags	drop-branch		{sub:drop-branch repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: profile: target: copy: mcp:false}	err=-
+worktree-flags	drop-branch	--repo=/golden/repo --name=golden --force	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: profile: target: copy: mcp:false}	err=cli.usageError
+worktree-flags	drop-branch	--worktree=/golden/wt --op=apply --backend=golden --token=golden --manifest={} --mcp	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: profile: target: copy: mcp:false}	err=cli.usageError
+worktree-flags	drop-branch	--bogus	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: profile: target: copy: mcp:false}	err=cli.usageError
+worktree-flags	drop-branch	--name	{sub: repo: name: instance: base: force:false worktreePath: op: backend: token: manifest: profile: target: copy: mcp:false}	err=cli.usageError
 export-file	--to=golden --out=/golden/out	to="golden" out="/golden/out" rest=[]	err=-
 export-file	--to=golden	to="golden" out="" rest=[]	err=-
 export-file	--out=/golden/out	to="" out="/golden/out" rest=[]	err=cli.usageError

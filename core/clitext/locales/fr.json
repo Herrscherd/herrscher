@@ -6625,6 +6625,11 @@
     "other": "une branche demande un projet : une session sans projet tourne dans un dossier temporaire, sans dépôt d'où partir"
   },
   {
+    "id": "cli.session.create.branch_kept",
+    "description": "Erreur : le worktree de la session n'a pas pu être retiré, sa branche a donc été conservée sur le disque",
+    "other": "la branche {{.Branch}} est conservée : son worktree n'a pas pu être retiré, la branche n'a donc pas été supprimée"
+  },
+  {
     "id": "cli.session.create.base_ignored",
     "description": "Avis : la base demandée pour la session n'a pas été appliquée",
     "other": "la base demandée {{.Ref}} n'a pas été appliquée : la branche ou le worktree de la session existe déjà, ou le dossier n'est pas un dépôt git, donc aucune base n'est enregistrée pour la session"

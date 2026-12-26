@@ -6640,6 +6640,11 @@
     "other": "a branch needs a project: a session without one runs in a scratch folder with no repository to branch from"
   },
   {
+    "id": "cli.session.create.branch_kept",
+    "description": "Error: the session's worktree could not be removed, so its branch was kept on disk",
+    "other": "the branch {{.Branch}} is kept: its worktree could not be removed, so the branch was not deleted"
+  },
+  {
     "id": "cli.session.create.base_ignored",
     "description": "Notice: the base requested for the session was not applied",
     "other": "the requested base {{.Ref}} was not applied: the session's branch or worktree already exists, or the directory is not a git repository, so no base is recorded for the session"

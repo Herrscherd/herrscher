@@ -114,13 +114,11 @@ func (h *Handler) placeOpenedProject(ctx context.Context, req openProjectRequest
 	defer space.claim.Release()
 	previous, err := h.attachSession(req.name, req.project, req.repo, space, req.actor)
 	if err != nil {
-		h.rollbackWorkspace(ctx, worktrees, repoPath, req.name, space)
-		return err
+		return errors.Join(err, h.rollbackWorkspace(ctx, worktrees, repoPath, req.name, space))
 	}
 	attached, _ := h.st.FindSession(req.name)
 	if restartErr := h.restartAttached(ctx, attached); restartErr != nil {
-		h.revertAttach(ctx, worktrees, repoPath, previous, space)
-		return h.causedBy(clitext.SessionOpenRestart, clitext.Params{clitext.ParamName: req.name}, restartErr)
+		return errors.Join(h.causedBy(clitext.SessionOpenRestart, clitext.Params{clitext.ParamName: req.name}, restartErr), h.revertAttach(ctx, worktrees, repoPath, previous, space))
 	}
 	if previous.Scratch {
 		if rmErr := worktrees.RemoveScratchAt(wtRoot, previous.Worktree); rmErr != nil {
@@ -165,11 +163,11 @@ func (h *Handler) restartAttached(ctx context.Context, sess state.Session) error
 	return h.sup.RestartWithin(sess, supervisorGrace)
 }
 
-func (h *Handler) revertAttach(ctx context.Context, worktrees Worktrees, repo string, previous state.Session, space workspace) {
+func (h *Handler) revertAttach(ctx context.Context, worktrees Worktrees, repo string, previous state.Session, space workspace) error {
 	if err := h.persisted(func() error { return h.st.RestoreSession(previous) }); err != nil {
 		h.log.Warn("open-project revert not recorded", "session", previous.Name, "err", err)
 	}
-	h.rollbackWorkspace(ctx, worktrees, repo, previous.Name, space)
+	return h.rollbackWorkspace(ctx, worktrees, repo, previous.Name, space)
 }
 
 func (h *Handler) redeliverConversation(ctx context.Context, name string) {

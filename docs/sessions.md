@@ -385,6 +385,43 @@ with no directory or whose folder no longer exists, a detached HEAD, and a
 repository with no base branch. The push also refuses a repository with no
 `origin` remote.
 
+Both verbs also refuse a session whose branch the worktree rules of its project
+forbid to agents: the commit refuses with `cli.session.commit.forbidden`, the
+push with `cli.session.push.forbidden`. The forbidden list defaults to `master`,
+`release/*`, and the repository's default branch (with `main` and the base of
+the session). The push never sends the repository's default branch either.
+
+## Worktree rules of a project
+
+`herrscher worktree rules --project=<name> [--json]` answers the five rules of a
+project, each with its value and whether it is the default: `base` (`origin`,
+the default branch fetched before the worktree is created, or `head`),
+`template` (`{type}/{issue}-{titre}` by default, the branch name of an issue),
+`after-merge` (`keep` by default, or `delete`), `push` (`manual` by default, or
+`turn-end`), and `forbidden` (`master` and `release/*` by default). A rule
+that was never set answers its default.
+
+`herrscher worktree set-rules --project=<name> [--base=<v>] [--template=<v>]
+[--after-merge=<v>] [--push=<v>] [--forbidden=<p1,p2>]` changes only the rules
+it names, needs the right to manage the project, and writes a single journal
+entry. Each value is `default` to restore that rule's default. A value that is
+invalid (an unknown placeholder or a template that is no git branch name, or a
+malformed pattern) refuses the whole update, and nothing is changed.
+
+The rules are stored with the project. What they cover, and what they do not:
+
+- `forbidden` is enforced by `worktree attach` (the branch is refused before the
+  attach), by `session commit` and by `session push`. The commit and the push
+  refuse the branch named by the session's checkout. The patterns are matched
+  with `path.Match`; no shell command is parsed, so a command run by an agent
+  that pushes or commits outside these verbs is not covered, and the approval
+  policy does not yet recognise `git push` or `git commit`.
+- `template` is the branch name proposed for an issue (`sessionforge`). It
+  changes the proposal only; the branch itself is still created by the verb.
+- `base`, `after-merge` and `push` are stored and reported. Nothing applies them
+  yet: no daemon hook runs at a PR merge or at the end of a turn, so
+  `after-merge` never deletes a worktree and `push` never pushes by itself.
+
 ## Listing worktrees
 
 `herrscher worktree list --json` lists the worktrees herrscher manages for this

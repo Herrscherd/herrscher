@@ -213,7 +213,11 @@ func TestAPartialFanOutKeepsTheLaunchedCountNextToTheSessionLeftBehind(t *testin
 			if _, err := d.run(fromLead(t), fanOut()); !errors.Is(err, errRaw) {
 				t.Fatalf("err = %v, want the cause kept", err)
 			}
-			requireCloseCommand(t, d.firstStatus(), want)
+			status := d.firstStatus()
+			if !strings.HasPrefix(status, want) {
+				t.Fatalf("status = %q, want it to start with %q", status, want)
+			}
+			requireCloseCommand(t, status, want)
 		})
 	}
 }

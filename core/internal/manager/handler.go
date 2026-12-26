@@ -66,7 +66,6 @@ type Handler struct {
 	vendorDefault         func(vendor string) string
 	hs                    Hosts
 	workspaces            agent.Workspaces
-	remoteBackend         bool
 	langMu                sync.RWMutex
 	lang                  i18n.Language
 	defaultLang           i18n.Language
@@ -378,10 +377,6 @@ func (h *Handler) SetEffortValidator(fn func(cmd, modelID, effort string) error)
 // nothing to ask can give.
 func (h *Handler) SetGateResolver(fn func(vendor string) (grain, why string)) { h.gate = fn }
 
-// SetRemoteBackend records whether the backend runs on a remote host, which
-// refuses accounts at session creation.
-func (h *Handler) SetRemoteBackend(remote bool) { h.remoteBackend = remote }
-
 // ErrAccountVendor is returned when an account is requested for a session whose
 // backend vendor cannot be determined, so the account cannot be checked.
 var ErrAccountVendor = localized.CauseError("no backend vendor is known for this session: pass --vendor, or set HERRSCHER_BACKEND")
@@ -389,10 +384,6 @@ var ErrAccountVendor = localized.CauseError("no backend vendor is known for this
 // ErrAccountConnection is returned when a session names both an account and a connection, which would
 // leave the connection unused by the account the session spends on.
 var ErrAccountConnection = localized.CauseError("a session takes either an account (a subscription) or a connection (an API key), not both; drop one of them")
-
-// ErrAccountRemote is returned when an account is requested while the backend runs
-// on a remote host, which resolves accounts in its own store.
-var ErrAccountRemote = localized.CauseError("an account cannot be used while the backend runs on a remote host, which resolves accounts in its own store; unset HERRSCHER_REMOTE=backend to use accounts on this daemon, or drop the account")
 
 // ErrConnectionUnverified is returned when a session names a connection the daemon cannot check.
 var ErrConnectionUnverified = localized.CauseError("the daemon has no way to check this connection, so the session cannot use it")
@@ -455,9 +446,6 @@ func (h *Handler) checkAccount(runtime runtimeChoice, profile string) error {
 func (h *Handler) checkAccountUsable(ctx context.Context, hostName string, runtime runtimeChoice, account string) error {
 	if account == "" {
 		return nil
-	}
-	if h.remoteBackend {
-		return h.failure(clitext.HostErrAccountRemote, clitext.Params{clitext.ParamAccount: account}, ErrAccountRemote)
 	}
 	if hostName == "" {
 		return h.checkAccount(runtime, account)

@@ -48,7 +48,7 @@ func (m *vaultMemory) Delete(_ context.Context, key string) error {
 func resolveRemoteMemory(t *testing.T, mem contracts.Memory) contracts.Memory {
 	t.Helper()
 	natsURL, key := startRemoteMemory(t, mem)
-	resolver := NewResolver(clitext.NewMessages(), true, natsURL)
+	resolver := newResolver(clitext.NewMessages(), true, natsURL)
 	resolver.SetAnnounceKey(key)
 	remote, _, err := resolver.Memory(t.Context(), remotePlugin(), func(string) string { return "" })
 	if err != nil {

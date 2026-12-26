@@ -252,7 +252,7 @@ or secret crosses the network. The steps, in order:
 - An unreachable host or a missing remote herrscher is reported as a failure of the other machine, and
   the session stays on its account. An older remote herrscher that does not know the carry step is
   reported the same way: no dedicated message for it.
-- A conversation the remote backend cannot read is refused with the same message as on a local host.
+- A conversation the backend over there cannot read is refused with the same message as on a local host.
 - The remote step is named in the error, but the raw stderr of the remote command goes to the daemon log
   only. The short remote commands of an account change send keepalives every 15 seconds and drop after
   three missed ones; the long-lived bridge connection of a session sends none.
@@ -261,7 +261,7 @@ or secret crosses the network. The steps, in order:
   and the account steps and the remote bridge work in that directory. A session with no run directory is
   refused before ssh runs, since its bridge has no folder to start in.
 
-The remote backend resolves the profile in the environment of the remote herrscher, so the backend
+The herrscher over there resolves the profile in its own environment, so the backend
 binary sees the same profile variables as a local launch.
 
 ## Trust model of remote sessions

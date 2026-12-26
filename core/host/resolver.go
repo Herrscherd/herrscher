@@ -55,19 +55,10 @@ type Resolver struct {
 	rejectionsSeen map[string]time.Time
 }
 
-// NewResolver builds a Resolver. With remoteMemory, the memory is the one announced over NATS at natsURL.
-// Its remote dials are plaintext and only reach loopback; production code uses NewResolverWithTLS.
-func NewResolver(owner *clitext.Messages, remoteMemory bool, natsURL string) *Resolver {
-	return newResolver(owner, remoteMemory, natsURL)
-}
-
-// NewResolverWithTLS builds a Resolver like NewResolver, with the mTLS settings of tlsCfg applied to every remote
-// dial. An empty tlsCfg keeps plaintext loopback; a partial one fails with *transport.TLSHalfConfiguredError.
-func NewResolverWithTLS(owner *clitext.Messages, remoteMemory bool, natsURL string, tlsCfg transport.TLSConfig) (*Resolver, error) {
-	return newResolverWithTLS(owner, remoteMemory, natsURL, tlsCfg)
-}
-
-func newResolverWithTLS(messages *clitext.Messages, remoteMemory bool, natsURL string, tlsCfg transport.TLSConfig) (*Resolver, error) {
+// NewResolverWithTLS builds a Resolver. With remoteMemory, the memory is the one announced over NATS at natsURL,
+// dialled with the mTLS settings of tlsCfg. An empty tlsCfg keeps plaintext loopback; a partial one fails with
+// *transport.TLSHalfConfiguredError.
+func NewResolverWithTLS(messages *clitext.Messages, remoteMemory bool, natsURL string, tlsCfg transport.TLSConfig) (*Resolver, error) {
 	resolver := newResolver(messages, remoteMemory, natsURL)
 	if !tlsCfg.Enabled() {
 		return resolver, nil

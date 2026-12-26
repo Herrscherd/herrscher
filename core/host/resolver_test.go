@@ -12,7 +12,7 @@ type stubMem struct{ contracts.Memory }
 
 func TestResolverLocalReturnsFactoryObject(t *testing.T) {
 	want := &stubMem{}
-	r := NewResolver(clitext.NewMessages(), false, "")
+	r := newResolver(clitext.NewMessages(), false, "")
 	got, _, err := r.Memory(context.Background(),
 		[]contracts.Plugin{{
 			Manifest: contracts.Manifest{Kind: "notebook", Category: contracts.CategoryMemory},

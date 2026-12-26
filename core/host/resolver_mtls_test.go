@@ -54,7 +54,7 @@ func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 		t.Fatalf("Record over mTLS: %v", recordErr)
 	}
 
-	plain := NewResolver(clitext.NewMessages(), true, natsURL)
+	plain := newResolver(clitext.NewMessages(), true, natsURL)
 	plain.SetAnnounceKey(key)
 	memPlain, _, err := plain.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
 	if err != nil {

@@ -14,7 +14,7 @@ import (
 func TestResolverRemoteMemoryDials(t *testing.T) {
 	natsURL, key := startRemoteMemory(t, recordingMem{})
 
-	r := NewResolver(clitext.NewMessages(), true, natsURL)
+	r := newResolver(clitext.NewMessages(), true, natsURL)
 	r.SetAnnounceKey(key)
 	mem, _, err := r.Memory(context.Background(),
 		[]contracts.Plugin{{

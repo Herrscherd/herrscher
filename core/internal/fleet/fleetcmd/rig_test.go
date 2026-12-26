@@ -118,6 +118,7 @@ func newRigOn(t *testing.T, store *state.State, connect fleet.Connector, hosts .
 		}),
 		ProvisionLimit: provisionLimit,
 		TailnetPort:    func() (int, error) { return 0, nil },
+		NearImages:     func() bool { return false },
 	}}
 }
 

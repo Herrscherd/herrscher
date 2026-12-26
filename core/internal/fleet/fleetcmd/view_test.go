@@ -219,3 +219,20 @@ func TestCheckReportsWhatTheHostAnswers(t *testing.T) {
 		valued(i18n.English, clitext.HostReportWorkspace, clitext.HostYes),
 		"- hardware: 4 CPU, 8.0 GiB RAM")
 }
+
+func TestListAsJSONMarksTheLocalMachineNearImagesOnlyWhenTheBankIsDeclared(t *testing.T) {
+	var declared []map[string]json.RawMessage
+	if err := json.Unmarshal(marshaled(t, hostListing{nearImages: true}), &declared); err != nil {
+		t.Fatal(err)
+	}
+	if string(declared[0]["nearimages"]) != "true" {
+		t.Errorf("the local record must carry nearimages when the bank is declared, got %v", declared[0])
+	}
+	var undeclared []map[string]json.RawMessage
+	if err := json.Unmarshal(marshaled(t, hostListing{}), &undeclared); err != nil {
+		t.Fatal(err)
+	}
+	if _, found := undeclared[0]["nearimages"]; found {
+		t.Errorf("the local record must leave nearimages absent without the bank, got %v", undeclared[0])
+	}
+}

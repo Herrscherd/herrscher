@@ -157,22 +157,23 @@ func TestAChannelThatHoldsNoConversationCannotBeAHome(t *testing.T) {
 func TestAGatewayThatDoesNotAnswerIsNamedInTheLanguageOfTheReader(t *testing.T) {
 	messages := clitext.NewMessages()
 	cases := []struct {
-		name string
-		key  clitext.Key
-		run  func(world) error
+		name    string
+		english string
+		french  string
+		run     func(world) error
 	}{
-		{"looking at a home", clitext.HostErrInspectChannel, func(w world) error {
+		{"looking at a home", "inspect channel: gateway down", "inspection du salon : gateway down", func(w world) error {
 			_, err := w.desk.Choose(t.Context(), home.Wish{Current: currentHome(), Under: "a-category"})
 			return err
 		}},
-		{"checking a salon", clitext.HostErrInspectChannel, func(w world) error {
+		{"checking a salon", "inspect channel: gateway down", "inspection du salon : gateway down", func(w world) error {
 			return w.desk.CheckSalon(t.Context(), "chat", "a-text")
 		}},
-		{"opening a channel", clitext.HostErrCreateChannel, func(w world) error {
+		{"opening a channel", "create channel: gateway down", "création du salon : gateway down", func(w world) error {
 			_, err := openedAt(t, w, currentHome())
 			return err
 		}},
-		{"opening a post", clitext.HostErrCreateForumPost, func(w world) error {
+		{"opening a post", "create forum post: gateway down", "création du message de forum : gateway down", func(w world) error {
 			_, err := openedAt(t, w, home.Ref{ID: "f", Type: home.Forum})
 			return err
 		}},
@@ -185,13 +186,11 @@ func TestAGatewayThatDoesNotAnswerIsNamedInTheLanguageOfTheReader(t *testing.T) 
 			if !errors.Is(err, errGatewayDown) {
 				t.Fatalf("err = %v, want its cause kept", err)
 			}
-			french, translated := messages.ErrorText(i18n.French, err)
-			want := messages.For(i18n.French).Text(tc.key, nil) + ": gateway down"
-			if !translated || french != want {
-				t.Fatalf("french = %q, want %q", french, want)
+			if french, _ := messages.ErrorText(i18n.French, err); french != tc.french {
+				t.Fatalf("french = %q, want %q", french, tc.french)
 			}
-			if english := messages.For(i18n.English).Text(tc.key, nil) + ": gateway down"; err.Error() != english {
-				t.Fatalf("Error() = %q, want %q", err.Error(), english)
+			if err.Error() != tc.english {
+				t.Fatalf("Error() = %q, want %q", err.Error(), tc.english)
 			}
 		})
 	}

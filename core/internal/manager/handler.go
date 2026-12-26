@@ -215,11 +215,13 @@ func (h *Handler) SetSessionStart(fn func(name string) (release func(), ok bool)
 	h.sessionStart = fn
 }
 
-// NewHandler builds a Handler. homes opens and tidies the conversations of the sessions. chooser decides what each session runs on. approvals knows which approval modes its backends hold. partDir is the directory under
-// which per-session participant journals live (participants/<name>.log). agents
-// owns the durable agent homes used to provision sessions. mcpSource gives the
-// MCP servers of each session it provisions. folds is the transcript reader it
-// shares with every other view of the sessions.
+// NewHandler builds a Handler. homes opens and tidies the conversations of the
+// sessions. chooser decides what each session runs on. approvals knows which
+// approval modes its backends hold. partDir is the directory under which
+// per-session participant journals live (participants/<name>.log). agents owns the
+// durable agent homes used to provision sessions. mcpSource gives the MCP servers
+// of each session it provisions. folds is the transcript reader it shares with
+// every other view of the sessions.
 func NewHandler(messages *clitext.Messages, homes *home.Desk, sup supervisor, wt Worktrees, fg forges, agents agentStore, st *state.State, chooser *launch.Chooser, approvals Approvals, partDir string, defaultGateways []string, mcpSource MCPSourceOf, folds *transcripts.Cache) *Handler {
 	return &Handler{clock: time.Now, projectionRetireBound: SkillProjectionRetireBound, log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, homes: homes, sup: sup, wt: wt, fg: fg, agents: agents, st: st, mcpSource: mcpSource, launch: chooser, approvals: approvals, partDir: partDir, defaultGateways: defaultGateways, folds: folds}
 }

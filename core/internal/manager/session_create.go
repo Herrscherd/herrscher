@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -35,10 +37,6 @@ type createRequest struct {
 }
 
 func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	req, err := h.parseCreateRequest(ctx, input)
-	if err != nil {
-		return contracts.Result{}, err
-	}
 	actor, actorErr := h.actorOfCaller(ctx)
 	if actorErr != nil {
 		return contracts.Result{}, actorErr
@@ -46,8 +44,9 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if writerErr := h.checkProjectWriter(ctx, input); writerErr != nil {
 		return contracts.Result{}, writerErr
 	}
-	if hostErr := h.assignCreateHost(input, &req); hostErr != nil {
-		return contracts.Result{}, hostErr
+	req, err := h.parseCreateRequest(ctx, input)
+	if err != nil {
+		return contracts.Result{}, err
 	}
 	project, _ := input.Lookup("project")
 	placeSlot, readyErr := h.checkHostReadyForSession(ctx, req.hostName, req.name, project)
@@ -89,28 +88,34 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	notices := sessionCreateNotices(place, req)
 	h.sendSessionBanner(ctx, req, sess.ChannelID, notices)
 	h.announceAccount(ctx, req, sess.ChannelID)
-	banner := h.renderNotices(h.noticeLanguage(req.lang), notices)
+	lang := h.noticeLanguage(req.lang)
+	banner := h.renderNotices(lang, notices)
 	if place.home {
-		banner = h.homeBanner(banner)
+		banner = h.homeBanner(lang, banner)
+	}
+	if req.hostName != "" {
+		banner = h.hostBanner(lang, req, banner)
 	}
 	return contracts.DataResult(h.text(clitext.SessionRunning, clitext.Params{clitext.ParamChannel: channelRef(req.admin, sess.ChannelID), clitext.ParamBanner: banner, clitext.ParamApprovals: approvalsNote})), nil
 }
 
-func (h *Handler) homeBanner(rest string) string {
-	noProject := h.text(clitext.SessionNoProjectBanner, nil)
-	if rest == "" {
-		return noProject
-	}
-	return noProject + "\n" + rest
+func (h *Handler) homeBanner(lang i18n.Language, rest string) string {
+	return bannerAbove(h.messages.For(lang).Text(clitext.SessionNoProjectBanner, nil), rest)
 }
 
-func (h *Handler) assignCreateHost(input contracts.Input, req *createRequest) error {
-	host, err := h.projectHostFor(input, h.requestedHost(input, req.runtime.agent))
-	if err != nil {
-		return err
+func (h *Handler) hostBanner(lang i18n.Language, req createRequest, rest string) string {
+	text := h.messages.For(lang)
+	return bannerAbove(text.Text(clitext.SessionHostBanner, clitext.Params{
+		clitext.ParamHost:    req.hostName,
+		clitext.ParamAccount: accountlist.Label(text, req.account),
+	}), rest)
+}
+
+func bannerAbove(line, rest string) string {
+	if rest == "" {
+		return line
 	}
-	req.hostName = normalizeHost(host)
-	return h.checkHostProject(req.hostName, input)
+	return line + "\n" + rest
 }
 
 func (h *Handler) sendSessionBanner(ctx context.Context, req createRequest, channelID string, notices []contracts.Notice) {
@@ -139,6 +144,18 @@ func sessionCreateNotices(place placement, req createRequest) []contracts.Notice
 
 func (h *Handler) actorOfCaller(ctx context.Context) (authz.Actor, error) {
 	return h.st.ActorOfPrincipal(contracts.PrincipalFrom(ctx))
+}
+
+func (h *Handler) resolveCreateHost(input contracts.Input, agentName string) (string, error) {
+	requested, err := h.projectHostFor(input, h.requestedHost(input, agentName))
+	if err != nil {
+		return "", err
+	}
+	hostName := normalizeHost(requested)
+	if err := h.checkHostProject(hostName, input); err != nil {
+		return "", err
+	}
+	return hostName, nil
 }
 
 func (h *Handler) checkHostProject(hostName string, input contracts.Input) error {

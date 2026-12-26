@@ -58,7 +58,7 @@ func fakeHandoff(rec *handoffRecord, clock func() time.Time, known ...string) ha
 		root:         func(name string) string { return name },
 		account:      func(string) string { return "" },
 		limit:        newHandoffLimiter(clock),
-		checkAccount: func(contracts.Input) error { return nil },
+		checkAccount: func(context.Context, contracts.Input) error { return nil },
 	}
 }
 
@@ -453,7 +453,7 @@ func handoffRefusedWith(t *testing.T, refusal error, args map[string]string) err
 	rec := &handoffRecord{}
 	deps := fakeHandoff(rec, fixedClock(), "alpha")
 	deps.account = func(string) string { return "work" }
-	deps.checkAccount = func(contracts.Input) error {
+	deps.checkAccount = func(context.Context, contracts.Input) error {
 		return fmt.Errorf("refused: %w", refusal)
 	}
 	_, err := runHandoff(WithLocalOperator(context.Background()), deps, args)
@@ -487,6 +487,33 @@ func TestHandoffRefusedInheritedAccountIsExplained(t *testing.T) {
 	}
 }
 
+func TestHandoffRefusedByTheAccountOfTheHostIsExplained(t *testing.T) {
+	refusal := &hostAccountError{Vendor: "banyan", Name: "work", Host: "box"}
+	err := handoffRefusedFor(t, refusal)
+	for _, want := range []string{`inherited from session "alpha"`, "herrscher account add banyan work --host box"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("err = %q, want it to contain %q", err, want)
+		}
+	}
+}
+
+func TestHandoffChecksTheAccountForItsCaller(t *testing.T) {
+	for _, caller := range []authz.Principal{{ID: "chat:2"}, authz.SessionPrincipal("alpha")} {
+		deps := fakeHandoff(&handoffRecord{}, fixedClock(), "alpha")
+		var seen string
+		deps.checkAccount = func(ctx context.Context, _ contracts.Input) error {
+			seen = contracts.PrincipalFrom(ctx)
+			return nil
+		}
+		if _, err := runHandoff(authz.WithPrincipal(t.Context(), caller), deps, map[string]string{paramName: "alpha", paramTo: "beta"}); err != nil {
+			t.Fatal(err)
+		}
+		if seen != caller.ID {
+			t.Fatalf("the account was checked for %q, want %q", seen, caller.ID)
+		}
+	}
+}
+
 func TestHandoffRefusalGivesTheExactRetryCommand(t *testing.T) {
 	err := handoffRefusedFor(t, manager.ErrAccountVendor)
 	want := `herrscher session handoff --name alpha --to beta --vendor banyan --account ""`
@@ -510,7 +537,7 @@ func TestAgentAccountRefusalsDoNotSpendTheQuota(t *testing.T) {
 	deps := fakeHandoff(rec, fixedClock(), "alpha")
 	deps.account = func(string) string { return "work" }
 	refusals := 0
-	deps.checkAccount = func(contracts.Input) error {
+	deps.checkAccount = func(context.Context, contracts.Input) error {
 		if refusals < handoffAgentPerHour {
 			refusals++
 			return fmt.Errorf("refused: %w", manager.ErrAccountVendor)
@@ -534,7 +561,7 @@ func TestRefusedAccountNeverCallsTheBriefGenerator(t *testing.T) {
 		rec := &handoffRecord{}
 		deps := fakeHandoff(rec, fixedClock(), "alpha")
 		deps.account = func(string) string { return "work" }
-		deps.checkAccount = func(contracts.Input) error {
+		deps.checkAccount = func(context.Context, contracts.Input) error {
 			return fmt.Errorf("refused: %w", manager.ErrAccountVendor)
 		}
 		briefs := 0
@@ -658,7 +685,7 @@ func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, nsSession), contracts.RoleOperator, create)); err != nil {
 		t.Fatal(err)
 	}
-	leaf := sessionHandoffCmd(testSessionLeafNames(), fixedLanguage(i18n.English), reg, store, sessions, brief, func(contracts.Input) error { return nil })
+	leaf := sessionHandoffCmd(testSessionLeafNames(), fixedLanguage(i18n.English), reg, store, sessions, brief, func(context.Context, contracts.Input) error { return nil })
 	cmd := sessionLeafFor(verbHandoff, leaf)
 	args := map[string]string{paramName: "alpha", paramTo: "beta", "vendor": backendfixture.Kind}
 	if _, err := plain(cmd.Run(WithLocalOperator(context.Background()), contracts.Input{Args: args})); err != nil {

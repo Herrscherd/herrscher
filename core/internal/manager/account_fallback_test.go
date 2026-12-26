@@ -335,7 +335,7 @@ func TestLaunchVendorErrorKeepsThePlannedAccount(t *testing.T) {
 func TestPreflightNeverBalancesAnAccount(t *testing.T) {
 	h, fallback, _ := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 10))
 
-	if err := h.PreflightAccount(args("name", "preview", "vendor", "banyan")); err != nil {
+	if err := h.PreflightAccount(localCtx(), args("name", "preview", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
 

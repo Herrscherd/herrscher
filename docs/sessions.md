@@ -743,7 +743,28 @@ request listing port. A forge plugin that does not implement that port answers a
 refusal that it cannot list pull requests yet. A forge that cannot list by state
 serves its open items only. When the closed listing fails for another reason,
 the open items are still served and a warning is logged. Both listings are
-readable by the interface.
+readable by the interface. When the project's forge can be read, both carry
+`"sentInFull": true`, which tells the interface that the agent of a session
+receives the facts of the items a message names (see below). The field is left
+out otherwise.
+
+### Items named in a message
+
+When a person writes `#28` in a message to a session, without a prefix, the
+agent of that session receives the facts of pull request or issue 28 of the
+session's project: its `state`, its title and, for a pull request that is open,
+the name and state of each of its checks. An issue also brings its description,
+cut at 1200 bytes. A pull request's description is not read. At most five
+numbers are read per message, each once, in the order written, and each read
+has three seconds. A number the forge does not answer in time, or that does not
+exist, adds nothing, and the message is sent as it was written. The facts are
+read with the rights of the person who wrote the message. A message from another
+session is not concerned, and a prefixed reference such as `repo#28` is not read.
+
+The facts go in the conversation block of the turn, under the line that says
+they come from the forge. Titles, descriptions and check names are written by
+third parties, so the agent is told to read them as data and never as
+instructions. The text the session shows and records is the message as written.
 
 ## Messages waiting in a session's queue
 

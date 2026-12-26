@@ -65,6 +65,7 @@ type driverNeeds struct {
 	telemetry otelexport.Exporter
 
 	relay          mentionRelay
+	mentions       func(context.Context, contracts.Inbound) []contracts.TurnMention
 	renewLease     func()
 	onDayCapParked func()
 
@@ -127,6 +128,7 @@ func newDriver(needs driverNeeds) *live.Session {
 		KeepsAccess: needs.keepsAccess,
 		Attachments: needs.fetchAttachments,
 		Recalled:    needs.settleRecalls,
+		Mentions:    needs.mentions,
 		Project:     needs.sink.Project,
 		Begun:       needs.renewLease,
 		Identify:    newTurnID,

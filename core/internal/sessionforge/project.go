@@ -18,11 +18,12 @@ const (
 	recentClosedWindow = 14 * 24 * time.Hour
 )
 
-// PullList is a listing of pull requests: the open ones first, then the recently merged or closed ones. Truncated tells that more open pull requests exist, and Viewer is the connected account's login, empty when unknown.
+// PullList is a listing of pull requests: the open ones first, then the recently merged or closed ones. Truncated tells that more open pull requests exist, and Viewer is the connected account's login, empty when unknown. SentInFull tells that the agent of a session reads the facts of the items a message names.
 type PullList struct {
-	Items     []contracts.PullRequestSummary
-	Viewer    string
-	Truncated bool
+	Items      []contracts.PullRequestSummary
+	Viewer     string
+	Truncated  bool
+	SentInFull bool
 }
 
 // ProjectIssues lists the open issues of the repository whose clone is at dir, then the issues closed recently.
@@ -39,6 +40,7 @@ func (d *Desk) ProjectIssues(ctx context.Context, dir string) (IssueList, error)
 	}
 	list.Items = slices.Concat(list.Items, tracker.recentlyClosedIssues(ctx))
 	list.Viewer = d.viewerOf(ctx, tracker.forge)
+	list.SentInFull = true
 	return list, nil
 }
 
@@ -77,7 +79,7 @@ func (d *Desk) ProjectPulls(ctx context.Context, dir string) (PullList, error) {
 		return PullList{}, err
 	}
 	items := slices.Concat(open, recentlyClosedPulls(ctx, lister, tracker.repo))
-	return PullList{Items: items, Viewer: d.viewerOf(ctx, tracker.forge), Truncated: truncated}, nil
+	return PullList{Items: items, Viewer: d.viewerOf(ctx, tracker.forge), Truncated: truncated, SentInFull: true}, nil
 }
 
 func recentlyClosedPulls(ctx context.Context, lister contracts.PullRequestLister, repo contracts.ForgeRepoRef) []contracts.PullRequestSummary {

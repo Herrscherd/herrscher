@@ -92,10 +92,14 @@ func TestForgeIssuesListsOpenIssuesOfTheProjectRepositoryWithoutASession(t *test
 			Assignees     []string `json:"assignees"`
 			AssignedToYou *bool    `json:"assignedToYou"`
 		} `json:"issues"`
-		Truncated bool `json:"truncated"`
+		Truncated  bool `json:"truncated"`
+		SentInFull bool `json:"sentInFull"`
 	}
 	if err := json.Unmarshal([]byte(out), &listing); err != nil {
 		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if !listing.SentInFull {
+		t.Fatalf("listing = %s, want sentInFull when the forge is readable", out)
 	}
 	if len(listing.Issues) != 1 || listing.Issues[0].Number != 3 || listing.Truncated {
 		t.Fatalf("listing = %+v, want only issue 3, not truncated", listing)
@@ -123,9 +127,13 @@ func TestForgePullsAddsTheRecentlyClosedWithTheirRealState(t *testing.T) {
 			Number int    `json:"number"`
 			State  string `json:"state"`
 		} `json:"pullRequests"`
+		SentInFull bool `json:"sentInFull"`
 	}
 	if err := json.Unmarshal([]byte(out), &listing); err != nil {
 		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if !listing.SentInFull {
+		t.Fatalf("listing = %s, want sentInFull when the forge is readable", out)
 	}
 	want := []struct {
 		number int

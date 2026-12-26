@@ -73,6 +73,7 @@ type issueJSON struct {
 }
 
 type issuesJSON struct {
-	Issues    []issueJSON `json:"issues"`
-	Truncated bool        `json:"truncated"`
+	Issues     []issueJSON `json:"issues"`
+	Truncated  bool        `json:"truncated"`
+	SentInFull bool        `json:"sentInFull,omitempty"`
 }

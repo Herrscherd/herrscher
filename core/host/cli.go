@@ -206,6 +206,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		Log:        operatorLogger(options.Warnings),
 	})
 	desk := newForgeDesk(sessions, options, hostState, seedCoord)
+	sessions.mentionReads = desk
 	hdl.SetRetirement(sessionRetirement(desk, hostState, sessions.messages, options.languageSource()))
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}

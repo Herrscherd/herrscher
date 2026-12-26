@@ -46,6 +46,7 @@ type Needs struct {
 	KeepsAccess func() bool
 	Attachments func(ctx context.Context, message contracts.Message) []string
 	Recalled    func(event contracts.Event) contracts.Event
+	Mentions    func(ctx context.Context, inbound contracts.Inbound) []contracts.TurnMention
 	Project     func(project string)
 	Begun       func()
 	Identify    func() string

@@ -44,6 +44,7 @@ type assignedView struct {
 type pullListing struct {
 	PullRequests []pullView `json:"pullRequests"`
 	Truncated    bool       `json:"truncated"`
+	SentInFull   bool       `json:"sentInFull,omitempty"`
 }
 
 func (c commands) projectIssues(name naming) contracts.LeafNode {
@@ -99,7 +100,7 @@ func viewOfPulls(list sessionforge.PullList) pullListing {
 			assignedView: assignedOf(pull.Assignees(), list.Viewer),
 		})
 	}
-	return pullListing{PullRequests: views, Truncated: list.Truncated}
+	return pullListing{PullRequests: views, Truncated: list.Truncated, SentInFull: list.SentInFull}
 }
 
 func listed(values []string) []string {

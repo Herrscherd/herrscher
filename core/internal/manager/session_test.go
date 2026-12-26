@@ -112,3 +112,9 @@ func TestSessionJSONRow_ReviewRoleAndOpenPullRequestsFollowTheState(t *testing.T
 		t.Fatalf("row of the pull request session = open %d role %q, want open 1 and no role", row.OpenPullRequests, row.Role)
 	}
 }
+
+func TestSessionJSONRow_PreviousAgentsTotalIsTheCountNotTheKeptList(t *testing.T) {
+	if row := sessionRowOf(&state.State{}, state.Session{Name: "lead", PreviousAgentsTotal: 23}); row.PreviousAgentsTotal != 23 {
+		t.Fatalf("previousAgentsTotal = %d, want 23", row.PreviousAgentsTotal)
+	}
+}

@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
+	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -94,7 +95,7 @@ func commitSession(ctx context.Context, target sessionGitTarget, input contracts
 	if err != nil {
 		return sessionCommitView{}, err
 	}
-	defaults, _, err := defaultBranches(ctx, target.dir, "")
+	defaults, _, err := sessiondiff.DefaultBranches(ctx, target.dir, "")
 	if err != nil {
 		return sessionCommitView{}, err
 	}

@@ -401,12 +401,33 @@ the default branch fetched before the worktree is created, or `head`),
 `turn-end`), and `forbidden` (`master` and `release/*` by default). A rule
 that was never set answers its default.
 
+With `--json`, the answer is an object with the project name and one entry per
+rule, in this order:
+
+```json
+{
+  "project": "app",
+  "rules": [
+    {"rule": "base", "value": "origin", "default": true},
+    {"rule": "template", "value": "{type}/{issue}-{titre}", "default": true},
+    {"rule": "after-merge", "value": "keep", "default": true},
+    {"rule": "push", "value": "manual", "default": true},
+    {"rule": "forbidden", "value": ["master", "release/*"], "default": true}
+  ]
+}
+```
+
+`value` is a string, except `forbidden` which is a list of patterns. `default`
+is `true` while the rule has never been set (or was restored with `default`).
+
 `herrscher worktree set-rules --project=<name> [--base=<v>] [--template=<v>]
 [--after-merge=<v>] [--push=<v>] [--forbidden=<p1,p2>]` changes only the rules
 it names, needs the right to manage the project, and writes a single journal
 entry. Each value is `default` to restore that rule's default. A value that is
 invalid (an unknown placeholder or a template that is no git branch name, or a
-malformed pattern) refuses the whole update, and nothing is changed.
+malformed pattern) refuses the whole update, and nothing is changed. A template
+must contain `{issue}` or `{titre}`, and an update is refused when the rendered
+sample of the template or the forbidden list would land in a forbidden branch.
 
 The rules are stored with the project. What they cover, and what they do not:
 
@@ -419,25 +440,34 @@ The rules are stored with the project. What they cover, and what they do not:
 - `template` is the branch name proposed for an issue (`sessionforge`). It
   changes the proposal only; the branch itself is still created by the verb.
 - `base=origin` fetches the default branch of the project from `origin` (within
-  30 seconds) when a session creates its worktree without `--base`, and starts
-  the worktree from `origin/<default>`. When the fetch fails, the worktree starts
-  from the last known `origin/<default>`, and the failure is logged as a warning.
-  `--base` always wins. `base=head` keeps the behaviour from before the rule.
+  30 seconds) only when a session creates a new worktree without `--base`, and
+  starts the worktree from `origin/<default>`. An existing worktree is never
+  fetched. When the fetch fails, the worktree starts from the last known
+  `origin/<default>`, and the failure is logged as a warning. `--base` always
+  wins, and `base=head` fetches nothing and keeps the behaviour from before the
+  rule. The new local branch does not track the remote branch (`--no-track`), so
+  a later push always names its remote branch explicitly.
 - `push=turn-end` pushes the session's branch when a turn ends, through the same
   path as `session push`, with the same refusals: a forbidden branch and the
-  default branch are never pushed. A push that is still running when the next
-  turn ends is skipped with a logged warning, and a push that fails is logged as
-  a warning and not retried. Nothing to send is silent.
-- `after-merge=delete` runs once, when the pull request of the session is
-  recorded as merged (a pull request closed without merge deletes nothing). The
-  worktree is removed with the rules of `worktree delete`: it is kept when it
-  has uncommitted changes, when a session still holds it, or when it is not
-  checked out on the session's branch. The local branch is deleted only when
-  it is merged into the default branch. Every commit of a merged branch is on
-  `origin/<default>`, so no commit is lost. The remote branch is not deleted.
-  `--force` is never used. When the session still holds the worktree at the
-  merge, nothing is deleted and the worktree stays until it is removed by hand
-  (`worktree delete`); deletion at session close is not implemented yet.
+  default branch are never pushed. A turn that ends while a push of the session
+  is running is not dropped: one follow-up push runs after the current one, and
+  it sends every commit made in the meantime. Before any network access, the
+  push counts the commits that no remote branch holds; when there are none, it
+  does nothing, silently. A push that fails is logged as a warning and not
+  retried. A session on another host, or with no directory, is never pushed. The
+  hub waits for the running push at shutdown, and closing a session waits for
+  its running push before the worktree is removed, with no push after that.
+- `after-merge=delete` runs when a session is closed, and only then: a merged
+  pull request alone deletes nothing, and a pull request closed without merge
+  deletes nothing either. Closing the session takes the same path as
+  `session end`: it removes the worktree with the rules of `worktree delete`,
+  and deletes the local and remote branch only when the branch is merged into
+  the default branch and holds no commit that is not on a remote. Every commit of
+  a merged branch is on `origin/<default>`, so no commit is lost. `--force` is
+  never used. When a refusal keeps the branches, the session still closes, and
+  the close answer says so with `cli.session.close.retire_refused`. A worktree
+  that has uncommitted changes, or that is not checked out on the session's
+  branch, is kept too.
 
 ## Listing worktrees
 

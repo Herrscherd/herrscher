@@ -21,8 +21,6 @@ import (
 )
 
 const (
-	defaultBranchMain   = "main"
-	defaultBranchMaster = "master"
 	gitRejectedMarker   = "[rejected]"
 	gitMissingConfigKey = 1
 )
@@ -96,7 +94,7 @@ func pushSession(ctx context.Context, target sessionGitTarget) (sessionPushView,
 		return sessionPushView{}, err
 	}
 	base, baseErr := sessionGitBase(ctx, target.dir, target.session)
-	defaults, staleOriginHead, err := defaultBranches(ctx, target.dir, base)
+	defaults, staleOriginHead, err := sessiondiff.DefaultBranches(ctx, target.dir, base)
 	if err != nil {
 		return sessionPushView{}, err
 	}
@@ -135,20 +133,6 @@ func pushSession(ctx context.Context, target sessionGitTarget) (sessionPushView,
 		return sessionPushView{}, gitFailure(errSessionPushFailed, err)
 	}
 	return sessionPushView{Session: target.name, Branch: branch, Upstream: checkout.OriginRemote + "/" + branch, Pushed: pushed, staleOriginHead: staleOriginHead}, nil
-}
-
-func defaultBranches(ctx context.Context, dir, base string) ([]string, bool, error) {
-	names := []string{defaultBranchMain, defaultBranchMaster, strings.TrimPrefix(base, checkout.OriginRemote+"/")}
-	resolved, err := sessiondiff.ResolveBase(ctx, dir)
-	switch {
-	case errors.Is(err, sessiondiff.ErrNoBase):
-		return names, false, nil
-	case errors.Is(err, sessiondiff.ErrStaleBase):
-		return names, true, nil
-	case err != nil:
-		return nil, false, err
-	}
-	return append(names, strings.TrimPrefix(resolved, checkout.OriginRemote+"/")), false, nil
 }
 
 func requireOrigin(ctx context.Context, dir string) error {

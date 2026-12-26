@@ -375,14 +375,14 @@ func TestDefaultBranchesIgnoresAStaleOriginHeadButKeepsTheDefaults(t *testing.T)
 	repo := gitenvtest.NewRepo(t, "main")
 	gitIn(t.Context(), t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")
 
-	names, stale, err := defaultBranches(t.Context(), repo, "origin/develop")
+	names, stale, err := sessiondiff.DefaultBranches(t.Context(), repo, "origin/develop")
 	if err != nil {
 		t.Fatalf("defaultBranches = %v, want no error", err)
 	}
 	if !stale {
 		t.Fatal("stale = false, want true so the push can warn")
 	}
-	for _, want := range []string{defaultBranchMain, defaultBranchMaster, "develop"} {
+	for _, want := range []string{"main", "master", "develop"} {
 		if !slices.Contains(names, want) {
 			t.Errorf("defaultBranches = %v, want %s protected", names, want)
 		}
@@ -393,7 +393,7 @@ func TestDefaultBranchesIgnoresAStaleOriginHeadButKeepsTheDefaults(t *testing.T)
 }
 
 func TestDefaultBranchesPropagatesAGitFailure(t *testing.T) {
-	_, _, err := defaultBranches(t.Context(), t.TempDir(), "")
+	_, _, err := sessiondiff.DefaultBranches(t.Context(), t.TempDir(), "")
 	if !errors.Is(err, sessiondiff.ErrGit) {
 		t.Fatalf("defaultBranches outside a repository = %v, want ErrGit", err)
 	}
@@ -422,7 +422,7 @@ func TestDefaultBranchesKeepsTheNameOfAValidOriginHead(t *testing.T) {
 	gitIn(t.Context(), t, repo, "update-ref", "refs/remotes/origin/trunk", "main")
 	gitIn(t.Context(), t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
 
-	names, _, err := defaultBranches(t.Context(), repo, "")
+	names, _, err := sessiondiff.DefaultBranches(t.Context(), repo, "")
 	if err != nil || !slices.Contains(names, "trunk") {
 		t.Fatalf("defaultBranches = %v, %v, want trunk protected", names, err)
 	}

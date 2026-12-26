@@ -76,11 +76,18 @@ func ParseTemplate(text string) (Template, error) {
 			return Template{}, &InvalidError{Rule: RuleTemplate, Value: text}
 		}
 	}
+	if !strings.Contains(text, "{issue}") && !strings.Contains(text, "{titre}") {
+		return Template{}, &InvalidError{Rule: RuleTemplate, Value: text}
+	}
 	candidate := Template{text: text}
-	if err := gitref.CheckBranch(candidate.Render(Values{Type: "feat", Issue: "1", Title: "titre"})); err != nil {
+	if err := gitref.CheckBranch(candidate.Render(sampleValues())); err != nil {
 		return Template{}, &InvalidError{Rule: RuleTemplate, Value: text}
 	}
 	return candidate, nil
+}
+
+func sampleValues() Values {
+	return Values{Type: "feat", Issue: "1", Title: "titre"}
 }
 
 func templatePlaceholders() []string {
@@ -166,6 +173,11 @@ func (r Rules) Updated(update Update) (Rules, error) {
 		}
 		next.forbidden = forbidden
 		next.forbiddenSet = forbidden != nil
+	}
+	if update.Template != nil || update.Forbidden != nil {
+		if next.Forbids(next.template.Render(sampleValues())) {
+			return Rules{}, &InvalidError{Rule: RuleTemplate, Value: next.template.Text()}
+		}
 	}
 	return next, nil
 }
@@ -259,11 +271,19 @@ func (r Rules) Forbids(branch string, defaultBranches ...string) bool {
 		return true
 	}
 	for _, pattern := range r.Forbidden() {
-		if matched, err := path.Match(pattern, branch); err == nil && matched {
+		if matchesPattern(pattern, branch) {
 			return true
 		}
 	}
 	return false
+}
+
+func matchesPattern(pattern, branch string) bool {
+	if prefix, deep := strings.CutSuffix(pattern, "/*"); deep {
+		return strings.HasPrefix(branch, prefix+"/") && len(branch) > len(prefix)+1
+	}
+	matched, err := path.Match(pattern, branch)
+	return err == nil && matched
 }
 
 // Entry is one rule as the commands show it: its value, a string or a list of strings, and whether it is the default.

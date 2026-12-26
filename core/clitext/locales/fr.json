@@ -7211,6 +7211,11 @@
     "other": "session fermée, mais la branche {{.Branch}} n'a pas pu être supprimée sur origin. Supprimez-la à la main : git push origin --delete {{.Branch}}"
   },
   {
+    "id": "cli.session.close.retire_refused",
+    "description": "Résultat de session close quand les branches d'une session fusionnée n'ont pas pu être supprimées : la session est fermée et les branches sont conservées, la raison suit en détail",
+    "other": "session fermée, mais les branches de {{.Name}} sont conservées"
+  },
+  {
     "id": "cli.session.pr.state.draft",
     "description": "Mot d'état de pull request pour un brouillon",
     "other": "brouillon"
@@ -16361,7 +16366,7 @@
   {
     "id": "cli.help.param.worktree.rules.project",
     "description": "Aide du paramètre --project de la commande worktree rules",
-    "other": "nom du projet dont on lit les règles"
+    "other": "nom du projet dont on lit ou modifie les règles de worktree"
   },
   {
     "id": "cli.help.param.worktree.set_rules.base",

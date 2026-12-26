@@ -2,7 +2,9 @@ package worktree
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -16,12 +18,20 @@ const originFetchLimit = 30 * time.Second
 const originRemotePrefix = "origin/"
 
 // OriginStart fetches the default branch of the repository at repo from origin, within a bounded time, and returns the
-// ref a new worktree starts from: origin/<default>. A fetch that fails returns the last known ref with its error, and an
-// empty ref without error when the repository has no default branch or no origin ref to start from.
+// ref a new worktree starts from: origin/<default>. A repository without an origin remote answers with an empty ref and no
+// error. A fetch that fails returns the last known ref with its error, and an origin without a default branch to start
+// from, or an origin/HEAD that names no branch, returns an empty ref with its error.
 func OriginStart(ctx context.Context, repo string) (string, error) {
+	configured, err := originConfigured(ctx, repo)
+	if err != nil || !configured {
+		return "", err
+	}
 	base, err := sessiondiff.ResolveBase(ctx, repo)
-	if err != nil || !strings.HasPrefix(base, originRemotePrefix) {
-		return "", nil
+	if err != nil {
+		return "", err
+	}
+	if !strings.HasPrefix(base, originRemotePrefix) {
+		return "", errNoOriginDefault
 	}
 	name := strings.TrimPrefix(base, originRemotePrefix)
 	fetchCtx, cancel := context.WithTimeout(ctx, originFetchLimit)
@@ -31,4 +41,19 @@ func OriginStart(ctx context.Context, repo string) (string, error) {
 		return base, fmt.Errorf("fetch of origin %s failed: %w: %s", name, fetchErr, redact.Output(out))
 	}
 	return base, nil
+}
+
+var errNoOriginDefault = errors.New("origin has no default branch to start from")
+
+func originConfigured(ctx context.Context, repo string) (bool, error) {
+	err := gitenv.Command(ctx, "-C", repo, "config", "--get", "remote.origin.url").Run()
+	var exitErr *exec.ExitError
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.As(err, &exitErr) && exitErr.ExitCode() == 1:
+		return false, nil
+	default:
+		return false, err
+	}
 }

@@ -51,6 +51,7 @@ func (h *Handler) closeNamed(ctx context.Context, name string, force bool) (cont
 		return contracts.Result{}, err
 	}
 	repo := projects.RepoDirectory(repoRoot, sess.RepoName())
+	retire := h.planRetirement(ctx, name)
 	if err := h.removeWorkspace(ctx, wtRoot, repo, sess, force); err != nil {
 		if !closeRecordedUnsaved(ctx, name) {
 			h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)
@@ -62,6 +63,11 @@ func (h *Handler) closeNamed(ctx context.Context, name string, force bool) (cont
 		return contracts.Result{}, sessionCloseUnsavedError(h.messages, h.currentLanguage(), name, err)
 	}
 	note += h.retireProjectionOf(ctx, name)
+	if retire != nil {
+		if text := retire(ctx); text != "" {
+			note += "\n" + text
+		}
+	}
 	h.warnIfFailed(h.persisted(func() error { return participants.Remove(participants.Path(h.partDir, name)) }), "remove participants of "+name)
 	h.warnIfFailed(h.persisted(func() error { return transcripts.Remove(transcripts.Path(h.partDir, name)) }), "remove transcript of "+name)
 	h.folds.Forget(transcripts.Path(h.partDir, name))

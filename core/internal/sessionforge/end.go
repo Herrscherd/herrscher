@@ -75,6 +75,33 @@ func (d *Desk) End(ctx context.Context, name string, closeSession func(ctx conte
 	return plan.cleanUp(ctx), nil
 }
 
+// Retirement is the deletion of the branches of a session whose pull request merged, planned while its work directory
+// still exists so that Run can delete them once the directory is gone.
+type Retirement struct {
+	plan ending
+}
+
+// PlanRetirement plans the deletion of the branches of session name once its pull request merged. It returns nil when
+// no merged pull request is recorded for the session, and refuses as End does when a commit or a change could be lost.
+func (d *Desk) PlanRetirement(ctx context.Context, name string) (*Retirement, error) {
+	ctx, cancel := d.bounded(ctx)
+	defer cancel()
+	sess, known := d.needs.Store.ForgeSession(name)
+	if !known || sess.PullRequest.State != contracts.PullRequestMerged {
+		return nil, nil
+	}
+	plan, err := d.planEnd(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	return &Retirement{plan: plan}, nil
+}
+
+// Run deletes the planned branches and tells what became of them.
+func (r *Retirement) Run(ctx context.Context) Ended {
+	return r.plan.cleanUp(ctx)
+}
+
 func (d *Desk) planEnd(ctx context.Context, name string) (ending, error) {
 	sess, err := d.localSession(name)
 	if err != nil {

@@ -2,7 +2,10 @@ package host
 
 import (
 	"testing"
+	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
@@ -61,5 +64,74 @@ func TestTurnEndPushIsSilentWhenNothingIsLeftToSend(t *testing.T) {
 
 	if err := turnEndPush(t.Context(), turnEndTarget(work)); err != nil {
 		t.Fatalf("a push with nothing to send failed: %v", err)
+	}
+}
+
+func turnPushHub(t *testing.T, work string, update worktreerules.Update) *hub {
+	t.Helper()
+	st := alphaGitState(t, state.Session{Dir: work, Project: "app"})
+	if err := st.SetProjectWorktreeRules("app", update, authz.PersonActor(authz.LocalPersonID), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	return &hub{st: st, messages: clitext.NewMessages()}
+}
+
+func turnEndUpdate() worktreerules.Update {
+	push := worktreerules.PushTurnEnd
+	return worktreerules.Update{Push: &push}
+}
+
+func TestATurnEndPushNeedsTheRule(t *testing.T) {
+	work, bare := gitFixture(t)
+	h := turnPushHub(t, work, worktreerules.Update{})
+	newWipBranch(t, work)
+
+	h.pushAtTurnEnd("alpha")
+	h.turnPushes.wait()
+
+	if refOnBare(t, bare, "wip") != "" {
+		t.Fatal("a session without the turn-end rule pushed its branch")
+	}
+}
+
+func TestATurnEndPushSendsTheBranchWithTheRule(t *testing.T) {
+	work, bare := gitFixture(t)
+	h := turnPushHub(t, work, turnEndUpdate())
+	newWipBranch(t, work)
+
+	h.pushAtTurnEnd("alpha")
+	h.turnPushes.wait()
+
+	if branchOnBare(t, bare, "wip") == "" {
+		t.Fatal("the turn-end push did not send the branch of the turn")
+	}
+}
+
+func TestTwoTurnEndsPushTheSecondCommitToo(t *testing.T) {
+	work, bare := gitFixture(t)
+	h := turnPushHub(t, work, turnEndUpdate())
+	newWipBranch(t, work)
+	h.pushAtTurnEnd("alpha")
+	sessionforgetest.Commit(t, work, "second turn\n")
+	h.pushAtTurnEnd("alpha")
+	h.turnPushes.wait()
+
+	if got, want := branchOnBare(t, bare, "wip"), gitOutput(t, work, "rev-parse", "HEAD"); got != want {
+		t.Fatalf("origin wip is %q, want the last commit %q", got, want)
+	}
+}
+
+func TestAClosingSessionGetsNoTurnEndPush(t *testing.T) {
+	work, bare := gitFixture(t)
+	h := turnPushHub(t, work, turnEndUpdate())
+	newWipBranch(t, work)
+
+	release := h.turnPushes.hold("alpha")
+	h.pushAtTurnEnd("alpha")
+	h.turnPushes.wait()
+	release()
+
+	if refOnBare(t, bare, "wip") != "" {
+		t.Fatal("a session being closed was pushed at turn end")
 	}
 }

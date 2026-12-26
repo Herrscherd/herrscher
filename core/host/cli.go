@@ -187,7 +187,8 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		Checkouts:  worktrees,
 		Log:        operatorLogger(options.Warnings),
 	})
-	desk := newForgeDesk(sessions, options, hostState, seedCoord, inventory)
+	desk := newForgeDesk(sessions, options, hostState, seedCoord)
+	hdl.SetRetirement(sessionRetirement(desk, hostState, sessions.messages, options.languageSource()))
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}
 

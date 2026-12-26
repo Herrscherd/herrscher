@@ -7226,6 +7226,11 @@
     "other": "session closed, but branch {{.Branch}} could not be deleted on origin. Delete it by hand: git push origin --delete {{.Branch}}"
   },
   {
+    "id": "cli.session.close.retire_refused",
+    "description": "Result of session close when the branches of a merged session could not be deleted: the session is closed and the branches are kept, with the reason as detail",
+    "other": "session closed, but the branches of {{.Name}} are kept"
+  },
+  {
     "id": "cli.session.pr.state.draft",
     "description": "Pull request state word of a draft",
     "other": "draft"
@@ -16361,7 +16366,7 @@
   {
     "id": "cli.help.param.worktree.rules.project",
     "description": "Help of the --project param of the command worktree rules",
-    "other": "name of the project whose rules are read"
+    "other": "name of the project whose worktree rules are read or set"
   },
   {
     "id": "cli.help.param.worktree.set_rules.base",

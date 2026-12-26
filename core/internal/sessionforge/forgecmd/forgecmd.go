@@ -159,7 +159,11 @@ func (c commands) decidePull(name contracts.Name, effect contracts.Effect, run r
 }
 
 func (c commands) say(language i18n.Language, key clitext.Key, params clitext.Params) (string, error) {
-	return c.Messages.Text(language, key, clitext.Printable(params))
+	return say(c.Messages, language, key, params)
+}
+
+func say(messages *clitext.Messages, language i18n.Language, key clitext.Key, params clitext.Params) (string, error) {
+	return messages.Text(language, key, clitext.Printable(params))
 }
 
 func (c commands) numbered(language i18n.Language, key clitext.Key, number int) (string, error) {

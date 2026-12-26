@@ -61,7 +61,7 @@ func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *
 		return placement{}, err
 	}
 	repo := projects.RepoDirectory(wtRoot, repoName)
-	if req.hostName == "" && req.base == "" && !req.shared && project != "" {
+	if req.hostName == "" && req.base == "" && !req.shared && project != "" && !worktrees.PreExisting(ctx, repo, req.name) {
 		req.base = h.projectStartBase(ctx, project, repo)
 	}
 	home := project == "" && wtRoot != "" && !req.shared
@@ -91,7 +91,7 @@ func (h *Handler) projectStartBase(ctx context.Context, project, repo string) st
 	}
 	base, err := worktree.OriginStart(ctx, repo)
 	if err != nil {
-		slog.Warn("default branch of the project not fetched, the worktree starts from the last known one", "project", project, "err", err)
+		slog.Warn("default branch of the project not fetched, the worktree starts from its last known base or HEAD", "project", project, "base", base, "err", err)
 	}
 	return base
 }

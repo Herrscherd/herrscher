@@ -380,6 +380,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 
 	var background sync.WaitGroup
 	defer background.Wait()
+	defer runningHub.turnPushes.wait()
 	defer stopHub(nil)
 	issues, err := openIssueIntake(ctx, stopHub, &background, webhook, issuetrigger.Needs{
 		Store:    store,

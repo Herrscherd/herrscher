@@ -62,7 +62,8 @@ func (n Needs) Default(ctx context.Context, vendor string, name contracts.Profil
 	if err != nil {
 		return "", err
 	}
-	if err := store.SetDefault(ctx, vendor, name); err != nil {
+	err = store.SetDefault(ctx, vendor, name)
+	if err != nil {
 		return "", err
 	}
 	resuming, err := n.Resuming(vendor)

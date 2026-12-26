@@ -14,6 +14,7 @@ func TestSessionRepoReadVerbsDecideByRole(t *testing.T) {
 		viewer, member, agent bool
 	}{
 		{[]string{"session", "changes"}, false, true, false},
+		{[]string{"session", "files"}, false, true, false},
 		{[]string{"session", "commits"}, false, true, false},
 	}
 	for _, tt := range tests {

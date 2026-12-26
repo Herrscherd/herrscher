@@ -6621,6 +6621,21 @@
     "other": "no pull request recorded for session {{.Name}}"
   },
   {
+    "id": "cli.help.cmd.session.files",
+    "description": "Help of the command session files",
+    "other": "paths of a session's worktree, tracked or not ignored and still on disk, one per line or as JSON; with a query, names starting with it come first, then names containing it, then paths containing it"
+  },
+  {
+    "id": "cli.help.param.session.files.query",
+    "description": "Help of the --query param of the command session files",
+    "other": "keep only the paths containing this text, without regard to case"
+  },
+  {
+    "id": "cli.help.param.session.files.limit",
+    "description": "Help of the --limit param of the command session files",
+    "other": "the most paths to return, 200 by default and 1000 at most"
+  },
+  {
     "id": "cli.help.cmd.session.changes",
     "description": "Help of the command session changes",
     "other": "diff of a session's worktree against its base branch, the one recorded at creation or else the repository's default, uncommitted changes included"

@@ -300,11 +300,25 @@ func startHubProbes(ctx context.Context, messages *clitext.Messages, gws []Deps,
 	}
 }
 
-func pluginHostCommand(ctx context.Context, self string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, self, "plugin-host", "--instance", "memory-0")
+// PluginHostStopWithStdinFlag names the plugin-host flag that ends it when its standard input closes.
+const PluginHostStopWithStdinFlag = "stop-with-stdin"
+
+func pluginHostCommand(ctx context.Context, self string) (*exec.Cmd, error) {
+	cmd := exec.CommandContext(ctx, self, "plugin-host", "--instance", "memory-0", "--"+PluginHostStopWithStdinFlag)
+	if _, err := cmd.StdinPipe(); err != nil {
+		return nil, err
+	}
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 	cmd.Env = append(gitenv.Environ(), AnnounceKeyEnvPairs()...)
-	return cmd
+	return cmd, nil
+}
+
+func runPluginHostOnce(ctx context.Context, self string) error {
+	cmd, err := pluginHostCommand(ctx, self)
+	if err != nil {
+		return err
+	}
+	return cmd.Run()
 }
 
 func (options Options) startsPluginHost() bool {
@@ -319,9 +333,8 @@ func startRemoteMemoryHost(ctx context.Context, self string, options Options, lo
 	go func() {
 		backoff := obs.RestartBackoff()
 		for ctx.Err() == nil {
-			cmd := pluginHostCommand(ctx, self)
 			start := time.Now()
-			obs.LogCleanup(cmd.Run())
+			obs.LogCleanup(runPluginHostOnce(ctx, self))
 			if ctx.Err() != nil {
 				return
 			}

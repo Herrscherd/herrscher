@@ -255,6 +255,11 @@
     "other": "identifiant d'instance du processus"
   },
   {
+    "id": "cli.plugin_host.flag.stop_with_stdin",
+    "description": "Aide de l'option --stop-with-stdin de plugin-host",
+    "other": "s'arrêter quand l'entrée standard se ferme : le daemon la pose pour que le plugin-host qu'il a lancé ne lui survive jamais"
+  },
+  {
     "id": "cli.plugin_host.failed",
     "description": "Erreur relayée par plugin-host",
     "other": "plugin-host"

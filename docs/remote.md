@@ -518,7 +518,9 @@ remote memory with exactly those, as it would in-process. Host and plugin-host r
 the same build: an announcement with a field the reader does not know is refused.
 
 The daemon starts the plugin-host itself, on its own machine, and starts it again when
-it exits. When the memory runs elsewhere, name its plugin-host: launch it there with
+it exits. That plugin-host stops with the daemon, even when the daemon is killed: it
+follows its standard input, which the daemon holds open (`--stop-with-stdin`). When
+the memory runs elsewhere, name its plugin-host: launch it there with
 `herrscher plugin-host --instance <name>` and set `HERRSCHER_MEMORY_INSTANCE=<name>`
 for the daemon and for the commands run without one. The sessions on the machine of
 the daemon receive it from the daemon. The daemon then starts no plugin-host, and only
@@ -529,10 +531,11 @@ both, because nothing says which vault to use. A plugin-host relaunched at anoth
 address, or under another name, is not a second memory: the old one has gone quiet.
 Telling them apart takes a little more than one announcement interval, two seconds:
 opening a connection waits two and a half seconds after the first announcement, and as
-long again each time another plugin-host speaks. Two memories are living ones when each
-is heard more than one second after the first announcement of the other, so the last
-announcement of a stopped plugin-host may arrive up to one second late. A connection
-already open is not checked again when a second memory appears: the refusal comes at the
+long again each time the plugin-host that speaks is not the one heard just before. Two
+memories are living ones when each is heard more than one second after the first
+announcement of the other, so the last announcement of a stopped plugin-host may
+arrive up to one second late. A second memory that starts after that wait is not seen
+by the connection just opened, which is not checked again: the refusal comes at the
 next one.
 
 Everything that reads or writes the memory goes through that one: the sessions, the

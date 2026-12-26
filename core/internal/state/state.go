@@ -143,6 +143,8 @@ type Session struct {
 	PullRequestChecks       contracts.ChecksState      `json:"pullRequestChecks,omitempty"`
 	PullRequestLatestReview contracts.ReviewID         `json:"pullRequestLatestReview,omitempty"`
 	PullRequestAuthor       string                     `json:"pullRequestAuthor,omitempty"`
+	PullRequestAdded        *int                       `json:"pullRequestAdded,omitempty"`
+	PullRequestRemoved      *int                       `json:"pullRequestRemoved,omitempty"`
 	AgentReview             *forge.AgentReview         `json:"agentReview,omitempty"`
 	PullRequestReviewers    forge.PullRequestReviewers `json:"pullRequestReviewers,omitzero"`
 	CINudgePullRequest      int                        `json:"ciNudgePullRequest,omitempty"`

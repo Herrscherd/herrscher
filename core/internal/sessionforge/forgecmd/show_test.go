@@ -314,3 +314,49 @@ func TestPRShowOmitsTheHeadSHAWhenTheRecordHoldsNone(t *testing.T) {
 		t.Fatalf("show named headSha %s though the record holds none: %s", raw, out)
 	}
 }
+
+func TestPRShowLeavesLineCountsOutWhenTheForgeGaveNone(t *testing.T) {
+	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
+	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runPR(t, prRegistryWithOpener(t, st, unreadableOpener()), "show", "--name", "alpha", "--json")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	var view map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("show output %q is not JSON: %v", out, err)
+	}
+	for _, key := range []string{"added", "removed"} {
+		if raw, present := view[key]; present {
+			t.Fatalf("show named %s = %s though the forge gave none: %s", key, raw, out)
+		}
+	}
+}
+
+func TestPRShowGivesZeroLineCountsWhenTheForgeSaidZero(t *testing.T) {
+	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
+	zero := 0
+	seven := 7
+	record := recordedPullRequest()
+	record.Added = &zero
+	record.Removed = &seven
+	if err := st.RecordPullRequest("alpha", record); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runPR(t, prRegistryWithOpener(t, st, unreadableOpener()), "show", "--name", "alpha", "--json")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	var view map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("show output %q is not JSON: %v", out, err)
+	}
+	if raw := string(view["added"]); raw != "0" {
+		t.Fatalf("show added = %q, want 0 as the forge said (output %s)", raw, out)
+	}
+	if raw := string(view["removed"]); raw != "7" {
+		t.Fatalf("show removed = %q, want 7 as the forge said (output %s)", raw, out)
+	}
+}

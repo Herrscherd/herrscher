@@ -191,7 +191,9 @@ the same token and only for github.com:
   account is the connected login of the host, compared without regard to case; `self` is
   absent when that login is unknown. Reading `self` asks the forge once per host for the
   connected login and nothing else. `reviewers` is absent until a read has recorded them,
-  and `[]` when that read found none. Use `session pr status` to read the forge again.
+  and `[]` when that read found none. `added` and `removed` are the line counts of the
+  pull request, as the forge gave them at the last read of it; each is absent when no read
+  has recorded it, and `0` only when the forge said so. Use `session pr status` to read the forge again.
 - `herrscher session pr checks --name <session>` lists the check runs of its head
   commit, reading every page up to a fixed bound. Its `--json` gives, for each check,
   `name`, `status`, `conclusion` and `url`, then `startedAt` and `completedAt` in RFC 3339
@@ -209,7 +211,9 @@ the same token and only for github.com:
   record, those awaiting you first. Each row gives the session, its `host`, the
   number, title, URL, draft, merge, checks, author and latest review, `awaitsUser`,
   `mine` and `headSha`, the head the record holds, absent when the
-  record holds none. The row adds no forge read.
+  record holds none. `added` and `removed` are the line counts the record holds, absent
+  when the forge gave none at the last read; the row adds no forge read, so they are not
+  read again for the inbox.
   `awaitsUser` is true only when all of these hold: the pull request is not a draft;
   its merge state is `clean`; the reviewers were read for the revision the record holds;
   no reviewer has requested changes; and no approval is left only on an older commit.

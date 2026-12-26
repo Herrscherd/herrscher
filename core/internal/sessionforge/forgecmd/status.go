@@ -45,6 +45,8 @@ type recordedView struct {
 	Merge        string               `json:"merge"`
 	Checks       string               `json:"checks"`
 	HeadSHA      string               `json:"headSha,omitempty"`
+	Added        *int                 `json:"added,omitempty"`
+	Removed      *int                 `json:"removed,omitempty"`
 	Revision     string               `json:"revision"`
 	LatestReview string               `json:"latestReview"`
 	Review       *reviewView          `json:"review,omitempty"`
@@ -168,6 +170,8 @@ func viewOfRecord(shown sessionforge.Shown) recordedView {
 		Merge:        record.Merge.String(),
 		Checks:       record.Checks.String(),
 		HeadSHA:      record.HeadSHA,
+		Added:        record.Added,
+		Removed:      record.Removed,
 		Revision:     string(record.Revision),
 		LatestReview: string(record.LatestReview),
 		Review:       viewOfReview(record.Review, record.HeadSHA),

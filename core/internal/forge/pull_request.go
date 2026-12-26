@@ -29,6 +29,8 @@ type PullRequestRecord struct {
 	Checks       contracts.ChecksState
 	LatestReview contracts.ReviewID
 	Author       string
+	Added        *int
+	Removed      *int
 	Review       *AgentReview
 }
 
@@ -46,7 +48,28 @@ func NewPullRequestRecord(number int, pull contracts.PullRequest) PullRequestRec
 		Checks:       pull.Checks,
 		LatestReview: pull.LatestReview,
 		Author:       pull.Author.Login,
+		Added:        pull.Additions,
+		Removed:      pull.Deletions,
 	}
+}
+
+// SameAs reports whether other holds the same values, comparing the line counts by value.
+func (r PullRequestRecord) SameAs(other PullRequestRecord) bool {
+	return sameCount(r.Added, other.Added) && sameCount(r.Removed, other.Removed) &&
+		r.withoutCounts() == other.withoutCounts()
+}
+
+func (r PullRequestRecord) withoutCounts() PullRequestRecord {
+	r.Added = nil
+	r.Removed = nil
+	return r
+}
+
+func sameCount(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 // Ended reports whether the pull request is merged or closed.

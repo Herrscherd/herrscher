@@ -32,8 +32,9 @@ func inboxState(t *testing.T) *state.State {
 			t.Fatal(err)
 		}
 	}
+	added, removed := 0, 4
 	records := map[string]forge.PullRequestRecord{
-		"alpha":   {Number: 11, State: contracts.PullRequestOpen, URL: "https://forge.example.test/acme/widget/pull/11", HeadSHA: inboxHeadSHA, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed, Author: "alice-bot", LatestReview: "review-2"},
+		"alpha":   {Number: 11, State: contracts.PullRequestOpen, URL: "https://forge.example.test/acme/widget/pull/11", HeadSHA: inboxHeadSHA, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed, Author: "alice-bot", LatestReview: "review-2", Added: &added, Removed: &removed},
 		"beta":    {Number: 12, State: contracts.PullRequestOpen, Draft: true, Merge: contracts.MergeStateDraft},
 		"gamma":   {Number: 13, State: contracts.PullRequestClosed, Merge: contracts.MergeStateClean},
 		"epsilon": {Number: 15, State: contracts.PullRequestOpen, Merge: contracts.MergeStateBlocked, Author: "alice-bot"},
@@ -122,6 +123,34 @@ func TestPRInboxGivesTheRecordedHeadSHAOnlyWhenTheRecordHoldsOne(t *testing.T) {
 	}
 	if beta != nil {
 		t.Fatalf("beta has no recorded head but headSha = %s", *beta)
+	}
+}
+
+func TestPRInboxGivesTheLineCountsOnlyWhenTheRecordHoldsThem(t *testing.T) {
+	st := inboxState(t)
+	out, err := runPR(t, prRegistryWithOpener(t, st, refusingOpener(t)), "inbox", "--json")
+	if err != nil {
+		t.Fatalf("inbox: %v", err)
+	}
+	var rows []struct {
+		Session string `json:"session"`
+		Added   *int   `json:"added"`
+		Removed *int   `json:"removed"`
+	}
+	if err := json.Unmarshal([]byte(out), &rows); err != nil {
+		t.Fatalf("inbox %q does not decode: %v", out, err)
+	}
+	for _, row := range rows {
+		switch row.Session {
+		case "alpha":
+			if row.Added == nil || *row.Added != 0 || row.Removed == nil || *row.Removed != 4 {
+				t.Fatalf("alpha counts = %v/%v, want 0 and 4 as recorded (output %s)", row.Added, row.Removed, out)
+			}
+		case "beta":
+			if row.Added != nil || row.Removed != nil {
+				t.Fatalf("beta has no recorded counts but reports %v/%v (output %s)", row.Added, row.Removed, out)
+			}
+		}
 	}
 }
 

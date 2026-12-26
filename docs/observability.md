@@ -19,7 +19,9 @@ or archived, or when it is interrupted. `--json` prints one event per line, the
 same events the daemon sends on its events socket, so a script can consume them. A
 tool call travels as `tool_call` on the `status` event that starts it and on the
 `tool_done` event that ends it. The two lines are the only ones a call prints: the
-`tool_done` event never prints a second status line.
+`tool_done` event never prints a second status line. The `command` of a shell call
+(`tool_call.command`, on the start only) is the whole command line, with its secrets
+masked and cut to 4096 bytes, and it is never printed unmasked.
 
 
 
@@ -233,7 +235,9 @@ killed with SIGKILL and the kernel counted an out-of-memory kill in its cgroup
 notice carries a memory ceiling code instead. `CodeMemoryCeilingLimit` (`Name` and
 `Limit`, in bytes) when the cgroup's `memory.max` is finite; `CodeMemoryCeiling`
 (`Name` only) when it is not, because the daemon sets no memory ceiling of its
-own and names none. A SIGKILL with no counted OOM kill, such as a manual kill or
+own and names none. Both carry `Command`, the masked command line of the shell call
+still running when the bridge was killed, when the host saw one start and no end
+after it; a call of a turn that already ended is not named. A SIGKILL with no counted OOM kill, such as a manual kill or
 earlyoom, keeps the ordinary exit notice, which is `unexpected` with its detail.
 
 The count belongs to the cgroup, not to the bridge: an OOM kill of another process

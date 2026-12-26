@@ -44,7 +44,7 @@ func repo(t *testing.T, files ...string) string {
 
 func finish(t *testing.T, mark turnsummary.Mark) (*int, bool) {
 	t.Helper()
-	summary := mark.Finish(t.Context(), time.Now())
+	summary := mark.Finish(t.Context(), time.Now(), "")
 	if summary.DurationMs == nil {
 		t.Fatal("the summary has no duration")
 	}

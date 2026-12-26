@@ -19,7 +19,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/instance"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
@@ -70,7 +69,7 @@ func TestTheCommandsThatBorrowTheMemoryRunInTheDaemon(t *testing.T) {
 		{"memory", "unlink", "--from", "a", "--to", "b"},
 		{"memory", "probe"},
 		{"skill", "list"},
-		{"skill", "promote", "--name", "s"},
+		{"skill", "promote", "--owner", "me", "s"},
 	} {
 		forwarded = nil
 		out, err := dispatchText(WithLocalOperator(t.Context()), reg, argv)
@@ -212,7 +211,7 @@ func TestADaemonWhoseRemoteMemoryIsUnreachableSaysSo(t *testing.T) {
 	h := projectHub(t, governedProjectWithStrayViewer(t), unreachableRemoteMemory(errors.New("nobody announced a memory")))
 	eachWayToASession(t, h, "lead", func(t *testing.T, socket string) {
 		out, err := runInsideSession(t, socket, []string{"memory", "search", "--text", "api"})
-		if err == nil || !strings.Contains(err.Error(), "the remote memory") {
+		if err == nil || !strings.Contains(err.Error(), "remote memory unavailable") {
 			t.Fatalf("search answered (%q, %v), want an error that names the remote memory", out, err)
 		}
 	})
@@ -238,7 +237,7 @@ func TestASessionWhoseDaemonIsGoneIsNotAnsweredFromALocalMemory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = dispatchText(authz.WithPrincipal(t.Context(), authz.SessionPrincipal("lead")), reg, []string{"memory", "list"})
+	_, err = dispatchText(WithLocalOperator(t.Context()), reg, []string{"memory", "list"})
 	gone, typed := errors.AsType[*daemonlink.NotRunningError](err)
 	if !typed || gone.Socket != socket {
 		t.Fatalf("err = %v, want a NotRunningError for %s", err, socket)

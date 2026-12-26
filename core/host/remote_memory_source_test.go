@@ -28,7 +28,7 @@ const remoteSkillKey = "skill/from-the-remote-vault"
 
 func remoteVault() *fakeMemory {
 	return &fakeMemory{nodes: map[string]contracts.Node{
-		remoteSkillKey: {Key: remoteSkillKey, Kind: contracts.KindSkill, Title: "from-the-remote-vault", Meta: map[string]string{contracts.MetaState: contracts.StateActive}},
+		remoteSkillKey: {Key: remoteSkillKey, Kind: contracts.KindSkill, Title: "from-the-remote-vault", Body: "Run make ship.", Meta: map[string]string{contracts.MetaState: contracts.StateActive}},
 	}}
 }
 
@@ -227,8 +227,8 @@ func TestNoMemoryPathFallsBackOnTheLocalVault(t *testing.T) {
 			if err == nil {
 				t.Fatal("an unreachable remote memory was not reported")
 			}
-			for lang, want := range map[i18n.Language]string{i18n.English: "the remote memory", i18n.French: "mémoire distante"} {
-				if got := cli.Localize(clitext.NewMessages(), err, lang).Error(); !strings.Contains(got, want) {
+			for lang, want := range map[i18n.Language]string{i18n.English: "remote memory unavailable", i18n.French: "mémoire distante indisponible"} {
+				if got := LocalizeError(clitext.NewMessages(), lang, err).Error(); !strings.Contains(got, want) {
 					t.Errorf("told %q in %v, want it to name %q", got, lang, want)
 				}
 			}
@@ -371,7 +371,7 @@ func TestACallCutByTheRemoteMemoryIsToldInBothLanguages(t *testing.T) {
 		return contracts.Result{}, status.Error(codes.Unavailable, "transport is closing")
 	})
 	for lang, want := range map[i18n.Language]string{i18n.English: "stopped answering", i18n.French: "a cessé de répondre"} {
-		if got := cli.Localize(clitext.NewMessages(), err, lang).Error(); !strings.Contains(got, want) {
+		if got := LocalizeError(clitext.NewMessages(), lang, err).Error(); !strings.Contains(got, want) {
 			t.Errorf("told %q in %v, want it to say %q", got, lang, want)
 		}
 	}

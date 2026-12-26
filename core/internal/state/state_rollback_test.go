@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -48,13 +49,13 @@ func TestAddSessionInSlotGivesTheSlotBackWhenTheWriteFails(t *testing.T) {
 
 func TestSetHomeRollsBackWhenTheWriteFails(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	must(t, s.SetHome(HomeRef{ID: "home", Type: "chat"}))
+	must(t, s.SetHome(home.Ref{ID: "home", Type: "chat"}))
 	s.write = failEveryWrite
 
-	if err := s.SetHome(HomeRef{ID: "other", Type: "thread"}); !errors.Is(err, errInjectedSave) {
+	if err := s.SetHome(home.Ref{ID: "other", Type: "thread"}); !errors.Is(err, errInjectedSave) {
 		t.Fatalf("SetHome = %v, want the save failure", err)
 	}
-	if want := (HomeRef{ID: "home", Type: "chat"}); s.Home != want {
+	if want := (home.Ref{ID: "home", Type: "chat"}); s.Home != want {
 		t.Fatalf("home after a failed save = %+v, want %+v", s.Home, want)
 	}
 }
@@ -228,7 +229,7 @@ func TestSaveKeepsTheNewStateWhenTheWriteSucceedsButTheCheckAfterItFails(t *test
 	dir := t.TempDir()
 	path := filepath.Join(dir, "state.json")
 	s := NewState(path, Logger(slog.New(slog.NewTextHandler(&logs, nil))))
-	must(t, s.SetHome(HomeRef{ID: "home", Type: "chat"}))
+	must(t, s.SetHome(home.Ref{ID: "home", Type: "chat"}))
 	t.Cleanup(func() {
 		if err := os.Chmod(dir, 0o700); err != nil {
 			t.Error(err)
@@ -247,7 +248,7 @@ func TestSaveKeepsTheNewStateWhenTheWriteSucceedsButTheCheckAfterItFails(t *test
 		return nil
 	}
 
-	if err := s.SetHome(HomeRef{ID: "other", Type: "chat"}); err != nil {
+	if err := s.SetHome(home.Ref{ID: "other", Type: "chat"}); err != nil {
 		t.Fatalf("SetHome = %v, want success: the snapshot was written", err)
 	}
 	if s.Home.ID != "other" {

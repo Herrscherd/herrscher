@@ -3,17 +3,18 @@ package manager
 import (
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func (h *Handler) channelOpenedAt(sess state.Session, slot channelSlot) map[string]string {
-	if !slot.owned || len(sess.Gateways) == 0 {
+func (h *Handler) channelOpenedAt(sess state.Session, opened home.Opened) map[string]string {
+	if !opened.Owned || len(sess.Gateways) == 0 {
 		return nil
 	}
 	instant := h.clock().UTC().Format(time.RFC3339)
-	opened := make(map[string]string, len(sess.Gateways))
+	instants := make(map[string]string, len(sess.Gateways))
 	for _, gateway := range sess.Gateways {
-		opened[gateway] = instant
+		instants[gateway] = instant
 	}
-	return opened
+	return instants
 }

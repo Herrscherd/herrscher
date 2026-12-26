@@ -26,5 +26,5 @@ func testChooser(options Options, st *state.State, agents *agent.Store) *launch.
 
 func handlerOver(t *testing.T, options Options, partDir string, st *state.State, sup *supervisor.Supervisor, agents *agent.Store) *manager.Handler {
 	t.Helper()
-	return newManagerHandler(clitext.NewMessages(), Deps{}, options, partDir, st, sup, stoppingWorktrees{}, agents, testChooser(options, st, agents), nil, transcripts.NewCache(discardLogger()))
+	return newManagerHandler(clitext.NewMessages(), channelAdmins{}.desk(clitext.NewMessages()), options, partDir, st, sup, stoppingWorktrees{}, agents, testChooser(options, st, agents), nil, transcripts.NewCache(discardLogger()))
 }

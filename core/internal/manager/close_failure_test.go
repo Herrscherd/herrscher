@@ -11,12 +11,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestARefusedCloseLeavesTheSessionAnswering(t *testing.T) {
 	h, _, sup, wt, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "dirty", ChannelID: "42", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
@@ -37,7 +38,7 @@ func TestARefusedCloseLeavesTheSessionAnswering(t *testing.T) {
 
 func TestAForcedCloseStillRemovesEverything(t *testing.T) {
 	h, _, sup, wt, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "dirty", ChannelID: "42", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
@@ -86,7 +87,7 @@ func TestARefusedCloseNamesTheDirtySessionInEachLanguage(t *testing.T) {
 func refusedDirtyClose(t *testing.T) error {
 	t.Helper()
 	h, _, _, wt, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "dirty", ChannelID: "42", Type: "text", Worktree: "/ws/.herrscher-sessions/inst/dirty"}, nil); err != nil {

@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/language"
 )
@@ -38,7 +39,7 @@ func checkParentCycle(name, parent string, all []state.Session) error {
 	return &cli.InvalidValueError{Field: "parent", Value: parent, Hint: "it would make " + name + " its own ancestor"}
 }
 
-func (h *Handler) parseSessionOptions(input contracts.Input, home state.HomeRef, adopted string) (sessionOptions, error) {
+func (h *Handler) parseSessionOptions(input contracts.Input, talks home.Place) (sessionOptions, error) {
 	var options sessionOptions
 	options.parent, _ = input.Lookup("parent")
 	options.memProject, _ = input.Lookup("memory-project")
@@ -55,7 +56,7 @@ func (h *Handler) parseSessionOptions(input contracts.Input, home state.HomeRef,
 	}
 	options.consolidateEvery = every
 	gwList, _ := input.Lookup("gateways")
-	chatGateway := adopted != "" || state.KindOfHome(home.Type).HasChatGateway()
+	chatGateway := talks.ServedByChat()
 	gateways, err := ParseGateways(gwList, chatGateway, h.defaultGateways)
 	if err != nil {
 		return sessionOptions{}, err

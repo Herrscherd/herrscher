@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -62,7 +63,7 @@ func TestQuietWindowHoldsAccountNoticesOffTheGatewayButKeepsThemOnTheSocket(t *t
 	gate := quietAtNoon(t, windowAroundNoon())
 	notices := newGatewayNotices([]Deps{{Gateway: gateway, Admin: labeledAdmin{"chat"}}}, recorder.sink()).withQuiet(gate)
 
-	notices.Notify(t.Context(), testSession, state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, accountNotice())
+	notices.Notify(t.Context(), testSession, home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, accountNotice())
 	notices.Wait()
 
 	assertNoticeOnSocket(t, recorder, contracts.CodeAccountFallback)
@@ -78,7 +79,7 @@ func TestOutsideTheQuietWindowAccountNoticesReachTheGateway(t *testing.T) {
 	gate := quietAtNoon(t, windowAfterNoon())
 	notices := newGatewayNotices([]Deps{{Gateway: gateway, Admin: labeledAdmin{"chat"}}}, nil).withQuiet(gate)
 
-	notices.Notify(t.Context(), "", state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, accountNotice())
+	notices.Notify(t.Context(), "", home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, accountNotice())
 
 	if record := awaitNotice(t, gateway); record.notice.Code != contracts.CodeAccountFallback {
 		t.Fatalf("delivered %+v, want the account fallback notice", record)

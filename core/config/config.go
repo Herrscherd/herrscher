@@ -27,7 +27,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
-// HomeRef mirrors state.HomeRef so config.json can declare the session home
+// HomeRef mirrors home.Ref so config.json can declare the session home
 // without this low-level package importing state.
 type HomeRef struct {
 	ID   string `json:"id"`

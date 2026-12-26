@@ -77,7 +77,7 @@ func adoptSalon(ctx context.Context, store *state.State, sessions *sessionTable,
 	if sess, _ := store.FindSession(req.session); slices.Contains(sess.Gateways, req.kind) {
 		return contracts.Result{}, errAdoptBound
 	}
-	if checkErr := sessions.salons.CheckGatewaySalon(ctx, req.kind, req.salon); checkErr != nil {
+	if checkErr := sessions.salons.CheckSalon(ctx, req.kind, req.salon); checkErr != nil {
 		return contracts.Result{}, checkErr
 	}
 	bound, err := store.AdoptSessionGateway(req.session, req.kind, req.level, req.salon)

@@ -19,10 +19,10 @@ func (h *Handler) announceAccount(ctx context.Context, req createRequest, channe
 
 func (h *Handler) notifyChannel(ctx context.Context, session string, req createRequest, channelID string, notice contracts.Notice) {
 	var gateways []string
-	if req.adopted != "" {
+	if req.talks.Adopted != "" {
 		gateways = req.options.gateways
 	}
 	if h.notices != nil {
-		h.notices.Notify(ctx, session, req.home, gateways, channelID, h.noticeLanguage(req.lang), notice)
+		h.notices.Notify(ctx, session, req.talks.Home, gateways, channelID, h.noticeLanguage(req.lang), notice)
 	}
 }

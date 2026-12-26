@@ -5,42 +5,57 @@ import (
 	"fmt"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var errGatewayHasNoChannels = localized.CauseError("this gateway manages no channels")
 
-type postingAdmin struct {
-	gateway contracts.Gateway
-	kind    string
+type channelAdmins struct {
+	home     contracts.ChannelAdmin
+	terminal home.Admin
+	gateways map[string]home.Admin
 }
 
-func (p postingAdmin) Kind(context.Context, string) (string, error) {
-	return "", fmt.Errorf("%s: %w", p.kind, errGatewayHasNoChannels)
+func channelAdminsOf(gws []Deps, current home.Ref) channelAdmins {
+	terminal := newTerminalChannelAdmin()
+	return channelAdmins{home: adminForHome(gws, current, terminal), terminal: terminal, gateways: gatewayAdmins(gws)}
 }
 
-func (p postingAdmin) CreateUnder(context.Context, string, string) (string, error) {
-	return "", fmt.Errorf("%s: %w", p.kind, errGatewayHasNoChannels)
+func (a channelAdmins) desk(messages *clitext.Messages) *home.Desk {
+	return home.New(home.Needs{Messages: messages, Home: a.home, Terminal: a.terminal, Gateways: a.gateways})
 }
 
-func (p postingAdmin) ForumPost(context.Context, string, string, string) (string, error) {
-	return "", fmt.Errorf("%s: %w", p.kind, errGatewayHasNoChannels)
+type channellessAdmin struct {
+	kind string
 }
 
-func (p postingAdmin) Archive(context.Context, string) error {
-	return fmt.Errorf("%s: %w", p.kind, errGatewayHasNoChannels)
+func (a channellessAdmin) Kind(context.Context, string) (string, error) {
+	return "", a.refusal()
 }
 
-func (p postingAdmin) Send(ctx context.Context, channelID, content string) error {
-	_, err := contracts.Degrade(p.gateway).Post(ctx, contracts.Conversation{Gateway: p.kind, ID: channelID}, content)
-	return err
+func (a channellessAdmin) CreateUnder(context.Context, string, string) (string, error) {
+	return "", a.refusal()
 }
 
-func (postingAdmin) ChannelRef(channelID string) string { return channelID }
+func (a channellessAdmin) ForumPost(context.Context, string, string, string) (string, error) {
+	return "", a.refusal()
+}
 
-func gatewayAdmins(gws []Deps) map[string]contracts.ChannelAdmin {
-	admins := make(map[string]contracts.ChannelAdmin)
+func (a channellessAdmin) Archive(context.Context, string) error {
+	return a.refusal()
+}
+
+func (channellessAdmin) ChannelRef(channelID string) string { return channelID }
+
+func (a channellessAdmin) refusal() error {
+	return fmt.Errorf("%s: %w", a.kind, errGatewayHasNoChannels)
+}
+
+func gatewayAdmins(gws []Deps) map[string]home.Admin {
+	admins := make(map[string]home.Admin)
 	for _, dep := range gws {
 		if dep.Gateway == nil {
 			continue
@@ -50,12 +65,7 @@ func gatewayAdmins(gws []Deps) map[string]contracts.ChannelAdmin {
 			admins[kind] = dep.Admin
 			continue
 		}
-		admins[kind] = postingAdmin{gateway: dep.Gateway, kind: kind}
+		admins[kind] = channellessAdmin{kind: kind}
 	}
 	return admins
-}
-
-func wireGatewayHandler(handler *manager.Handler, gws []Deps, terminal terminalChannelAdmin) {
-	handler.SetTerminalAdmin(terminal)
-	handler.SetGatewayAdmins(gatewayAdmins(gws))
 }

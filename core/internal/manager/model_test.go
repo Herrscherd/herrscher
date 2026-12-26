@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,7 +25,7 @@ func ownedModels(h *Handler, owner map[string]string) {
 func TestSessionCreateRejectsVendorModelMismatch(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "")
 	ownedModels(h, map[string]string{"gw-banyan-opal-5": "banyan"})
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -95,7 +96,7 @@ func TestSessionSwitchAcceptsMatchingVendorAndModel(t *testing.T) {
 func TestSessionCreatePersistsModelID(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	knownModels(h, "gw-banyan-opal-5")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -114,7 +115,7 @@ func TestSessionCreatePersistsModelID(t *testing.T) {
 func TestSessionCreateAdoptedChannelPersistsModelID(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	knownModels(h, "gw-banyan-opal-5")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -136,7 +137,7 @@ func TestSessionCreateAdoptedChannelPersistsModelID(t *testing.T) {
 func TestSessionCreateForumPersistsModelID(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "forum")
 	knownModels(h, "gw-banyan-opal-5")
-	if err := st.SetHome(state.HomeRef{ID: "forum1", Type: "forum"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "forum1", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -158,7 +159,7 @@ func TestSessionCreateForumPersistsModelID(t *testing.T) {
 func TestSessionCreateRejectsUnknownModel(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "")
 	knownModels(h, "gw-banyan-opal-5")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -180,7 +181,7 @@ func TestSessionCreateRejectsUnknownModel(t *testing.T) {
 func TestSessionCreateWithoutModelIsAccepted(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	knownModels(h, "gw-banyan-opal-5")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 

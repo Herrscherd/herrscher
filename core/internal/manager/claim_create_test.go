@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -29,7 +30,7 @@ func projectRepoHandler(t *testing.T) (*Handler, *worktree.Worktreer, string) {
 	} {
 		gitOutput(t, project, gitArgs...)
 	}
-	if err := h.st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := h.st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	return h, wt, project
@@ -113,7 +114,7 @@ func (w handlerWorkspaces) Occupants() []worktree.Occupant {
 func TestADeleteWhileACreateIsStoppedBeforeRecordingIsRefused(t *testing.T) {
 	h, wt, project := projectRepoHandler(t)
 	gate := &gatedChannelAdmin{fakeChannelAdmin: &fakeChannelAdmin{}, entered: make(chan struct{}), release: make(chan struct{})}
-	h.d = gate
+	h.homes = homesOf(home.Needs{Home: gate})
 	created := make(chan error, 1)
 	go func() {
 		_, err := h.sessionCreateRun(localCtx(), args("name", "alpha", "project", "app"))

@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/launchtest"
@@ -22,7 +23,7 @@ type launchNotices struct {
 	sessions []string
 }
 
-func (l *launchNotices) Notify(_ context.Context, session string, _ state.HomeRef, gateways []string, _ string, _ i18n.Language, notice contracts.Notice) {
+func (l *launchNotices) Notify(_ context.Context, session string, _ home.Ref, gateways []string, _ string, _ i18n.Language, notice contracts.Notice) {
 	ofTheLaunch := []contracts.Code{
 		contracts.CodeAccountFallback, contracts.CodeAccountNoQuota,
 		contracts.CodeAgentVendorDown, contracts.CodeAgentFallbackDown,
@@ -39,7 +40,7 @@ func forumHandler(t *testing.T) (*Handler, *launchNotices, *state.State) {
 	t.Helper()
 	h, _, _, wt, _, st := newTestHandler(t, "forum")
 	wt.path = t.TempDir()
-	st.Home = state.HomeRef{ID: "home", Type: "forum"}
+	st.Home = home.Ref{ID: "home", Type: "forum"}
 	announced := &launchNotices{}
 	h.SetNoticeRouter(announced)
 	return h, announced, st
@@ -136,7 +137,7 @@ func TestARefusedLaunchCreatesNothing(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h, _, sup, wt, _, st := newTestHandler(t, "category")
-			if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+			if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 				t.Fatal(err)
 			}
 			tc.refuse(launchWorld(h))

@@ -25,6 +25,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
@@ -40,12 +41,6 @@ var (
 	errSessionExists = errors.New("session already exists")
 	errNoSession     = errors.New("no such session")
 )
-
-// HomeRef points at the category or forum that holds session channels.
-type HomeRef struct {
-	ID   string `json:"id"`
-	Type string `json:"type"`
-}
 
 // Session is one bridged channel/post supervised by the daemon.
 type Session struct {
@@ -193,6 +188,11 @@ func (s Session) OpenedSalons() map[string]string {
 	return opened
 }
 
+// Conversation tells where the session talks, and which conversations were opened for it.
+func (s Session) Conversation() home.Conversation {
+	return home.Conversation{Channel: s.ChannelID, Owned: s.Owned, Gateways: s.Gateways, Salons: s.OpenedSalons()}
+}
+
 // State is the daemon's persisted configuration. All access is mutex-guarded.
 type State struct {
 	mu              sync.Mutex                                             `json:"-"`
@@ -215,7 +215,7 @@ type State struct {
 	hostTokenSeq    uint64                                                 `json:"-"`
 	sessionRenamed  []func(oldName, newName string)                        `json:"-"`
 	sessionLive     func(name string) bool                                 `json:"-"`
-	Home            HomeRef                                                `json:"home"`
+	Home            home.Ref                                               `json:"home"`
 	Workspace       string                                                 `json:"workspace,omitempty"`
 	Source          string                                                 `json:"source,omitempty"`
 	OperatorLang    string                                                 `json:"operator_lang,omitempty"`
@@ -338,14 +338,14 @@ func (s *State) logger() *slog.Logger {
 // source of truth for unset fields while a live /set (which persists to
 // state.json) always wins: persisted state > config > empty. Because it never
 // writes, removing a value from config.json takes effect on the next restart.
-func (s *State) ApplyDefaults(home *HomeRef, workspace, source string) {
+func (s *State) ApplyDefaults(seed *home.Ref, workspace, source string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.Home.ID == "" && home != nil && home.ID != "" {
-		s.Home = *home
+	if s.Home.ID == "" && seed != nil && seed.ID != "" {
+		s.Home = *seed
 	}
 	if s.Home.ID == "" {
-		s.Home = TerminalHome()
+		s.Home = home.TerminalRef()
 	}
 	if s.Workspace == "" {
 		s.Workspace = workspace
@@ -694,10 +694,10 @@ func (s *State) RenameSession(oldName, newName string) error {
 }
 
 // SetHome records the home ref and persists.
-func (s *State) SetHome(home HomeRef) error {
+func (s *State) SetHome(ref home.Ref) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return setAndSaveLocked(s, &s.Home, home)
+	return setAndSaveLocked(s, &s.Home, ref)
 }
 
 // SetWorkspace records the workspace root and persists.

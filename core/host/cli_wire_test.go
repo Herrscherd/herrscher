@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -62,17 +63,17 @@ func (stoppingWorktrees) ScratchPath(string, string) string { return "" }
 func (stoppingWorktrees) RemoveScratchAt(string, string) error { return errStopAfterGuard }
 
 func TestWiredManagerRefusesAnUnknownAccount(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
+	userHome := t.TempDir()
+	t.Setenv("HOME", userHome)
 	name, err := contracts.ParseProfileName("perso")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (accounts.Store{Root: accounts.DefaultRoot(home)}).Create(backendfixture.Kind, name); err != nil {
+	if _, err := (accounts.Store{Root: accounts.DefaultRoot(userHome)}).Create(backendfixture.Kind, name); err != nil {
 		t.Fatal(err)
 	}
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
 	hdl := handlerOver(t, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
@@ -129,19 +130,19 @@ func sessionCreateInput(name, account string) contracts.Input {
 }
 
 func TestWiredManagerResolvesTheVendorFromTheBackendEnvironment(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
+	userHome := t.TempDir()
+	t.Setenv("HOME", userHome)
 	registerBackendKinds(t, backendfixture.Kind, "otherkind")
 	t.Setenv("HERRSCHER_BACKEND", backendfixture.Kind)
 	name, err := contracts.ParseProfileName("pro")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (accounts.Store{Root: accounts.DefaultRoot(home)}).Create(backendfixture.Kind, name); err != nil {
+	if _, err := (accounts.Store{Root: accounts.DefaultRoot(userHome)}).Create(backendfixture.Kind, name); err != nil {
 		t.Fatal(err)
 	}
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
 	hdl := handlerOver(t, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
@@ -153,13 +154,13 @@ func TestWiredManagerResolvesTheVendorFromTheBackendEnvironment(t *testing.T) {
 }
 
 func TestWiredManagerChecksTheAccountOfAnAgent(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
+	userHome := t.TempDir()
+	t.Setenv("HOME", userHome)
 	name, err := contracts.ParseProfileName("pro")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (accounts.Store{Root: accounts.DefaultRoot(home)}).Create(backendfixture.Kind, name); err != nil {
+	if _, err := (accounts.Store{Root: accounts.DefaultRoot(userHome)}).Create(backendfixture.Kind, name); err != nil {
 		t.Fatal(err)
 	}
 	agents := agent.NewStore(t.TempDir())
@@ -172,7 +173,7 @@ func TestWiredManagerChecksTheAccountOfAnAgent(t *testing.T) {
 		}
 	}
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
 	hdl := handlerOver(t, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, agents)
@@ -195,10 +196,10 @@ func TestWiredManagerChecksTheAccountOfAnAgent(t *testing.T) {
 }
 
 func TestWiredManagerValidatesMemoryProjectBeforeTheAccount(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
+	userHome := t.TempDir()
+	t.Setenv("HOME", userHome)
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
 	hdl := handlerOver(t, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
@@ -212,13 +213,13 @@ func TestWiredManagerValidatesMemoryProjectBeforeTheAccount(t *testing.T) {
 }
 
 func TestWiredManagerRefusesAnAgentOnAnUnregisteredHost(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
+	userHome := t.TempDir()
+	t.Setenv("HOME", userHome)
 	name, err := contracts.ParseProfileName("pro")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (accounts.Store{Root: accounts.DefaultRoot(home)}).Create(backendfixture.Kind, name); err != nil {
+	if _, err := (accounts.Store{Root: accounts.DefaultRoot(userHome)}).Create(backendfixture.Kind, name); err != nil {
 		t.Fatal(err)
 	}
 	agents := agent.NewStore(t.TempDir())
@@ -229,7 +230,7 @@ func TestWiredManagerRefusesAnAgentOnAnUnregisteredHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
 	hdl := handlerOver(t, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, agents)

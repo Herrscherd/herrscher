@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/contextwindow"
+	"github.com/Herrscherd/herrscher/core/internal/dayfiles"
 )
 
 func TestFitToolOutputsKeepsTheHeaviestToolsThatFitInTheOrderTheyRan(t *testing.T) {
@@ -64,8 +65,8 @@ func TestFitToolOutputsFillsTheLineToTheByteAcrossModelLengths(t *testing.T) {
 		if err != nil || len(line) >= maxLedgerLine {
 			t.Fatalf("model length %d: fitted record is %d bytes (%v), want under %d", length+1, len(line), err, maxLedgerLine)
 		}
-		if _, err := encodeLine(record); err != nil {
-			t.Fatalf("model length %d: encodeLine = %v", length+1, err)
+		if _, err := dayfiles.Encode(record); err != nil {
+			t.Fatalf("model length %d: dayfiles.Encode = %v", length+1, err)
 		}
 		if !isSubsequence(got, outputs) {
 			t.Fatalf("model length %d: kept outputs are not a subsequence of the turn in order", length+1)
@@ -75,7 +76,7 @@ func TestFitToolOutputsFillsTheLineToTheByteAcrossModelLengths(t *testing.T) {
 			continue
 		}
 		record.ToolOutputs = append(slices.Clone(got), cheapest)
-		if _, err := encodeLine(record); err == nil {
+		if _, err := dayfiles.Encode(record); err == nil {
 			t.Fatalf("model length %d: the cheapest skipped output %q still fits, the fit is not maximal", length+1, cheapest.Tool)
 		}
 	}

@@ -201,6 +201,20 @@ func (a affordances) recallBudget() (int, error) {
 	return a.memoryBudget()
 }
 
+func (a affordances) providedSkills() map[string]int {
+	if a.skillSess == nil {
+		return nil
+	}
+	return a.skillSess.provided
+}
+
+func (a affordances) openingSink() SkillOpeningSink {
+	if a.skillSess == nil {
+		return nil
+	}
+	return a.skillSess.projection.Openings
+}
+
 func (a affordances) skillState() (*skills.Engine, error) {
 	if a.skillSess == nil {
 		return nil, errSkillsOff
@@ -352,9 +366,11 @@ func turnOutcome(ctrl *turnController, failure error) contracts.TurnOutcome {
 	return ""
 }
 
-func finishTurnReply(ctx context.Context, orch contracts.Orchestrator, eng *skills.Engine, out string) string {
+func finishTurnReply(ctx context.Context, orch contracts.Orchestrator, eng *skills.Engine, out string, turn *openedSkills) string {
 	if eng != nil {
-		reportSkillUse(ctx, orch, eng.Detect(out))
+		names := eng.Detect(out)
+		reportSkillUse(ctx, orch, names)
+		turn.marked(names)
 		out = eng.Strip(out)
 	}
 	if tr, ok := orch.(contracts.TurnReactor); ok {
@@ -387,8 +403,10 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	var streamed []string
 	calls := toolCallGuard{log: aff.log}
 	defer calls.report()
+	opened := newOpenedSkills(aff.providedSkills())
 	onEvent := func(event contracts.BackendEvent) {
 		event = calls.receive(event)
+		observeToolCall(opened, event.ToolCall)
 		relayBackendEvent(sink, &usage, event)
 		switch event.Kind {
 		case backendKindText:
@@ -418,8 +436,9 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 		}
 	}
 	turn.emitFiles(ctx, sink)
-	out = withSkillNotice(aff.log, finishTurnReply(ctx, orch, eng, strings.TrimSpace(out)), aff.skillErr, lang)
+	out = withSkillNotice(aff.log, finishTurnReply(ctx, orch, eng, strings.TrimSpace(out), opened), aff.skillErr, lang)
 	sink.Emit(contracts.Event{T: eventwire.EventReply, Text: out, Done: true, Outcome: turnOutcome(ctrl, failure), Cost: usage.cost, Tokens: usage.outTok, TokensIn: usage.inTok, CacheRead: usage.cacheRd, CacheCreate: usage.cacheCr, Injected: injected.sizesWithKeys(), Resume: resumeToken(backend), Project: settledProject})
+	recordOpenings(ctx, aff, event, opened)
 	observeTurn(ctx, aff.log, orch, &prompt, out)
 	return failure
 }

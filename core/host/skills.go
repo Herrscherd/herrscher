@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -20,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary/skillcmd"
 	"github.com/Herrscherd/herrscher/core/internal/skillrepo"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 const (
@@ -65,6 +67,11 @@ func skillFamily(messages *clitext.Messages, lang languageSource, store *state.S
 		Settings: skillSettings,
 		Projects: circles,
 		Repos:    skillRepoService(store),
+		Openings: SkillOpeningsReader(statePathOf(store)),
+		Budgets: func(agent string) (skills.Budget, error) {
+			return bridge.AgentSkillBudget(DefaultAgentsRoot(), agent)
+		},
+		Clock: time.Now,
 	})
 }
 

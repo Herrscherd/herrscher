@@ -33,15 +33,17 @@ type HiddenReader func() (map[string]bool, error)
 
 // Projection is the directory a session's skill library is projected into and the sync that brings it up to date. The bridge runs Sync on every turn before it resolves the skills. An empty Dir or a nil Sync projects nothing.
 type Projection struct {
-	Dir  string
-	Sync func() (ProjectionReport, error)
+	Dir      string
+	Sync     func() (ProjectionReport, error)
+	Openings SkillOpeningSink
 }
 
-// ProjectionReport is what a sync left in place or moved: the copies a person changed by hand, the modified copies set aside because their skill is no longer active for the session, and the active skills the session's person cannot see, which are not projected.
+// ProjectionReport is what a sync left in place or moved: the copies a person changed by hand, the modified copies set aside because their skill is no longer active for the session, and the active skills the session's person cannot see, which are not projected. Provided gives the version of each skill whose copy is left in place, which holds even when the sync failed.
 type ProjectionReport struct {
 	Diverged []string
 	SetAside []string
 	Unseen   []string
+	Provided map[string]int
 }
 
 // AgentBudgetReader reads the skills budget stored for the named agent on every call.
@@ -138,6 +140,7 @@ type skillSession struct {
 	hidden        HiddenReader
 	projection    Projection
 	projectionErr string
+	provided      map[string]int
 	diverged      string
 	setAside      string
 	unseen        string
@@ -200,6 +203,7 @@ func (s *skillSession) syncProjection() {
 		return
 	}
 	report, err := s.projection.Sync()
+	s.provided = report.Provided
 	s.reportProjectionErr(err)
 	s.reportDiverged(report.Diverged)
 	s.reportSetAside(report.SetAside)

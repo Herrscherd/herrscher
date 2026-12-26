@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
@@ -370,7 +371,7 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 }
 
 func newManagerHandler(messages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, agents *agent.Store, chooser *launch.Chooser, mcpSource manager.MCPSourceOf, folds *transcripts.Cache) *manager.Handler {
-	hdl := manager.NewHandler(messages, deps.Admin, sup, worktrees, forgeCloner{}, agents, hostState, chooser, partDir, options.DefaultGateways, mcpSource, folds)
+	hdl := manager.NewHandler(messages, deps.Admin, sup, worktrees, forgeCloner{}, agents, hostState, chooser, approval.Gates(ungatedBackend), partDir, options.DefaultGateways, mcpSource, folds)
 	hdl.SetLanguageSource(withOperatorLanguage(options).live.Get)
 	hdl.SetProjectionRetire(skillProjectionRetirer(options.StatePath))
 	return hdl
@@ -383,7 +384,6 @@ func wireManagerHandler(hdl *manager.Handler, placer hostPlacer, sessions *sessi
 	hdl.SetHosts(placer)
 	hdl.SetSessionClaim(sessions.ClaimTurnSlot)
 	hdl.SetSessionStart(sessions.BeginStart)
-	hdl.SetGateResolver(GateFor)
 	hdl.SetWriteTracker(persistTracker{persists: sessions.persists})
 }
 
@@ -433,10 +433,7 @@ func wireSupervisor(sup *supervisor.Supervisor, layout RuntimeLayout, store *sta
 		}
 		return supervisor.Placement{SSH: host.SSH, Bin: host.Bin, HostKey: host.HostKey, KnownHosts: host.KnownHosts, BinSHA256: host.BinSHA256}, true
 	})
-	sup.SetGateResolver(func(vendor string) string {
-		grain, _ := GateFor(vendor)
-		return grain
-	})
+	sup.SetGates(ungatedBackend)
 }
 
 // NewRegistry builds the operator CLI registry: it loads its own state +

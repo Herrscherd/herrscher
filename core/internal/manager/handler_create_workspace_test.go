@@ -261,7 +261,7 @@ func TestASessionAdoptingAConversationOfItsGatewayIsAnnouncedThere(t *testing.T)
 
 func TestASessionAdoptingAConversationWithNoAdminAtAllStillStarts(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
-	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
+	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
 	launchWorld(h)
 
 	if _, err := plain(h.sessionCreateRun(localCtx(), args("name", "tg-42", "channel-id", "42", "gateways", "wireless", "shared", "true"))); err != nil {
@@ -293,7 +293,7 @@ func TestCreatingASessionWithoutAnyChannelAdminIsRefusedNotAPanic(t *testing.T) 
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
+	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
 	launchWorld(h)
 
 	for _, input := range []contracts.Input{args("name", "a1"), args("name", "a2", "under", "c1")} {
@@ -305,7 +305,7 @@ func TestCreatingASessionWithoutAnyChannelAdminIsRefusedNotAPanic(t *testing.T) 
 
 func TestArchivingWithoutAnyChannelAdminSaysTheChannelStaysOpen(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
-	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
+	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
 	launchWorld(h)
 
 	if note := h.tidyChannel(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1", Owned: true}); note == "" {

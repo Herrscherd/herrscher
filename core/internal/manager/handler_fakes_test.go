@@ -232,7 +232,7 @@ func newTestHandler(t *testing.T, channelKind string) (*Handler, *fakeChannelAdm
 	st.ApplyDefaults(nil, "", "")
 	st.InstanceID = testInstance
 	agents := agent.NewStore(t.TempDir())
-	h := NewHandler(clitext.NewMessages(), d, sup, wt, fg, agents, st, nil, t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
+	h := NewHandler(clitext.NewMessages(), d, sup, wt, fg, agents, st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
 	launchWorld(h)
 	return h, d, sup, wt, fg, st
 }

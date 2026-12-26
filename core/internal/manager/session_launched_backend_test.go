@@ -12,9 +12,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 func preparedDocument(t *testing.T, dir string) backendfixture.Workspace {
@@ -40,11 +42,11 @@ func requirePreparedFor(t *testing.T, document backendfixture.Workspace, kind st
 	}
 }
 
-func gateLikeTheFixtures(vendor string) (string, string) {
+func gateLikeTheFixtures(vendor string) error {
 	if vendor == "cypress" || vendor == "acacia" || vendor == "" {
-		return "", "agent exposes no permission hook"
+		return localized.CauseError("agent exposes no permission hook")
 	}
-	return string(contracts.GrainTool), ""
+	return nil
 }
 
 func twoAgentHandler(t *testing.T) (*Handler, *state.State) {
@@ -60,7 +62,7 @@ func twoAgentHandler(t *testing.T) (*Handler, *state.State) {
 		}
 	}
 	h.agents = store
-	h.SetGateResolver(gateLikeTheFixtures)
+	h.approvals = approval.Gates(gateLikeTheFixtures)
 	return h, st
 }
 
@@ -137,7 +139,7 @@ func TestSessionSwitchNeedsItsWorkspaceOnlyWhenItIsGated(t *testing.T) {
 		mode, want string
 	}{{mode: "", want: "banyan"}, {mode: "strict", want: "cypress"}} {
 		h, _, sup, _, _, st := newTestHandler(t, "")
-		h.SetGateResolver(gateLikeTheFixtures)
+		h.approvals = approval.Gates(gateLikeTheFixtures)
 		dir := t.TempDir()
 		if err := os.WriteFile(filepath.Join(dir, ".herrscher"), []byte("in the way"), 0o600); err != nil {
 			t.Fatal(err)
@@ -225,7 +227,7 @@ func TestSessionCreateSaysWhenTheHookCannotBeWritten(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, ".herrscher"), []byte("in the way"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	h := gateHandler(t, dir, "tool", "")
+	h := gateHandler(t, dir, everyCallGated())
 	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "strict")))
 	if err != nil {
 		t.Fatal(err)

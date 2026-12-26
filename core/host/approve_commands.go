@@ -29,7 +29,7 @@ func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, lang lang
 		Tree:      reg.Index(),
 		Settings:  hostState,
 		Questions: accessQuestions{store: hostState, access: access},
-		Sessions:  approvedSessions{store: hostState, sessions: sessions, operator: lang, hook: hook},
+		Sessions:  approvedSessions{store: hostState, gates: ungatedBackend, sessions: sessions, operator: lang, hook: hook},
 		Answerer: func(ctx context.Context) approval.Answerer {
 			return approval.Answerer{Holder: callerHolder(ctx), Person: personOf(hostState, authz.PrincipalFrom(ctx))}
 		},
@@ -66,6 +66,7 @@ func (q accessQuestions) Pending(ctx context.Context, now time.Time) []approvecm
 
 type approvedSessions struct {
 	store    *state.State
+	gates    approval.Gates
 	sessions *sessionTable
 	operator languageSource
 	hook     hookWriter
@@ -91,7 +92,11 @@ func (s approvedSessions) Language(session string) i18n.Language {
 }
 
 func (s approvedSessions) SetMode(session, mode string) error {
-	if _, err := manager.CheckSessionMode(s.store, GateFor, session, mode); err != nil {
+	sess, err := sessionTakingMode(s.store, session, mode)
+	if err != nil {
+		return err
+	}
+	if err := s.gates.CheckSession(session, sess.Vendor, mode); err != nil {
 		return err
 	}
 	return s.store.SetSessionApprovals(session, mode)

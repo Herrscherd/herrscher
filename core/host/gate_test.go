@@ -1,10 +1,12 @@
 package host
 
 import (
-	"strings"
+	"errors"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 func gateRegistry(t *testing.T) {
@@ -29,31 +31,28 @@ func gateRegistry(t *testing.T) {
 	})
 }
 
-func TestGateForReadsTheManifest(t *testing.T) {
+func TestABackendIsGatedOnlyWhenItsManifestShowsEveryCall(t *testing.T) {
 	gateRegistry(t)
+	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: "acacia", Category: contracts.CategoryBackend}})
 
-	if grain, _ := GateFor("banyan"); grain != string(contracts.GrainTool) {
-		t.Fatalf("banyan grain = %q, want tool", grain)
+	if why := ungatedBackend("banyan"); why != nil {
+		t.Fatalf("banyan shows every call, got %v", why)
 	}
-	grain, why := GateFor("cypress")
-	if grain != "" {
-		t.Fatalf("cursor grain = %q, want nothing", grain)
+	if why := ungatedBackend("cypress"); why == nil || why.Error() != "agent exposes no permission hook" {
+		t.Fatalf("cypress must give the reason of its manifest, got %v", why)
 	}
-	if !strings.Contains(why, "permission hook") {
-		t.Fatalf("cursor gives no reason an operator can act on: %q", why)
+	if why := ungatedBackend("acacia"); !errors.Is(why, approval.ErrNoChannel) {
+		t.Fatalf("a manifest without a reason = %v, want ErrNoChannel", why)
 	}
 }
 
-func TestGateForUnknownVendorSaysSoRatherThanAssuming(t *testing.T) {
+func TestABackendNothingHereNamesIsUngatedWithItsReason(t *testing.T) {
 	gateRegistry(t)
 
-	for _, vendor := range []string{"", "ginkgo"} {
-		grain, why := GateFor(vendor)
-		if grain != "" {
-			t.Fatalf("vendor %q reported grain %q", vendor, grain)
-		}
-		if why == "" {
-			t.Fatalf("vendor %q was refused without a reason", vendor)
-		}
+	if why := ungatedBackend(""); !errors.Is(why, approval.ErrBackendUnnamed) {
+		t.Fatalf("no vendor = %v, want ErrBackendUnnamed", why)
+	}
+	if unknown, found := errors.AsType[*approval.UnknownBackendError](ungatedBackend("ginkgo")); !found || unknown.Vendor != "ginkgo" {
+		t.Fatalf("an unknown vendor = %v, want UnknownBackendError", ungatedBackend("ginkgo"))
 	}
 }

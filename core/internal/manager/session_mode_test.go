@@ -32,7 +32,7 @@ func storedMode(t *testing.T, st *state.State, name string) string {
 
 func TestSetModeStoresTheModeTheHostEnforces(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	h.SetGateResolver(func(string) (string, string) { return "tool", "" })
+	h.approvals = everyCallGated()
 	seedModeSession(t, st, "banyan")
 
 	for _, mode := range []string{"accept-edits", "plan", "ask", "auto", "bypass"} {
@@ -47,7 +47,7 @@ func TestSetModeStoresTheModeTheHostEnforces(t *testing.T) {
 
 func TestSetModeRefusesPlanOnABackendThatCannotEnforceIt(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	h.SetGateResolver(func(string) (string, string) { return "turn", "the vendor exposes no tool hook" })
+	h.approvals = noCallGated("the vendor exposes no tool hook")
 	seedModeSession(t, st, "cypress")
 
 	_, err := setModeOf(t, h, "s1", "plan")
@@ -61,7 +61,7 @@ func TestSetModeRefusesPlanOnABackendThatCannotEnforceIt(t *testing.T) {
 
 func TestSetModeWarnsWhenTheBackendCannotEnforceAnotherMode(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	h.SetGateResolver(func(string) (string, string) { return "turn", "the vendor exposes no tool hook" })
+	h.approvals = noCallGated("the vendor exposes no tool hook")
 	seedModeSession(t, st, "cypress")
 
 	reply, err := setModeOf(t, h, "s1", "accept-edits")

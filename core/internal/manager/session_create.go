@@ -208,7 +208,7 @@ func (h *Handler) parseCreateChoices(input contracts.Input) (createChoices, erro
 	if mode == "" {
 		mode = h.defaultApprovalMode()
 	}
-	if modeErr := validateApprovalsMode(mode); modeErr != nil {
+	if modeErr := h.checkApprovalsMode(mode); modeErr != nil {
 		return createChoices{}, modeErr
 	}
 	base, _ := input.Lookup("base")

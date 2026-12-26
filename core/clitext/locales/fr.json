@@ -1655,6 +1655,21 @@
     "other": "⚠️ approbations : {{.Vendor}} ne peut pas les appliquer ({{.Why}}), donc **{{.Name}}** tourne désormais sans contrôle."
   },
   {
+    "id": "cli.approval.backend_unknown",
+    "description": "Motif donné quand le fournisseur d'une session n'est pas compilé dans le démon, rien ne dit donc ce qu'il applique",
+    "other": "aucun fournisseur nommé {{.Vendor}} n'est compilé dans ce démon"
+  },
+  {
+    "id": "cli.approval.backend_unnamed",
+    "description": "Motif donné quand une session ne nomme aucun fournisseur, rien ne dit donc ce qu'il applique",
+    "other": "aucun fournisseur n'est nommé sur cette session, rien ici ne peut donc dire ce qu'il applique"
+  },
+  {
+    "id": "cli.session.backend_unnamed",
+    "description": "Mots qui désignent le fournisseur d'une session qui n'en nomme aucun",
+    "other": "ce fournisseur"
+  },
+  {
     "id": "cli.session.approvals.no_channel",
     "description": "Motif donné quand un fournisseur n'expose aucun canal pour appliquer le mode d'approbation",
     "other": "il n'expose aucun canal d'approbation"

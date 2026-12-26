@@ -1655,6 +1655,21 @@
     "other": "⚠️ approvals: {{.Vendor}} cannot enforce them ({{.Why}}), so **{{.Name}}** now runs ungated."
   },
   {
+    "id": "cli.approval.backend_unknown",
+    "description": "Reason given when the backend of a session is not compiled into the daemon, so nothing says what it enforces",
+    "other": "no backend named {{.Vendor}} is compiled into this daemon"
+  },
+  {
+    "id": "cli.approval.backend_unnamed",
+    "description": "Reason given when a session names no backend, so nothing says what it enforces",
+    "other": "no backend is named on this session, so nothing here can say what it enforces"
+  },
+  {
+    "id": "cli.session.backend_unnamed",
+    "description": "Words that point at the backend of a session that names none",
+    "other": "this backend"
+  },
+  {
     "id": "cli.session.approvals.no_channel",
     "description": "Reason given when a vendor exposes no approval channel to enforce the approval mode",
     "other": "it exposes no approval channel"

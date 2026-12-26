@@ -10,19 +10,29 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-func gateHandler(t *testing.T, dir, grain, why string) *Handler {
+func everyCallGated() approval.Gates {
+	return func(string) error { return nil }
+}
+
+func noCallGated(why string) approval.Gates {
+	return func(string) error { return localized.CauseError(why) }
+}
+
+func gateHandler(t *testing.T, dir string, gates approval.Gates) *Handler {
 	t.Helper()
 	h, _, localWT, _ := handlerWithHosts(t)
 	localWT.path = dir
-	h.SetGateResolver(func(string) (string, string) { return grain, why })
+	h.approvals = gates
 	return h
 }
 
 func TestSessionCreateGatesASessionWithoutAnAgent(t *testing.T) {
 	dir := t.TempDir()
-	h := gateHandler(t, dir, "tool", "")
+	h := gateHandler(t, dir, everyCallGated())
 	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "strict")))
 	if err != nil {
 		t.Fatalf("create: %v", err)
@@ -43,7 +53,7 @@ func TestSessionCreateLeavesATrackedOwnedFileAlone(t *testing.T) {
 	const kind, owned = "ownedprobe", ".ownedprobe/settings.json"
 	backendfixture.DeclareOwning(&contracts.Default, kind, owned)
 	dir := t.TempDir()
-	h := gateHandler(t, dir, "tool", "")
+	h := gateHandler(t, dir, everyCallGated())
 	runGitIn(t, dir, "init", "-q")
 	folder := filepath.Join(dir, filepath.Dir(owned))
 	if err := os.MkdirAll(folder, 0o755); err != nil {
@@ -78,7 +88,7 @@ func TestSessionCreateWarnsWhenTheVendorCannotEnforce(t *testing.T) {
 	const kind = "unenforcedprobe"
 	backendfixture.DeclareUnenforced(&contracts.Default, kind)
 	dir := t.TempDir()
-	h := gateHandler(t, dir, "", "agent exposes no permission hook")
+	h := gateHandler(t, dir, noCallGated("agent exposes no permission hook"))
 	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "vendor", kind, "approvals", "strict")))
 	if err != nil {
 		t.Fatalf("create must not refuse: %v", err)
@@ -96,7 +106,7 @@ func TestSessionCreateWarnsWhenTheVendorCannotEnforce(t *testing.T) {
 }
 
 func TestSessionCreateWarnsOnASharedSession(t *testing.T) {
-	h := gateHandler(t, t.TempDir(), "tool", "")
+	h := gateHandler(t, t.TempDir(), everyCallGated())
 	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "strict", "shared", "true")))
 	if err != nil {
 		t.Fatalf("create must not refuse: %v", err)
@@ -107,7 +117,7 @@ func TestSessionCreateWarnsOnASharedSession(t *testing.T) {
 }
 
 func TestSessionCreateWarnsOnARemoteSessionWithoutAnAgent(t *testing.T) {
-	h := gateHandler(t, t.TempDir(), "tool", "")
+	h := gateHandler(t, t.TempDir(), everyCallGated())
 	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "host", "build1", "approvals", "strict")))
 	if err != nil {
 		t.Fatalf("create must not refuse: %v", err)
@@ -119,7 +129,7 @@ func TestSessionCreateWarnsOnARemoteSessionWithoutAnAgent(t *testing.T) {
 
 func TestSessionCreateInstallsTheHookOnBypassWithoutWarning(t *testing.T) {
 	dir := t.TempDir()
-	h := gateHandler(t, dir, "tool", "")
+	h := gateHandler(t, dir, everyCallGated())
 	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "bypass")))
 	if err != nil {
 		t.Fatalf("create bypass: %v", err)
@@ -132,21 +142,10 @@ func TestSessionCreateInstallsTheHookOnBypassWithoutWarning(t *testing.T) {
 	}
 }
 
-func TestSessionCreateWithNoResolverWarnsRatherThanAssumes(t *testing.T) {
-	h, _, _, _ := handlerWithHosts(t)
-	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "ask")))
-	if err != nil {
-		t.Fatalf("create: %v", err)
-	}
-	if !strings.Contains(out, "ungated") {
-		t.Fatalf("got %q, want a warning", out)
-	}
-}
-
 func TestSessionCreateGatesASessionWithoutVendorThroughTheBackendItLaunches(t *testing.T) {
 	t.Setenv("HERRSCHER_BACKEND", "")
 	dir := t.TempDir()
-	h := gateHandler(t, dir, "tool", "")
+	h := gateHandler(t, dir, everyCallGated())
 	launchWorld(h).Commands = map[string]string{"banyan": "banyan"}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "strict")); err != nil {
 		t.Fatalf("create a session without vendor: %v", err)

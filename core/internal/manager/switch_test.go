@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -111,12 +112,7 @@ func TestSessionSwitchWarnsWhenTheNewBackendCannotGate(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "gamma", Vendor: "banyan", Cmd: "banyan", Approvals: "strict"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h.SetGateResolver(func(vendor string) (string, string) {
-		if vendor == "banyan" {
-			return "tool", ""
-		}
-		return "", "agent exposes no permission hook"
-	})
+	h.approvals = approval.Gates(gateLikeTheFixtures)
 	out, err := plain(h.sessionSwitchRun(context.Background(), args(
 		"name", "gamma", "vendor", "cypress", "cmd", "agent", "handoff", "none",
 	)))
@@ -133,7 +129,7 @@ func TestSessionSwitchIsQuietWhenTheNewBackendGates(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "delta", Vendor: "cypress", Cmd: "agent", Approvals: "strict", Worktree: t.TempDir()}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h.SetGateResolver(func(string) (string, string) { return "tool", "" })
+	h.approvals = everyCallGated()
 	out, err := plain(h.sessionSwitchRun(context.Background(), args(
 		"name", "delta", "vendor", "banyan", "cmd", "banyan", "handoff", "none",
 	)))

@@ -25,6 +25,13 @@ type channelAdmin interface {
 	ChannelRef(id string) string
 }
 
+// Approvals knows which approval modes the backends of the sessions hold.
+type Approvals interface {
+	CheckMode(mode string) error
+	CheckSession(session, vendor, mode string) error
+	Ungated(vendor string) error
+}
+
 const supervisorGrace = 5 * time.Second
 
 type supervisor interface {

@@ -45,7 +45,7 @@ type Handler struct {
 	sessionStart          func(name string) (release func(), ok bool)
 	retireProjection      func(ctx context.Context, session string) ([]string, error)
 	projectionRetireBound time.Duration
-	gate                  func(vendor string) (grain, why string)
+	approvals             Approvals
 	trackedConsent        func(ctx context.Context, session, rel string, ask bool) bool
 	trackedQuestions      agent.TrackedQuestions
 	hs                    Hosts
@@ -207,13 +207,6 @@ func (h *Handler) noticeLanguage(raw string) i18n.Language {
 	return lang
 }
 
-func (h *Handler) gateReason(gate approvalGate) string {
-	if gate.why != "" {
-		return gate.why
-	}
-	return h.text(clitext.SessionApprovalsNoChannel, nil)
-}
-
 // SetSessionClaim wires the turn slot of a session: a runtime switch holds it from its check until the new runtime is started, and a refused claim means a turn or a queued message is waiting; nil skips the claim.
 func (h *Handler) SetSessionClaim(fn func(name string) (release func(), ok bool)) {
 	h.sessionClaim = fn
@@ -224,46 +217,13 @@ func (h *Handler) SetSessionStart(fn func(name string) (release func(), ok bool)
 	h.sessionStart = fn
 }
 
-// SetGateResolver wires the per-vendor approval granularity, read by the host
-// from the compiled backends' manifests. Until it is set, every vendor reports
-// that it enforces nothing, which is the only truthful answer a daemon with
-// nothing to ask can give.
-func (h *Handler) SetGateResolver(fn func(vendor string) (grain, why string)) { h.gate = fn }
-
-type approvalGate struct {
-	enforced bool
-	why      string
-}
-
-// GateResolver reports the approval grain of a vendor's backend ("tool" when the host's hook sees every call) and why.
-type GateResolver func(vendor string) (grain, why string)
-
-func (h *Handler) gateFor(vendor string) approvalGate {
-	return gateOf(h.gate, vendor)
-}
-
-func gateOf(resolve GateResolver, vendor string) approvalGate {
-	if resolve == nil {
-		return approvalGate{why: "this daemon was built without a way to tell what its backends enforce"}
-	}
-	grain, why := resolve(vendor)
-	return approvalGate{enforced: grain == "tool", why: why}
-}
-
-func vendorLabel(vendor string) string {
-	if vendor == "" {
-		return "this backend"
-	}
-	return vendor
-}
-
-// NewHandler builds a Handler. chooser decides what each session runs on. partDir is the directory under
+// NewHandler builds a Handler. chooser decides what each session runs on. approvals knows which approval modes its backends hold. partDir is the directory under
 // which per-session participant journals live (participants/<name>.log). agents
 // owns the durable agent homes used to provision sessions. mcpSource gives the
 // MCP servers of each session it provisions. folds is the transcript reader it
 // shares with every other view of the sessions.
-func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, agents agentStore, st *state.State, chooser *launch.Chooser, partDir string, defaultGateways []string, mcpSource MCPSourceOf, folds *transcripts.Cache) *Handler {
-	return &Handler{clock: time.Now, projectionRetireBound: SkillProjectionRetireBound, log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, d: d, sup: sup, wt: wt, fg: fg, agents: agents, st: st, mcpSource: mcpSource, launch: chooser, partDir: partDir, defaultGateways: defaultGateways, folds: folds}
+func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, agents agentStore, st *state.State, chooser *launch.Chooser, approvals Approvals, partDir string, defaultGateways []string, mcpSource MCPSourceOf, folds *transcripts.Cache) *Handler {
+	return &Handler{clock: time.Now, projectionRetireBound: SkillProjectionRetireBound, log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, d: d, sup: sup, wt: wt, fg: fg, agents: agents, st: st, mcpSource: mcpSource, launch: chooser, approvals: approvals, partDir: partDir, defaultGateways: defaultGateways, folds: folds}
 }
 
 // SetTerminalAdmin wires the channel admin of the terminal-only sessions.

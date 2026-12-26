@@ -11,7 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-const textType = "text"
+// TextType is the type of a channel that holds one conversation.
+const TextType = "text"
 
 // Admin manages the channels of one gateway.
 type Admin interface {
@@ -118,7 +119,7 @@ type Opened struct {
 // Open opens the conversation of a new session at place, whose first words are in lang. An adopted conversation is taken as it is.
 func (d *Desk) Open(ctx context.Context, place Place, title string, lang i18n.Language) (Opened, error) {
 	if place.Adopted != "" {
-		return Opened{Channel: place.Adopted, Type: textType}, nil
+		return Opened{Channel: place.Adopted, Type: TextType}, nil
 	}
 	if place.admin == nil {
 		return Opened{}, ErrNoChannelAdmin
@@ -133,7 +134,7 @@ func (d *Desk) openUnder(ctx context.Context, admin Admin, under Ref, title stri
 		if err != nil {
 			return Opened{}, &gatewayError{cause: err, key: clitext.HostErrCreateChannel}
 		}
-		return Opened{Channel: channel, Type: textType, Owned: true}, nil
+		return Opened{Channel: channel, Type: TextType, Owned: true}, nil
 	case kind.PostsToForum():
 		channel, err := admin.ForumPost(ctx, under.ID, title, d.messages.For(lang).Text(clitext.HostSessionStartedPost, clitext.Params{clitext.ParamName: title}))
 		if err != nil {

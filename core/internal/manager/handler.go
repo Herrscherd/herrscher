@@ -14,21 +14,18 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
-	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // Handler holds the dependencies the session/service/agent commands act on.
 type Handler struct {
 	log                   *slog.Logger
 	clock                 func() time.Time
-	accountCheckBound     time.Duration
 	d                     channelAdmin
 	td                    channelAdmin
 	gatewayAdmins         map[string]contracts.ChannelAdmin
-	fallback              accountFallback
-	outage                vendorOutage
 	notices               noticeRouter
 	projects              projectChanges
 	sup                   supervisor
@@ -38,30 +35,19 @@ type Handler struct {
 	st                    *state.State
 	mcpSource             MCPSourceOf
 	messages              *clitext.Messages
-	defaultCmd            string
+	launch                *launch.Chooser
 	defaultGateways       []string
 	partDir               string
 	folds                 *transcripts.Cache
-	resolveVendor         func(vendor, modelID, cmd string) (string, error)
 	seed                  func(name, task string) bool
 	refuseSeed            func(name, task string)
-	validateModel         func(vendor, modelID string) error
-	validateEffort        func(cmd, modelID, effort string) error
-	validateAccount       func(vendor, profile string) error
-	vendorInstalled       func(vendor string) bool
-	backendEnabled        func(vendor string) (bool, error)
-	effectiveVendor       func(requested, cmd, modelID string) string
 	sessionClaim          func(name string) (release func(), ok bool)
 	sessionStart          func(name string) (release func(), ok bool)
 	retireProjection      func(ctx context.Context, session string) ([]string, error)
 	projectionRetireBound time.Duration
-	validateConnection    func(ctx context.Context, vendor, connID string) error
-	gate                  func(vendor string) (grain, why string)
+	approvals             Approvals
 	trackedConsent        func(ctx context.Context, session, rel string, ask bool) bool
 	trackedQuestions      agent.TrackedQuestions
-	gatewayOnly           func() bool
-	defaultModel          string
-	vendorDefault         func(vendor string) string
 	hs                    Hosts
 	workspaces            agent.Workspaces
 	language              func() i18n.Language
@@ -221,107 +207,6 @@ func (h *Handler) noticeLanguage(raw string) i18n.Language {
 	return lang
 }
 
-func (h *Handler) gateReason(gate approvalGate) string {
-	if gate.why != "" {
-		return gate.why
-	}
-	return h.text(clitext.SessionApprovalsNoChannel, nil)
-}
-
-// SetDefaultModel wires the operator's configured default. It is a fallback,
-// never an override: an explicit --model always wins.
-func (h *Handler) SetDefaultModel(id string) { h.defaultModel = id }
-
-// SetVendorDefaultModel wires the per-vendor default model lookup.
-func (h *Handler) SetVendorDefaultModel(fn func(vendor string) string) { h.vendorDefault = fn }
-
-type fallbackModel struct {
-	source string
-	id     string
-}
-
-func (h *Handler) resolveModel(modelID, vendor, agentModel string, cmdExplicit bool) string {
-	if modelID != "" || cmdExplicit {
-		return modelID
-	}
-	candidates := []fallbackModel{
-		{source: "agent", id: agentModel},
-		{source: "vendor", id: h.vendorDefaultFor(vendor)},
-		{source: "global", id: h.defaultModel},
-	}
-	for _, candidate := range candidates {
-		if candidate.id == "" {
-			continue
-		}
-		if vendor != "" {
-			if err := h.checkModel(vendor, candidate.id); err != nil {
-				if candidate.source != "global" {
-					h.log.Warn("default model skipped, it does not fit the vendor", "source", candidate.source, "model", candidate.id, "vendor", vendor, "err", err)
-				}
-				continue
-			}
-		}
-		return candidate.id
-	}
-	return ""
-}
-
-func (h *Handler) vendorDefaultFor(vendor string) string {
-	if vendor == "" || h.vendorDefault == nil {
-		return ""
-	}
-	return h.vendorDefault(vendor)
-}
-
-func (h *Handler) agentDefaults(name string) (string, string) {
-	if name == "" || h.agents == nil {
-		return "", ""
-	}
-	profile, ok := h.agents.Get(name)
-	if !ok {
-		return "", ""
-	}
-	return profile.Model, profile.Backend
-}
-
-// SetGatewayOnly wires the active route policy. Under gateway-only every turn
-// must run on the product's account, so the two ways of escaping the catalog
-// have to be closed at the command:
-//
-//   - an explicit `cmd` is a free-form argv the catalog never sees. It can name
-//     any binary and any `--model`, so it bills our account for something the
-//     operator never selected, and it bypasses the policy outright.
-//   - no `model` at all skips the catalog lookup entirely, so the spawn gets no
-//     gateway environment and runs on the machine's own vendor login, silently,
-//     while the session reads as gateway-routed.
-//
-// Both are legitimate on the internal build, where the machine's own login IS
-// the intended account. This is why the check is policy-gated rather than
-// unconditional.
-func (h *Handler) SetGatewayOnly(fn func() bool) { h.gatewayOnly = fn }
-
-func (h *Handler) checkSpawnSource(cmdExplicit bool, modelID string) error {
-	if h.gatewayOnly == nil || !h.gatewayOnly() {
-		return nil
-	}
-	if cmdExplicit {
-		return ErrExplicitCmdRefused
-	}
-	if modelID == "" {
-		return ErrModelRequired
-	}
-	return nil
-}
-
-// SetModelValidator wires the catalog check applied to `--vendor`/`--model` on
-// session create/switch, so a typo, a policy-excluded id, or a vendor that does
-// not own the model fails at the command instead of much later, as an opaque
-// spawn failure, or worse, as a turn silently run on the machine's own login.
-func (h *Handler) SetModelValidator(fn func(vendor, modelID string) error) { h.validateModel = fn }
-
-// SetVendorInstalled wires the check that a provider named by a switch is installed on this host; nil skips the check.
-func (h *Handler) SetVendorInstalled(fn func(vendor string) bool) { h.vendorInstalled = fn }
-
 // SetSessionClaim wires the turn slot of a session: a runtime switch holds it from its check until the new runtime is started, and a refused claim means a turn or a queued message is waiting; nil skips the claim.
 func (h *Handler) SetSessionClaim(fn func(name string) (release func(), ok bool)) {
 	h.sessionClaim = fn
@@ -332,135 +217,13 @@ func (h *Handler) SetSessionStart(fn func(name string) (release func(), ok bool)
 	h.sessionStart = fn
 }
 
-// SetConnectionValidator wires the check that a connection exists, belongs to the vendor and is an API key.
-func (h *Handler) SetConnectionValidator(fn func(ctx context.Context, vendor, connID string) error) {
-	h.validateConnection = fn
-}
-
-// SetEffortValidator wires the check of `--effort` on session create against the efforts the resolved model offers.
-func (h *Handler) SetEffortValidator(fn func(cmd, modelID, effort string) error) {
-	h.validateEffort = fn
-}
-
-// SetGateResolver wires the per-vendor approval granularity, read by the host
-// from the compiled backends' manifests. Until it is set, every vendor reports
-// that it enforces nothing, which is the only truthful answer a daemon with
-// nothing to ask can give.
-func (h *Handler) SetGateResolver(fn func(vendor string) (grain, why string)) { h.gate = fn }
-
-// ErrAccountVendor is returned when an account is requested for a session whose
-// backend vendor cannot be determined, so the account cannot be checked.
-var ErrAccountVendor = localized.CauseError("no backend vendor is known for this session: pass --vendor, or set HERRSCHER_BACKEND")
-
-// ErrAccountConnection is returned when a session names both an account and a connection, which would
-// leave the connection unused by the account the session spends on.
-var ErrAccountConnection = localized.CauseError("a session takes either an account (a subscription) or a connection (an API key), not both; drop one of them")
-
-// ErrConnectionUnverified is returned when a session names a connection the daemon cannot check.
-var ErrConnectionUnverified = localized.CauseError("the daemon has no way to check this connection, so the session cannot use it")
-
-type approvalGate struct {
-	enforced bool
-	why      string
-}
-
-// GateResolver reports the approval grain of a vendor's backend ("tool" when the host's hook sees every call) and why.
-type GateResolver func(vendor string) (grain, why string)
-
-func (h *Handler) gateFor(vendor string) approvalGate {
-	return gateOf(h.gate, vendor)
-}
-
-func gateOf(resolve GateResolver, vendor string) approvalGate {
-	if resolve == nil {
-		return approvalGate{why: "this daemon was built without a way to tell what its backends enforce"}
-	}
-	grain, why := resolve(vendor)
-	return approvalGate{enforced: grain == "tool", why: why}
-}
-
-func vendorLabel(vendor string) string {
-	if vendor == "" {
-		return "this backend"
-	}
-	return vendor
-}
-
-func (h *Handler) checkModel(vendor, modelID string) error {
-	if modelID == "" || h.validateModel == nil {
-		return nil
-	}
-	return h.validateModel(vendor, modelID)
-}
-
-func (h *Handler) checkEffort(cmd, modelID, effort string) error {
-	if effort == "" || h.validateEffort == nil {
-		return nil
-	}
-	return h.validateEffort(cmd, modelID, effort)
-}
-
-func (h *Handler) checkAccount(runtime runtimeChoice, profile string) error {
-	if profile == "" || h.validateAccount == nil {
-		return nil
-	}
-	vendor, err := h.launchVendor(runtime)
-	if err != nil {
-		return h.causedBy(clitext.HostErrAccountResolve, clitext.Params{clitext.ParamAccount: profile}, err, ErrAccountVendor)
-	}
-	if vendor == "" {
-		return h.failure(clitext.HostErrAccountResolve, clitext.Params{clitext.ParamAccount: profile}, ErrAccountVendor)
-	}
-	return h.validateAccount(vendor, profile)
-}
-
-func (h *Handler) checkAccountUsable(ctx context.Context, hostName string, runtime runtimeChoice, account string) error {
-	if account == "" {
-		return nil
-	}
-	if hostName == "" {
-		return h.checkAccount(runtime, account)
-	}
-	return h.checkAccountOnHost(ctx, hostName, runtime, account)
-}
-
-func (h *Handler) checkAccountOnHost(ctx context.Context, hostName string, runtime runtimeChoice, account string) error {
-	if h.hs == nil {
-		return h.failure(clitext.HostErrAccountCheckUnavailable, clitext.Params{clitext.ParamAccount: account, clitext.ParamHost: hostName}, ErrNoHostRegistered)
-	}
-	vendor, err := h.launchVendor(runtime)
-	if err != nil {
-		return h.causedBy(clitext.HostErrAccountResolve, clitext.Params{clitext.ParamAccount: account}, err, ErrAccountVendor)
-	}
-	if vendor == "" {
-		return h.failure(clitext.HostErrAccountResolve, clitext.Params{clitext.ParamAccount: account}, ErrAccountVendor)
-	}
-	checkCtx, cancel := context.WithTimeout(ctx, h.accountCheckBound)
-	defer cancel()
-	if err := h.hs.CheckAccount(checkCtx, hostName, vendor, account); err != nil {
-		return h.causedBy(clitext.HostErrAccountOnHost, clitext.Params{clitext.ParamAccount: account, clitext.ParamHost: hostName}, err)
-	}
-	return nil
-}
-
-func (h *Handler) launchVendor(runtime runtimeChoice) (string, error) {
-	desired := h.vendorOf(runtime)
-	if h.resolveVendor == nil {
-		return desired, nil
-	}
-	return h.resolveVendor(desired, runtime.model, runtime.cmd)
-}
-
-// NewHandler builds a Handler. defaultCmd is the bridge command used when a
-// session is created without an explicit cmd. partDir is the directory under
+// NewHandler builds a Handler. chooser decides what each session runs on. approvals knows which approval modes its backends hold. partDir is the directory under
 // which per-session participant journals live (participants/<name>.log). agents
 // owns the durable agent homes used to provision sessions. mcpSource gives the
 // MCP servers of each session it provisions. folds is the transcript reader it
 // shares with every other view of the sessions.
-func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, agents agentStore, st *state.State, defaultCmd, partDir string, defaultGateways []string, validateAccount func(vendor, profile string) error, resolveVendor func(vendor, modelID, cmd string) (string, error), mcpSource MCPSourceOf, folds *transcripts.Cache) *Handler {
-	handler := &Handler{clock: time.Now, projectionRetireBound: SkillProjectionRetireBound, log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, d: d, sup: sup, wt: wt, fg: fg, agents: agents, st: st, mcpSource: mcpSource, defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor, folds: folds}
-	handler.accountCheckBound = AccountCheckTimeout
-	return handler
+func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, agents agentStore, st *state.State, chooser *launch.Chooser, approvals Approvals, partDir string, defaultGateways []string, mcpSource MCPSourceOf, folds *transcripts.Cache) *Handler {
+	return &Handler{clock: time.Now, projectionRetireBound: SkillProjectionRetireBound, log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, d: d, sup: sup, wt: wt, fg: fg, agents: agents, st: st, mcpSource: mcpSource, launch: chooser, approvals: approvals, partDir: partDir, defaultGateways: defaultGateways, folds: folds}
 }
 
 // SetTerminalAdmin wires the channel admin of the terminal-only sessions.

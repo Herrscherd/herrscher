@@ -17,12 +17,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
-	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/health/healthcmd"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
@@ -35,6 +35,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
@@ -175,15 +176,28 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	sessions.keeper = keeper
 	sessions.memories = options.memorySource(sessions.messages)
 	folds := transcripts.NewCache(operatorLogger(options.Warnings))
-	hdl := newManagerHandler(ctx, sessions.messages, deps, options, partDir, hostState, sup, worktrees, agents, models, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)), folds)
-	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, options.sshVersion, instID, worktrees, sessions, models, options.workspaces, options.backendEnabled())
-	hdl.SetConnectionValidator(connectionSources{configPath: options.ConfigPath, partDir: partDir}.directory(sessions.messages, hostState).Admit)
+	var hosted *connectorHost
+	directory := connectionSources{configPath: options.ConfigPath, partDir: partDir, families: func() []string { return hosted.familyNames() }}.directory(sessions.messages, hostState)
+	placer := newHostPlacer(sessions.messages, hostState, newPlacement(hostState, hostDialer(sessions.messages, options.live.Get, options.Warnings, options.Runtime, options.sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, options.workspaces)
+	chooser := newLaunchChooser(launchAssembly{
+		messages:       sessions.messages,
+		store:          hostState,
+		agents:         agents,
+		models:         models,
+		placer:         placer,
+		connections:    connectionSources{configPath: options.ConfigPath, partDir: partDir}.directory(sessions.messages, hostState),
+		backendEnabled: options.backendEnabled(),
+		outage:         keyOutage{keys: options.keys},
+		fallback:       options.fallback,
+		defaultCmd:     options.DefaultCmd,
+		warnings:       options.Warnings,
+	})
+	hdl := newManagerHandler(sessions.messages, deps, options, partDir, hostState, sup, worktrees, agents, chooser, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)), folds)
+	wireManagerHandler(hdl, placer, sessions, options.workspaces)
 	asked := newConsent(sessions.messages, options.languageSource(), options.Warnings, hostState, agents, approvals)
 	hdl.SetTrackedConsent(asked.AllowsTracked)
 	warnMCPPending(options.Warnings, sessions.messages, options.live.Get, hostState)
 	wireSupervisor(sup, options.Runtime, hostState, instID, sessions)
-	var hosted *connectorHost
-	directory := connectionSources{configPath: options.ConfigPath, partDir: partDir, families: func() []string { return hosted.familyNames() }}.directory(sessions.messages, hostState)
 	access := newConnectionAccess(sessions.messages, hostState, directory, sessions, time.Now)
 	seedCoord := &coordinatorSlot{}
 	desk := newForgeDesk(sessions, options, hostState, seedCoord)
@@ -231,7 +245,6 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return hostDeps{}, err
 	}
 	lot = append(lot, handoff)
-	placer := newHostPlacer(sessions.messages, hostState, newPlacement(hostState, hostDialer(sessions.messages, options.live.Get, options.Warnings, options.Runtime, options.sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, options.workspaces)
 	moves := newSessionMover(ctx, moveAssembly{messages: sessions.messages, lang: options.live.Get, store: hostState, sessions: sessions, supervisor: sup, placer: placer, partDir: partDir, approvals: approvals})
 	mcpServers := newMCPRegistry(
 		mcpAgents{messages: sessions.messages, lang: options.live.Get, agents: agents},
@@ -357,49 +370,21 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	return reg
 }
 
-func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, agents *agent.Store, models *modelcatalog.Discovery, mcpSource manager.MCPSourceOf, folds *transcripts.Cache) *manager.Handler {
-	options = withOperatorLanguage(options)
-	launch := func(vendor, modelID, cmd string) (string, error) {
-		return launchListedVendor(ctx, models, vendor, modelID, cmd)
-	}
-	hdl := manager.NewHandler(messages, deps.Admin, sup, worktrees, forgeCloner{}, agents, hostState, options.DefaultCmd, partDir, options.DefaultGateways, func(vendor, profile string) error { return validateProfileChoice(messages, vendor, profile) }, launch, mcpSource, folds)
-	hdl.SetLanguageSource(options.live.Get)
+func newManagerHandler(messages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, agents *agent.Store, chooser *launch.Chooser, mcpSource manager.MCPSourceOf, folds *transcripts.Cache) *manager.Handler {
+	hdl := manager.NewHandler(messages, deps.Admin, sup, worktrees, forgeCloner{}, agents, hostState, chooser, approval.Gates(ungatedBackend), partDir, options.DefaultGateways, mcpSource, folds)
+	hdl.SetLanguageSource(withOperatorLanguage(options).live.Get)
 	hdl.SetProjectionRetire(skillProjectionRetirer(options.StatePath))
 	return hdl
 }
 
-func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer, hdl *manager.Handler, hostState *state.State, layout RuntimeLayout, sshVersion *runner.SSHVersion, instID string, worktrees *worktree.Worktreer, sessions *sessionTable, models *modelcatalog.Discovery, workspaces agent.Workspaces, backendEnabled func(vendor string) (bool, error)) {
+func wireManagerHandler(hdl *manager.Handler, placer hostPlacer, sessions *sessionTable, workspaces agent.Workspaces) {
 	hdl.SetSeeder(sessions.attemptSeeder())
 	hdl.SetSeedRefusal(sessions.refuser())
 	hdl.SetWorkspaces(workspaces)
-	hdl.SetHosts(newHostPlacer(sessions.messages, hostState, newPlacement(hostState, hostDialer(sessions.messages, lang, warn, layout, sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, workspaces))
-	hdl.SetVendorInstalled(func(vendor string) bool {
-		_, ok := declaration.Of(vendor)
-		return ok
-	})
-	hdl.SetBackendEnabled(backendEnabled)
-	hdl.SetEffectiveVendor(func(requested, cmd, modelID string) string {
-		vendor, err := launchVendor(models, requested, modelID, cmd)
-		if err != nil {
-			return requested
-		}
-		return vendor
-	})
+	hdl.SetHosts(placer)
 	hdl.SetSessionClaim(sessions.ClaimTurnSlot)
 	hdl.SetSessionStart(sessions.BeginStart)
-	hdl.SetGatewayOnly(func() bool { return modelcatalog.ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly })
-	hdl.SetDefaultModel(envx.Getenv(modelcatalog.EnvDefaultModel))
-	hdl.SetVendorDefaultModel(func(vendor string) string { return envx.Getenv(modelcatalog.VendorDefaultModelEnv(vendor)) })
-	hdl.SetModelValidator(func(vendor, modelID string) error {
-		return models.CheckChoice(ctx, contracts.Default.Backends(), vendor, modelID)
-	})
-	hdl.SetEffortValidator(func(cmd, modelID, effort string) error {
-		return models.CheckEffort(ctx, contracts.Default.Backends(), cmd, modelID, effort)
-	})
-	hdl.SetGateResolver(GateFor)
-	if sessions != nil {
-		hdl.SetWriteTracker(persistTracker{persists: sessions.persists})
-	}
+	hdl.SetWriteTracker(persistTracker{persists: sessions.persists})
 }
 
 func warnMCPPending(warn io.Writer, messages *clitext.Messages, lang languageSource, hostState *state.State) {
@@ -448,10 +433,7 @@ func wireSupervisor(sup *supervisor.Supervisor, layout RuntimeLayout, store *sta
 		}
 		return supervisor.Placement{SSH: host.SSH, Bin: host.Bin, HostKey: host.HostKey, KnownHosts: host.KnownHosts, BinSHA256: host.BinSHA256}, true
 	})
-	sup.SetGateResolver(func(vendor string) string {
-		grain, _ := GateFor(vendor)
-		return grain
-	})
+	sup.SetGates(ungatedBackend)
 }
 
 // NewRegistry builds the operator CLI registry: it loads its own state +

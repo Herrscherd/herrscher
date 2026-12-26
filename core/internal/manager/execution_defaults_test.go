@@ -7,7 +7,7 @@ import (
 )
 
 func TestSessionTakesTheDaemonCostDefaultWhenNoAgentCapIsSet(t *testing.T) {
-	h, _, st := newFallbackHandler(t, readOf("perso", 10))
+	h, _, st := forumHandler(t)
 	createBanyanRin(t, h)
 	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{ApprovalWait: approval.DefaultWait, SessionCost: 4}); err != nil {
 		t.Fatal(err)
@@ -21,7 +21,7 @@ func TestSessionTakesTheDaemonCostDefaultWhenNoAgentCapIsSet(t *testing.T) {
 }
 
 func TestSessionAgentCostCapOutranksTheDaemonDefault(t *testing.T) {
-	h, _, st := newFallbackHandler(t, readOf("perso", 10))
+	h, _, st := forumHandler(t)
 	createBanyanRin(t, h)
 	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{ApprovalWait: approval.DefaultWait, SessionCost: 4}); err != nil {
 		t.Fatal(err)
@@ -38,7 +38,7 @@ func TestSessionAgentCostCapOutranksTheDaemonDefault(t *testing.T) {
 }
 
 func TestSessionTakesTheDaemonApprovalModeWhenNoneIsGiven(t *testing.T) {
-	h, _, st := newFallbackHandler(t, readOf("perso", 10))
+	h, _, st := forumHandler(t)
 	createBanyanRin(t, h)
 	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{ApprovalWait: approval.DefaultWait, Mode: "accept-edits"}); err != nil {
 		t.Fatal(err)
@@ -52,7 +52,7 @@ func TestSessionTakesTheDaemonApprovalModeWhenNoneIsGiven(t *testing.T) {
 }
 
 func TestSessionExplicitZeroCostCapMeansNoCapAndOutranksTheDaemonDefault(t *testing.T) {
-	h, _, st := newFallbackHandler(t, readOf("perso", 10))
+	h, _, st := forumHandler(t)
 	createBanyanRin(t, h)
 	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{ApprovalWait: approval.DefaultWait, SessionCost: 4}); err != nil {
 		t.Fatal(err)

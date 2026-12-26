@@ -67,6 +67,7 @@ const (
 	SessionSwitchRestartRestored  = "cli.session.switch.restart_restored"
 	SessionSwitchPrepareKept      = "cli.session.switch.prepare_kept"
 	SessionSwitchRestartLost      = "cli.session.switch.restart_lost"
+	SessionBackendUnnamed         = "cli.session.backend_unnamed"
 	SessionApprovalsUnenforced    = "cli.session.approvals.unenforced"
 	SessionApprovalsUnenforcedNow = "cli.session.approvals.unenforced_now"
 	SessionApprovalsNoChannel     = "cli.session.approvals.no_channel"
@@ -164,6 +165,7 @@ func sessionKeys() map[Key][]string {
 		SessionSwitchRestartRestored:  {ParamName, ParamVendor},
 		SessionSwitchPrepareKept:      {ParamName, ParamVendor},
 		SessionSwitchRestartLost:      {ParamName},
+		SessionBackendUnnamed:         nil,
 		SessionApprovalsUnenforced:    {ParamVendor, ParamWhy, ParamName},
 		SessionApprovalsUnenforcedNow: {ParamVendor, ParamWhy, ParamName},
 		SessionApprovalsNoChannel:     nil,

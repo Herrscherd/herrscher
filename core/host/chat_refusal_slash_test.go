@@ -15,12 +15,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func managerChatHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
-	handler := manager.NewHandler(clitext.NewMessages(), nil, nil, nil, nil, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), nil, nil, nil, nil, transcripts.NewCache(discardLogger()))
+	handler := handlerOver(t, Options{DefaultCmd: "banyan"}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
 	reg := handlerSessionRegistry(t, handler)
 	mountSessionSettingsForTest(t, reg, st, handler)
 	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})

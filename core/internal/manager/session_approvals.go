@@ -4,32 +4,34 @@ import (
 	"fmt"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-func validateApprovalsMode(mode string) error {
+func (h *Handler) checkApprovalsMode(mode string) error {
 	if mode == "" {
 		return nil
 	}
-	return approval.CheckMode(mode)
+	return h.approvals.CheckMode(mode)
 }
 
 func (h *Handler) approvalsNote(req createRequest, space workspace) string {
-	mode := req.mode
-	if mode == "" {
+	if req.mode == "" {
 		return ""
 	}
-	vendor, name := req.runtime.vendor, req.name
-	gate := h.gateFor(vendor)
-	switch {
-	case !gate.enforced:
-		return "\n\n" + h.text(clitext.SessionApprovalsUnenforced, clitext.Params{clitext.ParamVendor: fmt.Sprintf("%#q", vendorLabel(vendor)), clitext.ParamWhy: h.gateReason(gate), clitext.ParamName: name})
-	case space.hookErr != nil:
-		return h.hookFailedNote(name, space.hookErr)
+	if why := h.approvals.Ungated(req.runtime.Vendor); why != nil {
+		return h.ungatedNote(clitext.SessionApprovalsUnenforced, req.name, req.runtime.Vendor, why)
 	}
-	return h.unhookedNote(name, req.hostName, req.runtime.agent, space.path)
+	if space.hookErr != nil {
+		return h.hookFailedNote(req.name, space.hookErr)
+	}
+	return h.unhookedNote(req.name, req.hostName, req.runtime.Agent, space.path)
+}
+
+func (h *Handler) ungatedNote(key clitext.Key, name, vendor string, why error) string {
+	lang := h.currentLanguage()
+	reason, _ := h.messages.ErrorText(lang, why)
+	return "\n\n" + h.text(key, clitext.Params{clitext.ParamVendor: fmt.Sprintf("%#q", h.messages.BackendName(lang, vendor)), clitext.ParamWhy: reason, clitext.ParamName: name})
 }
 
 func (h *Handler) unhookedNote(name, hostName, agentName, worktree string) string {
@@ -51,17 +53,15 @@ func (h *Handler) hookFailedNote(name string, err error) string {
 }
 
 func (h *Handler) gatesApprovals(mode, vendor string) bool {
-	return mode != "" && h.gateFor(vendor).enforced
+	return mode != "" && h.approvals.Gated(vendor)
 }
 
 func (h *Handler) switchApprovalsNote(sess state.Session) string {
-	mode := sess.Approvals
-	if mode == "" {
+	if sess.Approvals == "" {
 		return ""
 	}
-	gate := h.gateFor(sess.Vendor)
-	if gate.enforced {
-		return h.unhookedNote(sess.Name, sess.Host, sess.Agent, sess.Worktree)
+	if why := h.approvals.Ungated(sess.Vendor); why != nil {
+		return h.ungatedNote(clitext.SessionApprovalsUnenforcedNow, sess.Name, sess.Vendor, why)
 	}
-	return "\n\n" + h.text(clitext.SessionApprovalsUnenforcedNow, clitext.Params{clitext.ParamVendor: fmt.Sprintf("%#q", vendorLabel(sess.Vendor)), clitext.ParamWhy: h.gateReason(gate), clitext.ParamName: sess.Name})
+	return h.unhookedNote(sess.Name, sess.Host, sess.Agent, sess.Worktree)
 }

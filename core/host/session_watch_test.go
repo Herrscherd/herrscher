@@ -22,7 +22,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/framestest"
-	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 const journalTestBase = 1000
@@ -53,7 +52,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	}
 	sup := supervisor.NewSupervisor(t.Context(), "/nonexistent/herrscher", testRuntime(t), nil)
 	partDir := t.TempDir()
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, partDir, st, sup, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil, transcripts.NewCache(discardLogger()))
+	hdl := handlerOver(t, Options{DefaultCmd: "banyan"}, partDir, st, sup, agent.NewStore(t.TempDir()))
 	reg := sessionVerbs(t, map[string]func() error{"touch": func() error { return nil }})
 	lifecycle, err := hdl.SessionLifecycleCommands()
 	if err != nil {

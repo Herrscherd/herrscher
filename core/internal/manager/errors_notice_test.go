@@ -65,12 +65,6 @@ func TestManagerNoticesCarryTheirCodeArgsAndEnglishText(t *testing.T) {
 			wantCode: contracts.CodeSessionCloseDirty,
 			wantArgs: []string{"Name/1=s1"},
 		},
-		{
-			name:     "model required",
-			err:      ErrModelRequired,
-			text:     "a model is required under the gateway-only route policy: without one the session would spawn on this machine's own vendor login",
-			wantCode: contracts.CodeModelRequired,
-		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

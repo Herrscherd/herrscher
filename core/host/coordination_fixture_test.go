@@ -136,7 +136,7 @@ func (w *coordinationWorld) coordinator() *coordination.Coordinator {
 		Sessions:  coordinatedSessions{recorded: fakeSessions{list: w.sessions}, lifecycle: w.lifecycle, setDone: w.journal.setDone},
 		Agents:    coordinatedAgents{agents: w.agents, messages: messages},
 		Worktrees: w.worktrees,
-		Postures:  workerPostures{standing: func() string { return "bypass" }, set: w.journal.setPosture},
+		Postures:  workerPostures{gates: ungatedBackend, standing: func() string { return "bypass" }, set: w.journal.setPosture},
 		Inbox:     w.inbox,
 	})
 }

@@ -14,8 +14,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/instance"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 )
 
 func TestTheConfigOfTheDaemonDecidesWhichBackendIsOff(t *testing.T) {
@@ -72,7 +72,7 @@ func TestTheConfigOfTheDaemonDecidesWhichBackendIsOff(t *testing.T) {
 		t.Fatalf("models list still offers the model of a backend the daemon's config switches off: %s", out)
 	}
 	_, err = reg.Dispatch(ctx, []string{"session", "create", "--name", "demo", "--vendor", "cedar"})
-	if _, refused := errors.AsType[*manager.BackendDisabledError](err); !refused {
+	if _, refused := errors.AsType[*launch.BackendDisabledError](err); !refused {
 		t.Fatalf("session create on the switched-off backend = %v, want a BackendDisabledError", err)
 	}
 

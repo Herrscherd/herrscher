@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/launchtest"
 )
 
 func declareProjectHost(t *testing.T, st *state.State) {
@@ -47,7 +49,8 @@ func TestTheAccountOfASessionIsCheckedOnTheHostOfItsProject(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
 	declareProjectHost(t, st)
 	refusal := errors.New("the host does not have the account")
-	hs.accountErr = refusal
+	world := launchWorld(h)
+	world.CheckAccount = func(context.Context, launchtest.Account) error { return refusal }
 	asked := args("name", "demo", "project", "app", "vendor", "banyan", "account", "perso")
 	if err := h.PreflightAccount(localCtx(), asked); !errors.Is(err, refusal) {
 		t.Fatalf("preflight err = %v, want the refusal of the project's host", err)
@@ -55,8 +58,9 @@ func TestTheAccountOfASessionIsCheckedOnTheHostOfItsProject(t *testing.T) {
 	if _, err := h.sessionCreateRun(localCtx(), asked); !errors.Is(err, refusal) {
 		t.Fatalf("create err = %v, want the refusal of the project's host", err)
 	}
-	if want := []string{"build1/banyan/perso", "build1/banyan/perso"}; !slices.Equal(hs.accountSeen, want) {
-		t.Fatalf("accounts checked = %v, want %v", hs.accountSeen, want)
+	onTheHost := launchtest.Account{Host: "build1", Vendor: "banyan", Name: "perso"}
+	if want := []launchtest.Account{onTheHost, onTheHost}; !slices.Equal(world.Accounts, want) {
+		t.Fatalf("accounts checked = %v, want %v", world.Accounts, want)
 	}
 	if len(hs.wt.created) != 0 || len(localWT.created) != 0 {
 		t.Fatalf("a refused account must not create a worktree, remote=%v local=%v", hs.wt.created, localWT.created)

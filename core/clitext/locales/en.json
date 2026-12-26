@@ -1660,6 +1660,21 @@
     "other": "⚠️ approvals: {{.Vendor}} cannot enforce them ({{.Why}}), so **{{.Name}}** now runs ungated."
   },
   {
+    "id": "cli.approval.backend_unknown",
+    "description": "Reason given when the backend of a session is not compiled into the daemon, so nothing says what it enforces",
+    "other": "no backend named {{.Vendor}} is compiled into this daemon"
+  },
+  {
+    "id": "cli.approval.backend_unnamed",
+    "description": "Reason given when a session names no backend, so nothing says what it enforces",
+    "other": "no backend is named on this session, so nothing here can say what it enforces"
+  },
+  {
+    "id": "cli.session.backend_unnamed",
+    "description": "Words that point at the backend of a session that names none",
+    "other": "this backend"
+  },
+  {
     "id": "cli.session.approvals.no_channel",
     "description": "Reason given when a vendor exposes no approval channel to enforce the approval mode",
     "other": "it exposes no approval channel"
@@ -3562,11 +3577,6 @@
     "other": "account \"{{.Account}}\" and connection \"{{.Connection}}\": a session takes either an account (subscription) or a connection (API key), not both; drop one of them"
   },
   {
-    "id": "cli.host.err.connection_unverified",
-    "description": "Reply of a host command, err connection unverified",
-    "other": "connection \"{{.Connection}}\": the daemon has no way to check this connection, so the session cannot use it; start the daemon again or drop the connection"
-  },
-  {
     "id": "cli.host.err.connection_vendor",
     "description": "Reply of a host command, err connection vendor",
     "other": "connection \"{{.Connection}}\": no backend vendor is known for this session, so its key cannot be checked; pass --vendor, or set HERRSCHER_BACKEND"
@@ -3826,11 +3836,6 @@
     "id": "cli.host.fault.account_bad_value",
     "description": "Error of an account change whose name is not a plain name",
     "other": "the account name is not a plain name: choose another account"
-  },
-  {
-    "id": "cli.host.err.account_check_unavailable",
-    "description": "Reply of a host command, err account check unavailable",
-    "other": "account \"{{.Account}}\" cannot be checked on host \"{{.Host}}\" because the host registry is unavailable"
   },
   {
     "id": "cli.host.fault.account_saved_restart",

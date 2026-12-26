@@ -14,7 +14,7 @@ func effortRun(h *Handler, effort string) error {
 }
 
 func TestSessionEffortSetsTheLevelAndKeepsTheConversation(t *testing.T) {
-	h, sup, st := switchGuardHandler(t, nil, nil)
+	h, sup, st := switchGuardHandler(t, nil)
 	if err := st.SetResumeToken("s1", "tok-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestSessionEffortSetsTheLevelAndKeepsTheConversation(t *testing.T) {
 }
 
 func TestSessionEffortReplacesAPreviousLevel(t *testing.T) {
-	h, _, st := switchGuardHandler(t, nil, nil)
+	h, _, st := switchGuardHandler(t, nil)
 	if _, err := st.SetSessionCmd("s1", "banyan --effort low"); err != nil {
 		t.Fatal(err)
 	}
@@ -49,8 +49,9 @@ func TestSessionEffortReplacesAPreviousLevel(t *testing.T) {
 }
 
 func TestSessionEffortRefusesALevelTheModelDoesNotOffer(t *testing.T) {
-	h, sup, st := switchGuardHandler(t, nil, nil)
-	h.SetEffortValidator(func(_, _, _ string) error { return errEffortNotOffered })
+	h, sup, st := switchGuardHandler(t, nil)
+	errEffortNotOffered := errors.New("effort not offered")
+	launchWorld(h).EffortErr = errEffortNotOffered
 
 	err := effortRun(h, "max")
 	if !errors.Is(err, errEffortNotOffered) {
@@ -65,7 +66,7 @@ func TestSessionEffortRefusesALevelTheModelDoesNotOffer(t *testing.T) {
 }
 
 func TestSessionEffortRefusesWhileTheSessionIsInATurn(t *testing.T) {
-	h, sup, st := switchGuardHandler(t, nil, func(string) bool { return true })
+	h, sup, st := switchGuardHandler(t, func(string) bool { return true })
 
 	err := effortRun(h, "high")
 	if !errors.Is(err, ErrSessionInTurn) {
@@ -80,11 +81,11 @@ func TestSessionEffortRefusesWhileTheSessionIsInATurn(t *testing.T) {
 }
 
 func TestSessionEffortOnAnUnknownSessionIsNotFound(t *testing.T) {
-	h, _, _ := switchGuardHandler(t, nil, nil)
+	h, _, _ := switchGuardHandler(t, nil)
 
 	_, err := h.sessionEffortRun(context.Background(), args("name", "nope", "effort", "high"))
 	var notFound *roster.NotFoundError
 	if !errors.As(err, &notFound) {
-		t.Fatalf("err = %v, want roster.NotFoundError", err)
+		t.Fatalf("err = %v, want a session not found", err)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -44,7 +45,7 @@ func TestDelegateRefusesAModeAnUnenforcedWorkerCannotHoldBeforeCreating(t *testi
 			_, err := world.coordinator().DelegateWithPosture(t.Context(), contracts.DelegateRequest{
 				FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 			}, tc.asked)
-			if key, ok := keyedKey(err); !ok || key != clitext.SessionModeUnsupported {
+			if _, ok := errors.AsType[*approval.UnheldModeError](err); !ok {
 				t.Fatalf("an unenforced vendor must refuse ask with the localized refusal: got %v", err)
 			}
 			if lifecycle.created != 0 || len(world.journal.events) != 0 {
@@ -88,10 +89,10 @@ func postureStore(t *testing.T, vendor string) *state.State {
 func TestPostureRefusesAGatedModeOnAnUnenforcedWorkerAndKeepsItsMode(t *testing.T) {
 	st := postureStore(t, "cypress")
 	hooked := false
-	set := postureSetter(st, func(context.Context, string) string { hooked = true; return "" })
+	set := postureSetter(st, ungatedBackend, func(context.Context, string) string { hooked = true; return "" })
 
 	err := set(context.Background(), "w", "ask")
-	if key, ok := keyedKey(err); !ok || key != clitext.SessionModeUnsupported {
+	if _, ok := errors.AsType[*approval.UnheldModeError](err); !ok {
 		t.Fatalf("posture ask on an unenforced vendor: got %v", err)
 	}
 	if sess, _ := st.FindSession("w"); sess.Approvals != "" || hooked {
@@ -101,9 +102,9 @@ func TestPostureRefusesAGatedModeOnAnUnenforcedWorkerAndKeepsItsMode(t *testing.
 
 func TestPostureRefusesPlanOnAnUnenforcedWorker(t *testing.T) {
 	st := postureStore(t, "cypress")
-	set := postureSetter(st, func(context.Context, string) string { return "" })
+	set := postureSetter(st, ungatedBackend, func(context.Context, string) string { return "" })
 
-	if key, ok := keyedKey(set(context.Background(), "w", "plan")); !ok || key != clitext.SessionModeUnsupported {
+	if _, ok := errors.AsType[*approval.UnheldModeError](set(context.Background(), "w", "plan")); !ok {
 		t.Fatal("plan on an unenforced vendor must be refused with the localized refusal")
 	}
 }
@@ -111,7 +112,7 @@ func TestPostureRefusesPlanOnAnUnenforcedWorker(t *testing.T) {
 func TestPostureAcceptsBypassOnAnUnenforcedWorkerWithoutHooking(t *testing.T) {
 	st := postureStore(t, "cypress")
 	hooked := false
-	set := postureSetter(st, func(context.Context, string) string { hooked = true; return "" })
+	set := postureSetter(st, ungatedBackend, func(context.Context, string) string { hooked = true; return "" })
 
 	if err := set(context.Background(), "w", "bypass"); err != nil {
 		t.Fatalf("posture bypass on an unenforced vendor: %v", err)
@@ -123,7 +124,7 @@ func TestPostureAcceptsBypassOnAnUnenforcedWorkerWithoutHooking(t *testing.T) {
 
 func TestPostureRefusesAnEnforcedWorkerWhoseHookFails(t *testing.T) {
 	st := postureStore(t, "banyan")
-	set := postureSetter(st, func(context.Context, string) string { return "hook refused" })
+	set := postureSetter(st, ungatedBackend, func(context.Context, string) string { return "hook refused" })
 
 	err := set(context.Background(), "w", "ask")
 	if key, ok := keyedKey(err); !ok || key != clitext.HostFaultPostureHook {
@@ -133,7 +134,7 @@ func TestPostureRefusesAnEnforcedWorkerWhoseHookFails(t *testing.T) {
 
 func TestPostureAcceptsAnEnforcedWorkerWhenTheHookWrites(t *testing.T) {
 	st := postureStore(t, "banyan")
-	set := postureSetter(st, func(context.Context, string) string { return "" })
+	set := postureSetter(st, ungatedBackend, func(context.Context, string) string { return "" })
 
 	if err := set(context.Background(), "w", "ask"); err != nil {
 		t.Fatalf("posture ask on an enforced vendor: %v", err)
@@ -211,7 +212,7 @@ func TestEverySpawnPathRefusesTheCapOnABackendThatCannotEnforceIt(t *testing.T) 
 		for _, path := range spawnPathsWithoutApprovals() {
 			t.Run(tc.name+"/"+path.name, func(t *testing.T) {
 				lifecycle, events, err := spawnOnBackend(t, tc, path)
-				if key, ok := keyedKey(err); !ok || key != clitext.SessionModeUnsupported {
+				if _, ok := errors.AsType[*approval.UnheldModeError](err); !ok {
 					t.Fatalf("plan on a backend that cannot hold it = %v, want the localized refusal", err)
 				}
 				if lifecycle.created != 0 || len(events) != 0 {

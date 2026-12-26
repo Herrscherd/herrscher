@@ -5,8 +5,6 @@ import (
 	"errors"
 	"testing"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestDrainBridgesReturnsStillStoppingWithinTheBoundWhenABridgeNeverExits(t *testing.T) {
@@ -15,12 +13,12 @@ func TestDrainBridgesReturnsStillStoppingWithinTheBoundWhenABridgeNeverExits(t *
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
 	started := make(chan struct{})
-	sup.run = func(runCtx context.Context, _ state.Session) {
+	sup.run = func(runCtx context.Context, _ Session) {
 		close(started)
 		<-runCtx.Done()
 		<-release
 	}
-	sup.Start(state.Session{Name: "stuck"})
+	sup.Start(Session{Name: "stuck"})
 	<-started
 	cancel()
 

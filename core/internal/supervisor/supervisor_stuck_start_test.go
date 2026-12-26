@@ -7,8 +7,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestStartWithinReturnsStillStoppingAfterTheGrace(t *testing.T) {
@@ -19,7 +17,7 @@ func TestStartWithinReturnsStillStoppingAfterTheGrace(t *testing.T) {
 		started := make(chan struct{})
 		var runs atomic.Int32
 		s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-		s.run = func(ctx context.Context, _ state.Session) {
+		s.run = func(ctx context.Context, _ Session) {
 			if runs.Add(1) > 1 {
 				return
 			}
@@ -28,14 +26,14 @@ func TestStartWithinReturnsStillStoppingAfterTheGrace(t *testing.T) {
 			<-release
 		}
 
-		s.Start(state.Session{Name: "demo"})
+		s.Start(Session{Name: "demo"})
 		<-started
 		stopped := make(chan error, 1)
 		go func() { stopped <- s.Stop("demo") }()
 		synctest.Wait()
 
 		result := make(chan error, 1)
-		go func() { result <- s.StartWithin(state.Session{Name: "demo"}, grace) }()
+		go func() { result <- s.StartWithin(Session{Name: "demo"}, grace) }()
 		select {
 		case err := <-result:
 			if !errors.Is(err, ErrStillStopping) {

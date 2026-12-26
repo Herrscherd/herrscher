@@ -381,12 +381,15 @@ func runOneShotBridge(ctx context.Context, cancel context.CancelFunc, sess state
 	}
 	dir := seedRunDir(sess)
 	bridgeLog := Logger(false).With("component", "bridge")
-	bridge.ProjectLearnedSkills(ctx, bridgeLog, orch, dir)
-	hidden := SkillsHiddenReader(DefaultStatePath(), dir, sess.Name)
-	projection := SkillProjectionOf(ctx, DefaultStatePath(), dir, sess.Name)
-	err := bridge.RunUntilClosedInProjected(ctx, bridgeLog, dir, bridge.AgentBudgetReader(DefaultAgentsRoot(), sess.Agent), hidden, projection, bridge.AgentMemoryBudgetReader(bridgeLog, DefaultAgentsRoot(), sess.Agent), func(string) (contracts.Backend, error) {
+	session := bridge.Session{
+		Channel: sess.ChannelID,
+		Dir:     dir,
+		Budgets: BridgeBudgets(DefaultAgentsRoot(), sess.Agent),
+		Skills:  BridgeSkills(ctx, DefaultStatePath(), dir, sess.Name),
+	}
+	err := bridge.RunUntilClosed(ctx, bridgeLog, session, func(string) (contracts.Backend, error) {
 		return runtime.backendFactory()(ctx, sess)
-	}, orch, sess.ChannelID, toBridge, fromBridge)
+	}, orch, toBridge, fromBridge)
 	bridgeErr <- err
 	if cancelsSeed(err) && ctx.Err() == nil {
 		cancel()

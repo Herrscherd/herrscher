@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func readEnvBlock(t *testing.T, reader *bufio.Reader) string {
@@ -31,7 +29,7 @@ func TestRemoteBridgeStdinStaysOpenUntilTheRunEnds(t *testing.T) {
 	s := remoteSupervisor(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	cmd, err := s.bridgeCommand(ctx, state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1", Dir: "/srv/work/s1"})
+	cmd, err := s.bridgeCommand(ctx, Session{Name: "s1", ChannelID: "c1", Command: "banyan", Host: "build1", Dir: "/srv/work/s1"})
 	if err != nil {
 		t.Fatal(err)
 	}

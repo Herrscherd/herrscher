@@ -2,8 +2,6 @@ package bridge
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -12,38 +10,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
-func TestRunOneTurnRefusesADanglingMemoryBudgetDirectoryBeforeTheBackend(t *testing.T) {
-	root := t.TempDir()
-	if err := os.Symlink(filepath.Join(root, "gone"), filepath.Join(root, "alpha")); err != nil {
-		t.Skipf("symlinks unavailable: %v", err)
-	}
-	backend := &memRecordBackend{}
-	sink := &recordSink{}
-	aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: AgentMemoryBudgetReader(testLogger(), root, "alpha")}
-	event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
-	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
-		t.Fatalf("a refused turn must not fail the hub, got %v", err)
-	}
-	if backend.calls != 0 {
-		t.Fatalf("a refused turn must not reach the backend, got %d calls", backend.calls)
-	}
-	reply, ok := lastReply(sink)
-	if !ok || !strings.Contains(reply.Text, "The memory budget directory of agent alpha cannot be read") {
-		t.Fatalf("the dangling memory budget directory must be named to the operator with its own text, got %+v", sink.events)
-	}
-	if strings.Contains(reply.Text, root) {
-		t.Fatalf("the refusal must not name the agents root, got %q", reply.Text)
-	}
-	if reply.Outcome != contracts.TurnFailed {
-		t.Fatalf("the refusal must end the turn as failed, got outcome %q", reply.Outcome)
-	}
-}
-
 func TestRunOneTurnRefusesAnUnreadableSkillsBudgetBeforeTheBackend(t *testing.T) {
-	_, skillErr := AgentSkillBudget(t.TempDir(), "../escape")
-	if skillErr == nil {
-		t.Fatal("an invalid agent name must be an error, not a silent unbounded budget")
-	}
+	_, skillErr := budgetsWithoutLookup().skillReader()()
 	backend := &memRecordBackend{}
 	sink := &recordSink{}
 	aff := affordances{log: testLogger(), messages: testMessages(), skillErr: skillErr}

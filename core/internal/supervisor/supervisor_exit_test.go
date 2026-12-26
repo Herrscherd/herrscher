@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func bridgeStandIn(t *testing.T, name string) *Supervisor {
@@ -24,10 +22,10 @@ func bridgeStandIn(t *testing.T, name string) *Supervisor {
 
 func exitStages(ctx context.Context, s *Supervisor) []Stage {
 	var stages []Stage
-	s.SetFailureSink(func(_ state.Session, stage Stage, _ error) {
+	s.SetFailureSink(func(_ Session, stage Stage, _ error) {
 		stages = append(stages, stage)
 	})
-	s.runBridgeCommand(ctx, state.Session{Name: "revue", ChannelID: "chan", Cmd: "backend"})
+	s.runBridgeCommand(ctx, Session{Name: "revue", ChannelID: "chan", Command: "backend"})
 	return stages
 }
 

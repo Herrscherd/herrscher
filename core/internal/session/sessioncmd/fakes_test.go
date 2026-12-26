@@ -11,7 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
@@ -69,13 +69,13 @@ func (bareChannels) ChannelRef(channelID string) string { return channelID }
 type fakeSup struct {
 	started, stopped []string
 	startedCmds      []string
-	restarted        []state.Session
+	restarted        []supervisor.Session
 	stopErrs         []error
 }
 
-func (f *fakeSup) StartWithin(s state.Session, _ time.Duration) error {
+func (f *fakeSup) StartWithin(s supervisor.Session, _ time.Duration) error {
 	f.started = append(f.started, s.Name)
-	f.startedCmds = append(f.startedCmds, s.Cmd)
+	f.startedCmds = append(f.startedCmds, s.Command)
 	return nil
 }
 
@@ -89,7 +89,7 @@ func (f *fakeSup) StopWithin(name string, _ time.Duration) error {
 	return nil
 }
 
-func (f *fakeSup) RestartWithin(s state.Session, grace time.Duration) error {
+func (f *fakeSup) RestartWithin(s supervisor.Session, grace time.Duration) error {
 	f.restarted = append(f.restarted, s)
 	if err := f.StopWithin(s.Name, grace); err != nil {
 		return err

@@ -5,8 +5,6 @@ import (
 	"errors"
 	"testing"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestStoppingHoldsWhileAStuckLoopIsHeldAndClearsWhenItReturns(t *testing.T) {
@@ -14,13 +12,13 @@ func TestStoppingHoldsWhileAStuckLoopIsHeldAndClearsWhenItReturns(t *testing.T) 
 	release := make(chan struct{})
 	started := make(chan struct{})
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	s.run = func(ctx context.Context, _ state.Session) {
+	s.run = func(ctx context.Context, _ Session) {
 		close(started)
 		<-ctx.Done()
 		<-release
 	}
 
-	s.Start(state.Session{Name: "demo"})
+	s.Start(Session{Name: "demo"})
 	<-started
 	if s.Stopping("demo") != nil {
 		t.Fatal("Stopping reports a stop before any stop was asked")

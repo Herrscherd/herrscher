@@ -20,13 +20,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 type hostRestarts struct {
 	hosts []string
 }
 
-func (r *hostRestarts) RestartWithin(sess state.Session, _ time.Duration) error {
+func (r *hostRestarts) RestartWithin(sess supervisor.Session, _ time.Duration) error {
 	r.hosts = append(r.hosts, sess.Host)
 	return nil
 }

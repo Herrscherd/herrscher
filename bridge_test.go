@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -83,7 +82,7 @@ func TestLearnedSkillsProjectTheSharedTwinWhenTheAgentsPrivateOneIsEmpty(t *test
 	t.Setenv("MEMORY_LEARNED_SKILLS", "true")
 	cwd := t.TempDir()
 	orch := buildOrchestrator(context.Background(), sharedTwinMemory{}, "sess", "p", "alpha", learnConfig{}, host.Logger(false))
-	bridge.ProjectLearnedSkills(context.Background(), host.Logger(false), orch, cwd)
+	skills.ProjectLearned(context.Background(), host.Logger(false), orch, cwd)
 	root := skills.LearnedRoots(cwd)[0]
 	if _, err := os.Stat(filepath.Join(root, skills.LearnedDirName("agents/alpha/skills/deploy"), "SKILL.md")); err == nil {
 		t.Fatal("the private skill with an empty body was projected")

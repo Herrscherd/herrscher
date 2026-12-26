@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
 func TestASessionRestartsTheDaemonOncePerWindowAcrossRestarts(t *testing.T) {
@@ -53,12 +54,12 @@ func TestTheSelfToolsPreparerSkipsASessionWithoutAWorktree(t *testing.T) {
 		provisioned = append(provisioned, worktree)
 		return nil
 	}, discardLogger(), newSelfToolsDrift(presentAsS1()), func(string, string) {})
-	prepare(t.Context(), state.Session{Person: authz.LocalPersonID, Name: "shared", Dir: "/repo"})
-	prepare(t.Context(), state.Session{Person: authz.LocalPersonID, Name: "isolated", Worktree: "/wt/isolated"})
+	prepare(t.Context(), sessionstore.Supervised(state.Session{Person: authz.LocalPersonID, Name: "shared", Dir: "/repo"}))
+	prepare(t.Context(), sessionstore.Supervised(state.Session{Person: authz.LocalPersonID, Name: "isolated", Worktree: "/wt/isolated"}))
 	if len(provisioned) != 1 || provisioned[0] != "isolated" {
 		t.Fatalf("provisioned = %q, want the isolated session alone", provisioned)
 	}
-	selfToolsPreparer(nil, discardLogger(), newSelfToolsDrift(presentAsS1()), func(string, string) {})(t.Context(), state.Session{Worktree: "/wt/x"})
+	selfToolsPreparer(nil, discardLogger(), newSelfToolsDrift(presentAsS1()), func(string, string) {})(t.Context(), sessionstore.Supervised(state.Session{Worktree: "/wt/x"}))
 }
 
 func TestTheHealthProbeReadsTheToolsTheServerListed(t *testing.T) {

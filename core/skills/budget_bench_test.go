@@ -22,9 +22,9 @@ func benchmarkEngine(b *testing.B, count int) *Engine {
 		}
 	}
 	e := NewEngine([]string{root})
-	e.SetBudget(Budget{})
-	half := len(e.Menu("rollout kubernetes", testNotices{})) / 8
-	e.SetBudget(Budget{Menu: half})
+	e.LimitMenu(0)
+	half := len(e.Menu("rollout kubernetes", testNotices{}.MenuMore)) / 8
+	e.LimitMenu(half)
 	return e
 }
 
@@ -35,7 +35,7 @@ func BenchmarkSelectMenu(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for range b.N {
-				e.selectMenu("rollout kubernetes", testNotices{})
+				e.selectMenu("rollout kubernetes", testNotices{}.MenuMore)
 			}
 		})
 	}

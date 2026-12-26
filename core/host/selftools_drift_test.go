@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
 func TestTheSelfToolsPreparerWarnsTheOperatorOfAHandEditedFile(t *testing.T) {
@@ -24,7 +25,7 @@ func TestTheSelfToolsPreparerWarnsTheOperatorOfAHandEditedFile(t *testing.T) {
 	}, discardLogger(), drift, func(session, path string) {
 		warned = append(warned, session+" "+path)
 	})
-	prepare(t.Context(), state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"})
+	prepare(t.Context(), sessionstore.Supervised(state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}))
 	if len(warned) != 1 || warned[0] != "s1 .mcp.json" {
 		t.Fatalf("operator warnings = %q, want the hand-edited .mcp.json of s1", warned)
 	}
@@ -43,9 +44,9 @@ func TestTheSelfToolsWarningClearsOnceTheFileIsRestored(t *testing.T) {
 		return nil
 	}, discardLogger(), drift, func(string, string) {})
 	sess := state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}
-	prepare(t.Context(), sess)
+	prepare(t.Context(), sessionstore.Supervised(sess))
 	edited = false
-	prepare(t.Context(), sess)
+	prepare(t.Context(), sessionstore.Supervised(sess))
 	if missing := drift.missing(); len(missing) != 0 {
 		t.Fatalf("missing herrscher entries after the file was restored = %q, want none", missing)
 	}

@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/runner"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func fakeSSHRunningLocally(t *testing.T) {
@@ -29,7 +28,7 @@ func TestAPinnedHostWithoutItsKnownHostsFileIsRefused(t *testing.T) {
 	s := &Supervisor{hosts: func(string) (Placement, bool) {
 		return Placement{SSH: "me@build1", Bin: "/home/me/.herrscher/bin/herrscher", HostKey: "SHA256:a"}, true
 	}}
-	_, err := s.placementFor(state.Session{Name: "s1", Host: "build1"})
+	_, err := s.placementFor(Session{Name: "s1", Host: "build1"})
 	if !errors.Is(err, errHostNotPinned) {
 		t.Fatalf("a pinned host with no known_hosts must be refused, not fall back to the operator's known_hosts, got %v", err)
 	}
@@ -50,7 +49,7 @@ func TestTheRecordedBinaryIsVerifiedAtEverySessionLaunch(t *testing.T) {
 	s.SetHostLookup(func(string) (Placement, bool) {
 		return Placement{SSH: "me@build1", Bin: bin, BinSHA256: digest}, true
 	})
-	sess := state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan", Host: "build1", Dir: "/srv/work/proj"}
+	sess := Session{Name: "s1", ChannelID: "c1", Command: "banyan", Host: "build1", Dir: "/srv/work/proj"}
 	if _, launchErr := s.bridgeCommand(context.Background(), sess); launchErr != nil {
 		t.Fatalf("the recorded binary must launch, got %v", launchErr)
 	}

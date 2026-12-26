@@ -26,10 +26,10 @@ func TestMenuUnderBudgetIsUnchanged(t *testing.T) {
 	writeSkill(t, root, "pdf-fill", "name: pdf-fill\ndescription: fill PDFs\n", "A\n")
 	writeSkill(t, root, "web", "name: web\ndescription: browse the web\n", "B\n")
 	e := NewEngine([]string{root})
-	unbounded := e.Menu("fill a pdf", testNotices{})
+	unbounded := e.Menu("fill a pdf", testNotices{}.MenuMore)
 
-	e.SetBudget(Budget{Menu: 10_000})
-	if got := e.Menu("fill a pdf", testNotices{}); got != unbounded {
+	e.LimitMenu(10_000)
+	if got := e.Menu("fill a pdf", testNotices{}.MenuMore); got != unbounded {
 		t.Fatalf("menu under budget must be unchanged:\nwant:\n%s\ngot:\n%s", unbounded, got)
 	}
 	if strings.Contains(unbounded, "MORE") {
@@ -43,8 +43,8 @@ func TestMenuBudgetOffListsEverySkill(t *testing.T) {
 		writeSkill(t, root, name, "name: "+name+"\ndescription: does "+name+" things\n", "X\n")
 	}
 	e := NewEngine([]string{root})
-	e.SetBudget(Budget{})
-	menu := e.Menu("a-one", testNotices{})
+	e.LimitMenu(0)
+	menu := e.Menu("a-one", testNotices{}.MenuMore)
 	for _, name := range []string{"a-one", "b-two", "c-three", "d-four"} {
 		if !strings.Contains(menu, "- "+name+": ") {
 			t.Fatalf("budget off must list %s:\n%s", name, menu)
@@ -62,11 +62,11 @@ func TestMenuOverBudgetKeepsTopKByRelevance(t *testing.T) {
 	writeSkill(t, root, "zebra", "name: zebra\ndescription: unrelated herding notes\n", "C\n")
 	writeSkill(t, root, "yak", "name: yak\ndescription: unrelated wool notes\n", "D\n")
 	e := NewEngine([]string{root})
-	fitTwo := contextwindow.EstimateTokens(e.renderMenu(map[string]bool{"deploy": true, "rollout": true}, 2, testNotices{}))
-	e.SetBudget(Budget{Menu: fitTwo})
+	fitTwo := contextwindow.EstimateTokens(e.renderMenu(map[string]bool{"deploy": true, "rollout": true}, 2, testNotices{}.MenuMore))
+	e.LimitMenu(fitTwo)
 
-	got := e.Menu("deploy the kubernetes rollout", testNotices{})
-	want := e.renderMenu(map[string]bool{"deploy": true, "rollout": true}, 2, testNotices{})
+	got := e.Menu("deploy the kubernetes rollout", testNotices{}.MenuMore)
+	want := e.renderMenu(map[string]bool{"deploy": true, "rollout": true}, 2, testNotices{}.MenuMore)
 	if got != want {
 		t.Fatalf("over budget must keep the two most relevant skills:\nwant:\n%s\ngot:\n%s", want, got)
 	}
@@ -81,9 +81,9 @@ func TestMenuNeverDropsAnActiveSkill(t *testing.T) {
 	writeSkill(t, root, "deploy", "name: deploy\ndescription: ship the kubernetes cluster\n", "D\n")
 	e := NewEngine([]string{root})
 	e.Detect("<use-skill>zeta</use-skill>")
-	e.SetBudget(Budget{Menu: 1})
+	e.LimitMenu(1)
 
-	menu := e.Menu("kubernetes deploy", testNotices{})
+	menu := e.Menu("kubernetes deploy", testNotices{}.MenuMore)
 	if !strings.Contains(menu, "- zeta: unrelated herding notes") {
 		t.Fatalf("active skill must stay listed even when over budget:\n%s", menu)
 	}
@@ -103,9 +103,9 @@ func TestMenuRankingIsDeterministic(t *testing.T) {
 	var menus []string
 	for _, order := range roots {
 		e := NewEngine(order)
-		e.SetBudget(Budget{Menu: menuTokensShowing(e, "fruit", 1)})
+		e.LimitMenu(menuTokensShowing(e, "fruit", 1))
 		for range 3 {
-			menus = append(menus, e.Menu("fruit", testNotices{}))
+			menus = append(menus, e.Menu("fruit", testNotices{}.MenuMore))
 		}
 	}
 	for _, menu := range menus[1:] {
@@ -123,8 +123,8 @@ func TestRelevanceCountsNameMatchesAboveDescriptionMatches(t *testing.T) {
 	writeSkill(t, root, "deploy", "name: deploy\ndescription: ship things\n", "A\n")
 	writeSkill(t, root, "notes", "name: notes\ndescription: deploy things\n", "B\n")
 	e := NewEngine([]string{root})
-	e.SetBudget(Budget{Menu: menuTokensShowing(e, "deploy", 1)})
-	menu := e.Menu("deploy", testNotices{})
+	e.LimitMenu(menuTokensShowing(e, "deploy", 1))
+	menu := e.Menu("deploy", testNotices{}.MenuMore)
 	if !strings.Contains(menu, "- deploy: ship things") || strings.Contains(menu, "- notes: ") {
 		t.Fatalf("a name match must outrank a description match:\n%s", menu)
 	}
@@ -136,10 +136,10 @@ func TestExpansionsUnderBudgetIsUnchanged(t *testing.T) {
 	writeSkill(t, root, "beta", "name: beta\ndescription: b\n", "BETA BODY\n")
 	e := NewEngine([]string{root})
 	e.Detect("<use-skill>alpha</use-skill> <use-skill>beta</use-skill>")
-	unbounded := e.Expansions(testNotices{})
+	unbounded := e.Expansions(testNotices{}.ExpansionCut)
 
-	e.SetBudget(Budget{Expansions: 10_000})
-	if got := e.Expansions(testNotices{}); got != unbounded {
+	e.LimitExpansions(10_000)
+	if got := e.Expansions(testNotices{}.ExpansionCut); got != unbounded {
 		t.Fatalf("expansions under budget must be unchanged:\nwant:\n%s\ngot:\n%s", unbounded, got)
 	}
 	if strings.Contains(unbounded, "CUT") {
@@ -154,9 +154,9 @@ func TestExpansionsOverBudgetCutsAndNamesEveryCutSkill(t *testing.T) {
 	writeSkill(t, root, "beta", "name: beta\ndescription: b\n", "BETA BODY\n")
 	e := NewEngine([]string{root})
 	e.Detect("<use-skill>alpha</use-skill> <use-skill>beta</use-skill>")
-	e.SetBudget(Budget{Expansions: 20})
+	e.LimitExpansions(20)
 
-	got := e.Expansions(testNotices{})
+	got := e.Expansions(testNotices{}.ExpansionCut)
 	for _, want := range []string{"CUT alpha " + filepath.Join(root, "alpha", "SKILL.md"), "CUT beta " + filepath.Join(root, "beta", "SKILL.md")} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("a cut skill must be named with its file:\nwant %q in\n%s", want, got)
@@ -190,7 +190,7 @@ func menuTokensShowing(e *Engine, message string, count int) int {
 	for _, name := range e.rankedInactive(message)[:count] {
 		shown[name] = true
 	}
-	return contextwindow.EstimateTokens(e.renderMenu(shown, len(e.order)-count, testNotices{}))
+	return contextwindow.EstimateTokens(e.renderMenu(shown, len(e.order)-count, testNotices{}.MenuMore))
 }
 
 func TestMenuNeverExceedsBudgetWithoutActiveSkills(t *testing.T) {
@@ -199,14 +199,14 @@ func TestMenuNeverExceedsBudgetWithoutActiveSkills(t *testing.T) {
 		writeSkill(t, root, name, "name: "+name+"\ndescription: kubernetes notes about "+name+"\n", "X\n")
 	}
 	e := NewEngine([]string{root})
-	full := contextwindow.EstimateTokens(e.Menu("kubernetes", testNotices{}))
-	floor := e.MenuFloor(testNotices{})
+	full := contextwindow.EstimateTokens(e.Menu("kubernetes", testNotices{}.MenuMore))
+	floor := e.MenuFloor(testNotices{}.MenuMore)
 	if floor <= 0 || floor >= full {
 		t.Fatalf("floor %d must be positive and below the full menu %d", floor, full)
 	}
 	for budget := floor; budget <= full; budget++ {
-		e.SetBudget(Budget{Menu: budget})
-		menu := e.Menu("kubernetes", testNotices{})
+		e.LimitMenu(budget)
+		menu := e.Menu("kubernetes", testNotices{}.MenuMore)
 		if got := contextwindow.EstimateTokens(menu); got > budget {
 			t.Fatalf("menu of %d tokens overflows budget %d:\n%s", got, budget, menu)
 		}
@@ -215,7 +215,7 @@ func TestMenuNeverExceedsBudgetWithoutActiveSkills(t *testing.T) {
 
 func TestMenuFloorIsZeroWithoutSkills(t *testing.T) {
 	e := NewEngine([]string{t.TempDir()})
-	if got := e.MenuFloor(testNotices{}); got != 0 {
+	if got := e.MenuFloor(testNotices{}.MenuMore); got != 0 {
 		t.Fatalf("an empty engine needs no menu, got floor %d", got)
 	}
 }
@@ -225,8 +225,8 @@ func TestMenuNoticeNamesTheDirectoriesOfTheRoots(t *testing.T) {
 	writeSkill(t, first, "alpha", "name: alpha\ndescription: first\n", "A\n")
 	writeSkill(t, second, "beta", "name: beta\ndescription: second\n", "B\n")
 	e := NewEngine([]string{first, second})
-	e.SetBudget(Budget{Menu: 1})
-	menu := e.Menu("unrelated", dirNotices{})
+	e.LimitMenu(1)
+	menu := e.Menu("unrelated", dirNotices{}.MenuMore)
 	if !strings.Contains(menu, "MORE 2 "+first+","+second) {
 		t.Fatalf("notice must name every root so the model can read the hidden skills:\n%s", menu)
 	}
@@ -251,8 +251,8 @@ func TestMenuSizeMatchesTheRenderedMenuForEveryPrefix(t *testing.T) {
 			}
 		}
 		hidden := len(e.order) - shownCount
-		rendered := e.renderMenu(shown, hidden, dirNotices{})
-		if got := e.menuSize(bodyBytes, hidden, dirNotices{}); got != len(rendered) {
+		rendered := e.renderMenu(shown, hidden, dirNotices{}.MenuMore)
+		if got := e.menuSize(bodyBytes, hidden, dirNotices{}.MenuMore); got != len(rendered) {
 			t.Fatalf("menuSize with %d shown = %d, rendered menu is %d bytes:\n%s", shownCount, got, len(rendered), rendered)
 		}
 	}

@@ -45,7 +45,7 @@ func TestLibraryCopyWithoutACitingSetLeavesTheLearnedSkillInTheMenu(t *testing.T
 		t.Fatal(err)
 	}
 	engine.SetHidden(hidden)
-	if menu := engine.Menu("", noSkillNotices{}); !strings.Contains(menu, "deploy") {
+	if menu := engine.Menu("", noSkillNotices{}.MenuMore); !strings.Contains(menu, "deploy") {
 		t.Fatalf("menu = %q, want the learned deploy: no set cites the library copy", menu)
 	}
 }
@@ -74,7 +74,7 @@ func TestLibraryCopyCitedByAnAgentHidesTheLearnedSkillOutsideIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	withAgent.SetHidden(hidden)
-	if menu := withAgent.Menu("", noSkillNotices{}); !strings.Contains(menu, "deploy") {
+	if menu := withAgent.Menu("", noSkillNotices{}.MenuMore); !strings.Contains(menu, "deploy") {
 		t.Fatalf("agent menu = %q, want the library deploy active for its agent", menu)
 	}
 
@@ -84,7 +84,7 @@ func TestLibraryCopyCitedByAnAgentHidesTheLearnedSkillOutsideIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	withoutAgent.SetHidden(hidden)
-	if menu := withoutAgent.Menu("", noSkillNotices{}); strings.Contains(menu, "deploy") {
+	if menu := withoutAgent.Menu("", noSkillNotices{}.MenuMore); strings.Contains(menu, "deploy") {
 		t.Fatalf("session without agent menu = %q, want deploy hidden: the agent set cites it", menu)
 	}
 }
@@ -97,7 +97,7 @@ func menuBesideTheLibrary(t *testing.T, st *state.State, installed string) strin
 		t.Fatal(err)
 	}
 	engine.SetHidden(hidden)
-	return engine.Menu("", noSkillNotices{})
+	return engine.Menu("", noSkillNotices{}.MenuMore)
 }
 
 func TestAMemberTakingAnInstalledNameDoesNotRemoveTheInstalledSkill(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 // Hosts holds a place on a machine, by the name of its host, empty for this one. ReadyForSession offers the person another machine when that one is full.
@@ -63,9 +64,9 @@ func (r room) Release() {
 
 // Supervisor runs the backend of a session, and gives it grace to stop by itself.
 type Supervisor interface {
-	StartWithin(session state.Session, grace time.Duration) error
+	StartWithin(session supervisor.Session, grace time.Duration) error
 	StopWithin(name string, grace time.Duration) error
-	RestartWithin(session state.Session, grace time.Duration) error
+	RestartWithin(session supervisor.Session, grace time.Duration) error
 }
 
 // Processes runs the backends of the sessions of Store.
@@ -89,10 +90,10 @@ func (p Processes) Restart(session string) error {
 	return p.recorded(session, p.Supervisor.RestartWithin)
 }
 
-func (p Processes) recorded(session string, run func(state.Session, time.Duration) error) error {
+func (p Processes) recorded(session string, run func(supervisor.Session, time.Duration) error) error {
 	found, listed := p.Store.FindSession(session)
 	if !listed {
 		return &roster.NotFoundError{Name: session}
 	}
-	return run(found, lifecycle.StopGrace)
+	return run(Supervised(found), lifecycle.StopGrace)
 }

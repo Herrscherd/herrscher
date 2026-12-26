@@ -56,7 +56,7 @@ func TestTheReplyGoesOutWhileTheOpeningRegistryIsStuck(t *testing.T) {
 	replies := &replySink{replied: make(chan struct{})}
 	aff := affordances{
 		log:       slog.New(slog.DiscardHandler),
-		skillSess: &skillSession{provided: map[string]int{"deploy": 1}, projection: Projection{Openings: sink}},
+		skillSess: &skillSession{provided: map[string]int{"deploy": 1}, offered: Skills{Projection: Projection{Openings: sink}}},
 	}
 	event := contracts.Event{T: eventwire.EventInput, Text: "go", SessionIncarnation: "inc-1"}
 	finished := make(chan error, 1)
@@ -80,9 +80,9 @@ func TestTheReplyGoesOutWhileTheOpeningRegistryIsStuck(t *testing.T) {
 }
 
 func TestAFailedSyncKeepsTheSkillsItProvided(t *testing.T) {
-	s := &skillSession{log: slog.New(slog.DiscardHandler), projection: Projection{Sync: func() (ProjectionReport, error) {
+	s := &skillSession{log: slog.New(slog.DiscardHandler), offered: Skills{Projection: Projection{Sync: func() (ProjectionReport, error) {
 		return ProjectionReport{Provided: map[string]int{"web": 2}}, errors.New("condition unknown")
-	}}}
+	}}}}
 	s.syncProjection()
 	if s.provided["web"] != 2 {
 		t.Fatalf("provided after a failed sync = %v, want web at version 2 still provided", s.provided)

@@ -1,29 +1,13 @@
 package bridge
 
 import (
-	"errors"
-	"os"
-	"path/filepath"
+	"io/fs"
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
-
-func writeAgentBudget(t *testing.T, agentsRoot, name, content string) {
-	t.Helper()
-	dir := filepath.Join(agentsRoot, name)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "skills-budget"), []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func TestSkillMenuNoticeIsLocalized(t *testing.T) {
 	cases := []struct {
@@ -76,60 +60,11 @@ func TestSkillExpansionCutIsLocalized(t *testing.T) {
 	}
 }
 
-func TestAgentSkillBudgetFollowsEachAgent(t *testing.T) {
-	root := t.TempDir()
-	writeAgentBudget(t, root, "alpha", `{"menuTokens":300,"expansionTokens":2000}`)
-	writeAgentBudget(t, root, "beta", `{"menuTokens":900}`)
-	if err := os.MkdirAll(filepath.Join(root, "gamma"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-
-	cases := []struct {
-		name string
-		want skills.Budget
-	}{
-		{name: "alpha", want: skills.Budget{Menu: 300, Expansions: 2000}},
-		{name: "beta", want: skills.Budget{Menu: 900}},
-		{name: "gamma", want: skills.Budget{}},
-		{name: "", want: skills.Budget{}},
-	}
-	for _, tc := range cases {
-		got, err := AgentSkillBudget(root, tc.name)
-		if err != nil {
-			t.Fatalf("agent %q: %v", tc.name, err)
-		}
-		if got != tc.want {
-			t.Fatalf("agent %q budget = %+v, want %+v", tc.name, got, tc.want)
-		}
-	}
-}
-
-func TestAgentSkillBudgetMalformedIsALocalizedError(t *testing.T) {
-	root := t.TempDir()
-	writeAgentBudget(t, root, "alpha", `{"menuToken":300}`)
-
-	_, err := AgentSkillBudget(root, "alpha")
-	if err == nil {
-		t.Fatal("a skills-budget file with an unknown field must be refused, not ignored")
-	}
-	if _, ok := errors.AsType[*agent.BudgetError](err); !ok {
-		t.Fatalf("the error must be the typed skills budget error, got %T", err)
-	}
-	english := skillBudgetText(err, newBridgeMessages(testLogger()), i18n.English)
-	if !strings.Contains(english, "The skills budget of agent alpha cannot be read") {
-		t.Fatalf("english error must name the agent, got %q", english)
-	}
-	french := skillBudgetText(err, newBridgeMessages(testLogger()), i18n.French)
-	if !strings.Contains(french, "Le budget des compétences de l'agent alpha est illisible") {
-		t.Fatalf("french error must name the agent, got %q", french)
-	}
-}
-
 func TestSkillMenuAboveItsFloorIsAccepted(t *testing.T) {
 	isolateBridgeConfig(t, `{}`)
 	workspace := t.TempDir()
 	writeDemoSkill(t, workspace, "DEMO BODY\n")
-	eng, err := newSkillSession(testLogger(), plainBackend{}, workspace, sequenceBudget(skills.Budget{Menu: 100_000})).resolve()
+	eng, err := budgetedSkillSession(plainBackend{}, workspace, sequenceBudget(SkillBudget{Menu: 100_000})).resolve()
 	if err != nil || eng == nil {
 		t.Fatalf("a menu budget above its floor must build the engine, got %v, %v", eng, err)
 	}
@@ -151,12 +86,12 @@ func TestSkillMenuNoticeIsSingularWhenExactlyOneSkillIsHidden(t *testing.T) {
 		eng := skills.NewEngine([]string{root})
 		notes := newSkillNotices(tc.lang, newBridgeMessages(testLogger()))
 
-		floor := eng.MenuFloor(notes)
+		floor := eng.MenuFloor(notes.MenuMore)
 		var menu string
 		found := false
 		for budget := floor; budget <= floor+4096 && !found; budget++ {
-			eng.SetBudget(skills.Budget{Menu: budget})
-			menu = eng.Menu("", notes)
+			eng.LimitMenu(budget)
+			menu = eng.Menu("", notes.MenuMore)
 			listed := strings.Count(menu, "- alpha: ") + strings.Count(menu, "- beta: ")
 			found = listed == 1
 		}
@@ -172,138 +107,39 @@ func TestSkillMenuNoticeIsSingularWhenExactlyOneSkillIsHidden(t *testing.T) {
 	}
 }
 
-func TestUnreadableSkillsBudgetReplyNeverNamesTheAgentsRoot(t *testing.T) {
+func TestUnusableSkillsBudgetNamesTheAgentInEachLanguage(t *testing.T) {
 	cases := []struct {
-		name string
 		lang i18n.Language
 		want string
 	}{
-		{"en", i18n.English, "The skills budget of agent alpha cannot be read"},
-		{"fr", i18n.French, "Le budget des compétences de l'agent alpha est illisible"},
+		{lang: i18n.English, want: "The skills budget of agent alpha cannot be read"},
+		{lang: i18n.French, want: "Le budget des compétences de l'agent alpha est illisible"},
 	}
 	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
-			if err := os.MkdirAll(filepath.Join(root, "alpha", "skills-budget"), 0o700); err != nil {
-				t.Fatal(err)
-			}
-			reply := refusedBudgetReply(t, root, tc.lang)
-			if !strings.Contains(reply, tc.want) {
-				t.Fatalf("reply = %q, want %q", reply, tc.want)
-			}
-			if strings.Contains(reply, root) {
-				t.Fatalf("reply = %q, must not name the agents root to the channel", reply)
-			}
-		})
+		got := budgetRefusalText(unusableBudget(skillsBudget), newBridgeMessages(testLogger()), tc.lang)
+		if !strings.Contains(got, tc.want) {
+			t.Fatalf("%s refusal must contain %q, got %q", tc.lang, tc.want, got)
+		}
 	}
 }
 
-func refusedBudgetReply(t *testing.T, root string, lang i18n.Language) string {
-	t.Helper()
-	_, budgetErr := AgentSkillBudget(root, "alpha")
-	if budgetErr == nil {
-		t.Fatal("a skills-budget that cannot be read must be refused")
-	}
-	sink := &recordSink{}
-	if err := refuseBudget(testLogger(), sink, contracts.Event{T: eventwire.EventInput, Text: "go"}, budgetErr, affordances{log: testLogger(), messages: testMessages()}, lang); err != nil {
-		t.Fatalf("refuseBudget: %v", err)
-	}
-	return replyText(t, sink)
-}
-
-func TestDanglingSkillsBudgetLinkIsRefusedWithoutThePath(t *testing.T) {
-	cases := []struct {
-		name string
-		lang i18n.Language
-		want string
-	}{
-		{"en", i18n.English, "The skills budget of agent alpha cannot be read"},
-		{"fr", i18n.French, "Le budget des compétences de l'agent alpha est illisible"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
-			dir := filepath.Join(root, "alpha")
-			if err := os.MkdirAll(dir, 0o700); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.Symlink(filepath.Join(root, "gone", "budget.json"), filepath.Join(dir, "skills-budget")); err != nil {
-				t.Skipf("symlinks unavailable: %v", err)
-			}
-			reply := refusedBudgetReply(t, root, tc.lang)
-			if !strings.Contains(reply, tc.want) {
-				t.Fatalf("reply = %q, want %q", reply, tc.want)
-			}
-			if strings.Contains(reply, root) {
-				t.Fatalf("reply = %q, must not name the agents root to the channel", reply)
-			}
-		})
+func TestABudgetNeverNamesThePathOfItsFile(t *testing.T) {
+	stored := &BudgetFileError{Err: &fs.PathError{Op: "read", Path: "/srv/agents/alpha/skills-budget", Err: errBudgetFile}}
+	refused := &budgetError{kind: skillsBudget, agent: "alpha", err: stored}
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		got := budgetRefusalText(refused, newBridgeMessages(testLogger()), lang)
+		if strings.Contains(got, "/srv/agents") || !strings.Contains(got, errBudgetFile.Error()) {
+			t.Fatalf("%s refusal = %q, want the cause without the path", lang, got)
+		}
 	}
 }
 
-func TestDanglingAgentHomeIsRefusedWithoutThePath(t *testing.T) {
-	cases := []struct {
-		name string
-		lang i18n.Language
-		want string
-	}{
-		{"en", i18n.English, "The skills budget directory of agent alpha cannot be read"},
-		{"fr", i18n.French, "Le répertoire du budget des compétences de l'agent alpha est illisible"},
+func TestSessionWithoutABudgetReaderIsUnbounded(t *testing.T) {
+	budget, err := Budgets{}.skillReader()()
+	if err != nil || budget != (SkillBudget{}) {
+		t.Fatalf("no skills budget reader gave %+v, %v, want no limit", budget, err)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
-			if err := os.Symlink(filepath.Join(root, "gone"), filepath.Join(root, "alpha")); err != nil {
-				t.Skipf("symlinks unavailable: %v", err)
-			}
-			reply := refusedBudgetReply(t, root, tc.lang)
-			if !strings.Contains(reply, tc.want) {
-				t.Fatalf("reply = %q, want %q", reply, tc.want)
-			}
-			if strings.Contains(reply, root) {
-				t.Fatalf("reply = %q, must not name the agents root to the channel", reply)
-			}
-		})
-	}
-}
-
-func TestAbsentAgentDirectoryGivesNoBudgetReply(t *testing.T) {
-	budget, err := AgentSkillBudget(t.TempDir(), "alpha")
-	if err != nil || budget != (skills.Budget{}) {
-		t.Fatalf("an absent agent directory must give no budget, got %+v, %v", budget, err)
-	}
-}
-
-func TestAbsentAgentsRootGivesNoBudgetReply(t *testing.T) {
-	budget, err := AgentSkillBudget(filepath.Join(t.TempDir(), "agents"), "alpha")
-	if err != nil || budget != (skills.Budget{}) {
-		t.Fatalf("an absent agents root must give no budget, got %+v, %v", budget, err)
-	}
-}
-
-func TestDanglingAgentsRootIsRefusedWithoutThePath(t *testing.T) {
-	cases := []struct {
-		name string
-		lang i18n.Language
-		want string
-	}{
-		{"en", i18n.English, "The skills budget directory of agent alpha cannot be read"},
-		{"fr", i18n.French, "Le répertoire du budget des compétences de l'agent alpha est illisible"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			parent := t.TempDir()
-			root := filepath.Join(parent, "agents")
-			if err := os.Symlink(filepath.Join(parent, "gone"), root); err != nil {
-				t.Skipf("symlinks unavailable: %v", err)
-			}
-			reply := refusedBudgetReply(t, root, tc.lang)
-			if !strings.Contains(reply, tc.want) {
-				t.Fatalf("reply = %q, want %q", reply, tc.want)
-			}
-			if strings.Contains(reply, parent) || strings.Contains(reply, root) {
-				t.Fatalf("reply = %q, must not name the agents root to the channel", reply)
-			}
-		})
+	if read := (Budgets{}).recallReader(testMessages()); read != nil {
+		t.Fatal("no memory budget reader must leave the recall unread")
 	}
 }

@@ -8,9 +8,9 @@ import (
 	"os"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 func provisionSeedScope(ctx context.Context, mem contracts.Memory, project, agent string) {
@@ -68,5 +68,5 @@ func buildLocalOrchestrator(ctx context.Context, log *slog.Logger, sess state.Se
 
 // NewLocalOrchestrator starts a local orchestrator plugin on the memory it recalls from, with the skills the projection rejects left out.
 func NewLocalOrchestrator(ctx context.Context, log *slog.Logger, plugin contracts.Plugin, cfg contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error) {
-	return plugin.Orchestrator(ctx, cfg, bridge.ProjectableMemory(log, mem))
+	return plugin.Orchestrator(ctx, cfg, skills.ProjectableMemory(log, mem))
 }

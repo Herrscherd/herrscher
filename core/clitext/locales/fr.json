@@ -6606,6 +6606,21 @@
     "other": "aucune PR enregistrée pour la session {{.Name}}"
   },
   {
+    "id": "cli.help.cmd.session.files",
+    "description": "Aide de la commande session files",
+    "other": "chemins du worktree d'une session, suivis ou non ignorés et présents sur le disque, un par ligne ou en JSON ; avec une recherche, les noms qui commencent par elle viennent d'abord, puis les noms qui la contiennent, puis les chemins qui la contiennent"
+  },
+  {
+    "id": "cli.help.param.session.files.query",
+    "description": "Aide du paramètre --query de la commande session files",
+    "other": "ne garder que les chemins contenant ce texte, sans tenir compte de la casse"
+  },
+  {
+    "id": "cli.help.param.session.files.limit",
+    "description": "Aide du paramètre --limit de la commande session files",
+    "other": "le nombre maximal de chemins à renvoyer, 200 par défaut et 1000 au plus"
+  },
+  {
     "id": "cli.help.cmd.session.changes",
     "description": "Aide de la commande session changes",
     "other": "diff du worktree d'une session contre sa branche de base, celle enregistrée à la création ou sinon celle par défaut du dépôt, modifications non commitées incluses"

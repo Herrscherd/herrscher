@@ -233,6 +233,7 @@ func (r *Resolver) dialMemoryWithRetry(ctx context.Context) (contracts.Memory, e
 		lastErr = err
 		if errors.Is(err, errRivalMemories) {
 			r.metrics.RemoteFailure()
+			r.log.Warn("remote memory refused", "err", err)
 			return nil, err
 		}
 		if attempt >= r.retryAttempts || r.now().Sub(start) >= r.retryBudget || ctx.Err() != nil {

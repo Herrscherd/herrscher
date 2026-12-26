@@ -534,9 +534,15 @@ opening a connection waits two and a half seconds after the first announcement, 
 long again each time the plugin-host that speaks is not the one heard just before. Two
 memories are living ones when each is heard more than one second after the first
 announcement of the other, so the last announcement of a stopped plugin-host may
-arrive up to one second late. A second memory that starts after that wait is not seen
-by the connection just opened, which is not checked again: the refusal comes at the
-next one.
+arrive up to one second late.
+
+The check happens when a connection opens, not after. When a second memory starts
+later, the connections already open stay on the first one: a session keeps its own
+until it ends, and the daemon keeps its own as long as that memory answers, so the
+`memory` commands go on without a word. A session started from then on runs without
+memory, as it does when no memory answers, and the log of the daemon warns with the
+two names. This lasts until one of the two memories stops or
+`HERRSCHER_MEMORY_INSTANCE` names the right one.
 
 Everything that reads or writes the memory goes through that one: the sessions, the
 `memory` commands, `skill list`, `skill promote`, the skill watch and a one-shot

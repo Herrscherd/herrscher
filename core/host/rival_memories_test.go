@@ -1,6 +1,7 @@
 package host
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -105,6 +106,23 @@ func TestTwoAnnouncedMemoriesAreRefused(t *testing.T) {
 			}
 			assertToldInBothLanguages(t, err, localInstance, second)
 		})
+	}
+}
+
+func TestTheLogNamesTheTwoMemoriesRefused(t *testing.T) {
+	resolver := quickResolver(t, "")
+	var logged bytes.Buffer
+	resolver.SetLogger(obs.NewLogger(&logged, slog.LevelInfo))
+	resolver.dialMemory = func(context.Context) (contracts.Memory, error) {
+		return nil, resolver.rivalMemories(rivals{first: announcer{instance: localInstance}, second: announcer{instance: farInstance}})
+	}
+	if _, _, err := resolver.Memory(t.Context(), remotePlugin(), func(string) string { return "" }); !errors.Is(err, errRivalMemories) {
+		t.Fatalf("Memory = %v, want the two memories refused", err)
+	}
+	for _, part := range []string{"level=WARN", localInstance, farInstance} {
+		if !strings.Contains(logged.String(), part) {
+			t.Errorf("logged %q, want %q in it", logged.String(), part)
+		}
 	}
 }
 

@@ -132,7 +132,7 @@ oldest first. It is a JSON array with one entry per announcement, or per turn en
 ```json
 [
   {"session":"alpha","at":"2026-12-26T10:00:00Z","notice":{"Code":"...","Args":[],"KeptBranch":false}},
-  {"session":"alpha","at":"2026-12-26T10:12:00Z","summary":{"files":2,"duration_ms":41000,"ready_to_push":true}}
+  {"session":"alpha","at":"2026-12-26T10:12:00Z","summary":{"files":2,"tests":"passed","duration_ms":41000,"ready_to_push":true}}
 ]
 ```
 
@@ -143,10 +143,21 @@ oldest first. It is a JSON array with one entry per announcement, or per turn en
   socket. It is omitted on a turn entry.
 - `summary` is the end of a session's last completed turn. It is omitted on an
   announcement. Its fields are `files` (the number of files the turn changed, omitted
-  when the worktree could not be read), `duration_ms` (the duration of the turn) and
-  `ready_to_push` (`true` when the worktree is clean, the branch has an `origin` remote
-  and commits that are not on any remote). `ready_to_push` is `false` on a repository
-  without an `origin` remote and on a detached HEAD.
+  when the worktree could not be read), `tests` (`passed` or `failed`, omitted when the
+  turn gives no verdict), `duration_ms` (the duration of the turn) and `ready_to_push`
+  (`true` when the worktree is clean, the branch has an `origin` remote and commits that
+  are not on any remote). `ready_to_push` is `false` on a repository without an `origin`
+  remote and on a detached HEAD.
+- `tests` is the verdict on the last test run of the turn, read from the command of its
+  shell call, the same whether the shell runs it directly or through `sh`, `bash`, `zsh`
+  or `dash` with `-c`. It is `passed` when that call succeeded and the command is a chain
+  of `&&` with no pipe, `;`, `||`, `&` or newline, and `failed` when that call failed and
+  no other command of the turn ran besides `cd`. In every other case, including a pipe,
+  an interrupted turn, or a run that never ended, the verdict is empty: a silence is
+  better than a wrong verdict. The recognised runners are `go test`, `cargo test`,
+  `cargo nextest`, `npm|pnpm|yarn|bun test` and `run test`, `vitest`, `jest`, `pytest`,
+  `python -m pytest`, `phpunit`, `mvn test`, `gradle test`, `./gradlew test`, `make test`
+  and `dotnet test`, with `npx` or `bunx` in front of them allowed.
 
 A session's `summary` replaces its previous one, so the list keeps at most one turn
 entry per session. An interrupted or failed turn is not recorded: the entry of the last
@@ -173,7 +184,8 @@ check (`session.checks_red`) names the first failed check (`Check`) and, when th
 listing was read, the number of failed checks (`Failed`) and of checks (`Total`). A
 merged pull request (`session.pr_merged`) carries its title (`Title`) when it has one.
 A memory ceiling (`memory.ceiling`, or `memory.ceiling_limit` when the session has a
-bound) carries the host of the session (`Host`) when it has one.
+bound) carries the host of the session (`Host`) when it has one, and the masked command
+of the shell call that was running (`Command`) when the host saw one start.
 
 ## Reading a session's changes
 

@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -75,4 +76,74 @@ func TestABridgeThatFailsOnItsOwnKeepsTheExitedNotice(t *testing.T) {
 		t.Fatal("a failing bridge gives no notice")
 	}
 	requireCode(t, notice, contracts.CodeUnexpected)
+}
+
+func shellStarted(id, command string) contracts.Event {
+	return contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: id, Tool: "Bash", State: contracts.ToolCallStarted, Command: command}}
+}
+
+func shellFinished(id string) contracts.Event {
+	return contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: id, Tool: "Bash", State: contracts.ToolCallSucceeded}}
+}
+
+func ceilingOpenDuringShell(t *testing.T, events ...contracts.Event) contracts.Notice {
+	t.Helper()
+	h := exitHub()
+	for _, event := range events {
+		h.shells.observe("alpha", event)
+	}
+	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$")}
+	notice, ok := h.exitNotice(state.Session{Name: "alpha"}, cause)
+	if !ok {
+		t.Fatal("a memory ceiling gives no notice")
+	}
+	return notice
+}
+
+func TestACeilingNamesTheShellCommandRunningWhenItStopped(t *testing.T) {
+	notice := ceilingOpenDuringShell(t, shellStarted("c1", "go test ./..."))
+	requireCode(t, notice, contracts.CodeMemoryCeiling)
+	if args := requireArgNames(t, notice, "Name", "Command"); args["Command"] != "go test ./..." {
+		t.Fatalf("the ceiling names command %q, want the running one", args["Command"])
+	}
+}
+
+func TestACeilingWithALimitNamesTheShellCommandToo(t *testing.T) {
+	h := exitHub()
+	h.shells.observe("alpha", shellStarted("c1", "go test -count=1 ./core/..."))
+	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$"), Limit: 4096, Bounded: true}
+	notice, ok := h.exitNotice(state.Session{Name: "alpha"}, cause)
+	if !ok {
+		t.Fatal("a bounded ceiling gives no notice")
+	}
+	requireCode(t, notice, contracts.CodeMemoryCeilingLimit)
+	if args := requireArgNames(t, notice, "Name", "Limit", "Command"); args["Command"] != "go test -count=1 ./core/..." {
+		t.Fatalf("the bounded ceiling names command %q", args["Command"])
+	}
+}
+
+func TestACeilingDoesNotNameAShellCallThatFinished(t *testing.T) {
+	notice := ceilingOpenDuringShell(t, shellStarted("c1", "go test ./..."), shellFinished("c1"))
+	requireArgNames(t, notice, "Name")
+}
+
+func TestACeilingDoesNotNameAShellCallThatReplacedAnotherWhenTheReplacedFinishes(t *testing.T) {
+	notice := ceilingOpenDuringShell(t, shellStarted("c1", "sleep 1"), shellStarted("c2", "go test ./..."), shellFinished("c1"))
+	if args := requireArgNames(t, notice, "Name", "Command"); args["Command"] != "go test ./..." {
+		t.Fatalf("the ceiling names command %q, want the still running one", args["Command"])
+	}
+}
+
+func TestACeilingDoesNotNameACommandOfATurnThatEnded(t *testing.T) {
+	reply := contracts.Event{T: eventwire.EventReply, Done: true}
+	notice := ceilingOpenDuringShell(t, shellStarted("c1", "go test ./..."), reply)
+	requireArgNames(t, notice, "Name")
+}
+
+func TestACallWithoutACommandDoesNotHideTheOpenShell(t *testing.T) {
+	plain := contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: "c2", Tool: "Read", State: contracts.ToolCallStarted}}
+	notice := ceilingOpenDuringShell(t, shellStarted("c1", "go test ./..."), plain)
+	if args := requireArgNames(t, notice, "Name", "Command"); args["Command"] != "go test ./..." {
+		t.Fatalf("the ceiling names command %q, want the shell still running", args["Command"])
+	}
 }

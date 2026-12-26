@@ -32,7 +32,7 @@ func (f *fakePullForge) Connection(context.Context) (contracts.ForgeConnection, 
 	return contracts.ForgeConnection{Login: "Alice"}, nil
 }
 
-func (f *fakePullForge) OpenPullRequests(_ context.Context, _ contracts.ForgeRepoRef, page contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
+func (f *fakePullForge) PullRequests(_ context.Context, _ contracts.ForgeRepoRef, _ contracts.PullRequestQuery, page contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
 	return forgefake.PageAt([][]contracts.PullRequestSummary{f.pulls}, page.Cursor), nil
 }
 
@@ -119,6 +119,7 @@ func TestForgePullsListsOpenPullRequestsThroughTheListingPort(t *testing.T) {
 		Ref:       ref,
 		Title:     "Add",
 		URL:       "https://forge.example.test/acme/widget/pull/7",
+		State:     contracts.PullRequestOpen,
 		Head:      head,
 		Base:      base,
 		Author:    "bob",

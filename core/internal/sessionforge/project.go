@@ -50,7 +50,7 @@ func (d *Desk) ProjectPulls(ctx context.Context, dir string) (PullList, error) {
 		return PullList{}, ErrPullsUnsupported
 	}
 	pulls, truncated, err := forge.CollectUpTo(ctx, defaultIssues, keepEveryPull, func(ctx context.Context, page contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
-		return lister.OpenPullRequests(ctx, tracker.repo, page)
+		return lister.PullRequests(ctx, tracker.repo, contracts.PullRequestQuery{}, page)
 	})
 	if err != nil {
 		return PullList{}, err

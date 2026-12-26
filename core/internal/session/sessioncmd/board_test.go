@@ -3,6 +3,7 @@ package sessioncmd
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"

@@ -688,10 +688,6 @@ func (s *State) RenameSession(oldName, newName string) error {
 	}
 	schedules := slices.Clone(s.Schedules)
 	s.Sessions[found].Name = newName
-	if run, ok := s.checks[oldName]; ok {
-		delete(s.checks, oldName)
-		s.checks[newName] = run
-	}
 	for idx := range s.Schedules {
 		if s.Schedules[idx].Session == oldName {
 			s.Schedules[idx].Session = newName
@@ -703,6 +699,10 @@ func (s *State) RenameSession(oldName, newName string) error {
 	})
 	if err != nil {
 		return err
+	}
+	if run, ok := s.checks[oldName]; ok {
+		delete(s.checks, oldName)
+		s.checks[newName] = run
 	}
 	for _, observe := range s.sessionRenamed {
 		observe(oldName, newName)

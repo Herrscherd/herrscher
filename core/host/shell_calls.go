@@ -114,7 +114,7 @@ func endsTurn(event contracts.Event) bool {
 	return event.T == eventwire.EventReply && event.Done
 }
 
-func movesCheck(event contracts.Event) bool {
+func movesShells(event contracts.Event) bool {
 	return event.ToolCall != nil || endsTurn(event)
 }
 
@@ -124,20 +124,22 @@ func (h *hub) shellTap(session, incarnation string) func(contracts.Event) {
 		return nil
 	}
 	return func(event contracts.Event) {
-		if name, present := h.currentName(incarnation); present {
-			h.shells.observe(name, event)
-			if movesCheck(event) {
-				h.syncCheck(name)
-			}
+		if movesShells(event) {
+			h.followShells(incarnation, event)
 		}
 		publish(event)
 	}
 }
 
-func (h *hub) currentName(incarnation string) (string, bool) {
+func (h *hub) followShells(incarnation string, event contracts.Event) {
 	var name string
-	present := h.st.WhileSessionPresent(incarnation, func(current string) { name = current })
-	return name, present
+	present := h.st.WhileSessionPresent(incarnation, func(current string) {
+		name = current
+		h.shells.observe(current, event)
+	})
+	if present {
+		h.syncCheck(name)
+	}
 }
 
 func (h *hub) syncCheck(session string) {

@@ -19,46 +19,24 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 		wantDelegated bool
 	}{
 		{
-			name: "agent delegated",
-			trigger: func(_ context.Context, d *live.Session) {
-				if err := d.Engine.Seed("task", backlog.Handoff{Delegated: true}); err != nil {
-					panic(err)
-				}
-			},
+			name:          "agent delegated",
+			trigger:       seedingWith(backlog.Handoff{Delegated: true}),
 			wantWho:       "handoff",
 			wantDelegated: true,
 		},
 		{
-			name: "handoff",
-			trigger: func(_ context.Context, d *live.Session) {
-				if err := d.Engine.Seed("task", backlog.Handoff{}); err != nil {
-					panic(err)
-				}
-			},
+			name:    "handoff",
+			trigger: seedingWith(backlog.Handoff{}),
 			wantWho: "handoff",
 		},
 		{
-			name: "seed",
-			trigger: func(ctx context.Context, d *live.Session) {
-				go func() {
-					if _, err := d.Backlog.Ask(ctx, "task", newTurnID()); err != nil && ctx.Err() == nil {
-						panic(err)
-					}
-				}()
-			},
+			name:    "seed",
+			trigger: askingInBackground,
 			wantWho: "seed",
 		},
 		{
-			name: "gateway",
-			trigger: func(ctx context.Context, d *live.Session) {
-				if err := d.Engine.Submit(ctx, contracts.Inbound{
-					Author:       "alice",
-					Text:         "task",
-					Conversation: contracts.Conversation{Gateway: "terminal", ID: "chan-1"},
-				}, exchange.Exchange{}, nil); err != nil {
-					panic(err)
-				}
-			},
+			name:    "gateway",
+			trigger: submittingAsAlice,
 			wantWho: "alice",
 		},
 	}
@@ -80,5 +58,31 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 				t.Fatalf("human delegated = %v, want %v", human.Delegated, tc.wantDelegated)
 			}
 		})
+	}
+}
+
+func seedingWith(handoff backlog.Handoff) func(context.Context, *live.Session) {
+	return func(_ context.Context, d *live.Session) {
+		if err := d.Engine.Seed("task", handoff); err != nil {
+			panic(err)
+		}
+	}
+}
+
+func askingInBackground(ctx context.Context, d *live.Session) {
+	go func() {
+		if _, err := d.Backlog.Ask(ctx, "task", newTurnID()); err != nil && ctx.Err() == nil {
+			panic(err)
+		}
+	}()
+}
+
+func submittingAsAlice(ctx context.Context, d *live.Session) {
+	if err := d.Engine.Submit(ctx, contracts.Inbound{
+		Author:       "alice",
+		Text:         "task",
+		Conversation: contracts.Conversation{Gateway: "terminal", ID: "chan-1"},
+	}, exchange.Exchange{}, nil); err != nil {
+		panic(err)
 	}
 }

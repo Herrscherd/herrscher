@@ -11,9 +11,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
+	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 )
 
-func trustOnlyThePinnedHost(t *testing.T, knownHosts string) string {
+func installSSHTrustingOnly(t *testing.T, knownHosts string) string {
 	t.Helper()
 	ssh, err := exec.LookPath("ssh")
 	if err != nil {
@@ -21,11 +22,11 @@ func trustOnlyThePinnedHost(t *testing.T, knownHosts string) string {
 	}
 	dir := t.TempDir()
 	config, calls := filepath.Join(dir, "config"), filepath.Join(dir, "calls.log")
-	settings := fmt.Sprintf("UserKnownHostsFile %s\nGlobalKnownHostsFile %s\nIdentityFile none\n", knownHosts, os.DevNull)
+	settings := fmt.Sprintf("UserKnownHostsFile %q\nGlobalKnownHostsFile %s\nIdentityFile none\n", knownHosts, os.DevNull)
 	if err := os.WriteFile(config, []byte(settings), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	script := fmt.Sprintf("#!/bin/sh\necho \"$*\" >> '%s'\nexec '%s' -F '%s' \"$@\"\n", calls, ssh, config)
+	script := fmt.Sprintf("#!/bin/sh\necho \"$*\" >> %s\nexec %s \"$@\"\n", shellquote.Quote(calls), shellquote.Join([]string{ssh, "-F", config}))
 	if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +38,7 @@ func TestE2ENonInteractivePushLogsInThroughTheUnlockedAgent(t *testing.T) {
 	server := startTestSSHD(t)
 	gitenvtest.WithoutChosenSSH(t)
 	_, pinned := pinFor(t, server.target(t))
-	calls := trustOnlyThePinnedHost(t, pinned)
+	calls := installSSHTrustingOnly(t, pinned)
 	remote := filepath.Join(t.TempDir(), "remote.git")
 	gitenvtest.Git(t, server.home, "init", "-q", "--bare", remote)
 	repo := gitenvtest.NewRepo(t, "main")

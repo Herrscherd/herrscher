@@ -47,9 +47,13 @@ func (e *DirtyError) Error() string {
 	return fmt.Sprintf("%v; commit, or close with force:true to discard (branch %s is kept)", e.Cause, e.Branch)
 }
 
-// KeptBranch returns the branch left in place with the working copy.
-func (e *DirtyError) KeptBranch() string {
-	return e.Branch
+// Phrase writes the refusal and names the branch left in place with the working copy.
+func (e *DirtyError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	refused := clitext.RenderNotice(lang, e.Notice())
+	if e.Branch == "" {
+		return refused
+	}
+	return refused + "\n" + messages.For(lang).Text(clitext.SessionCloseBranchKept, clitext.Params{clitext.ParamBranch: e.Branch})
 }
 
 func (e *DirtyError) Unwrap() error {

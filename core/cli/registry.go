@@ -672,7 +672,7 @@ func Localize(messages *clitext.Messages, err error, lang i18n.Language) error {
 	if err == nil || !errors.As(err, &noticed) {
 		return err
 	}
-	text, renderErr := renderNoticeText(messages, noticed.Notice(), keptBranchOf(err), orEnglish(lang))
+	text, renderErr := contracts.NewRenderer().Render(orEnglish(lang), noticed.Notice())
 	if renderErr != nil {
 		return err
 	}
@@ -685,29 +685,4 @@ func localizeKeyed(messages *clitext.Messages, err error, keyed localized.Keyed,
 		return err
 	}
 	return messages.Failure(lang, err, key, params)
-}
-
-// KeptBranchError is a refusal that leaves a branch in place, which its rendering names.
-type KeptBranchError interface {
-	error
-	KeptBranch() string
-}
-
-func keptBranchOf(err error) string {
-	if kept, ok := errors.AsType[KeptBranchError](err); ok {
-		return kept.KeptBranch()
-	}
-	return ""
-}
-
-func renderNoticeText(messages *clitext.Messages, notice contracts.Notice, keptBranch string, lang i18n.Language) (string, error) {
-	text, err := contracts.NewRenderer().Render(lang, notice)
-	if err != nil || notice.Code != contracts.CodeSessionCloseDirty || keptBranch == "" {
-		return text, err
-	}
-	kept, err := messages.Text(lang, clitext.SessionCloseBranchKept, clitext.Params{clitext.ParamBranch: keptBranch})
-	if err != nil {
-		return "", err
-	}
-	return text + "\n" + kept, nil
 }

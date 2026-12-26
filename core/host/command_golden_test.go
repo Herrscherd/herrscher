@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -693,24 +694,12 @@ func goldenDisplayedSubjectLines() []string {
 	return lines
 }
 
-type goldenKeptError struct {
-	notice contracts.Notice
-	kept   string
-}
-
-func (e goldenKeptError) Error() string { return "golden notice" }
-
-func (e goldenKeptError) Notice() contracts.Notice { return e.notice }
-
-func (e goldenKeptError) KeptBranch() string { return e.kept }
-
 func goldenNoticeLines() []string {
 	messages := clitext.NewMessages()
-	notice := contracts.Notice{Code: contracts.CodeSessionCloseDirty, Args: []contracts.Arg{contracts.Text("Name", "golden")}}
 	var lines []string
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		for _, kept := range []string{"", "golden-branch"} {
-			rendered := cli.Localize(messages, goldenKeptError{notice: notice, kept: kept}, lang)
+			rendered := LocalizeError(messages, lang, &workplace.DirtyError{Session: "golden", Branch: kept, Cause: errors.New("golden cause")})
 			lines = append(lines, fmt.Sprintf("notice\t%s\tkept=%s\t%s", lang, kept, strings.ReplaceAll(rendered.Error(), "\n", " | ")))
 		}
 	}

@@ -45,7 +45,7 @@ func TestARefusedCloseOfARenamedSessionNamesItsRealBranch(t *testing.T) {
 		t.Fatal("a dirty worktree must refuse the close")
 	}
 	kept, ok := errors.AsType[*workplace.DirtyError](err)
-	if !ok || kept.KeptBranch() != "session/inst/alpha" {
+	if !ok || kept.Branch != "session/inst/alpha" {
 		t.Fatalf("refusal %v, want it to keep session/inst/alpha", err)
 	}
 	if _, err := os.Stat(filepath.Join(path, "wip.txt")); err != nil {

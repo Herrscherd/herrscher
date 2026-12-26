@@ -583,8 +583,8 @@ func (h *hub) dropLocked(name string, only <-chan struct{}) (liveSession, bool) 
 }
 
 func (h *hub) forget(name string) {
-	if f, ok := h.coordinator.(forgetter); ok {
-		f.forget(name)
+	if h.coordinator != nil {
+		h.coordinator.Forget(name)
 	}
 }
 

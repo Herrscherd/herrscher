@@ -387,7 +387,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	runningHub.voices = deps.voices
 	coord := wireCoordination(runningHub, deps, store, sessions)
 
-	deps.handler.SetCoordinationReader(coordViewAdapter{c: coord})
+	deps.handler.SetCoordinationReader(coordinationReader{coordinator: coord})
 	deps.handler.SetTurnReader(sessions)
 
 	var background sync.WaitGroup

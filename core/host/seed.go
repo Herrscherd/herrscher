@@ -91,8 +91,8 @@ func oneShotSeedRuntimeFrom(ctx context.Context, messages *clitext.Messages, new
 
 type seedCommandForwarder func(context.Context, string, []string) (string, bool, error)
 
-func runOneShotSeedCommand(ctx context.Context, hostState *state.State, name, task, turnID string, runtime oneShotSeedRuntime, coord contracts.Coordinator, layout RuntimeLayout, instID string, forward seedCommandForwarder) (string, error) {
-	if coord == nil && forward != nil {
+func runOneShotSeedCommand(ctx context.Context, hostState *state.State, name, task, turnID string, runtime oneShotSeedRuntime, layout RuntimeLayout, instID string, forward seedCommandForwarder) (string, error) {
+	if forward != nil {
 		argv := append([]string{nsSession, verbSeed, "--name", name}, cli.FlagArg("task", task)...)
 		argv = append(argv, "--turn-id", turnID)
 		if runtime.timeout > 0 {

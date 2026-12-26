@@ -1,7 +1,6 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/organisation/organisationcmd"
@@ -30,16 +29,10 @@ const (
 	nsConnection    = connectioncmd.FamilyName
 	verbSeed        = "seed"
 	kindSession     = "session"
-	kindLead        = "lead"
-	kindWorker      = "worker"
 	kindAgent       = "agent"
 	kindProject     = "project"
 	liveSessionKind = "live session"
 	paramKey        = "key"
-	roleSession     = "session"
-	roleLead        = "lead"
-	roleParent      = "parent"
-	roleWorker      = agent.RoleWorker
 	keySession      = "session"
 	keyStatus       = "status"
 	valueTrue       = "true"

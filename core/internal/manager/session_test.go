@@ -1,9 +1,13 @@
 package manager
 
 import (
+	"path/filepath"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
+
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -91,5 +95,20 @@ func TestSessionJSONRow_TaskDoneFollowsTheSession(t *testing.T) {
 	}
 	if row := sessionRowOf(&state.State{}, state.Session{Name: "game"}); row.TaskDone {
 		t.Fatal("row reports taskDone for a session that delivered nothing")
+	}
+}
+
+func TestSessionJSONRow_ReviewRoleAndOpenPullRequestsFollowTheState(t *testing.T) {
+	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	review := &forge.AgentReview{PullRequest: 9, Session: "rev", Incarnation: "i1", State: forge.AgentReviewRunning}
+	if err := store.AddSessionInSlot(state.Session{Name: "pr", AgentReview: review, PullRequest: 9, PullRequestState: contracts.PullRequestOpen}, nil); err != nil {
+		t.Fatal(err)
+	}
+	reviewer := state.Session{Name: "rev", Incarnation: "i1"}
+	if row := sessionRowOf(store, reviewer); row.Role != protocol.SessionPurposeReview {
+		t.Fatalf("role = %q, want review for the reviewer of a running review", row.Role)
+	}
+	if row := sessionRowOf(store, state.Session{Name: "pr"}); row.OpenPullRequests != 1 || row.Role != "" {
+		t.Fatalf("row of the pull request session = open %d role %q, want open 1 and no role", row.OpenPullRequests, row.Role)
 	}
 }

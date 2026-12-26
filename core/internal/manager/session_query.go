@@ -87,6 +87,10 @@ func sessionRowOf(store *state.State, session state.Session) protocol.SessionRow
 		Host: session.Host, Account: session.Account,
 		Title: session.Title, Resumable: session.ResumeToken != "", TaskDone: session.TaskDone,
 	}
+	row.OpenPullRequests = store.OpenPullRequestsOf(session.Name)
+	if store.ReviewingAs(session.Name, session.Incarnation) {
+		row.Role = protocol.SessionPurposeReview
+	}
 	if len(session.ClosedAgents) > 0 {
 		row.PreviousAgents = previousAgentRows(session.ClosedAgents)
 	}

@@ -28,6 +28,14 @@ func eligibleForFingerprint(dir string, file File) bool {
 	return info.Mode().IsRegular() && info.Size() <= maxFingerprintBytes
 }
 
+func assignCommitFingerprints(files []File) {
+	for idx := range files {
+		if files[idx].Status != StatusDeleted && !files[idx].Truncated {
+			files[idx].Fingerprint = patchObjectID(files[idx].Patch)
+		}
+	}
+}
+
 func assignTrackedFingerprints(dir string, files []File) {
 	for idx := range files {
 		if eligibleForFingerprint(dir, files[idx]) {

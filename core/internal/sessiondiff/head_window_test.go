@@ -1,8 +1,6 @@
 package sessiondiff
 
 import (
-	"errors"
-	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -73,42 +71,32 @@ func TestDiffOmitsTheHeadSHAWhenOnlyAnUntrackedFileIsChanged(t *testing.T) {
 	}
 }
 
-func TestDiffReadsAgainWhenACommitLandsDuringTheRead(t *testing.T) {
+func TestCommitChangesReadOnlyTheCommitsAndNotTheWorktree(t *testing.T) {
 	dir := newRepo(t)
-	commitNewFile(t, dir, "first.txt")
-	changes, err := readWhileLanding(t, dir, func() { commitNewFile(t, dir, "landed.txt") }, 1)
+	commitNewFile(t, dir, "work.txt")
+	head := headOfRepo(t, dir)
+	base, err := resolveBase(t.Context(), dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mergeBase, err := mergeBaseOf(t.Context(), dir, head, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(dir, "a.txt"), "one\nthree\n")
+
+	changes, err := readCommitChanges(t.Context(), dir, base, mergeBase, head, DefaultLimits(), true)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	head := headOfRepo(t, dir)
-	if changes.HeadSHA != head || changes.Head != head {
-		t.Fatalf("head = %q, headSha = %q, want the landed commit %q", changes.Head, changes.HeadSHA, head)
-	}
-	fileNamed(t, changes, "landed.txt")
-}
-
-func TestDiffRefusesWhenHeadKeepsMovingDuringEveryRead(t *testing.T) {
-	dir := newRepo(t)
-	commitNewFile(t, dir, "first.txt")
-	counter := 0
-	_, err := readWhileLanding(t, dir, func() {
-		counter++
-		commitNewFile(t, dir, fmt.Sprintf("moving-%d.txt", counter))
-	}, maxHeadReads+1)
-
-	if !errors.Is(err, ErrHeadMoved) {
-		t.Fatalf("err = %v, want ErrHeadMoved", err)
-	}
-}
-
-func readWhileLanding(t *testing.T, dir string, land func(), times int) (Changes, error) {
-	t.Helper()
-	calls := 0
-	return diffPausing(t.Context(), dir, "", DefaultLimits(), func() {
-		if calls < times {
-			calls++
-			land()
+	fileNamed(t, changes, "work.txt")
+	for _, file := range changes.Files {
+		if file.Path == "a.txt" {
+			t.Fatalf("a.txt changed after the head was read appears in the commit diff: %+v", file)
 		}
-	})
+	}
+	if changes.HeadSHA != head || changes.Head != head {
+		t.Fatalf("head = %q, headSha = %q, want %q", changes.Head, changes.HeadSHA, head)
+	}
 }

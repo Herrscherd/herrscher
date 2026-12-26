@@ -190,7 +190,8 @@ the same token and only for github.com:
   review gave no axis list. Each entry of `reviewers` carries `self`, true when its
   account is the connected login of the host, compared without regard to case; `self` is
   absent when that login is unknown. Reading `self` asks the forge once per host for the
-  connected login and nothing else. Use `session pr status` to read the forge again.
+  connected login and nothing else. `reviewers` is absent until a read has recorded them,
+  and `[]` when that read found none. Use `session pr status` to read the forge again.
 - `herrscher session pr checks --name <session>` lists the check runs of its head
   commit, reading every page up to a fixed bound. Its `--json` gives, for each check,
   `name`, `status`, `conclusion` and `url`, then `startedAt` and `completedAt` in RFC 3339
@@ -326,8 +327,9 @@ requesting changes is `send`, as opening a pull request is, and merging is `admi
 
 `session pr approve` and `session pr request-changes` post a review on the head that
 `--confirm` names, required as for `session pr merge`, which must be the head
-`session pr show` gives: the head is read again before anything is sent, a head that
-moved is refused with nothing sent, and the review is attached to that commit. The
+`session pr show` gives: the head is read again before anything is sent; a head that
+moved before that check is refused with nothing sent, and a review sent after it stays
+on the head confirmed, which the inbox reads as an approval of an older commit. The
 text of `session pr request-changes` is refused when empty, before the host is asked
 anything. `session pr merge` merges with a merge commit at the head that
 `--confirm` names, which must be the head `session pr show` gives: the forge is read

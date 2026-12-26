@@ -177,6 +177,45 @@ func TestPRShowOmitsSelfWhenTheConnectedAccountIsUnknown(t *testing.T) {
 	}
 }
 
+func TestPRShowLeavesReviewersOutWhenTheyWereNeverRead(t *testing.T) {
+	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
+	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runPR(t, prRegistryWithOpener(t, st, unreadableOpener()), "show", "--name", "alpha", "--json")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	var view map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("show output %q is not JSON: %v", out, err)
+	}
+	if raw, present := view["reviewers"]; present {
+		t.Fatalf("show named reviewers %s though they were never read: %s", raw, out)
+	}
+}
+
+func TestPRShowGivesNoReviewersWhenTheReadFoundNone(t *testing.T) {
+	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
+	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPullRequestReviewers("alpha", forge.PullRequestReviewers{Revision: "rev-7", Known: true}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runPR(t, prRegistryWithOpener(t, st, unreadableOpener()), "show", "--name", "alpha", "--json")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	var view map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("show output %q is not JSON: %v", out, err)
+	}
+	if raw := string(view["reviewers"]); raw != "[]" {
+		t.Fatalf("show reviewers = %q, want an empty list read and found none (output %s)", raw, out)
+	}
+}
+
 func TestPRShowSaysNothingIsRecorded(t *testing.T) {
 	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
 	reg := prRegistryWithOpener(t, st, refusingOpener(t))

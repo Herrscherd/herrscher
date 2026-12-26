@@ -36,19 +36,19 @@ type unrecordedView struct {
 }
 
 type recordedView struct {
-	Recorded     bool                `json:"recorded"`
-	Number       int                 `json:"number"`
-	Title        string              `json:"title"`
-	URL          string              `json:"url"`
-	State        string              `json:"state"`
-	Draft        bool                `json:"draft"`
-	Merge        string              `json:"merge"`
-	Checks       string              `json:"checks"`
-	HeadSHA      string              `json:"headSha"`
-	Revision     string              `json:"revision"`
-	LatestReview string              `json:"latestReview"`
-	Review       *reviewView         `json:"review,omitempty"`
-	Reviewers    []shownReviewerView `json:"reviewers"`
+	Recorded     bool                 `json:"recorded"`
+	Number       int                  `json:"number"`
+	Title        string               `json:"title"`
+	URL          string               `json:"url"`
+	State        string               `json:"state"`
+	Draft        bool                 `json:"draft"`
+	Merge        string               `json:"merge"`
+	Checks       string               `json:"checks"`
+	HeadSHA      string               `json:"headSha,omitempty"`
+	Revision     string               `json:"revision"`
+	LatestReview string               `json:"latestReview"`
+	Review       *reviewView          `json:"review,omitempty"`
+	Reviewers    *[]shownReviewerView `json:"reviewers,omitempty"`
 }
 
 type shownReviewerView struct {
@@ -175,7 +175,10 @@ func viewOfRecord(shown sessionforge.Shown) recordedView {
 	}
 }
 
-func viewOfShownReviewers(shown sessionforge.Shown) []shownReviewerView {
+func viewOfShownReviewers(shown sessionforge.Shown) *[]shownReviewerView {
+	if !shown.Reviewers.Known {
+		return nil
+	}
 	views := make([]shownReviewerView, 0, len(shown.Reviewers.Reviewers))
 	for _, reviewer := range shown.Reviewers.Reviewers {
 		views = append(views, shownReviewerView{
@@ -183,7 +186,7 @@ func viewOfShownReviewers(shown sessionforge.Shown) []shownReviewerView {
 			Self:         selfOf(reviewer.Account, shown.Viewer),
 		})
 	}
-	return views
+	return &views
 }
 
 func selfOf(account, viewer string) *bool {

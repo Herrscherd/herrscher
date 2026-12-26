@@ -1450,6 +1450,21 @@
     "other": "attendre que la session soit entre deux tours au lieu de refuser pendant qu'elle travaille"
   },
   {
+    "id": "cli.session.move.check_possible",
+    "description": "Réponse de session move --check quand le déplacement pourrait avoir lieu maintenant : rien n'est modifié",
+    "other": "la session {{.Name}} peut migrer vers {{.Host}}"
+  },
+  {
+    "id": "cli.session.move.check_deferred",
+    "description": "Réponse de session move --check quand le déplacement attendrait la fin du tour en cours : rien n'est modifié",
+    "other": "la session {{.Name}} pourra migrer vers {{.Host}} à la fin de ce tour"
+  },
+  {
+    "id": "cli.help.param.session.move.check",
+    "description": "Aide du paramètre --check de la commande session move",
+    "other": "vérifier si le déplacement pourrait avoir lieu maintenant, en JSON, sans rien déplacer"
+  },
+  {
     "id": "cli.host.fault.move_no_name",
     "description": "Erreur de session move sans --name",
     "other": "nommer la session à déplacer avec --name"

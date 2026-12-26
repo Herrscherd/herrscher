@@ -48,6 +48,7 @@ type IssueFilter struct {
 type IssueList struct {
 	Repo      contracts.ForgeRepoRef
 	Items     []contracts.Issue
+	Viewer    string
 	Limit     int
 	Truncated bool
 }

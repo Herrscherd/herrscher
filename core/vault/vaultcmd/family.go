@@ -105,7 +105,15 @@ func (c commands) rotateRun(ctx context.Context, _ contracts.Input) (contracts.R
 
 func (c commands) listRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 	keeper := c.keeper()
-	return cli.Data(keeper.read(ctx, func(opened *vault.Vault) (string, error) {
-		return keeper.list(opened.Home(), opened.List())
-	}))
+	var home vault.KeyHome
+	var infos []vault.Info
+	if err := keeper.read(ctx, func(opened *vault.Vault) error {
+		home, infos = opened.Home(), opened.List()
+		return nil
+	}); err != nil {
+		return contracts.Result{}, err
+	}
+	return cli.Rendered(newListing(home, infos), func(*clitext.Messages, i18n.Language) (string, error) {
+		return keeper.list(home, infos)
+	}), nil
 }

@@ -28,15 +28,18 @@ const (
 )
 
 type issueView struct {
-	Number int         `json:"number"`
-	Title  string      `json:"title"`
-	State  string      `json:"state"`
-	URL    string      `json:"url"`
-	Author string      `json:"author"`
-	Labels []string    `json:"labels"`
-	Body   string      `json:"body,omitempty"`
-	Tasks  *issueTasks `json:"tasks,omitempty"`
-	Branch string      `json:"branch"`
+	Number    int         `json:"number"`
+	Title     string      `json:"title"`
+	State     string      `json:"state"`
+	URL       string      `json:"url"`
+	Author    string      `json:"author"`
+	Labels    []string    `json:"labels"`
+	UpdatedAt string      `json:"updatedAt,omitempty"`
+	Body      string      `json:"body,omitempty"`
+	Tasks     *issueTasks `json:"tasks,omitempty"`
+	Branch    string      `json:"branch"`
+
+	assignedView
 }
 
 type issueTasks struct {
@@ -130,7 +133,7 @@ func (c commands) showIssue(ctx context.Context, asked request) (contracts.Resul
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	view := viewOfIssue(issue)
+	view := viewOfIssue(issue, "")
 	return cli.Rendered(view, func(*clitext.Messages, i18n.Language) (string, error) {
 		return issueText(view), nil
 	}), nil
@@ -157,7 +160,7 @@ func (c commands) recordIssue(ctx context.Context, asked request) (contracts.Res
 	if !linked {
 		key = clitext.SessionIssueOpenedUnlinked
 	}
-	return cli.Rendered(openedIssueView{issueView: viewOfIssue(opened), Linked: linked}, func(*clitext.Messages, i18n.Language) (string, error) {
+	return cli.Rendered(openedIssueView{issueView: viewOfIssue(opened, ""), Linked: linked}, func(*clitext.Messages, i18n.Language) (string, error) {
 		return c.say(asked.language, key, clitext.Params{clitext.ParamNumber: opened.Ref.Number(), clitext.ParamURL: opened.URL})
 	}), nil
 }
@@ -165,27 +168,25 @@ func (c commands) recordIssue(ctx context.Context, asked request) (contracts.Res
 func viewOfIssues(list sessionforge.IssueList) issueListing {
 	views := make([]issueView, 0, len(list.Items))
 	for index := range list.Items {
-		view := viewOfIssue(list.Items[index])
+		view := viewOfIssue(list.Items[index], list.Viewer)
 		view.Body = ""
 		views = append(views, view)
 	}
 	return issueListing{Issues: views, Truncated: list.Truncated}
 }
 
-func viewOfIssue(issue contracts.Issue) issueView {
-	labels := issue.Labels
-	if labels == nil {
-		labels = []string{}
-	}
+func viewOfIssue(issue contracts.Issue, viewer string) issueView {
 	view := issueView{
-		Number: issue.Ref.Number(),
-		Title:  issue.Title,
-		State:  sessionforge.IssueState(issue),
-		URL:    issue.URL,
-		Author: issue.Author.Login,
-		Labels: labels,
-		Body:   issue.Body,
-		Branch: sessionforge.IssueBranch(issue),
+		Number:       issue.Ref.Number(),
+		Title:        issue.Title,
+		State:        sessionforge.IssueState(issue),
+		URL:          issue.URL,
+		Author:       issue.Author.Login,
+		Labels:       listed(issue.Labels),
+		Body:         issue.Body,
+		Branch:       sessionforge.IssueBranch(issue),
+		UpdatedAt:    stampOf(issue.UpdatedAt),
+		assignedView: assignedOf(issue.Assignees, viewer),
 	}
 	if tally := forge.CountTasks(issue.Body); tally.Total > 0 {
 		view.Tasks = &issueTasks{Done: tally.Checked, Total: tally.Total}

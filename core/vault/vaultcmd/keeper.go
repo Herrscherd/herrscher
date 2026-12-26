@@ -31,17 +31,11 @@ func (k Keeper) edit(ctx context.Context, create bool, run func(*vault.Editor) (
 	return reply, nil
 }
 
-func (k Keeper) read(ctx context.Context, run func(*vault.Vault) (string, error)) (string, error) {
-	var reply string
-	err := vault.Read(ctx, vault.DefaultDir(), func(opened *vault.Vault) error {
-		text, runErr := run(opened)
-		reply = text
-		return runErr
-	})
-	if err != nil {
-		return "", k.Failure(err)
+func (k Keeper) read(ctx context.Context, run func(*vault.Vault) error) error {
+	if err := vault.Read(ctx, vault.DefaultDir(), run); err != nil {
+		return k.Failure(err)
 	}
-	return reply, nil
+	return nil
 }
 
 // Reply returns the text of key, followed by where the key of the vault is kept.
@@ -84,14 +78,13 @@ func (k Keeper) keyPlace(home vault.KeyHome) (string, error) {
 }
 
 func (k Keeper) keyFallback(reason error) (string, error) {
-	switch {
-	case errors.Is(reason, vault.ErrKeyringTimeout):
-		return k.text(clitext.HostVaultKeyringTimeout, nil)
-	case errors.Is(reason, vault.ErrKeyEncoding), errors.Is(reason, vault.ErrKeyLength):
-		return k.text(clitext.HostVaultKeyringUnreadable, nil)
-	default:
-		return k.text(clitext.HostVaultKeyringUnavailable, nil)
-	}
+	return k.text(fallbackKeys[fallbackCode(reason)], nil)
+}
+
+var fallbackKeys = map[string]clitext.Key{
+	fallbackTimeout:     clitext.HostVaultKeyringTimeout,
+	fallbackUnreadable:  clitext.HostVaultKeyringUnreadable,
+	fallbackUnavailable: clitext.HostVaultKeyringUnavailable,
 }
 
 func (k Keeper) keyExpected(home vault.KeyHome) (string, error) {

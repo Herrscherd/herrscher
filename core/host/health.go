@@ -50,6 +50,7 @@ func (options Options) healthNeeds(src healthSources) healthcheck.Needs {
 		LiveGateways:   kindsOf(src.gateways),
 		Accounts:       accountsToCheck(src.messages),
 		BackendEnabled: options.backendEnabled(),
+		Language:       options.configuredLanguage(),
 		Models: func(vendor string, access contracts.ProbeAccess) contracts.ProbeAccess {
 			return options.Models.ProbeAccess(contracts.Default.Backends(), vendor, access)
 		},

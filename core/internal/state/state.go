@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
+	"github.com/Herrscherd/herrscher/core/internal/localreview"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
@@ -154,9 +155,9 @@ type Session struct {
 	ReviewOwn               []reviewloop.Own           `json:"reviewOwn,omitempty"`
 	ReviewPending           []reviewloop.Pending       `json:"reviewPending,omitempty"`
 	PullRequestEndNotified  int                        `json:"pullRequestEndNotified,omitempty"`
-	LineComments            []LineComment              `json:"lineComments,omitempty"`
+	LineComments            []localreview.Comment      `json:"lineComments,omitempty"`
 	LineCommentSeq          int                        `json:"lineCommentSeq,omitempty"`
-	PreReview               *PreReview                 `json:"preReview,omitempty"`
+	PreReview               *localreview.PreReview     `json:"preReview,omitempty"`
 
 	// ApprovalRules are the rules that bind this session alone, on top of the daemon's.
 	ApprovalRules []string `json:"approvalRules,omitempty"`
@@ -212,7 +213,7 @@ type State struct {
 	lastWrittenInfo os.FileInfo                                            `json:"-"`
 	flushedGen      uint64                                                 `json:"-"`
 	flushedErr      error                                                  `json:"-"`
-	checks          map[string]CheckRun                                    `json:"-"`
+	checks          map[string]localreview.Check                           `json:"-"`
 	openingPR       map[string]bool                                        `json:"-"`
 	hostSlots       map[string]int                                         `json:"-"`
 	sessionGone     []func(name string)                                    `json:"-"`

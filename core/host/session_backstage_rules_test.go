@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
+	"github.com/Herrscherd/herrscher/core/internal/session/backstage"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -99,14 +100,14 @@ func TestBackstageAdmissionFollowsTheRealRules(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			h, partDir := backstageRulesHub(t)
-			view, err := backstageFor(tc.ctx(context.Background()), h.st, partDir, h.sessions, tc.target, 10)
+			view, err := newBackstage(h.st, partDir, h.sessions).Read(tc.ctx(context.Background()), tc.target, 10)
 			if err != nil {
-				t.Fatalf("backstageFor: %v", err)
+				t.Fatalf("backstage: %v", err)
 			}
 			if view.Hidden != tc.hidden {
 				t.Fatalf("hidden = %v, want %v (view %+v)", view.Hidden, tc.hidden, view)
 			}
-			if got := entryTexts(view.Entries); !slices.Equal(got, tc.entries) {
+			if got := lineTexts(view.Lines); !slices.Equal(got, tc.entries) {
 				t.Fatalf("entries = %v, want %v", got, tc.entries)
 			}
 		})
@@ -140,10 +141,10 @@ func fillPendingApprovals(t *testing.T, approvals *approvaldesk.Desk) int {
 	return len(approvals.Waiting())
 }
 
-func entryTexts(entries []backstageLine) []string {
+func lineTexts(lines []backstage.Line) []string {
 	var texts []string
-	for idx := range entries {
-		texts = append(texts, entries[idx].Text)
+	for idx := range lines {
+		texts = append(texts, lines[idx].Text)
 	}
 	return texts
 }
@@ -164,7 +165,7 @@ func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 	sessions.register(d)
 	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "corrige X"}}
 
-	if err := sendToSession(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), sessions, input); err != nil {
+	if _, err := sessionLeafFor(verbSend, sessionSendLeaf(testSessionLeafNames(), sessions)).Run(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), input); err != nil {
 		t.Fatalf("send from a session: %v", err)
 	}
 	item, ok := d.Backlog.Next()
@@ -191,7 +192,7 @@ func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 	sessions.register(d)
 	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "bonjour"}}
 
-	if err := sendToSession(context.Background(), sessions, input); err != nil {
+	if _, err := sessionLeafFor(verbSend, sessionSendLeaf(testSessionLeafNames(), sessions)).Run(context.Background(), input); err != nil {
 		t.Fatalf("send from the operator: %v", err)
 	}
 	item, ok := d.Backlog.Next()

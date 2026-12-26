@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -31,9 +32,9 @@ func shareTestStore(t *testing.T, connections ...string) *state.State {
 			t.Fatal(err)
 		}
 	}
-	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
+	declared := func() (map[string]bool, error) { return make(map[string]bool), nil }
 	for _, connID := range connections {
-		if err := store.AddDeclaredConnection(connID, "testbackend", authz.LocalPersonID, false, live); err != nil {
+		if err := store.AddDeclaredConnection(connID, "testbackend", authz.LocalPersonID, false, declared); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -42,9 +43,9 @@ func shareTestStore(t *testing.T, connections ...string) *state.State {
 
 func putShareTest(t *testing.T, store *state.State, connID string, level contracts.Level) {
 	t.Helper()
-	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
+	declared := func() (map[string]bool, error) { return make(map[string]bool), nil }
 	share := connection.Share{Connection: connID, Kind: connection.ShareToPerson, Target: "ana", Level: level, Origin: connection.ShareOriginCommand, GrantedBy: authz.LocalPersonID}
-	if err := store.PutShare(share, live); err != nil {
+	if err := store.PutShare(share, declared); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -129,8 +130,8 @@ func TestEveryChoiceOfAnAccessQuestionParsesBackToItsAnswer(t *testing.T) {
 func TestAPickOnAnUnknownAccessQuestionHasNoPendingChoice(t *testing.T) {
 	rig := newAccessRig(t, shareTestStore(t, shareTestConnection))
 	for _, value := range []string{accessPickPrefix + "gone:once", accessPickPrefix + "gone:maybe"} {
-		if err := answerAccessPick(WithLocalOperator(t.Context()), rig.access, value); !errors.Is(err, errNoPendingChoice) {
-			t.Fatalf("pick %q err = %v, want errNoPendingChoice", value, err)
+		if err := answerAccessPick(WithLocalOperator(t.Context()), rig.access, value); !errors.Is(err, live.ErrNoPendingChoice) {
+			t.Fatalf("pick %q err = %v, want live.ErrNoPendingChoice", value, err)
 		}
 	}
 }

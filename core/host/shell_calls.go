@@ -7,7 +7,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/localreview"
 	"github.com/Herrscherd/herrscher/core/internal/turnsummary"
 )
 
@@ -148,5 +148,5 @@ func (h *hub) syncCheck(session string) {
 		h.st.ClearCheckRun(session)
 		return
 	}
-	h.st.SetCheckRun(session, state.CheckRun{Command: check.Command, State: string(check.State)})
+	h.st.SetCheckRun(session, localreview.Check{Command: check.Command, State: string(check.State)})
 }

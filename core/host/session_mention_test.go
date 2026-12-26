@@ -5,8 +5,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/mention"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -17,70 +21,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func TestASessionMessageStartingWithAnAtNameIsSplitIntoTheNameAndTheMessage(t *testing.T) {
-	candidates := mentionCandidates("  @reviewer relis le diff  ")
-	if len(candidates) != 1 || candidates[0].handle != "reviewer" || candidates[0].rest != "relis le diff" {
-		t.Fatalf("mentionCandidates = %+v, want one candidate reviewer, relis le diff", candidates)
-	}
-}
-
-func TestAnAtNameInsideOrAloneInAMessageIsNotAMention(t *testing.T) {
-	for _, text := range []string{"relis @reviewer", "bonjour @reviewer et toi", "@ relis", "@", "", "a@b.com relis"} {
-		if candidates := mentionCandidates(text); len(candidates) != 0 {
-			t.Fatalf("mentionCandidates(%q) = %+v, want no candidate", text, candidates)
-		}
-	}
-}
-
-func TestAnAtNameMatchesOnlyALiveChildOfTheCurrentSession(t *testing.T) {
-	sessions := []state.Session{
-		{Name: "lead"},
-		{Name: "worker", Parent: "lead", Agent: "reviewer"},
-		{Name: "archived", Parent: "lead", Agent: "archivist", Archived: true},
-		{Name: "stranger", Agent: "reviewer"},
-	}
-	if got := mentionMatches(sessions, "lead", "worker"); !slices.Equal(got, []string{"worker"}) {
-		t.Fatalf("session name matched %v, want [worker]", got)
-	}
-	if got := mentionMatches(sessions, "lead", "reviewer"); !slices.Equal(got, []string{"worker"}) {
-		t.Fatalf("agent name matched %v, want [worker] and not the stranger", got)
-	}
-	if got := mentionMatches(sessions, "lead", "archivist"); len(got) != 0 {
-		t.Fatalf("an archived child matched %v", got)
-	}
-	if got := mentionMatches(sessions, "lead", "stranger"); len(got) != 0 {
-		t.Fatalf("a session that is not a child matched %v", got)
-	}
-}
-
-func TestTwoChildrenNamedTheSameAreAmbiguous(t *testing.T) {
-	sessions := []state.Session{
-		{Name: "lead"},
-		{Name: "alpha", Parent: "lead", Agent: "reviewer"},
-		{Name: "reviewer", Parent: "lead", Agent: "builder"},
-	}
-	if got := mentionMatches(sessions, "lead", "reviewer"); !slices.Equal(got, []string{"alpha", "reviewer"}) {
-		t.Fatalf("matches = %v, want both children listed", got)
-	}
-}
-
-func TestAFlagLeftWithoutAValueDoesNotSwallowTheNextFlag(t *testing.T) {
-	routed := withSendTarget([]string{"session", "send", "--name", "--attachments", "a.png", "--text=@reviewer relis"}, "worker", "relis")
-	want := []string{"session", "send", "--attachments", "a.png", "--name=worker", "--text=relis"}
-	if !slices.Equal(routed, want) {
-		t.Fatalf("withSendTarget = %v, want %v", routed, want)
-	}
-}
-
-func TestTheSendArgumentsKeepTheirAttachmentsAndAuthorAndSwapOnlyTheTargetAndText(t *testing.T) {
-	args := []string{"session", "send", "--name", "lead", "--text", "@reviewer relis", "--attachments", "a.png", "--author", "shan"}
-	routed := withSendTarget(args, "worker", "relis")
-	want := []string{"session", "send", "--attachments", "a.png", "--author", "shan", "--name=worker", "--text=relis"}
-	if !slices.Equal(routed, want) {
-		t.Fatalf("withSendTarget = %v, want %v", routed, want)
-	}
-	if !slices.Equal(args[2:5], []string{"--name", "lead", "--text"}) {
-		t.Fatal("withSendTarget modified the caller's arguments")
+func TestOnlyALiveChildOfTheCurrentSessionMayBeMentioned(t *testing.T) {
+	h := authzHubOver(t, mentionState(
+		t,
+		state.Session{Name: "archived", Parent: "lead", Agent: "archivist", Archived: true},
+		state.Session{Name: "stranger", Agent: "reviewer"},
+	), cli.NewRegistry(clitext.NewMessages()))
+	if children := h.childrenOf("lead"); !slices.Equal(children, []mention.Child{{Name: "worker", Agent: "reviewer"}}) {
+		t.Fatalf("children = %+v, want worker only", children)
 	}
 }
 
@@ -93,9 +41,14 @@ func mentionHub(t *testing.T, st *state.State, sent *[]recordedSend) *hub {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountTestLeaf(t, reg, func(name func(string) contracts.Name) contracts.LeafNode {
-		return sessionSendLeafRunning(name, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
-			*sent = append(*sent, recordedSend{name: in.Get(paramName), text: in.Get("text")})
-			return contracts.Result{}, nil
+		return sessioncmd.Send(name, sessioncmd.SendNeeds{
+			Messages:    clitext.NewMessages(),
+			Limit:       time.Minute,
+			RunsGateway: func(string) bool { return false },
+			Submit: func(_ context.Context, name string, inbound contracts.Inbound, _ exchange.Exchange) error {
+				*sent = append(*sent, recordedSend{name: name, text: inbound.Text})
+				return nil
+			},
 		})
 	})
 	return authzHubOver(t, st, reg)
@@ -247,7 +200,7 @@ func TestAnAtNameAloneWithAnAttachmentGoesToTheChildWithAnEmptyText(t *testing.T
 	var sent []recordedSend
 	h := mentionHub(t, mentionState(t), &sent)
 	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
-	args := append(humanSend("@reviewer"), "--attachments", "a.png")
+	args := append(humanSend("@reviewer"), "--attachments", `["a.png"]`)
 	if _, err := h.Dispatch(ctx, args); err != nil {
 		t.Fatal(err)
 	}

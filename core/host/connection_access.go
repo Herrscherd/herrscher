@@ -123,7 +123,7 @@ func parseAccessPick(value string) (string, connection.Answer, bool) {
 func answerAccessPick(ctx context.Context, access *connection.Access, value string) error {
 	questionID, answer, ok := parseAccessPick(value)
 	if !ok {
-		return errNoPendingChoice
+		return live.ErrNoPendingChoice
 	}
 	return answerAccess(ctx, access, questionID, answer)
 }
@@ -139,7 +139,7 @@ func answerAccessFromApprove(ctx context.Context, access *connection.Access, que
 func answerAccess(ctx context.Context, access *connection.Access, questionID string, answer connection.Answer) error {
 	err := access.Answer(ctx, questionID, answer)
 	if errors.Is(err, connection.ErrNoQuestion) {
-		return errNoPendingChoice
+		return live.ErrNoPendingChoice
 	}
 	return err
 }

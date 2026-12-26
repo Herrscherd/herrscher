@@ -16785,41 +16785,6 @@
     "other": "session {{.Name}} is on a branch forbidden to agents by the worktree rules: it is not pushed"
   },
   {
-    "id": "cli.state.err.line_comment_limit",
-    "description": "Message of the state failure ErrLineCommentLimit, rendered at the operator boundary",
-    "other": "the session keeps the most line comments and replies it can"
-  },
-  {
-    "id": "cli.state.err.line_comment_empty",
-    "description": "Message of the state failure ErrLineCommentEmpty, rendered at the operator boundary",
-    "other": "the line comment text is empty"
-  },
-  {
-    "id": "cli.state.err.line_comment_body",
-    "description": "Message of the state failure ErrLineCommentBody, rendered at the operator boundary",
-    "other": "the line comment text is too long"
-  },
-  {
-    "id": "cli.state.err.line_comment_path",
-    "description": "Message of the state failure ErrLineCommentPath, rendered at the operator boundary",
-    "other": "the line comment path leaves the repository"
-  },
-  {
-    "id": "cli.state.err.line_comment_line",
-    "description": "Message of the state failure ErrLineCommentLine, rendered at the operator boundary",
-    "other": "the line comment line is not a positive number"
-  },
-  {
-    "id": "cli.state.err.line_comment_missing",
-    "description": "Message of the state failure ErrLineCommentMissing, rendered at the operator boundary",
-    "other": "no line comment of the session has this identifier"
-  },
-  {
-    "id": "cli.state.err.line_comment_person",
-    "description": "Message of the state failure ErrLineCommentPerson, rendered at the operator boundary",
-    "other": "an agent cannot resolve a thread a person opened"
-  },
-  {
     "id": "cli.help.param.soul.set_shared.name",
     "description": "Help of the --name param of the command soul set-shared",
     "other": "name of the shared file, only USER.md"
@@ -16873,5 +16838,10 @@
     "id": "cli.help.cmd.soul.set_shared",
     "description": "Help of the command soul set-shared",
     "other": "set the shared text every agent receives (only USER.md); an empty --soul removes it"
+  },
+  {
+    "id": "cli.session.no_turn",
+    "description": "Refusal of session interrupt: Name names a session that has no turn in flight",
+    "other": "the session \"{{.Name}}\" has no turn in flight"
   }
 ]

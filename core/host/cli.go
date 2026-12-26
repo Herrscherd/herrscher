@@ -261,11 +261,17 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		Channel:      func(session state.Session) string { return homes.Shown(session.Conversation()) },
 		Log:          operatorLogger(options.Warnings),
 	})
-	reads, err := recordedSessionReads(sessioncmd.ReadNeeds{Messages: sessions.messages, Language: options.live.Get, Roster: recorded, Conversations: recorded})
+	followers := newFollowers(hostState, sessions, homes, options.live.Get, operatorLogger(options.Warnings))
+	recordedLeaves, err := namedSessionLeaves(func(name func(string) contracts.Name) []contracts.Command {
+		return slices.Concat(
+			sessioncmd.Reads(name, sessioncmd.ReadNeeds{Messages: sessions.messages, Language: options.live.Get, Roster: recorded, Conversations: recorded}),
+			sessioncmd.Follows(name, sessioncmd.FollowNeeds{Messages: sessions.messages, Language: options.live.Get, Followers: followers}),
+		)
+	})
 	if err != nil {
 		return hostDeps{}, err
 	}
-	lot = append(lot, reads...)
+	lot = append(lot, recordedLeaves...)
 	projectService := newProjects(projectHost{messages: sessions.messages, lang: options.live.Get, store: hostState, writes: persistTracker{persists: sessions.persists}})
 	err = errors.Join(
 		mountTerminalFamilies(reg, daemonTerminalRuns(AccountNeeds(sessions.messages, options.live.Get, options.usage))),
@@ -551,13 +557,7 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	if err := reg.MountNative(attach); err != nil {
 		return err
 	}
-	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	adopt := sessionAdoptSalonVerb(name, hostState, sessions)
-	if len(failures) > 0 {
-		return errors.Join(failures...)
-	}
-	return mountSessionFamily(reg, append(slices.Concat(repo, forge, commands), watch, adopt)...)
+	return mountSessionFamily(reg, append(slices.Concat(repo, forge, commands), watch)...)
 }
 
 func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot, directory *connection.Directory, access *connection.Access) (*connectorHost, error) {

@@ -39,7 +39,7 @@ func TestASessionSendAfterTheClosingIsRefusedWithTheClosingNotNotFound(t *testin
 	driver.Backlog.Close(t.Context())
 	err := sessions.Submit(t.Context(), "api", contracts.Inbound{Author: "leo", Text: "passerelle"})
 	assertClosedError(t, err)
-	if _, missing := errors.AsType[*NotFoundError](err); missing {
+	if _, missing := errors.AsType[*live.NotRunningError](err); missing {
 		t.Fatal("a closing session was reported as not found")
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "passerelle" {

@@ -96,7 +96,8 @@ func (c commands) family() (contracts.FamilyNode, error) {
 		leaf(verbList, contracts.EffectRead, c.list).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
 		leaf(verbShow, contracts.EffectRead, c.show).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
 			Param(paramName, clitext.CmdParamAgentShowName, true).Operand(),
-		contracts.Group(cli.TreeName(verbSoul, &failures),
+		contracts.Group(
+			cli.TreeName(verbSoul, &failures),
 			leaf(verbHistory, contracts.EffectRead, c.soulHistory).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
 				Param(paramName, clitext.CmdParamAgentShowName, true).Operand(),
 		),

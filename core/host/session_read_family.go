@@ -7,7 +7,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -35,7 +34,7 @@ func sessionReadCommands(src sessionReadSource) ([]contracts.Command, error) {
 		sessionInfoLeaf(name("info"), src),
 		sessionOverviewLeaf(name("overview"), src),
 		sessionScrollbackLeaf(name("scrollback"), src),
-		sessionContextLeaf(name("context"), src),
+		sessioncmd.Context(name("context"), steerNeeds(src.messages, src.lang, src.store, src.sessions)),
 	}
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)
@@ -43,9 +42,9 @@ func sessionReadCommands(src sessionReadSource) ([]contracts.Command, error) {
 	return commands, nil
 }
 
-func recordedSessionReads(needs sessioncmd.ReadNeeds) ([]contracts.Command, error) {
+func namedSessionLeaves(declare func(name func(string) contracts.Name) []contracts.Command) ([]contracts.Command, error) {
 	var failures []error
-	commands := sessioncmd.Reads(sessionLeafNames(&failures), needs)
+	commands := declare(sessionLeafNames(&failures))
 	return commands, errors.Join(failures...)
 }
 
@@ -72,13 +71,6 @@ func sessionScrollbackLeaf(name contracts.Name, src sessionReadSource) contracts
 	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		b, err := json.Marshal(cliScrollback(log, src.partDir, in.Get(paramName), clitext.CallerLanguage(ctx, src.lang)))
 		return contracts.DataResult(string(b)), err
-	}).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(paramName).
-		Param(paramName, clitext.CmdParamSessionName, true)
-}
-
-func sessionContextLeaf(name contracts.Name, src sessionReadSource) contracts.LeafNode {
-	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-		return cli.Data(sizeSessionContext(ctx, src.store, src.sessions, in.Get(paramName)))
 	}).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true)
 }

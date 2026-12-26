@@ -42,7 +42,7 @@ func TestAStalledGatewayDoesNotHoldTheSignInTellOfAnAbandonableWait(t *testing.T
 	gateway := &stalledNoticeSink{release: make(chan struct{})}
 	t.Cleanup(func() { close(gateway.release) })
 	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
-	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
+	table := tableOf(driver)
 	notice := contracts.Notice{Code: contracts.CodeMCPSignInRequired}
 	returned := make(chan func(context.Context), 1)
 
@@ -62,7 +62,7 @@ func TestAStalledOperatorDoesNotHoldTheSignInPost(t *testing.T) {
 	gateway := &stalledOperatorGateway{release: make(chan struct{})}
 	t.Cleanup(func() { close(gateway.release) })
 	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
-	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
+	table := tableOf(driver)
 	notice := contracts.Notice{Code: contracts.CodeMCPSignInRequired}
 	returned := make(chan func(context.Context) bool, 1)
 
@@ -82,7 +82,7 @@ func TestAStalledOperatorReturnsTheSignInWithdrawWithinItsContext(t *testing.T) 
 	gateway := &stalledOperatorGateway{release: make(chan struct{})}
 	t.Cleanup(func() { close(gateway.release) })
 	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
-	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
+	table := tableOf(driver)
 	notice := contracts.Notice{Code: contracts.CodeMCPSignInRequired}
 	withdraw := operatorSignInNotice{table: table, ledger: silentLedger(t)}.post(context.Background(), "alpha", notice, turnInterrupted("wait-1"))
 
@@ -104,7 +104,7 @@ func TestAStalledGatewayReturnsTheSignInForgetWithinItsContext(t *testing.T) {
 	gateway := &stalledNoticeSink{release: make(chan struct{})}
 	t.Cleanup(func() { close(gateway.release) })
 	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
-	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
+	table := tableOf(driver)
 	notice := contracts.Notice{Code: contracts.CodeMCPSignInRequired}
 	forget := operatorSignInNotice{table: table, ledger: silentLedger(t)}.tell(context.Background(), "alpha", notice, turnInterrupted("wait-1"))
 

@@ -24,19 +24,21 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 		record:      func(string, state.TranscriptEntry) error { recorded = append(recorded, "transcript"); return nil },
 		recordUsage: func(context.Context, state.Session, []usage.Record) { recorded = append(recorded, "usage") },
 	}
-	driver, gate := seedDriver(state.Session{Person: authz.LocalPersonID, Name: "seed-a"}, runtime)
+	sess := state.Session{Person: authz.LocalPersonID, Name: "seed-a"}
+	sink, gate := seedSink(sess, runtime)
+	publish := runtime.publisherThrough(gate, sess)
 
-	driver.publish(contracts.Event{T: eventwire.EventReply})
-	obs.LogCleanup(driver.sink.Transcript(state.TranscriptEntry{}))
-	driver.sink.Usage(t.Context(), []usage.Record{{In: 1}})
+	publish(contracts.Event{T: eventwire.EventReply})
+	obs.LogCleanup(sink.Transcript(state.TranscriptEntry{}))
+	sink.Usage(t.Context(), []usage.Record{{In: 1}})
 	if want := []string{"publish", "transcript", "usage"}; !slices.Equal(recorded, want) {
 		t.Fatalf("while the seed runs the taps recorded %v, want %v", recorded, want)
 	}
 
 	gate.shut()
-	driver.publish(contracts.Event{T: eventwire.EventReply})
-	obs.LogCleanup(driver.sink.Transcript(state.TranscriptEntry{}))
-	driver.sink.Usage(t.Context(), []usage.Record{{In: 1}})
+	publish(contracts.Event{T: eventwire.EventReply})
+	obs.LogCleanup(sink.Transcript(state.TranscriptEntry{}))
+	sink.Usage(t.Context(), []usage.Record{{In: 1}})
 	if want := []string{"publish", "transcript", "usage"}; !slices.Equal(recorded, want) {
 		t.Fatalf("after the seed returned the taps recorded %v, want nothing more than %v", recorded, want)
 	}

@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -53,7 +54,7 @@ func newCohortWorld() *cohortWorld {
 		wt:          &fakeWTC{clean: true, branches: make(map[string]bool)},
 		refusedSeed: "lead-scripter",
 	}
-	seed := func(session, task string, _ handoffSender) bool {
+	seed := func(session, task string, _ backlog.Handoff) bool {
 		if session == world.refusedSeed {
 			return false
 		}

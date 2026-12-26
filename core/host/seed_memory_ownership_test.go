@@ -273,8 +273,8 @@ func TestLocalOneShotReportsAFailedLedgerWrite(t *testing.T) {
 	}
 	ledger := localUsageLedger(partDir, state.NewState(filepath.Join(t.TempDir(), "state.json")), messages, &warnings, discardLogger())
 	runtime.recordUsage = ledger.oneShotRecorder(runtime)
-	driver, gate := seedDriver(state.Session{Person: authz.LocalPersonID, Name: "solo"}, runtime)
-	driver.sink.Usage(t.Context(), []usage.Record{{In: 3, Out: 2}})
+	sink, gate := seedSink(state.Session{Person: authz.LocalPersonID, Name: "solo"}, runtime)
+	sink.Usage(t.Context(), []usage.Record{{In: 3, Out: 2}})
 	gate.shut()
 	if !strings.Contains(warnings.String(), "usage not recorded") || !strings.Contains(warnings.String(), "solo") {
 		t.Fatalf("warnings = %q, want the warn.session_usage line for session solo", warnings.String())

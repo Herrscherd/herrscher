@@ -15,9 +15,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -184,16 +186,16 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 		persists:    oneShot,
 		recalls:     runtime.sessions.recallLedger(),
 		telemetry:   runtime.sessions.telemetryExporter(),
-		renewLease:  runtime.sessions.renewLease,
+		renewLease:  func() { runtime.sessions.renewLease(sess.Name) },
 	})
-	runtime.sessions.observe(sess.Name, driver)
-	defer runtime.sessions.forget(sess.Name, driver)
+	forgetDriver := runtime.sessions.watched(driver)
+	defer forgetDriver()
 	defer awaitOneShotWrites(runtime.messages, oneShot, runtime.warnings, runtime.languageOf(sess))
 	defer gate.shut()
 	pumpCtx, pumpCancel := context.WithCancel(seedCtx)
 	defer pumpCancel()
 	pumpDone := make(chan struct{})
-	go func() { defer close(pumpDone); driver.pump(pumpCtx) }()
+	go func() { defer close(pumpDone); driver.Engine.Run(pumpCtx) }()
 
 	forwardCtx, stopForward := context.WithCancel(seedCtx)
 	defer stopForward()
@@ -212,9 +214,9 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 		}
 		stopForward()
 	}
-	reply, replyErr := driver.SeedAndWaitWithTurnID(seedCtx, task, turnID, seedExchange(ctx))
+	reply, replyErr := driver.Backlog.Ask(seedCtx, backlog.Seed{Task: task, TurnID: turnID, From: authz.PrincipalFrom(ctx).Session})
 	if replyErr == nil {
-		driver.awaitTurnRelease(seedCtx)
+		driver.Engine.AwaitRest(seedCtx)
 	}
 	stopSeedWork()
 	joined, bridgeRunErr := endBridge(seedCtx, bridgeErr, grace, stopBridge)
@@ -249,7 +251,7 @@ func closeAll(closers []io.Closer) {
 
 func seedReplyError(replyErr, bridgeRunErr error) error {
 	if replyErr != nil {
-		if errors.Is(replyErr, errSeedTimeout) && bridgeRunErr != nil {
+		if errors.Is(replyErr, backlog.ErrTimeout) && bridgeRunErr != nil {
 			return bridgeRunErr
 		}
 		return replyErr
@@ -300,15 +302,48 @@ func (r oneShotSeedRuntime) sinkThrough(gate *seedGate, sess state.Session) sess
 			gate.admit(clitext.SeedLateUsage, func() { r.recordUsage(turnCtx, sess, records) })
 		}
 	}
+	sink.Marks = r.marksThrough(gate, sess.Name)
+	return sink
+}
+
+func (r oneShotSeedRuntime) marksThrough(gate *seedGate, session string) seedMarks {
+	var marks seedMarks
 	if r.resume != nil {
-		sink.Resume = func(token string) {
-			gate.admit(clitext.SeedLateResume, func() { r.resume(sess.Name, token) })
+		marks.resume = func(token string) {
+			gate.admit(clitext.SeedLateResume, func() { r.resume(session, token) })
 		}
 	}
 	if r.clearTaskDone != nil {
-		sink.TurnOpened = func(string) { r.clearTaskDone(sess.Name) }
+		marks.opened = func() { r.clearTaskDone(session) }
 	}
-	return sink
+	return marks
+}
+
+type seedMarks struct {
+	opened func()
+	resume func(token string)
+}
+
+func (m seedMarks) Opened(context.Context, string, string) {
+	if m.opened != nil {
+		m.opened()
+	}
+}
+
+func (m seedMarks) Finished(_, token string) {
+	m.keep(token)
+}
+
+func (m seedMarks) Interrupted(_, token string) {
+	m.keep(token)
+}
+
+func (seedMarks) Settled(string) {}
+
+func (m seedMarks) keep(token string) {
+	if token != "" && m.resume != nil {
+		m.resume(token)
+	}
 }
 
 func forwardToBridge(ctx context.Context, from <-chan contracts.Event, bridgeIn chan<- contracts.Event) {

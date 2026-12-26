@@ -42,7 +42,7 @@ func parseGatewayInstant(t *testing.T, text string) time.Time {
 
 func TestApproveListJSONCarriesTheDeadlineAndRiskOfEachPendingApproval(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.register("s1", newApprovalStreamDriver(func(string, contracts.Event) {}))
+	sessions.register(newApprovalStreamDriver(func(string, contracts.Event) {}))
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
 	approvalSessions{sessions: sessions}.RecordRisk("s1", req, approval.RiskHigh)
 	approvals := testApprovals(t, servedTo(sessions))
@@ -68,7 +68,7 @@ func TestApproveListShowsTheSameDeadlineAndRiskAsTheGateway(t *testing.T) {
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{}}
 	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw}), operator: fixedLanguageSource(i18n.English)})
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.register("s1", driver)
+	sessions.register(driver)
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
 	approvalSessions{sessions: sessions}.RecordRisk("s1", req, approval.RiskMedium)
 	approvals := testApprovals(t, servedTo(sessions))
@@ -114,7 +114,7 @@ func TestApproveListShowsTheAccessQuestionDeadlineAsTheGateway(t *testing.T) {
 		publish:  func(event contracts.Event) { tapped = append(tapped, event) },
 	})
 	question := rig.ask(t, contracts.LevelRead)
-	driver.askAccess(context.Background(), question)
+	askAccess(context.Background(), driver, question)
 	gatewayDeadline, ok := gatewayText(tapped, eventwire.EventApproval, question.ID)
 	if !ok {
 		t.Fatal("the gateway was not sent the access question deadline")

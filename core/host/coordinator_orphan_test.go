@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -22,7 +23,7 @@ func cancelledContext() context.Context {
 }
 
 func orphanCoordinator(closer *fakeCloser, agents fakeAgents, sessions []state.Session) *coordinator {
-	seed := func(string, string, handoffSender) bool { return false }
+	seed := func(string, string, backlog.Handoff) bool { return false }
 	return newCoordinator(clitext.NewMessages(), &fakeCreator{}, agents, &fakeWTC{clean: true}, fakeSessions{list: sessions}, closer, seed)
 }
 

@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/record"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -78,12 +79,7 @@ func (h *hub) interruptionAnnounced(name, turnID string) bool {
 }
 
 func interruptedTurnEntry(turnID string) state.TranscriptEntry {
-	return state.TranscriptEntry{
-		Ts:     time.Now().UTC().Format(time.RFC3339Nano),
-		Role:   "notice",
-		Kind:   turnInterruptedKind,
-		TurnID: turnID,
-	}
+	return transcriptEntry(record.Interruption(turnID, time.Now().UTC()))
 }
 
 func (h *hub) announceInterruptedTurn(sess state.Session) bool {

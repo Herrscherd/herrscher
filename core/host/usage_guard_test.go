@@ -21,8 +21,8 @@ func TestASeedRecordsTheUsageOfItsTurn(t *testing.T) {
 		recorded = append(recorded, records...)
 	}}
 
-	driver, _ := seedDriver(state.Session{Person: authz.LocalPersonID, Name: "seed-a"}, runtime)
-	driver.sink.Usage(t.Context(), []usage.Record{{In: 7, Out: 3, Cost: 0.02}})
+	sink, _ := seedSink(state.Session{Person: authz.LocalPersonID, Name: "seed-a"}, runtime)
+	sink.Usage(t.Context(), []usage.Record{{In: 7, Out: 3, Cost: 0.02}})
 
 	if owner != "seed-a" || len(recorded) != 1 || recorded[0].In != 7 {
 		t.Fatalf("one-shot usage not recorded for its session: owner %q, records %+v", owner, recorded)

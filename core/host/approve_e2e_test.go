@@ -101,7 +101,7 @@ func newApprovalRegistry(t *testing.T, menus *menuRecorder) *cli.Registry {
 	}
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	t.Setenv(envx.SessionTokenVar, sessionTab.issueToken("s1"))
-	sessionTab.register("s1", testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: menus, Reader: menus})}))
+	sessionTab.register(testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: menus, Reader: menus})}))
 	approvals := testApprovals(t, servedTo(sessionTab))
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, approvals, consentOver(st, approvals), sessionTab, accessOver(t, st, sessionTab), nil); err != nil {

@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
@@ -21,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -31,7 +34,8 @@ import (
 const quietWindow = 150 * time.Millisecond
 
 type compactFixture struct {
-	driver            *sessionDriver
+	driver            *live.Session
+	link              *bridgelink.Link
 	toBridge          chan contracts.Event
 	from              chan contracts.Event
 	mu                sync.Mutex
@@ -86,7 +90,7 @@ func (f *compactFixture) tap(event contracts.Event) {
 	f.mu.Lock()
 	f.emitted = append(f.emitted, event)
 	if event.T == eventwire.EventCompactionDone {
-		f.endedWhileRunning = f.driver.compaction.Running()
+		f.endedWhileRunning = f.driver.Compaction.Running()
 	}
 	f.mu.Unlock()
 	select {
@@ -134,6 +138,7 @@ func newConfiguredCompactFixture(t *testing.T, vendor string, policy *compaction
 		percent: func() int { return int(f.percent.Load()) },
 	}
 	configure(&needs)
+	f.link = needs.link
 	f.driver = testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	stopped := make(chan struct{})
@@ -145,7 +150,7 @@ func newConfiguredCompactFixture(t *testing.T, vendor string, policy *compaction
 	go f.relayAnswers(ctx, bridgeIn)
 	go func() {
 		defer close(stopped)
-		f.driver.run(ctx)
+		f.driver.Run(ctx)
 	}()
 	return f
 }
@@ -187,10 +192,10 @@ func compactPolicy(t *testing.T, percent int) *compaction.Policy {
 	return policyOf(t, compactSettings(percent))
 }
 
-func askCompaction(t *testing.T, d *sessionDriver) {
+func askCompaction(t *testing.T, d *live.Session) {
 	t.Helper()
-	joined, err := d.compaction.Request("", func() bool {
-		return d.enqueue(queued{ev: contracts.Event{T: eventwire.EventCompactNow}}) == nil
+	joined, err := d.Compaction.Request("", func() bool {
+		return d.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventCompactNow}}) == nil
 	})
 	if err != nil || joined {
 		t.Fatalf("compaction request = joined %t, %v, want it queued", joined, err)
@@ -228,7 +233,7 @@ func expectNoFrame(t *testing.T, f *compactFixture) {
 
 func openTurn(t *testing.T, f *compactFixture, tokensIn int) {
 	t.Helper()
-	mustPush(t, f.driver.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}})
+	mustPush(t, f.driver.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}})
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}
@@ -287,7 +292,7 @@ func TestCompactionIsNotRunningWhenItsEndIsAnnounced(t *testing.T) {
 
 func TestCompactionNeverOverlapsATurn(t *testing.T) {
 	f := newCompactFixture(t, compactPolicy(t, 92))
-	mustPush(t, f.driver.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}})
+	mustPush(t, f.driver.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}})
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}
@@ -367,11 +372,11 @@ func TestAbortedTurnDoesNotReuseThePreviousReading(t *testing.T) {
 	openTurn(t, f, 150_000)
 	expectNoFrame(t, f)
 	f.percent.Store(50)
-	mustPush(t, f.driver.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "tour coupé"}})
+	mustPush(t, f.driver.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "tour coupé"}})
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}
-	f.driver.link.HangUp()
+	f.link.HangUp()
 	expectNoFrame(t, f)
 	if started := f.emittedOf(eventwire.EventCompactionStarted); len(started) != 0 {
 		t.Fatalf("an aborted turn started a compaction on the reading of the previous turn: %+v", started)

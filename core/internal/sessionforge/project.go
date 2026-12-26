@@ -8,9 +8,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
-// PullList is a listing of open pull requests. Truncated tells that there are more.
+// PullList is a listing of open pull requests. Truncated tells that there are more, and Viewer is the connected account's login, empty when unknown.
 type PullList struct {
 	Items     []contracts.PullRequestSummary
+	Viewer    string
 	Truncated bool
 }
 
@@ -22,7 +23,18 @@ func (d *Desk) ProjectIssues(ctx context.Context, dir string) (IssueList, error)
 	if err != nil {
 		return IssueList{}, err
 	}
-	return tracker.issues(ctx, IssueFilter{})
+	list, err := tracker.issues(ctx, IssueFilter{})
+	if err != nil {
+		return IssueList{}, err
+	}
+	list.Viewer = d.viewerOf(ctx, tracker.forge)
+	return list, nil
+}
+
+func (d *Desk) viewerOf(ctx context.Context, client contracts.Forge) string {
+	ctx, cancel := context.WithTimeout(ctx, d.needs.AccountLimit)
+	defer cancel()
+	return connectionLogin(ctx, client)
 }
 
 // ProjectPulls lists the open pull requests of the repository whose clone is at dir.
@@ -43,7 +55,7 @@ func (d *Desk) ProjectPulls(ctx context.Context, dir string) (PullList, error) {
 	if err != nil {
 		return PullList{}, err
 	}
-	return PullList{Items: pulls, Truncated: truncated}, nil
+	return PullList{Items: pulls, Viewer: d.viewerOf(ctx, tracker.forge), Truncated: truncated}, nil
 }
 
 func (d *Desk) projectOrigin(ctx context.Context, dir string) (origin, error) {

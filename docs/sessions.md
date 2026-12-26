@@ -590,9 +590,11 @@ issues of the project's repository, read through the forge of its `origin` remot
 with no session. Pull requests are left out. The answer is
 `{"issues": [...], "truncated": <bool>}`. `herrscher forge pulls` takes the same
 parameters and answers `{"pullRequests": [...], "truncated": <bool>}`, each entry
-with the same keys as a session's pull request status (`number`, `title`, `url`,
-`state` at `open`, `draft`, `head`, `base`, and `author`). It goes through the
-forge's pull request listing port. A forge plugin that does not implement that
+with `number`, `title`, `url`, `state` at `open`, `draft`, `head`, `base`,
+`author`, `checks`, `labels` and `updatedAt`. Entries of both listings carry
+`assignees`, the logins the forge gives, and `assignedToYou`, left out when the
+connected account is not known. `forge pulls` goes through the forge's pull
+request listing port. A forge plugin that does not implement that
 port answers a refusal that it cannot list pull requests yet. Both listings are
 readable by the interface.
 

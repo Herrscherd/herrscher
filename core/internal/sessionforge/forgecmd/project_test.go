@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
@@ -16,10 +18,18 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 )
 
+func (f *fakeIssueForge) Connection(context.Context) (contracts.ForgeConnection, error) {
+	return contracts.ForgeConnection{}, contracts.ErrForgeNotConnected
+}
+
 type fakePullForge struct {
 	contracts.Forge
 
 	pulls []contracts.PullRequestSummary
+}
+
+func (f *fakePullForge) Connection(context.Context) (contracts.ForgeConnection, error) {
+	return contracts.ForgeConnection{Login: "Alice"}, nil
 }
 
 func (f *fakePullForge) OpenPullRequests(_ context.Context, _ contracts.ForgeRepoRef, page contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
@@ -100,7 +110,18 @@ func TestForgePullsListsOpenPullRequestsThroughTheListingPort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pull, err := contracts.NewPullRequestSummary(ref, "Add", "https://forge.example.test/acme/widget/pull/7", head, base, false, "alice")
+	pull, err := contracts.NewPullRequestSummary(contracts.PullRequestFields{
+		Ref:       ref,
+		Title:     "Add",
+		URL:       "https://forge.example.test/acme/widget/pull/7",
+		Head:      head,
+		Base:      base,
+		Author:    "bob",
+		UpdatedAt: time.Date(2026, time.December, 20, 11, 30, 0, 0, time.FixedZone("", 3600)),
+		Labels:    []string{"ui"},
+		Assignees: []contracts.ForgeActor{{Login: "alice"}},
+		Checks:    contracts.ChecksPending,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,6 +137,12 @@ func TestForgePullsListsOpenPullRequestsThroughTheListingPort(t *testing.T) {
 			Head   string `json:"head"`
 			Base   string `json:"base"`
 			Author string `json:"author"`
+
+			Checks        string   `json:"checks"`
+			Labels        []string `json:"labels"`
+			UpdatedAt     string   `json:"updatedAt"`
+			Assignees     []string `json:"assignees"`
+			AssignedToYou bool     `json:"assignedToYou"`
 		} `json:"pullRequests"`
 	}
 	if err := json.Unmarshal([]byte(out), &listing); err != nil {
@@ -125,8 +152,14 @@ func TestForgePullsListsOpenPullRequestsThroughTheListingPort(t *testing.T) {
 		t.Fatalf("listing = %s, want one pull request", out)
 	}
 	got := listing.PullRequests[0]
-	if got.Number != 7 || got.Head != "feat" || got.Base != "main" || got.Author != "alice" {
-		t.Fatalf("pull request = %+v, want #7 feat into main by alice", got)
+	if got.Number != 7 || got.Head != "feat" || got.Base != "main" || got.Author != "bob" {
+		t.Fatalf("pull request = %+v, want #7 feat into main by bob", got)
+	}
+	if got.Checks != "pending" || !slices.Equal(got.Labels, []string{"ui"}) || got.UpdatedAt != "2026-12-20T10:30:00Z" {
+		t.Errorf("pull request = %+v, want pending checks, the ui label and its date in UTC", got)
+	}
+	if !slices.Equal(got.Assignees, []string{"alice"}) || !got.AssignedToYou {
+		t.Errorf("pull request = %+v, want it assigned to the connected account", got)
 	}
 }
 

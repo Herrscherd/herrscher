@@ -3,6 +3,8 @@ package forgecmd
 import (
 	"context"
 	"encoding/json"
+	"slices"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -18,9 +20,30 @@ const (
 	paramRepo    = "repo"
 )
 
+type pullView struct {
+	Number    int      `json:"number"`
+	Title     string   `json:"title"`
+	URL       string   `json:"url"`
+	State     string   `json:"state"`
+	Draft     bool     `json:"draft"`
+	Head      string   `json:"head"`
+	Base      string   `json:"base"`
+	Author    string   `json:"author"`
+	Checks    string   `json:"checks"`
+	Labels    []string `json:"labels"`
+	UpdatedAt string   `json:"updatedAt,omitempty"`
+
+	assignedView
+}
+
+type assignedView struct {
+	Assignees     []string `json:"assignees"`
+	AssignedToYou *bool    `json:"assignedToYou,omitempty"`
+}
+
 type pullListing struct {
-	PullRequests []statusView `json:"pullRequests"`
-	Truncated    bool         `json:"truncated"`
+	PullRequests []pullView `json:"pullRequests"`
+	Truncated    bool       `json:"truncated"`
 }
 
 func (c commands) projectIssues(name naming) contracts.LeafNode {
@@ -58,19 +81,52 @@ func (c commands) onProject(name contracts.Name, read func(ctx context.Context, 
 }
 
 func viewOfPulls(list sessionforge.PullList) pullListing {
-	views := make([]statusView, 0, len(list.Items))
+	views := make([]pullView, 0, len(list.Items))
 	for index := range list.Items {
 		pull := list.Items[index]
-		views = append(views, statusView{
-			Number: pull.Ref().Number(),
-			Title:  pull.Title(),
-			URL:    pull.URL(),
-			State:  clitext.PullRequestStateID(contracts.PullRequestOpen),
-			Draft:  pull.Draft(),
-			Head:   pull.Head().String(),
-			Base:   pull.Base().String(),
-			Author: pull.Author(),
+		views = append(views, pullView{
+			Number:       pull.Ref().Number(),
+			Title:        pull.Title(),
+			URL:          pull.URL(),
+			State:        clitext.PullRequestStateID(contracts.PullRequestOpen),
+			Draft:        pull.Draft(),
+			Head:         pull.Head().String(),
+			Base:         pull.Base().String(),
+			Author:       pull.Author(),
+			Checks:       pull.Checks().String(),
+			Labels:       listed(pull.Labels()),
+			UpdatedAt:    stampOf(pull.UpdatedAt()),
+			assignedView: assignedOf(pull.Assignees(), list.Viewer),
 		})
 	}
 	return pullListing{PullRequests: views, Truncated: list.Truncated}
+}
+
+func listed(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+	return values
+}
+
+func stampOf(at time.Time) string {
+	if at.IsZero() {
+		return ""
+	}
+	return at.UTC().Format(time.RFC3339)
+}
+
+func assignedOf(assignees []contracts.ForgeActor, viewer string) assignedView {
+	view := assignedView{Assignees: make([]string, 0, len(assignees))}
+	for _, assignee := range assignees {
+		view.Assignees = append(view.Assignees, assignee.Login)
+	}
+	if viewer == "" {
+		return view
+	}
+	mine := slices.ContainsFunc(view.Assignees, func(login string) bool {
+		return sessionforge.SameAccount(login, viewer)
+	})
+	view.AssignedToYou = &mine
+	return view
 }

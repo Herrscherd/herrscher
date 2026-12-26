@@ -85,7 +85,7 @@ func TestADeclaredUnreconciledLeafSkipsTheReconciliationAndAnOrdinaryLeafDoesNot
 	for _, args := range [][]string{
 		{nsSession, verbSeed, "--name", "s1"},
 		{nsSession, "fork", "--name", "s1"},
-		{nsSession, verbHandoff, "--name", "s1"},
+		{nsSession, "handoff", "--name", "s1"},
 		{nsSession, "seal"},
 	} {
 		if h.reconciles(args) {
@@ -93,10 +93,10 @@ func TestADeclaredUnreconciledLeafSkipsTheReconciliationAndAnOrdinaryLeafDoesNot
 		}
 	}
 	for args, want := range map[string]time.Duration{
-		nsSession + " " + verbSeed:    seedLimit,
-		nsSession + " fork":           sessionSpawnLimit,
-		nsSession + " " + verbHandoff: handoffLimit,
-		nsSession + " seal":           sessionMergeLimit,
+		nsSession + " " + verbSeed: seedLimit,
+		nsSession + " fork":        sessionSpawnLimit,
+		nsSession + " handoff":     handoffLimit,
+		nsSession + " seal":        sessionMergeLimit,
 	} {
 		if got := h.reg.DeclaredBound(strings.Fields(args)); got != want {
 			t.Fatalf("%s bound = %v, want its declared %v", args, got, want)

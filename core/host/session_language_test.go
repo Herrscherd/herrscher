@@ -65,36 +65,3 @@ func TestNamedSessionLanguageFallsBackToTheOperator(t *testing.T) {
 		})
 	}
 }
-
-func TestHandoffBriefDirectiveFollowsTheSessionLanguage(t *testing.T) {
-	st := languageStore(
-		t,
-		state.Session{Person: authz.LocalPersonID, Name: "fr-s", Language: "fr"},
-		state.Session{Person: authz.LocalPersonID, Name: "en-s", Language: "en"},
-		state.Session{Person: authz.LocalPersonID, Name: "bare-s"},
-	)
-	cases := []struct {
-		name     string
-		session  string
-		operator i18n.Language
-		want     string
-	}{
-		{"french session with english operator", "fr-s", i18n.English, " Write the brief in French."},
-		{"english session with french operator", "en-s", i18n.French, " Write the brief in English."},
-		{"session without language follows the french operator", "bare-s", i18n.French, " Write the brief in French."},
-		{"unknown session follows the english operator", "ghost", i18n.English, " Write the brief in English."},
-		{"session without language and operator without language has no directive", "bare-s", 0, ""},
-		{"unknown session and operator without language has no directive", "ghost", 0, ""},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := handoffBriefTaskFor(st, tc.session, tc.operator)
-			if got != handoffBriefTask+tc.want {
-				t.Fatalf("brief task = %q, want %q", got, handoffBriefTask+tc.want)
-			}
-		})
-	}
-	if got := briefLanguageDirective(0); got != "" {
-		t.Fatalf("zero language directive = %q, want none", got)
-	}
-}

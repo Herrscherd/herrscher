@@ -618,6 +618,14 @@ left under `.herrscher-sessions/<instance>/` with no session appears as an orpha
 with `"session": null`. A plain directory there that is not a worktree of the
 repository is skipped.
 
+Each entry carries a `host` field: `""` for this machine, and the name of the
+declared host for a worktree read on that host. The declared hosts are read in
+parallel, each within 30 seconds, and only their worktrees are read: a host
+never answers for the hosts it declares. A host that does not answer is named in
+`"unreachable"`, sorted, and that key is absent when every host answered. A remote
+worktree carries a session only when a session of this machine holds it; the
+sessions of other instances are not read.
+
 ```json
 {"worktrees": [
   {"path": "/repo/.herrscher-sessions/ab12/alpha", "repo": "/repo",
@@ -716,7 +724,13 @@ is not atomic with it.
 
 `herrscher worktree delete --path=<chemin> [--force] --json` removes one worktree
 of a project. The path must be exactly the `path` that `worktree list` gives for
-it. The branch of the worktree is kept: the command never deletes a branch.
+it. With `--host=<nom>`, the worktree is removed on that declared host instead,
+and the path is the one that the host gives in its `worktree list`; an unknown
+host is refused with a localized message. A remote removal refuses a worktree
+that a session of this machine holds, a path outside the sessions folder of this
+instance, and a dirty worktree unless `--force` is given, as a local removal does;
+it does not run the checks of an orphan commit or of a broken folder, which only
+a local removal makes. The branch of the worktree is kept: the command never deletes a branch.
 It is an admin verb: an owner or an operator runs it, a member or a viewer is
 refused, and every session and steward is refused whatever its role
 (`never-for-session`), as with `prune-merged`. Its answer is

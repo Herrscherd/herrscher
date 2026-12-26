@@ -14,6 +14,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
+// InventorySub is the verb a host answers with the worktrees of the repositories it is given.
+const InventorySub = "inventory"
+
 const (
 	flagInstance = "--instance"
 	flagName     = "--name"
@@ -205,8 +208,30 @@ func (r *Remote) materialize(ctx context.Context, flags []string, payload io.Rea
 	return nil
 }
 
+// ListWorktrees returns the JSON the host answers for the worktrees of this instance in repos, sent on standard input.
+func (r *Remote) ListWorktrees(ctx context.Context, repos []string) ([]byte, error) {
+	payload, err := json.Marshal(inventoryPayload{Repos: repos})
+	if err != nil {
+		return nil, err
+	}
+	var out json.RawMessage
+	if err := r.exchange(ctx, []string{subWorktree, InventorySub, flagInstance, r.instanceID}, bytes.NewReader(payload), &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+type inventoryPayload struct {
+	Repos []string `json:"repos"`
+}
+
 func (r *Remote) call(ctx context.Context, argv []string, into any) error {
+	return r.exchange(ctx, argv, nil, into)
+}
+
+func (r *Remote) exchange(ctx context.Context, argv []string, stdin io.Reader, into any) error {
 	cmd := r.run.Command(ctx, "", append([]string{r.bin}, argv...)...)
+	cmd.Stdin = stdin
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	what := strings.Join(argv[:2], " ")

@@ -145,8 +145,8 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	return reg.MountNative(vaultNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
 }
 
-func mountStateFamilies(reg *cli.Registry, messages *clitext.Messages, options Options, hostState *state.State, inventory *worktree.Inventory, desk *sessionforge.Desk, daemon service.Daemon, projectService *projects.Projects) error {
-	worktreeNode, err := worktreecmd.Family(inventory, worktreeRules{projects: projectService}, messages, options.languageSource())
+func mountStateFamilies(reg *cli.Registry, messages *clitext.Messages, options Options, hostState *state.State, inventory *worktree.Inventory, remotes worktree.Remotes, desk *sessionforge.Desk, daemon service.Daemon, projectService *projects.Projects) error {
+	worktreeNode, err := worktreecmd.Family(inventory, remotes, worktreeRules{projects: projectService}, messages, options.languageSource())
 	if err != nil {
 		return err
 	}
@@ -266,7 +266,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	projectService := newProjects(projectHost{messages: sessions.messages, lang: options.live.Get, store: hostState, writes: persistTracker{persists: sessions.persists}})
 	err = errors.Join(
 		mountTerminalFamilies(reg, daemonTerminalRuns(AccountNeeds(sessions.messages, options.live.Get))),
-		mountStateFamilies(reg, sessions.messages, options, hostState, inventory, desk, daemon, projectService),
+		mountStateFamilies(reg, sessions.messages, options, hostState, inventory, hostRemotes{placer: placer, store: hostState}, desk, daemon, projectService),
 		mountAgents(ctx, reg, agentHost{messages: sessions.messages, lang: options.languageSource(), warnings: options.Warnings, store: hostState, agents: agents, voices: voices, models: models, gateways: options.gatewayKinds}),
 	)
 	if err != nil {

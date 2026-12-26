@@ -43,7 +43,7 @@ func RunWorktree(ctx context.Context, messages *clitext.Messages, args []string)
 	if sub == worktreeSubMove {
 		return runWorktreeMove(ctx, messages, input)
 	}
-	needsRepo := sub != worktreeSubMaterialize
+	needsRepo := sub != worktreeSubMaterialize && sub != worktreeSubInventory
 	needsName := worktreeNamed(sub)
 	if (needsRepo && input.Get(worktreeParamRepo) == "") || (needsName && input.Get(paramName) == "") {
 		return &worktreeFlagsError{Sub: sub}
@@ -63,6 +63,7 @@ const (
 	worktreeSubMove        = "move"
 	worktreeSubMaterialize = "materialize"
 	worktreeSubDropBranch  = "drop-branch"
+	worktreeSubInventory   = worktree.InventorySub
 )
 
 const (
@@ -102,6 +103,8 @@ func worktreeDeclarationOf(sub string) (worktreeDeclaration, bool) {
 		return worktreeDeclaration{values: []string{worktreeParamRepo, worktreeParamInstance, worktreeParamWorktree, worktreeParamOp, worktreeParamBackend, worktreeParamToken, worktreeParamManifest, worktreeParamProfile, worktreeParamTarget, worktreeParamCopy}}, true
 	case worktreeSubMaterialize:
 		return worktreeDeclaration{values: []string{worktreeParamWorktree}, flags: []string{worktreeParamMCP}}, true
+	case worktreeSubInventory:
+		return worktreeDeclaration{values: []string{worktreeParamInstance}}, true
 	}
 	return worktreeDeclaration{}, false
 }
@@ -116,11 +119,11 @@ func IsWorktreeFacade(args []string) bool {
 }
 
 func worktreeNamed(sub string) bool {
-	return sub != worktreeSubMaterialize && sub != worktreeSubDropBranch
+	return sub != worktreeSubMaterialize && sub != worktreeSubDropBranch && sub != worktreeSubInventory
 }
 
 func namespacedWorktreeSub(sub string) bool {
-	return sub == worktreeSubCreate || sub == worktreeSubPreExisting || sub == worktreeSubRemove
+	return sub == worktreeSubCreate || sub == worktreeSubPreExisting || sub == worktreeSubRemove || sub == worktreeSubInventory
 }
 
 func worktreeLeaf(sub string, declaration worktreeDeclaration) (contracts.LeafNode, error) {
@@ -166,6 +169,8 @@ func runWorktreeSub(ctx context.Context, messages *clitext.Messages, sub string,
 			return err
 		}
 		return emitJSON(map[string]bool{"dropped": dropped})
+	case worktreeSubInventory:
+		return inventoryWorktrees(ctx, messages, input.Get(worktreeParamInstance), os.Stdin)
 	case worktreeSubMaterialize:
 		if input.Bool(worktreeParamMCP) {
 			return provisionWorktreeMCP(ctx, messages, clitext.ClientLanguage(), input.Get(worktreeParamWorktree), os.Stdin)

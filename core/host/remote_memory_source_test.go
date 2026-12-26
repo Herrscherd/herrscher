@@ -273,7 +273,7 @@ func TestARestartedRemoteMemoryIsReachedAtItsNewAddress(t *testing.T) {
 
 	stop()
 	restarted := &fakeMemory{nodes: map[string]contracts.Node{"skill/after": {Key: "skill/after", Kind: contracts.KindSkill}}}
-	defer announceMemory(t, natsURL, restarted)()
+	t.Cleanup(announceMemory(t, natsURL, restarted))
 
 	if got := borrowOnce(t, remote); got != "skill/after" {
 		t.Fatalf("read %q after the restart, want what the restarted memory holds", got)

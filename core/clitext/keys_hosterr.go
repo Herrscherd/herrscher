@@ -181,7 +181,6 @@ const (
 	HostFaultDaemonInstanceUnrecorded     = "cli.host.fault.daemon_instance_unrecorded"
 	HostFaultNoRuntimeDir                 = "cli.host.fault.no_runtime_dir"
 	HostFaultHubClosed                    = "cli.host.fault.hub_closed"
-	HostFaultSeedTimedOut                 = "cli.host.fault.seed_timed_out"
 	HostFaultBackstageLimit               = "cli.host.fault.backstage_limit"
 	HostFaultDelegatePostureEscalation    = "cli.host.fault.delegate_posture_escalation"
 	HostFaultStillStopping                = "cli.host.fault.still_stopping"
@@ -380,7 +379,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultDaemonInstanceUnrecorded:     nil,
 		HostFaultNoRuntimeDir:                 nil,
 		HostFaultHubClosed:                    nil,
-		HostFaultSeedTimedOut:                 nil,
 		HostFaultBackstageLimit:               nil,
 		HostFaultDelegatePostureEscalation:    nil,
 		HostFaultStillStopping:                nil,

@@ -7,7 +7,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -141,20 +140,6 @@ type UnknownAgentError struct {
 
 func (e *UnknownAgentError) Error() string {
 	return fmt.Sprintf("unknown agent %q: create it with `agent create %s`", e.Name, e.Name)
-}
-
-// UnknownApprovalModeError reports an approval mode name that is not one of approval.Modes().
-type UnknownApprovalModeError struct {
-	Mode string
-}
-
-func (e *UnknownApprovalModeError) Error() string {
-	return fmt.Sprintf("unknown approval mode %q: %s", e.Mode, clitext.Choices(approval.ModeNames()).Text(i18n.English))
-}
-
-// Notice returns the notice that renders UnknownApprovalModeError in the caller's language.
-func (e *UnknownApprovalModeError) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeUnknownApprovalMode, Args: []contracts.Arg{contracts.Text("Mode", e.Mode), contracts.List("Modes", approval.ModeNames())}}
 }
 
 // UnsupportedHomeTypeError reports a home channel kind the manager cannot open sessions in.

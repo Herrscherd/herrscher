@@ -116,7 +116,7 @@ func startNATS(t *testing.T) string {
 	return srv.ClientURL()
 }
 
-func announceMemory(t *testing.T, natsURL string, mem contracts.Memory, opts ...grpc.ServerOption) (stop func()) {
+func announceMemory(t *testing.T, natsURL string, mem contracts.Memory, opts ...grpc.ServerOption) func() {
 	t.Helper()
 	return announceMemoryAs(t, natsURL, "memory-0", mem, opts...)
 }

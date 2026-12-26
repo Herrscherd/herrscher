@@ -9,8 +9,8 @@ import (
 
 var errForeignHome = errors.New("the home directory belongs to another user")
 
-// ReachUserCommands appends ~/.local/bin, where the vendor CLIs install themselves, to the PATH of this process. An ssh
-// command or a service starts without it. The home of another user, which sudo can leave in place, adds nothing.
+// ReachUserCommands appends ~/.local/bin, where the vendor CLIs install themselves, to the PATH of this process.
+// An ssh command or a service starts without it.
 func ReachUserCommands() error {
 	home, err := os.UserHomeDir()
 	if err != nil {

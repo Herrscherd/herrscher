@@ -68,13 +68,12 @@ func closedWithProjection(t *testing.T, retire func(context.Context, string) ([]
 }
 
 func TestAProjectionRetireReportsTheSetAsideWithoutAPath(t *testing.T) {
-	bare := closedWithProjection(t, func(context.Context, string) ([]string, error) { return nil, nil })
 	out := closedWithProjection(t, func(context.Context, string) ([]string, error) {
 		return []string{".kept/quiet/web-1"}, nil
 	})
-	note, extends := strings.CutPrefix(out, bare)
-	if !extends || strings.Count(note, quoted("quiet")) != 1 {
-		t.Fatalf("note = %q after %q, want the session name quoted once", note, bare)
+	_, note, extends := strings.Cut(out, "\n")
+	if !extends || strings.Count(note, "`quiet`") != 1 {
+		t.Fatalf("close replied %q, want a note quoting the session name once", out)
 	}
 	if strings.Contains(note, ".kept") || strings.Contains(note, "web-1") {
 		t.Fatalf("note = %q, want no path in it", note)

@@ -2,13 +2,13 @@ package lifecycle
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -64,10 +64,8 @@ func TestAFailureStillTellsItsCausesWhenTheCatalogueIsBroken(t *testing.T) {
 	if got := err.Error(); got != want {
 		t.Fatalf("Error() = %q, want %q", got, want)
 	}
-	for lang, prefix := range map[i18n.Language]string{i18n.English: "unexpected error: ", i18n.French: "erreur inattendue : "} {
-		if got := cli.Localize(messages, err, lang).Error(); got != prefix+want {
-			t.Fatalf("%v: notice = %q, want %q", lang, got, prefix+want)
-		}
+	if got, _ := messages.ErrorText(i18n.French, err); !strings.HasPrefix(got, "cli.session.switch.restart_lost") || !strings.Contains(got, "agent exited") || !strings.Contains(got, "state file jammed") {
+		t.Fatalf("fr = %q, want the key and both causes", got)
 	}
 }
 

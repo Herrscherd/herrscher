@@ -248,18 +248,17 @@ func (n LifecycleNeeds) gapNote(session string, gap *lifecycle.ApprovalGap, unen
 	if gap == nil {
 		return ""
 	}
-	named := clitext.Params{clitext.ParamName: session}
 	switch gap.Kind {
 	case lifecycle.Unenforced:
 		lang := n.Language()
 		reason, _ := n.Messages.ErrorText(lang, gap.Why)
 		return "\n\n" + n.text(unenforced, clitext.Params{clitext.ParamVendor: quoted(n.Messages.BackendName(lang, gap.Vendor)), clitext.ParamWhy: reason, clitext.ParamName: session})
 	case lifecycle.HookFailed:
-		return "\n\n" + n.text(clitext.SessionApprovalsHookFailed, named) + n.causeDetail(gap.Why)
+		return "\n\n" + n.text(clitext.SessionApprovalsHookFailed, clitext.Params{clitext.ParamName: session}) + n.causeDetail(gap.Why)
 	case lifecycle.NoFolder:
-		return "\n\n" + n.text(clitext.SessionApprovalsShared, named)
+		return "\n\n" + n.text(clitext.SessionApprovalsShared, clitext.Params{clitext.ParamName: session})
 	case lifecycle.RemoteWithoutAgent:
-		return "\n\n" + n.text(clitext.SessionApprovalsRemoteNoAgent, named)
+		return "\n\n" + n.text(clitext.SessionApprovalsRemoteNoAgent, clitext.Params{clitext.ParamName: session})
 	}
 	return ""
 }

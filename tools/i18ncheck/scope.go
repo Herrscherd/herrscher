@@ -17,7 +17,7 @@ type finding struct {
 }
 
 func presentationScope() []string {
-	return []string{"manage", cliDirectory, "core/host", managerDirectory, "core/internal/worktree", "usage.go", "tools/contextab", "tools/membench"}
+	return []string{"manage", cliDirectory, "core/host", lifecycleDirectory, "core/internal/worktree", "usage.go", "tools/contextab", "tools/membench"}
 }
 
 func collect(root string, scope []string) (map[string][]finding, error) {

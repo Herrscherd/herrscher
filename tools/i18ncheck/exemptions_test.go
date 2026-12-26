@@ -95,10 +95,10 @@ func TestMutationsOnePerExtension(t *testing.T) {
 			source:    "package host\n\nvar errMutant = errors.New(\"the upload was refused\")\n",
 			want:      "the upload was refused",
 		},
-		"core internal manager scope": {
-			directory: "core/internal/manager",
+		"nested package scope": {
+			directory: "core/internal/session/lifecycle",
 			file:      "mutant.go",
-			source:    "package manager\n\nvar errMutant = errors.New(\"the upload was refused\")\n",
+			source:    "package lifecycle\n\nvar errMutant = errors.New(\"the upload was refused\")\n",
 			want:      "the upload was refused",
 		},
 		"joined literal list": {

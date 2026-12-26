@@ -6646,11 +6646,6 @@
     "other": "return only the file list and totals, with no patch text"
   },
   {
-    "id": "cli.session.create.base_ignored_shared",
-    "description": "Notice: the base requested for a shared session is ignored",
-    "other": "the requested base {{.Ref}} is ignored: the session is shared and has no worktree of its own, so no base is recorded for it"
-  },
-  {
     "id": "cli.session.create.branch_shared",
     "description": "Error: a branch was requested for a shared session, which has no worktree of its own",
     "other": "the branch {{.Branch}} cannot be created: the session is shared and has no worktree of its own"
@@ -6664,11 +6659,6 @@
     "id": "cli.session.create.branch_kept",
     "description": "Error: the session's worktree could not be removed, so its branch was kept on disk",
     "other": "the branch {{.Branch}} is kept: its worktree could not be removed, so the branch was not deleted"
-  },
-  {
-    "id": "cli.session.create.base_ignored",
-    "description": "Notice: the base requested for the session was not applied",
-    "other": "the requested base {{.Ref}} was not applied: the session's branch or worktree already exists, or the directory is not a git repository, so no base is recorded for the session"
   },
   {
     "id": "cli.session.changes.no_base",

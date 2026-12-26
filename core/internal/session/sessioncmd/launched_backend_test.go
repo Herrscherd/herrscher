@@ -154,7 +154,7 @@ func TestASessionThatAsksForApprovalsRecordsTheBackendItLaunches(t *testing.T) {
 		if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 			t.Fatal(err)
 		}
-		launchWorld(h).Commands = map[string]string{"": "banyan"}
+		launchWorld(h).Commands = map[string]string{"banyan": "banyan"}
 		if sess := createdSession(t, h, st, args("name", "s1", "project", "repo", "approvals", mode)); sess.Vendor != want {
 			t.Fatalf("mode %q recorded the vendor %q, want %q", mode, sess.Vendor, want)
 		}

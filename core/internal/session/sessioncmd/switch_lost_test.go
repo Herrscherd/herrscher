@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
@@ -51,13 +50,13 @@ func TestSessionSwitchNamesTheLostSessionWhenRestartAndRollbackFail(t *testing.T
 			name:         "english",
 			lang:         i18n.English,
 			wantError:    "backend restart failed, the rollback failed too, session s1 is out of service: %[1]v; %[2]v",
-			wantRendered: "unexpected error: backend restart failed, the rollback failed too, session s1 is out of service: %[1]v; %[2]v",
+			wantRendered: "backend restart failed, the rollback failed too, session s1 is out of service: %[1]v; %[2]v",
 		},
 		{
 			name:         "french",
 			lang:         i18n.French,
 			wantError:    "backend restart failed, the rollback failed too, session s1 is out of service: %[1]v; %[2]v",
-			wantRendered: "erreur inattendue : red\u00e9marrage backend \u00e9chou\u00e9, le retour arri\u00e8re a \u00e9chou\u00e9 aussi, session s1 hors service : %[1]v ; %[2]v",
+			wantRendered: "red\u00e9marrage backend \u00e9chou\u00e9, le retour arri\u00e8re a \u00e9chou\u00e9 aussi, session s1 hors service : %[1]v ; %[2]v",
 		},
 	}
 	for _, tc := range cases {
@@ -90,6 +89,11 @@ func switchWithLostRollback(t *testing.T, path string, lang i18n.Language, resta
 	return err
 }
 
+func spoken(lang i18n.Language, err error) string {
+	text, _ := clitext.NewMessages().ErrorText(lang, err)
+	return text
+}
+
 func assertLostSession(t *testing.T, err, restartErr error, statePath string, lang i18n.Language, wantErrorFormat, wantRenderedFormat string) {
 	t.Helper()
 	var pathErr *fs.PathError
@@ -109,7 +113,7 @@ func assertLostSession(t *testing.T, err, restartErr error, statePath string, la
 	if got, want := err.Error(), fmt.Sprintf(wantErrorFormat, restartErr, rollback); got != want {
 		t.Fatalf("Error() = %q, want %q", got, want)
 	}
-	if got, want := cli.Localize(clitext.NewMessages(), err, lang).Error(), fmt.Sprintf(wantRenderedFormat, restartErr, rollback); got != want {
+	if got, want := spoken(lang, err), fmt.Sprintf(wantRenderedFormat, restartErr, rollback); got != want {
 		t.Fatalf("notice = %q, want %q", got, want)
 	}
 }

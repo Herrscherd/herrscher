@@ -37,8 +37,8 @@ jobs:
             jobs: race-core-host-2
           - group: race-core-host-3
             jobs: race-core-host-3
-          - group: race-manage-root-internal-manager
-            jobs: race-core-internal-manager,race-manage,race-root
+          - group: race-manage-root-sessioncmd
+            jobs: race-core-internal-session-sessioncmd,race-manage,race-root
           - group: race-others
             jobs: race-others
           - group: lint

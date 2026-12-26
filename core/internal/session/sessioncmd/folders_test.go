@@ -52,7 +52,7 @@ func TestAnAgentWithoutBackendIsPreparedForTheBackendItLaunches(t *testing.T) {
 	h, _, _, wt, _, st := newStage(t, "")
 	foldertest.DeclareServers(t, st, "roblox")
 	h.agents = foldertest.Agents(t, agent.CreateSpec{Name: "roblox", Soul: "PERSONA"}, "")
-	launchWorld(h).Commands = map[string]string{"": "banyan"}
+	launchWorld(h).Commands = map[string]string{"banyan": "banyan"}
 	dir, err := placeChild(t, h, wt, "")
 	if err != nil {
 		t.Fatalf("place an agent without backend: %v", err)

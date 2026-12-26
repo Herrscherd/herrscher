@@ -44,18 +44,20 @@ func wantedHandoff(word string) (lifecycle.HandoffMode, error) {
 
 func (n LifecycleNeeds) switchedText(wanted lifecycle.Switch, switched lifecycle.Switched) string {
 	note := n.gapNote(wanted.Session, switched.Gap, clitext.SessionApprovalsUnenforcedNow)
-	kept := clitext.Params{clitext.ParamName: wanted.Session, clitext.ParamVendor: wanted.Vendor, clitext.ParamNote: note}
-	handed := clitext.Params{clitext.ParamName: wanted.Session, clitext.ParamVendor: wanted.Vendor, clitext.ParamHandoff: string(wanted.Handoff), clitext.ParamNote: note}
 	switch switched.Carried {
 	case lifecycle.CarriedByBackend:
-		return n.text(clitext.SessionSwitchedKept, kept)
+		return n.text(clitext.SessionSwitchedKept, clitext.Params{clitext.ParamName: wanted.Session, clitext.ParamVendor: wanted.Vendor, clitext.ParamNote: note})
 	case lifecycle.CarriedNothing:
-		return n.text(clitext.SessionSwitchedNoResume, kept)
+		return n.text(clitext.SessionSwitchedNoResume, clitext.Params{clitext.ParamName: wanted.Session, clitext.ParamVendor: wanted.Vendor, clitext.ParamNote: note})
 	case lifecycle.CarriedByHandoff:
-		return n.text(clitext.SessionSwitchedResumed, handed)
+		return n.handedText(clitext.SessionSwitchedResumed, wanted, note)
 	case lifecycle.CarriedUnconfirmed:
 	}
-	return n.text(clitext.SessionSwitchUnconfirmed, handed)
+	return n.handedText(clitext.SessionSwitchUnconfirmed, wanted, note)
+}
+
+func (n LifecycleNeeds) handedText(key clitext.Key, wanted lifecycle.Switch, note string) string {
+	return n.text(key, clitext.Params{clitext.ParamName: wanted.Session, clitext.ParamVendor: wanted.Vendor, clitext.ParamHandoff: string(wanted.Handoff), clitext.ParamNote: note})
 }
 
 func (n LifecycleNeeds) effort(ctx context.Context, input contracts.Input) (contracts.Result, error) {

@@ -73,7 +73,7 @@ type exemption struct {
 
 const (
 	cliDirectory       = "core/cli"
-	managerDirectory   = "core/internal/manager"
+	lifecycleDirectory = "core/internal/session/lifecycle"
 	cliRegistry        = "registry.go"
 	membenchDirectory  = "tools/membench"
 	contextabDirectory = "tools/contextab"
@@ -92,8 +92,8 @@ func exemptions() []exemption {
 		{directory: cliDirectory, file: cliRegistry, text: "cli: duplicate command", why: programmerError},
 		{directory: cliDirectory, file: cliRegistry, text: "command %q: %w", why: programmerError},
 		{directory: cliDirectory, file: cliRegistry, text: "param %q: %w", why: programmerError},
-		{directory: managerDirectory, file: handoffFile, text: "[Conversation resumed after a model change. Context of the earlier thread below; continue it.]\n", why: modelContext},
-		{directory: managerDirectory, file: handoffFile, text: "(%d earlier turns elided)\n", why: modelContext},
+		{directory: lifecycleDirectory, file: handoffFile, text: "[Conversation resumed after a model change. Context of the earlier thread below; continue it.]\n", why: modelContext},
+		{directory: lifecycleDirectory, file: handoffFile, text: "(%d earlier turns elided)\n", why: modelContext},
 		{directory: membenchDirectory, file: catalogFile, text: "membench: message key not declared", why: internalSentinel},
 		{directory: membenchDirectory, file: catalogFile, text: "membench: message params do not match the key", why: internalSentinel},
 		{directory: membenchDirectory, file: catalogFile, text: "membench locales", why: internalSentinel},

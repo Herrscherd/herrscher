@@ -45,6 +45,7 @@ func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 		t.Fatalf("resolver over mTLS: %v", err)
 	}
 	r.SetAnnounceKey(key)
+	r.settle = quickSettle
 	mem, _, err := r.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
 	if err != nil {
 		t.Fatalf("remote resolve over mTLS: %v", err)
@@ -57,6 +58,7 @@ func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 
 	plain := newResolver(clitext.NewMessages(), true, natsURL)
 	plain.SetAnnounceKey(key)
+	plain.settle = quickSettle
 	memPlain, _, err := plain.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
 	if err != nil {
 		t.Fatalf("resolve (lazy dial) should not fail: %v", err)
@@ -78,6 +80,7 @@ func TestResolverRemoteMemoryRefusesX25519OnlyServer(t *testing.T) {
 		t.Fatalf("resolver over mTLS: %v", err)
 	}
 	r.SetAnnounceKey(key)
+	r.settle = quickSettle
 	mem, _, err := r.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
 	if err != nil {
 		t.Fatalf("resolve (lazy dial) should not fail: %v", err)

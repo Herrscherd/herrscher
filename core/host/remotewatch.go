@@ -2,8 +2,10 @@ package host
 
 import (
 	"context"
+	"errors"
 	"net"
 	"sync"
+	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -13,25 +15,51 @@ import (
 	transport "github.com/Herrscherd/herrscher-transport"
 )
 
+// AnnounceInterval is how often a plugin-host announces the memory it serves.
+const AnnounceInterval = 2 * time.Second
+
+const announceMargin = 500 * time.Millisecond
+
 var (
 	errUnusableAnnouncement = localized.NewSentinel(clitext.HostFaultPluginAnnounceUnusable, "announcement lacks an instance id, a category or a host:port address")
 	errAddrRefused          = localized.NewSentinel(clitext.HostFaultPluginAddrRefused, "announced address refused: without mTLS only loopback is dialed")
+	errRivalMemories        = errors.New("two memories announce themselves")
 )
+
+type announcer struct {
+	instance string
+	addr     string
+}
+
+func (a announcer) String() string { return a.instance + " (" + a.addr + ")" }
+
+func announcerOf(announcement transport.Announcement) announcer {
+	return announcer{instance: announcement.InstanceID, addr: announcement.GrpcAddr}
+}
+
+type rivals struct {
+	first, second announcer
+}
 
 type remoteWatch struct {
 	admit      func(addr string) bool
 	onRejected func(error)
+	instance   string
 	arrived    chan struct{}
+
 	mu         sync.Mutex
-	entries    map[string]transport.Announcement
+	latest     transport.Announcement
+	superseded map[announcer]struct{}
+	clash      *rivals
 }
 
-func newRemoteWatch(admit func(addr string) bool, onRejected func(error)) *remoteWatch {
+func newRemoteWatch(instance string, admit func(addr string) bool, onRejected func(error)) *remoteWatch {
 	return &remoteWatch{
 		admit:      admit,
 		onRejected: onRejected,
+		instance:   instance,
 		arrived:    make(chan struct{}, 1),
-		entries:    make(map[string]transport.Announcement),
+		superseded: make(map[announcer]struct{}),
 	}
 }
 
@@ -40,13 +68,31 @@ func (w *remoteWatch) record(announcement transport.Announcement) {
 		w.onRejected(err)
 		return
 	}
-	w.mu.Lock()
-	w.entries[announcement.InstanceID] = announcement
-	w.mu.Unlock()
+	if !w.awaits(announcement) {
+		return
+	}
+	w.follow(announcement)
 	select {
 	case w.arrived <- struct{}{}:
 	default:
 	}
+}
+
+func (w *remoteWatch) awaits(announcement transport.Announcement) bool {
+	return announcement.Category == contracts.CategoryMemory && (w.instance == "" || w.instance == announcement.InstanceID)
+}
+
+func (w *remoteWatch) follow(announcement transport.Announcement) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	speaker, previous := announcerOf(announcement), announcerOf(w.latest)
+	if previous != speaker && previous != (announcer{}) {
+		w.superseded[previous] = struct{}{}
+		if _, stillAlive := w.superseded[speaker]; stillAlive && w.clash == nil {
+			w.clash = &rivals{first: speaker, second: previous}
+		}
+	}
+	w.latest = announcement
 }
 
 func (w *remoteWatch) check(announcement transport.Announcement) error {
@@ -63,28 +109,44 @@ func (w *remoteWatch) check(announcement transport.Announcement) error {
 	return nil
 }
 
-func (w *remoteWatch) memory() (transport.Announcement, bool) {
+func (w *remoteWatch) memory() (announced transport.Announcement, found bool, clash *rivals) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	for _, entry := range w.entries {
-		if entry.Category == contracts.CategoryMemory {
-			return entry, true
-		}
-	}
-	return transport.Announcement{}, false
+	return w.latest, w.latest.InstanceID != "", w.clash
 }
 
-func awaitMemory(ctx context.Context, messages *clitext.Messages, watch *remoteWatch) (transport.Announcement, error) {
+func (r *Resolver) awaitMemory(ctx context.Context, watch *remoteWatch) (transport.Announcement, error) {
+	var settled <-chan time.Time
 	for {
-		if announced, found := watch.memory(); found {
-			return announced, nil
+		announced, found, clash := watch.memory()
+		if clash != nil {
+			return transport.Announcement{}, r.rivalMemories(*clash)
+		}
+		if found && settled == nil {
+			settled = time.After(r.settle)
 		}
 		select {
 		case <-ctx.Done():
-			return transport.Announcement{}, messages.CausedFailure(i18n.English, ctx.Err(), clitext.RemoteNoRemote, nil)
+			return transport.Announcement{}, r.noMemory(ctx.Err())
+		case <-settled:
+			return announced, nil
 		case <-watch.arrived:
 		}
 	}
+}
+
+func (r *Resolver) rivalMemories(clash rivals) error {
+	return r.messages.Failure(i18n.English, errRivalMemories, clitext.RemoteRivalMemories, clitext.Params{
+		clitext.ParamFirst:  clash.first.String(),
+		clitext.ParamSecond: clash.second.String(),
+	})
+}
+
+func (r *Resolver) noMemory(cause error) error {
+	if r.instance == "" {
+		return r.messages.CausedFailure(i18n.English, cause, clitext.RemoteNoRemote, nil)
+	}
+	return r.messages.CausedFailure(i18n.English, cause, clitext.RemoteNoInstance, clitext.Params{clitext.ParamInstance: r.instance})
 }
 
 func (r *Resolver) watchAnnouncements() (*remoteWatch, func(), error) {
@@ -92,7 +154,7 @@ func (r *Resolver) watchAnnouncements() (*remoteWatch, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	watch := newRemoteWatch(r.addrAllowed, r.warnRejectedAnnouncement)
+	watch := newRemoteWatch(r.instance, r.addrAllowed, r.warnRejectedAnnouncement)
 	if _, err := transport.WatchAnnouncements(conn, r.announceKey, watch.record, r.warnRejectedAnnouncement); err != nil {
 		conn.Close()
 		return nil, nil, err

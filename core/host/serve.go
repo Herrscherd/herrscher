@@ -87,6 +87,9 @@ type Options struct {
 	// that RunHub spawns and supervises. Nil opens the memory in this process.
 	RemoteMemory *RemoteMemory
 
+	// MemoryInstance names the plugin-host that serves the remote memory from elsewhere. RunHub then spawns none.
+	MemoryInstance string
+
 	// DefaultGateways is the primary gateway set a new session binds to when it
 	// names none. The caller derives it from the built gateways (the concrete
 	// platform kinds), so the manager package never names a gateway itself.
@@ -319,8 +322,12 @@ func pluginHostCommand(ctx context.Context, self string) *exec.Cmd {
 	return cmd
 }
 
+func (options Options) startsPluginHost() bool {
+	return options.RemoteMemory != nil && options.MemoryInstance == ""
+}
+
 func startRemoteMemoryHost(ctx context.Context, self string, options Options, log *slog.Logger) {
-	if options.RemoteMemory == nil {
+	if !options.startsPluginHost() {
 		return
 	}
 	hostLog := log.With("component", "plugin-host")

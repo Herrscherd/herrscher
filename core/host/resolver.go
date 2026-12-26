@@ -24,7 +24,7 @@ import (
 const (
 	defaultRetryAttempts  = 5
 	defaultRetryBudget    = 20 * time.Second
-	defaultAttemptTimeout = 5 * time.Second
+	defaultAttemptTimeout = 8 * time.Second
 	retryBackoffBase      = 200 * time.Millisecond
 	retryBackoffMax       = 2 * time.Second
 	rejectionLogInterval  = time.Minute
@@ -40,6 +40,8 @@ type Resolver struct {
 
 	creds       credentials.TransportCredentials
 	announceKey transport.AnnounceKey
+	instance    string
+	settle      time.Duration
 
 	log     *slog.Logger
 	metrics *metrics.Registry
@@ -82,6 +84,7 @@ func newResolver(messages *clitext.Messages, remoteMemory bool, natsURL string) 
 		attemptTimeout: defaultAttemptTimeout,
 		now:            time.Now,
 		sleep:          time.After,
+		settle:         AnnounceInterval + announceMargin,
 	}
 	resolver.dialMemory = resolver.dialRemoteMemoryOnce
 	return resolver
@@ -131,6 +134,12 @@ func (r *Resolver) warnRejectedAnnouncement(err error) {
 // dial accepts. Without it every remote resolve fails: the zero key is unusable.
 func (r *Resolver) SetAnnounceKey(key transport.AnnounceKey) {
 	r.announceKey = key
+}
+
+// SetMemoryInstance restricts the remote dial to the plugin-host that announces itself under instance. Empty accepts
+// any, and two that announce themselves at once are refused.
+func (r *Resolver) SetMemoryInstance(instance string) {
+	r.instance = instance
 }
 
 // SetMetrics installs the registry remote-resolve attempts/failures/latency are
@@ -221,6 +230,10 @@ func (r *Resolver) dialMemoryWithRetry(ctx context.Context) (contracts.Memory, e
 			return mem, nil
 		}
 		lastErr = err
+		if errors.Is(err, errRivalMemories) {
+			r.metrics.RemoteFailure()
+			return nil, err
+		}
 		if attempt >= r.retryAttempts || r.now().Sub(start) >= r.retryBudget || ctx.Err() != nil {
 			break
 		}
@@ -264,7 +277,7 @@ func (r *Resolver) dialRemoteMemoryOnce(ctx context.Context) (contracts.Memory, 
 		return nil, err
 	}
 	defer closeConn()
-	announced, err := awaitMemory(ctx, r.messages, watch)
+	announced, err := r.awaitMemory(ctx, watch)
 	if err != nil {
 		return nil, err
 	}

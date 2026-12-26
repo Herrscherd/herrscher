@@ -41,7 +41,7 @@ func newPluginServer(messages *clitext.Messages, lang i18n.Language, tlsCfg tran
 }
 
 func announceEvery(ctx context.Context, conn *nats.Conn, ann transport.Announcement, key transport.AnnounceKey) {
-	ticker := time.NewTicker(announceInterval)
+	ticker := time.NewTicker(host.AnnounceInterval)
 	defer ticker.Stop()
 	for {
 		if err := transport.Announce(conn, ann, key); err != nil {

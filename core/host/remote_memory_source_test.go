@@ -42,6 +42,7 @@ func countedRemoteMemory(t *testing.T, natsURL string) countedDials {
 	t.Helper()
 	resolver := newResolver(clitext.NewMessages(), true, natsURL)
 	resolver.SetAnnounceKey(testAnnounceKey(t))
+	resolver.settle = quickSettle
 	resolver.SetLogger(slog.New(slog.DiscardHandler))
 	var dials atomic.Int32
 	resolver.dialMemory = func(ctx context.Context) (contracts.Memory, error) {

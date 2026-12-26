@@ -14187,6 +14187,16 @@
     "other": "la mémoire distante a cessé de répondre pendant la commande, qui a pu être appliquée : vérifie, puis relance-la"
   },
   {
+    "id": "cli.remote.rival_memories",
+    "description": "Deux plugin-hosts annoncent une mémoire en même temps, First et Second les nomment avec leur adresse",
+    "other": "résolveur : deux mémoires s'annoncent en même temps, {{.First}} et {{.Second}}. Arrête celle qui est de trop, ou donne à chacune son propre nom avec --instance et mets celui de la bonne dans HERRSCHER_MEMORY_INSTANCE"
+  },
+  {
+    "id": "cli.remote.no_instance",
+    "description": "Le plugin-host nommé par HERRSCHER_MEMORY_INSTANCE ne s'est pas annoncé, Instance est ce nom, Detail porte la cause",
+    "other": "résolveur : la mémoire {{.Instance}}, nommée par HERRSCHER_MEMORY_INSTANCE, n'a pas annoncé son adresse"
+  },
+  {
     "id": "cli.remote.no_remote",
     "description": "Aucune mémoire distante ne s'est annoncée, Detail porte la cause",
     "other": "résolveur : aucune mémoire distante n'a annoncé son adresse"

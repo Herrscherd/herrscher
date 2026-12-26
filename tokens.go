@@ -18,5 +18,4 @@ const (
 	minArgsWithCommand = 2
 	envLineInitial     = 64 * 1024
 	modeSecret         = 0o600
-	announceInterval   = 2 * time.Second
 )

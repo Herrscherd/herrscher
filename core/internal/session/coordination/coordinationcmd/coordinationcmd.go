@@ -40,11 +40,11 @@ var (
 	errExpectedNumber = localized.NewSentinel(clitext.HostFaultCoordinationExpect, "--expected must be a whole number of workers")
 )
 
-// Coordinator is what the commands ask of the domain.
+// Coordinator is what the commands ask of the domain. Route answers the agent it chose, then the session it opened.
 type Coordinator interface {
 	DelegateWithPosture(ctx context.Context, req contracts.DelegateRequest, approvals string) (string, error)
 	FanOut(ctx context.Context, req contracts.FanOutRequest) ([]string, error)
-	Route(ctx context.Context, req contracts.RouteRequest) (agent, session string, err error)
+	Route(ctx context.Context, req contracts.RouteRequest) (string, string, error)
 	Seal(ctx context.Context, req contracts.SealRequest) (string, error)
 	Merge(ctx context.Context, req contracts.MergeRequest) (string, error)
 	Report(ctx context.Context, req contracts.ReportRequest) (string, error)

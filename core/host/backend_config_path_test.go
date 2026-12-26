@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 )
 
 func TestTheConfigOfTheDaemonDecidesWhichBackendIsOff(t *testing.T) {
@@ -25,7 +26,7 @@ func TestTheConfigOfTheDaemonDecidesWhichBackendIsOff(t *testing.T) {
 	plugins := []contracts.Plugin{servingPlugin("cedar", nativeModel("gum-5-cedar"))}
 	registerPlugins(t, plugins)
 	listedModelsAt(t, statePath, plugins)
-	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), nil, Options{
+	options := Options{
 		Runtime:    testRuntime(t),
 		StatePath:  statePath,
 		DefaultCmd: "cedar",
@@ -33,7 +34,8 @@ func TestTheConfigOfTheDaemonDecidesWhichBackendIsOff(t *testing.T) {
 		Warnings:   io.Discard,
 		ConfigPath: custom,
 		Instance:   instance.Request{Instance: instance.Setting{Value: "inst"}},
-	})
+	}
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), nil, options)
 	if err != nil {
 		t.Fatalf("the registry refused to start with a custom config: %v", err)
 	}
@@ -71,5 +73,14 @@ func TestTheConfigOfTheDaemonDecidesWhichBackendIsOff(t *testing.T) {
 	_, err = reg.Dispatch(ctx, []string{"session", "create", "--name", "demo", "--vendor", "cedar"})
 	if _, refused := errors.AsType[*manager.BackendDisabledError](err); !refused {
 		t.Fatalf("session create on the switched-off backend = %v, want a BackendDisabledError", err)
+	}
+
+	needs := options.healthNeeds(healthSources{messages: clitext.NewMessages(), instanceID: "inst", compaction: &compaction.Policy{}})
+	if needs.BackendEnabled == nil {
+		t.Fatal("health is not wired to the daemon's config")
+	}
+	enabled, err := needs.BackendEnabled("cedar")
+	if err != nil || enabled {
+		t.Fatalf("health reads cedar enabled = %v, err = %v, want disabled as the daemon config says", enabled, err)
 	}
 }

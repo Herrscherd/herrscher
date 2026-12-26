@@ -69,11 +69,11 @@ func (h *Handler) chooseRuntime(input contracts.Input) (runtimeChoice, error) {
 	if fallbackVendor == "" {
 		fallbackVendor = agentBackend
 	}
-	if err := h.checkBackendEnabled(h.vendorOf(runtime)); err != nil {
-		return runtimeChoice{}, err
-	}
 	runtime.model = h.resolveModel(model, fallbackVendor, agentModel, runtime.explicit)
 	if err := h.checkModel(runtime.vendor, runtime.model); err != nil {
+		return runtimeChoice{}, err
+	}
+	if err := h.checkEffectiveBackend(h.vendorOf(runtime), runtime.cmd, runtime.model); err != nil {
 		return runtimeChoice{}, err
 	}
 	effort, _ := input.Lookup("effort")

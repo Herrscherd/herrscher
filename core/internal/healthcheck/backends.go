@@ -80,8 +80,12 @@ func (s *Suite) backendReport(plugin contracts.Plugin, account contracts.Profile
 func (s *Suite) backendFacts(plugin contracts.Plugin, report contracts.ProbeReport, getenv func(string) string) *health.Backend {
 	backend := &health.Backend{CLI: cliFacts(plugin.Manifest.Config, getenv), Login: loginOf(report)}
 	if s.needs.BackendEnabled != nil {
-		enabled := s.needs.BackendEnabled(plugin.Manifest.Kind)
-		backend.Enabled = &enabled
+		enabled, err := s.needs.BackendEnabled(plugin.Manifest.Kind)
+		if err != nil {
+			slog.Warn("health: backend configuration unreadable", "vendor", plugin.Manifest.Kind, "err", err)
+		} else {
+			backend.Enabled = &enabled
+		}
 	}
 	return backend
 }

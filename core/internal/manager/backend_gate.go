@@ -28,11 +28,31 @@ func (e *BackendDisabledError) command() string {
 }
 
 // SetBackendEnabled wires the configuration check that a backend is on; nil skips the check.
-func (h *Handler) SetBackendEnabled(fn func(vendor string) bool) { h.backendEnabled = fn }
+func (h *Handler) SetBackendEnabled(fn func(vendor string) (bool, error)) { h.backendEnabled = fn }
+
+// SetEffectiveVendor wires the rule that picks the vendor a launch will run, from the requested vendor, the command and the model.
+func (h *Handler) SetEffectiveVendor(fn func(requested, cmd, modelID string) string) {
+	h.effectiveVendor = fn
+}
 
 func (h *Handler) checkBackendEnabled(vendor string) error {
-	if vendor == "" || h.backendEnabled == nil || h.backendEnabled(vendor) {
+	if vendor == "" || h.backendEnabled == nil {
+		return nil
+	}
+	enabled, err := h.backendEnabled(vendor)
+	if err != nil {
+		return err
+	}
+	if enabled {
 		return nil
 	}
 	return &BackendDisabledError{Vendor: vendor}
+}
+
+func (h *Handler) checkEffectiveBackend(requested, cmd, modelID string) error {
+	vendor := requested
+	if h.effectiveVendor != nil {
+		vendor = h.effectiveVendor(requested, cmd, modelID)
+	}
+	return h.checkBackendEnabled(vendor)
 }

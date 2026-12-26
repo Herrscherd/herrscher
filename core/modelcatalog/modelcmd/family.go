@@ -139,7 +139,7 @@ type Needs struct {
 	Lang           func() i18n.Language
 	DiscoveryAt    func(statePath string) *modelcatalog.Discovery
 	RefreshLimit   time.Duration
-	BackendEnabled func(vendor string) bool
+	BackendEnabled func(vendor string) (bool, error)
 }
 
 // Family declares the commands that list the models and ask the backends for them.
@@ -162,7 +162,11 @@ func Family(needs Needs) (contracts.FamilyNode, error) {
 }
 
 func (n Needs) list(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	plugins, policy := n.enabledBackends(), modelcatalog.ResolvePolicy(envx.Getenv)
+	plugins, err := n.enabledBackends()
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	policy := modelcatalog.ResolvePolicy(envx.Getenv)
 	sources := n.DiscoveryAt(input.Get(modelsParamState)).Sources()
 	entries := listCatalog(input.Bool(modelsParamAll), plugins, policy, sources)
 	return contracts.DataResult(modelsListing{entries: entries, logins: sources.PendingLogins(plugins, policy)}), nil
@@ -178,12 +182,20 @@ func (n Needs) refresh(ctx context.Context, input contracts.Input) (contracts.Re
 	return contracts.DataResult(RefreshText(n.Messages, n.Lang(), outcomes)), nil
 }
 
-func (n Needs) enabledBackends() []contracts.Plugin {
+func (n Needs) enabledBackends() ([]contracts.Plugin, error) {
 	var enabled []contracts.Plugin
 	for _, plugin := range contracts.Default.Backends() {
-		if n.BackendEnabled == nil || n.BackendEnabled(plugin.Manifest.Kind) {
+		if n.BackendEnabled == nil {
+			enabled = append(enabled, plugin)
+			continue
+		}
+		on, err := n.BackendEnabled(plugin.Manifest.Kind)
+		if err != nil {
+			return nil, err
+		}
+		if on {
 			enabled = append(enabled, plugin)
 		}
 	}
-	return enabled
+	return enabled, nil
 }

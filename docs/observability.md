@@ -175,7 +175,7 @@ so in remote mode (`HERRSCHER_REMOTE=memory`) the local memories show off.
 cause and the remedy when there is one, for instance the login command to run.
 A service is named by its plugin, or by `plugin:account` for one account of a
 backend. `--json` prints the same snapshot as structured data for a script. A gateway or backend check carries `display_name` and `logo` when its plugin declares them in its manifest, and omits them otherwise.
-A backend check also carries a `backend` object: `enabled` (whether `backends.<vendor>.enabled` leaves the backend on), `login`
+A backend check also carries a `backend` object: `enabled` (whether `backends.<vendor>.enabled` leaves the backend on, absent when the configuration cannot be read), `login`
 (`connected` or `signed_out`, present only when the probe found out) and `cli` with its `command`, its `path` on this
 host (omitted when the command does not resolve) and its `origin` (`env` when the environment sets the command, `default`
 when the module declares it). A field the host does not know is left out, never set to a zero value. The text table adds `disabled` after the
@@ -577,7 +577,11 @@ A vendor that waits for a login is in `signedOut` as `{"vendor", "command"}`, an
 `hiddenBy` is on a hidden model only: `vendor` when the backend declares it hidden, `user` when
 `HERRSCHER_MODELS_HIDDEN` hides it. A backend switched off with `backends.<vendor>.enabled` is
 left out of the list entirely, `--all` included, and a new session on it, or a `session switch` onto it, is refused with the
-`herrscher config set backends.<vendor>.enabled true` command that turns it back on. A session already
+`herrscher config set backends.<vendor>.enabled true` command that turns it back on. The refusal checks the backend a launch
+would actually run, as the launch rule picks it from the requested `vendor`, the `cmd` and the `model`. A session created with only a `cmd` or only a `model` that lands on a switched-off backend is refused too, and an
+agent's fallback model on such a backend is skipped, the session keeping its planned account. An unreadable configuration
+refuses a new session and a `session switch` with the read error, and `models list` returns that error too. A resume and the
+rollback of a switch are never blocked. A session already
 open keeps running on its own backend. The key is read on each new session, so `config set` takes effect without a restart.
 A turn's cost is the one its backend reports. When the backend reports none, the host
 estimates it from the turn's tokens and the resolved model's prices: uncached input,

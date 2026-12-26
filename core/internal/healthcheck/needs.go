@@ -19,7 +19,7 @@ type Needs struct {
 	LiveGateways   []string
 	Accounts       Accounts
 	Models         func(vendor string, access contracts.ProbeAccess) contracts.ProbeAccess
-	BackendEnabled func(vendor string) bool
+	BackendEnabled func(vendor string) (bool, error)
 	Forges         []Forge
 	SelfTools      func() health.SelfTools
 	AskSelfTools   func(ctx context.Context) (int, error)

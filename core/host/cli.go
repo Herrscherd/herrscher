@@ -351,7 +351,7 @@ func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Dep
 	return hdl
 }
 
-func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer, hdl *manager.Handler, hostState *state.State, layout RuntimeLayout, sshVersion *runner.SSHVersion, instID string, worktrees *worktree.Worktreer, sessions *sessionTable, models *modelcatalog.Discovery, workspaces agent.Workspaces, backendEnabled func(vendor string) bool) {
+func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer, hdl *manager.Handler, hostState *state.State, layout RuntimeLayout, sshVersion *runner.SSHVersion, instID string, worktrees *worktree.Worktreer, sessions *sessionTable, models *modelcatalog.Discovery, workspaces agent.Workspaces, backendEnabled func(vendor string) (bool, error)) {
 	hdl.SetSeeder(sessions.attemptSeeder())
 	hdl.SetSeedRefusal(sessions.refuser())
 	hdl.SetWorkspaces(workspaces)
@@ -361,6 +361,13 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 		return ok
 	})
 	hdl.SetBackendEnabled(backendEnabled)
+	hdl.SetEffectiveVendor(func(requested, cmd, modelID string) string {
+		vendor, err := launchVendor(models, requested, modelID, cmd)
+		if err != nil {
+			return requested
+		}
+		return vendor
+	})
 	hdl.SetSessionClaim(sessions.claimTurnSlot)
 	hdl.SetSessionStart(sessions.beginStart)
 	hdl.SetGatewayOnly(func() bool { return modelcatalog.ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly })
@@ -610,13 +617,13 @@ func splitPluginRefusals(err error) ([]error, error) {
 	return refusals, errors.Join(hard...)
 }
 
-func (options Options) backendEnabled() func(vendor string) bool {
+func (options Options) backendEnabled() func(vendor string) (bool, error) {
 	path := configPathOr(options.ConfigPath)
-	return func(vendor string) bool {
+	return func(vendor string) (bool, error) {
 		cfg, err := config.Load(path)
 		if err != nil {
-			return true
+			return false, err
 		}
-		return cfg.BackendEnabled(vendor)
+		return cfg.BackendEnabled(vendor), nil
 	}
 }

@@ -240,6 +240,7 @@ func table() []shelf {
 			"core/internal/sessionforge/sessionforgetest",
 			"core/internal/testsupport/budgettest",
 			"core/internal/testsupport/daemontest",
+			"core/internal/testsupport/foldertest",
 			"core/internal/testsupport/framestest",
 			"core/internal/testsupport/gitspytest",
 			"core/internal/testsupport/launchtest",

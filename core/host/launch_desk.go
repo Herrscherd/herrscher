@@ -147,18 +147,16 @@ func (a launchAccounts) CheckConnection(ctx context.Context, vendor, connID stri
 	return a.connections.Admit(ctx, vendor, connID)
 }
 
+func (a launchAccounts) MaySwitch() bool {
+	return a.fallback != nil
+}
+
 func (a launchAccounts) CallerHasOwnKey(ctx context.Context, vendor string) bool {
-	if a.fallback == nil {
-		return false
-	}
 	actor, err := a.store.ActorOfPrincipal(contracts.PrincipalFrom(ctx))
 	return err == nil && actor.Linked() && a.fallback.TokenConnection(ctx, actor.Person, vendor)
 }
 
 func (a launchAccounts) Balance(ctx context.Context, vendor, planned string) launch.Balance {
-	if a.fallback == nil {
-		return launch.Balance{Outcome: launch.Kept, From: planned}
-	}
 	choice := a.fallback.Balance(ctx, vendor, planned)
 	return launch.Balance{Outcome: launchOutcome(choice.Outcome), From: choice.From, To: choice.To}
 }

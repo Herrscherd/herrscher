@@ -29,10 +29,11 @@ type Models interface {
 	CatalogOnly() bool
 }
 
-// Accounts knows the accounts and the connections that can pay for a session. An empty host is this machine.
+// Accounts knows the accounts and the connections that can pay for a session. An empty host is this machine. MaySwitch reports whether a spent account gives way to another one: CallerHasOwnKey and Balance are only asked when it does.
 type Accounts interface {
 	Check(ctx context.Context, host, vendor, account string) error
 	CheckConnection(ctx context.Context, vendor, connection string) error
+	MaySwitch() bool
 	CallerHasOwnKey(ctx context.Context, vendor string) bool
 	Balance(ctx context.Context, vendor, planned string) Balance
 }

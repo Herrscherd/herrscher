@@ -67,6 +67,16 @@ func TestAnAccountWithQuotaIsKept(t *testing.T) {
 	requireUntouched(t, settle(t, twoVendors(), onBanyan(), launch.Payment{Planned: "work"}), onBanyan(), "work")
 }
 
+func TestWithoutAccountSwitchingNoProviderIsAskedForItsQuota(t *testing.T) {
+	world := spent()
+	world.AccountsFixed = true
+
+	requireUntouched(t, settle(t, world, onBanyan(), launch.Payment{Planned: "work"}), onBanyan(), "work")
+	if len(world.Balanced) != 0 || len(world.Resolved) != 0 {
+		t.Fatalf("balanced %v and resolved %v, want neither", world.Balanced, world.Resolved)
+	}
+}
+
 func TestADeliberateChoiceOfAccountIsNeverBalanced(t *testing.T) {
 	cases := []struct {
 		name    string

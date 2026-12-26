@@ -25,6 +25,7 @@ type World struct {
 
 	Commands   map[string]string
 	Unresolved error
+	Resolved   []string
 	Missing    []string
 	Down       []string
 	Disabled   []string
@@ -41,6 +42,7 @@ type World struct {
 	Accounts        []Account
 	CheckConnection func(vendor, connection string) error
 	OwnKey          bool
+	AccountsFixed   bool
 	Balances        map[string]launch.Balance
 	Balanced        []string
 }
@@ -86,6 +88,7 @@ func (a agents) Profile(name string) (launch.Profile, bool) {
 type vendors struct{ world *World }
 
 func (v vendors) Resolve(_ context.Context, vendor, model, cmd string) (string, error) {
+	v.world.Resolved = append(v.world.Resolved, vendor)
 	if v.world.Unresolved != nil {
 		return "", v.world.Unresolved
 	}
@@ -161,6 +164,10 @@ func (a accounts) CheckConnection(_ context.Context, vendor, connection string) 
 
 func (a accounts) CallerHasOwnKey(context.Context, string) bool {
 	return a.world.OwnKey
+}
+
+func (a accounts) MaySwitch() bool {
+	return !a.world.AccountsFixed
 }
 
 func (a accounts) Balance(_ context.Context, vendor, planned string) launch.Balance {

@@ -153,6 +153,9 @@ type Session struct {
 	ReviewOwn               []reviewloop.Own           `json:"reviewOwn,omitempty"`
 	ReviewPending           []reviewloop.Pending       `json:"reviewPending,omitempty"`
 	PullRequestEndNotified  int                        `json:"pullRequestEndNotified,omitempty"`
+	LineComments            []LineComment              `json:"lineComments,omitempty"`
+	LineCommentSeq          int                        `json:"lineCommentSeq,omitempty"`
+	PreReview               *PreReview                 `json:"preReview,omitempty"`
 
 	// ApprovalRules are the rules that bind this session alone, on top of the daemon's.
 	ApprovalRules []string `json:"approvalRules,omitempty"`
@@ -208,6 +211,7 @@ type State struct {
 	lastWrittenInfo os.FileInfo                                            `json:"-"`
 	flushedGen      uint64                                                 `json:"-"`
 	flushedErr      error                                                  `json:"-"`
+	checks          map[string]CheckRun                                    `json:"-"`
 	openingPR       map[string]bool                                        `json:"-"`
 	hostSlots       map[string]int                                         `json:"-"`
 	sessionGone     []func(name string)                                    `json:"-"`
@@ -610,6 +614,7 @@ func (s *State) RemoveSession(name string) ([]string, error) {
 	if err := setAndSaveLocked(s, &s.Sessions, kept); err != nil {
 		return nil, err
 	}
+	delete(s.checks, name)
 	for _, observe := range s.sessionGone {
 		observe(name)
 	}
@@ -694,6 +699,10 @@ func (s *State) RenameSession(oldName, newName string) error {
 	})
 	if err != nil {
 		return err
+	}
+	if run, ok := s.checks[oldName]; ok {
+		delete(s.checks, oldName)
+		s.checks[newName] = run
 	}
 	for _, observe := range s.sessionRenamed {
 		observe(oldName, newName)

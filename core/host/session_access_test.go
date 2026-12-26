@@ -75,6 +75,10 @@ func sessionLevels() map[string]contracts.Level {
 		"session shell":              contracts.LevelAdmin,
 		"session end":                contracts.LevelAdmin,
 		"session pr merge":           contracts.LevelAdmin,
+		"session comment add":        contracts.LevelSend,
+		"session comment reply":      contracts.LevelSend,
+		"session comment resolve":    contracts.LevelSend,
+		"session pre-review":         contracts.LevelSend,
 	}
 }
 
@@ -106,6 +110,7 @@ func sessionReads() []string {
 		"session pr comments",
 		"session pr inbox",
 		"session pr file",
+		"session comment list",
 	}
 }
 

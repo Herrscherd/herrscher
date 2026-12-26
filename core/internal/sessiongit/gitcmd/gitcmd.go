@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/reviewview"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 )
 
@@ -34,12 +35,14 @@ const (
 )
 
 // Needs is what the commands ask of their host. Language is the one of the operator, for a caller that sends none.
-// UnknownSession refuses the name of a session that is not there. CommitLimit bounds a commit and PushLimit a push.
+// UnknownSession refuses the name of a session that is not there. Review tells what a session knows of its review before a
+// pull request. CommitLimit bounds a commit and PushLimit a push.
 type Needs struct {
 	Messages       *clitext.Messages
 	Language       func() i18n.Language
 	Sessions       sessiongit.Sessions
 	UnknownSession func(session string) error
+	Review         func(ctx context.Context, session sessiongit.Session) reviewview.Local
 	CommitLimit    time.Duration
 	PushLimit      time.Duration
 }

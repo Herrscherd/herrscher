@@ -30,6 +30,7 @@ func sessionRepoCommands(messages *clitext.Messages, lang languageSource, store 
 		Language:       lang,
 		Sessions:       sessionCheckouts{store: store},
 		UnknownSession: func(session string) error { return &NotFoundError{Kind: kindSession, Name: session} },
+		Review:         localReviewOf(store),
 		CommitLimit:    sessionGitLimit,
 		PushLimit:      sessionRemoteLimit,
 	})
@@ -37,9 +38,14 @@ func sessionRepoCommands(messages *clitext.Messages, lang languageSource, store 
 		return nil, err
 	}
 	var failures []error
-	backstage := backstageVerb(func(text string) contracts.Name { return cli.TreeName(text, &failures) }, store, partDir, sessions)
+	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	reviewed := []contracts.Command{
+		sessionPreReviewVerb(name, messages, lang, store).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),
+		sessionCommentGroup(name, messages, lang, store),
+		backstageVerb(name, store, partDir, sessions),
+	}
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)
 	}
-	return slices.Concat(checkouts, []contracts.Command{backstage}, checkpoints), nil
+	return slices.Concat(checkouts, reviewed, checkpoints), nil
 }

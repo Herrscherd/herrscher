@@ -44,3 +44,25 @@ func TestADeviceRefusalSpeaksTheLanguageOfTheOperator(t *testing.T) {
 		}
 	}
 }
+
+func TestAnExpiredCertificateIsNotMistakenForAnotherFault(t *testing.T) {
+	cases := []struct {
+		name    string
+		refusal error
+		english string
+		french  string
+	}{
+		{"authority expired", devices.ErrAuthorityExpired, "the certificate of the device authority has expired", "le certificat de l'autorité des appareils a expiré"},
+		{"authority unreadable", devices.ErrAuthorityFiles, "the device authority cannot be read or created: check the daemon's log", "l'autorité des appareils ne peut être lue ni créée : consultez le journal du daemon"},
+		{"client certificate", devices.ErrCertificateExpired, "the client certificate is outside its validity period: check the clock of both machines, then pair the device again", "le certificat client est hors de sa période de validité : vérifiez l'heure des deux machines, puis réappairez l'appareil"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			for lang, want := range map[i18n.Language]string{i18n.English: tc.english, i18n.French: tc.french} {
+				if got := LocalizeError(clitext.NewMessages(), lang, tc.refusal).Error(); got != want {
+					t.Errorf("%v in %v = %q, want %q", tc.refusal, lang, got, want)
+				}
+			}
+		})
+	}
+}

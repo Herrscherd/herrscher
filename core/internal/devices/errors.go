@@ -71,7 +71,7 @@ var ErrCertificateMismatch = localized.NewSentinel(clitext.DeviceFaultCertificat
 var ErrUntrustedCertificate = localized.NewSentinel(clitext.DeviceFaultUntrusted, "the client certificate was not issued by this daemon")
 
 // ErrAuthorityExpired reports a stored authority certificate past its validity.
-var ErrAuthorityExpired = localized.NewSentinel(clitext.DeviceFaultAuthority, "the device authority certificate has expired")
+var ErrAuthorityExpired = localized.NewSentinel(clitext.DeviceFaultAuthorityExpired, "the device authority certificate has expired")
 
 // ErrAuthorityFiles reports a device authority whose files are missing, partial or unreadable.
 var ErrAuthorityFiles = localized.NewSentinel(clitext.DeviceFaultAuthority, "the device authority files are missing or unreadable")

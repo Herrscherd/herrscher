@@ -9060,6 +9060,11 @@
     "other": "l'autorité des appareils ne peut être lue ni créée : consultez le journal du daemon"
   },
   {
+    "id": "cli.host.fault.device_authority_expired",
+    "description": "Error of a host command, the certificate of the device authority is past its validity",
+    "other": "le certificat de l'autorité des appareils a expiré"
+  },
+  {
     "id": "cli.help.cmd.device.pair",
     "description": "Help of the command device pair",
     "other": "ouvre une fenêtre d'appairage et affiche son code à usage unique ; le rôle vaut viewer par défaut"
@@ -9187,7 +9192,7 @@
   {
     "id": "cli.host.fault.device_certificate_expired",
     "description": "Reply or error of a device command: device certificate expired",
-    "other": "le certificat client a expiré, réappairez l'appareil"
+    "other": "le certificat client est hors de sa période de validité : vérifiez l'heure des deux machines, puis réappairez l'appareil"
   },
   {
     "id": "cli.host.fault.device_certificate_mismatch",

@@ -9075,6 +9075,11 @@
     "other": "the device authority cannot be read or created: check the daemon's log"
   },
   {
+    "id": "cli.host.fault.device_authority_expired",
+    "description": "Error of a host command, the certificate of the device authority is past its validity",
+    "other": "the certificate of the device authority has expired"
+  },
+  {
     "id": "cli.help.cmd.device.pair",
     "description": "Help of the command device pair",
     "other": "open a pairing window and print its one-time code; the role defaults to viewer"
@@ -9202,7 +9207,7 @@
   {
     "id": "cli.host.fault.device_certificate_expired",
     "description": "Reply or error of a device command: device certificate expired",
-    "other": "the client certificate has expired, pair the device again"
+    "other": "the client certificate is outside its validity period: check the clock of both machines, then pair the device again"
   },
   {
     "id": "cli.host.fault.device_certificate_mismatch",

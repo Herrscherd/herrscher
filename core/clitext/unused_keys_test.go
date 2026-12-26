@@ -8,11 +8,15 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
 
-const catalogPackage = "clitext"
+const (
+	catalogPackage = "clitext"
+	catalogImport  = "github.com/Herrscherd/herrscher/core/clitext"
+)
 
 func TestEveryDeclaredKeyIsUsed(t *testing.T) {
 	declared := declaredKeys()
@@ -49,10 +53,11 @@ func dropUsedKeys(t *testing.T, path string, unused map[string]Key) {
 		t.Fatal(err)
 	}
 	insideCatalog := parsed.Name.Name == catalogPackage
+	imported := catalogNameIn(t, parsed)
 	ast.Inspect(parsed, func(node ast.Node) bool {
 		switch expr := node.(type) {
 		case *ast.SelectorExpr:
-			if owner, isIdent := expr.X.(*ast.Ident); isIdent && owner.Name == catalogPackage {
+			if owner, isIdent := expr.X.(*ast.Ident); isIdent && owner.Name == imported {
 				delete(unused, expr.Sel.Name)
 			}
 		case *ast.GenDecl:
@@ -66,6 +71,24 @@ func dropUsedKeys(t *testing.T, path string, unused map[string]Key) {
 		}
 		return true
 	})
+}
+
+func catalogNameIn(t *testing.T, file *ast.File) string {
+	t.Helper()
+	for _, spec := range file.Imports {
+		path, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if path != catalogImport {
+			continue
+		}
+		if spec.Name != nil {
+			return spec.Name.Name
+		}
+		return catalogPackage
+	}
+	return ""
 }
 
 func isParamsTable(expr ast.Expr) bool {

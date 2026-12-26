@@ -61,6 +61,7 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 		"session move":     relocation.WaitLimit + relocation.RunLimit,
 		"session pr open":  forgeLimit,
 		"host check":       fleet.CheckLimit,
+		"host accounts":    fleet.AccountsLimit,
 		"whoami":           contracts.DefaultBound,
 		"approve ask":      consent.HookBound,
 		"host provision":   service.BuildTimeout + 5*time.Minute,

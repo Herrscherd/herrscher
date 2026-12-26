@@ -23,6 +23,7 @@ type world struct {
 	holder     *workplace.Holder
 	resumeErr  error
 	exclusive  bool
+	onReserve  func()
 
 	steps   []string
 	asked   workplace.Asked
@@ -76,6 +77,9 @@ func (w *world) Reserve(string) (func(), error) {
 		return nil, workplace.ErrReserved
 	}
 	w.holding++
+	if w.onReserve != nil {
+		w.onReserve()
+	}
 	return func() { w.holding-- }, nil
 }
 

@@ -335,6 +335,30 @@ func TestTwoPlacementsOnOneWorktreeLeaveOneWinner(t *testing.T) {
 	}
 }
 
+func TestAWorktreeTakenJustBeforeTheReservationIsRefused(t *testing.T) {
+	world := newWorld()
+	world.onReserve = func() { world.holder = &workplace.Holder{Session: "faster", Folder: "/wt/free"} }
+	_, err := world.desk().Place(t.Context(), workplace.Wanted{Session: "late", Project: "app", Worktree: "/wt/free"})
+	if !errors.Is(err, workplace.ErrTaken) {
+		t.Fatalf("Place = %v, want the worktree taken", err)
+	}
+	if world.holding != 0 {
+		t.Fatalf("holding = %d after the refusal, want the reservation released", world.holding)
+	}
+}
+
+func TestAResumedWorktreeIsRecordedUnderItsCleanPath(t *testing.T) {
+	world := newWorld()
+	placed, err := world.desk().Place(t.Context(), workplace.Wanted{Session: "demo", Project: "app", Worktree: "/wt/./free/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer placed.Release()
+	if placed.Folder != "/wt/free" {
+		t.Fatalf("folder = %q, want the clean path", placed.Folder)
+	}
+}
+
 func TestAResumeRefusalNamesThePathAndKeepsNoReservation(t *testing.T) {
 	world := newWorld()
 	world.resumeErr = workplace.ErrNotResumable

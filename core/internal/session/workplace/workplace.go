@@ -134,25 +134,32 @@ func (d *Desk) resume(ctx context.Context, wanted Wanted) (Placed, error) {
 	if placed.Homeless {
 		return Placed{}, refused(ErrWorktreeNeedsProject, clitext.SessionCreateWorktreeNeedsProject, nil)
 	}
-	if takenErr := d.refuseTaken(wanted, wanted.Worktree); takenErr != nil {
-		return Placed{}, takenErr
-	}
-	release, err := reserve(machine, wanted.Session, wanted.Worktree)
+	folder := filepath.Clean(wanted.Worktree)
+	release, err := reserve(machine, wanted.Session, folder)
 	if err != nil {
 		return Placed{}, err
 	}
-	resumeErr := machine.Resume(ctx, placed.Directory, wanted.Worktree)
-	if resumeErr != nil {
+	branch, err := d.takeOver(ctx, machine, placed.Directory, folder, wanted)
+	if err != nil {
 		release()
-		return Placed{}, notResumable(resumeErr, wanted.Worktree)
+		return Placed{}, err
 	}
-	branch, branchErr := machine.BranchAt(ctx, wanted.Worktree)
-	if branchErr != nil {
-		release()
-		return Placed{}, copyFailed(branchErr)
-	}
-	placed.Folder, placed.Branch, placed.reused, placed.release = wanted.Worktree, branch, true, release
+	placed.Folder, placed.Branch, placed.reused, placed.release = folder, branch, true, release
 	return placed, nil
+}
+
+func (d *Desk) takeOver(ctx context.Context, machine Machine, directory, folder string, wanted Wanted) (string, error) {
+	if err := d.refuseTaken(wanted, folder); err != nil {
+		return "", err
+	}
+	if err := machine.Resume(ctx, directory, folder); err != nil {
+		return "", notResumable(err, folder)
+	}
+	branch, err := machine.BranchAt(ctx, folder)
+	if err != nil {
+		return "", copyFailed(err)
+	}
+	return branch, nil
 }
 
 func (d *Desk) locate(ctx context.Context, machine Machine, wanted Wanted) (Placed, error) {

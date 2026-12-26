@@ -103,7 +103,13 @@ type fixture struct {
 	mu     sync.Mutex
 	events []contracts.Event
 	turns  int
+
+	compacting func()
 }
+
+type muteCompaction struct{ compaction.Voice }
+
+func (muteCompaction) Fail(context.Context, compaction.Failure) {}
 
 func newFixture() *fixture {
 	fx := &fixture{
@@ -112,6 +118,8 @@ func newFixture() *fixture {
 		screen:    &screen{},
 		counts:    &tally{},
 		published: func(contracts.Event) {},
+
+		compacting: func() {},
 	}
 	fx.link = bridgelink.New(fx.heard, fx.says)
 	log := slog.New(slog.DiscardHandler)
@@ -136,7 +144,11 @@ func newFixture() *fixture {
 		Session: testSession, Link: fx.link, Backlog: fx.backlog, Voice: spoken, Signature: signature, Tongue: tongue, Delivery: sent,
 		Compaction: compaction.NewRunner(compaction.Needs{
 			Session: testSession, Policy: &compaction.Policy{}, Percent: func() int { return 0 },
-			Model: func() compaction.Model { return compaction.Model{} },
+			Model: func() compaction.Model {
+				fx.compacting()
+				return compaction.Model{}
+			},
+			Voice: muteCompaction{}, Log: log,
 		}),
 		SignIns: signinwait.NewGate(signinwait.Needs{
 			Pending: fx.pendingSignIns, Arrival: func() <-chan struct{} { return nil },

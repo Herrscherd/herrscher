@@ -65,7 +65,7 @@ func (e *Engine) Refuse(task string, handoff backlog.Handoff) {
 	e.needs.Backlog.Refuse(backlog.HandedOver(task, e.needs.Identify(), handoff))
 }
 
-// Interrupt stops the running turn and the messages that wait for it.
+// Interrupt stops the running turn and drops the kept ones. The messages that wait are given up only during a compaction.
 func (e *Engine) Interrupt() {
 	if e.needs.Compaction.Running() {
 		e.needs.Backlog.CancelWaiting()

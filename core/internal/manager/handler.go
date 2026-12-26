@@ -40,6 +40,7 @@ type Handler struct {
 	sessionClaim          func(name string) (release func(), ok bool)
 	sessionStart          func(name string) (release func(), ok bool)
 	retireProjection      func(ctx context.Context, session string) ([]string, error)
+	retirement            RetirementPlanner
 	projectionRetireBound time.Duration
 	approvals             Approvals
 	hs                    Hosts

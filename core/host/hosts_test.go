@@ -27,7 +27,8 @@ func testHostDialer(layout RuntimeLayout) fleet.Dialer {
 func hostRegistryAt(t *testing.T, st *state.State, layout RuntimeLayout) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountHosts(reg, clitext.NewMessages(), hostOptions(layout, i18n.English), st); err != nil {
+	options := hostOptions(layout, i18n.English)
+	if err := mountHosts(reg, clitext.NewMessages(), options, newHostDesk(clitext.NewMessages(), options, st)); err != nil {
 		t.Fatal(err)
 	}
 	return reg

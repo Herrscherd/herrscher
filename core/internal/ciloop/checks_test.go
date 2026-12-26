@@ -159,3 +159,35 @@ func TestAnIncompleteCheckListingIsNeverGreen(t *testing.T) {
 		t.Fatalf("state = %v, want unknown when the listing is cut at the page limit", got)
 	}
 }
+
+func redOf(t *testing.T, client contracts.Forge, pull contracts.PullRequest) Red {
+	t.Helper()
+	found, err := findRedCheck(t.Context(), client, pull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found.report()
+}
+
+func TestTheRedReportCountsEveryFailedCheckOfTheHead(t *testing.T) {
+	client := &forgefake.Fake{CheckPages: [][]contracts.Check{{forgefake.Failing("unit"), forgefake.Passing("lint"), forgefake.Failing("e2e")}}}
+	want := Red{Check: "unit", Failed: 2, Total: 3, Counted: true}
+	if got := redOf(t, client, forgefake.PullAt(t, "1", contracts.ChecksFailed)); got != want {
+		t.Fatalf("red = %+v, want %+v", got, want)
+	}
+}
+
+func TestTheRedReportNamesTheFirstFailedCheck(t *testing.T) {
+	client := &forgefake.Fake{CheckPages: [][]contracts.Check{{forgefake.Passing("lint"), forgefake.Failing("e2e"), forgefake.Failing("unit")}}}
+	if got := redOf(t, client, forgefake.PullAt(t, "1", contracts.ChecksFailed)); got.Check != "e2e" {
+		t.Fatalf("first failed check = %q, want e2e", got.Check)
+	}
+}
+
+func TestAnIncompleteCheckListingIsNotCountedAsRed(t *testing.T) {
+	client := &forgefake.Fake{}
+	demanding := &endlessChecksForge{demandingForge{Fake: client, required: []contracts.RequiredCheck{requiredUnit(t)}}}
+	if got := redOf(t, demanding, forgefake.PullAt(t, "1", contracts.ChecksPending)); got.Counted {
+		t.Fatalf("red = %+v, want the counts left out of an incomplete listing", got)
+	}
+}

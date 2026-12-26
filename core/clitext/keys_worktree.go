@@ -33,6 +33,7 @@ const (
 	WorktreeUncommittedRemove        = "cli.worktree.uncommitted_remove"
 	WorktreeAddFailed                = "cli.worktree.add_failed"
 	WorktreeSessionsRead             = "cli.worktree.sessions_read"
+	WorktreeNoOriginDefault          = "cli.worktree.no_origin_default"
 	WorktreePruneFailed              = "cli.worktree.prune_failed"
 	WorktreeRemoveFailed             = "cli.worktree.remove_failed"
 	WorktreeOrphanRecovery           = "cli.worktree.orphan_recovery"
@@ -77,6 +78,7 @@ func worktreeKeys() map[Key][]string {
 		WorktreeUncommittedRemove:        {ParamName},
 		WorktreeAddFailed:                {ParamOutput},
 		WorktreeSessionsRead:             nil,
+		WorktreeNoOriginDefault:          nil,
 		WorktreePruneFailed:              {ParamOutput},
 		WorktreeRemoveFailed:             {ParamOutput},
 		WorktreeOrphanRecovery:           nil,

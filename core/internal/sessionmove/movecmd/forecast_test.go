@@ -1,9 +1,10 @@
 package movecmd
 
 import (
+	"bytes"
 	"encoding/json"
-	"maps"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -70,6 +71,38 @@ func TestACheckTellsWhatTheMoveWouldDo(t *testing.T) {
 	}
 }
 
+func TestACheckShowsTheAgentTheWaitAndTheResume(t *testing.T) {
+	yes := true
+	mover := &askedMover{forecast: relocation.Forecast{
+		AfterTurn: true,
+		Resumes:   true,
+		Agent:     &relocation.Agent{Name: "vendor", Installed: &yes, Account: "perso", AccountAvailable: &yes},
+		Awaited:   &relocation.Awaiting{Session: "alpha", Remaining: 20*time.Second + 400*time.Millisecond, Estimated: true},
+	}}
+	args := []string{"--name", "alpha", "--host", "spare", "--wait", "--check"}
+	encoded, err := dispatchAs(t, mover, i18n.English, local(), true, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireView(t, encoded, map[string]any{
+		"session": "alpha", "host": "spare", "possible": true, "afterTurn": true, "resumesConversation": true,
+		"agent":   map[string]any{"name": "vendor", "installed": true, "account": "perso", "accountAvailable": true},
+		"awaited": map[string]any{"session": "alpha", "seconds": float64(21)},
+	}, false)
+}
+
+func TestACheckLeavesOutTheSecondsWhenNoEstimateExists(t *testing.T) {
+	mover := &askedMover{forecast: relocation.Forecast{AfterTurn: true, Awaited: &relocation.Awaiting{Session: "alpha"}}}
+	encoded, err := dispatchAs(t, mover, i18n.English, local(), true, "--name", "alpha", "--host", "spare", "--check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireView(t, encoded, map[string]any{
+		"session": "alpha", "host": "spare", "possible": true, "afterTurn": true,
+		"awaited": map[string]any{"session": "alpha"},
+	}, false)
+}
+
 func requireView(t *testing.T, encoded string, want map[string]any, withFiles bool) {
 	t.Helper()
 	var view map[string]any
@@ -78,7 +111,15 @@ func requireView(t *testing.T, encoded string, want map[string]any, withFiles bo
 	}
 	_, hasFiles := view["uncommitted"]
 	delete(view, "uncommitted")
-	if !maps.Equal(view, want) || hasFiles != withFiles {
-		t.Fatalf("view = %s, want %v and uncommitted files %v", encoded, want, withFiles)
+	got, err := json.Marshal(view)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected, err := json.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, expected) || hasFiles != withFiles {
+		t.Fatalf("view = %s, want %s and uncommitted files %v", encoded, expected, withFiles)
 	}
 }

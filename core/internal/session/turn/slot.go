@@ -20,6 +20,8 @@ type slot struct {
 	mu       sync.Mutex
 	opened   time.Time
 	activity string
+	last     time.Duration
+	measured bool
 }
 
 func newSlot() *slot {
@@ -69,8 +71,20 @@ func (s *slot) open(since time.Time) {
 	s.activity = ""
 }
 
-func (s *slot) close() {
-	s.open(time.Time{})
+func (s *slot) close(now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.opened.IsZero() {
+		s.last, s.measured = now.Sub(s.opened), true
+	}
+	s.opened = time.Time{}
+	s.activity = ""
+}
+
+func (s *slot) lastTurn() (time.Duration, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.last, s.measured
 }
 
 func (s *slot) openedAt() (time.Time, bool) {

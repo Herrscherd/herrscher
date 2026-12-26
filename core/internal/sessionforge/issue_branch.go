@@ -8,6 +8,8 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
 )
 
 const (
@@ -17,19 +19,19 @@ const (
 	issueBranchSlugMax = 48
 )
 
-// IssueBranch proposes the branch of an issue: fix/ for a bug and feat/ otherwise, then the number and the slug of the title.
-func IssueBranch(issue contracts.Issue) string {
+// IssueBranch proposes the branch of an issue: fix for a bug and feat otherwise, then the number and the slug of the title, in the shape of template.
+func IssueBranch(issue contracts.Issue, template worktreerules.Template) string {
 	kind := issueBranchFeature
 	for _, label := range issue.Labels {
 		if strings.EqualFold(label, issueBranchBug) {
 			kind = issueBranchFix
 		}
 	}
-	name := kind + "/" + strconv.Itoa(issue.Ref.Number())
-	if slug := titleSlug(issue.Title); slug != "" {
-		name += "-" + slug
-	}
-	return name
+	return template.Render(worktreerules.Values{
+		Type:  kind,
+		Issue: strconv.Itoa(issue.Ref.Number()),
+		Title: titleSlug(issue.Title),
+	})
 }
 
 func titleSlug(title string) string {

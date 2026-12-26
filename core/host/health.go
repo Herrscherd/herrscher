@@ -165,13 +165,13 @@ func (a checkedAccounts) List() ([]healthcheck.Account, error) {
 }
 
 func (a checkedAccounts) Login(ctx context.Context, vendor string, env map[string]string) (healthcheck.Login, error) {
-	loggedIn, err := accounts.Status(ctx, a.run, vendor, env)
+	status, err := accounts.Status(ctx, a.run, vendor, env)
 	switch {
 	case errors.Is(err, accounts.ErrNoStatusCheck):
 		return healthcheck.LoginUnknown, nil
 	case err != nil:
 		return healthcheck.LoginUnknown, err
-	case loggedIn:
+	case status.Connected:
 		return healthcheck.LoggedIn, nil
 	}
 	return healthcheck.LoggedOut, nil

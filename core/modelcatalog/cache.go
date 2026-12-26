@@ -48,6 +48,8 @@ type cachedModel struct {
 	ContextWindow int      `json:"contextWindow,omitempty"`
 	Hidden        bool     `json:"hidden,omitempty"`
 	Default       bool     `json:"default,omitempty"`
+	Description   string   `json:"description,omitempty"`
+	Role          string   `json:"role,omitempty"`
 }
 
 func (c snapshot) listsAny() bool {
@@ -72,9 +74,9 @@ func withoutGatewayRoutes(cache snapshot) snapshot {
 	kept := snapshot{Vendors: make(map[string]vendorDiscovery, len(cache.Vendors))}
 	for vendor, entry := range cache.Vendors {
 		models := make([]cachedModel, 0, len(entry.Models))
-		for _, model := range entry.Models {
-			if contracts.Route(model.Route) != contracts.RouteGateway {
-				models = append(models, model)
+		for idx := range entry.Models {
+			if contracts.Route(entry.Models[idx].Route) != contracts.RouteGateway {
+				models = append(models, entry.Models[idx])
 			}
 		}
 		entry.Models = models
@@ -177,11 +179,13 @@ func (c snapshot) modelsOf(vendor string) []contracts.ModelSpec {
 		return nil
 	}
 	specs := make([]contracts.ModelSpec, 0, len(entry.Models))
-	for _, model := range entry.Models {
+	for idx := range entry.Models {
+		model := &entry.Models[idx]
 		specs = append(specs, contracts.ModelSpec{
 			ID: model.ID, Label: model.Label, Arg: model.Arg,
 			Efforts: model.Efforts, Route: contracts.Route(model.Route),
 			ContextWindow: model.ContextWindow, Hidden: model.Hidden, Default: model.Default,
+			Description: model.Description, Role: model.Role,
 		})
 	}
 	return specs
@@ -195,6 +199,7 @@ func toCached(models []contracts.ModelSpec) []cachedModel {
 			ID: model.ID, Label: model.Label, Arg: model.Arg,
 			Efforts: model.Efforts, Route: string(model.Route),
 			ContextWindow: model.ContextWindow, Hidden: model.Hidden, Default: model.Default,
+			Description: model.Description, Role: model.Role,
 		})
 	}
 	return cached

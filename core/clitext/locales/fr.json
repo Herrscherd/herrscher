@@ -4203,6 +4203,11 @@
     "other": "worktree : impossible de lire le répertoire des sessions"
   },
   {
+    "id": "cli.worktree.no_origin_default",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.no_origin_default)",
+    "other": "worktree : origin n'a pas de branche par défaut"
+  },
+  {
     "id": "cli.host.fault.worktree_subcommand",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree subcommand)",
     "other": "worktree : attend une de ces sous-commandes : create, pre-existing, remove, materialize"
@@ -7224,6 +7229,11 @@
     "id": "cli.session.end.remote_failed",
     "description": "Résultat de session end : la session est fermée mais la branche distante n'a pas pu être supprimée, avec la commande à lancer à la main",
     "other": "session fermée, mais la branche {{.Branch}} n'a pas pu être supprimée sur origin. Supprimez-la à la main : git push origin --delete {{.Branch}}"
+  },
+  {
+    "id": "cli.session.close.retire_refused",
+    "description": "Résultat de session close quand les branches d'une session fusionnée n'ont pas pu être supprimées : la session est fermée et les branches sont conservées, la raison suit en détail",
+    "other": "session fermée, mais les branches de {{.Name}} sont conservées"
   },
   {
     "id": "cli.session.pr.state.draft",
@@ -12364,6 +12374,11 @@
     "other": "messages en attente dans la file d'une session : lister, retirer, modifier"
   },
   {
+    "id": "cli.usage.notice.verbs",
+    "description": "Ligne d'usage : les verbes de notification",
+    "other": "ce qui s'est passé récemment dans les sessions : lister"
+  },
+  {
     "id": "cli.usage.worktree.verbs",
     "description": "Ligne d'usage : les verbes de worktree",
     "other": "worktrees gérés par herrscher"
@@ -13334,6 +13349,11 @@
     "other": "lister les messages en attente dans la file d'une session, avec leurs identifiants"
   },
   {
+    "id": "cli.help.cmd.notice.list",
+    "description": "Aide de la commande notice list",
+    "other": "lister les annonces récentes des sessions et la fin de leur dernier tour abouti, les plus récentes en dernier"
+  },
+  {
     "id": "cli.help.cmd.queue.drop",
     "description": "Aide de la commande queue drop",
     "other": "retirer un message encore en attente dans la file d'une session, avant que son tour le prenne"
@@ -13377,6 +13397,42 @@
     "id": "cli.host.fault.queue_kept_not_saved",
     "description": "Erreur d'une commande de file, le tour gardé n'a pas pu être écrit dans le stockage, la commande n'a rien modifié",
     "other": "le tour gardé n'a pas pu être écrit dans le stockage, rien n'a été modifié"
+  },
+  {
+    "id": "cli.notice.list.empty",
+    "description": "Réponse de la commande notice list, aucune annonce n'est récente",
+    "other": "aucune annonce récente"
+  },
+  {
+    "id": "cli.notice.list.row",
+    "description": "Une ligne de la commande notice list, When, Name et Notice",
+    "other": "{{.When}} {{.Name}} {{.Notice}}"
+  },
+  {
+    "id": "cli.notice.list.turn",
+    "description": "Une ligne de la commande notice list pour la fin d'un tour, When, Name, Files, Duration et Ready",
+    "other": "{{.When}} {{.Name}} tour terminé, {{.Files}}, {{.Duration}} ms, {{.Ready}}"
+  },
+  {
+    "id": "cli.notice.turn.files",
+    "description": "Fichiers modifiés par un tour, Count est leur nombre",
+    "one": "{{.Count}} fichier modifié",
+    "other": "{{.Count}} fichiers modifiés"
+  },
+  {
+    "id": "cli.notice.turn.files_unknown",
+    "description": "Fichiers d'un tour non comptés parce que le dépôt n'a pas pu être lu",
+    "other": "fichiers non comptés"
+  },
+  {
+    "id": "cli.notice.turn.ready",
+    "description": "Un tour terminé avec un dépôt propre et des commits à pousser",
+    "other": "prêt à pousser"
+  },
+  {
+    "id": "cli.notice.turn.not_ready",
+    "description": "Un tour terminé avec des changements restants ou rien à pousser",
+    "other": "pas prêt à pousser"
   },
   {
     "id": "cli.queue.list.empty",
@@ -16372,5 +16428,65 @@
     "id": "cli.host.skill_usage.days_unreadable",
     "description": "cli.host.skill_usage.days_unreadable",
     "other": "jours non comptés, illisibles : {{.Dates}}"
+  },
+  {
+    "id": "cli.help.cmd.worktree.rules",
+    "description": "Aide de la commande worktree rules",
+    "other": "lire les règles des worktrees d'un projet : base, modèle de branche, après fusion, push et branches interdites"
+  },
+  {
+    "id": "cli.help.cmd.worktree.set_rules",
+    "description": "Aide de la commande worktree set-rules",
+    "other": "modifier les règles des worktrees d'un projet ; la valeur default rétablit la valeur par défaut d'une règle"
+  },
+  {
+    "id": "cli.help.param.worktree.rules.project",
+    "description": "Aide du paramètre --project de la commande worktree rules",
+    "other": "nom du projet dont on lit ou modifie les règles de worktree"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.base",
+    "description": "Aide du paramètre --base de la commande worktree set-rules",
+    "other": "base de départ d'un nouveau worktree : origin (par défaut, récupérée d'abord) ou head"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.template",
+    "description": "Aide du paramètre --template de la commande worktree set-rules",
+    "other": "nom de branche proposé pour une issue, avec les marqueurs {type}, {issue} et {titre}"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.after_merge",
+    "description": "Aide du paramètre --after-merge de la commande worktree set-rules",
+    "other": "sort du worktree une fois la demande de fusion faite : keep (par défaut) ou delete"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.push",
+    "description": "Aide du paramètre --push de la commande worktree set-rules",
+    "other": "pousse ou non la branche d'une session à la fin de chaque tour : manual (par défaut) ou turn-end"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.forbidden",
+    "description": "Aide du paramètre --forbidden de la commande worktree set-rules",
+    "other": "motifs de branches séparés par des virgules où aucun agent ne commite ni ne pousse, comme master,release/*"
+  },
+  {
+    "id": "cli.worktree.rules.invalid",
+    "description": "Erreur : une règle de worktree n'accepte pas la valeur donnée",
+    "other": "la règle {{.Name}} n'accepte pas {{.Value}}"
+  },
+  {
+    "id": "cli.worktree.branch.forbidden",
+    "description": "Erreur : la branche est interdite aux agents par les règles de worktree du projet",
+    "other": "{{.Name}} est interdite aux agents par les règles de worktree du projet"
+  },
+  {
+    "id": "cli.session.commit.forbidden",
+    "description": "Erreur : la session est sur une branche interdite aux agents par les règles de worktree",
+    "other": "la session {{.Name}} est sur une branche interdite aux agents par les règles de worktree : rien n'est committé"
+  },
+  {
+    "id": "cli.session.push.forbidden",
+    "description": "Erreur : la session est sur une branche interdite aux agents par les règles de worktree",
+    "other": "la session {{.Name}} est sur une branche interdite aux agents par les règles de worktree : elle n'est pas poussée"
   }
 ]

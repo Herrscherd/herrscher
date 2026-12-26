@@ -4203,6 +4203,11 @@
     "other": "worktree: cannot read the sessions directory"
   },
   {
+    "id": "cli.worktree.no_origin_default",
+    "description": "Worktree package error shown to the operator (cli.worktree.no_origin_default)",
+    "other": "worktree: origin has no default branch"
+  },
+  {
     "id": "cli.host.fault.worktree_subcommand",
     "description": "Host command error shown to the operator (worktree subcommand)",
     "other": "worktree: want one of create, pre-existing, remove, materialize"
@@ -7239,6 +7244,11 @@
     "id": "cli.session.end.remote_failed",
     "description": "Result of session end: the session is closed but the remote branch could not be deleted, with the command to run by hand",
     "other": "session closed, but branch {{.Branch}} could not be deleted on origin. Delete it by hand: git push origin --delete {{.Branch}}"
+  },
+  {
+    "id": "cli.session.close.retire_refused",
+    "description": "Result of session close when the branches of a merged session could not be deleted: the session is closed and the branches are kept, with the reason as detail",
+    "other": "session closed, but the branches of {{.Name}} are kept"
   },
   {
     "id": "cli.session.pr.state.draft",
@@ -12364,6 +12374,11 @@
     "other": "messages waiting in a session queue: list, drop, edit"
   },
   {
+    "id": "cli.usage.notice.verbs",
+    "description": "Usage line: the notice verbs",
+    "other": "what happened in the sessions lately: list"
+  },
+  {
     "id": "cli.usage.worktree.verbs",
     "description": "Usage line: the worktree verbs",
     "other": "worktrees herrscher manages"
@@ -13334,6 +13349,11 @@
     "other": "list the messages waiting in the queue of a session, with their identifiers"
   },
   {
+    "id": "cli.help.cmd.notice.list",
+    "description": "Help of the command notice list",
+    "other": "list the recent announcements of the sessions and the end of their last completed turn, the newest last"
+  },
+  {
     "id": "cli.help.cmd.queue.drop",
     "description": "Help of the command queue drop",
     "other": "remove a message still waiting in the queue of a session, before its turn takes it"
@@ -13377,6 +13397,42 @@
     "id": "cli.host.fault.queue_kept_not_saved",
     "description": "Error of a queue command, the kept turn could not be written to the store so the command changed nothing",
     "other": "the kept turn could not be written to the store, nothing was changed"
+  },
+  {
+    "id": "cli.notice.list.empty",
+    "description": "Reply of the command notice list, no announcement is recent",
+    "other": "no recent announcement"
+  },
+  {
+    "id": "cli.notice.list.row",
+    "description": "One row of the command notice list, When, Name and Notice",
+    "other": "{{.When}} {{.Name}} {{.Notice}}"
+  },
+  {
+    "id": "cli.notice.list.turn",
+    "description": "One row of the command notice list for the end of a turn, When, Name, Files, Duration and Ready",
+    "other": "{{.When}} {{.Name}} turn ended, {{.Files}}, {{.Duration}} ms, {{.Ready}}"
+  },
+  {
+    "id": "cli.notice.turn.files",
+    "description": "Files changed by a turn, Count is their number",
+    "one": "{{.Count}} changed file",
+    "other": "{{.Count}} changed files"
+  },
+  {
+    "id": "cli.notice.turn.files_unknown",
+    "description": "Files of a turn not counted because the worktree could not be read",
+    "other": "files not counted"
+  },
+  {
+    "id": "cli.notice.turn.ready",
+    "description": "A turn ended with a clean worktree and commits to push",
+    "other": "ready to push"
+  },
+  {
+    "id": "cli.notice.turn.not_ready",
+    "description": "A turn ended with changes left or nothing to push",
+    "other": "not ready to push"
   },
   {
     "id": "cli.queue.list.empty",
@@ -16372,5 +16428,65 @@
     "id": "cli.host.skill_usage.days_unreadable",
     "description": "cli.host.skill_usage.days_unreadable",
     "other": "days not counted, unreadable: {{.Dates}}"
+  },
+  {
+    "id": "cli.help.cmd.worktree.rules",
+    "description": "Help of the command worktree rules",
+    "other": "show the worktree rules of a project: base, branch template, after-merge, push and forbidden branches"
+  },
+  {
+    "id": "cli.help.cmd.worktree.set_rules",
+    "description": "Help of the command worktree set-rules",
+    "other": "change the worktree rules of a project; the value default restores a rule's default"
+  },
+  {
+    "id": "cli.help.param.worktree.rules.project",
+    "description": "Help of the --project param of the command worktree rules",
+    "other": "name of the project whose worktree rules are read or set"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.base",
+    "description": "Help of the --base param of the command worktree set-rules",
+    "other": "base a new worktree starts from: origin (default, fetched first) or head"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.template",
+    "description": "Help of the --template param of the command worktree set-rules",
+    "other": "branch name proposed for an issue, with the placeholders {type}, {issue} and {titre}"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.after_merge",
+    "description": "Help of the --after-merge param of the command worktree set-rules",
+    "other": "what happens once a pull request is merged: keep (default) or delete"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.push",
+    "description": "Help of the --push param of the command worktree set-rules",
+    "other": "whether a session pushes its branch at the end of each turn: manual (default) or turn-end"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.forbidden",
+    "description": "Help of the --forbidden param of the command worktree set-rules",
+    "other": "comma-separated branch patterns no agent may commit to or push, such as master,release/*"
+  },
+  {
+    "id": "cli.worktree.rules.invalid",
+    "description": "Error: a worktree rule does not accept the value given",
+    "other": "the rule {{.Name}} does not accept {{.Value}}"
+  },
+  {
+    "id": "cli.worktree.branch.forbidden",
+    "description": "Error: the branch is forbidden to agents by the worktree rules of the project",
+    "other": "{{.Name}} is forbidden to agents by the worktree rules of the project"
+  },
+  {
+    "id": "cli.session.commit.forbidden",
+    "description": "Error: the session is on a branch the worktree rules forbid to agents",
+    "other": "session {{.Name}} is on a branch forbidden to agents by the worktree rules: nothing is committed"
+  },
+  {
+    "id": "cli.session.push.forbidden",
+    "description": "Error: the session is on a branch the worktree rules forbid to agents",
+    "other": "session {{.Name}} is on a branch forbidden to agents by the worktree rules: it is not pushed"
   }
 ]

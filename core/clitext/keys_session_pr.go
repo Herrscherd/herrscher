@@ -90,6 +90,7 @@ const (
 	SessionEndDirty             = "cli.session.end.dirty"
 	SessionEndUnpushed          = "cli.session.end.unpushed"
 	SessionEndRemoteFailed      = "cli.session.end.remote_failed"
+	SessionCloseRetireRefused   = "cli.session.close.retire_refused"
 
 	SessionPRStateDraft        = "cli.session.pr.state.draft"
 	SessionPRStateUnknown      = "cli.session.pr.state.unknown"
@@ -229,6 +230,7 @@ func sessionPRKeys() map[Key][]string {
 		SessionEndDirty:             {ParamName},
 		SessionEndUnpushed:          {ParamBranch},
 		SessionEndRemoteFailed:      {ParamBranch},
+		SessionCloseRetireRefused:   {ParamName},
 
 		SessionPRStateDraft:        nil,
 		SessionPRStateUnknown:      nil,

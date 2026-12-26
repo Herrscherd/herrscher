@@ -95,7 +95,8 @@ func hostRmErrorIn(t *testing.T, operator i18n.Language, sessions []state.Sessio
 	t.Helper()
 	st := authzState(t, sessions, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountHosts(reg, clitext.NewMessages(), hostOptions(testRuntime(t), operator), st); err != nil {
+	options := hostOptions(testRuntime(t), operator)
+	if err := mountHosts(reg, clitext.NewMessages(), options, newHostDesk(clitext.NewMessages(), options, st)); err != nil {
 		t.Fatalf("mountHosts: %v", err)
 	}
 	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(operator))

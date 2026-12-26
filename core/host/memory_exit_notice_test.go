@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
@@ -23,7 +24,7 @@ func exitHub() *hub {
 }
 
 func TestASigkillWithoutACeilingKeepsTheExitedNotice(t *testing.T) {
-	notice, ok := exitHub().exitNotice("alpha", exitOf(t, "kill -9 $$"))
+	notice, ok := exitHub().exitNotice(state.Session{Name: "alpha"}, exitOf(t, "kill -9 $$"))
 	if !ok {
 		t.Fatal("the exit of a killed bridge gives no notice")
 	}
@@ -33,7 +34,7 @@ func TestASigkillWithoutACeilingKeepsTheExitedNotice(t *testing.T) {
 
 func TestACeilingWithoutALimitIsAMemoryCeilingNoticeNamingTheSession(t *testing.T) {
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$")}
-	notice, ok := exitHub().exitNotice("alpha", cause)
+	notice, ok := exitHub().exitNotice(state.Session{Name: "alpha"}, cause)
 	if !ok {
 		t.Fatal("a memory ceiling gives no notice")
 	}
@@ -43,9 +44,21 @@ func TestACeilingWithoutALimitIsAMemoryCeilingNoticeNamingTheSession(t *testing.
 	}
 }
 
+func TestACeilingNamesTheHostOfTheSessionWhenItHasOne(t *testing.T) {
+	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$")}
+	notice, ok := exitHub().exitNotice(state.Session{Name: "alpha", Host: "box"}, cause)
+	if !ok {
+		t.Fatal("a memory ceiling gives no notice")
+	}
+	requireCode(t, notice, contracts.CodeMemoryCeiling)
+	if args := requireArgNames(t, notice, "Name", "Host"); args["Host"] != "box" {
+		t.Fatalf("the ceiling names host %q, want box", args["Host"])
+	}
+}
+
 func TestACeilingWithALimitNamesTheLimitInBytes(t *testing.T) {
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$"), Limit: 1073741824, Bounded: true}
-	notice, ok := exitHub().exitNotice("alpha", cause)
+	notice, ok := exitHub().exitNotice(state.Session{Name: "alpha"}, cause)
 	if !ok {
 		t.Fatal("a bounded ceiling gives no notice")
 	}
@@ -57,7 +70,7 @@ func TestACeilingWithALimitNamesTheLimitInBytes(t *testing.T) {
 }
 
 func TestABridgeThatFailsOnItsOwnKeepsTheExitedNotice(t *testing.T) {
-	notice, ok := exitHub().exitNotice("alpha", exitOf(t, "exit 1"))
+	notice, ok := exitHub().exitNotice(state.Session{Name: "alpha"}, exitOf(t, "exit 1"))
 	if !ok {
 		t.Fatal("a failing bridge gives no notice")
 	}

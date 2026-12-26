@@ -213,6 +213,30 @@ const (
 	HostNameRequiredPlain           = "cli.host.name_required_plain"
 	HostNotFound                    = "cli.host.not_found"
 	HostNotFoundNone                = "cli.host.not_found_none"
+
+	HostSoulCompanionName         = "cli.host.soul.template.companion.name"
+	HostSoulCompanionDescription  = "cli.host.soul.template.companion.description"
+	HostSoulRelecteurName         = "cli.host.soul.template.relecteur.name"
+	HostSoulRelecteurDescription  = "cli.host.soul.template.relecteur.description"
+	HostSoulRelecteurSoul         = "cli.host.soul.template.relecteur.soul"
+	HostSoulArtisteName           = "cli.host.soul.template.artiste.name"
+	HostSoulArtisteDescription    = "cli.host.soul.template.artiste.description"
+	HostSoulArtisteSoul           = "cli.host.soul.template.artiste.soul"
+	HostSoulVideName              = "cli.host.soul.template.vide.name"
+	HostSoulVideDescription       = "cli.host.soul.template.vide.description"
+	HostSoulVideSoul              = "cli.host.soul.template.vide.soul"
+	HostSoulRelectriceName        = "cli.host.soul.template.relectrice.name"
+	HostSoulRelectriceDescription = "cli.host.soul.template.relectrice.description"
+	HostSoulRelectriceSoul        = "cli.host.soul.template.relectrice.soul"
+	HostSoulRedactriceName        = "cli.host.soul.template.redactrice.name"
+	HostSoulRedactriceDescription = "cli.host.soul.template.redactrice.description"
+	HostSoulRedactriceSoul        = "cli.host.soul.template.redactrice.soul"
+	HostSoulTesteurName           = "cli.host.soul.template.testeur.name"
+	HostSoulTesteurDescription    = "cli.host.soul.template.testeur.description"
+	HostSoulTesteurSoul           = "cli.host.soul.template.testeur.soul"
+	HostSoulArchitecteName        = "cli.host.soul.template.architecte.name"
+	HostSoulArchitecteDescription = "cli.host.soul.template.architecte.description"
+	HostSoulArchitecteSoul        = "cli.host.soul.template.architecte.soul"
 )
 
 func hostKeys() map[Key][]string {
@@ -423,5 +447,28 @@ func hostKeys() map[Key][]string {
 		HostNameRequiredPlain:           {ParamKnown},
 		HostNotFound:                    {ParamKnown, ParamName},
 		HostNotFoundNone:                {ParamName},
+		HostSoulCompanionName:           nil,
+		HostSoulCompanionDescription:    nil,
+		HostSoulRelecteurName:           nil,
+		HostSoulRelecteurDescription:    nil,
+		HostSoulRelecteurSoul:           nil,
+		HostSoulArtisteName:             nil,
+		HostSoulArtisteDescription:      nil,
+		HostSoulArtisteSoul:             nil,
+		HostSoulVideName:                nil,
+		HostSoulVideDescription:         nil,
+		HostSoulVideSoul:                nil,
+		HostSoulRelectriceName:          nil,
+		HostSoulRelectriceDescription:   nil,
+		HostSoulRelectriceSoul:          nil,
+		HostSoulRedactriceName:          nil,
+		HostSoulRedactriceDescription:   nil,
+		HostSoulRedactriceSoul:          nil,
+		HostSoulTesteurName:             nil,
+		HostSoulTesteurDescription:      nil,
+		HostSoulTesteurSoul:             nil,
+		HostSoulArchitecteName:          nil,
+		HostSoulArchitecteDescription:   nil,
+		HostSoulArchitecteSoul:          nil,
 	}
 }

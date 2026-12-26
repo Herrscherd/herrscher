@@ -70,3 +70,16 @@ func (c commands) setShared(_ context.Context, input contracts.Input) (contracts
 	}
 	return c.said(clitext.HostAgentSharedSoulSet, clitext.Params{clitext.ParamName: name}), nil
 }
+
+func (c commands) soulTemplates(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+	templates := c.soulTemplateList()
+	return rendered(cli.Rows(templates), soulTemplatesText(templates)), nil
+}
+
+func soulTemplatesText(templates []soulTemplate) string {
+	var out strings.Builder
+	for index := range templates {
+		fmt.Fprintf(&out, "%s: %s\n", templates[index].Name, templates[index].Description)
+	}
+	return out.String()
+}

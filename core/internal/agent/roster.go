@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"cmp"
+	"context"
 	"log/slog"
 	"maps"
 	"slices"
@@ -8,7 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-// RosterNeeds is everything a Roster is built from. Gateways names the running gateways, KnowsHost says whether sessions can run on a host, FallbackVendor names the vendor that serves a fallback model and refuses a model no vendor has, SessionsOf names the sessions that run an agent, and PullRequestAgentsOf names the agents that run a session holding a pull request. Voices may be nil.
+// RosterNeeds is everything a Roster is built from. Gateways names the running gateways, KnowsHost says whether sessions can run on a host, FallbackVendor names the vendor that serves a fallback model and refuses a model no vendor has, SessionsOf names the sessions that run an agent, SoulSessionsOf names those that kept a soul other than the one of the given fingerprint, and PullRequestAgentsOf names the agents that run a session holding a pull request. Voices may be nil.
 type RosterNeeds struct {
 	Store               *Store
 	Voices              *Directory
@@ -16,6 +18,7 @@ type RosterNeeds struct {
 	KnowsHost           func(host string) bool
 	FallbackVendor      func(modelID string) (string, error)
 	SessionsOf          func(agent string) []string
+	SoulSessionsOf      func(ctx context.Context, agent, fingerprint string) []SoulSession
 	PullRequestAgentsOf func() []string
 	Log                 *slog.Logger
 }
@@ -168,6 +171,17 @@ func (r *Roster) Delete(name string) ([]string, error) {
 		return nil, err
 	}
 	return linked, nil
+}
+
+// SoulSessions lists the sessions of the agent called name whose soul differs from the one it holds now, sorted by name.
+func (r *Roster) SoulSessions(ctx context.Context, name string) ([]SoulSession, error) {
+	soul, err := r.needs.Store.Soul(name)
+	if err != nil {
+		return nil, &UnreadableError{Part: PartSoul, Name: name, Err: err}
+	}
+	stale := slices.Clone(r.needs.SoulSessionsOf(ctx, name, SoulFingerprint(soul)))
+	slices.SortFunc(stale, func(left, right SoulSession) int { return cmp.Compare(left.Name, right.Name) })
+	return stale, nil
 }
 
 // SetDefault makes an agent the one a session runs when it names none. An empty name leaves no default.

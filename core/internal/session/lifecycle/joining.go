@@ -110,10 +110,15 @@ func (d *Desk) restartAttached(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	if prepareErr := d.prepareFolder(ctx, session); prepareErr != nil {
-		return prepareErr
+	soul, err := d.prepareFolder(ctx, session)
+	if err != nil {
+		return err
 	}
-	return d.Processes.Restart(name)
+	if err := d.Processes.Restart(name); err != nil {
+		return err
+	}
+	d.keepSoul(ctx, name, soul)
+	return nil
 }
 
 func (d *Desk) leaveScratch(ctx context.Context, previous Session) {

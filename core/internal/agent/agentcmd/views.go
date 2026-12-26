@@ -64,21 +64,22 @@ type skillsBudgetView struct {
 type shownView struct {
 	profileView
 
-	Name         string           `json:"name"`
-	Tags         []string         `json:"tags"`
-	Backend      string           `json:"backend"`
-	Soul         string           `json:"soul"`
-	Reply        string           `json:"reply"`
-	Channels     []string         `json:"channels"`
-	Tokens       map[string]bool  `json:"tokens"`
-	ContextDelta string           `json:"contextDelta"`
-	StablePrefix string           `json:"stablePrefix"`
-	MemoryBudget memoryBudgetView `json:"memoryBudget"`
-	SkillsBudget skillsBudgetView `json:"skillsBudget"`
-	CreatedAt    string           `json:"createdAt,omitempty"`
-	SessionCount int              `json:"sessionCount"`
-	Reviews      []string         `json:"reviews"`
-	MemoryCount  *int             `json:"memoryCount,omitempty"`
+	Name         string              `json:"name"`
+	Tags         []string            `json:"tags"`
+	Backend      string              `json:"backend"`
+	Soul         string              `json:"soul"`
+	Reply        string              `json:"reply"`
+	Channels     []string            `json:"channels"`
+	Tokens       map[string]bool     `json:"tokens"`
+	ContextDelta string              `json:"contextDelta"`
+	StablePrefix string              `json:"stablePrefix"`
+	MemoryBudget memoryBudgetView    `json:"memoryBudget"`
+	SkillsBudget skillsBudgetView    `json:"skillsBudget"`
+	CreatedAt    string              `json:"createdAt,omitempty"`
+	SessionCount int                 `json:"sessionCount"`
+	Reviews      []string            `json:"reviews"`
+	MemoryCount  *int                `json:"memoryCount,omitempty"`
+	SoulSessions []agent.SoulSession `json:"soulSessions"`
 }
 
 func (c commands) list(_ context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -114,7 +115,12 @@ func (c commands) show(ctx context.Context, input contracts.Input) (contracts.Re
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	stale, err := c.Agents.SoulSessions(ctx, name)
+	if err != nil {
+		return contracts.Result{}, err
+	}
 	view := viewOfProfile(&profile)
+	view.SoulSessions = cli.Rows(stale)
 	if count, known := c.Memories(ctx, name); known {
 		view.MemoryCount = &count
 	}

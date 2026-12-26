@@ -401,6 +401,10 @@ func (s *Store) Soul(name string) (string, error) {
 	if info, err := os.Stat(home); err != nil || !info.IsDir() {
 		return "", &NotFoundError{Name: name}
 	}
+	return readSoul(home)
+}
+
+func readSoul(home string) (string, error) {
 	buf, err := os.ReadFile(filepath.Join(home, soulFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil

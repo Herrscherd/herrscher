@@ -2621,6 +2621,11 @@
     "other": "dump a session's recorded transcript (scrollback); --json for the app"
   },
   {
+    "id": "cli.help.cmd.session.relaunch",
+    "description": "Help of the command session relaunch",
+    "other": "relaunch a session on the soul its agent holds now, in its own worktree, host and account (the conversation goes on when the engine can resume)"
+  },
+  {
     "id": "cli.help.cmd.session.resume",
     "description": "Help of the command session resume",
     "other": "resume an archived session: clear archived + restart the bridge (revives with its stored transcript + resume token)"
@@ -2634,6 +2639,41 @@
     "id": "cli.help.param.session.effort.level",
     "description": "Help of the level param of the command session effort",
     "other": "effort level the session model offers (see `herrscher models list`)"
+  },
+  {
+    "id": "cli.session.relaunch.kept",
+    "description": "Confirmation of session relaunch when the conversation is kept",
+    "other": "session {{.Name}} relaunched on its current soul (conversation kept)"
+  },
+  {
+    "id": "cli.session.relaunch.fresh",
+    "description": "Confirmation of session relaunch when the backend starts the conversation afresh",
+    "other": "session {{.Name}} relaunched on its current soul (no resume)"
+  },
+  {
+    "id": "cli.session.relaunch.prepare_kept",
+    "description": "Error of session relaunch when the folder of the session could not be prepared, so the session was left as it was",
+    "other": "folder not prepared (session {{.Name}} left running as it was)"
+  },
+  {
+    "id": "cli.session.relaunch.archived",
+    "description": "Refusal of session relaunch for an archived session",
+    "other": "session {{.Name}} is archived: resume it before relaunching it"
+  },
+  {
+    "id": "cli.session.relaunch.no_agent",
+    "description": "Refusal of session relaunch for a session that runs no agent",
+    "other": "session {{.Name}} runs no agent, so it has no soul to deliver"
+  },
+  {
+    "id": "cli.session.relaunch.no_folder",
+    "description": "Refusal of session relaunch for a session that works in the repository itself",
+    "other": "session {{.Name}} works in the repository itself, where no soul is written"
+  },
+  {
+    "id": "cli.session.relaunch.queued",
+    "description": "Refusal of session relaunch while turns wait in the queue of the session",
+    "other": "session {{.Name}} has turns waiting in its queue: wait for them to run, then retry"
   },
   {
     "id": "cli.session.effort.set",

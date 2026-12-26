@@ -60,19 +60,20 @@ type Session struct {
 	// an opaque invocation string, it lets a resume look up the model's ROUTE,
 	// so we know whether gateway credentials need to be re-injected. Empty when
 	// the session runs a --cmd string instead of a catalog model.
-	ModelID    string `json:"modelId,omitempty"`
-	Worktree   string `json:"worktree,omitempty"`
-	Scratch    bool   `json:"scratch,omitempty"`
-	Dir        string `json:"dir,omitempty"`
-	Base       string `json:"base,omitempty"`
-	Project    string `json:"project,omitempty"`
-	Repo       string `json:"repo,omitempty"`
-	ProjectID  string `json:"projectId,omitempty"`
-	Agent      string `json:"agent,omitempty"`
-	Person     string `json:"person,omitempty"`
-	Guest      bool   `json:"guest,omitempty"`
-	Account    string `json:"account,omitempty"`
-	Connection string `json:"connection,omitempty"`
+	ModelID         string `json:"modelId,omitempty"`
+	Worktree        string `json:"worktree,omitempty"`
+	Scratch         bool   `json:"scratch,omitempty"`
+	Dir             string `json:"dir,omitempty"`
+	Base            string `json:"base,omitempty"`
+	Project         string `json:"project,omitempty"`
+	Repo            string `json:"repo,omitempty"`
+	ProjectID       string `json:"projectId,omitempty"`
+	Agent           string `json:"agent,omitempty"`
+	SoulFingerprint string `json:"soulFingerprint,omitempty"`
+	Person          string `json:"person,omitempty"`
+	Guest           bool   `json:"guest,omitempty"`
+	Account         string `json:"account,omitempty"`
+	Connection      string `json:"connection,omitempty"`
 	// Host names the place this session's process runs, as registered by
 	// `host add`. Empty means this machine.
 	Host      string `json:"host,omitempty"`

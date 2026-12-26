@@ -45,6 +45,7 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 			KnowsHost:           host.knowsHost,
 			FallbackVendor:      func(modelID string) (string, error) { return host.fallbackVendor(ctx, modelID) },
 			SessionsOf:          host.sessionsOf,
+			SoulSessionsOf:      host.soulSessionsOf,
 			PullRequestAgentsOf: host.pullRequestAgentsOf,
 			Log:                 operatorLogger(host.warnings),
 		}),
@@ -106,4 +107,27 @@ func (h agentHost) memoriesOf(ctx context.Context, name string) (int, bool) {
 		return 0, false
 	}
 	return count, true
+}
+
+func (h agentHost) soulSessionsOf(ctx context.Context, agentName, fingerprint string) []agent.SoulSession {
+	var stale []agent.SoulSession
+	sessions := h.store.SnapshotSessions()
+	for index := range sessions {
+		session := &sessions[index]
+		if session.Agent != agentName || session.Archived || session.SoulFingerprint == "" || session.SoulFingerprint == fingerprint {
+			continue
+		}
+		if !listedForCaller(ctx, h.store, session.Name) {
+			continue
+		}
+		stale = append(stale, agent.SoulSession{Name: session.Name, Title: sessionTitleOrName(session)})
+	}
+	return stale
+}
+
+func sessionTitleOrName(session *state.Session) string {
+	if session.Title != "" {
+		return session.Title
+	}
+	return session.Name
 }

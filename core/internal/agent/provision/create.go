@@ -15,8 +15,9 @@ type Request struct {
 
 // Outcome is what a new session was given. HookErr is why its approvals hook could not be written, when the session starts all the same.
 type Outcome struct {
-	Selection agent.MCPSelection
-	HookErr   error
+	Selection       agent.MCPSelection
+	HookErr         error
+	SoulFingerprint string
 }
 
 // Provision writes the folder of a session being created. A session without a folder of its own is given nothing.
@@ -51,10 +52,14 @@ func (d *Desk) provisionAgent(ctx context.Context, request Request) (Outcome, er
 		return Outcome{}, agentRefusal(session.Agent, err)
 	}
 	d.logSelection(session.Name, selection)
+	fingerprint, err := profile.SoulFingerprint()
+	if err != nil {
+		return Outcome{}, agentRefusal(session.Agent, err)
+	}
 	if err := d.writeAgent(ctx, session, profile); err != nil {
 		return Outcome{}, agentRefusal(session.Agent, err)
 	}
-	return Outcome{Selection: selection}, nil
+	return Outcome{Selection: selection, SoulFingerprint: fingerprint}, nil
 }
 
 func (d *Desk) serve(ctx context.Context, profile agent.Agent, session Session, scope Scope) (agent.Agent, agent.MCPSelection, error) {

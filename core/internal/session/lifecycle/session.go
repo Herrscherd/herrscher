@@ -10,29 +10,30 @@ import (
 
 // Session is a session as the store records it. Host is empty for this machine. Folder is empty when it works in the repository itself.
 type Session struct {
-	Name         string
-	Runtime      launch.Runtime
-	Host         string
-	Project      string
-	Repository   string
-	Folder       string
-	Directory    string
-	Base         string
-	Scratch      bool
-	Channel      string
-	ChannelType  string
-	OwnsChannel  bool
-	Salons       map[string]string
-	OpenedAt     map[string]string
-	Account      string
-	Connection   string
-	Language     string
-	Approvals    string
-	Owner        Owner
-	Options      Options
-	ResumeToken  string
-	Archived     bool
-	PausedReason pause.Reason
+	Name            string
+	Runtime         launch.Runtime
+	Host            string
+	Project         string
+	Repository      string
+	Folder          string
+	Directory       string
+	Base            string
+	Scratch         bool
+	Channel         string
+	ChannelType     string
+	OwnsChannel     bool
+	Salons          map[string]string
+	OpenedAt        map[string]string
+	Account         string
+	Connection      string
+	Language        string
+	Approvals       string
+	Owner           Owner
+	Options         Options
+	ResumeToken     string
+	Archived        bool
+	PausedReason    pause.Reason
+	SoulFingerprint string
 }
 
 // Owner is who a session was created by: a member of the instance, or a guest of one project.

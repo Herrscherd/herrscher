@@ -30,6 +30,7 @@ func sessionRepoCommands(messages *clitext.Messages, lang languageSource, store 
 		sessionCommitVerb(name, messages, lang, store).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),
 		sessionCommitsVerb(name, messages, lang, store).Stewards(contracts.SessionAll),
 		sessionChangesVerb(name, messages, lang, store).Stewards(contracts.SessionAll),
+		sessionFilesVerb(name, messages, lang, store).Stewards(contracts.SessionAll),
 		sessionPushVerb(name, messages, lang, store).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),
 		sessionRevertVerb(name, messages, lang, store).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),
 		backstageVerb(name, store, partDir, sessions),

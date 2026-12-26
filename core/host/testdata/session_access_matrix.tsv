@@ -130,6 +130,12 @@ session changes	steward	true	0
 session changes	member	true	0
 session changes	viewer	false	6
 session changes	agent	false	5
+session files	owner	true	0
+session files	operator	true	0
+session files	steward	true	0
+session files	member	true	0
+session files	viewer	false	6
+session files	agent	false	5
 session commits	owner	true	0
 session commits	operator	true	0
 session commits	steward	true	0

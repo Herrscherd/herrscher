@@ -118,9 +118,6 @@ func (p hostPlacer) Workspace(name string) (string, error) {
 }
 
 func (p hostPlacer) Materialize(ctx context.Context, name string, assigned agent.Agent, worktreePath string) error {
-	if name == "" {
-		return p.workspaces.Materialize(ctx, assigned, worktreePath, agent.SelfBin())
-	}
 	host, rem, err := p.remoteOn(name)
 	if err != nil {
 		return err
@@ -133,9 +130,6 @@ func (p hostPlacer) Materialize(ctx context.Context, name string, assigned agent
 }
 
 func (p hostPlacer) MaterializeMCP(ctx context.Context, name, kind string, selection agent.MCPSelection, worktreePath string) error {
-	if name == "" {
-		return p.workspaces.ProvisionMCP(ctx, agent.SessionWorkspace{Worktree: worktreePath, Kind: kind, Selection: selection})
-	}
 	_, rem, err := p.remoteOn(name)
 	if err != nil {
 		return err

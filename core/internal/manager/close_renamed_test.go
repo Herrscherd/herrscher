@@ -9,11 +9,9 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
@@ -96,8 +94,7 @@ func renamedSessionHandler(t *testing.T) (*Handler, *worktree.Worktreer, string)
 	if err := st.SetWorkspace(repo); err != nil {
 		t.Fatal(err)
 	}
-	h := NewHandler(messages, homesOf(home.Needs{Home: &fakeChannelAdmin{}}), &fakeSup{}, wt, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
-	launchWorld(h)
+	h := handlerOver(t, homesOf(home.Needs{Home: &fakeChannelAdmin{}}), &fakeSup{}, wt, st)
 	return h, wt, repo
 }
 

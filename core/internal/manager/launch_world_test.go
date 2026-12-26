@@ -1,9 +1,15 @@
 package manager
 
 import (
+	"testing"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/launchtest"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 type storedAgents struct{ handler *Handler }
@@ -33,4 +39,12 @@ func launchWorld(h *Handler) *launchtest.World {
 	needs.Agents = storedAgents{h}
 	h.launch = launch.New(needs)
 	return world
+}
+
+func handlerOver(t *testing.T, homes *home.Desk, sup supervisor, wt Worktrees, st *state.State) *Handler {
+	t.Helper()
+	h := NewHandler(clitext.NewMessages(), homes, sup, wt, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, nil, transcripts.NewCache(quietLog()))
+	h.folders = foldersOf(t, h)
+	launchWorld(h)
+	return h
 }

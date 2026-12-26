@@ -9,13 +9,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 )
 
-func sessionMCPSource(catalog *mcpregistry.Catalog) manager.MCPSourceOf {
-	return func(ctx context.Context, scope manager.MCPScope) agent.MCPSource {
+func sessionMCPSource(catalog *mcpregistry.Catalog) provision.SourceOf {
+	return func(ctx context.Context, scope provision.Scope) agent.MCPSource {
 		return func() ([]agent.MCPServer, error) {
 			servers, err := catalog.Servers(ctx, mcpregistry.Scope(scope))
 			if err != nil {
@@ -68,7 +68,7 @@ func provisionFailure(err error) error {
 }
 
 func localizedMCPProfileError(messages *clitext.Messages, lang i18n.Language, agentName string, err error) error {
-	key, params, ok := manager.MaterializeProblem(err, agentName)
+	key, params, ok := agent.MaterializeProblem(err, agentName)
 	if !ok {
 		return err
 	}

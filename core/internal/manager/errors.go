@@ -13,8 +13,6 @@ import (
 var (
 	// ErrCloneUnsupported is returned when a clone is requested on a host that cannot clone.
 	ErrCloneUnsupported = localized.CauseError("clone is not supported on this host: create the project locally first, then create the session with --host")
-	// ErrMCPBusy is returned when another MCP change keeps the MCP slot until the operation deadline.
-	ErrMCPBusy = localized.NewSentinel(clitext.HostErrMCPBusy, "another MCP change is still running: wait for it to finish, then run the command again")
 	// ErrWorkspaceTaken is returned when a new session's folder is still the recorded folder of another session.
 	ErrWorkspaceTaken = localized.CauseError("the session folder is still the folder of another session")
 	// ErrWorkspaceShared is returned when the folder of a session to close is also the recorded folder of another session.
@@ -60,15 +58,6 @@ func (e *SharedAgentError) Error() string {
 // Notice returns the notice that renders SharedAgentError in the caller's language.
 func (e *SharedAgentError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeSharedAgent, Args: []contracts.Arg{contracts.Text("Agent", e.Agent)}}
-}
-
-// UnknownAgentError reports a reference to an agent that is not registered.
-type UnknownAgentError struct {
-	Name string
-}
-
-func (e *UnknownAgentError) Error() string {
-	return fmt.Sprintf("unknown agent %q: create it with `agent create %s`", e.Name, e.Name)
 }
 
 // SessionLimitError reports that creating a session would exceed the maximum number of sessions.
@@ -218,11 +207,6 @@ func (e *sentinelError) Notice() contracts.Notice {
 // Notice returns the shared notice naming the existing session.
 func (e *SessionExistsError) Notice() contracts.Notice {
 	return sessionNotice(contracts.CodeSessionExists, e.Name)
-}
-
-// Notice returns the shared notice naming the unknown agent.
-func (e *UnknownAgentError) Notice() contracts.Notice {
-	return sessionNotice(contracts.CodeUnknownAgent, e.Name)
 }
 
 func sessionNotice(code contracts.Code, name string) contracts.Notice {

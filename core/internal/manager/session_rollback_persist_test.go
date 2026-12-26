@@ -4,13 +4,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/statesavestest"
-	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestARollbackThatCannotPersistIsReported(t *testing.T) {
@@ -24,7 +21,7 @@ func TestARollbackThatCannotPersistIsReported(t *testing.T) {
 	}
 	statesavestest.Block(t, path)
 	sup := &fakeSup{}
-	h := NewHandler(clitext.NewMessages(), homesOf(home.Needs{Home: &fakeChannelAdmin{}}), sup, &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
+	h := handlerOver(t, homesOf(home.Needs{Home: &fakeChannelAdmin{}}), sup, &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}, st)
 
 	err := h.rollbackSwitch("beta", "banyan", "", "", "")
 	if err == nil {

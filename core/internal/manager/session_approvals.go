@@ -13,10 +13,7 @@ func validateApprovalsMode(mode string) error {
 	if mode == "" {
 		return nil
 	}
-	if _, ok := approval.ParseMode(mode); ok {
-		return nil
-	}
-	return &UnknownApprovalModeError{Mode: mode}
+	return approval.CheckMode(mode)
 }
 
 func (h *Handler) approvalsNote(req createRequest, space workspace) string {

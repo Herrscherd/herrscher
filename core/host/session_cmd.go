@@ -61,7 +61,7 @@ func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languag
 		sessionFollowLeaf(name, store, sessions, lang),
 		sessionUnfollowLeaf(name, store, sessions, lang),
 	}
-	lot = append(lot, sessionCoordinationLeaves(name, sessions.messages, store, lang, sessions.notices, warnings, seedCoord, &ctxMutex{})...)
+	lot = append(lot, coordinationCommands(name, lang, store, sessions, warnings, seedCoord)...)
 	if err := errors.Join(failures...); err != nil {
 		return nil, err
 	}
@@ -99,7 +99,7 @@ func seedLeaf(name func(string) contracts.Name, sessions *sessionTable, store *s
 	return contracts.Leaf(name(verbSeed), contracts.EffectSend, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		cmdCtx, cancel := context.WithTimeout(cmdCtx, seedLimit)
 		defer cancel()
-		outcome, err := runSeedVerb(cmdCtx, sessions.messages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.coord, models, ledger)
+		outcome, err := runSeedVerb(cmdCtx, sessions.messages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.seedForwarder(layout), models, ledger)
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -124,7 +124,7 @@ func (o seedOutcome) RenderText(_ *clitext.Messages, _ i18n.Language) (string, e
 	return o.text, nil
 }
 
-func runSeedVerb(ctx context.Context, messages *clitext.Messages, newOneShot func() *inflight.Writes, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, models *modelcatalog.Discovery, ledger usageLedger) (seedOutcome, error) {
+func runSeedVerb(ctx context.Context, messages *clitext.Messages, newOneShot func() *inflight.Writes, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, forward seedCommandForwarder, models *modelcatalog.Discovery, ledger usageLedger) (seedOutcome, error) {
 	rawTurnID, supplied := input.Lookup("turn-id")
 	turnID, err := resolveTurnID(rawTurnID, supplied)
 	if err != nil {
@@ -144,7 +144,7 @@ func runSeedVerb(ctx context.Context, messages *clitext.Messages, newOneShot fun
 	reply, err := runOneShotSeedCommand(
 		ctx, store, input.Get(paramName), input.Get("task"),
 		turnID, runtime,
-		coord, layout, instID, forwarderFor(layout),
+		layout, instID, forward,
 	)
 	if err != nil {
 		return seedOutcome{}, err

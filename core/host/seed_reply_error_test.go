@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -17,6 +18,8 @@ func TestASeedTheAgentNeverAnsweredReportsWhatStoppedTheAgent(t *testing.T) {
 		"refused budget with a stopped agent": {backlog.ErrRefusedBudget, stopped, backlog.ErrRefusedBudget},
 		"timeout alone":                       {backlog.ErrTimeout, nil, backlog.ErrTimeout},
 		"abandoned alone":                     {backlog.ErrAbandoned, nil, backlog.ErrAbandoned},
+		"timeout with a cancelled agent":      {backlog.ErrTimeout, context.Canceled, backlog.ErrTimeout},
+		"abandoned with a cancelled agent":    {backlog.ErrAbandoned, context.Canceled, backlog.ErrAbandoned},
 		"an answer":                           {nil, stopped, nil},
 	}
 	for name, tc := range cases {

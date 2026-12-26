@@ -254,7 +254,7 @@ func closeAll(closers []io.Closer) {
 
 func seedReplyError(replyErr, bridgeRunErr error) error {
 	if replyErr != nil {
-		if bridgeRunErr != nil && endedWithTheBridge(replyErr) {
+		if stoppedByItself(bridgeRunErr) && endedWithTheBridge(replyErr) {
 			return bridgeRunErr
 		}
 		return replyErr
@@ -263,6 +263,10 @@ func seedReplyError(replyErr, bridgeRunErr error) error {
 		return bridgeRunErr
 	}
 	return nil
+}
+
+func stoppedByItself(bridgeRunErr error) bool {
+	return bridgeRunErr != nil && !errors.Is(bridgeRunErr, context.Canceled)
 }
 
 func endedWithTheBridge(replyErr error) bool {

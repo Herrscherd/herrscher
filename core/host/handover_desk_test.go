@@ -133,7 +133,6 @@ func TestOnlyARefusalOfTheAccountIsBlamedOnIt(t *testing.T) {
 	}{
 		{accounts.ErrNotFound, true},
 		{manager.ErrAccountVendor, true},
-		{manager.ErrAccountRemote, true},
 		{&hostAccountError{Vendor: "banyan", Name: "work", Host: "box"}, true},
 		{context.Canceled, false},
 	} {
@@ -174,9 +173,9 @@ func TestARemoteAccountIsRefusedWithTheCommandToRetry(t *testing.T) {
 	source := handedSource()
 	source.Account = "work"
 	h := newHandoverHost(t, source)
-	h.assembly.checkAccount = func(context.Context, contracts.Input) error { return manager.ErrAccountRemote }
+	h.assembly.checkAccount = func(context.Context, contracts.Input) error { return manager.ErrAccountVendor }
 	_, err := h.run(WithLocalOperator(t.Context()), t, map[string]string{paramName: "alpha", "to": "beta"})
-	if !errors.Is(err, manager.ErrAccountRemote) || !strings.Contains(err.Error(), `herrscher session handoff --name alpha --to beta --account ""`) {
+	if !errors.Is(err, manager.ErrAccountVendor) || !strings.Contains(err.Error(), `herrscher session handoff --name alpha --to beta --account ""`) {
 		t.Fatalf("err = %v, want the refused account and the command to retry", err)
 	}
 	if len(h.briefed) != 0 || len(h.created) != 0 {

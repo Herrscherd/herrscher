@@ -288,7 +288,7 @@ or secret crosses the network. The steps, in order:
 - An unreachable host or a missing remote herrscher is reported as a failure of the other machine, and
   the session stays on its account. An older remote herrscher that does not know the carry step is
   reported the same way: no dedicated message for it.
-- A conversation the remote backend cannot read is refused with the same message as on a local host.
+- A conversation the backend over there cannot read is refused with the same message as on a local host.
 - The remote step is named in the error, but the raw stderr of the remote command goes to the daemon log
   only. The short remote commands of an account change send keepalives every 15 seconds and drop after
   three missed ones; the long-lived bridge connection of a session sends none.
@@ -297,44 +297,31 @@ or secret crosses the network. The steps, in order:
   and the account steps and the remote bridge work in that directory. A session with no run directory is
   refused before ssh runs, since its bridge has no folder to start in.
 
-The remote backend resolves the profile in the environment of the remote herrscher, so the backend
-binary sees the same profile variables as a local launch. A gRPC remote backend (`HERRSCHER_REMOTE`)
-still refuses an account, since its accounts cannot travel to it.
+The herrscher over there resolves the profile in its own environment, so the backend
+binary sees the same profile variables as a local launch.
 
 ## Trust model of remote sessions
 
-A session on a remote backend is a runner over there, and the daemon keeps every
-decision. What crosses the network and what stays here:
+A session on another machine runs its bridge and its agent over there, and the
+daemon keeps every decision. What crosses the network and what stays here:
 
-- **Crosses the network:** the prompt of each turn, as the backend receives it
-  (its content and its settings). On an SSH placement, the remote environment also
-  carries the session's name and its approval settings (mode, session, binary).
-  The daemon's approval answers come back on the same connection.
+- **Crosses the network:** each turn, through the control socket ssh forwards (its
+  content and its settings), and the remote environment, which carries the session's
+  name, its approval settings (mode, session, binary) and the allowlist described in
+  [Ephemeral runner](#ephemeral-runner). The daemon's approval answers come back on
+  the same socket.
 - **Stays on this machine:** the session token (`HERRSCHER_SESSION_TOKEN`). It is
   never written into the remote environment, so no process on the remote side can
-  answer an approval for any session. The local outbox path is dropped from the
-  prompt, because it names a directory of this machine. A gateway model and an
-  account are refused on a remote backend, since they resolve in this daemon's
-  store. An SSH placement is the exception for accounts: see [Changing the account of a remote session](#changing-the-account-of-a-remote-session).
-- **Who decides an approval:** the daemon, always. The remote backend asks through
-  the approval stream the turn carries, and the answer is the daemon's desk
-  decision for that session. A turn that reaches the remote backend without an
-  asker opens no approval stream, as
-  `TestARemoteBackendWithoutAnAskerTakesThePlainPath` proves. An approval that
-  reaches the transport proxy without an asker is refused, as
-  `TestTheTransportProxyDeniesAnApprovalWithoutAnAsker` proves, so nothing is
-  granted by default. A session's approvals reach the daemon desk over mTLS and
-  the desk's decision comes back, as
-  `TestAnApprovalOnTheRemoteTurnComesBackWithTheDaemonsDecision` proves.
-- **Daemon unreachable:** a remote session needs the daemon's address and the
-  backend's announcement to start. When the resolver cannot reach the remote
-  backend, the turn fails with that error and nothing runs in its place on this
-  machine.
-- **Attribution:** the session's name reaches the remote environment on SSH, but
-  the approval stream does not carry it. The daemon attributes each approval to
-  the session whose turn asked it, through the asker bound to that turn in the
-  daemon (`Broker.Asker` in `core/internal/approval/consent`), so the name is
-  informational on the remote side and never the basis of a grant.
+  answer an approval for any session.
+- **Who decides an approval:** the daemon, always. The bridge asks through its control
+  socket, and the answer is the daemon's desk decision for that session. A request the
+  daemon cannot read is refused, and so is one asked once the daemon is gone, as
+  `TestApprovalChannelRefusesWithALocalizedReasonWhenTheHubIsGone` proves: nothing is
+  granted by default.
+- **Attribution:** the daemon attributes each approval to the session whose control
+  socket it came through, by the asker bound to that session in the daemon
+  (`Broker.Asker` in `core/internal/approval/consent`). The name in the remote
+  environment is informational and never the basis of a grant.
 
 The window between the digest check and the start of the bridge is two ssh
 connections, made in sequence by the same user. A process that runs as that user
@@ -498,23 +485,25 @@ command` relays. The approval socket is the agent's side of a session, where the
 session asks for a decision. The proxy relays only the command and events
 channels, so a client cannot pose as the agent asking.
 
-## Plugins on another machine
+## Memory on another machine
 
-A plugin category can run in a plugin-host on another machine. Name the category
-in `HERRSCHER_REMOTE` and point `HERRSCHER_NATS` at the shared NATS server. A
-server on another machine takes a `tls://` or `wss://` URL: a plaintext
-`nats://` URL is accepted only for `localhost` or a loopback address (see
+The memory can run in a plugin-host, a process of its own that may live on another
+machine. Set `HERRSCHER_REMOTE=memory` and point `HERRSCHER_NATS` at the shared NATS
+server. Every other plugin runs in the host's process: the daemon refuses to start
+when `HERRSCHER_REMOTE` holds any other value. A server on another machine takes a
+`tls://` or `wss://` URL: a plaintext `nats://` URL is accepted only for `localhost`
+or a loopback address (see
 [security](security.md#outbound-connections)). The host hands that URL to the
-plugin-hosts it starts through their environment, never on their command line,
+plugin-host it starts through its environment, never on its command line,
 where another process could read the credentials it carries; `plugin-host` reads
 `HERRSCHER_NATS` itself unless `--nats` names a server. Two
 settings guard it:
 
 - `HERRSCHER_ANNOUNCE_KEY` authenticates the announcements a plugin-host publishes.
   Every host and plugin-host that exchanges them must hold the same secret of at
-  least 32 random bytes, and a host with a remote category refuses to start
+  least 32 random bytes, and a host with a remote memory refuses to start
   without a valid one. The key signs announcements only: it neither encrypts the
-  traffic nor grants a caller any right. The hub, its plugin-hosts and its bridges
+  traffic nor grants a caller any right. The hub, its plugin-host and its bridges
   receive it. It is kept out of the environment the agent's vendor CLIs inherit,
   but processes running as the same user can still read it, from the `.env` file
   or from `/proc`, so the boundary is the user account.
@@ -522,6 +511,11 @@ settings guard it:
   `HERRSCHER_TLS_KEY`). With mTLS configured, the host dials any address an
   authenticated announcement advertises. Without it, the host dials loopback
   addresses only, so plaintext traffic never leaves the machine.
+
+A hosted memory announces which optional capabilities its plugin serves: creating
+the root of a project or an agent, locating a note, deleting one. A session sees a
+remote memory with exactly those, as it would in-process. Host and plugin-host run
+the same build: an announcement with a field the reader does not know is refused.
 
 ## Discovery
 

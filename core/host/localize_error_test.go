@@ -31,9 +31,7 @@ func typedNilLocalizables() []error {
 		(*pluginKindReservedError)(nil),
 		(*pluginKindClaimedError)(nil),
 		(*RemoteResolveError)(nil),
-		(*gatewayEnvUnsupportedError)(nil),
 		(*unsafeTarMemberError)(nil),
-		(*remoteAccountError)(nil),
 	}
 }
 

@@ -24,7 +24,7 @@ func TestRemoteTLSFromEnvReadsPaths(t *testing.T) {
 
 func TestNewResolverWithTLSKeepsPlaintextWhenUnset(t *testing.T) {
 	setTLSEnvEmpty(t)
-	r, err := NewResolverWithTLS(clitext.NewMessages(), nil, "", RemoteTLSFromEnv())
+	r, err := NewResolverWithTLS(clitext.NewMessages(), false, "", RemoteTLSFromEnv())
 	if err != nil {
 		t.Fatalf("unset TLS must not fail: %v", err)
 	}
@@ -36,7 +36,7 @@ func TestNewResolverWithTLSKeepsPlaintextWhenUnset(t *testing.T) {
 func TestNewResolverWithTLSFailsClosedOnHalfConfig(t *testing.T) {
 	setTLSEnvEmpty(t)
 	t.Setenv(transport.EnvTLSKey, "/key.pem")
-	_, err := NewResolverWithTLS(clitext.NewMessages(), nil, "", RemoteTLSFromEnv())
+	_, err := NewResolverWithTLS(clitext.NewMessages(), false, "", RemoteTLSFromEnv())
 	var half *transport.TLSHalfConfiguredError
 	if !errors.As(err, &half) {
 		t.Fatalf("half-configured TLS must fail with *TLSHalfConfiguredError, got %v", err)
@@ -50,7 +50,7 @@ func TestNewResolverWithTLSHalfConfiguredLocalizesInFrench(t *testing.T) {
 	setTLSEnvEmpty(t)
 	t.Setenv(transport.EnvTLSKey, "/key.pem")
 	messages := clitext.NewMessages()
-	_, err := NewResolverWithTLS(messages, nil, "", RemoteTLSFromEnv())
+	_, err := NewResolverWithTLS(messages, false, "", RemoteTLSFromEnv())
 	got := LocalizeError(messages, i18n.French, err).Error()
 	if !strings.Contains(got, "configuré à moitié") || !strings.Contains(got, transport.EnvTLSCA) {
 		t.Fatalf("French partial TLS message = %q, want the localized text naming %s", got, transport.EnvTLSCA)
@@ -67,7 +67,7 @@ func TestNewResolverWithTLSCAFileLocalizesInFrench(t *testing.T) {
 		t.Fatalf("write ca: %v", err)
 	}
 	messages := clitext.NewMessages()
-	_, err := NewResolverWithTLS(messages, nil, "", RemoteTLSFromEnv())
+	_, err := NewResolverWithTLS(messages, false, "", RemoteTLSFromEnv())
 	got := LocalizeError(messages, i18n.French, err).Error()
 	if !strings.Contains(got, "ne contient aucun certificat utilisable") {
 		t.Fatalf("French CA file message = %q", got)

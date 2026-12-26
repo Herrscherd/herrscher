@@ -245,11 +245,6 @@
     "other": "identifiant du canal (raccourci)"
   },
   {
-    "id": "cli.plugin_host.flag.category",
-    "description": "Aide de l'option --category de plugin-host",
-    "other": "catégorie de plugin à héberger (par exemple {{.Choices}})"
-  },
-  {
     "id": "cli.plugin_host.flag.nats",
     "description": "Aide de l'option --nats de plugin-host",
     "other": "URL du serveur NATS, HERRSCHER_NATS par défaut : gardez une URL qui porte des identifiants dans HERRSCHER_NATS, car la ligne de commande est lisible par les autres processus"
@@ -260,39 +255,9 @@
     "other": "identifiant d'instance du processus"
   },
   {
-    "id": "cli.plugin_host.unsupported_category",
-    "description": "Erreur pour une catégorie que plugin-host ne sait pas héberger",
-    "other": "plugin-host : catégorie non prise en charge {{.Category}}"
-  },
-  {
-    "id": "cli.plugin_host.no_skeleton",
-    "description": "Erreur pour une catégorie admise par le filtre mais sans squelette",
-    "other": "plugin-host : la catégorie {{.Category}} est prise en charge mais n'a pas de squelette"
-  },
-  {
     "id": "cli.plugin_host.failed",
     "description": "Erreur relayée par plugin-host",
     "other": "plugin-host"
-  },
-  {
-    "id": "cli.plugin_host.orchestrator",
-    "description": "Erreur du plugin orchestrateur",
-    "other": "plugin-host orchestrateur"
-  },
-  {
-    "id": "cli.plugin_host.backend",
-    "description": "Erreur du plugin backend",
-    "other": "plugin-host backend"
-  },
-  {
-    "id": "cli.plugin_host.no_orchestrator",
-    "description": "Erreur quand aucun plugin orchestrateur n'est enregistré",
-    "other": "plugin-host : aucun plugin orchestrateur enregistré"
-  },
-  {
-    "id": "cli.plugin_host.no_backend",
-    "description": "Erreur quand aucun plugin backend n'est enregistré",
-    "other": "plugin-host : aucun plugin backend enregistré"
   },
   {
     "id": "cli.skills.retire_failed",
@@ -543,11 +508,6 @@
     "id": "cli.bridge.flag.stream",
     "description": "Aide de l'option --stream de bridge, obsolète",
     "other": "obsolète, ignoré (accepté pour la compatibilité)"
-  },
-  {
-    "id": "cli.bridge.model_not_routable",
-    "description": "Erreur quand --model est donné alors que le backend passe par le résolveur distant",
-    "other": "le modèle {{.Model}} ne peut pas passer par le résolveur de backend distant (HERRSCHER_REMOTE=backend) : le proxy ne transporte pas l'environnement de lancement du modèle"
   },
   {
     "id": "cli.bridge.env_stdin_failed",
@@ -814,6 +774,11 @@
     "id": "cli.transport.announce_key_invalid",
     "description": "Erreur : la clé d'annonce est définie mais refusée par le transport",
     "other": "HERRSCHER_ANNOUNCE_KEY"
+  },
+  {
+    "id": "cli.transport.remote_unsupported",
+    "description": "Erreur : HERRSCHER_REMOTE nomme autre chose que la mémoire, Value est sa valeur",
+    "other": "HERRSCHER_REMOTE={{.Value}} : seule la mémoire peut tourner dans son propre processus ; mettez HERRSCHER_REMOTE=memory, ou retirez la variable"
   },
   {
     "id": "cli.manage.plugin.unknown",
@@ -3595,11 +3560,6 @@
     "id": "cli.host.err.account_resolve",
     "description": "Reply of a host command, err account resolve",
     "other": "compte \"{{.Account}}\" : aucun fournisseur de backend n'est connu pour cette session : passez --vendor, ou réglez HERRSCHER_BACKEND"
-  },
-  {
-    "id": "cli.host.err.account_remote",
-    "description": "Reply of a host command, err account remote",
-    "other": "compte \"{{.Account}}\" : un compte ne peut pas servir pendant que le backend tourne sur un hôte distant, qui résout les comptes dans son propre stockage ; retirez HERRSCHER_REMOTE=backend pour utiliser les comptes de ce démon, ou retirez le compte"
   },
   {
     "id": "cli.host.err.account_on_host",
@@ -14132,16 +14092,6 @@
     "other": "élément d'archive refusé : {{.Member}} sortirait de {{.Root}}"
   },
   {
-    "id": "cli.remote.gateway_env_unsupported",
-    "description": "Un modèle a besoin d'un environnement de lancement de passerelle que le résolveur du backend distant ne peut pas transporter, Model le nomme",
-    "other": "le modèle « {{.Model}} » a besoin d'un environnement de lancement de passerelle, que le résolveur du backend distant ne peut pas transporter ; désactiver HERRSCHER_REMOTE=backend ou choisir un modèle natif"
-  },
-  {
-    "id": "cli.remote.account_unsupported",
-    "description": "Un compte ne peut pas être appliqué sur un backend distant, Account le nomme",
-    "other": "le compte « {{.Account}} » ne peut pas être appliqué : le backend tourne sur un hôte distant, qui résout les comptes dans son propre magasin ; retirer le compte ou désactiver HERRSCHER_REMOTE=backend"
-  },
-  {
     "id": "cli.serve.instance_id_mismatch",
     "description": "L'identifiant d'instance de l'état diffère de celui demandé, Have est celui stocké et Want celui demandé, Source nomme le réglage qui a demandé Want",
     "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant écrit en premier dans l'état, mais « {{.Want}} » a été demandé par {{.Source}} ; les sessions de cet état vivent sous « {{.Have}} », en changer les rendrait orphelines. Demandez « {{.Have}} » à la place, ou retirez le réglage qui demande « {{.Want}} », puis relancez. {{.Remedy}}"
@@ -14218,13 +14168,13 @@
   },
   {
     "id": "cli.remote.unavailable",
-    "description": "A remote category stayed unreachable through the retry budget, Category names it, Attempts and Elapsed report the effort, Detail carries the last cause",
-    "other": "résolveur : ressource distante {{.Category}} indisponible après {{.Attempts}} tentative(s) en {{.Elapsed}}"
+    "description": "La mémoire distante est restée injoignable pendant tout le budget de tentatives, Attempts et Elapsed disent l'effort, Detail porte la dernière cause",
+    "other": "résolveur : mémoire distante indisponible après {{.Attempts}} tentative(s) en {{.Elapsed}}"
   },
   {
     "id": "cli.remote.no_remote",
-    "description": "No remote of this category has announced itself, Category names the category and Detail carries the cause",
-    "other": "résolveur : aucun distant {{.Category}} n'a annoncé son adresse"
+    "description": "Aucune mémoire distante ne s'est annoncée, Detail porte la cause",
+    "other": "résolveur : aucune mémoire distante n'a annoncé son adresse"
   },
   {
     "id": "cli.seed.timeout_above_cap",

@@ -107,7 +107,7 @@ func (o handoverOpenings) Open(ctx context.Context, opening handover.Opening) (s
 
 func (handoverOpenings) RefusesAccount(err error) bool {
 	return errors.Is(err, accounts.ErrNotFound) || errors.Is(err, manager.ErrAccountVendor) ||
-		errors.Is(err, manager.ErrAccountRemote) || errors.Is(err, errRemoteProfileAbsent)
+		errors.Is(err, errRemoteProfileAbsent)
 }
 
 func creationInput(opening handover.Opening) contracts.Input {

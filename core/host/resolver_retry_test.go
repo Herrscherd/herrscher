@@ -32,13 +32,13 @@ func fastClock(r *Resolver, now func() time.Time) {
 }
 
 func TestRemoteResolveRetriesThenSucceeds(t *testing.T) {
-	r := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryMemory), "")
+	r := newResolver(clitext.NewMessages(), true, "")
 	frozen := time.Unix(0, 0)
 	fastClock(r, func() time.Time { return frozen })
 
 	want := &stubMem{}
 	var calls int
-	r.dialMemory = func(context.Context, contracts.Plugin) (contracts.Memory, error) {
+	r.dialMemory = func(context.Context) (contracts.Memory, error) {
 		calls++
 		if calls <= 2 {
 			return nil, errors.New("transient")
@@ -59,14 +59,14 @@ func TestRemoteResolveRetriesThenSucceeds(t *testing.T) {
 }
 
 func TestRemoteResolveExhaustsAttemptsAndWarns(t *testing.T) {
-	r := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryMemory), "")
+	r := newResolver(clitext.NewMessages(), true, "")
 	frozen := time.Unix(0, 0)
 	fastClock(r, func() time.Time { return frozen })
 	var buf bytes.Buffer
 	r.SetLogger(obs.NewLogger(&buf, slog.LevelDebug))
 
 	var calls int
-	r.dialMemory = func(context.Context, contracts.Plugin) (contracts.Memory, error) {
+	r.dialMemory = func(context.Context) (contracts.Memory, error) {
 		calls++
 		return nil, context.DeadlineExceeded
 	}
@@ -83,20 +83,20 @@ func TestRemoteResolveExhaustsAttemptsAndWarns(t *testing.T) {
 		t.Fatalf("expected %d attempts, got %d", r.retryAttempts, calls)
 	}
 	out := buf.String()
-	if !strings.Contains(out, "level=WARN") || !strings.Contains(out, "category=memory") {
-		t.Fatalf("expected a warn give-up record carrying the category, got %q", out)
+	if !strings.Contains(out, "level=WARN") || !strings.Contains(out, "remote memory gave up") {
+		t.Fatalf("expected a warn record saying the remote memory gave up, got %q", out)
 	}
 }
 
 func TestRemoteResolveStopsAtBudget(t *testing.T) {
-	r := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryMemory), "")
+	r := newResolver(clitext.NewMessages(), true, "")
 	r.retryAttempts = 100
 	r.retryBudget = 10 * time.Second
 	tick := time.Unix(0, 0)
 	fastClock(r, func() time.Time { tick = tick.Add(6 * time.Second); return tick })
 
 	var calls int
-	r.dialMemory = func(context.Context, contracts.Plugin) (contracts.Memory, error) {
+	r.dialMemory = func(context.Context) (contracts.Memory, error) {
 		calls++
 		return nil, errors.New("down")
 	}
@@ -113,11 +113,11 @@ func TestRemoteResolveStopsAtBudget(t *testing.T) {
 
 func TestRemoteResolveRecordsMetricsOnHealth(t *testing.T) {
 	h := health.NewHealth(time.Unix(0, 0))
-	r := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryMemory), "")
+	r := newResolver(clitext.NewMessages(), true, "")
 	r.SetMetrics(h.Metrics())
 	frozen := time.Unix(0, 0)
 	fastClock(r, func() time.Time { return frozen })
-	r.dialMemory = func(context.Context, contracts.Plugin) (contracts.Memory, error) {
+	r.dialMemory = func(context.Context) (contracts.Memory, error) {
 		return nil, context.DeadlineExceeded
 	}
 
@@ -137,9 +137,9 @@ func TestRemoteResolveRecordsMetricsOnHealth(t *testing.T) {
 }
 
 func TestLocalResolveSkipsRetrySeam(t *testing.T) {
-	r := NewResolver(clitext.NewMessages(), nil, "")
+	r := newResolver(clitext.NewMessages(), false, "")
 	var calls int
-	r.dialMemory = func(context.Context, contracts.Plugin) (contracts.Memory, error) {
+	r.dialMemory = func(context.Context) (contracts.Memory, error) {
 		calls++
 		return &stubMem{}, nil
 	}
@@ -153,111 +153,5 @@ func TestLocalResolveSkipsRetrySeam(t *testing.T) {
 	}
 	if calls != 0 {
 		t.Fatalf("local path must not call the remote retry seam, got %d calls", calls)
-	}
-}
-
-func orchestratorPlugin() []contracts.Plugin {
-	return []contracts.Plugin{{
-		Manifest: contracts.Manifest{Category: contracts.CategoryOrchestrator},
-		Orchestrator: func(context.Context, contracts.PluginConfig, contracts.Memory) (contracts.Orchestrator, error) {
-			return nil, nil
-		},
-	}}
-}
-
-func TestRemoteResolveOrchestratorRetriesThenSucceeds(t *testing.T) {
-	r := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryOrchestrator), "")
-	frozen := time.Unix(0, 0)
-	fastClock(r, func() time.Time { return frozen })
-
-	want := &recordingOrch{}
-	var calls int
-	r.dialOrchestrator = func(context.Context, contracts.Plugin) (contracts.Orchestrator, error) {
-		calls++
-		if calls <= 2 {
-			return nil, errors.New("transient")
-		}
-		return want, nil
-	}
-
-	got, _, err := r.Orchestrator(context.Background(), orchestratorPlugin())
-	if err != nil {
-		t.Fatalf("expected success within the retry budget, got %v", err)
-	}
-	if got != contracts.Orchestrator(want) {
-		t.Fatalf("got %v, want the dialed orchestrator", got)
-	}
-	if calls != 3 {
-		t.Fatalf("expected 3 attempts (2 fail, 1 succeed), got %d", calls)
-	}
-}
-
-func TestRemoteResolveOrchestratorFailsCleanlyWithMetrics(t *testing.T) {
-	h := health.NewHealth(time.Unix(0, 0))
-	r := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryOrchestrator), "")
-	r.SetMetrics(h.Metrics())
-	frozen := time.Unix(0, 0)
-	fastClock(r, func() time.Time { return frozen })
-	r.dialOrchestrator = func(context.Context, contracts.Plugin) (contracts.Orchestrator, error) {
-		return nil, context.DeadlineExceeded
-	}
-
-	got, _, err := r.Orchestrator(context.Background(), orchestratorPlugin())
-	if got != nil {
-		t.Fatalf("expected nil orchestrator on give-up, got %v", got)
-	}
-	var rre *RemoteResolveError
-	if !errors.As(err, &rre) {
-		t.Fatalf("expected *RemoteResolveError, got %T: %v", err, err)
-	}
-	if rre.Category != contracts.CategoryOrchestrator {
-		t.Fatalf("error category = %q, want orchestrator", rre.Category)
-	}
-	m := h.Snapshot(time.Unix(1, 0), 30*time.Second).Metrics
-	if m.RemoteAttempts != int64(r.retryAttempts) || m.RemoteFailures != 1 {
-		t.Fatalf("metrics did not move: attempts=%d failures=%d", m.RemoteAttempts, m.RemoteFailures)
-	}
-}
-
-func TestLocalOrchestratorResolveSkipsDial(t *testing.T) {
-	r := NewResolver(clitext.NewMessages(), nil, "")
-	var calls int
-	r.dialOrchestrator = func(context.Context, contracts.Plugin) (contracts.Orchestrator, error) {
-		calls++
-		return &recordingOrch{}, nil
-	}
-	orch, _, err := r.Orchestrator(context.Background(), orchestratorPlugin())
-	if err != nil {
-		t.Fatalf("local resolve: %v", err)
-	}
-	if orch != nil {
-		t.Fatalf("Orchestrator must return (nil, nil) on the local path, got %v", orch)
-	}
-	if calls != 0 {
-		t.Fatalf("local path must not dial the remote orchestrator, got %d calls", calls)
-	}
-}
-
-func TestLocalBackendResolveSkipsDial(t *testing.T) {
-	r := NewResolver(clitext.NewMessages(), nil, "")
-	var calls int
-	r.dialBackend = func(context.Context, contracts.Plugin) (contracts.Backend, error) {
-		calls++
-		return &streamingBackend{}, nil
-	}
-	be, _, err := r.Backend(context.Background(), []contracts.Plugin{{
-		Manifest: contracts.Manifest{Category: contracts.CategoryBackend},
-		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
-			return &streamingBackend{}, nil
-		},
-	}})
-	if err != nil {
-		t.Fatalf("local resolve: %v", err)
-	}
-	if be != nil {
-		t.Fatalf("Backend must return (nil, nil) on the local path, got %v", be)
-	}
-	if calls != 0 {
-		t.Fatalf("local path must not dial the remote backend, got %d calls", calls)
 	}
 }

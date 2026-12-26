@@ -49,10 +49,11 @@ type Worktree struct {
 	Session    string
 	Condition  Condition
 
-	Branch string
-	Head   string
-	Dirty  bool
-	Usage  Usage
+	Branch   string
+	Head     string
+	Dirty    bool
+	Usage    Usage
+	Unpushed *int
 	// FreeSince is the time of the last commit of a worktree no session occupies, nil for the others.
 	FreeSince *int64
 	// StaleBase reports a repository whose default branch no longer exists, which leaves Comparison nil.
@@ -253,6 +254,13 @@ func (i *Inventory) read(ctx context.Context, bases *baseResolver, budget *Entry
 		return found, err
 	}
 	found.Branch, found.Head, found.Dirty, found.Usage = branch, head, !clean, usage
+	if branch != "" {
+		unpushed, unpushedErr := sessiondiff.Unpushed(ctx, spot.path)
+		if unpushedErr != nil {
+			return found, unpushedErr
+		}
+		found.Unpushed = &unpushed
+	}
 	if spot.session == "" {
 		freeSince, timeErr := sessiondiff.HeadTime(ctx, spot.path)
 		if timeErr != nil {

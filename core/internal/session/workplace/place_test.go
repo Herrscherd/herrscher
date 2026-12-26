@@ -289,3 +289,88 @@ func TestUndoRemovesANewScratchFolder(t *testing.T) {
 		t.Fatalf("steps = %v, want %v", world.steps, want)
 	}
 }
+
+func TestAnExistingWorktreeIsTakenOverWithoutACheckout(t *testing.T) {
+	world := newWorld()
+	placed, err := world.desk().Place(t.Context(), workplace.Wanted{Session: "demo", Project: "app", Worktree: "/wt/free"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if placed.Folder != "/wt/free" || placed.Branch != "session/first" {
+		t.Fatalf("placed = %+v, want the worktree folder and its branch", placed)
+	}
+	if !slices.Equal(world.steps, []string{"resume /wt/free"}) {
+		t.Fatalf("steps = %v, want the worktree resumed and nothing created", world.steps)
+	}
+}
+
+func TestUndoNeverRemovesAResumedWorktree(t *testing.T) {
+	world := newWorld()
+	desk := world.desk()
+	placed, err := desk.Place(t.Context(), workplace.Wanted{Session: "demo", Project: "app", Worktree: "/wt/free"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	world.steps = nil
+	if err := desk.Undo(t.Context(), placed); err != nil || len(world.steps) != 0 {
+		t.Fatalf("undo = %v after %v, want the resumed worktree kept", err, world.steps)
+	}
+}
+
+func TestTwoPlacementsOnOneWorktreeLeaveOneWinner(t *testing.T) {
+	world := newWorld()
+	world.exclusive = true
+	desk := world.desk()
+	first, err := desk.Place(t.Context(), workplace.Wanted{Session: "one", Project: "app", Worktree: "/wt/free"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = desk.Place(t.Context(), workplace.Wanted{Session: "two", Project: "app", Worktree: "/wt/free"})
+	if !errors.Is(err, workplace.ErrTaken) {
+		t.Fatalf("second placement = %v, want the worktree taken", err)
+	}
+	first.Release()
+	if world.holding != 0 {
+		t.Fatalf("holding = %d after the winner released, want none", world.holding)
+	}
+}
+
+func TestAWorktreeTakenJustBeforeTheReservationIsRefused(t *testing.T) {
+	world := newWorld()
+	world.onReserve = func() { world.holder = &workplace.Holder{Session: "faster", Folder: "/wt/free"} }
+	_, err := world.desk().Place(t.Context(), workplace.Wanted{Session: "late", Project: "app", Worktree: "/wt/free"})
+	if !errors.Is(err, workplace.ErrTaken) {
+		t.Fatalf("Place = %v, want the worktree taken", err)
+	}
+	if world.holding != 0 {
+		t.Fatalf("holding = %d after the refusal, want the reservation released", world.holding)
+	}
+}
+
+func TestAResumedWorktreeIsRecordedUnderItsCleanPath(t *testing.T) {
+	world := newWorld()
+	placed, err := world.desk().Place(t.Context(), workplace.Wanted{Session: "demo", Project: "app", Worktree: "/wt/./free/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer placed.Release()
+	if placed.Folder != "/wt/free" {
+		t.Fatalf("folder = %q, want the clean path", placed.Folder)
+	}
+}
+
+func TestAResumeRefusalNamesThePathAndKeepsNoReservation(t *testing.T) {
+	world := newWorld()
+	world.resumeErr = workplace.ErrNotResumable
+	_, err := world.desk().Place(t.Context(), workplace.Wanted{Session: "demo", Project: "app", Worktree: "/wt/gone"})
+	if !errors.Is(err, workplace.ErrNotResumable) {
+		t.Fatalf("Place = %v, want the worktree not resumable", err)
+	}
+	got, translated := clitext.NewMessages().ErrorText(i18n.English, err)
+	if want := textOf(t, i18n.English, clitext.SessionCreateWorktreeNotFree, clitext.Params{clitext.ParamPath: `"/wt/gone"`}); !translated || !strings.HasPrefix(got, want) {
+		t.Fatalf("refusal = %q, want it to open with %q", got, want)
+	}
+	if world.holding != 0 {
+		t.Fatalf("holding = %d after the refusal, want the reservation released", world.holding)
+	}
+}

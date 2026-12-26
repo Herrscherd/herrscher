@@ -50,6 +50,7 @@ type Wanted struct {
 	Base       string
 	Agent      string
 	Shared     bool
+	Worktree   string
 }
 
 // Placed is the folder a session was given. Folder is empty when the session works in Directory, the repository itself. Asked is the ref its branch had to start from, Base the one it did start from. Release ends the reservation of the folder, once the session records it or gives up.
@@ -88,6 +89,9 @@ func (d *Desk) Place(ctx context.Context, wanted Wanted) (Placed, error) {
 	if wanted.Shared && wanted.Agent != "" {
 		return Placed{}, &SharedAgentError{Agent: wanted.Agent}
 	}
+	if wanted.Worktree != "" {
+		return d.resume(ctx, wanted)
+	}
 	machine, err := d.Machines.On(wanted.Host)
 	if err != nil {
 		return Placed{}, err
@@ -113,6 +117,49 @@ func (d *Desk) Place(ctx context.Context, wanted Wanted) (Placed, error) {
 		return placed, nil
 	}
 	return d.placeAgentScratch(placed, wanted)
+}
+
+func (d *Desk) resume(ctx context.Context, wanted Wanted) (Placed, error) {
+	if wanted.Host != "" {
+		return Placed{}, refused(ErrWorktreeRemote, clitext.SessionCreateWorktreeRemote, clitext.Params{clitext.ParamHost: wanted.Host})
+	}
+	machine, err := d.Machines.On(wanted.Host)
+	if err != nil {
+		return Placed{}, err
+	}
+	placed, err := d.locate(ctx, machine, wanted)
+	if err != nil {
+		return Placed{}, err
+	}
+	if placed.Homeless {
+		return Placed{}, refused(ErrWorktreeNeedsProject, clitext.SessionCreateWorktreeNeedsProject, nil)
+	}
+	folder := filepath.Clean(wanted.Worktree)
+	release, err := reserve(machine, wanted.Session, folder)
+	if err != nil {
+		return Placed{}, err
+	}
+	branch, err := d.takeOver(ctx, machine, placed.Directory, folder, wanted)
+	if err != nil {
+		release()
+		return Placed{}, err
+	}
+	placed.Folder, placed.Branch, placed.reused, placed.release = folder, branch, true, release
+	return placed, nil
+}
+
+func (d *Desk) takeOver(ctx context.Context, machine Machine, directory, folder string, wanted Wanted) (string, error) {
+	if err := d.refuseTaken(wanted, folder); err != nil {
+		return "", err
+	}
+	if err := machine.Resume(ctx, directory, folder); err != nil {
+		return "", notResumable(err, folder)
+	}
+	branch, err := machine.BranchAt(ctx, folder)
+	if err != nil {
+		return "", copyFailed(err)
+	}
+	return branch, nil
 }
 
 func (d *Desk) locate(ctx context.Context, machine Machine, wanted Wanted) (Placed, error) {

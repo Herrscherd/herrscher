@@ -1,6 +1,7 @@
 package workplace
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -20,6 +21,10 @@ var (
 	ErrShared = localized.CauseError("the session folder is also the folder of another session")
 	// ErrBranchNeedsProject is returned when a branch is requested for a session without a project, which runs in a scratch folder.
 	ErrBranchNeedsProject = localized.CauseError("a branch needs a project: a session without one runs in a scratch folder with no repository to branch from")
+	// ErrWorktreeRemote is returned when an existing worktree is asked on another host, which cannot be taken over yet.
+	ErrWorktreeRemote = localized.CauseError("an existing worktree cannot be taken over on another host")
+	// ErrWorktreeNeedsProject is returned when an existing worktree is asked for a session without a project.
+	ErrWorktreeNeedsProject = localized.CauseError("an existing worktree needs a project: a session without one runs in a scratch folder")
 )
 
 // SharedAgentError reports an agent requested for a session that runs in the main checkout.
@@ -115,6 +120,13 @@ func failed(cause error, key clitext.Key, params clitext.Params) error {
 
 func copyFailed(cause error) error {
 	return failed(cause, clitext.HostErrWorktree, clitext.Params{})
+}
+
+func notResumable(cause error, path string) error {
+	if !errors.Is(cause, ErrNotResumable) {
+		return copyFailed(cause)
+	}
+	return refused(cause, clitext.SessionCreateWorktreeNotFree, clitext.Params{clitext.ParamPath: strconv.Quote(path)})
 }
 
 func busy(session, path string) error {

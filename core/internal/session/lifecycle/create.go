@@ -34,6 +34,7 @@ type Wanted struct {
 	Branch     string
 	Base       string
 	Shared     bool
+	Worktree   string
 	Account    string
 	Connection string
 	Approvals  string
@@ -142,8 +143,8 @@ func (d *Desk) plan(ctx context.Context, wanted Wanted) (*birth, error) {
 	if err := d.Launches.CheckConnection(ctx, settled.Runtime, settled.Account, wanted.Connection); err != nil {
 		return nil, err
 	}
-	if wanted.Branch != "" && wanted.Shared {
-		return nil, refused(ErrBranchShared, clitext.SessionCreateBranchShared, clitext.Params{clitext.ParamBranch: strconv.Quote(wanted.Branch)})
+	if err := checkBranches(wanted); err != nil {
+		return nil, err
 	}
 	return &birth{
 		wanted: wanted,
@@ -160,6 +161,16 @@ func (d *Desk) plan(ctx context.Context, wanted Wanted) (*birth, error) {
 			Options:    options,
 		},
 	}, nil
+}
+
+func checkBranches(wanted Wanted) error {
+	if wanted.Branch != "" && wanted.Shared {
+		return refused(ErrBranchShared, clitext.SessionCreateBranchShared, clitext.Params{clitext.ParamBranch: strconv.Quote(wanted.Branch)})
+	}
+	if wanted.Worktree != "" && (wanted.Branch != "" || wanted.Base != "" || wanted.Shared || wanted.Clone != "") {
+		return refused(ErrWorktreeConflict, clitext.SessionCreateWorktreeConflict, nil)
+	}
+	return nil
 }
 
 func (d *Desk) checkName(name string) error {
@@ -253,6 +264,7 @@ func (b *birth) place() workplace.Wanted {
 		Base:       b.wanted.Base,
 		Agent:      b.session.Runtime.Agent,
 		Shared:     b.wanted.Shared,
+		Worktree:   b.wanted.Worktree,
 	}
 }
 

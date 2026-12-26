@@ -21,6 +21,9 @@ type world struct {
 	dropErr    error
 	cloneErr   error
 	holder     *workplace.Holder
+	resumeErr  error
+	exclusive  bool
+	onReserve  func()
 
 	steps   []string
 	asked   workplace.Asked
@@ -70,7 +73,13 @@ func (w *world) Reserve(string) (func(), error) {
 	if w.reserveErr != nil {
 		return nil, w.reserveErr
 	}
+	if w.exclusive && w.holding > 0 {
+		return nil, workplace.ErrReserved
+	}
 	w.holding++
+	if w.onReserve != nil {
+		w.onReserve()
+	}
 	return func() { w.holding-- }, nil
 }
 
@@ -81,6 +90,14 @@ func (w *world) Checkout(_ context.Context, asked workplace.Asked) (workplace.Ch
 	}
 	w.did("checkout")
 	return workplace.Checkout{Path: w.copyPath, Base: asked.Base, Created: w.created}, nil
+}
+
+func (w *world) Resume(_ context.Context, _, folder string) error {
+	if w.resumeErr != nil {
+		return w.resumeErr
+	}
+	w.did("resume " + folder)
+	return nil
 }
 
 func (w *world) Remove(_ context.Context, _, folder string, force bool) error {

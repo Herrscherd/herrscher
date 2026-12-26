@@ -2,6 +2,7 @@ package skillcmd
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -30,32 +31,37 @@ func TestTheSessionReasonOfEachKindIsReadThroughTheSessionOption(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			b := newBench(t)
-			createNotes(t, b)
-			standing := skilllibrary.Standing{Name: "notes", Reason: tc.reason}
-			if tc.reason == skilllibrary.ReasonConditionUnknown {
-				standing.Cause = errors.New("boom")
-			}
-			b.sessions.byName["s1"] = skilllibrary.SessionSkills{Standings: []skilllibrary.Standing{
-				{Name: "other", Reason: skilllibrary.ReasonActive},
-				standing,
-			}}
-			key, _ := reasonKey(tc.reason)
-			want, err := clitext.NewMessages().Text(i18n.English, key, reasonTestParams(tc.reason))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if shown := b.mustRun(t, local, "show", "notes", "--session", "s1"); !strings.Contains(shown, want) {
-				t.Fatalf("show text = %q, want %q", shown, want)
-			}
-			if encoded := b.mustRunJSON(t, local, "show", "notes", "--session", "s1"); !strings.Contains(encoded, `"reason":"`+tc.name+`"`) {
-				t.Fatalf("show JSON = %s, want reason %s", encoded, tc.name)
-			}
-			rows := b.rows(t, local, "--session", "s1")
-			if !slicesContainsRow(rows, "notes", tc.name) {
-				t.Fatalf("list rows = %+v, want notes with reason %s", rows, tc.name)
-			}
+			testSessionReason(t, tc.reason, tc.name)
 		})
+	}
+}
+
+func testSessionReason(t *testing.T, reason skilllibrary.Reason, name string) {
+	t.Helper()
+	b := newBench(t)
+	createNotes(t, b)
+	standing := skilllibrary.Standing{Name: "notes", Reason: reason}
+	if reason == skilllibrary.ReasonConditionUnknown {
+		standing.Cause = errors.New("boom")
+	}
+	b.sessions.byName["s1"] = skilllibrary.SessionSkills{Standings: []skilllibrary.Standing{
+		{Name: "other", Reason: skilllibrary.ReasonActive},
+		standing,
+	}}
+	key, _ := reasonKey(reason)
+	want, err := clitext.NewMessages().Text(i18n.English, key, reasonTestParams(reason))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if shown := b.mustRun(t, local, "show", "notes", "--session", "s1"); !strings.Contains(shown, want) {
+		t.Fatalf("show text = %q, want %q", shown, want)
+	}
+	if encoded := b.mustRunJSON(t, local, "show", "notes", "--session", "s1"); !strings.Contains(encoded, `"reason":"`+name+`"`) {
+		t.Fatalf("show JSON = %s, want reason %s", encoded, name)
+	}
+	rows := b.rows(t, local, "--session", "s1")
+	if !slicesContainsRow(rows, "notes", name) {
+		t.Fatalf("list rows = %+v, want notes with reason %s", rows, name)
 	}
 }
 
@@ -67,12 +73,7 @@ func reasonTestParams(reason skilllibrary.Reason) clitext.Params {
 }
 
 func slicesContainsRow(rows []row, name, reason string) bool {
-	for _, found := range rows {
-		if found.Name == name && found.Reason == reason {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(rows, func(found row) bool { return found.Name == name && found.Reason == reason })
 }
 
 func TestAnUnknownConditionCarriesItsCause(t *testing.T) {

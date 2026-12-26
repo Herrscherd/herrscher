@@ -6,7 +6,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"reflect"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 const projectionReadAttempts = 3
@@ -41,7 +42,7 @@ func inspectProjection(base, session string, betweenReads func(*os.Root)) ([]Pro
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = root.Close() }()
+	defer func() { obs.LogCleanup(root.Close()) }()
 	edits, err := editedCopies(root, base, session, betweenReads)
 	if err != nil {
 		return nil, err
@@ -65,7 +66,7 @@ func editedCopies(root *os.Root, base, session string, betweenReads func(*os.Roo
 		if err != nil {
 			return nil, err
 		}
-		if reflect.DeepEqual(before, after) {
+		if before.same(after) {
 			return divergedEdits(base, session, diverged), nil
 		}
 		if attempt == projectionReadAttempts {
@@ -82,7 +83,7 @@ func divergedCopies(root *os.Root, session string, record projectionRecord) ([]s
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = sess.Close() }()
+	defer func() { obs.LogCleanup(sess.Close()) }()
 	var diverged []string
 	for _, key := range sortedHeld(record.Copies) {
 		state, _, readErr := copyStateOf(sess, key, record.Copies[key], record.Copies[key])
@@ -99,7 +100,7 @@ func divergedCopies(root *os.Root, session string, record projectionRecord) ([]s
 func withoutMoved(keys []string, before, after manifest) []string {
 	kept := make([]string, 0, len(keys))
 	for _, key := range keys {
-		if reflect.DeepEqual(before[key], after[key]) {
+		if latest, recorded := after[key]; recorded && before[key].same(latest) {
 			kept = append(kept, key)
 		}
 	}
@@ -123,7 +124,7 @@ func keptCopies(root *os.Root, base, session string) ([]ProjectionEdit, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = kept.Close() }()
+	defer func() { obs.LogCleanup(kept.Close()) }()
 	entries, err := fs.ReadDir(kept.FS(), ".")
 	if err != nil {
 		return nil, err

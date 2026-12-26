@@ -22,6 +22,8 @@ import (
 const timeLayout = "2006-01-02 15:04"
 
 type skillView struct {
+	reasonFields
+
 	Name            string     `json:"name"`
 	Owner           string     `json:"owner"`
 	Source          string     `json:"source"`
@@ -37,7 +39,6 @@ type skillView struct {
 	Edits           []editView `json:"edits,omitempty"`
 	ProjectionRoot  string     `json:"projectionRoot,omitempty"`
 	ProjectionFault string     `json:"projectionFault,omitempty"`
-	reasonFields
 }
 
 type versionView struct {
@@ -105,22 +106,18 @@ func (c commands) skillViewOf(skill skilllibrary.Skill, content fs.FS) (skillVie
 	}, nil
 }
 
-func (c commands) placeSkill(actor authz.Actor, view *skillView, session *skilllibrary.SessionSkills) error {
+func (c commands) placeSkill(actor authz.Actor, view *skillView, session skilllibrary.SessionSkills) error {
 	copies, err := c.Desk.CopiesIn(actor, c.knownRoots)
 	if err != nil {
 		return err
 	}
 	view.Uses = setViews(c.Desk.UsesOf(actor, view.Name))
 	view.Copies = copyViews(copies.Found, view.Name)
-	if session != nil {
-		if standing, held := standingsByName(session.Standings)[view.Name]; held {
-			view.reasonFields = standingFields(standing)
-		}
-		view.Edits = editViews(session.Edits, view.Name)
-		if session.Fault != nil {
-			view.ProjectionRoot = session.Fault.Root
-			view.ProjectionFault = session.Fault.Err.Error()
-		}
+	view.reasonFields = reasonsByName(session.Standings)[view.Name]
+	view.Edits = editViews(session.Edits, view.Name)
+	if session.Fault != nil {
+		view.ProjectionRoot = session.Fault.Root
+		view.ProjectionFault = session.Fault.Err.Error()
 	}
 	return nil
 }

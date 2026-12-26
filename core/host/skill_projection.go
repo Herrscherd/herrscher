@@ -108,14 +108,16 @@ func sessionSkillsOf(statePath, session string) (skilllibrary.SessionSkills, boo
 	if err != nil {
 		return skilllibrary.SessionSkills{}, true, err
 	}
-	skills := skilllibrary.SessionSkills{Standings: standings}
-	edits, editErr := skilllibrary.InspectProjection(skillProjectionBase(statePath), session)
-	if editErr != nil {
-		skills.Fault = &skilllibrary.RootFault{Root: filepath.Join(skillProjectionBase(statePath), session), Err: editErr}
-		return skills, true, nil
+	edits, fault := projectionEdits(skillProjectionBase(statePath), session)
+	return skilllibrary.SessionSkills{Standings: standings, Edits: edits, Fault: fault}, true, nil
+}
+
+func projectionEdits(base, session string) ([]skilllibrary.ProjectionEdit, *skilllibrary.RootFault) {
+	edits, err := skilllibrary.InspectProjection(base, session)
+	if err != nil {
+		return nil, &skilllibrary.RootFault{Root: filepath.Join(base, session), Err: err}
 	}
-	skills.Edits = edits
-	return skills, true, nil
+	return edits, nil
 }
 
 func sessionLive(statePath, session string) func() (bool, error) {

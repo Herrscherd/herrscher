@@ -35,19 +35,20 @@ const (
 	paramConfirm = "confirm"
 	paramPath    = "path"
 	paramForce   = "force"
+	paramHost    = "host"
 )
 
 type commands struct {
 	inventory    *worktree.Inventory
+	remotes      worktree.Remotes
 	projectRules ProjectRules
 	messages     *clitext.Messages
 	lang         func() i18n.Language
 }
 
-// Family returns the worktree commands over inventory and the worktree rules of projectRules, whose refusals are rendered
-// in the language of the caller, or in lang when the caller sent none.
-func Family(inventory *worktree.Inventory, projectRules ProjectRules, messages *clitext.Messages, lang func() i18n.Language) (contracts.FamilyNode, error) {
-	verbs := commands{inventory: inventory, projectRules: projectRules, messages: messages, lang: lang}
+// Family returns the worktree commands over inventory, the hosts of remotes and the rules of projectRules.
+func Family(inventory *worktree.Inventory, remotes worktree.Remotes, projectRules ProjectRules, messages *clitext.Messages, lang func() i18n.Language) (contracts.FamilyNode, error) {
+	verbs := commands{inventory: inventory, remotes: remotes, projectRules: projectRules, messages: messages, lang: lang}
 	var failures []error
 	node := contracts.Family(
 		cli.TreeName(FamilyName, &failures), contracts.RoleViewer,
@@ -69,7 +70,13 @@ func Family(inventory *worktree.Inventory, projectRules ProjectRules, messages *
 func (c commands) list(name contracts.Name) contracts.LeafNode {
 	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 		worktrees, err := c.inventory.Worktrees(ctx)
-		return c.reply(ctx, viewOfWorktrees(worktrees), err)
+		if err != nil {
+			return contracts.Result{}, Explain(c.messages, clitext.CallerLanguage(ctx, c.lang), err)
+		}
+		view := c.withHosts(ctx, viewOfWorktrees(worktrees))
+		return cli.Rendered(view, func(messages *clitext.Messages, lang i18n.Language) (string, error) {
+			return renderList(messages, lang, view)
+		}), nil
 	}).Reach(contracts.UIReachAll())
 }
 
@@ -127,12 +134,20 @@ func (c commands) pruneMerged(name contracts.Name) contracts.LeafNode {
 func (c commands) delete(name contracts.Name) contracts.LeafNode {
 	return contracts.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		path := input.Get(paramPath)
-		err := c.inventory.DeleteWorktree(ctx, path, input.Bool(paramForce))
+		err := c.deleteAt(ctx, input.Get(paramHost), path, input.Bool(paramForce))
 		return c.reply(ctx, deletedWorktreeView{Path: path, Deleted: true}, err)
 	}).Role(contracts.RoleOperator).Access(contracts.ResourceFolder).Reach(contracts.UIReachAll()).
 		Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
 		ValueParam(paramPath, clitext.CmdParamWorktreeDeletePath, true).
+		ValueParam(paramHost, clitext.CmdParamWorktreeDeleteHost, false).
 		Param(paramForce, clitext.CmdParamWorktreeDeleteForce, false)
+}
+
+func (c commands) deleteAt(ctx context.Context, host, path string, force bool) error {
+	if host == "" {
+		return c.inventory.DeleteWorktree(ctx, path, force)
+	}
+	return c.remotes.Discard(ctx, host, c.holdingsOn(host, c.inventory.ProjectNames()), path, force)
 }
 
 func onRepository(leaf contracts.LeafNode) contracts.LeafNode {

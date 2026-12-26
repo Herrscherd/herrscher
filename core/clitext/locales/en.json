@@ -6616,6 +6616,26 @@
     "other": "path of the worktree, exactly as worktree list gives it"
   },
   {
+    "id": "cli.help.param.worktree.delete.host",
+    "description": "Help of the --host param of the command worktree delete",
+    "other": "name of a declared host whose worktree is removed; the path is then a path of that host, as worktree list gives it"
+  },
+  {
+    "id": "cli.worktree.list.local",
+    "description": "Host shown for a worktree of this machine in worktree list",
+    "other": "this machine"
+  },
+  {
+    "id": "cli.worktree.list.line",
+    "description": "Line of worktree list for one worktree; Host, Path and Branch describe it",
+    "other": "{{.Host}} {{.Path}} {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.list.unreachable",
+    "description": "Line of worktree list naming the declared hosts that did not answer; Names is their comma-separated names",
+    "other": "unreachable hosts: {{.Names}}"
+  },
+  {
     "id": "cli.help.param.worktree.delete.force",
     "description": "Help of the --force param of the command worktree delete",
     "other": "also remove uncommitted changes; a folder git does not read as a worktree is removed only when it is empty"

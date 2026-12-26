@@ -48,6 +48,8 @@ const (
 	facadeMove        = "move"
 	facadeMaterialize = "materialize"
 	facadeDropBranch  = "drop-branch"
+	facadeInventory   = worktree.InventorySub
+	facadeDiscard     = worktree.DiscardSub
 )
 
 const (
@@ -78,6 +80,8 @@ func facadeOrders() map[string]facadeOrder {
 		facadeDropBranch:  {values: []string{paramRepo, paramBranch, paramStart}},
 		facadeMove:        {values: []string{paramRepo, paramInstance, paramWorktree, paramOp, paramBackend, paramToken, paramManifest, paramProfile, paramTarget, paramCopy}},
 		facadeMaterialize: {values: []string{paramWorktree}, switches: []string{paramMCP}},
+		facadeInventory:   {values: []string{paramInstance}},
+		facadeDiscard:     {values: []string{paramInstance}},
 	}
 }
 
@@ -134,6 +138,10 @@ func (f Facade) Run(ctx context.Context, args []string) error {
 		return f.materialize(ctx, input)
 	case facadeDropBranch:
 		return f.dropBranch(ctx, input)
+	case facadeInventory:
+		return f.inventory(ctx, input)
+	case facadeDiscard:
+		return f.discard(ctx, input)
 	default:
 		return f.session(ctx, args[0], input)
 	}

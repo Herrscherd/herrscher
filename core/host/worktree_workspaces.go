@@ -47,14 +47,12 @@ func (w recordedWorkspaces) Occupants() []worktree.Occupant {
 	occupants := make([]worktree.Occupant, 0, len(sessions))
 	for index := range sessions {
 		sess := &sessions[index]
-		if sess.Host != "" {
-			continue
-		}
 		occupants = append(occupants, worktree.Occupant{
 			Session:    sess.Name,
 			Path:       sess.Worktree,
 			Repository: sess.RepoName(),
 			Archived:   sess.Archived,
+			Host:       sess.Host,
 		})
 	}
 	return occupants

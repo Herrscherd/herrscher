@@ -6601,6 +6601,26 @@
     "other": "chemin du worktree, tel que le donne worktree list"
   },
   {
+    "id": "cli.help.param.worktree.delete.host",
+    "description": "Aide du paramètre --host de la commande worktree delete",
+    "other": "nom d'un hôte déclaré dont le worktree est supprimé ; le chemin est alors un chemin de cet hôte, tel que worktree list le donne"
+  },
+  {
+    "id": "cli.worktree.list.local",
+    "description": "Hôte affiché pour un worktree de cette machine dans worktree list",
+    "other": "cette machine"
+  },
+  {
+    "id": "cli.worktree.list.line",
+    "description": "Ligne de worktree list pour un worktree ; Host, Path et Branch le décrivent",
+    "other": "{{.Host}} {{.Path}} {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.list.unreachable",
+    "description": "Ligne de worktree list qui nomme les hôtes déclarés restés muets ; Names est leurs noms séparés par des virgules",
+    "other": "hôtes injoignables : {{.Names}}"
+  },
+  {
     "id": "cli.help.param.worktree.delete.force",
     "description": "Aide du paramètre --force de la commande worktree delete",
     "other": "supprimer aussi les modifications non validées ; un dossier que git ne lit pas comme worktree n'est supprimé que s'il est vide"

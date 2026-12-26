@@ -8,10 +8,12 @@ import (
 )
 
 type worktreesView struct {
-	Worktrees []worktreeView `json:"worktrees"`
+	Worktrees   []worktreeView `json:"worktrees"`
+	Unreachable []string       `json:"unreachable,omitempty"`
 }
 
 type worktreeView struct {
+	Host         string  `json:"host"`
 	Path         string  `json:"path"`
 	Repo         string  `json:"repo"`
 	Session      *string `json:"session"`

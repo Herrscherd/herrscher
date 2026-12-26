@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
 
@@ -106,11 +105,7 @@ func TestDeleteWorktreeKeepsUncommittedChangesUnlessForced(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := shop.inventory().DeleteWorktree(t.Context(), path, false)
-	failure, typed := errors.AsType[FailureError](err)
-	if !typed || failure.Key != clitext.WorktreeUncommitted {
-		t.Fatalf("err = %v, want the uncommitted changes refusal", err)
-	}
+	requireRefusal(t, shop.inventory().DeleteWorktree(t.Context(), path, false), RefusedUncommitted, path)
 	requireKept(t, filepath.Join(path, "draft.txt"))
 
 	if err := shop.inventory().DeleteWorktree(t.Context(), path, true); err != nil {

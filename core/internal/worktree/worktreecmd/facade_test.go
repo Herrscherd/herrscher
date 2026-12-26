@@ -2,6 +2,7 @@ package worktreecmd_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -30,6 +31,7 @@ type facadeWorld struct {
 	provisioned  map[string]string
 	steps        []worktreecmd.MoveStep
 	refusal      error
+	sent         string
 }
 
 func readInto(dst map[string]string, refusal error) func(context.Context, string, io.Reader) error {
@@ -47,7 +49,7 @@ func (w *facadeWorld) run(t *testing.T, args ...string) error {
 	return worktreecmd.Facade{
 		Messages:         clitext.NewMessages(),
 		ValidInstance:    instance.ValidID,
-		In:               strings.NewReader("sent"),
+		In:               strings.NewReader(cmp.Or(w.sent, "sent")),
 		Out:              &w.out,
 		Materialize:      readInto(w.materialized, w.refusal),
 		ProvisionServers: readInto(w.provisioned, w.refusal),

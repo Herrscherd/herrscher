@@ -69,6 +69,7 @@ type Target struct {
 	Credential string
 	Auth       AuthMode
 	KeyHint    string
+	Issuer     string
 }
 
 // AccountLimits is the limits of one account as they were read.
@@ -85,6 +86,8 @@ type AccountLimits struct {
 	Projects   []string          `json:"projects,omitempty"`
 	Label      string            `json:"label,omitempty"`
 	KeyHint    string            `json:"keyHint,omitempty"`
+	Issuer     string            `json:"issuer,omitempty"`
+	RenewedAt  time.Time         `json:"renewedAt,omitzero"`
 	refused    bool
 	credential string
 }
@@ -163,9 +166,22 @@ func (c *LimitsCache) knownOne(target Target, now time.Time) AccountLimits {
 	case failureIsFresh(reading, failure, now):
 		entry = failure
 	}
-	entry.Auth = target.Auth
-	entry.KeyHint = target.KeyHint
-	return entry
+	return entry.withTarget(target, now)
+}
+
+func (e AccountLimits) withTarget(target Target, now time.Time) AccountLimits {
+	e.Auth = target.Auth
+	e.KeyHint = target.KeyHint
+	e.Issuer = target.Issuer
+	e.RenewedAt = renewedAtFor(e.RenewedAt, target.Auth, now)
+	return e
+}
+
+func renewedAtFor(renewedAt time.Time, auth AuthMode, now time.Time) time.Time {
+	if auth == AuthKey || renewedAt.After(now) {
+		return time.Time{}
+	}
+	return renewedAt
 }
 
 // ReadRecent is Read, but serves a stale good reading while it refreshes in the background.
@@ -187,9 +203,7 @@ func (c *LimitsCache) readAll(ctx context.Context, targets []Target, staleAllowe
 
 func (c *LimitsCache) readOne(ctx context.Context, target Target, staleAllowed bool) AccountLimits {
 	entry := c.readLimits(ctx, target, staleAllowed)
-	entry.Auth = target.Auth
-	entry.KeyHint = target.KeyHint
-	return entry
+	return entry.withTarget(target, c.Now())
 }
 
 func (c *LimitsCache) readLimits(ctx context.Context, target Target, staleAllowed bool) AccountLimits {
@@ -236,13 +250,14 @@ func (e AccountLimits) isStaleServable(now time.Time) bool {
 
 func limitsEntry(target Target, readAt time.Time, report contracts.LimitReport, err error) AccountLimits {
 	entry := AccountLimits{
-		Vendor:  target.Vendor,
-		Account: string(target.Account),
-		Default: target.Default,
-		Status:  LimitsReady,
-		ReadAt:  readAt,
-		Plan:    report.Plan,
-		Limits:  report.Limits,
+		Vendor:    target.Vendor,
+		Account:   string(target.Account),
+		Default:   target.Default,
+		Status:    LimitsReady,
+		ReadAt:    readAt,
+		Plan:      report.Plan,
+		Limits:    report.Limits,
+		RenewedAt: report.RenewedAt,
 	}
 	switch {
 	case errors.Is(err, contracts.ErrLimitsUnavailable):

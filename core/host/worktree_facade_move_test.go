@@ -12,10 +12,11 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
+	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 )
 
 type recordingRun struct {
@@ -47,25 +48,22 @@ func moveFixtureRemote(run *recordingRun) sessionmove.RemoteWorktree {
 	}
 }
 
-func parseMoveArgv(t *testing.T, argv []string) contracts.Input {
-	t.Helper()
-	if len(argv) < 3 || argv[1] != "worktree" || argv[2] != worktreeSubMove {
-		t.Fatalf("the remote command is %v, want herrscher worktree move ...", argv)
-	}
-	input, err := parseWorktree(clitext.NewMessages(), worktreeSubMove, argv[3:])
-	if err != nil {
-		t.Fatalf("the real worktree move parser refused the command %v: %v", argv, err)
-	}
-	return input
-}
-
 func moveRequestOf(t *testing.T, run *recordingRun, home string) sessionmove.Request {
 	t.Helper()
-	req, err := worktreeMoveRequest(clitext.NewMessages(), parseMoveArgv(t, run.argv), home)
-	if err != nil {
-		t.Fatalf("building the request from %v: %v", run.argv, err)
+	if len(run.argv) < 3 || run.argv[1] != worktreecmd.FamilyName || run.argv[2] != "move" {
+		t.Fatalf("the remote command is %v, want herrscher worktree move ...", run.argv)
 	}
-	return req
+	var request sessionmove.Request
+	facade := worktreeFacade(clitext.NewMessages(), i18n.English, strings.NewReader(""), io.Discard)
+	facade.Move = func(_ context.Context, step worktreecmd.MoveStep) error {
+		built, err := moveRequest(clitext.NewMessages(), step, home)
+		request = built
+		return err
+	}
+	if err := facade.Run(t.Context(), run.argv[2:]); err != nil {
+		t.Fatalf("the real worktree facade refused the command %v: %v", run.argv, err)
+	}
+	return request
 }
 
 type remoteStep struct {

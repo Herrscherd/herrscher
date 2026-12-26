@@ -19,16 +19,14 @@ import (
 var ErrStateLockBusy = localized.NewSentinel(clitext.HostFaultStateLockBusy, "the state lock is held by another process (a daemon starting, or another herrscher command) and no daemon answered on the command socket: retry in a moment")
 
 var (
-	errDaemonRequired              = localized.NewSentinel(clitext.HostFaultDaemonRequired, "this command needs the running herrscher daemon, and none answered on the command socket")
-	errNoGatewayPlugin             = localized.NewSentinel(clitext.HostFaultNoGatewayPlugin, "no gateway plugin registered")
-	errGatewayFactoryEmpty         = localized.NewSentinel(clitext.HostFaultGatewayFactoryEmpty, "factory returned no gateway")
-	errNoMemoryPlugin              = localized.NewSentinel(clitext.HostFaultNoMemoryPlugin, "memory: no memory plugin registered")
-	errWorktreeSubcommand          = localized.NewSentinel(clitext.HostFaultWorktreeSubcommand, "worktree: want one of create, pre-existing, remove, materialize")
-	errWorktreeMaterializeRequired = localized.NewSentinel(clitext.HostFaultWorktreeMaterializeRequired, "worktree materialize: --worktree is required")
-	errSeedArchivedSession         = localized.NewSentinel(clitext.HostFaultSeedArchivedSession, "seed refused: the session is archived")
-	errNoBackendPlugin             = localized.NewSentinel(clitext.HostFaultNoBackendPlugin, "no backend plugin registered")
-	errDefaultBackendUnset         = localized.NewSentinel(clitext.HostFaultDefaultBackendUnset, "several backends are registered and none is chosen: set HERRSCHER_BACKEND to one of them")
-	errGatewayOnlyNoModel          = localized.NewSentinel(clitext.HostFaultGatewayOnlyNoModel, "the gateway-only route policy forbids a spawn with no model: it would run on this machine's own vendor login")
+	errDaemonRequired      = localized.NewSentinel(clitext.HostFaultDaemonRequired, "this command needs the running herrscher daemon, and none answered on the command socket")
+	errNoGatewayPlugin     = localized.NewSentinel(clitext.HostFaultNoGatewayPlugin, "no gateway plugin registered")
+	errGatewayFactoryEmpty = localized.NewSentinel(clitext.HostFaultGatewayFactoryEmpty, "factory returned no gateway")
+	errNoMemoryPlugin      = localized.NewSentinel(clitext.HostFaultNoMemoryPlugin, "memory: no memory plugin registered")
+	errSeedArchivedSession = localized.NewSentinel(clitext.HostFaultSeedArchivedSession, "seed refused: the session is archived")
+	errNoBackendPlugin     = localized.NewSentinel(clitext.HostFaultNoBackendPlugin, "no backend plugin registered")
+	errDefaultBackendUnset = localized.NewSentinel(clitext.HostFaultDefaultBackendUnset, "several backends are registered and none is chosen: set HERRSCHER_BACKEND to one of them")
+	errGatewayOnlyNoModel  = localized.NewSentinel(clitext.HostFaultGatewayOnlyNoModel, "the gateway-only route policy forbids a spawn with no model: it would run on this machine's own vendor login")
 )
 
 const nilErrorText = "<nil>"
@@ -292,28 +290,6 @@ type durationOutOfRangeError struct {
 
 func (e *durationOutOfRangeError) Error() string {
 	return fmt.Sprintf("%s must be between %s and %s, got %s", e.Source, e.Min, e.Max, e.Duration)
-}
-
-type worktreeFlagsError struct {
-	Sub string
-}
-
-func (e *worktreeFlagsError) Error() string {
-	return fmt.Sprintf("worktree %s: --repo and --name are required", e.Sub)
-}
-
-type worktreeInstanceError struct {
-	text string
-}
-
-func (e *worktreeInstanceError) Error() string { return e.text }
-
-type unknownWorktreeSubcommandError struct {
-	Sub string
-}
-
-func (e *unknownWorktreeSubcommandError) Error() string {
-	return fmt.Sprintf("worktree: unknown subcommand %q (want create, pre-existing, remove or materialize)", e.Sub)
 }
 
 // IsNoGateway reports whether err says that no gateway could be built.

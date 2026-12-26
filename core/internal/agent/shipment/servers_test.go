@@ -1,34 +1,38 @@
-package host
+package shipment_test
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/agent/shipment"
+	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
 
 func mcpSelection() agent.MCPSelection {
 	return agent.MCPSelection{Servers: []agent.MCPServer{{Name: "docs", Command: "docs-bin"}}}
 }
 
+func workspacesOf(selfToolsOff bool) agent.Workspaces {
+	return agent.Workspaces{SelfToolsOff: selfToolsOff}
+}
+
 func provisionFromPayload(t *testing.T, dir string, selection agent.MCPSelection) error {
 	t.Helper()
-	payload, err := mcpServersPayload(backendfixture.Kind, selection, false)
+	payload, err := shipment.PackServers(backendfixture.Kind, selection, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return provisionWorktreeMCP(t.Context(), clitext.NewMessages(), i18n.English, dir, payload)
+	return shipment.UnpackServers(t.Context(), workspacesOf, dir, payload)
 }
 
-func TestRemoteMCPPayloadRoundTripsTheServersToTheBackend(t *testing.T) {
-	declareWorkspaceBackend(t)
+func TestTheServersPayloadRoundTripsTheServersToTheBackend(t *testing.T) {
 	dir := t.TempDir()
 	if err := provisionFromPayload(t, dir, mcpSelection()); err != nil {
 		t.Fatal(err)
@@ -46,10 +50,10 @@ func TestRemoteMCPPayloadRoundTripsTheServersToTheBackend(t *testing.T) {
 	}
 }
 
-func TestRemoteMCPPayloadBuildsNoLocalFile(t *testing.T) {
+func TestTheServersPayloadBuildsNoLocalFile(t *testing.T) {
 	scratch := t.TempDir()
 	t.Setenv("TMPDIR", scratch)
-	if _, err := mcpServersPayload(backendfixture.Kind, mcpSelection(), false); err != nil {
+	if _, err := shipment.PackServers(backendfixture.Kind, mcpSelection(), false); err != nil {
 		t.Fatal(err)
 	}
 	entries, err := os.ReadDir(scratch)
@@ -61,8 +65,7 @@ func TestRemoteMCPPayloadBuildsNoLocalFile(t *testing.T) {
 	}
 }
 
-func TestRemoteMCPRefusesAHandEditedFile(t *testing.T) {
-	declareWorkspaceBackend(t)
+func TestUnpackServersRefusesAHandEditedFile(t *testing.T) {
 	dir := t.TempDir()
 	if err := provisionFromPayload(t, dir, mcpSelection()); err != nil {
 		t.Fatal(err)
@@ -76,21 +79,14 @@ func TestRemoteMCPRefusesAHandEditedFile(t *testing.T) {
 	}
 }
 
-func TestRemoteMCPNeedsAWorktree(t *testing.T) {
-	if err := provisionFromPayload(t, "", mcpSelection()); err == nil {
-		t.Fatal("a remote MCP payload without a worktree must fail")
-	}
-}
-
-func TestRemoteMCPPayloadCarriesTheSelfToolsSwitchToTheRemoteDaemon(t *testing.T) {
-	declareWorkspaceBackend(t)
+func TestTheServersPayloadCarriesTheSelfToolsSwitchToTheRemoteDaemon(t *testing.T) {
 	for _, off := range []bool{true, false} {
 		dir := t.TempDir()
-		payload, err := mcpServersPayload(backendfixture.Kind, mcpSelection(), off)
+		payload, err := shipment.PackServers(backendfixture.Kind, mcpSelection(), off)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err = provisionWorktreeMCP(t.Context(), clitext.NewMessages(), i18n.English, dir, payload); err != nil {
+		if err = shipment.UnpackServers(t.Context(), workspacesOf, dir, payload); err != nil {
 			t.Fatal(err)
 		}
 		raw, err := os.ReadFile(filepath.Join(dir, backendfixture.WorkspaceFile))
@@ -105,5 +101,15 @@ func TestRemoteMCPPayloadCarriesTheSelfToolsSwitchToTheRemoteDaemon(t *testing.T
 		if served == off {
 			t.Fatalf("the remote workspace serves %s = %v with the switch off = %v", agent.SelfToolsServer, served, off)
 		}
+	}
+}
+
+func TestUnpackServersSaysAPayloadErrorWithoutEchoingIt(t *testing.T) {
+	err := shipment.UnpackServers(t.Context(), workspacesOf, t.TempDir(), strings.NewReader(`[{"name":98765432}]`))
+	if _, ok := errors.AsType[*redact.PayloadDecodeError](err); !ok {
+		t.Fatalf("UnpackServers = %v, want a payload decode error", err)
+	}
+	if strings.Contains(err.Error(), "98765432") {
+		t.Fatalf("the error quotes the payload: %v", err)
 	}
 }

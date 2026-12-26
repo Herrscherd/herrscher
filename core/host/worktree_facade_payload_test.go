@@ -1,14 +1,14 @@
 package host
 
 import (
-	"context"
+	"io"
 	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-func TestProvisionWorktreeMCPLocalizesAPayloadErrorWithoutEchoingIt(t *testing.T) {
+func TestTheWorktreeFacadeLocalizesAPayloadErrorWithoutEchoingIt(t *testing.T) {
 	cases := []struct {
 		name    string
 		payload string
@@ -19,7 +19,8 @@ func TestProvisionWorktreeMCPLocalizesAPayloadErrorWithoutEchoingIt(t *testing.T
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := provisionWorktreeMCP(context.Background(), clitext.NewMessages(), clitext.ClientLanguage(), "/worktree", strings.NewReader(tc.payload))
+			facade := worktreeFacade(clitext.NewMessages(), clitext.ClientLanguage(), strings.NewReader(tc.payload), io.Discard)
+			err := facade.Run(t.Context(), []string{"materialize", "--mcp", "--worktree", "/worktree"})
 			if err == nil {
 				t.Fatal("a payload that does not decode was accepted")
 			}

@@ -1,15 +1,13 @@
 package host
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"io"
 	"path/filepath"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/agent/shipment"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
@@ -123,7 +121,7 @@ func (p hostPlacer) Materialize(ctx context.Context, name string, assigned agent
 	if err != nil {
 		return err
 	}
-	payload, err := stageAgentTar(ctx, p.messages, p.workspaces, assigned, worktreePath, host.Bin)
+	payload, err := shipment.Pack(ctx, p.workspaces, assigned, worktreePath, host.Bin)
 	if err != nil {
 		return err
 	}
@@ -135,25 +133,11 @@ func (p hostPlacer) MaterializeMCP(ctx context.Context, name, kind string, selec
 	if err != nil {
 		return err
 	}
-	payload, err := mcpServersPayload(kind, selection, p.workspaces.SelfToolsOff)
+	payload, err := shipment.PackServers(kind, selection, p.workspaces.SelfToolsOff)
 	if err != nil {
 		return err
 	}
 	return rem.ProvisionMCP(ctx, worktreePath, payload)
-}
-
-type mcpPayload struct {
-	Kind         string            `json:"kind"`
-	Servers      []agent.MCPServer `json:"servers"`
-	SelfToolsOff bool              `json:"selfToolsOff,omitempty"`
-}
-
-func mcpServersPayload(kind string, selection agent.MCPSelection, selfToolsOff bool) (io.Reader, error) {
-	payload, err := json.Marshal(mcpPayload{Kind: kind, Servers: selection.Servers, SelfToolsOff: selfToolsOff})
-	if err != nil {
-		return nil, err
-	}
-	return bytes.NewReader(payload), nil
 }
 
 func (p hostPlacer) CheckProject(name, project string) error {

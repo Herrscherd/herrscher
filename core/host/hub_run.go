@@ -352,12 +352,11 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		Compactors:  settings.compaction.Stack(),
 		Compactions: func() healthcheck.CompactionHistory { return lastCompactions(options.ledger) },
 	}))
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()), withResumeClaims(deps.handler.ClaimResumedWorkdir))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()), withResumeClaims(deps.handler.ClaimResumedWorkdir), withModels(options.Models))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
 	runningHub.hosts = newHostPlacer(messages, store, newPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces)
-	runningHub.models = options.Models
 	runningHub.seedBackend = boundSeedBackend(messages, store, deps.directory, keys, runningHub.models, limits, sessions, deps.access, sessions.keeper)
 	runningHub.asked = deps.asked
 	runningHub.selfRestarts = newSelfRestarts(store)

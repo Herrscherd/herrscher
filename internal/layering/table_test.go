@@ -147,7 +147,10 @@ func table() []shelf {
 			"core/selftools",
 		}},
 		{placement{layer: domain, context: "settings"}, []string{"core/internal/settings"}},
-		{placement{layer: commands, context: "session"}, []string{"core/internal/schedule/schedulecmd"}},
+		{placement{layer: commands, context: "session"}, []string{
+			"core/internal/checkpoint/checkpointcmd",
+			"core/internal/schedule/schedulecmd",
+		}},
 		{placement{layer: commands, context: "settings"}, []string{"core/internal/settings/settingscmd"}},
 		{placement{layer: domain, context: "ui"}, []string{"core/internal/ui"}},
 		{placement{layer: commands, context: "ui"}, []string{"core/internal/ui/uicmd"}},
@@ -156,6 +159,7 @@ func table() []shelf {
 		{placement{layer: domain, context: "session"}, []string{
 			"core/bridge",
 			"core/internal/checkpoint",
+			"core/internal/checkpoint/rewind",
 			"core/internal/control",
 			"core/internal/conversation",
 			"core/internal/eventjournal",

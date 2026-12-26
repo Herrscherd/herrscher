@@ -200,7 +200,7 @@ func requireBackendCLI(sess state.Session) error {
 	if binary == "" {
 		return nil
 	}
-	if _, err := exec.LookPath(backendPath(backendDir(sess), binary)); err != nil {
+	if _, err := exec.LookPath(backendPath(seedBackendDir(sess), binary)); err != nil {
 		return errBackendCLIMissing
 	}
 	return nil

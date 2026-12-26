@@ -178,7 +178,7 @@ func (p hostPlacer) CheckAccount(ctx context.Context, name, vendor, profile stri
 
 func (p hostPlacer) accountEndFor(sess state.Session) (accountEnd, error) {
 	if sess.Host == "" {
-		return localAccounts{messages: p.messages, vendor: sess.Vendor, dir: backendDir(sess)}, nil
+		return localAccounts{messages: p.messages, vendor: sess.Vendor, dir: seedBackendDir(sess)}, nil
 	}
 	remote, err := p.remoteWorktreeOn(sess.Host, sess.RepoName(), sess.RemoteDir(), sess.Vendor)
 	if err != nil {

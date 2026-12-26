@@ -24,6 +24,7 @@ import (
 
 const (
 	verbHandoff         = "handoff"
+	paramTo             = "to"
 	paramUnder          = "under"
 	paramChannel        = "channel-id"
 	paramParent         = "parent"

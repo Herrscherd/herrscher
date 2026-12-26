@@ -10,8 +10,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -20,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/instance"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
@@ -251,14 +254,75 @@ func TestADaemonWhoseRemoteMemoryIsUnreachableSaysSo(t *testing.T) {
 	}
 }
 
+func TestAOneShotTurnOfTheDaemonRecallsFromItsRemoteMemory(t *testing.T) {
+	opened := registerLocalMemoryTrap(t)
+	st := governedProjectWithStrayViewer(t)
+	h := projectHub(t, st, heldMemory{sharedProjectVault()})
+	h.sessions.memories = unreachableRemoteMemory(errors.New("nobody announced a memory"))
+	runtime := h.daemonSeedRuntime()
+	runtime.asked = seedDesk(t)
+	_, err := runOneShotSeedIDWithRuntime(t.Context(), st, "lead", "recall", newTurnID(), runtime)
+	if err == nil || !strings.Contains(err.Error(), "remote memory unavailable") {
+		t.Fatalf("err = %v, want an error that names the remote memory", err)
+	}
+	if n := opened.Load(); n != 0 {
+		t.Errorf("a local memory was opened %d time(s), want 0", n)
+	}
+}
+
+func TestTheSkillWatchOfTheDaemonAsksItsRemoteMemory(t *testing.T) {
+	statePath, layout := movableSessionState(t), isolatedRuntimeDir(t)
+	opened := registerLocalMemoryTrap(t)
+	t.Setenv(connectStandInEnv, "1")
+	asked := make(chan struct{})
+	remote := unreachableRemoteMemory(errors.New("unused"))
+	remote.link = newMemoryLink(&askedMemory{fakeMemory: remoteVault(), asked: sync.OnceFunc(func() { close(asked) })})
+	ctx, cancel := context.WithCancel(t.Context())
+	ended := make(chan error, 1)
+	go func() {
+		ended <- RunHub(ctx, clitext.NewMessages(), nil, nil, Options{StatePath: statePath, Runtime: layout, Warnings: io.Discard, RemoteMemory: remote})
+	}()
+	select {
+	case <-asked:
+	case err := <-ended:
+		ended <- err
+		t.Errorf("the hub stopped before its skill watch asked the remote memory: %v", err)
+	case <-time.After(30 * time.Second):
+		t.Error("the skill watch never asked the remote memory")
+	}
+	cancel()
+	if err := <-ended; err != nil && !errors.Is(err, context.Canceled) {
+		t.Errorf("RunHub = %v", err)
+	}
+	if n := opened.Load(); n != 0 {
+		t.Errorf("a local memory was opened %d time(s), want 0", n)
+	}
+}
+
+type askedMemory struct {
+	*fakeMemory
+
+	asked func()
+}
+
+func (m *askedMemory) Search(ctx context.Context, query contracts.Query) ([]contracts.Node, error) {
+	m.asked()
+	return m.fakeMemory.Search(ctx, query)
+}
+
 func registryWithoutDaemon(t *testing.T, sessionSocket string, remote *RemoteMemory) *cli.Registry {
 	t.Helper()
 	stateDir := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
 	t.Setenv(envx.CommandSocketVar, sessionSocket)
+	statePath := filepath.Join(stateDir, "state.json")
+	solo := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel", Incarnation: "solo"}
+	if err := state.NewState(statePath).AddSessionInSlot(solo, nil); err != nil {
+		t.Fatal(err)
+	}
 	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), nil, Options{
 		Runtime:      isolatedRuntimeDir(t),
-		StatePath:    filepath.Join(stateDir, "state.json"),
+		StatePath:    statePath,
 		ConfigPath:   filepath.Join(stateDir, "config.json"),
 		Language:     i18n.English,
 		Warnings:     io.Discard,
@@ -273,8 +337,14 @@ func registryWithoutDaemon(t *testing.T, sessionSocket string, remote *RemoteMem
 
 func TestACommandWithoutADaemonOpensTheRemoteMemoryOfItsOptions(t *testing.T) {
 	opened := registerLocalMemoryTrap(t)
+	contracts.Default.Register(probingPlugin(t))
 	reg := registryWithoutDaemon(t, "", unreachableRemoteMemory(errors.New("nobody announced a memory")))
-	for _, argv := range [][]string{{"memory", "search", "--text", "vault"}, {"skill", "list"}} {
+	for _, argv := range [][]string{
+		{"memory", "search", "--text", "vault"},
+		{"memory", "probe"},
+		{"skill", "list"},
+		{"session", "seed", "--name", "solo", "--task", "recall"},
+	} {
 		_, err := dispatchText(WithLocalOperator(t.Context()), reg, argv)
 		if _, typed := errors.AsType[*RemoteResolveError](err); !typed {
 			t.Errorf("%v answered %v, want the failure of the remote memory", argv, err)

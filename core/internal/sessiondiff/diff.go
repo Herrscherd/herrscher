@@ -52,8 +52,6 @@ var errHeadWindowMoved = errors.New("head moved inside the read window")
 
 const maxHeadReads = 3
 
-var betweenReads = func() {}
-
 // Limits bounds the patch text and the file count returned by Diff.
 type Limits struct {
 	FilePatchBytes  int
@@ -139,26 +137,32 @@ type statusRecord struct {
 
 // Diff compares the working tree at dir, uncommitted changes included, with the merge base of HEAD and base, or with the repository's base branch when base is empty. It writes nothing into the repository.
 func Diff(ctx context.Context, dir, base string, limits Limits) (Changes, error) {
-	return compare(ctx, dir, base, limits, true)
+	return diffPausing(ctx, dir, base, limits, pauseNowhere)
 }
+
+func diffPausing(ctx context.Context, dir, base string, limits Limits, pause func()) (Changes, error) {
+	return compare(ctx, dir, base, limits, true, pause)
+}
+
+func pauseNowhere() {}
 
 // Summarize is Diff without any patch text: the same files, line counts and totals, built without running a patch diff or fingerprinting a file.
 func Summarize(ctx context.Context, dir, base string) (Summary, error) {
-	changes, err := compare(ctx, dir, base, DefaultLimits(), false)
+	changes, err := compare(ctx, dir, base, DefaultLimits(), false, pauseNowhere)
 	if err != nil {
 		return Summary{}, err
 	}
 	return summaryOf(changes), nil
 }
 
-func compare(ctx context.Context, dir, base string, limits Limits, withPatches bool) (Changes, error) {
+func compare(ctx context.Context, dir, base string, limits Limits, withPatches bool, pause func()) (Changes, error) {
 	if _, err := gitOutput(ctx, dir, "rev-parse", "--is-inside-work-tree"); err != nil {
 		return Changes{}, err
 	}
-	return diffWithHeadWindow(ctx, dir, base, limits, withPatches)
+	return diffWithHeadWindow(ctx, dir, base, limits, withPatches, pause)
 }
 
-func diffWithHeadWindow(ctx context.Context, dir, requested string, limits Limits, withPatches bool) (Changes, error) {
+func diffWithHeadWindow(ctx context.Context, dir, requested string, limits Limits, withPatches bool, pause func()) (Changes, error) {
 	base, err := resolveBase(ctx, dir, requested)
 	if err != nil {
 		return Changes{}, err
@@ -168,7 +172,7 @@ func diffWithHeadWindow(ctx context.Context, dir, requested string, limits Limit
 		return Changes{}, err
 	}
 	for range maxHeadReads {
-		changes, err := readWindow(ctx, dir, base, mergeBase, limits, withPatches)
+		changes, err := readWindow(ctx, dir, base, mergeBase, limits, withPatches, pause)
 		if !errors.Is(err, errHeadWindowMoved) {
 			return changes, err
 		}
@@ -176,7 +180,7 @@ func diffWithHeadWindow(ctx context.Context, dir, requested string, limits Limit
 	return Changes{}, ErrHeadMoved
 }
 
-func readWindow(ctx context.Context, dir, base, mergeBase string, limits Limits, withPatches bool) (Changes, error) {
+func readWindow(ctx context.Context, dir, base, mergeBase string, limits Limits, withPatches bool, pause func()) (Changes, error) {
 	head, err := Head(ctx, dir)
 	if err != nil {
 		return Changes{}, err
@@ -189,7 +193,7 @@ func readWindow(ctx context.Context, dir, base, mergeBase string, limits Limits,
 	if err != nil {
 		return Changes{}, err
 	}
-	betweenReads()
+	pause()
 	after, err := Head(ctx, dir)
 	if err != nil {
 		return Changes{}, err

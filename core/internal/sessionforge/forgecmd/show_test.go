@@ -28,9 +28,9 @@ func refusingOpener(t *testing.T) forgeOpener {
 	}
 }
 
-func connectedOpener(login string) forgeOpener {
+func connectedOpener() forgeOpener {
 	return func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
-		return connectionForge{login: login}, nil
+		return connectionForge{login: "leo"}, nil
 	}
 }
 
@@ -73,7 +73,7 @@ func TestPRShowReportsTheRecordedPullRequest(t *testing.T) {
 	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
 		t.Fatal(err)
 	}
-	reg := prRegistryWithOpener(t, st, connectedOpener("leo"))
+	reg := prRegistryWithOpener(t, st, connectedOpener())
 
 	out, err := runPR(t, reg, "show", "--name", "alpha", "--json")
 	if err != nil {
@@ -107,7 +107,7 @@ func TestPRShowTextNamesTheRecordedPullRequest(t *testing.T) {
 	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
 		t.Fatal(err)
 	}
-	reg := prRegistryWithOpener(t, st, connectedOpener("leo"))
+	reg := prRegistryWithOpener(t, st, connectedOpener())
 
 	out, err := runPR(t, reg, "show", "--name", "alpha")
 	if err != nil {
@@ -130,7 +130,7 @@ func TestPRShowMarksTheConnectedAccountAmongTheReviewersWithSelf(t *testing.T) {
 		t.Fatal(err)
 	}
 	needs := sessionforgetest.Needs(st, nil)
-	needs.Open = connectedOpener("leo")
+	needs.Open = connectedOpener()
 	out, err := runPR(t, deskRegistry(t, needs), "show", "--name", "alpha", "--json")
 	if err != nil {
 		t.Fatalf("show: %v", err)
@@ -226,7 +226,7 @@ func TestPRShowWritesNoStateAndNotifiesNobody(t *testing.T) {
 	}
 	notified := 0
 	needs := sessionforgetest.Needs(st, nil)
-	needs.Open = connectedOpener("leo")
+	needs.Open = connectedOpener()
 	needs.Announcer = countingAnnouncer{&notified}
 	reg := deskRegistry(t, needs)
 

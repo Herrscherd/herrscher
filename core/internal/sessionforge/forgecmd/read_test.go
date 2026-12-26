@@ -101,21 +101,27 @@ func TestPRInboxGivesTheRecordedHeadSHAOnlyWhenTheRecordHoldsOne(t *testing.T) {
 	if err != nil {
 		t.Fatalf("inbox: %v", err)
 	}
-	var rows []map[string]any
+	var rows []struct {
+		Session string  `json:"session"`
+		HeadSHA *string `json:"headSha"`
+	}
 	if err := json.Unmarshal([]byte(out), &rows); err != nil {
 		t.Fatalf("inbox %q does not decode: %v", out, err)
 	}
-	headOf := map[string]any{}
-	hasHead := map[string]bool{}
+	var alpha, beta *string
 	for _, row := range rows {
-		name := row["session"].(string)
-		headOf[name], hasHead[name] = row["headSha"]
+		switch row.Session {
+		case "alpha":
+			alpha = row.HeadSHA
+		case "beta":
+			beta = row.HeadSHA
+		}
 	}
-	if !hasHead["alpha"] || headOf["alpha"] != inboxHeadSHA {
-		t.Fatalf("alpha headSha = %v (present %t), want %s", headOf["alpha"], hasHead["alpha"], inboxHeadSHA)
+	if alpha == nil || *alpha != inboxHeadSHA {
+		t.Fatalf("alpha headSha = %v, want %s", alpha, inboxHeadSHA)
 	}
-	if hasHead["beta"] {
-		t.Fatalf("beta has no recorded head but headSha = %v", headOf["beta"])
+	if beta != nil {
+		t.Fatalf("beta has no recorded head but headSha = %s", *beta)
 	}
 }
 

@@ -76,10 +76,7 @@ func TestDiffOmitsTheHeadSHAWhenOnlyAnUntrackedFileIsChanged(t *testing.T) {
 func TestDiffReadsAgainWhenACommitLandsDuringTheRead(t *testing.T) {
 	dir := newRepo(t)
 	commitNewFile(t, dir, "first.txt")
-	restore := landCommitDuringRead(t, func() { commitNewFile(t, dir, "landed.txt") }, 1)
-	defer restore()
-
-	changes, err := Diff(t.Context(), dir, "", DefaultLimits())
+	changes, err := readWhileLanding(t, dir, func() { commitNewFile(t, dir, "landed.txt") }, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,28 +92,23 @@ func TestDiffRefusesWhenHeadKeepsMovingDuringEveryRead(t *testing.T) {
 	dir := newRepo(t)
 	commitNewFile(t, dir, "first.txt")
 	counter := 0
-	restore := landCommitDuringRead(t, func() {
+	_, err := readWhileLanding(t, dir, func() {
 		counter++
 		commitNewFile(t, dir, fmt.Sprintf("moving-%d.txt", counter))
 	}, maxHeadReads+1)
-	defer restore()
-
-	_, err := Diff(t.Context(), dir, "", DefaultLimits())
 
 	if !errors.Is(err, ErrHeadMoved) {
 		t.Fatalf("err = %v, want ErrHeadMoved", err)
 	}
 }
 
-func landCommitDuringRead(t *testing.T, land func(), times int) func() {
+func readWhileLanding(t *testing.T, dir string, land func(), times int) (Changes, error) {
 	t.Helper()
-	previous := betweenReads
 	calls := 0
-	betweenReads = func() {
+	return diffPausing(t.Context(), dir, "", DefaultLimits(), func() {
 		if calls < times {
 			calls++
 			land()
 		}
-	}
-	return func() { betweenReads = previous }
+	})
 }

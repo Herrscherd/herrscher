@@ -239,7 +239,7 @@ func (d *Desk) Submit(ctx context.Context, name string, verdict contracts.Review
 	if err != nil {
 		return 0, err
 	}
-	if _, err := subject.confirmHead(ctx, head); err != nil {
+	if _, err = subject.confirmHead(ctx, head); err != nil {
 		return 0, err
 	}
 	review, err := contracts.NewReviewSubmission(subject.ref, head, verdict, body)

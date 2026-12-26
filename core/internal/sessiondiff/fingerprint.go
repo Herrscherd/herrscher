@@ -69,7 +69,7 @@ func assignCommitFingerprints(ctx context.Context, dir, commit string, files []F
 }
 
 func committedEntries(ctx context.Context, dir, commit string, paths []string) (map[string]committedEntry, error) {
-	out, err := gitRaw(ctx, dir, append([]string{"ls-tree", "-r", "-l", "-z", commit, "--"}, paths...)...)
+	out, err := gitRaw(ctx, dir, append([]string{"--literal-pathspecs", "ls-tree", "-r", "-l", "-z", commit, "--"}, paths...)...)
 	if err != nil {
 		return nil, err
 	}

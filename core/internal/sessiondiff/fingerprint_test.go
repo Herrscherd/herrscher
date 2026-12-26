@@ -205,6 +205,7 @@ func TestDiffShowsRawContentWhenATextconvDriverIsConfigured(t *testing.T) {
 func TestCommitFingerprintKeepsOnlyStableRegularFilesOnACleanWorktree(t *testing.T) {
 	dir := newRepo(t)
 	writeFile(t, filepath.Join(dir, "small.txt"), "hello\n")
+	writeFile(t, filepath.Join(dir, ":magic.txt"), "magic\n")
 	writeFile(t, filepath.Join(dir, "big.bin"), string(make([]byte, maxFingerprintBytes+1)))
 	if err := os.Symlink("small.txt", filepath.Join(dir, "link.txt")); err != nil {
 		t.Fatal(err)
@@ -224,6 +225,7 @@ func TestCommitFingerprintKeepsOnlyStableRegularFilesOnACleanWorktree(t *testing
 		want string
 	}{
 		{path: "small.txt", want: strings.TrimSpace(runGit(t, dir, "rev-parse", "HEAD:small.txt"))},
+		{path: ":magic.txt", want: strings.TrimSpace(runGit(t, dir, "rev-parse", "HEAD::magic.txt"))},
 		{path: "link.txt", want: ""},
 		{path: "big.bin", want: ""},
 	}

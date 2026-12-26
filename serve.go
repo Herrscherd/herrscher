@@ -139,6 +139,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		Workspace:       cfg.Workspace,
 		Source:          cfg.Source,
 		RemoteMemory:    remoteMemory,
+		MemoryInstance:  memoryInstance(),
 		ConfigPath:      *parsed.config,
 	})
 

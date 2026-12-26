@@ -4,6 +4,7 @@ package clitext
 const (
 	PluginHostFlagNATS           = "cli.plugin_host.flag.nats"
 	PluginHostFlagInstance       = "cli.plugin_host.flag.instance"
+	PluginHostFlagStopWithStdin  = "cli.plugin_host.flag.stop_with_stdin"
 	PluginHostFailed             = "cli.plugin_host.failed"
 	PluginKindClaimedByConnector = "cli.plugin.kind_claimed_by_connector"
 	PluginKindReserved           = "cli.plugin.kind_reserved"
@@ -20,6 +21,7 @@ func pluginKeys() map[Key][]string {
 		CommandHelpKey([]string{pluginWord, "unpin"}):  nil,
 		PluginHostFlagNATS:                             nil,
 		PluginHostFlagInstance:                         nil,
+		PluginHostFlagStopWithStdin:                    nil,
 		PluginHostFailed:                               nil,
 		PluginKindClaimedByConnector:                   {ParamName},
 		PluginKindReserved:                             {ParamName},

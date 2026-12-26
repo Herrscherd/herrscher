@@ -282,13 +282,18 @@ func registerHostedMemory(t *testing.T) {
 	t.Helper()
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	contracts.Default.Register(contracts.Plugin{
+	contracts.Default = hostedMemoryRegistry()
+}
+
+func hostedMemoryRegistry() contracts.Registry {
+	registry := contracts.Registry{}
+	registry.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: "fake", Category: contracts.CategoryMemory},
 		Memory: func(context.Context, contracts.PluginConfig) (contracts.Memory, error) {
 			return hostedMemory{}, nil
 		},
 	})
+	return registry
 }
 
 func startBroker(t *testing.T) string {

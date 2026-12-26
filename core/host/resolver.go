@@ -24,7 +24,8 @@ import (
 const (
 	defaultRetryAttempts  = 5
 	defaultRetryBudget    = 20 * time.Second
-	defaultAttemptTimeout = 5 * time.Second
+	defaultAttemptTimeout = 8 * time.Second
+	answerTimeout         = 5 * time.Second
 	retryBackoffBase      = 200 * time.Millisecond
 	retryBackoffMax       = 2 * time.Second
 	rejectionLogInterval  = time.Minute
@@ -40,6 +41,8 @@ type Resolver struct {
 
 	creds       credentials.TransportCredentials
 	announceKey transport.AnnounceKey
+	instance    string
+	settle      time.Duration
 
 	log     *slog.Logger
 	metrics *metrics.Registry
@@ -48,6 +51,7 @@ type Resolver struct {
 	retryBudget    time.Duration
 	attemptTimeout time.Duration
 	dialMemory     func(context.Context) (contracts.Memory, error)
+	keepListening  func(listening)
 	now            func() time.Time
 	sleep          func(time.Duration) <-chan time.Time
 
@@ -82,6 +86,7 @@ func newResolver(messages *clitext.Messages, remoteMemory bool, natsURL string) 
 		attemptTimeout: defaultAttemptTimeout,
 		now:            time.Now,
 		sleep:          time.After,
+		settle:         AnnounceInterval + announceMargin,
 	}
 	resolver.dialMemory = resolver.dialRemoteMemoryOnce
 	return resolver
@@ -131,6 +136,12 @@ func (r *Resolver) warnRejectedAnnouncement(err error) {
 // dial accepts. Without it every remote resolve fails: the zero key is unusable.
 func (r *Resolver) SetAnnounceKey(key transport.AnnounceKey) {
 	r.announceKey = key
+}
+
+// SetMemoryInstance restricts the remote dial to the plugin-host that announces itself under instance. Empty accepts
+// any, and two that announce themselves at once are refused.
+func (r *Resolver) SetMemoryInstance(instance string) {
+	r.instance = instance
 }
 
 // SetMetrics installs the registry remote-resolve attempts/failures/latency are
@@ -221,6 +232,11 @@ func (r *Resolver) dialMemoryWithRetry(ctx context.Context) (contracts.Memory, e
 			return mem, nil
 		}
 		lastErr = err
+		if errors.Is(err, errRivalMemories) {
+			r.metrics.RemoteFailure()
+			r.log.Warn("remote memory refused", "err", err)
+			return nil, err
+		}
 		if attempt >= r.retryAttempts || r.now().Sub(start) >= r.retryBudget || ctx.Err() != nil {
 			break
 		}
@@ -259,14 +275,20 @@ func (r *Resolver) addrAllowed(addr string) bool {
 }
 
 func (r *Resolver) dialRemoteMemoryOnce(ctx context.Context) (contracts.Memory, error) {
-	watch, closeConn, err := r.watchAnnouncements()
+	watch, stop, err := r.watchAnnouncements()
 	if err != nil {
 		return nil, err
 	}
-	defer closeConn()
-	announced, err := awaitMemory(ctx, r.messages, watch)
+	announced, err := r.awaitMemory(ctx, watch)
 	if err != nil {
+		stop()
 		return nil, err
 	}
-	return transport.DialMemory(ctx, announced, r.creds)
+	mem, err := transport.DialMemory(ctx, announced, r.creds)
+	if err != nil {
+		stop()
+		return nil, err
+	}
+	r.listenWhileServing(announcerOf(announced), watch, stop)
+	return mem, nil
 }

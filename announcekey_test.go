@@ -1,10 +1,15 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"log/slog"
+	"os"
+	"strings"
 	"testing"
+	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	transport "github.com/Herrscherd/herrscher-transport"
 )
@@ -88,5 +93,22 @@ func TestNewResolverRefusesARemoteCategoryOtherThanTheMemory(t *testing.T) {
 	t.Setenv("HERRSCHER_REMOTE", "orchestrator")
 	if _, err := newResolver(testMessages(), slog.New(slog.DiscardHandler), longAnnounceKey); !errors.Is(err, errRemoteUnsupported) {
 		t.Fatalf("resolver of a remote orchestrator = %v, want errRemoteUnsupported", err)
+	}
+}
+
+func TestTheResolverLooksForTheMemoryInstanceOfTheEnvironment(t *testing.T) {
+	t.Setenv("HERRSCHER_REMOTE", "memory")
+	t.Setenv("HERRSCHER_NATS", startBroker(t))
+	t.Setenv("HERRSCHER_MEMORY_INSTANCE", " memory-far ")
+	registerHostedMemory(t)
+	resolver, err := newResolver(testMessages(), slog.New(slog.DiscardHandler), longAnnounceKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	_, _, err = resolver.Memory(ctx, contracts.Default.Memories(), os.Getenv)
+	if err == nil || !strings.Contains(err.Error(), "the memory memory-far,") {
+		t.Fatalf("resolve = %v, want an error that names memory-far", err)
 	}
 }

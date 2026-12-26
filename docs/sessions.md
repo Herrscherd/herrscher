@@ -70,6 +70,39 @@ whole. Closing a session leaves its refs where they are, under an incarnation no
 other session gets. Only local sessions take checkpoints: a
 session on another [host](remote.md), or in a scratch directory, has none.
 
+## What the session list says about each session
+
+`herrscher session list --json` gives one row per session. Beside the fields that
+were there before, each row may carry the fields below. Every one of them is read
+from the state or the transcript the daemon already keeps: none calls the forge or
+a gateway to fill it in.
+
+- `taskDone` is `true` once the session's report reached its parent. The mark is set
+  only when the delivery succeeds: a report the parent never received leaves it unset.
+  The next turn of the session clears it, and so does an announced interrupted turn.
+  It is omitted while false.
+- `role` is `review` while the session is reviewing a pull request: its review is
+  running, under the name and incarnation of this session. It is omitted for any other
+  session, and after the review is decided.
+- `openPullRequests` counts the open pull requests of the session and of its
+  descendants. Only open ones count. It is omitted when the count is zero.
+- `activity` is the last thinking or status line of the turn in progress, cut to a
+  bounded length. It is shown only while a turn runs, and it is omitted between turns
+  and before the first such line of a turn.
+- `previousAgentsTotal` is the number of sub-agents the session has ever closed. The
+  `previousAgents` list keeps only the last 20 of them, so the total can be larger than
+  the list. The total is persisted and counts every closed agent, including the ones
+  past the list's limit. It is omitted when no sub-agent has closed.
+- `follows` lists each gateway bound to the session, in the order it was bound. Each
+  entry carries `gateway` (the kind of the gateway), `place` (the salon the gateway
+  posts in, omitted when none is known), `level` (`all`, or `agreements` for final
+  replies and approvals only) and `threadCreatedAt`. The last one is omitted in every
+  row today: the daemon does not keep the date a thread was opened, so it never sets
+  it. The whole list is omitted when no gateway is bound.
+- `usage.last_reply_at` is the date of the last complete final reply of the session,
+  read from its transcript. It is omitted when the session has no complete reply yet,
+  or when the date of that reply is not known. It is never replaced by another date.
+
 ## Reading a session's changes
 
 `herrscher session changes --name <session> --json` returns the diff of the

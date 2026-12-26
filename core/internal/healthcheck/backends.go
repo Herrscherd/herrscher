@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -79,6 +80,10 @@ func (s *Suite) backendReport(plugin contracts.Plugin, account contracts.Profile
 
 func (s *Suite) backendFacts(plugin contracts.Plugin, report contracts.ProbeReport, getenv func(string) string) *health.Backend {
 	backend := &health.Backend{CLI: cliFacts(plugin.Manifest.Config, getenv), Login: loginOf(report)}
+	if backend.CLI != nil {
+		backend.CLI.Version = report.Version
+		backend.CLI.Install = installOf(plugin.Declaration)
+	}
 	if s.needs.BackendEnabled != nil {
 		enabled, err := s.needs.BackendEnabled(plugin.Manifest.Kind)
 		if err != nil {
@@ -88,6 +93,13 @@ func (s *Suite) backendFacts(plugin contracts.Plugin, report contracts.ProbeRepo
 		}
 	}
 	return backend
+}
+
+func installOf(declaration *contracts.BackendDeclaration) []string {
+	if declaration == nil {
+		return nil
+	}
+	return slices.Clone(declaration.Install)
 }
 
 func cliFacts(settings []contracts.Setting, getenv func(string) string) *health.CLI {

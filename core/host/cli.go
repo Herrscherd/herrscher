@@ -41,6 +41,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
+	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 	"github.com/Herrscherd/herrscher/core/service"
@@ -615,6 +616,17 @@ func splitPluginRefusals(err error) ([]error, error) {
 		hard = append(hard, branchHard)
 	}
 	return refusals, errors.Join(hard...)
+}
+
+func (options Options) configuredLanguage() func() (string, error) {
+	path := configPathOr(options.ConfigPath)
+	return func() (string, error) {
+		cfg, err := config.Load(path)
+		if err != nil {
+			return "", err
+		}
+		return language.Setting(cfg.Language), nil
+	}
 }
 
 func (options Options) backendEnabled() func(vendor string) (bool, error) {

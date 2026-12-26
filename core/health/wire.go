@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -23,6 +24,7 @@ type wireSnapshot struct {
 	Elapsed  int64       `json:"elapsed_ns"`
 	Checks   []wireCheck `json:"checks"`
 	Stack    []string    `json:"compact_stack,omitempty"`
+	Language string      `json:"language,omitempty"`
 }
 
 type wireCheck struct {
@@ -73,9 +75,11 @@ type wireBackend struct {
 }
 
 type wireCLI struct {
-	Command string `json:"command"`
-	Path    string `json:"path,omitempty"`
-	Origin  string `json:"origin"`
+	Command string   `json:"command"`
+	Path    string   `json:"path,omitempty"`
+	Origin  string   `json:"origin"`
+	Version string   `json:"version,omitempty"`
+	Install []string `json:"install,omitempty"`
 }
 
 type wireConnector struct {
@@ -134,6 +138,7 @@ func Encode(snapshot Snapshot) ([]byte, error) {
 		ProbedAt: snapshot.ProbedAt,
 		Elapsed:  int64(snapshot.Elapsed),
 		Stack:    snapshot.CompactStack,
+		Language: snapshot.Language,
 		Checks:   make([]wireCheck, 0, len(snapshot.Checks)),
 	}
 	for index := range snapshot.Checks {
@@ -216,6 +221,7 @@ func Decode(data []byte) (Snapshot, error) {
 		Elapsed:      time.Duration(wire.Elapsed),
 		Checks:       make([]Check, 0, len(wire.Checks)),
 		CompactStack: wire.Stack,
+		Language:     wire.Language,
 	}
 	for index := range wire.Checks {
 		check, err := decodeCheck(wire.Checks[index])
@@ -305,7 +311,7 @@ func wireBackendOf(backend *Backend) *wireBackend {
 	}
 	wire := &wireBackend{Enabled: backend.Enabled, Login: string(backend.Login)}
 	if cli := backend.CLI; cli != nil {
-		wire.CLI = &wireCLI{Command: cli.Command, Path: cli.Path, Origin: string(cli.Origin)}
+		wire.CLI = &wireCLI{Command: cli.Command, Path: cli.Path, Origin: string(cli.Origin), Version: cli.Version, Install: slices.Clone(cli.Install)}
 	}
 	return wire
 }
@@ -316,7 +322,7 @@ func backendOf(wire *wireBackend) *Backend {
 	}
 	backend := &Backend{Enabled: wire.Enabled, Login: Login(wire.Login)}
 	if cli := wire.CLI; cli != nil {
-		backend.CLI = &CLI{Command: cli.Command, Path: cli.Path, Origin: CLIOrigin(cli.Origin)}
+		backend.CLI = &CLI{Command: cli.Command, Path: cli.Path, Origin: CLIOrigin(cli.Origin), Version: cli.Version, Install: slices.Clone(cli.Install)}
 	}
 	return backend
 }

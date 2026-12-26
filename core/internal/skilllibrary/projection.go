@@ -63,6 +63,7 @@ type projectionRecord struct {
 type ProjectionReport struct {
 	Diverged []string
 	SetAside []string
+	Placed   map[string]int
 }
 
 type sessionCopies struct {
@@ -152,7 +153,16 @@ func (l *Library) projectIn(ctx context.Context, base *os.Root, projection Proje
 	synced, err := l.syncSession(copies, projection.Dirs, standings)
 	report.Diverged = append(report.Diverged, synced.Diverged...)
 	report.SetAside = append(report.SetAside, synced.SetAside...)
+	report.Placed = placedVersions(copies.next)
 	return report, errors.Join(err, finishSession(sess), copies.record(copies.next))
+}
+
+func placedVersions(copies manifest) map[string]int {
+	placed := make(map[string]int, len(copies))
+	for key, placedCopy := range copies {
+		placed[path.Base(key)] = placedCopy.Version
+	}
+	return placed
 }
 
 // CheckProjectionSession refuses a session name that cannot name a projection: one that is not a plain local name, and one that starts with a dot, which the projection reserves for its own entries.

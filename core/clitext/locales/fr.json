@@ -16252,5 +16252,25 @@
     "id": "cli.host.skill_usage.weight_agent",
     "description": "cli.host.skill_usage.weight_agent",
     "other": "agent {{.Agent}} : poids du menu {{.Menu}} tokens, sans plafond"
+  },
+  {
+    "id": "cli.host.skill_usage.weight_budget_unreadable",
+    "description": "cli.host.skill_usage.weight_budget_unreadable",
+    "other": "agent {{.Agent}} : poids du menu {{.Menu}} tokens, plafond illisible"
+  },
+  {
+    "id": "cli.host.skill_usage.weight_incomplete",
+    "description": "cli.host.skill_usage.weight_incomplete",
+    "other": "total incomplet : une skill de ce jeu est illisible ou absente de la bibliothèque"
+  },
+  {
+    "id": "cli.host.skill_usage.unreadable_row",
+    "description": "cli.host.skill_usage.unreadable_row",
+    "other": "{{.Name}} : illisible, ouvertures {{.Count}} sur {{.Days}} jours, dernière {{.When}}"
+  },
+  {
+    "id": "cli.host.skill_usage.days_unreadable",
+    "description": "cli.host.skill_usage.days_unreadable",
+    "other": "jours non comptés, illisibles : {{.Dates}}"
   }
 ]

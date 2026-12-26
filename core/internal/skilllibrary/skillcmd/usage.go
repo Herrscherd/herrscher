@@ -2,7 +2,6 @@ package skillcmd
 
 import (
 	"context"
-	"log/slog"
 	"maps"
 	"slices"
 	"strconv"
@@ -14,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/dayfiles"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/skillopening"
@@ -26,7 +26,7 @@ const (
 	usageMaxDays     = int(skillopening.Retention / (24 * time.Hour))
 )
 
-// OpeningsReader returns the skill openings written from since to now, with the names of the day files it could not read.
+// OpeningsReader returns the skill openings written from since to now, with the names of the day files it could not read, which are not counted.
 type OpeningsReader func(since, now time.Time) ([]skillopening.Opening, []string, error)
 
 // BudgetReader returns the skills budget of the named agent.
@@ -39,14 +39,15 @@ type usageWindow struct {
 }
 
 type usageRow struct {
-	Name     string    `json:"name"`
-	Menu     int       `json:"menuTokens"`
-	Open     int       `json:"openTokens"`
-	Openings int       `json:"openings"`
-	Last     time.Time `json:"last,omitzero"`
-	Agents   []tally   `json:"agents,omitempty"`
-	Sessions []tally   `json:"sessions,omitempty"`
-	Projects []tally   `json:"projects,omitempty"`
+	Name       string    `json:"name"`
+	Unreadable bool      `json:"unreadable,omitempty"`
+	Menu       *int      `json:"menuTokens,omitempty"`
+	Open       *int      `json:"openTokens,omitempty"`
+	Openings   int       `json:"openings"`
+	Last       time.Time `json:"last,omitzero"`
+	Agents     []tally   `json:"agents,omitempty"`
+	Sessions   []tally   `json:"sessions,omitempty"`
+	Projects   []tally   `json:"projects,omitempty"`
 }
 
 type tally struct {
@@ -55,21 +56,25 @@ type tally struct {
 }
 
 type agentWeight struct {
-	Agent  string `json:"agent,omitempty"`
-	Menu   int    `json:"menuTokens"`
-	Budget int    `json:"budget,omitempty"`
+	Agent            string `json:"agent,omitempty"`
+	Menu             int    `json:"menuTokens"`
+	Budget           int    `json:"budget,omitempty"`
+	BudgetUnreadable bool   `json:"budgetUnreadable,omitempty"`
+	Incomplete       bool   `json:"incomplete,omitempty"`
 }
 
 type usageReport struct {
-	Days    int           `json:"days"`
-	Skills  []usageRow    `json:"skills"`
-	Weights []agentWeight `json:"weights,omitempty"`
+	Days           int           `json:"days"`
+	UnreadableDays []string      `json:"unreadableDays,omitempty"`
+	Skills         []usageRow    `json:"skills"`
+	Weights        []agentWeight `json:"weights,omitempty"`
 }
 
 type skillMeasure struct {
-	name string
-	menu int
-	open int
+	name       string
+	unreadable bool
+	menu       int
+	open       int
 }
 
 func (c commands) usage(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -120,24 +125,19 @@ func (c commands) usageOf(actor authz.Actor, name string, window usageWindow) (u
 		return usageReport{}, c.fault(name, 0, err)
 	}
 	defer func() { obs.LogCleanup(content.Close()) }()
-	measure := skillMeasure{name: skill.Name(), menu: skills.MenuTokens(skill.Name(), skills.Describe(content.FS()))}
-	if body, bodyErr := skills.BodyOf(content.FS()); bodyErr == nil {
+	measure := skillMeasure{name: skill.Name()}
+	body, bodyErr := skills.BodyOf(content.FS())
+	if bodyErr != nil {
+		measure.unreadable = true
+	} else {
+		measure.menu = skills.MenuTokens(skill.Name(), skills.Describe(content.FS()))
 		measure.open = skills.BodyTokens(body)
 	}
-	openings, err := c.openingsIn(window)
+	openings, unreadableDays, err := c.openingsIn(window)
 	if err != nil {
 		return usageReport{}, err
 	}
-	report := usageReport{Days: window.days, Skills: []usageRow{rowOf(measure, openings[skill.Name()], actor.IsLocal())}}
-	if !actor.IsLocal() {
-		return report, nil
-	}
-	listing, err := c.Desk.List(actor)
-	if err != nil {
-		return usageReport{}, c.storageFault(name, err)
-	}
-	report.Weights, err = c.weightsOf(listing)
-	return report, err
+	return usageReport{Days: window.days, UnreadableDays: unreadableDays, Skills: []usageRow{rowOf(measure, openings[skill.Name()], actor.IsLocal())}}, nil
 }
 
 func (c commands) usageOfAll(actor authz.Actor, window usageWindow) (usageReport, error) {
@@ -145,13 +145,13 @@ func (c commands) usageOfAll(actor authz.Actor, window usageWindow) (usageReport
 	if err != nil {
 		return usageReport{}, c.storageFault("", err)
 	}
-	openings, err := c.openingsIn(window)
+	openings, unreadableDays, err := c.openingsIn(window)
 	if err != nil {
 		return usageReport{}, err
 	}
-	report := usageReport{Days: window.days, Skills: make([]usageRow, 0, len(listing.Skills))}
+	report := usageReport{Days: window.days, UnreadableDays: unreadableDays, Skills: make([]usageRow, 0, len(listing.Skills))}
 	for _, listed := range listing.Skills {
-		measure := skillMeasure{name: listed.Skill.Name()}
+		measure := skillMeasure{name: listed.Skill.Name(), unreadable: listed.Unreadable}
 		if !listed.Unreadable {
 			measure.menu = skills.MenuTokens(listed.Skill.Name(), listed.Description)
 			measure.open = listed.OpenTokens
@@ -160,31 +160,33 @@ func (c commands) usageOfAll(actor authz.Actor, window usageWindow) (usageReport
 	}
 	slices.SortFunc(report.Skills, func(first, second usageRow) int { return strings.Compare(first.Name, second.Name) })
 	if actor.IsLocal() {
-		report.Weights, err = c.weightsOf(listing)
-		if err != nil {
-			return usageReport{}, err
-		}
+		report.Weights = c.weightsOf(listing)
 	}
 	return report, nil
 }
 
-func (c commands) openingsIn(window usageWindow) (map[string][]skillopening.Opening, error) {
+func (c commands) openingsIn(window usageWindow) (map[string][]skillopening.Opening, []string, error) {
 	found, unreadable, err := c.Openings(window.since, window.now)
 	if err != nil {
-		return nil, c.storageFault("", err)
+		return nil, nil, c.storageFault("", err)
 	}
-	if len(unreadable) > 0 {
-		slog.Default().Warn("skill openings unreadable; those days are not counted", "days", unreadable)
+	days := make([]string, 0, len(unreadable))
+	for _, file := range unreadable {
+		days = append(days, strings.TrimSuffix(file, dayfiles.Ext))
 	}
 	byName := make(map[string][]skillopening.Opening)
 	for _, opening := range found {
 		byName[opening.Skill] = append(byName[opening.Skill], opening)
 	}
-	return byName, nil
+	return byName, days, nil
 }
 
 func rowOf(measure skillMeasure, openings []skillopening.Opening, local bool) usageRow {
-	row := usageRow{Name: measure.name, Menu: measure.menu, Open: measure.open, Openings: len(openings)}
+	row := usageRow{Name: measure.name, Unreadable: measure.unreadable, Openings: len(openings)}
+	if !measure.unreadable {
+		menu, open := measure.menu, measure.open
+		row.Menu, row.Open = &menu, &open
+	}
 	for _, opening := range openings {
 		if opening.Time.After(row.Last) {
 			row.Last = opening.Time
@@ -210,7 +212,7 @@ func tallyBy(openings []skillopening.Opening, key func(skillopening.Opening) str
 	return out
 }
 
-func (c commands) weightsOf(listing skilllibrary.Listing) ([]agentWeight, error) {
+func (c commands) weightsOf(listing skilllibrary.Listing) []agentWeight {
 	menu := make(map[string]int, len(listing.Skills))
 	for _, listed := range listing.Skills {
 		if !listed.Unreadable {
@@ -228,32 +230,42 @@ func (c commands) weightsOf(listing skilllibrary.Listing) ([]agentWeight, error)
 			setsOf[use.Agent] = append(setsOf[use.Agent], name)
 		}
 	}
-	weights := []agentWeight{{Menu: menuWeight(defaults, menu, 0)}}
+	weights := []agentWeight{weightOf("", defaults, menu)}
 	for _, agent := range slices.Sorted(maps.Keys(setsOf)) {
+		weight := weightOf(agent, setsOf[agent], menu)
 		budget, err := c.Budgets(agent)
-		if err != nil {
-			return nil, c.storageFault(agent, err)
+		switch {
+		case err != nil:
+			weight.BudgetUnreadable = true
+		case budget.Menu > 0:
+			weight.Budget = budget.Menu
+			weight.Menu = min(weight.Menu, budget.Menu)
 		}
-		weights = append(weights, agentWeight{Agent: agent, Menu: menuWeight(setsOf[agent], menu, budget.Menu), Budget: budget.Menu})
+		weights = append(weights, weight)
 	}
-	return weights, nil
+	return weights
 }
 
-func menuWeight(names []string, menu map[string]int, budget int) int {
-	total := 0
-	for _, name := range slices.Compact(slices.Sorted(slices.Values(names))) {
-		total += menu[name]
+func weightOf(agent string, names []string, menu map[string]int) agentWeight {
+	weight := agentWeight{Agent: agent}
+	for _, name := range names {
+		tokens, known := menu[name]
+		weight.Menu += tokens
+		weight.Incomplete = weight.Incomplete || !known
 	}
-	if budget > 0 {
-		return min(total, budget)
-	}
-	return total
+	return weight
 }
 
 func (c commands) usageText(lang i18n.Language, report usageReport) string {
 	var lines []string
+	if len(report.UnreadableDays) > 0 {
+		lines = append(lines, c.escapedText(lang, clitext.HostSkillUsageDaysUnreadable, clitext.Params{clitext.ParamDates: strings.Join(report.UnreadableDays, ", ")}))
+	}
 	for _, weight := range report.Weights {
 		lines = append(lines, c.weightText(lang, weight))
+		if weight.Incomplete {
+			lines = append(lines, "  "+c.escapedText(lang, clitext.HostSkillUsageWeightIncomplete, nil))
+		}
 	}
 	if len(report.Skills) == 0 {
 		lines = append(lines, c.escapedText(lang, clitext.HostSkillUsageNone, nil))
@@ -272,10 +284,18 @@ func (c commands) rowText(lang i18n.Language, row usageRow, days int) string {
 	if !row.Last.IsZero() {
 		last = row.Last.Format(timeLayout)
 	}
+	if row.Unreadable {
+		return c.escapedText(lang, clitext.HostSkillUsageUnreadableRow, clitext.Params{
+			clitext.ParamName:  row.Name,
+			clitext.ParamCount: row.Openings,
+			clitext.ParamDays:  days,
+			clitext.ParamWhen:  last,
+		})
+	}
 	return c.escapedText(lang, clitext.HostSkillUsageRow, clitext.Params{
 		clitext.ParamName:  row.Name,
-		clitext.ParamMenu:  row.Menu,
-		clitext.ParamOpen:  row.Open,
+		clitext.ParamMenu:  *row.Menu,
+		clitext.ParamOpen:  *row.Open,
 		clitext.ParamCount: row.Openings,
 		clitext.ParamDays:  days,
 		clitext.ParamWhen:  last,
@@ -285,6 +305,12 @@ func (c commands) rowText(lang i18n.Language, row usageRow, days int) string {
 func (c commands) weightText(lang i18n.Language, weight agentWeight) string {
 	if weight.Agent == "" {
 		return c.escapedText(lang, clitext.HostSkillUsageWeightDefault, clitext.Params{clitext.ParamMenu: weight.Menu})
+	}
+	if weight.BudgetUnreadable {
+		return c.escapedText(lang, clitext.HostSkillUsageWeightBudgetUnreadable, clitext.Params{
+			clitext.ParamAgent: weight.Agent,
+			clitext.ParamMenu:  weight.Menu,
+		})
 	}
 	if weight.Budget > 0 {
 		return c.escapedText(lang, clitext.HostSkillUsageWeightCapped, clitext.Params{

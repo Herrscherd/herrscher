@@ -16252,5 +16252,25 @@
     "id": "cli.host.skill_usage.weight_agent",
     "description": "cli.host.skill_usage.weight_agent",
     "other": "agent {{.Agent}}: menu weight {{.Menu}} tokens, no cap"
+  },
+  {
+    "id": "cli.host.skill_usage.weight_budget_unreadable",
+    "description": "cli.host.skill_usage.weight_budget_unreadable",
+    "other": "agent {{.Agent}}: menu weight {{.Menu}} tokens, cap unreadable"
+  },
+  {
+    "id": "cli.host.skill_usage.weight_incomplete",
+    "description": "cli.host.skill_usage.weight_incomplete",
+    "other": "total incomplete: a skill of this set is unreadable or missing from the library"
+  },
+  {
+    "id": "cli.host.skill_usage.unreadable_row",
+    "description": "cli.host.skill_usage.unreadable_row",
+    "other": "{{.Name}}: unreadable, openings {{.Count}} over {{.Days}} days, last {{.When}}"
+  },
+  {
+    "id": "cli.host.skill_usage.days_unreadable",
+    "description": "cli.host.skill_usage.days_unreadable",
+    "other": "days not counted, unreadable: {{.Dates}}"
   }
 ]

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/declaration"
-	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/skillopening"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -48,17 +47,17 @@ func SkillOpeningsReader(statePath string) func(since, now time.Time) ([]skillop
 	return store.Openings
 }
 
-func providedSkills(standings []skilllibrary.Standing, diverged []string) map[string]int {
+func providedSkills(placed map[string]int, diverged []string) map[string]int {
 	copies := make(map[string]bool, len(diverged))
 	for _, key := range diverged {
 		copies[key] = true
 	}
-	provided := make(map[string]int)
-	for index := range standings {
-		if standings[index].Reason != skilllibrary.ReasonActive || divergedInAnyDir(copies, standings[index].Name) {
+	provided := make(map[string]int, len(placed))
+	for name, version := range placed {
+		if divergedInAnyDir(copies, name) {
 			continue
 		}
-		provided[standings[index].Name] = standings[index].Current.Number
+		provided[name] = version
 	}
 	return provided
 }

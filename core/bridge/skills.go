@@ -39,7 +39,7 @@ type Projection struct {
 	Openings skillopening.Sink
 }
 
-// ProjectionReport is what a sync left in place or moved: the copies a person changed by hand, the modified copies set aside because their skill is no longer active for the session, and the active skills the session's person cannot see, which are not projected.
+// ProjectionReport is what a sync left in place or moved: the copies a person changed by hand, the modified copies set aside because their skill is no longer active for the session, and the active skills the session's person cannot see, which are not projected. Provided gives the version of each skill whose copy is left in place, which holds even when the sync failed.
 type ProjectionReport struct {
 	Diverged []string
 	SetAside []string
@@ -205,9 +205,6 @@ func (s *skillSession) syncProjection() {
 	}
 	report, err := s.projection.Sync()
 	s.provided = report.Provided
-	if err != nil {
-		s.provided = nil
-	}
 	s.reportProjectionErr(err)
 	s.reportDiverged(report.Diverged)
 	s.reportSetAside(report.SetAside)

@@ -113,6 +113,8 @@ type moveFixture struct {
 	target  *fakeTarget
 	restart []string
 	seeded  []string
+	refusal error
+	checked []string
 }
 
 func newMoveFixture(t *testing.T, sess state.Session, hosts ...fleet.Host) *moveFixture {
@@ -137,13 +139,18 @@ func newMoveFixture(t *testing.T, sess state.Session, hosts ...fleet.Host) *move
 		reserve: func(context.Context, string) (*state.HostSlot, error) {
 			return state.NoHostSlot(), nil
 		},
-		claim: func(string) (func(), bool) { return func() {}, true },
+		claim:    func(string) (func(), bool) { return func() {}, true },
+		awaiting: func(string) bool { return false },
 		sides: func(context.Context, state.Session, string) (moveTarget, error) {
 			return moveTarget{
 				origin:      &fakeOrigin{log: f.log},
 				destination: f.target,
 				worktree:    "/srv/work/moved",
 			}, nil
+		},
+		account: func(_ context.Context, sess state.Session, destination string) error {
+			f.checked = append(f.checked, sess.Account+"@"+destination)
+			return f.refusal
 		},
 		restart: func(sess state.Session) error {
 			f.restart = append(f.restart, sess.Host)
@@ -184,6 +191,28 @@ func TestMoveSucceedsAndRecordsTheDestination(t *testing.T) {
 	want := []string{"origin.transcript", "target.prepare", "target.receive", "target.apply", "target.deposit", "origin.retire"}
 	if got := withoutCall(f.log.snapshot(), "origin.capture"); !slices.Equal(got, want) {
 		t.Fatalf("calls = %v, want %v", got, want)
+	}
+}
+
+func TestMoveRefusedByTheAccountTouchesNeitherSide(t *testing.T) {
+	sess := banyanOnBox()
+	sess.Account = "perso"
+	f := newMoveFixture(t, sess, provisioned("spare"))
+	f.refusal = errRemoteProfileAbsent
+	before, _ := f.st.FindSession("alpha")
+	_, err := f.deps.run(WithLocalOperator(t.Context()), moveInput("alpha", "spare"))
+	if !errors.Is(err, errRemoteProfileAbsent) {
+		t.Fatalf("move err = %v, want the refusal of the account", err)
+	}
+	if want := []string{"perso@spare"}; !slices.Equal(f.checked, want) {
+		t.Fatalf("accounts checked = %v, want %v", f.checked, want)
+	}
+	if calls := f.log.snapshot(); len(calls) != 0 {
+		t.Fatalf("a refused move must touch neither side, calls = %v", calls)
+	}
+	after, _ := f.st.FindSession("alpha")
+	if after.Host != before.Host || after.Worktree != before.Worktree || len(f.restart) != 0 {
+		t.Fatalf("session = %q on host %q, restarts %v; want it unchanged", after.Worktree, after.Host, f.restart)
 	}
 }
 

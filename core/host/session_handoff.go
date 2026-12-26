@@ -59,7 +59,7 @@ type handoffDeps struct {
 	send           func(ctx context.Context, target, from, text string) error
 	keepConnection func(source, target string) error
 	limit          *handoffLimiter
-	checkAccount   func(input contracts.Input) error
+	checkAccount   func(ctx context.Context, input contracts.Input) error
 }
 
 type handoffLimiter struct {
@@ -116,7 +116,7 @@ func sessionBrief(store *state.State, sessions *sessionTable, lang languageSourc
 	}
 }
 
-func sessionHandoffCmd(name func(string) contracts.Name, lang languageSource, reg *cli.Registry, store *state.State, sessions *sessionTable, brief handoffBrief, checkAccount func(contracts.Input) error) contracts.LeafNode {
+func sessionHandoffCmd(name func(string) contracts.Name, lang languageSource, reg *cli.Registry, store *state.State, sessions *sessionTable, brief handoffBrief, checkAccount func(context.Context, contracts.Input) error) contracts.LeafNode {
 	return sessionHandoffLeaf(name, handoffDeps{
 		messages: sessions.messages,
 		lang:     lang,
@@ -219,7 +219,7 @@ func (d handoffDeps) run(ctx context.Context, input contracts.Input) (string, er
 	if byAgent {
 		return d.handOffAsAgent(ctx, caller.Session, source, target, input)
 	}
-	args, account, err := d.checkedArgs(source, target, "", input)
+	args, account, err := d.checkedArgs(ctx, source, target, "", input)
 	if err != nil {
 		return "", err
 	}
@@ -245,7 +245,7 @@ func checkHandoffTargets(input contracts.Input, byAgent bool) error {
 }
 
 func (d handoffDeps) handOffAsAgent(ctx context.Context, caller, source, target string, input contracts.Input) (string, error) {
-	args, account, err := d.checkedArgs(source, target, source, input)
+	args, account, err := d.checkedArgs(ctx, source, target, source, input)
 	if err != nil {
 		return "", err
 	}
@@ -261,10 +261,10 @@ func (d handoffDeps) handOffAsAgent(ctx context.Context, caller, source, target 
 	return d.deliver(ctx, source, target, reply, brief, account)
 }
 
-func (d handoffDeps) checkedArgs(source, target, parent string, input contracts.Input) (map[string]string, string, error) {
+func (d handoffDeps) checkedArgs(ctx context.Context, source, target, parent string, input contracts.Input) (map[string]string, string, error) {
 	account := handoffAccount(input, d.account(source))
 	args := newSessionArgs(target, account, input, parent)
-	if err := d.checkAccount(contracts.Input{Args: args}); err != nil {
+	if err := d.checkAccount(ctx, contracts.Input{Args: args}); err != nil {
 		return nil, "", inheritedAccountError(d.messages, input, source, account, err)
 	}
 	return args, account, nil
@@ -303,7 +303,7 @@ func handoffAccount(input contracts.Input, inherited string) string {
 
 func isAccountRefusal(err error) bool {
 	return errors.Is(err, accounts.ErrNotFound) || errors.Is(err, manager.ErrAccountVendor) ||
-		errors.Is(err, manager.ErrAccountRemote)
+		errors.Is(err, manager.ErrAccountRemote) || errors.Is(err, errRemoteProfileAbsent)
 }
 
 func inheritedAccountError(messages *clitext.Messages, input contracts.Input, source, account string, err error) error {

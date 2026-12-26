@@ -183,18 +183,18 @@ func (n Needs) refresh(ctx context.Context, input contracts.Input) (contracts.Re
 }
 
 func (n Needs) enabledBackends() ([]contracts.Plugin, error) {
+	plugins := contracts.Default.Backends()
+	if n.BackendEnabled == nil {
+		return plugins, nil
+	}
 	var enabled []contracts.Plugin
-	for _, plugin := range contracts.Default.Backends() {
-		if n.BackendEnabled == nil {
-			enabled = append(enabled, plugin)
-			continue
-		}
-		on, err := n.BackendEnabled(plugin.Manifest.Kind)
+	for idx := range plugins {
+		isEnabled, err := n.BackendEnabled(plugins[idx].Manifest.Kind)
 		if err != nil {
 			return nil, err
 		}
-		if on {
-			enabled = append(enabled, plugin)
+		if isEnabled {
+			enabled = append(enabled, plugins[idx])
 		}
 	}
 	return enabled, nil

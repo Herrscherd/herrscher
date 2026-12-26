@@ -53,13 +53,16 @@ func TestAProviderWithoutACommandSettingHasNoCLIFact(t *testing.T) {
 }
 
 func TestLoginIsReadFromTheReportOnlyWhenItIsKnown(t *testing.T) {
-	cases := map[contracts.Code]health.Login{
-		contracts.CodeHealthConnected:   health.LoginConnected,
-		contracts.CodeHealthNotLoggedIn: health.LoginSignedOut,
+	cases := []struct {
+		code contracts.Code
+		want health.Login
+	}{
+		{contracts.CodeHealthConnected, health.LoginConnected},
+		{contracts.CodeHealthNotLoggedIn, health.LoginSignedOut},
 	}
-	for code, want := range cases {
-		if got := loginOf(contracts.ProbeReport{Detail: contracts.Notice{Code: code}}); got != want {
-			t.Fatalf("loginOf(%v) = %q, want %q", code, got, want)
+	for _, tc := range cases {
+		if got := loginOf(contracts.ProbeReport{Detail: contracts.Notice{Code: tc.code}}); got != tc.want {
+			t.Fatalf("loginOf(%v) = %q, want %q", tc.code, got, tc.want)
 		}
 	}
 	if got := loginOf(contracts.ProbeReport{Detail: contracts.Notice{Code: contracts.CodeHealthRemedyRun}}); got != "" {

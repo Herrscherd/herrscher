@@ -230,14 +230,50 @@ Limits:
 - The end-to-end tests need `HERRSCHER_E2E_SSH`. They run in the `e2e-ssh` CI job against another
   account, and refuse to run against the account that runs them.
 
+## Using an account connected on the host
+
+An account belongs to the machine where it was connected, and a session uses the accounts of the
+machine it runs on. A session on a host runs over there, with the files of the host and an account
+connected on the host, subscription included. The accounts of this machine never serve a session of a
+host, and no credential crosses the network in either direction.
+
+```bash
+herrscher host add build1 --ssh me@build1 --workspace /srv/work
+herrscher account add claude perso --host build1
+herrscher host accounts --name build1
+herrscher session create --name x --host build1 --account perso
+```
+
+- `account add <vendor> <name> --host <host>` opens the login of the vendor on the host, in this
+  terminal, over an ssh connection of its own. The vendor CLI installed on the host does the login and
+  keeps the credential there. Herrscher neither reads nor stores the code or the token. The same command
+  run again connects an account of the host that is disconnected.
+- `host accounts` lists the accounts of every registered host with their state, `connected`,
+  `disconnected` or `unknown`. `--name` reads one host, `--json` gives the same data. The hosts are read
+  at the same time, 20 seconds at most each, and a host that does not answer is reported on its own line.
+  `account list` only reads this machine, so an unreachable host does not slow it down.
+- `session create` says in its reply that the session runs on the host, and under which account.
+- A named account that the host does not have, or that its vendor CLI says is disconnected, is refused
+  before anything is created, with the `account add` command that connects it. The same check runs when a
+  session changes account, is handed off, or moves to the host with `session move`. A session that moves
+  back is checked against the accounts of this machine. When the host comes from the project, the account
+  is checked there too. Herrscher never falls back to an account of this machine. An account whose state is
+  `unknown` is accepted, and the vendor CLI has the last word.
+- The usage limits of an account of a host are not read from here. When the account is exhausted, the
+  message of the vendor CLI shows in the conversation.
+- Without `--account`, a session of a host uses the default account of the host: the one chosen over there
+  with `herrscher account default`, or else the login that the vendor CLI keeps outside the accounts.
+- The vendor CLI is looked up in the `PATH` of a non-interactive ssh login, then in `~/.local/bin`.
+
 ## Changing the account of a remote session
 
 A session on an SSH placement changes account with the same command as a local one. The daemon
 asks the remote herrscher to resolve the profile in its own account store, so no account identifier
 or secret crosses the network. The steps, in order:
 
-- Check: the remote herrscher checks that the profile exists under the backend, within 30 seconds. An
-  absent profile is refused with the account name and the remote side named, and the session is unchanged.
+- Check: the remote herrscher checks that the profile exists under the backend and that the vendor CLI
+  does not say it is disconnected, within 30 seconds. Otherwise the change is refused with the command that
+  connects the account on the host, and the session is unchanged.
 - Carry: the daemon generates the token of the copy itself and sends it with the conversation token. The
   remote herrscher copies the conversation up to its current position under that token, and answers with
   the token it used. It refuses to overwrite a transcript that already has the token, and an answer that

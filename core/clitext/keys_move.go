@@ -7,9 +7,12 @@ const (
 	SessionMoveOriginLeft             = "cli.session.move.origin_left"
 	SessionMoveDeferred               = "cli.session.move.deferred"
 	SessionMoveDeferredFailed         = "cli.session.move.deferred_failed"
+	SessionMoveCheckPossible          = "cli.session.move.check_possible"
+	SessionMoveCheckDeferred          = "cli.session.move.check_deferred"
 	CmdParamSessionMoveName           = "cli.help.param.session.move.name"
 	CmdParamSessionMoveHost           = "cli.help.param.session.move.host"
 	CmdParamSessionMoveWait           = "cli.help.param.session.move.wait"
+	CmdParamSessionMoveCheck          = "cli.help.param.session.move.check"
 	HostFaultMoveNoName               = "cli.host.fault.move_no_name"
 	HostFaultMoveNoHost               = "cli.host.fault.move_no_host"
 	HostFaultMoveSameHost             = "cli.host.fault.move_same_host"
@@ -53,9 +56,12 @@ func moveKeys() map[Key][]string {
 		SessionMoveOriginLeft:             {ParamName},
 		SessionMoveDeferred:               {ParamName, ParamHost},
 		SessionMoveDeferredFailed:         {ParamName, ParamHost},
+		SessionMoveCheckPossible:          {ParamName, ParamHost},
+		SessionMoveCheckDeferred:          {ParamName, ParamHost},
 		CmdParamSessionMoveName:           nil,
 		CmdParamSessionMoveHost:           nil,
 		CmdParamSessionMoveWait:           nil,
+		CmdParamSessionMoveCheck:          nil,
 		HostFaultMoveNoName:               nil,
 		HostFaultMoveNoHost:               nil,
 		HostFaultMoveSameHost:             nil,

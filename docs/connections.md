@@ -195,7 +195,11 @@ offers is therefore this same list, for every connection type.
 A computed connection is created by the verb of its source:
 
 - A profile: `herrscher account add`, removed with `herrscher account remove`. The add
-  also lists the vendor's models once the login succeeds.
+  also lists the vendor's models once the login succeeds. Run again on a profile that is
+  disconnected, it opens the login of that profile again. A profile that is connected, or whose
+  state cannot be read, is refused as already existing.
+  With `--host <host>` it connects the profile on a registered host instead, see
+  [Remote sessions](remote.md#using-an-account-connected-on-the-host).
 - A provider key: the `keys.providers` section of the configuration.
 - A connector: its family's add verb (`<famille> add`, with `--default` to make
   the new connection the default of its owner and type), removed with its

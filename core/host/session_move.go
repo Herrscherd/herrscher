@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -27,6 +28,7 @@ const (
 	verbMove         = "move"
 	paramMoveHost    = "host"
 	paramMoveWait    = "wait"
+	paramMoveCheck   = "check"
 	moveRestartGrace = 5 * time.Second
 	moveWaitPoll     = 200 * time.Millisecond
 	moveWaitLimit    = 30 * time.Minute
@@ -67,6 +69,7 @@ type moveDeps struct {
 	reserve  func(ctx context.Context, host string) (*state.HostSlot, error)
 	claim    func(session string) (func(), bool)
 	sides    func(ctx context.Context, sess state.Session, destination string) (moveTarget, error)
+	account  func(ctx context.Context, sess state.Session, destination string) error
 	setMoved func(name, host, worktree, token string) error
 	restart  func(sess state.Session) error
 	handoff  func(ctx context.Context, name string) bool
@@ -74,17 +77,20 @@ type moveDeps struct {
 	refuse   func(name, task string)
 	runs     *moveRuns
 	spawn    func(run func(ctx context.Context)) bool
+	awaiting func(session string) bool
 }
 
 type moveServices struct {
 	messages *clitext.Messages
 	reserve  func(ctx context.Context, host string) (*state.HostSlot, error)
 	sides    func(ctx context.Context, sess state.Session, destination string) (moveTarget, error)
+	account  func(ctx context.Context, sess state.Session, destination string) error
 	claim    func(session string) (func(), bool)
 	restart  func(sess state.Session) error
 	handoff  func(ctx context.Context, name string) bool
 	seed     func(name, task string) bool
 	refuse   func(name, task string)
+	awaiting func(session string) bool
 }
 
 type moveRuns struct {
@@ -155,6 +161,7 @@ func newMoveDeps(messages *clitext.Messages, lang languageSource, store *state.S
 		reserve:  services.reserve,
 		claim:    services.claim,
 		sides:    services.sides,
+		account:  services.account,
 		setMoved: store.SetMovedSession,
 		restart:  services.restart,
 		handoff:  services.handoff,
@@ -162,6 +169,7 @@ func newMoveDeps(messages *clitext.Messages, lang languageSource, store *state.S
 		refuse:   services.refuse,
 		runs:     runs,
 		spawn:    runs.start,
+		awaiting: services.awaiting,
 	}
 }
 
@@ -176,11 +184,12 @@ func (p hostPlacer) moveSidesFor(_ context.Context, sess state.Session, destinat
 	return p.moveTargetFor(sess, destination)
 }
 
-func sessionMoveCmd(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string, runs *moveRuns) contracts.LeafNode {
+func sessionMoveCmd(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string, runs *moveRuns, approvals *approvaldesk.Desk) contracts.LeafNode {
 	return sessionMoveVerb(name, newMoveDeps(messages, lang, store, runs, moveServices{
 		messages: placer.messages,
 		reserve:  placer.reserveMoveSlot,
 		sides:    placer.moveSidesFor,
+		account:  placer.checkMovedAccount,
 		claim:    sessions.claimIdle,
 		restart: func(sess state.Session) error {
 			return sup.RestartWithin(sess, moveRestartGrace)
@@ -188,8 +197,9 @@ func sessionMoveCmd(name func(string) contracts.Name, messages *clitext.Messages
 		handoff: func(ctx context.Context, name string) bool {
 			return manager.DeliverHandoff(ctx, store.Log(), sessions.attemptSeeder(), sessions.refuser(), state.TranscriptPath(partDir, name), name)
 		},
-		seed:   sessions.attemptSeeder(),
-		refuse: sessions.refuser(),
+		seed:     sessions.attemptSeeder(),
+		refuse:   sessions.refuser(),
+		awaiting: awaitingApprovals(approvals),
 	}))
 }
 
@@ -199,33 +209,34 @@ type supervisorRestarter interface {
 
 func sessionMoveVerb(name func(string) contracts.Name, deps moveDeps) contracts.LeafNode {
 	return contracts.Leaf(name(verbMove), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		if input.Bool(paramMoveCheck) {
+			return deps.check(ctx, input)
+		}
 		return cli.Data(deps.run(ctx, input))
-	}).Bound(moveWaitLimit+moveRunLimit).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionMoveName, true).Param(paramMoveHost, clitext.CmdParamSessionMoveHost, true).Param(paramMoveWait, clitext.CmdParamSessionMoveWait, false)
+	}).Bound(moveWaitLimit+moveRunLimit).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionMoveName, true).Param(paramMoveHost, clitext.CmdParamSessionMoveHost, true).Param(paramMoveWait, clitext.CmdParamSessionMoveWait, false).Param(paramMoveCheck, clitext.CmdParamSessionMoveCheck, false)
 }
 
-func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error) {
-	name := strings.TrimSpace(input.Get(paramName))
+func moveRequest(input contracts.Input) (name, destination string, err error) {
+	name = strings.TrimSpace(input.Get(paramName))
 	if name == "" {
-		return "", errMoveNoName
+		return "", "", errMoveNoName
 	}
-	destination := strings.TrimSpace(input.Get(paramMoveHost))
+	destination = strings.TrimSpace(input.Get(paramMoveHost))
 	if destination == "" {
-		return "", errMoveNoHost
+		return "", "", errMoveNoHost
 	}
 	if destination == fleet.Local {
 		destination = ""
 	}
-	sess, ok := d.store.FindSession(name)
-	if !ok {
-		return "", &NotFoundError{Kind: kindSession, Name: name}
-	}
-	if err := d.checkWriter(ctx, sess); err != nil {
+	return name, destination, nil
+}
+
+func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error) {
+	name, destination, err := moveRequest(input)
+	if err != nil {
 		return "", err
 	}
-	if sess.Host == destination {
-		return "", errMoveSameHost
-	}
-	if err := d.checkDestination(destination, sess); err != nil {
+	if _, err := d.admit(ctx, name, destination); err != nil {
 		return "", err
 	}
 	if authz.PrincipalFrom(ctx).Session == name {
@@ -239,6 +250,23 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 		return d.deferredReply(name, destination), nil
 	}
 	return d.execute(ctx, name, destination, input.Bool(paramMoveWait))
+}
+
+func (d moveDeps) admit(ctx context.Context, name, destination string) (state.Session, error) {
+	sess, ok := d.store.FindSession(name)
+	if !ok {
+		return state.Session{}, &NotFoundError{Kind: kindSession, Name: name}
+	}
+	if err := d.checkWriter(ctx, sess); err != nil {
+		return state.Session{}, err
+	}
+	if sess.Host == destination {
+		return state.Session{}, errMoveSameHost
+	}
+	if err := d.checkDestination(destination, sess); err != nil {
+		return state.Session{}, err
+	}
+	return sess, nil
 }
 
 func (d moveDeps) checkWriter(ctx context.Context, sess state.Session) error {
@@ -299,14 +327,13 @@ func (d moveDeps) execute(ctx context.Context, name, destination string, wait bo
 	if err != nil {
 		return "", err
 	}
-	slot, err := d.reserve(ctx, destination)
+	target, release, err := d.place(ctx, sess, destination)
 	if err != nil {
 		return "", err
 	}
-	defer slot.Release()
-	target, err := d.sides(ctx, sess, destination)
-	if err != nil {
-		return "", err
+	defer release()
+	if accountErr := d.account(ctx, sess, destination); accountErr != nil {
+		return "", accountErr
 	}
 	resume := declaration.Resumable(sess.Vendor) && sess.ResumeToken != ""
 	outcome, err := sessionmove.Run(ctx, sessionmove.Plan{
@@ -320,6 +347,19 @@ func (d moveDeps) execute(ctx context.Context, name, destination string, wait bo
 		return "", moveFailure(err)
 	}
 	return d.reply(name, destination, outcome, sess), nil
+}
+
+func (d moveDeps) place(ctx context.Context, sess state.Session, destination string) (moveTarget, func(), error) {
+	slot, err := d.reserve(ctx, destination)
+	if err != nil {
+		return moveTarget{}, nil, err
+	}
+	target, err := d.sides(ctx, sess, destination)
+	if err != nil {
+		slot.Release()
+		return moveTarget{}, nil, err
+	}
+	return target, slot.Release, nil
 }
 
 func (d moveDeps) checkAtExecution(name, destination string) (state.Session, error) {

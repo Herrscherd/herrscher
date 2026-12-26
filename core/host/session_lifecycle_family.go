@@ -7,12 +7,13 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func sessionLifecycleCommands(hdl *manager.Handler, messages *clitext.Messages, lang languageSource, store *state.State, asked *consent.Broker, sessions *sessionTable, placer hostPlacer, sup supervisorRestarter, partDir string, moves *moveRuns) ([]contracts.Command, error) {
+func sessionLifecycleCommands(hdl *manager.Handler, messages *clitext.Messages, lang languageSource, store *state.State, asked *consent.Broker, sessions *sessionTable, placer hostPlacer, sup supervisorRestarter, partDir string, moves *moveRuns, approvals *approvaldesk.Desk) ([]contracts.Command, error) {
 	managed, err := hdl.SessionLifecycleCommands()
 	if err != nil {
 		return nil, err
@@ -24,7 +25,7 @@ func sessionLifecycleCommands(hdl *manager.Handler, messages *clitext.Messages, 
 		sessionInterruptVerb(name, messages, lang, sessions),
 		sessionCompactVerb(name, messages, lang, store, sessions),
 		sessionShellVerb(name, store, asked),
-		sessionMoveCmd(name, messages, lang, store, placer, sessions, sup, partDir, moves),
+		sessionMoveCmd(name, messages, lang, store, placer, sessions, sup, partDir, moves, approvals),
 	)
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)

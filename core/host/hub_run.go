@@ -312,7 +312,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	verbOf := func(path []string) authz.Verb { return verbFacts(reg.Index(), options.pluginWrites, path) }
 	sup.SetBridgeEnv(hubBridgeEnv(specs, verbOf, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
 	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
-	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, deps.handler.RefreshMCP), log, drift, func(session, path string) {
+	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, deps.folders.Refresh), log, drift, func(session, path string) {
 		warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnSelfToolsHandEdited, map[string]any{clitext.ParamName: session, clitext.ParamVaultPath: path})
 	}))
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()

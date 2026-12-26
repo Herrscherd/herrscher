@@ -13,8 +13,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -162,8 +162,8 @@ func TestARoleOfAnEmptyMCPRegistryIsNotAFault(t *testing.T) {
 type rollbackRefresher struct{}
 
 func (rollbackRefresher) ChangeMCPUse(context.Context, func() error) error {
-	return &manager.MCPRollbackError{
-		Cause:    &manager.MCPRefreshError{Session: "s1", Err: &agent.HandEditedError{Path: ".banyan/settings.json"}},
+	return &provision.RollbackError{
+		Cause:    &provision.RefreshError{Session: "s1", Err: &agent.HandEditedError{Path: ".banyan/settings.json"}},
 		Rollback: io.ErrUnexpectedEOF,
 	}
 }

@@ -112,7 +112,7 @@ func (h *Handler) needsItsWorkspace(sess state.Session, err error) bool {
 }
 
 func (h *Handler) prepareHooked(ctx context.Context, name string) error {
-	err := h.RefreshMCP(ctx, name)
+	err := h.folders.Refresh(ctx, name)
 	if err != nil && agent.IsFileRefusal(err) {
 		h.log.Warn("workspace not fully prepared", "session", name, "err", err)
 		return nil

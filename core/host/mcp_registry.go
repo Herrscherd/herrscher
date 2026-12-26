@@ -7,8 +7,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
@@ -20,7 +20,7 @@ import (
 const MCPWeightDeadline = mcpweight.DefaultBudget + mcpweight.ReplyMargin
 
 func mountMCPFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, registry *mcpregistry.Registry) error {
-	node, err := mcpcmd.Family(mcpcmd.Needs{Registry: registry, Messages: messages, Lang: lang, ChangeLimit: manager.MCPOperationTimeout, Links: os.Stderr})
+	node, err := mcpcmd.Family(mcpcmd.Needs{Registry: registry, Messages: messages, Lang: lang, ChangeLimit: provision.OperationTimeout, Links: os.Stderr})
 	if err != nil {
 		return err
 	}

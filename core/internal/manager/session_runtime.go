@@ -78,3 +78,7 @@ func (h *Handler) checkHostReadyForSession(ctx context.Context, hostName, sessio
 	}
 	return h.hs.ReadyForSession(ctx, hostName, session, project)
 }
+
+func sessionRuntime(sess state.Session) launch.Runtime {
+	return launch.Runtime{Cmd: sess.Cmd, Backend: sess.Backend, Agent: sess.Agent, Vendor: sess.Vendor, Model: sess.ModelID}
+}

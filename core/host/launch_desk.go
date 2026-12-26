@@ -6,11 +6,13 @@ import (
 	"log/slog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -25,7 +27,7 @@ type launchAssembly struct {
 	placer         hostPlacer
 	connections    *connection.Directory
 	backendEnabled func(vendor string) (bool, error)
-	outage         keyOutage
+	outage         launchenv.Outage
 	fallback       *accountFallback
 	defaultCmd     string
 	warnings       io.Writer
@@ -76,15 +78,15 @@ func (a launchAgents) Profile(name string) (launch.Profile, bool) {
 type launchVendors struct {
 	models  *modelcatalog.Discovery
 	enabled func(vendor string) (bool, error)
-	outage  keyOutage
+	outage  launchenv.Outage
 }
 
 func (v launchVendors) Resolve(ctx context.Context, vendor, model, cmd string) (string, error) {
-	return launchListedVendor(ctx, v.models, vendor, model, cmd)
+	return installedBackends(v.models).KindOnceListed(ctx, backends.Wish{Vendor: vendor, Model: model, Cmd: cmd})
 }
 
 func (v launchVendors) Expected(vendor, model, cmd string) string {
-	expected, err := launchVendor(v.models, vendor, model, cmd)
+	expected, err := installedBackends(v.models).Kind(backends.Wish{Vendor: vendor, Model: model, Cmd: cmd})
 	if err != nil {
 		return vendor
 	}

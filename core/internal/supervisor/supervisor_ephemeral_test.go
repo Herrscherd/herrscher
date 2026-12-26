@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/envx"
-	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/startupsecret"
 )
 
 const (
@@ -30,9 +30,9 @@ func daemonCredentialSupervisor(t *testing.T) *Supervisor {
 	t.Helper()
 	s := remoteSupervisor(t)
 	s.SetBridgeEnv([]string{
-		control.GatewayURLVar + "=https://gateway.example",
-		control.GatewayAuthVar + "=" + gatewayTokenSecret,
-		control.AnnounceKeyVar + "=" + announceSecret,
+		startupsecret.GatewayURLVar + "=https://gateway.example",
+		startupsecret.GatewayTokenVar + "=" + gatewayTokenSecret,
+		startupsecret.AnnounceKeyVar + "=" + announceSecret,
 		"HERRSCHER_CAPABILITIES=sessions",
 		"HERRSCHER_FUTURE_SECRET=" + futureSecret,
 	})
@@ -44,7 +44,7 @@ func daemonCredentialSupervisor(t *testing.T) *Supervisor {
 func TestRemoteEnvironmentCarriesNoDaemonCredential(t *testing.T) {
 	s := daemonCredentialSupervisor(t)
 	block := s.remoteEnvBlock(ephemeralSession("s1"), remoteDirForTest)
-	for _, secret := range []string{gatewayTokenSecret, announceSecret, sessionTokenSecret, futureSecret, control.GatewayURLVar, control.AnnounceKeyVar, envx.SessionTokenVar} {
+	for _, secret := range []string{gatewayTokenSecret, announceSecret, sessionTokenSecret, futureSecret, startupsecret.GatewayURLVar, startupsecret.AnnounceKeyVar, envx.SessionTokenVar} {
 		if strings.Contains(block, secret) {
 			t.Fatalf("remote environment carries %q: %s", secret, block)
 		}

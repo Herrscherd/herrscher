@@ -24,9 +24,6 @@ var (
 	errGatewayFactoryEmpty = localized.NewSentinel(clitext.HostFaultGatewayFactoryEmpty, "factory returned no gateway")
 	errNoMemoryPlugin      = localized.NewSentinel(clitext.HostFaultNoMemoryPlugin, "memory: no memory plugin registered")
 	errSeedArchivedSession = localized.NewSentinel(clitext.HostFaultSeedArchivedSession, "seed refused: the session is archived")
-	errNoBackendPlugin     = localized.NewSentinel(clitext.HostFaultNoBackendPlugin, "no backend plugin registered")
-	errDefaultBackendUnset = localized.NewSentinel(clitext.HostFaultDefaultBackendUnset, "several backends are registered and none is chosen: set HERRSCHER_BACKEND to one of them")
-	errGatewayOnlyNoModel  = localized.NewSentinel(clitext.HostFaultGatewayOnlyNoModel, "the gateway-only route policy forbids a spawn with no model: it would run on this machine's own vendor login")
 )
 
 const nilErrorText = "<nil>"
@@ -118,15 +115,6 @@ func (e *accessDeniedError) Error() string {
 		return e.Reason
 	}
 	return "herrscher: `" + e.Refusal.Verb + "` is refused"
-}
-
-type modelNotRedirectableError struct {
-	Model   string
-	Backend string
-}
-
-func (e *modelNotRedirectableError) Error() string {
-	return fmt.Sprintf("model %q is routed through the gateway but backend %q cannot be redirected", e.Model, e.Backend)
 }
 
 type noTurnInFlightError struct {

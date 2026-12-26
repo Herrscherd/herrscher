@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -61,7 +62,7 @@ func TestASessionBoundToADeclaredConnectionBlocksItsRemoval(t *testing.T) {
 	if _, err := bindSessionConnection(st, catalog.over(st), sess, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	err := runConnection(WithLocalOperator(t.Context()), connectionTestRegistry(t, st, catalog, &relayHub{}, nil), "remove", nil, "testbackend:work")
+	err := runConnection(WithLocalOperator(t.Context()), connectionTestRegistry(t, st, catalog, &relay.Hub{}, nil), "remove", nil, "testbackend:work")
 	if !errors.Is(err, connection.ErrInUse) || !strings.Contains(err.Error(), "revue") {
 		t.Fatalf("remove of a bound declared connection gave %v, want ErrConnectionInUse naming the session revue", err)
 	}

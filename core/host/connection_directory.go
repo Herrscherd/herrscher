@@ -6,7 +6,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 type connectionSources struct {
@@ -26,7 +25,7 @@ func (s connectionSources) directory(messages *clitext.Messages, store *state.St
 		Ledger:   store,
 		Tokens:   storedTokens(),
 		Accounts: func() ([]accounts.Profile, error) {
-			profiles, err := accountStore(messages, BackendRequest{AccountRoot: s.accounts})
+			profiles, err := accountStore(messages, s.accounts)
 			if err != nil {
 				return nil, err
 			}
@@ -42,8 +41,4 @@ func (s connectionSources) directory(messages *clitext.Messages, store *state.St
 		PartDir:  s.partDir,
 		Families: families,
 	})
-}
-
-func storedTokens() connection.Tokens {
-	return connection.NewTokens(vault.DefaultDir())
 }

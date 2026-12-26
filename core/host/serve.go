@@ -35,6 +35,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
+	"github.com/Herrscherd/herrscher/core/startupsecret"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -226,7 +227,7 @@ func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, ss
 }
 
 func hubBridgeEnv(specs []contracts.Spec, verbOf func(path []string) authz.Verb, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
-	bridgeEnv := append(GatewayEnvPairs(), AnnounceKeyEnvPairs()...)
+	bridgeEnv := append(startupsecret.Gateway.EnvPairs(), startupsecret.AnnounceKey.EnvPairs()...)
 	if pair := CapabilityEnvPair(specs, verbOf); pair != "" {
 		bridgeEnv = append(bridgeEnv, pair)
 	}
@@ -312,7 +313,7 @@ func pluginHostCommand(ctx context.Context, self string) (*exec.Cmd, error) {
 		return nil, err
 	}
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
-	cmd.Env = append(gitenv.Environ(), AnnounceKeyEnvPairs()...)
+	cmd.Env = append(gitenv.Environ(), startupsecret.AnnounceKey.EnvPairs()...)
 	return cmd, nil
 }
 

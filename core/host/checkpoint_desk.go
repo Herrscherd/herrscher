@@ -6,6 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
@@ -101,7 +102,7 @@ func rewoundSession(sess state.Session) rewind.Session {
 func conversationsOf(models *modelcatalog.Discovery, session rewind.Session) (conversation.Store, error) {
 	kind := session.Vendor
 	if kind == "" {
-		launched, err := launchVendor(models, "", session.Model, session.Command)
+		launched, err := installedBackends(models).Kind(backends.Wish{Model: session.Model, Cmd: session.Command})
 		if err != nil {
 			return conversation.Store{}, err
 		}

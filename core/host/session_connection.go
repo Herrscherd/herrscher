@@ -34,7 +34,7 @@ func boundSeedBackend(messages *clitext.Messages, store *state.State, directory 
 		if err != nil {
 			return nil, err
 		}
-		kind, err := seedKind(seedCtx, models, bound)
+		kind, err := installedBackends(models).KindIfAny(seedCtx, wishOf(&bound))
 		if err != nil {
 			return nil, err
 		}

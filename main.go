@@ -29,12 +29,14 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/health/healthcmd"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/startupsecret"
 	"github.com/Herrscherd/herrscher/manage"
 )
 
@@ -69,10 +71,12 @@ func runWith(layout host.RuntimeLayout) int {
 	if err := host.HardenProcess(); err != nil {
 		fmt.Fprintln(os.Stderr, cliErrorLine(render(messages, clitext.ClientLanguage(), clitext.ProcessNotHardened, nil)+messages.CauseDetail(clitext.ClientLanguage(), err)))
 	}
-	if err := host.CaptureStartupSecrets(func() error { return loadHostEnv(messages) }, hideGatewayKeys); err != nil {
+	if err := loadHostEnv(messages); err != nil {
 		return reportError(messages, err)
 	}
-	contracts.Default.PreferBackend(host.PreferredBackend(os.Getenv))
+	startupsecret.CaptureAll()
+	hideGatewayKeys()
+	contracts.Default.PreferBackend(backends.Preferred())
 
 	ctx, stop := notifyStop(context.Background())
 	defer stop()

@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
+	"github.com/Herrscherd/herrscher/core/startupsecret"
 )
 
 const secondTestForgeKind = "testforge2"
@@ -27,10 +28,9 @@ func registerTwoTestForges(t *testing.T) {
 }
 
 func TestTwoForgesRefuseTheIssueWebhookInsteadOfPickingOne(t *testing.T) {
-	resetWebhookCapture(t)
 	registerTwoTestForges(t)
 	t.Setenv("HERRSCHER_"+envWebhookAddr, "127.0.0.1:0")
-	t.Setenv(envWebhookSecret, "two-forges-secret-0123456789")
+	t.Setenv(startupsecret.WebhookSecretVar, "two-forges-secret-0123456789")
 	cfg, err := issueWebhookSettings(clitext.NewMessages())
 	if err != nil {
 		t.Fatal(err)

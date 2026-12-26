@@ -20,8 +20,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -34,77 +34,6 @@ func newSeedBackend(ctx context.Context, messages *clitext.Messages, sess state.
 
 func newSeedBackendOn(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy, models *modelcatalog.Discovery) (contracts.Backend, error) {
 	return newSeedBackendWithToken(ctx, messages, sess, keys, models, newLimitsCache(), "", sessionMCPConfig{}, nil)
-}
-
-func vendorPrecedencePlugins() []contracts.Plugin {
-	return []contracts.Plugin{
-		{Manifest: contracts.Manifest{Kind: backendfixture.Kind}, Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return seedBackend{}, nil }},
-		{Manifest: contracts.Manifest{Kind: "otherkind"}, Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return seedBackend{}, nil }},
-		{Manifest: contracts.Manifest{Kind: "thirdkind"}, Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return seedBackend{}, nil }},
-	}
-}
-
-type precedenceCase struct {
-	name        string
-	session     string
-	env         string
-	want        string
-	wantUnknown bool
-	wantErr     error
-}
-
-func (tt precedenceCase) check(t *testing.T, plugins []contracts.Plugin) {
-	t.Helper()
-	setBackendEnv(t, tt.env)
-	desired := tt.session
-	if desired == "" {
-		desired = os.Getenv("HERRSCHER_BACKEND")
-	}
-	plugin, err := selectBackend(desired, plugins)
-	switch {
-	case tt.wantErr != nil:
-		if !errors.Is(err, tt.wantErr) {
-			t.Fatalf("selectBackend(%q) err = %v, want %v", desired, err, tt.wantErr)
-		}
-	case tt.wantUnknown:
-		assertUnknownBackend(t, err, desired)
-	case err != nil:
-		t.Fatal(err)
-	case plugin.Manifest.Kind != tt.want:
-		t.Fatalf("selected kind = %q, want %q", plugin.Manifest.Kind, tt.want)
-	}
-}
-
-func TestSelectBackendVendorPrecedence(t *testing.T) {
-	plugins := vendorPrecedencePlugins()
-	tests := []precedenceCase{
-		{name: "explicit beats env", session: "thirdkind", env: "otherkind", want: "thirdkind"},
-		{name: "env beats fallback", env: "otherkind", want: "otherkind"},
-		{name: "no choice among several is refused", wantErr: errDefaultBackendUnset},
-		{name: "unknown is an error", session: "fourthkind", env: "otherkind", wantUnknown: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			tt.check(t, plugins)
-		})
-	}
-}
-
-func setBackendEnv(t *testing.T, value string) {
-	t.Helper()
-	if value == "" {
-		obs.LogCleanup(os.Unsetenv("HERRSCHER_BACKEND"))
-		return
-	}
-	t.Setenv("HERRSCHER_BACKEND", value)
-}
-
-func assertUnknownBackend(t *testing.T, err error, name string) {
-	t.Helper()
-	var unknown *UnknownError
-	if !errors.As(err, &unknown) || unknown.Name != name {
-		t.Fatalf("selectBackend error = %v, want an UnknownError for %q", err, name)
-	}
 }
 
 func TestBuildBackendForSelectsByVendor(t *testing.T) {
@@ -138,7 +67,7 @@ func TestBuildBackendForInfersVendorFromCmd(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
-	setBackendEnv(t, "")
+	t.Setenv(envx.BackendVar, "")
 
 	var built string
 	backendfixture.DeclareWith(&contracts.Default, nil, func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
@@ -441,7 +370,7 @@ func TestSeedBackendUsesTheStoredAccountThroughTheProxy(t *testing.T) {
 		t.Fatalf("newSeedBackend: %v", err)
 	}
 	env := contracts.ParseEnvSetting(settings()["env"])
-	if got, want := env[backendfixture.SessionConfigEnv], filepath.Join(profileDir, proxyHomeDir, backendfixture.SessionConfigFile); got != want {
+	if got, want := env[backendfixture.SessionConfigEnv], filepath.Join(profileDir, "herrscher-proxy", backendfixture.SessionConfigFile); got != want {
 		t.Fatalf("%s = %q, want the config file in the stored account's proxy home %q", backendfixture.SessionConfigEnv, got, want)
 	}
 	token := env["TESTBACKEND_API_KEY"]
@@ -497,26 +426,5 @@ func TestConsolidationFailureIsWarnedInTheSessionLanguage(t *testing.T) {
 	}
 	if strings.Contains(got, "consolidate after") {
 		t.Fatalf("consolidation failure fell back to english: %q", got)
-	}
-}
-
-func TestPreferredBackendIsTheEnvironmentChoice(t *testing.T) {
-	for env, want := range map[string]string{"": "", "otherkind": "otherkind", "thirdkind": "thirdkind"} {
-		if got := PreferredBackend(func(string) string { return env }); got != want {
-			t.Fatalf("PreferredBackend with HERRSCHER_BACKEND=%q = %q, want %q", env, got, want)
-		}
-	}
-}
-
-func TestSeveralBackendsWithoutAChoiceAreRefusedWhateverTheImportOrder(t *testing.T) {
-	var registry contracts.Registry
-	for _, kind := range []string{"thirdkind", backendfixture.Kind, "otherkind"} {
-		registry.Register(contracts.Plugin{
-			Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend},
-			Backend:  func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return seedBackend{}, nil },
-		})
-	}
-	if _, err := selectBackend(PreferredBackend(func(string) string { return "" }), registry.Backends()); !errors.Is(err, errDefaultBackendUnset) {
-		t.Fatalf("selectBackend without a choice: err = %v, want errDefaultBackendUnset", err)
 	}
 }

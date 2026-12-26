@@ -154,7 +154,7 @@ func TestEnsureSkillProjectionRootRefusesASessionNameThatIsNotLocal(t *testing.T
 
 func TestApplyBackendRequestHandsTheLibraryRootToTheBackend(t *testing.T) {
 	settings := make(map[string]string)
-	applyBackendRequest(settings, BackendRequest{LibraryRoot: "/state/skill-projection/lead"}, modelRoute{})
+	applyBackendRequest(settings, BackendRequest{LibraryRoot: "/state/skill-projection/lead"}, "", nil)
 	if got := settings["library-root"]; got != "/state/skill-projection/lead" {
 		t.Fatalf("library-root = %q, want the session's projection root", got)
 	}

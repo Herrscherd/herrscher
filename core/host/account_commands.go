@@ -6,6 +6,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/accounts/accountcmd"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accountview"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -25,14 +27,26 @@ func AccountNeeds(messages *clitext.Messages, lang func() i18n.Language, reporte
 		Lang:     lang,
 		Facts:    knownAccountFacts(reporter),
 		Store: func() (accounts.Store, error) {
-			return accountStore(messages, BackendRequest{})
+			return accountStore(messages, "")
 		},
 		Run: accounts.OSRunner,
 		Users: func(vendor string, name contracts.ProfileName, isDefault bool) ([]string, error) {
-			return ProfileUsers(messages, vendor, string(name), isDefault)
+			return persistedNames(messages, func(sessions []state.Session) []string {
+				return accountview.ProfileUsers(sessions, vendor, string(name), isDefault)
+			})
 		},
 		Resuming: func(vendor string) ([]string, error) {
-			return ResumingSessions(messages, vendor)
+			return persistedNames(messages, func(sessions []state.Session) []string {
+				return accountview.ResumingUnderDefault(sessions, vendor)
+			})
 		},
 	}
+}
+
+func persistedNames(messages *clitext.Messages, pick func([]state.Session) []string) ([]string, error) {
+	persisted, err := state.ReadState(DefaultStatePath())
+	if err != nil {
+		return nil, messages.CausedFailure(i18n.English, err, clitext.SessionRead, nil)
+	}
+	return pick(persisted.SnapshotSessions()), nil
 }

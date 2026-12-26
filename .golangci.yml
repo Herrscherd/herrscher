@@ -319,7 +319,7 @@ linters:
       - path: ^core/(internal/devices/devicescmd/family|host/device_refusal_text)_test\.go$
         linters: [misspell]
         text: "^`appareil` is a misspelling"
-      - path: ^core/host/backendenv\.go$
+      - path: ^core/startupsecret/startupsecret\.go$
         linters: [gosec]
         text: "^G101:"
       - path: ^(core/clitext/keys_[a-z_]+|manage/setup_catalog)\.go$
@@ -331,24 +331,15 @@ linters:
       - path: ^core/host/(lock|remote_materialize)\.go$
         linters: [gosec]
         text: "^G304:"
-      - path: ^core/host/backendenv\.go$
+      - path: ^core/startupsecret/startupsecret\.go$
         linters: [gochecknoglobals]
-        text: "capturedGateway"
-      - path: ^core/host/announcekey\.go$
-        linters: [gochecknoglobals]
-        text: "capturedAnnounce"
-      - path: ^core/host/webhookkey\.go$
-        linters: [gochecknoglobals]
-        text: "capturedWebhook"
+        text: "^(Gateway|AnnounceKey|WebhookSecret) is a global"
       - path: ^core/vault/keystore\.go$
         linters: [gochecknoglobals]
         text: "^osGate is a global"
       - path: ^core/vault/vault\.go$
         linters: [gochecknoglobals]
         text: "^lockWait is a global"
-      - path: ^core/host/webhookkey\.go$
-        linters: [gosec]
-        text: "^G101:"
 
 formatters:
   enable:

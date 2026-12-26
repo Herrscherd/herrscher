@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
@@ -60,7 +61,7 @@ type oneShotSeedRuntime struct {
 	persists        *inflight.Writes
 	memories        memorySource
 	joinGrace       time.Duration
-	holder          connectionHolder
+	holder          launchenv.Holder
 	turnWaits       *signInWaits
 }
 

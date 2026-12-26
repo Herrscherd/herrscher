@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -184,7 +185,7 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 	}()
 	receive(t, prompting, "the terminal prompt to open")
 
-	registry := connectionTestRegistry(t, store, catalog, &relayHub{}, nil)
+	registry := connectionTestRegistry(t, store, catalog, &relay.Hub{}, nil)
 	declaration := make(chan error, 1)
 	go func() {
 		addErr := runConnection(t.Context(), registry, "add", map[string]string{"owner": "sam"}, "alpha:box")
@@ -237,7 +238,7 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 	}()
 	receive(t, entered, "the terminal write reaching its write")
 
-	registry := connectionTestRegistry(t, store, catalog, &relayHub{}, nil)
+	registry := connectionTestRegistry(t, store, catalog, &relay.Hub{}, nil)
 	declaration := make(chan error, 1)
 	go func() {
 		addErr := runConnection(t.Context(), registry, "add", map[string]string{"owner": "sam"}, "alpha:box")

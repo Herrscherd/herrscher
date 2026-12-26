@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
@@ -48,7 +49,7 @@ type sessionTable struct {
 	recalls       *memory.Recalls
 	memories      memorySource
 	keeper        *mcpregistry.Keeper
-	relay         relayHub
+	relay         relay.Hub
 	readAdmission func(ctx context.Context, session string) error
 	salons        gatewaySalons
 	followGate    sync.Mutex
@@ -165,7 +166,7 @@ func (t *sessionTable) renewLease(session string) {
 	if t == nil {
 		return
 	}
-	t.relay.renewSession(session)
+	t.relay.RenewSession(session)
 }
 
 func (t *sessionTable) recallLedger() *memory.Recalls {

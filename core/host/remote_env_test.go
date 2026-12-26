@@ -7,25 +7,24 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/envx"
-	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/startupsecret"
 )
 
 func TestEveryBridgeEnvKeyIsAllowedOrRemovedForRemoteRuns(t *testing.T) {
-	resetGatewayCapture(t)
-	captureGatewayCreds(func(k string) string {
-		return map[string]string{EnvGatewayURL: "https://gateway.example", EnvGatewayToken: "gw-token"}[k]
-	}, func(string) error { return nil })
-	t.Setenv(envAnnounceKey, "announce-value")
+	t.Setenv(startupsecret.GatewayURLVar, "https://gateway.example")
+	t.Setenv(startupsecret.GatewayTokenVar, "gw-token")
+	t.Setenv(startupsecret.AnnounceKeyVar, "announce-value")
 
 	specs := []contracts.Spec{{Path: []string{"session", "list"}}}
 	produced := hubBridgeEnv(specs, operatorRegistryForTest(t).Index().Verb, 128, "core", true, true)
-	produced = append(produced, GatewayEnvPairs()...)
-	produced = append(produced, AnnounceKeyEnvPairs()...)
-	if len(GatewayEnvPairs()) == 0 || len(AnnounceKeyEnvPairs()) == 0 {
+	gateway, announce := startupsecret.Gateway.EnvPairs(), startupsecret.AnnounceKey.EnvPairs()
+	produced = append(produced, gateway...)
+	produced = append(produced, announce...)
+	if len(gateway) == 0 || len(announce) == 0 {
 		t.Fatal("the fixture must produce the gateway and announce pairs")
 	}
 
-	removed := []string{control.GatewayURLVar, control.GatewayAuthVar, control.AnnounceKeyVar}
+	removed := []string{startupsecret.GatewayURLVar, startupsecret.GatewayTokenVar, startupsecret.AnnounceKeyVar}
 	for _, kv := range produced {
 		key, _, _ := strings.Cut(kv, "=")
 		if !slices.Contains(remoteBridgeEnvNames(), key) && !slices.Contains(removed, key) {
@@ -35,7 +34,7 @@ func TestEveryBridgeEnvKeyIsAllowedOrRemovedForRemoteRuns(t *testing.T) {
 }
 
 func TestDaemonCredentialsAreNeverAllowedForRemoteRuns(t *testing.T) {
-	for _, secret := range []string{control.GatewayURLVar, control.GatewayAuthVar, control.AnnounceKeyVar, envx.SessionTokenVar} {
+	for _, secret := range []string{startupsecret.GatewayURLVar, startupsecret.GatewayTokenVar, startupsecret.AnnounceKeyVar, envx.SessionTokenVar} {
 		if slices.Contains(remoteBridgeEnvNames(), secret) {
 			t.Fatalf("%s is allowed on a remote host", secret)
 		}

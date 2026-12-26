@@ -11,13 +11,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 func TestConnectionMoveKeepsSharesAndShowsTheOrganisationOwner(t *testing.T) {
 	store := orgTestStore(t)
 	putShareTest(t, store, shareTestConnection, contracts.LevelSend)
-	text, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestConnection, organisation.Owner(orgTestName))
+	text, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relay.Hub{}, shareTestConnection, organisation.Owner(orgTestName))
 	if err != nil {
 		t.Fatalf("move: %v", err)
 	}
@@ -39,7 +40,7 @@ func TestConnectionMoveRefusesAMemberWhoIsNotAdministrator(t *testing.T) {
 		t.Fatal(err)
 	}
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, "ana")
-	_, err := moveConnection(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestOwnedByAna, organisation.Owner(orgTestName))
+	_, err := moveConnection(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, store, &relay.Hub{}, shareTestOwnedByAna, organisation.Owner(orgTestName))
 	if !errors.Is(err, organisation.ErrRole) {
 		t.Fatalf("err = %v, want organisation.ErrRole", err)
 	}
@@ -50,7 +51,7 @@ func TestConnectionMoveRefusesAMemberWhoIsNotAdministrator(t *testing.T) {
 
 func TestConnectionMoveRefusesATargetThatIsNotAnOrganisation(t *testing.T) {
 	store := orgTestStore(t)
-	_, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestConnection, "ana")
+	_, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relay.Hub{}, shareTestConnection, "ana")
 	if !errors.Is(err, errOrgTargetWrong) {
 		t.Fatalf("err = %v, want errOrgTargetWrong", err)
 	}
@@ -61,7 +62,7 @@ func TestConnectionMoveRefusesAConnectionAlreadyInTheOrganisation(t *testing.T) 
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
-	_, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestConnection, organisation.Owner(orgTestName))
+	_, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relay.Hub{}, shareTestConnection, organisation.Owner(orgTestName))
 	if !errors.Is(err, organisation.ErrAlreadyOwns) {
 		t.Fatalf("err = %v, want organisation.ErrAlreadyOwns", err)
 	}
@@ -71,7 +72,7 @@ func TestAShareOfAdminDoesNotLetItsHolderMoveAConnection(t *testing.T) {
 	store := orgTestStore(t)
 	reviewJoin(t, store, organisation.RoleAdmin)
 	putShareTest(t, store, shareTestConnection, contracts.LevelAdmin)
-	_, err := moveConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestConnection, organisation.Owner(orgTestName))
+	_, err := moveConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, &relay.Hub{}, shareTestConnection, organisation.Owner(orgTestName))
 	if !errors.Is(err, errConnectionMoveRight) {
 		t.Fatalf("err = %v, want errConnectionMoveRight: a share never moves a connection", err)
 	}
@@ -84,7 +85,7 @@ func TestTheOwnerMovesItsConnectionOnlyWhenItAdministersTheTarget(t *testing.T) 
 	store := orgTestStore(t)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
 	reviewJoin(t, store, organisation.RoleMember)
-	_, err := moveConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestOwnedByAna, organisation.Owner(orgTestName))
+	_, err := moveConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, &relay.Hub{}, shareTestOwnedByAna, organisation.Owner(orgTestName))
 	if !errors.Is(err, organisation.ErrRole) {
 		t.Fatalf("err = %v, want organisation.ErrRole: a member of the target cannot move into it", err)
 	}
@@ -94,7 +95,7 @@ func TestTheOwnerWhoAdministersTheTargetMovesTheConnection(t *testing.T) {
 	store := orgTestStore(t)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
 	reviewJoin(t, store, organisation.RoleAdmin)
-	if _, err := moveConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestOwnedByAna, organisation.Owner(orgTestName)); err != nil {
+	if _, err := moveConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, &relay.Hub{}, shareTestOwnedByAna, organisation.Owner(orgTestName)); err != nil {
 		t.Fatalf("move: %v", err)
 	}
 	if owner := store.ConnectionOwner(shareTestOwnedByAna); owner != organisation.Owner(orgTestName) {
@@ -159,7 +160,7 @@ func TestAShareHolderCannotMakeAConnectionTheDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	putShareTest(t, st, "testbackend:max-1", contracts.LevelSend)
-	err := runConnection(principalCtx(t, reviewAna), connectionTestRegistry(t, st, catalog, &relayHub{}, nil), "default", nil, "testbackend:max-1")
+	err := runConnection(principalCtx(t, reviewAna), connectionTestRegistry(t, st, catalog, &relay.Hub{}, nil), "default", nil, "testbackend:max-1")
 	if !errors.Is(err, connection.ErrRight) {
 		t.Fatalf("err = %v, want connection.ErrRight", err)
 	}

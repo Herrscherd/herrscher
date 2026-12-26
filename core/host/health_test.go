@@ -35,12 +35,14 @@ func TestTheCheckedKeysTellAnOverloadedProvider(t *testing.T) {
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
 	backendfixture.DeclareVendors(&contracts.Default)
-	proxy := openKeyProxy(t, startVendorUpstream(t, true, false), "solo")
+	proxy := openKeyProxy(t, overloadedUpstream(t))
 	read := checkedKeys(proxy)
 	if before := read(time.Now()); before.Listen != proxy.Listen() || len(before.Pools) != 1 || before.Pools[0].Usable != 1 || before.Pools[0].Overloaded {
 		t.Fatalf("keys = %+v, want one usable key", before)
 	}
-	relayOverload(t, proxy, true)
+	if status := relayOneCall(t, proxy); status != overloadStatus {
+		t.Fatalf("status %d, want the overload relayed", status)
+	}
 	after := read(time.Now()).Pools[0]
 	if !after.Overloaded || after.Provider != backendfixture.Provider || after.LastStatus != overloadStatus || after.CoolingFor <= 0 {
 		t.Fatalf("pool = %+v, want the provider overloaded and its key cooling", after)

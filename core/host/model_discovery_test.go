@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -51,19 +50,6 @@ func TestModelsListFollowsTheStateFlag(t *testing.T) {
 	}
 }
 
-func TestChooseVendorHonoursAHiddenRoutePolicy(t *testing.T) {
-	models := listedModels(t, fakePlugins())
-	if _, _, err := chooseVendor("", "", "a-native", fakePlugins(), models); err != nil {
-		t.Fatalf("a-native does not resolve without a policy, the test proves nothing: %v", err)
-	}
-	t.Setenv(modelcatalog.EnvRoutePolicy, string(contracts.PolicyGatewayOnly))
-	restore := envx.Hide([]string{modelcatalog.EnvRoutePolicy})
-	defer restore()
-	if _, _, err := chooseVendor("", "", "a-native", fakePlugins(), models); err == nil {
-		t.Fatal("a native model resolved under a gateway-only policy that is only hidden from the process environment")
-	}
-}
-
 func TestBridgeModelDiscoveryReadsTheCacheBesideItsStateFile(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	listedModelsAt(t, statePath, fakePlugins())
@@ -82,7 +68,7 @@ func TestAStoredAccountIsAskedForItsModels(t *testing.T) {
 		Home:  contracts.HomeDeclaration{Env: home},
 	}
 	registerPlugins(t, []contracts.Plugin{plugin})
-	store, err := accountStore(clitext.NewMessages(), BackendRequest{})
+	store, err := accountStore(clitext.NewMessages(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

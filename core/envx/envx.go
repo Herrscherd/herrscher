@@ -15,6 +15,9 @@ const SessionVar = "HERRSCHER_SESSION"
 // SessionTokenVar names the variable that carries the token the daemon issued to that session.
 const SessionTokenVar = "HERRSCHER_SESSION_TOKEN"
 
+// BackendVar names the variable through which the operator chooses the backend of a session that names none.
+const BackendVar = "HERRSCHER_BACKEND"
+
 // Get returns the value of HERRSCHER_<suffix> (possibly empty). Pass the bare
 // suffix, e.g. Get("INSTANCE_ID").
 func Get(suffix string) string {

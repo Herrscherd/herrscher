@@ -160,7 +160,7 @@ type checkedAccounts struct {
 }
 
 func accountsToCheck(messages *clitext.Messages) checkedAccounts {
-	store, err := accountStore(messages, BackendRequest{})
+	store, err := accountStore(messages, "")
 	if err != nil {
 		slog.Warn("health: account store unavailable", "err", err)
 	}

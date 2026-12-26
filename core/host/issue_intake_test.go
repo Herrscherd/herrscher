@@ -13,7 +13,6 @@ import (
 )
 
 func TestWebhookConfigIsValidatedBeforeTheStateIsLoaded(t *testing.T) {
-	resetWebhookCapture(t)
 	t.Setenv("HERRSCHER_WEBHOOK_ADDR", "127.0.0.1:8787")
 	t.Setenv("HERRSCHER_WEBHOOK_SECRET", "")
 	statePath := filepath.Join(t.TempDir(), "state.json")
@@ -31,7 +30,6 @@ func TestWebhookConfigIsValidatedBeforeTheStateIsLoaded(t *testing.T) {
 }
 
 func TestWebhookIsOffByDefault(t *testing.T) {
-	resetWebhookCapture(t)
 	t.Setenv("HERRSCHER_WEBHOOK_ADDR", "")
 	t.Setenv("HERRSCHER_WEBHOOK_SECRET", "")
 	cfg, err := issueWebhookSettings(clitext.NewMessages())
@@ -41,7 +39,6 @@ func TestWebhookIsOffByDefault(t *testing.T) {
 }
 
 func TestWebhookStartupRefusesAnAddressWithoutSecret(t *testing.T) {
-	resetWebhookCapture(t)
 	t.Setenv("HERRSCHER_WEBHOOK_ADDR", "127.0.0.1:8787")
 	t.Setenv("HERRSCHER_WEBHOOK_SECRET", "")
 	_, err := issueWebhookSettings(clitext.NewMessages())

@@ -3,12 +3,8 @@ package connectors
 import (
 	"context"
 	"crypto/rand"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -17,7 +13,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
-	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
@@ -128,11 +123,15 @@ type proposalLedger struct {
 	decisions sync.Mutex
 	claimed   map[string]struct{}
 	mu        sync.Mutex
-	path      string
+	file      ledgerFile[[]Proposal]
 }
 
 func newProposalLedger(dir string) *proposalLedger {
-	return &proposalLedger{path: filepath.Join(dir, proposalsFile), claimed: make(map[string]struct{})}
+	return &proposalLedger{claimed: make(map[string]struct{}), file: ledgerFile[[]Proposal]{
+		path:      filepath.Join(dir, proposalsFile),
+		unread:    errProposalsRead,
+		unwritten: errProposalsWrite,
+	}}
 }
 
 func (l *proposalLedger) claim(identifier string) (Proposal, error) {
@@ -185,7 +184,7 @@ func (l *proposalLedger) add(item Proposal) error {
 	if len(items) >= maxWaitingProposals {
 		return &ProposalsFullError{Limit: maxWaitingProposals}
 	}
-	return l.save(append(items, item))
+	return l.file.save(append(items, item))
 }
 
 func (l *proposalLedger) all() ([]Proposal, error) {
@@ -205,37 +204,16 @@ func (l *proposalLedger) remove(identifier string) (bool, error) {
 	if len(kept) == len(items) {
 		return false, nil
 	}
-	return true, l.save(kept)
+	return true, l.file.save(kept)
 }
 
 func (l *proposalLedger) load() ([]Proposal, error) {
-	raw, err := os.ReadFile(l.path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return []Proposal{}, nil
-	}
+	items, err := l.file.load()
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", errProposalsRead, err)
-	}
-	var items []Proposal
-	if err := json.Unmarshal(raw, &items); err != nil {
-		return nil, fmt.Errorf("%w: %w", errProposalsRead, err)
+		return nil, err
 	}
 	if items == nil {
-		items = []Proposal{}
+		return []Proposal{}, nil
 	}
 	return items, nil
-}
-
-func (l *proposalLedger) save(items []Proposal) error {
-	raw, err := json.Marshal(items)
-	if err != nil {
-		return fmt.Errorf("%w: %w", errProposalsWrite, err)
-	}
-	if err := os.MkdirAll(filepath.Dir(l.path), dirMode); err != nil {
-		return fmt.Errorf("%w: %w", errProposalsWrite, err)
-	}
-	if err := atomicfile.Write(l.path, raw, fileMode); err != nil {
-		return fmt.Errorf("%w: %w", errProposalsWrite, err)
-	}
-	return nil
 }

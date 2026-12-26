@@ -73,6 +73,7 @@ func governedReads() []string {
 		"skill list",
 		"skill proposal",
 		"skill proposals",
+		"skill repo list",
 		"skill show",
 		"skill versions",
 		"ui apps get",
@@ -201,6 +202,9 @@ func governedLevels() map[string]contracts.Level {
 	m["skill edit"] = contracts.LevelWrite
 	m["skill import"] = contracts.LevelWrite
 	m["skill promote"] = contracts.LevelWrite
+	m["skill repo check"] = contracts.LevelWrite
+	m["skill repo follow"] = contracts.LevelWrite
+	m["skill repo unfollow"] = contracts.LevelWrite
 	m["skill revert"] = contracts.LevelWrite
 	m["skill share"] = contracts.LevelWrite
 	m["ui apps delete"] = contracts.LevelWrite

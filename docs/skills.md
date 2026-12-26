@@ -496,6 +496,57 @@ is active in a session only once `skill activate` adds it to that session's set 
 "Activating library skills"), so right after a promotion the learned skill is still the only one
 that loads.
 
+## Following a git repository: `skill repo`
+
+`skill repo follow <origin>` follows a git repository as a source of skills. The origin is a
+local absolute path, or an `https`, `ssh`, `git`, `file` or scp-style address. An origin that
+contains a password, a query, a fragment, that starts with `-`, or that is a relative local path is
+refused. The user part of an address must not be empty, must not start with `-`, and must not
+contain `:` or `/`; otherwise the address is refused.
+`--ref` picks the branch or tag, `--path` the folder of the repository to read, and `--owner` the
+owner of the skills created.
+
+`follow`, `list`, `unfollow` and `check` need the owner role (the operator) and never run for a session.
+
+The address, the branch or tag and the folder are checked before anything is cloned or recorded, so
+a refused address leaves no trace, and its secret is never written or shown. Without `--yes`,
+`follow` writes nothing: it announces the skills it found. With `--yes`, it clones and reads the
+repository shallowly into a temporary folder under the state directory, then records the follow,
+creates the new skills and remembers the digest of each one. A repository that cannot be read, or
+that holds too many skills, is refused before the follow is recorded. The repository is refused when
+it is larger than the file or byte limit, or when the clone takes longer than its timeout. git never
+asks a question on the terminal: an ssh key that needs a passphrase, or an unknown host, fails at once.
+
+A skill that holds a credential is refused by name, with the reason and the file and line, and its
+value is never shown. A skill with a possible secret is created and reported as a warning with its
+file and line. A symbolic link inside a skill refuses that skill; the other skills keep going.
+
+A followed skill that changed upstream never touches its current version. The change becomes one
+proposal per follow and skill (see "Proposals"), and a newer change replaces the previous proposal
+of the same skill instead of stacking on it. A proposal from a followed repository says so, with
+the commit it was read at, and it is withdrawn when the upstream content goes back to the current
+version. A proposal the owner refused is not proposed again
+while the upstream content stays the same. A local skill that is not followed and carries the same
+name is reported as a collision, and nothing is written for it.
+
+- `skill repo list` shows the follows, with their identifier, origin, ref, folder, owner, the
+  instant of the last check, and the commit seen then.
+- `skill repo check [identifier] [--yes]` re-reads one follow, or all of them. Changed skills
+  become proposals with or without `--yes`. New skills are only announced, and are created only
+  with `--yes`.
+- `skill repo unfollow <identifier>` stops the follow. The skills already created stay in the
+  library, unlinked from the repository.
+
+A followed skill that no longer exists upstream is reported as missing. It is neither deleted nor
+modified.
+
+A `check` or an `unfollow` waits for the lock held by another review of the followed repositories,
+for at most 30 seconds. If the lock is still held, the command reports that a review is in progress
+and changes nothing, so it can be run again shortly. Each command has a time bound derived from its
+limits: one follow or one check of a single repository may run for the lock wait, one clone and a
+margin. `check` of every repository starts no new check once its budget is spent, and the
+repositories it did not reach are reported as skipped, to be checked on their own.
+
 ## Projection into each session
 
 Each session gets its own copy of the library skills it may load, in a directory herrscher owns:

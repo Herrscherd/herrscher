@@ -10,6 +10,9 @@ import (
 // NonInteractive stops git from asking for credentials on a terminal, so a refused login fails at once instead of waiting.
 const NonInteractive = "GIT_TERMINAL_PROMPT=0"
 
+// SSHCommand is the ssh git runs when it must neither ask a question on the terminal nor wait long for a host.
+const SSHCommand = "ssh -o BatchMode=yes -o ConnectTimeout=10"
+
 const (
 	pushURLSuffix    = ".pushurl"
 	insteadOfSegment = "insteadof"

@@ -54,6 +54,11 @@ func resolveRemoteMemory(t *testing.T, mem contracts.Memory) contracts.Memory {
 	if err != nil {
 		t.Fatalf("remote resolve: %v", err)
 	}
+	t.Cleanup(func() {
+		if closeErr := remote.Close(); closeErr != nil {
+			t.Errorf("close the remote memory: %v", closeErr)
+		}
+	})
 	return remote
 }
 

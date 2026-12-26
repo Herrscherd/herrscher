@@ -8,13 +8,13 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -43,7 +43,7 @@ func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, lang lang
 		Now:            time.Now,
 		Log:            hostState.Log(),
 		AskBound:       consent.HookBound,
-		ModeBound:      manager.MCPOperationTimeout + manager.MCPRefreshMargin,
+		ModeBound:      provision.OperationTimeout + provision.RefreshMargin,
 	})
 }
 

@@ -50,9 +50,8 @@ type Worktrees interface {
 }
 
 // Hosts resolves where a session's process runs. The manager needs four things
-// from a host: whether it can carry a new session, the worktree lifecycle over
-// there, the repository root over there, and a way to put an agent's files in a
-// worktree that is not here. All of them are ports, so a local session keeps
+// from a host: whether it can carry a new session, whether it takes a project,
+// the worktree lifecycle over there and the repository root over there. All of them are ports, so a local session keeps
 // calling the local Worktreer directly and pays no process spawn for a path it
 // shares with nothing.
 //
@@ -74,10 +73,6 @@ type Hosts interface {
 	// Workspace returns the workspace root on a host. An empty name gives the
 	// daemon's own.
 	Workspace(name string) (string, error)
-	// Materialize provisions an agent into a worktree on a host.
-	Materialize(ctx context.Context, name string, a agent.Agent, worktreePath string) error
-	// MaterializeMCP writes the provider files of a backend kind for a selection into a worktree on a host.
-	MaterializeMCP(ctx context.Context, name, kind string, selection agent.MCPSelection, worktreePath string) error
 	// EnsureProject makes sure repo exists on the host, cloning it from origin
 	// when it does not. An empty host name is a no-op: the daemon's own
 	// workspace is already where it is.
@@ -97,4 +92,35 @@ type noticeRouter interface {
 
 type projectChanges interface {
 	ProjectChanged(session, project string, notice contracts.Notice)
+}
+
+// Provisioning is a session being created whose folder is ready and holds nothing of its backend yet. Launch says what the session starts once the profile of its agent is known: the zero profile when it has none.
+type Provisioning struct {
+	Session       string
+	Agent         string
+	Parent        string
+	Host          string
+	Folder        string
+	Language      string
+	AsksApprovals bool
+	Launch        func(ctx context.Context, profile agent.Agent) (Launched, error)
+}
+
+// Launched is what a session starts: the kind of its backend, and whether its approvals go through a hook of that backend.
+type Launched struct {
+	Kind  string
+	Gated bool
+}
+
+// Provisioned is what a new session was given. HookErr is why its approvals hook could not be written, when the session starts all the same.
+type Provisioned struct {
+	Selection agent.MCPSelection
+	HookErr   error
+}
+
+// Folders writes what the backend of a session reads in its folder. WriteLimit is the longest a write takes.
+type Folders interface {
+	Provision(ctx context.Context, asked Provisioning) (Provisioned, error)
+	Refresh(ctx context.Context, name string) error
+	WriteLimit() time.Duration
 }

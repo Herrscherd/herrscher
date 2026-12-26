@@ -42,7 +42,7 @@ func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
 	}
 	refreshed := make(chan error, 1)
 	go func() {
-		refreshed <- deps.handler.RefreshMCP(ctx, "s1")
+		refreshed <- deps.folders.Refresh(ctx, "s1")
 	}()
 	id := awaitPendingLive(t, approvalTab, 1)[0].ID
 	if _, err = dispatchText(ctx, reg, []string{"approve", "allow", id}); err != nil {

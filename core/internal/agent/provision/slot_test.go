@@ -1,4 +1,4 @@
-package manager
+package provision
 
 import (
 	"context"
@@ -7,18 +7,17 @@ import (
 )
 
 func TestTrackedConsentQuestionReleasesTheMCPSlot(t *testing.T) {
-	h, _ := refreshHandler(t)
-	h.mcpBudget = 2 * time.Second
-	ctx, leave, err := h.enterMCP(t.Context())
+	desk := New(Needs{Budget: 2 * time.Second})
+	ctx, leave, err := desk.enter(t.Context())
 	if err != nil {
-		t.Fatalf("enterMCP = %v", err)
+		t.Fatalf("enter = %v", err)
 	}
 	defer leave()
 	otherTookSlot := false
-	if !h.yieldMCPSlot(ctx, func() {
+	if !yieldSlot(ctx, func() {
 		otherCtx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
-		_, leaveOther, err := h.enterMCP(otherCtx)
+		_, leaveOther, err := desk.enter(otherCtx)
 		if err != nil {
 			return
 		}
@@ -33,19 +32,19 @@ func TestTrackedConsentQuestionReleasesTheMCPSlot(t *testing.T) {
 }
 
 func TestTrackedConsentReacquisitionIsBoundedByTheOperation(t *testing.T) {
-	h, _ := refreshHandler(t)
+	desk := New(Needs{})
 	ctx, cancelOperation := context.WithCancel(t.Context())
 	defer cancelOperation()
-	operation, leave, err := h.enterMCP(ctx)
+	operation, leave, err := desk.enter(ctx)
 	if err != nil {
-		t.Fatalf("enterMCP = %v", err)
+		t.Fatalf("enter = %v", err)
 	}
 	defer leave()
 	var holder func()
 	yielded := make(chan bool, 1)
 	go func() {
-		yielded <- h.yieldMCPSlot(operation, func() {
-			_, leaveOther, otherErr := h.enterMCP(context.Background())
+		yielded <- yieldSlot(operation, func() {
+			_, leaveOther, otherErr := desk.enter(context.Background())
 			if otherErr != nil {
 				return
 			}
@@ -63,13 +62,13 @@ func TestTrackedConsentReacquisitionIsBoundedByTheOperation(t *testing.T) {
 	}
 	busyCtx, cancelBusy := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancelBusy()
-	if _, _, busyErr := h.enterMCP(busyCtx); busyErr == nil {
+	if _, _, busyErr := desk.enter(busyCtx); busyErr == nil {
 		t.Fatal("the slot was free while another session still held it")
 	}
 	holder()
 	freeCtx, cancelFree := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancelFree()
-	_, leaveFree, err := h.enterMCP(freeCtx)
+	_, leaveFree, err := desk.enter(freeCtx)
 	if err != nil {
 		t.Fatalf("the slot was not released by its holder: %v", err)
 	}

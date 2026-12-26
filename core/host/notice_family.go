@@ -124,7 +124,7 @@ func renderNoticeEntry(translator *clitext.Translator, lang i18n.Language, entry
 
 func turnFilesText(translator *clitext.Translator, files *int) string {
 	if files == nil {
-		return translator.Text(clitext.NoticeTurnFilesKnown, nil)
+		return translator.Text(clitext.NoticeTurnFilesUnknown, nil)
 	}
 	return translator.Text(clitext.NoticeTurnFiles, clitext.Params{clitext.ParamCount: *files})
 }

@@ -2320,6 +2320,11 @@
     "other": "reconstruire et réinstaller herrscher sur un hôte depuis la source configurée"
   },
   {
+    "id": "cli.help.cmd.host.start",
+    "description": "Aide de la commande host start",
+    "other": "démarrer un hôte éphémère avec sa commande de démarrage, puis attendre qu'il réponde"
+  },
+  {
     "id": "cli.help.cmd.host.rm",
     "description": "Help of the command host rm",
     "other": "oublier un hôte (refusé tant que des sessions y tournent)"
@@ -8665,6 +8670,21 @@
     "other": "moment où l'hôte éphémère démarre, au format RFC 3339, vide pour effacer ; une heure passée est acceptée, l'hôte ayant pu démarrer avant son ajout, et elle est stockée en UTC"
   },
   {
+    "id": "cli.help.param.host.add.start_command",
+    "description": "Aide du paramètre --start-command de la commande host add",
+    "other": "commande qui démarre l'hôte éphémère, lancée sur cette machine sans shell : les mots sont découpés sur les espaces, les guillemets les regroupent"
+  },
+  {
+    "id": "cli.help.param.host.set.start_command",
+    "description": "Aide du paramètre --start-command de la commande host set",
+    "other": "commande qui démarre l'hôte éphémère, lancée sur cette machine sans shell, vide pour effacer"
+  },
+  {
+    "id": "cli.help.param.host.start.name",
+    "description": "Aide du paramètre --name de la commande host start",
+    "other": "nom de l'hôte ; accepte aussi un argument seul"
+  },
+  {
     "id": "cli.host.fault.unreachable",
     "description": "Reply of a host command, the host cannot be reached over ssh",
     "other": "l'hôte ne répond pas en ssh"
@@ -8682,7 +8702,42 @@
   {
     "id": "cli.host.fault.ephemeral_needed",
     "description": "Réponse de host add ou host set, champs éphémères donnés à un hôte qui ne l’est pas",
-    "other": "--hourly-price et --start-at demandent un hôte éphémère : passer --ephemeral true"
+    "other": "--hourly-price, --start-at et --start-command demandent un hôte éphémère : passer --ephemeral true"
+  },
+  {
+    "id": "cli.host.fault.start_command_quote",
+    "description": "Réponse de host add ou host set, la commande de démarrage laisse un guillemet ou une barre oblique ouverts",
+    "other": "--start-command a un guillemet non fermé ou une barre oblique en fin"
+  },
+  {
+    "id": "cli.host.fault.start_no_command",
+    "description": "Réponse de host start, l'hôte n'a pas de commande de démarrage",
+    "other": "l'hôte n'a pas de commande de démarrage : en donner une avec --start-command sur host set"
+  },
+  {
+    "id": "cli.host.fault.start_in_progress",
+    "description": "Réponse de host start, le même hôte est déjà en cours de démarrage",
+    "other": "l'hôte est déjà en cours de démarrage"
+  },
+  {
+    "id": "cli.host.fault.already_reachable",
+    "description": "Réponse de host start, l'hôte répond déjà donc rien n'est lancé",
+    "other": "l'hôte répond déjà, rien n'a été démarré"
+  },
+  {
+    "id": "cli.host.fault.start_failed",
+    "description": "Réponse de host start, la commande de démarrage s'est terminée en erreur ; son code de sortie et sa sortie suivent",
+    "other": "la commande de démarrage a échoué"
+  },
+  {
+    "id": "cli.host.fault.still_silent",
+    "description": "Réponse de host start, l'hôte ne répond pas à temps après sa commande de démarrage",
+    "other": "l'hôte ne répond toujours pas après la commande de démarrage"
+  },
+  {
+    "id": "cli.host.start.done",
+    "description": "Réponse de host start, l'hôte répond après sa commande de démarrage",
+    "other": "hôte {{.Host}} démarré"
   },
   {
     "id": "cli.host.fault.ephemeral_invalid",

@@ -26,7 +26,7 @@ func TestAlwaysOnASecretAllowsOnceWithoutWritingARule(t *testing.T) {
 	approvals := testApprovals(t, servedTo(sessions), reportedTo(testLanguage(), &warn), ruledIn(rules))
 	out := askInBackground(approvals, "s1", envSecretRequest(t), askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
-	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "s1", approvalview.Pick(pending.ID, approvaldesk.Always)); err != nil || !handled {
+	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "s1", approvalview.Pick(pending.ID, approvaldesk.Always), false); err != nil || !handled {
 		t.Fatal("the operator's pick was not taken")
 	}
 	if got := awaitAsk(t, out); got.decision != approval.Allow {

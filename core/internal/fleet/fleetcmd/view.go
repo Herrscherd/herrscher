@@ -24,10 +24,12 @@ type hostListing struct {
 
 type hostRecord struct {
 	fleet.Host
-	Sessions int `json:"sessions"`
+	Sessions  int  `json:"sessions"`
+	Startable bool `json:"startable,omitempty"`
 }
 
 type localRecord struct {
+	Name            string   `json:"name"`
 	Local           bool     `json:"local"`
 	Sessions        int      `json:"sessions"`
 	Load            *float64 `json:"load,omitempty"`
@@ -39,6 +41,7 @@ type localRecord struct {
 func (l hostListing) MarshalJSON() ([]byte, error) {
 	records := make([]any, 0, len(l.hosts)+1)
 	records = append(records, localRecord{
+		Name:            fleet.Local,
 		Local:           true,
 		Sessions:        l.localSessions,
 		Load:            l.local.Load,
@@ -47,7 +50,10 @@ func (l hostListing) MarshalJSON() ([]byte, error) {
 		MemoryUsedBytes: l.local.MemoryUsedBytes,
 	})
 	for index := range l.hosts {
-		records = append(records, hostRecord{Host: l.hosts[index], Sessions: l.running[index]})
+		host := l.hosts[index]
+		startable := host.Startable()
+		host.StartCommand = nil
+		records = append(records, hostRecord{Host: host, Sessions: l.running[index], Startable: startable})
 	}
 	return json.Marshal(records)
 }

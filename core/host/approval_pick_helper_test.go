@@ -10,7 +10,7 @@ import (
 
 func mustAnswerApprovalPick(t *testing.T, approvals *approvaldesk.Desk, session, value string) {
 	t.Helper()
-	if _, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, session, value); err != nil {
+	if _, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, session, value, false); err != nil {
 		t.Fatal(err)
 	}
 }

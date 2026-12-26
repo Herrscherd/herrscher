@@ -13,6 +13,9 @@ const (
 	roundLimit = 20 * time.Second
 	reachLimit = 2 * roundLimit
 
+	startWaitLimit    = 2 * time.Minute
+	startPollInterval = 5 * time.Second
+
 	// CheckLimit bounds the three rounds of a check, one after the other.
 	CheckLimit = roundLimit + reachLimit + roundLimit
 )
@@ -22,11 +25,14 @@ type Rounds struct {
 	Version time.Duration
 	Reach   time.Duration
 	Probe   time.Duration
+	Launch  time.Duration
+	Wait    time.Duration
+	Poll    time.Duration
 }
 
 // DefaultRounds returns the bounds whose sum is CheckLimit.
 func DefaultRounds() Rounds {
-	return Rounds{Version: roundLimit, Reach: reachLimit, Probe: roundLimit}
+	return Rounds{Version: roundLimit, Reach: reachLimit, Probe: roundLimit, Launch: roundLimit, Wait: startWaitLimit, Poll: startPollInterval}
 }
 
 // Item is one thing a check looks at on a host.

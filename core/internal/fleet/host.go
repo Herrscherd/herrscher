@@ -84,4 +84,10 @@ type Host struct {
 	Ephemeral       bool       `json:"ephemeral,omitempty"`
 	HourlyPrice     *Price     `json:"hourlyprice,omitempty"`
 	StartAt         *time.Time `json:"startat,omitempty"`
+	StartCommand    []string   `json:"startcommand,omitempty"`
+}
+
+// Startable reports whether the host can be started: it is ephemeral, has a start command, and the last check saw it unreachable.
+func (h Host) Startable() bool {
+	return h.Ephemeral && len(h.StartCommand) > 0 && h.Reachable != nil && !*h.Reachable
 }

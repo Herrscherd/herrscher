@@ -94,8 +94,49 @@ func TestListAsJSONCountsTheSessionsOfEachRemoteHost(t *testing.T) {
 	if string(records[1]["sessions"]) != "1" || string(records[1]["name"]) != `"`+hostName+`"` {
 		t.Errorf("the host record must carry its open sessions, got %v", records[1])
 	}
-	if _, found := records[0]["name"]; found {
-		t.Errorf("the local record must carry no name, got %v", records[0])
+	if string(records[0]["name"]) != `"local"` {
+		t.Errorf("the local record must carry the name local, got %v", records[0])
+	}
+}
+
+func TestListAsJSONMarksOnlyAStartableHost(t *testing.T) {
+	stopped := measured()
+	stopped.Ephemeral, stopped.StartCommand = true, []string{"wake", hostName}
+	unreachable := false
+	stopped.Reachable = &unreachable
+	answering := stopped
+	reachable := true
+	answering.Reachable = &reachable
+	for _, tc := range []struct {
+		name string
+		host fleet.Host
+		want string
+	}{
+		{name: "stopped", host: stopped, want: "true"},
+		{name: "answering", host: answering, want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var records []map[string]json.RawMessage
+			if err := json.Unmarshal(marshaled(t, hostListing{hosts: []fleet.Host{tc.host}, running: []int{0}}), &records); err != nil {
+				t.Fatal(err)
+			}
+			got, found := records[1]["startable"]
+			if tc.want == "" && found {
+				t.Fatalf("startable = %s, want it absent", got)
+			}
+			if tc.want != "" && string(got) != tc.want {
+				t.Fatalf("startable = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestListAsJSONNeverCarriesTheStartCommand(t *testing.T) {
+	host := measured()
+	host.Ephemeral, host.StartCommand = true, []string{"wake", "--token=canary-secret"}
+	data := string(marshaled(t, hostListing{hosts: []fleet.Host{host}, running: []int{0}}))
+	if strings.Contains(data, "canary-secret") || strings.Contains(data, "startcommand") {
+		t.Fatalf("the list carries the start command: %s", data)
 	}
 }
 

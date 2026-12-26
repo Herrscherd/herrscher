@@ -31,7 +31,7 @@ func TestAnswerApprovalPickIsSessionScoped(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			p := askAndWait(t, approvalTab, tc.owner, approval.Request{Tool: "Bash"})
-			handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvalTab, tc.clicker, approvalview.Pick(p.id, approvaldesk.Once))
+			handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvalTab, tc.clicker, approvalview.Pick(p.id, approvaldesk.Once), false)
 			if errors.Is(err, approvalview.ErrPickNotOwned) == tc.answered {
 				t.Fatalf("err = %v, want a refusal only for a request of another session", err)
 			}

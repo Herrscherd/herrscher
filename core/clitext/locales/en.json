@@ -2320,6 +2320,11 @@
     "other": "rebuild and reinstall herrscher on a host from the configured source"
   },
   {
+    "id": "cli.help.cmd.host.start",
+    "description": "Help of the command host start",
+    "other": "start an ephemeral host with its start command, then wait for it to answer"
+  },
+  {
     "id": "cli.help.cmd.host.rm",
     "description": "Help of the command host rm",
     "other": "forget a host (refused while sessions still run on it)"
@@ -8680,6 +8685,21 @@
     "other": "when the ephemeral host starts, as an RFC 3339 time, empty to clear; a past time is accepted, since the host may have started before it was added, and it is stored in UTC"
   },
   {
+    "id": "cli.help.param.host.add.start_command",
+    "description": "Help of the --start-command param of the command host add",
+    "other": "command that starts the ephemeral host, run on this machine without a shell: the words are split on blanks, quotes group them"
+  },
+  {
+    "id": "cli.help.param.host.set.start_command",
+    "description": "Help of the --start-command param of the command host set",
+    "other": "command that starts the ephemeral host, run on this machine without a shell, empty to clear"
+  },
+  {
+    "id": "cli.help.param.host.start.name",
+    "description": "Help of the --name param of the command host start",
+    "other": "host name; also takes a bare argument"
+  },
+  {
     "id": "cli.host.fault.unreachable",
     "description": "Reply of a host command, the host cannot be reached over ssh",
     "other": "the host cannot be reached over ssh"
@@ -8697,7 +8717,42 @@
   {
     "id": "cli.host.fault.ephemeral_needed",
     "description": "Reply of host add or host set, the ephemeral fields given to a host that is not ephemeral",
-    "other": "--hourly-price and --start-at need an ephemeral host: pass --ephemeral true"
+    "other": "--hourly-price, --start-at and --start-command need an ephemeral host: pass --ephemeral true"
+  },
+  {
+    "id": "cli.host.fault.start_command_quote",
+    "description": "Reply of host add or host set, the start command has a quote or a backslash left open",
+    "other": "--start-command has an unclosed quote or a backslash at its end"
+  },
+  {
+    "id": "cli.host.fault.start_no_command",
+    "description": "Reply of host start, the host has no start command",
+    "other": "the host has no start command: set one with --start-command on host set"
+  },
+  {
+    "id": "cli.host.fault.start_in_progress",
+    "description": "Reply of host start, the same host is already being started",
+    "other": "the host is already being started"
+  },
+  {
+    "id": "cli.host.fault.already_reachable",
+    "description": "Reply of host start, the host already answers so nothing is launched",
+    "other": "the host already answers, nothing was started"
+  },
+  {
+    "id": "cli.host.fault.start_failed",
+    "description": "Reply of host start, the start command exited with an error; its exit code and output follow",
+    "other": "the start command failed"
+  },
+  {
+    "id": "cli.host.fault.still_silent",
+    "description": "Reply of host start, the host does not answer in time after its start command",
+    "other": "the host still does not answer after the start command"
+  },
+  {
+    "id": "cli.host.start.done",
+    "description": "Reply of host start, the host answers after its start command",
+    "other": "host {{.Host}} started"
   },
   {
     "id": "cli.host.fault.ephemeral_invalid",

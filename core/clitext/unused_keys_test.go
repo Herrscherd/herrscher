@@ -4,9 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
 	"maps"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,21 +24,11 @@ func TestEveryDeclaredKeyIsUsed(t *testing.T) {
 			unused[name] = key
 		}
 	}
-	err := filepath.WalkDir(repositorySources, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() {
-			return skipSourceDirectory(entry.Name())
-		}
-		if strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, "_test.go") {
+	forEachGoFile(t, func(path string) {
+		if !strings.HasSuffix(path, "_test.go") {
 			dropUsedKeys(t, path, unused)
 		}
-		return nil
 	})
-	if err != nil {
-		t.Fatalf("walking the repository: %v", err)
-	}
 	for _, name := range slices.Sorted(maps.Keys(unused)) {
 		t.Errorf("%s (%s) is declared and translated but no code uses it", name, unused[name])
 	}

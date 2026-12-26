@@ -45,7 +45,7 @@ func TestADeviceRefusalSpeaksTheLanguageOfTheOperator(t *testing.T) {
 	}
 }
 
-func TestAnExpiredCertificateIsNotMistakenForAnotherFault(t *testing.T) {
+func TestEachCertificateRefusalNamesItsOwnFault(t *testing.T) {
 	cases := []struct {
 		name    string
 		refusal error

@@ -56,9 +56,6 @@ func (Local) Copy(ctx context.Context, src, dst string) *exec.Cmd {
 	return exec.CommandContext(ctx, "cp", "-f", src, dst)
 }
 
-// GitSSHCommand is the ssh git runs to reach a remote when it must neither prompt nor wait long for the host.
-const GitSSHCommand = "ssh -o BatchMode=yes -o ConnectTimeout=10"
-
 // SSH runs commands on Target. It carries no state of its own: one value can be
 // built per launch, from a host record.
 type SSH struct {

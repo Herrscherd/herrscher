@@ -231,15 +231,29 @@ func newLimitsCache() *usage.LimitsCache {
 }
 
 func limitTarget(plugin contracts.Plugin, account contracts.ProfileName, isDefault bool, getenv func(string) string, models *modelcatalog.Discovery) usage.Target {
+	kind := plugin.Manifest.Kind
+	auth := usage.AuthModeWith(apiKeySet(kind, getenv))
 	return usage.Target{
-		Vendor:  plugin.Manifest.Kind,
+		Vendor:  kind,
 		Account: account,
 		Default: isDefault,
 		Read:    limitReader(plugin, getenv, models),
 		Access:  contracts.ProbeAccess{Getenv: getenv, Account: account},
-		Auth:    usage.AuthModeWith(apiKeySet(plugin.Manifest.Kind, getenv)),
-		KeyHint: keyHintOf(plugin.Manifest.Kind, getenv),
+		Auth:    auth,
+		KeyHint: keyHintOf(kind, getenv),
+		Issuer:  issuerOf(kind, auth),
 	}
+}
+
+func issuerOf(kind string, auth usage.AuthMode) string {
+	decl, ok := declaration.Of(kind)
+	if !ok {
+		return ""
+	}
+	if auth == usage.AuthKey {
+		return decl.Token.Issuer
+	}
+	return decl.Login.Issuer
 }
 
 func apiKeySet(kind string, getenv func(string) string) bool {

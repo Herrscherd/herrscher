@@ -395,7 +395,10 @@ and the default is the limits of each account:
   it spent over the last seven days, counted from the ledger whatever the range. The
   footer names the next reset and, when a default model is set, the account a new
   session of its vendor starts on. In `usage --json`, each account carries its
-  `projects`, sorted and without repeats, its `projectCount`, and its `label` when one is set.
+  `projects`, sorted and without repeats, its `projectCount`, and its `label` when one is set. It also carries its
+`issuer`, the service that issues its login or, for a key account, its key, as the backend declares it, and `renewedAt`,
+the instant the vendor reports its limits last renewed. A key account never carries `renewedAt`, a renewal dated after
+the clock of the machine is left out, and each field is left out when unknown.
 - `cost`: the spend of the period, by account, by model and by session.
 - `tokens`: the tokens in and out of the period, by model and by session.
 - `compaction`: each compaction stage, with its runs and how they ended (done,

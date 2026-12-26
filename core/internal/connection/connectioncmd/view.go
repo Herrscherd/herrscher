@@ -21,6 +21,7 @@ type listedRow struct {
 	LastUsed *time.Time `json:"lastUsed,omitempty"`
 	KeyStore string     `json:"keyStore,omitempty"`
 	KeyHint  string     `json:"keyHint,omitempty"`
+	Issuer   string     `json:"issuer,omitempty"`
 }
 
 type listing []listedRow

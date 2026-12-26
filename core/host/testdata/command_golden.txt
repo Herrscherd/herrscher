@@ -177,7 +177,7 @@ node	session lang	read_only=false	access=session/écrire	reach=all=false own=tru
 node	session list	read_only=true	access=-	reach=all=true own=true other=true	params=
 node	session log	read_only=true	access=-	reach=all=false own=true other=false	params=name*,limit
 node	session merge	read_only=false	access=session/envoyer	reach=all=false own=true other=false	params=worker*
-node	session move	read_only=false	access=session/administrer	reach=all=false own=true other=false	params=name*,host*,wait
+node	session move	read_only=false	access=session/administrer	reach=all=false own=true other=false	params=name*,host*,wait,check
 node	session open-project	read_only=false	access=session/écrire	reach=all=false own=true other=false	params=name*,project*,repo,base
 node	session overview	read_only=true	access=-	reach=all=true own=true other=true	params=
 node	session pick	read_only=false	access=session/administrer	reach=all=false own=true other=false	params=name*,value*
@@ -2838,8 +2838,8 @@ argv	session log	json=false	session log --name golden-value --limit golden-value
 argv	session log	json=true	session log --name golden-value --limit golden-value --json
 argv	session merge	json=false	session merge --worker golden-value
 argv	session merge	json=true	session merge --worker golden-value --json
-argv	session move	json=false	session move --name golden-value --host golden-value --wait golden-value
-argv	session move	json=true	session move --name golden-value --host golden-value --wait golden-value --json
+argv	session move	json=false	session move --name golden-value --host golden-value --wait golden-value --check golden-value
+argv	session move	json=true	session move --name golden-value --host golden-value --wait golden-value --check golden-value --json
 argv	session open-project	json=false	session open-project --name golden-value --project golden-value --repo golden-value --base golden-value
 argv	session open-project	json=true	session open-project --name golden-value --project golden-value --repo golden-value --base golden-value --json
 argv	session overview	json=false	session overview
@@ -3396,6 +3396,7 @@ shown	session merge	worker	masked=false	canary=true
 shown	session move	name	masked=false	canary=true
 shown	session move	host	masked=false	canary=true
 shown	session move	wait	masked=false	canary=true
+shown	session move	check	masked=false	canary=true
 shown	session open-project	name	masked=false	canary=true
 shown	session open-project	project	masked=false	canary=true
 shown	session open-project	repo	masked=false	canary=true
@@ -4422,7 +4423,7 @@ help	en	  session lang --name <name> --lang <lang>: set the language of a sessio
 help	en	  session list: list active sessions
 help	en	  session log --name <name> [--limit]: dump a session's recorded transcript (scrollback); --json for the app
 help	en	  session merge --worker <worker>: merge a worker's committed branch into this session's worktree
-help	en	  session move --name <name> --host <host> [--wait]: move a session between two turns to another host
+help	en	  session move --name <name> --host <host> [--wait] [--check]: move a session between two turns to another host
 help	en	  session open-project --name <name> --project <project> [--repo] [--base]: attach a session that has no project yet to a project of its host, creating its repository worktree
 help	en	  session overview: list every session with its live state (waiting, working, archived, review, idle), cost and last activity. JSON only
 help	en	  session pick --name <name> --value <value>: answer a session's pending choice (an approval) with a menu value
@@ -4694,7 +4695,7 @@ help	fr	  session lang --name <name> --lang <lang>: régler la langue des erreur
 help	fr	  session list: lister les sessions actives
 help	fr	  session log --name <name> [--limit]: afficher la transcription enregistrée d'une session (défilement) ; --json pour l'app
 help	fr	  session merge --worker <worker>: fusionner la branche commitée d'un worker dans le worktree de cette session
-help	fr	  session move --name <name> --host <host> [--wait]: déplacer une session entre deux tours vers un autre hôte
+help	fr	  session move --name <name> --host <host> [--wait] [--check]: déplacer une session entre deux tours vers un autre hôte
 help	fr	  session open-project --name <name> --project <project> [--repo] [--base]: rattacher une session sans projet à un projet de son hôte, en créant le worktree de son dépôt
 help	fr	  session overview: lister toutes les sessions avec leur état en direct (en attente, en cours, archivée, à relire, inactive), leur coût et leur dernière activité. JSON seulement
 help	fr	  session pick --name <name> --value <value>: répondre au choix en attente d'une session (une approbation) avec une valeur du menu
@@ -4966,7 +4967,7 @@ specs-json	en	[{"path":["session","lang"],"help":"set the language of a session'
 specs-json	en	[{"path":["session","list"],"help":"list active sessions","effect":"read","tool":true,"bound":60000000000}]
 specs-json	en	[{"path":["session","log"],"help":"dump a session's recorded transcript (scrollback); --json for the app","params":[{"name":"name","help":"session name","required":true,"value":true,"shown":"plain"},{"name":"limit","help":"max entries to return (default 200, newest kept)","shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	en	[{"path":["session","merge"],"help":"merge a worker's committed branch into this session's worktree","params":[{"name":"worker","help":"worker session whose branch is merged","required":true,"value":true,"shown":"plain"}],"effect":"send","access":{"Resource":"session","Level":"envoyer"},"bound":120000000000}]
-specs-json	en	[{"path":["session","move"],"help":"move a session between two turns to another host","params":[{"name":"name","help":"name of the session to move","required":true,"value":true,"shown":"plain"},{"name":"host","help":"destination host (local for this machine)","required":true,"value":true,"shown":"plain"},{"name":"wait","help":"wait for the session to be between two turns instead of refusing while it works","shown":"plain"}],"effect":"admin","access":{"Resource":"session","Level":"administrer"},"bound":3600000000000}]
+specs-json	en	[{"path":["session","move"],"help":"move a session between two turns to another host","params":[{"name":"name","help":"name of the session to move","required":true,"value":true,"shown":"plain"},{"name":"host","help":"destination host (local for this machine)","required":true,"value":true,"shown":"plain"},{"name":"wait","help":"wait for the session to be between two turns instead of refusing while it works","shown":"plain"},{"name":"check","help":"check whether the move could run now, as JSON, without moving anything","shown":"plain"}],"effect":"admin","access":{"Resource":"session","Level":"administrer"},"bound":3600000000000}]
 specs-json	en	[{"path":["session","open-project"],"help":"attach a session that has no project yet to a project of its host, creating its repository worktree","params":[{"name":"name","help":"the session to attach","required":true,"value":true,"shown":"plain"},{"name":"project","help":"the project that receives the session","required":true,"value":true,"shown":"plain"},{"name":"repo","help":"the repository of the project the session works in; required when the project holds several","shown":"plain"},{"name":"base","help":"the git ref the new worktree starts from","shown":"plain"}],"effect":"write","access":{"Resource":"session","Level":"écrire"},"bound":605000000000}]
 specs-json	en	[{"path":["session","overview"],"help":"list every session with its live state (waiting, working, archived, review, idle), cost and last activity. JSON only","effect":"read","bound":60000000000}]
 specs-json	en	[{"path":["session","pick"],"help":"answer a session's pending choice (an approval) with a menu value","params":[{"name":"name","help":"session name","required":true,"value":true,"shown":"plain"},{"name":"value","help":"menu value to answer with","required":true,"value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"session","Level":"administrer"},"bound":60000000000}]
@@ -5238,7 +5239,7 @@ specs-json	fr	[{"path":["session","lang"],"help":"régler la langue des erreurs 
 specs-json	fr	[{"path":["session","list"],"help":"lister les sessions actives","effect":"read","tool":true,"bound":60000000000}]
 specs-json	fr	[{"path":["session","log"],"help":"afficher la transcription enregistrée d'une session (défilement) ; --json pour l'app","params":[{"name":"name","help":"nom de la session","required":true,"value":true,"shown":"plain"},{"name":"limit","help":"nombre maximal d'entrées à renvoyer (défaut 200, les plus récentes gardées)","shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	fr	[{"path":["session","merge"],"help":"fusionner la branche commitée d'un worker dans le worktree de cette session","params":[{"name":"worker","help":"session worker dont la branche est fusionnée","required":true,"value":true,"shown":"plain"}],"effect":"send","access":{"Resource":"session","Level":"envoyer"},"bound":120000000000}]
-specs-json	fr	[{"path":["session","move"],"help":"déplacer une session entre deux tours vers un autre hôte","params":[{"name":"name","help":"nom de la session à déplacer","required":true,"value":true,"shown":"plain"},{"name":"host","help":"hôte de destination (local pour cette machine)","required":true,"value":true,"shown":"plain"},{"name":"wait","help":"attendre que la session soit entre deux tours au lieu de refuser pendant qu'elle travaille","shown":"plain"}],"effect":"admin","access":{"Resource":"session","Level":"administrer"},"bound":3600000000000}]
+specs-json	fr	[{"path":["session","move"],"help":"déplacer une session entre deux tours vers un autre hôte","params":[{"name":"name","help":"nom de la session à déplacer","required":true,"value":true,"shown":"plain"},{"name":"host","help":"hôte de destination (local pour cette machine)","required":true,"value":true,"shown":"plain"},{"name":"wait","help":"attendre que la session soit entre deux tours au lieu de refuser pendant qu'elle travaille","shown":"plain"},{"name":"check","help":"vérifier si le déplacement pourrait avoir lieu maintenant, en JSON, sans rien déplacer","shown":"plain"}],"effect":"admin","access":{"Resource":"session","Level":"administrer"},"bound":3600000000000}]
 specs-json	fr	[{"path":["session","open-project"],"help":"rattacher une session sans projet à un projet de son hôte, en créant le worktree de son dépôt","params":[{"name":"name","help":"la session à rattacher","required":true,"value":true,"shown":"plain"},{"name":"project","help":"le projet qui reçoit la session","required":true,"value":true,"shown":"plain"},{"name":"repo","help":"le dépôt du projet dans lequel travaille la session ; obligatoire quand le projet en compte plusieurs","shown":"plain"},{"name":"base","help":"la référence git dont part le nouveau worktree","shown":"plain"}],"effect":"write","access":{"Resource":"session","Level":"écrire"},"bound":605000000000}]
 specs-json	fr	[{"path":["session","overview"],"help":"lister toutes les sessions avec leur état en direct (en attente, en cours, archivée, à relire, inactive), leur coût et leur dernière activité. JSON seulement","effect":"read","bound":60000000000}]
 specs-json	fr	[{"path":["session","pick"],"help":"répondre au choix en attente d'une session (une approbation) avec une valeur du menu","params":[{"name":"name","help":"nom de la session","required":true,"value":true,"shown":"plain"},{"name":"value","help":"valeur du menu à renvoyer","required":true,"value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"session","Level":"administrer"},"bound":60000000000}]

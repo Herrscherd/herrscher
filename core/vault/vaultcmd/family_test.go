@@ -55,11 +55,16 @@ func runVaultVerb(t *testing.T, stdin, verb string, args map[string]string) (str
 	if err != nil {
 		return "", err
 	}
-	text, ok := result.Data().(string)
-	if !ok {
-		t.Fatalf("vault %s replied %T, want a string", verb, result.Data())
+	if text, ok := result.Data().(string); ok {
+		return text, nil
 	}
-	return text, nil
+	renderer, ok := result.Data().(interface {
+		RenderText(*clitext.Messages, i18n.Language) (string, error)
+	})
+	if !ok {
+		t.Fatalf("vault %s replied %T, want text", verb, result.Data())
+	}
+	return renderer.RenderText(clitext.NewMessages(), i18n.English)
 }
 
 func useVaultState(t *testing.T) {

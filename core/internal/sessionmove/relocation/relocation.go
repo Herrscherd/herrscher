@@ -88,12 +88,15 @@ type Hosts interface {
 }
 
 // Needs is what a Mover works with. CheckWriter refuses a caller who may not act on a session. PostponedFailed tells the
-// session that the move it asked for did not happen.
+// session that the move it asked for did not happen. ApprovalPending tells whether a session waits for an approval, and
+// Uncommitted reads what a worktree of this machine holds outside its last commit.
 type Needs struct {
 	Sessions        Sessions
 	Hosts           Hosts
 	CheckWriter     func(ctx context.Context, session string) error
 	PostponedFailed func(ctx context.Context, request Request, cause error)
+	ApprovalPending func(session string) bool
+	Uncommitted     func(ctx context.Context, worktree string) (sessionmove.Uncommitted, error)
 }
 
 // Request asks for the move of Session to Host. Caller is the session that asks, empty for a person. Wait accepts to wait
@@ -127,11 +130,8 @@ func New(lifetime context.Context, needs Needs) *Mover {
 // Move takes a session to another host. A session that asks for its own move is in a turn, so its move is postponed to the
 // end of that turn.
 func (m *Mover) Move(ctx context.Context, request Request) (Receipt, error) {
-	session, err := m.needs.Sessions.Find(request.Session)
+	session, err := m.writable(ctx, request.Session)
 	if err != nil {
-		return Receipt{}, err
-	}
-	if err := m.needs.CheckWriter(ctx, session.Name); err != nil {
 		return Receipt{}, err
 	}
 	if err := m.check(session, request.Host); err != nil {
@@ -149,6 +149,17 @@ func (m *Mover) Move(ctx context.Context, request Request) (Receipt, error) {
 // Stopped refuses the moves asked from now on, and is closed once the postponed ones have returned.
 func (m *Mover) Stopped() <-chan struct{} {
 	return m.postponed.stopped()
+}
+
+func (m *Mover) writable(ctx context.Context, name string) (Session, error) {
+	session, err := m.needs.Sessions.Find(name)
+	if err != nil {
+		return Session{}, err
+	}
+	if err := m.needs.CheckWriter(ctx, session.Name); err != nil {
+		return Session{}, err
+	}
+	return session, nil
 }
 
 func (m *Mover) postpone(ctx context.Context, request Request) error {
@@ -185,18 +196,11 @@ func (m *Mover) carry(ctx context.Context, request Request) (Receipt, error) {
 	if refused := m.check(session, request.Host); refused != nil {
 		return Receipt{}, refused
 	}
-	leave, err := m.needs.Hosts.Reserve(ctx, request.Host)
+	sides, leave, err := m.place(ctx, session, request.Host)
 	if err != nil {
 		return Receipt{}, err
 	}
 	defer leave()
-	sides, err := m.needs.Hosts.Sides(session, request.Host)
-	if err != nil {
-		return Receipt{}, err
-	}
-	if refused := m.needs.Hosts.AllowAccount(ctx, session, request.Host); refused != nil {
-		return Receipt{}, refused
-	}
 	destination := Place{Host: request.Host, Worktree: sides.Worktree}
 	if session.resumable() {
 		destination.ResumeToken = session.ResumeToken
@@ -212,6 +216,22 @@ func (m *Mover) carry(ctx context.Context, request Request) (Receipt, error) {
 		return Receipt{}, stopped(err)
 	}
 	return Receipt{Resumed: outcome.Resumed, OriginLeft: outcome.OriginLeft}, nil
+}
+
+func (m *Mover) place(ctx context.Context, session Session, host string) (Sides, func(), error) {
+	leave, err := m.needs.Hosts.Reserve(ctx, host)
+	if err != nil {
+		return Sides{}, nil, err
+	}
+	sides, err := m.needs.Hosts.Sides(session, host)
+	if err == nil {
+		err = m.needs.Hosts.AllowAccount(ctx, session, host)
+	}
+	if err != nil {
+		leave()
+		return Sides{}, nil, err
+	}
+	return sides, leave, nil
 }
 
 func (m *Mover) claim(ctx context.Context, request Request) (func(), error) {

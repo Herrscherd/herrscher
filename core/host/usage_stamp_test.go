@@ -37,6 +37,17 @@ func TestStampUsageFallsBackToTheStoredSessionWhenNotLive(t *testing.T) {
 	}
 }
 
+func TestStampUsageKeepsTheSpendOfAHostOffTheAccountOfThisMachine(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	stored := state.Session{Person: authz.LocalPersonID, Name: "away", Vendor: backendfixture.Kind, Host: "box", Account: "perso"}
+
+	stamped := stampUsage([]usage.Record{{Session: "away", Model: "opal", Cost: 3}}, st, stored, noTokenHeld)
+
+	if stamped[0].Account != "host:box:perso" {
+		t.Fatalf("account = %q, want the account of the host", stamped[0].Account)
+	}
+}
+
 func TestStampUsageLabelsTokenSpendByItsConnection(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, Connection: "banyan:work"}, nil); err != nil {

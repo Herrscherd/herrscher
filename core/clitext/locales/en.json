@@ -1820,6 +1820,11 @@
     "other": "(this session)"
   },
   {
+    "id": "cli.session.account.of_host",
+    "description": "List: the session runs on a host, the accounts of this machine do not concern it",
+    "other": "this session runs on the host {{.Host}}, with an account of that host: {{.Account}}; the accounts of this machine do not concern it"
+  },
+  {
     "id": "cli.help.cmd.session.set_account",
     "description": "Help of the command session set-account",
     "other": "set a session's account profile: a profile name, native for the machine's own login, or empty for the vendor default; a session with a conversation under another account needs fresh"

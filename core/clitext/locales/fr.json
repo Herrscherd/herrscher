@@ -1820,6 +1820,11 @@
     "other": "(cette session)"
   },
   {
+    "id": "cli.session.account.of_host",
+    "description": "Liste : la session tourne sur un hôte, les comptes de cette machine ne la concernent pas",
+    "other": "cette session tourne sur l'hôte {{.Host}}, avec un compte de cet hôte : {{.Account}} ; les comptes de cette machine ne la concernent pas"
+  },
+  {
     "id": "cli.help.cmd.session.set_account",
     "description": "Help of the command session set-account",
     "other": "régler le profil de compte d'une session : un nom de profil, native pour la connexion propre à la machine, ou vide pour le défaut du fournisseur ; une session avec une conversation sous un autre compte a besoin de fresh"

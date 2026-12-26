@@ -438,6 +438,7 @@ func TestSeedAndWaitAbandonOnCancel(t *testing.T) {
 }
 
 func participantJournal(t *testing.T, path string) func(string) {
+	t.Helper()
 	return func(personID string) {
 		if _, err := state.AppendParticipant(discardLogger(), path, personID); err != nil {
 			t.Error(err)

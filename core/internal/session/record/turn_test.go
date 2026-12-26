@@ -141,16 +141,14 @@ func TestAnInterruptedTurnMarksItsTokenAsInterrupted(t *testing.T) {
 }
 
 func TestAnAbandonedTurnLeavesItsInterruption(t *testing.T) {
-	stopped, stop := context.WithCancel(t.Context())
-	stop()
 	cases := map[string]struct {
-		ctx  context.Context
-		open func(*fixture) *Turn
-		want []string
+		stopped bool
+		open    func(*fixture) *Turn
+		want    []string
 	}{
-		"message":                          {ctx: t.Context(), open: opened, want: []string{"traced", stepInterrupt, stepSettled}},
-		"message, while the session stops": {ctx: stopped, open: opened, want: []string{"traced"}},
-		"choice in a menu":                 {ctx: t.Context(), open: func(fx *fixture) *Turn { return fx.Pick("t1") }, want: []string{"traced"}},
+		"message":                          {open: opened, want: []string{"traced", stepInterrupt, stepSettled}},
+		"message, while the session stops": {stopped: true, open: opened, want: []string{"traced"}},
+		"choice in a menu":                 {open: func(fx *fixture) *Turn { return fx.Pick("t1") }, want: []string{"traced"}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -158,7 +156,12 @@ func TestAnAbandonedTurnLeavesItsInterruption(t *testing.T) {
 			turn := tc.open(fx)
 			turn.Begin()
 			fx.steps = nil
-			turn.Abandon(tc.ctx)
+			ctx, stop := context.WithCancel(t.Context())
+			defer stop()
+			if tc.stopped {
+				stop()
+			}
+			turn.Abandon(ctx)
 			fx.expectSteps(t, tc.want...)
 			if !fx.traces[0].Abandoned {
 				t.Fatal("the trace does not say that the turn was abandoned")

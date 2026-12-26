@@ -255,6 +255,11 @@
     "other": "process instance id"
   },
   {
+    "id": "cli.plugin_host.flag.stop_with_stdin",
+    "description": "Help of the --stop-with-stdin flag of plugin-host",
+    "other": "stop when the standard input closes: the daemon sets it, so the plugin-host it started never outlives it"
+  },
+  {
     "id": "cli.plugin_host.failed",
     "description": "Error wrapped by plugin-host",
     "other": "plugin-host"
@@ -3901,6 +3906,11 @@
     "id": "cli.host.fault.plugin_addr_refused",
     "description": "Host command error shown to the operator (plugin addr refused)",
     "other": "announced address refused: without mTLS only loopback is dialed"
+  },
+  {
+    "id": "cli.host.fault.rival_memories",
+    "description": "Host command error shown to the operator (rival memories)",
+    "other": "two memories announce themselves at the same time"
   },
   {
     "id": "cli.host.fault.risk_unreadable",
@@ -14185,6 +14195,16 @@
     "id": "cli.remote.interrupted",
     "description": "The connection to the remote memory dropped while a command was using it, Detail carries the cause",
     "other": "the remote memory stopped answering during the command, which may have been applied: check, then run it again"
+  },
+  {
+    "id": "cli.remote.rival_memories",
+    "description": "Two plugin-hosts announce a memory at the same time, First and Second name them with their address",
+    "other": "resolver: two memories announce themselves at the same time, {{.First}} and {{.Second}}. Stop the one too many, or give each its own name with --instance and put the right one in HERRSCHER_MEMORY_INSTANCE"
+  },
+  {
+    "id": "cli.remote.no_instance",
+    "description": "The plugin-host HERRSCHER_MEMORY_INSTANCE names has not announced itself, Instance is that name, Detail carries the cause",
+    "other": "resolver: the memory {{.Instance}}, named by HERRSCHER_MEMORY_INSTANCE, has not announced itself"
   },
   {
     "id": "cli.remote.no_remote",

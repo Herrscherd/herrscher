@@ -20,6 +20,7 @@ const (
 	serveEnvFileKey      = "HERRSCHER_TEST_SERVE_ENV_FILE"
 	serveInstanceFlagKey = "HERRSCHER_TEST_SERVE_INSTANCE_FLAG"
 	reexecBridge         = "bridge"
+	reexecPluginHost     = "plugin-host"
 )
 
 func TestMain(m *testing.M) {
@@ -28,6 +29,8 @@ func TestMain(m *testing.M) {
 		os.Exit(runStartupProbe())
 	case "serve":
 		os.Exit(runServeChild())
+	case reexecPluginHost:
+		os.Exit(runPluginHostChild())
 	case reexecBridge:
 		os.Exit(0)
 	}

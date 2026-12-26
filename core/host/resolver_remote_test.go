@@ -14,6 +14,7 @@ func TestResolverRemoteMemoryDials(t *testing.T) {
 
 	r := newResolver(clitext.NewMessages(), true, natsURL)
 	r.SetAnnounceKey(key)
+	r.settle = quickSettle
 	mem, _, err := r.Memory(context.Background(),
 		[]contracts.Plugin{{
 			Manifest: contracts.Manifest{Category: contracts.CategoryMemory},

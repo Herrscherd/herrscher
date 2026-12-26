@@ -50,6 +50,7 @@ func resolveRemoteMemory(t *testing.T, mem contracts.Memory) contracts.Memory {
 	natsURL, key := startRemoteMemory(t, mem)
 	resolver := newResolver(clitext.NewMessages(), true, natsURL)
 	resolver.SetAnnounceKey(key)
+	resolver.settle = quickSettle
 	remote, _, err := resolver.Memory(t.Context(), remotePlugin(), func(string) string { return "" })
 	if err != nil {
 		t.Fatalf("remote resolve: %v", err)

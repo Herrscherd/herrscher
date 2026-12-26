@@ -255,6 +255,11 @@
     "other": "identifiant d'instance du processus"
   },
   {
+    "id": "cli.plugin_host.flag.stop_with_stdin",
+    "description": "Aide de l'option --stop-with-stdin de plugin-host",
+    "other": "s'arrêter quand l'entrée standard se ferme : le daemon la pose pour que le plugin-host qu'il a lancé ne lui survive jamais"
+  },
+  {
     "id": "cli.plugin_host.failed",
     "description": "Erreur relayée par plugin-host",
     "other": "plugin-host"
@@ -3901,6 +3906,11 @@
     "id": "cli.host.fault.plugin_addr_refused",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (plugin addr refused)",
     "other": "adresse annoncée refusée : sans mTLS, seule l'adresse de bouclage est jointe"
+  },
+  {
+    "id": "cli.host.fault.rival_memories",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (rival memories)",
+    "other": "deux mémoires s'annoncent en même temps"
   },
   {
     "id": "cli.host.fault.risk_unreadable",
@@ -14185,6 +14195,16 @@
     "id": "cli.remote.interrupted",
     "description": "La liaison avec la mémoire distante est tombée pendant une commande, Detail porte la cause",
     "other": "la mémoire distante a cessé de répondre pendant la commande, qui a pu être appliquée : vérifie, puis relance-la"
+  },
+  {
+    "id": "cli.remote.rival_memories",
+    "description": "Deux plugin-hosts annoncent une mémoire en même temps, First et Second les nomment avec leur adresse",
+    "other": "résolveur : deux mémoires s'annoncent en même temps, {{.First}} et {{.Second}}. Arrête celle qui est de trop, ou donne à chacune son propre nom avec --instance et mets celui de la bonne dans HERRSCHER_MEMORY_INSTANCE"
+  },
+  {
+    "id": "cli.remote.no_instance",
+    "description": "Le plugin-host nommé par HERRSCHER_MEMORY_INSTANCE ne s'est pas annoncé, Instance est ce nom, Detail porte la cause",
+    "other": "résolveur : la mémoire {{.Instance}}, nommée par HERRSCHER_MEMORY_INSTANCE, n'a pas annoncé son adresse"
   },
   {
     "id": "cli.remote.no_remote",

@@ -280,18 +280,18 @@ func (c comparison) revisions() []string {
 	return []string{c.mergeBase, c.commit}
 }
 
-func trackedDiffArgs(c comparison, extra ...string) []string {
+func trackedDiffArgs(compared comparison, extra ...string) []string {
 	args := []string{"diff", "-M", "--no-color", "--full-index"}
 	args = append(args, extra...)
-	return append(args, c.revisions()...)
+	return append(args, compared.revisions()...)
 }
 
-func readTracked(ctx context.Context, dir string, c comparison, maxFiles int, env []string) ([]File, bool, error) {
-	stats, capped, err := readNumstat(ctx, dir, c, maxFiles, env)
+func readTracked(ctx context.Context, dir string, compared comparison, maxFiles int, env []string) ([]File, bool, error) {
+	stats, capped, err := readNumstat(ctx, dir, compared, maxFiles, env)
 	if err != nil {
 		return nil, false, err
 	}
-	statuses, _, err := readStatuses(ctx, dir, c, maxFiles, env)
+	statuses, _, err := readStatuses(ctx, dir, compared, maxFiles, env)
 	if err != nil {
 		return nil, false, err
 	}
@@ -299,8 +299,8 @@ func readTracked(ctx context.Context, dir string, c comparison, maxFiles int, en
 	return files, capped, err
 }
 
-func readNumstat(ctx context.Context, dir string, c comparison, maxFiles int, env []string) ([]fileStat, bool, error) {
-	stream, err := startStream(ctx, dir, env, trackedDiffArgs(c, "--numstat", "-z")...)
+func readNumstat(ctx context.Context, dir string, compared comparison, maxFiles int, env []string) ([]fileStat, bool, error) {
+	stream, err := startStream(ctx, dir, env, trackedDiffArgs(compared, "--numstat", "-z")...)
 	if err != nil {
 		return nil, false, err
 	}
@@ -310,8 +310,8 @@ func readNumstat(ctx context.Context, dir string, c comparison, maxFiles int, en
 	return stats, capped, err
 }
 
-func readStatuses(ctx context.Context, dir string, c comparison, maxFiles int, env []string) ([]statusRecord, bool, error) {
-	stream, err := startStream(ctx, dir, env, trackedDiffArgs(c, "--name-status", "-z")...)
+func readStatuses(ctx context.Context, dir string, compared comparison, maxFiles int, env []string) ([]statusRecord, bool, error) {
+	stream, err := startStream(ctx, dir, env, trackedDiffArgs(compared, "--name-status", "-z")...)
 	if err != nil {
 		return nil, false, err
 	}

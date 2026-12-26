@@ -6,13 +6,14 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	bridge "github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func TestACloseRefusedWhileTheBridgeIsStillStoppingKeepsTheWorktree(t *testing.T) {
 	h, _, sup, wt, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "busy", ChannelID: "42", Type: "text", Worktree: "/wt/x"}, nil); err != nil {

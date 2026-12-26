@@ -75,7 +75,7 @@ func remindedAfter(delay time.Duration) func(*approvaldesk.Needs) {
 
 func buildTestRegistry(ctx context.Context, options Options, hostState *state.State, sup *supervisor.Supervisor, extra []ContributedFamily, approvals *approvaldesk.Desk, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
 	reg := newRegistry(clitext.NewMessages())
-	built, err := buildRegistry(ctx, Deps{}, options, hostState, sup, "", extra, reg, approvals, sessions)
+	built, err := buildRegistry(ctx, channelAdmins{}, options, hostState, sup, "", extra, reg, approvals, sessions)
 	return reg, built, err
 }
 

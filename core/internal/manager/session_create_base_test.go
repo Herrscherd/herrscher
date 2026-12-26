@@ -9,12 +9,12 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
 
 func TestSessionCreateRecordsBase(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "beta", "base", "session/alpha")); err != nil {
@@ -28,7 +28,7 @@ func TestSessionCreateRecordsBase(t *testing.T) {
 
 func TestSessionCreateLeavesBaseUnrecordedWhenAbsent(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "beta")); err != nil {
@@ -42,7 +42,7 @@ func TestSessionCreateLeavesBaseUnrecordedWhenAbsent(t *testing.T) {
 
 func TestSessionCreateRefusesBaseLikeFlagBeforeAnyWork(t *testing.T) {
 	h, d, _, wt, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.sessionCreateRun(localCtx(), args("name", "gamma", "base", "--output=x"))
@@ -60,7 +60,7 @@ func TestSessionCreateRefusesBaseLikeFlagBeforeAnyWork(t *testing.T) {
 func TestSessionCreateRecordsHeadBaseWhenNoBaseGiven(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
 	wt.headBase = "develop"
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "beta")); err != nil {
@@ -75,7 +75,7 @@ func TestSessionCreateRecordsHeadBaseWhenNoBaseGiven(t *testing.T) {
 func TestSessionCreateDoesNotRecordUnappliedBaseAndSaysSo(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
 	wt.unapplied = true
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	res, err := h.sessionCreateRun(localCtx(), args("name", "beta", "base", "session/alpha"))
@@ -94,7 +94,7 @@ func TestSessionCreateDoesNotRecordUnappliedBaseAndSaysSo(t *testing.T) {
 func TestSessionCreateRecordsNoBaseOutsideGitRepo(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
 	wt.notGit = true
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "beta", "base", "session/alpha")); err != nil {
@@ -108,7 +108,7 @@ func TestSessionCreateRecordsNoBaseOutsideGitRepo(t *testing.T) {
 
 func TestSessionCreateSharedSessionNamesTheSharedNotice(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	res, err := h.sessionCreateRun(localCtx(), args("name", "beta", "shared", "true", "base", "session/alpha"))

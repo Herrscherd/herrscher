@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
-)
 
-const terminalChannelPrefix = "terminal/"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
+)
 
 type terminalChannelAdmin struct {
 	seq *atomic.Int64
@@ -18,11 +18,11 @@ func newTerminalChannelAdmin() terminalChannelAdmin {
 }
 
 func (terminalChannelAdmin) Kind(context.Context, string) (string, error) {
-	return "text", nil
+	return home.TextType, nil
 }
 
 func (a terminalChannelAdmin) CreateUnder(_ context.Context, _, name string) (string, error) {
-	return terminalChannelPrefix + terminalSlug(name) + "-" + strconv.FormatInt(a.seq.Add(1), 10), nil
+	return home.TerminalPrefix + terminalSlug(name) + "-" + strconv.FormatInt(a.seq.Add(1), 10), nil
 }
 
 func (a terminalChannelAdmin) ForumPost(ctx context.Context, parentID, name, _ string) (string, error) {

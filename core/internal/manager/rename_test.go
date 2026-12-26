@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/participants"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -13,7 +14,7 @@ import (
 
 func TestSessionRenameCarriesTheTranscriptAndTheJournal(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -83,7 +84,7 @@ func assertBridgeRestarted(t *testing.T, sup *fakeSup) {
 
 func TestSessionRenameRefusesTheImpossible(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, n := range []string{"un", "deux"} {
@@ -110,7 +111,7 @@ func TestSessionRenameRefusesTheImpossible(t *testing.T) {
 
 func TestSessionRenameCarriesTheSchedulesThatTargetIt(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -144,7 +145,7 @@ func TestSessionRenameCarriesTheSchedulesThatTargetIt(t *testing.T) {
 
 func TestSessionRenameWarnsWhenAScheduleOwnsTheName(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 

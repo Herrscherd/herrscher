@@ -29,6 +29,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -136,9 +137,9 @@ func DefaultStatePath() string {
 	if d := envx.Get("STATE_DIR"); d != "" {
 		return filepath.Join(d, "state.json")
 	}
-	home, homeErr := os.UserHomeDir()
+	directory, homeErr := os.UserHomeDir()
 	obs.LogCleanup(homeErr)
-	return filepath.Join(home, ".config", "herrscher", "state.json")
+	return filepath.Join(directory, ".config", "herrscher", "state.json")
 }
 
 func (options Options) operatorLanguage() i18n.Language {
@@ -208,11 +209,11 @@ func loadHubState(opts Options, log *slog.Logger) (*state.State, error) {
 }
 
 func applyHubDefaults(store *state.State, opts Options) {
-	var home *state.HomeRef
+	var seed *home.Ref
 	if opts.Home != nil {
-		home = &state.HomeRef{ID: opts.Home.ID, Type: opts.Home.Type}
+		seed = &home.Ref{ID: opts.Home.ID, Type: opts.Home.Type}
 	}
-	store.ApplyDefaults(home, opts.Workspace, opts.Source)
+	store.ApplyDefaults(seed, opts.Workspace, opts.Source)
 }
 
 func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, sshVersion *runner.SSHVersion, base *slog.Logger, host *health.Health, partDir, statePath string) *supervisor.Supervisor {
@@ -369,18 +370,18 @@ func firstAdmin(gws []Deps) contracts.ChannelAdmin {
 	return nil
 }
 
-func adminForHome(gws []Deps, home state.HomeRef, terminal contracts.ChannelAdmin) contracts.ChannelAdmin {
-	if !state.KindOfHome(home.Type).HasChatGateway() {
+func adminForHome(gws []Deps, current home.Ref, terminal contracts.ChannelAdmin) contracts.ChannelAdmin {
+	if !home.KindOf(current.Type).HasChatGateway() {
 		return terminal
 	}
-	if gateway, ok := gatewayForHome(gws, home); ok {
+	if gateway, ok := gatewayForHome(gws, current); ok {
 		return gateway.Admin
 	}
 	return firstAdmin(gws)
 }
 
-func gatewayForHome(gws []Deps, home state.HomeRef) (Deps, bool) {
-	if !state.KindOfHome(home.Type).HasChatGateway() {
+func gatewayForHome(gws []Deps, current home.Ref) (Deps, bool) {
+	if !home.KindOf(current.Type).HasChatGateway() {
 		return Deps{}, false
 	}
 	for _, dep := range gws {

@@ -4,15 +4,15 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
 
 func TestSessionCreateTerminalOnlyIgnoresWorkspaceProject(t *testing.T) {
-	h, _, _, _, _, st := newTestHandler(t, "terminal")
-	if err := st.SetHome(state.HomeRef{ID: "terminal", Type: "terminal"}); err != nil {
+	h, d, _, _, _, st := newTestHandler(t, "terminal")
+	if err := st.SetHome(home.Ref{ID: "terminal", Type: "terminal"}); err != nil {
 		t.Fatal(err)
 	}
-	h.SetTerminalAdmin(&fakeChannelAdmin{channelKind: "terminal", idPrefix: "terminal/"})
+	h.homes = homesOf(home.Needs{Home: d, Terminal: &fakeChannelAdmin{channelKind: "terminal", idPrefix: "terminal/"}})
 	if err := st.SetWorkspace("/workspaces/demo"); err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestSessionCreateTerminalOnlyIgnoresWorkspaceProject(t *testing.T) {
 
 func TestSessionCreateNoProjectRootsAtWorkspace(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetWorkspace("/workspaces/demo"); err != nil {
@@ -51,7 +51,7 @@ func TestSessionCreateNoProjectRootsAtWorkspace(t *testing.T) {
 
 func TestSessionCreateNoWorkspaceInheritsPwd(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -70,11 +70,11 @@ func TestSessionCreateNoWorkspaceInheritsPwd(t *testing.T) {
 
 func TestSessionCreateTerminalOnlyRoutesToTerminalAdmin(t *testing.T) {
 	h, chat, _, _, _, st := newTestHandler(t, "category")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	term := &fakeChannelAdmin{channelKind: "terminal", idPrefix: "terminal/"}
-	h.SetTerminalAdmin(term)
+	h.homes = homesOf(home.Needs{Home: chat, Terminal: term})
 
 	if _, err := h.sessionCreateRun(localCtx(),
 		args("name", "main", "terminal-only", "true", "shared", "true")); err != nil {

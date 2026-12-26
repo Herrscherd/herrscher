@@ -7,17 +7,17 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestRecreatingAHandEditedSessionWritesTheRegistryAgain(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
 	worktreeDir := t.TempDir()
 	wt.path = worktreeDir
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "cedar"}); err != nil {

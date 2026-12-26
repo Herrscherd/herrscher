@@ -292,7 +292,6 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	}
 	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
 	options.gatewayKinds = kindsOf(gws)
-	terminal := newTerminalChannelAdmin()
 	options.pluginWrites = settings.pluginWrites.policy
 	keys, err := serveKeyProxy(ctx, messages, log, loadedKeys, partDir, sessions)
 	if err != nil {
@@ -301,7 +300,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	defer CloseKeyProxy(ctx, log, keys)
 	options.keys = keys
 	options.fallback = accountFallbackFor(cfg, options.usage, tokenDefaultOf(store))
-	deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, store.Home, terminal)}, options, store, sup, instID, options.ContributedFamilies, reg, approvals, sessions)
+	deps, err := buildRegistry(ctx, channelAdminsOf(gws, store.Home), options, store, sup, instID, options.ContributedFamilies, reg, approvals, sessions)
 	if err != nil {
 		return messages.CausedFailure(i18n.English, err, clitext.ServeRegistry, nil)
 	}
@@ -316,11 +315,10 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, deps.handler.RefreshMCP), log, drift, func(session, path string) {
 		warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnSelfToolsHandEdited, map[string]any{clitext.ParamName: session, clitext.ParamVaultPath: path})
 	}))
-	wireGatewayHandler(deps.handler, gws, terminal)
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = outfiles.SendersOf(closers)
 	sessions.gateways = gws
-	sessions.salons = deps.handler
+	sessions.salons = deps.homes
 	notices := newGatewayNotices(gws, sessions.notices).withQuiet(sessions.quiet)
 	defer notices.Wait()
 	deps.handler.SetNoticeRouter(notices)

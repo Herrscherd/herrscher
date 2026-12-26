@@ -9,11 +9,11 @@ import (
 	"sync"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -23,9 +23,7 @@ import (
 type Handler struct {
 	log                   *slog.Logger
 	clock                 func() time.Time
-	d                     channelAdmin
-	td                    channelAdmin
-	gatewayAdmins         map[string]contracts.ChannelAdmin
+	homes                 *home.Desk
 	notices               noticeRouter
 	projects              projectChanges
 	sup                   supervisor
@@ -218,24 +216,15 @@ func (h *Handler) SetSessionStart(fn func(name string) (release func(), ok bool)
 	h.sessionStart = fn
 }
 
-// NewHandler builds a Handler. chooser decides what each session runs on. approvals knows which approval modes its backends hold. partDir is the directory under
-// which per-session participant journals live (participants/<name>.log). agents
-// owns the durable agent homes used to provision sessions. mcpSource gives the
-// MCP servers of each session it provisions. folds is the transcript reader it
-// shares with every other view of the sessions.
-func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, agents agentStore, st *state.State, chooser *launch.Chooser, approvals Approvals, partDir string, defaultGateways []string, mcpSource MCPSourceOf, folds *transcripts.Cache) *Handler {
-	return &Handler{clock: time.Now, projectionRetireBound: SkillProjectionRetireBound, log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, d: d, sup: sup, wt: wt, fg: fg, agents: agents, st: st, mcpSource: mcpSource, launch: chooser, approvals: approvals, partDir: partDir, defaultGateways: defaultGateways, folds: folds}
-}
-
-// SetTerminalAdmin wires the channel admin of the terminal-only sessions.
-func (h *Handler) SetTerminalAdmin(td channelAdmin) { h.td = td }
-
-// SetGatewayAdmins wires the channel admin of each running gateway kind. A
-// session that adopted a conversation of its one gateway is announced and named
-// through that gateway, never through the home gateway, and gets no banner when
-// that gateway is not running.
-func (h *Handler) SetGatewayAdmins(admins map[string]contracts.ChannelAdmin) {
-	h.gatewayAdmins = admins
+// NewHandler builds a Handler. homes opens and tidies the conversations of the
+// sessions. chooser decides what each session runs on. approvals knows which
+// approval modes its backends hold. partDir is the directory under which
+// per-session participant journals live (participants/<name>.log). agents owns the
+// durable agent homes used to provision sessions. mcpSource gives the MCP servers
+// of each session it provisions. folds is the transcript reader it shares with
+// every other view of the sessions.
+func NewHandler(messages *clitext.Messages, homes *home.Desk, sup supervisor, wt Worktrees, fg forges, agents agentStore, st *state.State, chooser *launch.Chooser, approvals Approvals, partDir string, defaultGateways []string, mcpSource MCPSourceOf, folds *transcripts.Cache) *Handler {
+	return &Handler{clock: time.Now, projectionRetireBound: SkillProjectionRetireBound, log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, homes: homes, sup: sup, wt: wt, fg: fg, agents: agents, st: st, mcpSource: mcpSource, launch: chooser, approvals: approvals, partDir: partDir, defaultGateways: defaultGateways, folds: folds}
 }
 
 // SetProjectChanges wires the announcement of a session that changes its project, to its gateways and to the events socket.

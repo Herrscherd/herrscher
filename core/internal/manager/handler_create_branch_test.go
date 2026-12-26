@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
 
 func TestSessionCreatePassesBranchToWorktree(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "beta", "branch", "feature/beta", "base", "session/alpha")); err != nil {
@@ -23,7 +23,7 @@ func TestSessionCreatePassesBranchToWorktree(t *testing.T) {
 
 func TestSessionCreateWithoutBranchKeepsTheSessionBranch(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "gamma")); err != nil {
@@ -36,7 +36,7 @@ func TestSessionCreateWithoutBranchKeepsTheSessionBranch(t *testing.T) {
 
 func TestSessionCreateRefusesAnOptionLikeBranchName(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.sessionCreateRun(localCtx(), args("name", "delta", "branch", "--detach"))
@@ -50,7 +50,7 @@ func TestSessionCreateRefusesAnOptionLikeBranchName(t *testing.T) {
 
 func TestSessionCreateRefusesABranchForASharedSession(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.sessionCreateRun(localCtx(), args("name", "epsilon", "branch", "feature/e", "shared", "true"))
@@ -64,7 +64,7 @@ func TestSessionCreateRefusesABranchForASharedSession(t *testing.T) {
 
 func TestSessionCreateRefusesABranchWithoutAProject(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetWorkspace(t.TempDir()); err != nil {

@@ -30,8 +30,19 @@ var (
 
 type hostedPlugin struct {
 	manifest  contracts.Manifest
+	memory    transport.MemoryCapabilities
 	register  func(*grpc.Server) error
 	closeReal func() error
+}
+
+func (p hostedPlugin) announcement(addr, instanceID string) transport.Announcement {
+	return transport.Announcement{
+		Kind:       p.manifest.Kind,
+		Category:   p.manifest.Category,
+		GrpcAddr:   addr,
+		InstanceID: instanceID,
+		Memory:     p.memory,
+	}
 }
 
 func hostPlugin(ctx context.Context, messages *clitext.Messages, lang i18n.Language, category contracts.Category) (hostedPlugin, error) {
@@ -43,6 +54,7 @@ func hostPlugin(ctx context.Context, messages *clitext.Messages, lang i18n.Langu
 		}
 		return hostedPlugin{
 			manifest: manifest,
+			memory:   transport.MemoryCapabilitiesOf(impl),
 			register: func(s *grpc.Server) error {
 				return registerOnRouter(s, func(r *transport.PluginRouter) error { return transport.RegisterMemorySkeleton(r, impl) })
 			},
@@ -174,9 +186,8 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, args []strin
 		return err
 	}
 	defer conn.Close()
-	ann := transport.Announcement{Kind: hosted.manifest.Kind, Category: hosted.manifest.Category, GrpcAddr: lis.Addr().String(), InstanceID: *instanceID}
 
-	go announceEvery(ctx, conn, ann, announceKey)
+	go announceEvery(ctx, conn, hosted.announcement(lis.Addr().String(), *instanceID), announceKey)
 	go func() { <-ctx.Done(); server.GracefulStop() }()
 	return server.Serve(lis)
 }

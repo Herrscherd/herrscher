@@ -37,7 +37,7 @@ func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 	if err != nil {
 		t.Fatalf("server creds: %v", err)
 	}
-	natsURL, key := startMTLSMemoryPlugin(t, serverCreds)
+	natsURL, key := startRemoteMemory(t, recordingMem{}, grpc.Creds(serverCreds))
 
 	r, err := NewResolverWithTLS(clitext.NewMessages(), categorySet(contracts.CategoryMemory), natsURL, RemoteTLSFromEnv())
 	if err != nil {
@@ -70,7 +70,7 @@ func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 func TestResolverRemoteMemoryRefusesX25519OnlyServer(t *testing.T) {
 	dir := genTestCerts(t)
 	setTLSEnv(t, dir)
-	natsURL, key := startMTLSMemoryPlugin(t, x25519OnlyServerCreds(t, dir))
+	natsURL, key := startRemoteMemory(t, recordingMem{}, grpc.Creds(x25519OnlyServerCreds(t, dir)))
 
 	r, err := NewResolverWithTLS(clitext.NewMessages(), categorySet(contracts.CategoryMemory), natsURL, RemoteTLSFromEnv())
 	if err != nil {
@@ -90,7 +90,7 @@ func TestResolverRemoteMemoryRefusesX25519OnlyServer(t *testing.T) {
 	}
 }
 
-func startMTLSMemoryPlugin(t *testing.T, serverCreds credentials.TransportCredentials) (string, transport.AnnounceKey) {
+func startRemoteMemory(t *testing.T, mem contracts.Memory, opts ...grpc.ServerOption) (string, transport.AnnounceKey) {
 	t.Helper()
 	srv, err := natsserver.NewServer(&natsserver.Options{Host: "127.0.0.1", Port: -1})
 	if err != nil {
@@ -106,8 +106,8 @@ func startMTLSMemoryPlugin(t *testing.T, serverCreds credentials.TransportCreden
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	gs := grpc.NewServer(grpc.Creds(serverCreds))
-	serveSkeleton(t, gs, func(r *transport.PluginRouter) error { return transport.RegisterMemorySkeleton(r, recordingMem{}) })
+	gs := grpc.NewServer(opts...)
+	serveSkeleton(t, gs, func(r *transport.PluginRouter) error { return transport.RegisterMemorySkeleton(r, mem) })
 	go func() { obs.LogCleanup(gs.Serve(lis)) }()
 	t.Cleanup(gs.Stop)
 
@@ -122,6 +122,7 @@ func startMTLSMemoryPlugin(t *testing.T, serverCreds credentials.TransportCreden
 		Category:   contracts.CategoryMemory,
 		GrpcAddr:   lis.Addr().String(),
 		InstanceID: "memory-0",
+		Memory:     transport.MemoryCapabilitiesOf(mem),
 	}
 	stop := make(chan struct{})
 	tick := pollEvery(t, 100*time.Millisecond)

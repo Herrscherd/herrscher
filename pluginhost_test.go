@@ -10,6 +10,10 @@ import (
 	"testing"
 
 	"github.com/nats-io/nats.go"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	transport "github.com/Herrscherd/herrscher-transport"
 )
 
 func TestRunPluginHostFailsClosedOnHalfTLS(t *testing.T) {
@@ -94,5 +98,28 @@ func TestPluginHostHelpNeverShowsTheNATSURL(t *testing.T) {
 	}
 	if strings.Contains(out.String(), "hunter2") {
 		t.Fatalf("plugin-host help shows the NATS password:\n%s", out.String())
+	}
+}
+
+func TestAHostedMemoryAnnouncesTheCapabilitiesItServes(t *testing.T) {
+	t.Setenv("OBSIDIAN_VAULT", t.TempDir())
+	hosted, err := hostPlugin(t.Context(), testMessages(), i18n.English, contracts.CategoryMemory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := hosted.closeReal(); err != nil {
+			t.Error(err)
+		}
+	})
+	want := transport.Announcement{
+		Kind:       "obsidian",
+		Category:   contracts.CategoryMemory,
+		GrpcAddr:   "127.0.0.1:7000",
+		InstanceID: "memory-0",
+		Memory:     transport.MemoryCapabilities{Provisioner: true, Locator: true, Deleter: true},
+	}
+	if got := hosted.announcement("127.0.0.1:7000", "memory-0"); got != want {
+		t.Fatalf("announcement = %+v, want %+v", got, want)
 	}
 }

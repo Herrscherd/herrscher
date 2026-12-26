@@ -17,52 +17,9 @@ import (
 )
 
 func TestResolverRemoteMemoryDials(t *testing.T) {
-	srv, err := natsserver.NewServer(&natsserver.Options{Host: "127.0.0.1", Port: -1})
-	if err != nil {
-		t.Fatalf("nats server: %v", err)
-	}
-	go srv.Start()
-	if !srv.ReadyForConnections(2 * time.Second) {
-		t.Fatal("nats not ready")
-	}
-	t.Cleanup(srv.Shutdown)
+	natsURL, key := startRemoteMemory(t, recordingMem{})
 
-	lis, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	gs := grpc.NewServer()
-	serveSkeleton(t, gs, func(r *transport.PluginRouter) error { return transport.RegisterMemorySkeleton(r, recordingMem{}) })
-	go func() { obs.LogCleanup(gs.Serve(lis)) }()
-	t.Cleanup(gs.Stop)
-
-	nc, err := nats.Connect(srv.ClientURL())
-	if err != nil {
-		t.Fatalf("nats connect: %v", err)
-	}
-	t.Cleanup(nc.Close)
-	key := testAnnounceKey(t)
-	ann := transport.Announcement{
-		Kind:       "sqlite",
-		Category:   contracts.CategoryMemory,
-		GrpcAddr:   lis.Addr().String(),
-		InstanceID: "memory-0",
-	}
-	stop := make(chan struct{})
-	tick := pollEvery(t, 100*time.Millisecond)
-	go func() {
-		for {
-			obs.LogCleanup(transport.Announce(nc, ann, key))
-			select {
-			case <-stop:
-				return
-			case <-tick:
-			}
-		}
-	}()
-	t.Cleanup(func() { close(stop) })
-
-	r := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryMemory), srv.ClientURL())
+	r := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryMemory), natsURL)
 	r.SetAnnounceKey(key)
 	mem, _, err := r.Memory(context.Background(),
 		[]contracts.Plugin{{

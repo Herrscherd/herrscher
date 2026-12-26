@@ -487,6 +487,11 @@ settings guard it:
   authenticated announcement advertises. Without it, the host dials loopback
   addresses only, so plaintext traffic never leaves the machine.
 
+A hosted memory announces which optional capabilities its plugin serves: creating
+the root of a project or an agent, locating a note, deleting one. A session sees a
+remote memory with exactly those, as it would in-process. Host and plugin-host run
+the same build: an announcement with a field the reader does not know is refused.
+
 ## Discovery
 
 `herrscher host discover` lists the machines a session could run on. It reads

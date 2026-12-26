@@ -333,7 +333,7 @@ func (r *Resolver) dialRemoteMemoryOnce(ctx context.Context, _ contracts.Plugin)
 	if err != nil {
 		return nil, err
 	}
-	return transport.DialMemory(ctx, mems[0].GrpcAddr, r.creds)
+	return transport.DialMemory(ctx, mems[0], r.creds)
 }
 
 func (r *Resolver) dialRemoteOrchestratorOnce(ctx context.Context, _ contracts.Plugin) (contracts.Orchestrator, error) {

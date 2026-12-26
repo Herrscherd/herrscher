@@ -429,6 +429,26 @@ func TestRestartDoesNotOpenTheSameIssueAgain(t *testing.T) {
 
 const listingPatience = 10 * time.Second
 
+func (h *harness) readDuringTheOpening(concurrent *sync.WaitGroup) {
+	h.t.Helper()
+	listed := h.forge.nextListing()
+	concurrent.Go(func() {
+		if err := h.poll(h.t); err != nil {
+			h.t.Errorf("the read started during the opening: %v", err)
+		}
+	})
+	select {
+	case <-listed:
+	case <-time.After(listingPatience):
+		h.t.Error("the read started during the opening never listed the issues")
+		return
+	}
+	lockFree := !h.poller.Deciding()
+	if lockFree {
+		concurrent.Wait()
+	}
+}
+
 func TestConcurrentTicksOpenOneSession(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
@@ -437,20 +457,7 @@ func TestConcurrentTicksOpenOneSession(t *testing.T) {
 	var concurrent sync.WaitGroup
 	h.creator.beforeAdd = func() {
 		h.creator.beforeAdd = nil
-		listed := h.forge.nextListing()
-		concurrent.Go(func() {
-			if err := h.poll(t); err != nil {
-				t.Errorf("the read started during the opening: %v", err)
-			}
-		})
-		select {
-		case <-listed:
-		case <-time.After(listingPatience):
-			t.Fatal("the read started during the opening never listed the issues")
-		}
-		if !h.poller.Deciding() {
-			concurrent.Wait()
-		}
+		h.readDuringTheOpening(&concurrent)
 	}
 	if err := h.poll(t); err != nil {
 		t.Errorf("the read that opens the session: %v", err)

@@ -106,7 +106,7 @@ func TestLogOmitsAnEntryWithNothingShown(t *testing.T) {
 
 func TestLogOfAnUnknownSessionIsEmpty(t *testing.T) {
 	for _, name := range []string{"ghost", "../../../etc/passwd", "///"} {
-		if out := requireRead(t, recorded{}, "log", "--name", name, "--json"); out != "[]" {
+		if out := requireRead(t, make(recorded), "log", "--name", name, "--json"); out != "[]" {
 			t.Fatalf("log of %q = %q, want []", name, out)
 		}
 	}

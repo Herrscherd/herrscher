@@ -8,10 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionview"
@@ -102,7 +99,7 @@ func (r *rig) said(t *testing.T, name string, entries ...transcripts.Entry) {
 
 func (r *rig) listJSON(t *testing.T) string {
 	t.Helper()
-	return printed(t, cli.Rows(r.view().DetailedRows(t.Context())))
+	return printed(t, r.view().DetailedRows(t.Context()))
 }
 
 func (r *rig) listed(t *testing.T) []map[string]any {
@@ -117,9 +114,10 @@ func (r *rig) listed(t *testing.T) []map[string]any {
 
 func (r *rig) row(t *testing.T, name string) protocol.SessionRow {
 	t.Helper()
-	for _, row := range r.view().DetailedRows(t.Context()) {
-		if row.Name == name {
-			return row
+	rows := r.view().DetailedRows(t.Context())
+	for idx := range rows {
+		if rows[idx].Name == name {
+			return rows[idx]
 		}
 	}
 	t.Fatalf("no row for %q", name)
@@ -133,11 +131,11 @@ func recordedRow(t *testing.T, session state.Session) protocol.SessionRow {
 
 func printed(t *testing.T, value any) string {
 	t.Helper()
-	out, err := cli.Render(clitext.NewMessages(), cli.JSONText(value), nil, true, i18n.English)
+	out, err := json.Marshal(value)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return out
+	return string(out)
 }
 
 func objectIn(t *testing.T, row map[string]any, key string) map[string]any {

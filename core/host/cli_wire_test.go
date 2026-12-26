@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -93,23 +95,33 @@ func TestWiredManagerRefusesAnUnknownAccount(t *testing.T) {
 }
 
 func TestWiredSessionVerbsRenderInTheOperatorLanguage(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
-		t.Fatal(err)
-	}
+	path := filepath.Join(t.TempDir(), "state.json")
+	st := state.NewState(path)
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "budget-fr", Vendor: backendfixture.Kind}, nil); err != nil {
 		t.Fatal(err)
 	}
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind, Language: i18n.French}, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil, transcripts.NewCache(discardLogger()))
-	reg := cli.NewRegistry(clitext.NewMessages())
-	mountSessionSettingsForTest(t, reg, st, hdl)
-	result, err := reg.Run(principalCtx(t, authz.LocalPrincipal), []string{nsSession, "set-budget"}, contracts.Input{Args: map[string]string{"name": "budget-fr", "cost-cap": "5"}})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	options := Options{Runtime: testRuntime(t), StatePath: path, DefaultCmd: backendfixture.Kind, Language: i18n.French, Warnings: io.Discard}
+	reg, _, err := buildTestRegistry(ctx, options, st, supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil), nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
 	if err != nil {
-		t.Fatalf("set-budget: %v", err)
+		t.Fatal(err)
 	}
-	got, ok := renderedOK(result, false)
-	if !ok || !strings.Contains(got, "budget mis à jour") {
-		t.Fatalf("set-budget reply = %q, want it rendered in the operator language (French)", got)
+	for _, tc := range []struct {
+		verb  string
+		value map[string]string
+		want  string
+	}{
+		{"set-budget", map[string]string{"name": "budget-fr", "cost-cap": "5"}, "budget mis à jour"},
+		{"rename", map[string]string{"name": "budget-fr", "to": "budget-fr"}, "porte déjà ce nom"},
+	} {
+		result, err := reg.Run(principalCtx(t, authz.LocalPrincipal), []string{nsSession, tc.verb}, contracts.Input{Args: tc.value})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.verb, err)
+		}
+		if got, ok := renderedOK(result, false); !ok || !strings.Contains(got, tc.want) {
+			t.Fatalf("%s reply = %q, want it rendered in the operator language (French)", tc.verb, got)
+		}
 	}
 }
 

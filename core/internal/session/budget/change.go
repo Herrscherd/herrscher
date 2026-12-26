@@ -5,10 +5,10 @@ type Cap string
 
 // The caps a session may carry.
 const (
-	CostCap        Cap = "cost-cap"
-	TokenCap       Cap = "token-cap"
-	CohortCostCap  Cap = "cohort-cost-cap"
-	CohortTokenCap Cap = "cohort-token-cap"
+	CostCap       Cap = "cost-cap"
+	TokCap        Cap = "token-cap"
+	CohortCostCap Cap = "cohort-cost-cap"
+	CohortTokCap  Cap = "cohort-token-cap"
 )
 
 // Change is what to set on the caps of a session. A cap left nil keeps its value, and zero lifts it.
@@ -35,9 +35,9 @@ func (c Change) firstAbove(ceilings Caps) (Cap, float64, bool) {
 		above   bool
 	}{
 		{CostCap, ceilings.Cost, above(c.Cost, ceilings.Cost)},
-		{TokenCap, float64(ceilings.Tokens), above(c.Tokens, ceilings.Tokens)},
+		{TokCap, float64(ceilings.Tokens), above(c.Tokens, ceilings.Tokens)},
 		{CohortCostCap, ceilings.CohortCost, above(c.CohortCost, ceilings.CohortCost)},
-		{CohortTokenCap, float64(ceilings.CohortTokens), above(c.CohortTokens, ceilings.CohortTokens)},
+		{CohortTokCap, float64(ceilings.CohortTokens), above(c.CohortTokens, ceilings.CohortTokens)},
 	} {
 		if limit.above {
 			return limit.name, limit.ceiling, true

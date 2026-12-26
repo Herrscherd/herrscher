@@ -23,12 +23,17 @@ func TestTheChannelOfASessionIsShownByItsGateway(t *testing.T) {
 	}
 }
 
-func TestTheChannelOfATerminalHomeIsShownBare(t *testing.T) {
-	h, _, _, _, _, st := newTestHandler(t, "terminal")
-	if err := st.SetHome(state.HomeRef{ID: "term-home", Type: "terminal"}); err != nil {
+type bareChannels struct{ *fakeChannelAdmin }
+
+func (bareChannels) ChannelRef(channelID string) string { return channelID }
+
+func TestTheChannelOfATerminalSessionIsShownByTheTerminal(t *testing.T) {
+	h, _, _, _, _, st := newTestHandler(t, "category")
+	h.SetTerminalAdmin(bareChannels{&fakeChannelAdmin{channelKind: "terminal", idPrefix: "terminal/"}})
+	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := h.ChannelRef(state.Session{Name: "alpha", ChannelID: "terminal/alpha-1", Type: "text"}); got != "terminal/alpha-1" {
-		t.Fatalf("channel = %q, want the bare identifier", got)
+		t.Fatalf("channel = %q, want the terminal reference", got)
 	}
 }

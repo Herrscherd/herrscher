@@ -26,7 +26,7 @@ type world struct {
 }
 
 func newWorld(sessions ...Session) *world {
-	w := &world{sessions: map[string]Session{}, spent: map[string]Spent{}}
+	w := &world{sessions: make(map[string]Session), spent: make(map[string]Spent)}
 	for _, session := range sessions {
 		w.sessions[session.Name] = session
 		w.cohort = append(w.cohort, session.Name)

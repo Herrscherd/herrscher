@@ -40,8 +40,8 @@ func newBudgetBox(t *testing.T, sessions ...state.Session) *budgetBox {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, session := range sessions {
-		if err := st.AddSessionInSlot(session, nil); err != nil {
+	for idx := range sessions {
+		if err := st.AddSessionInSlot(sessions[idx], nil); err != nil {
 			t.Fatal(err)
 		}
 	}

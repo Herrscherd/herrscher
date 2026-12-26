@@ -27,8 +27,8 @@ type recorded map[string]recordedSession
 
 func (r recorded) Entries() []roster.Entry {
 	entries := make([]roster.Entry, 0, len(r))
-	for _, session := range r {
-		entries = append(entries, session.entry)
+	for name := range r {
+		entries = append(entries, r[name].entry)
 	}
 	return entries
 }
@@ -113,11 +113,11 @@ func TestListTellsThatNoSessionIsActive(t *testing.T) {
 		i18n.French:      "Aucune session active.",
 		i18n.Language(0): "No active sessions.",
 	} {
-		if out, err := readIn(t, recorded{}, lang, "list"); err != nil || out != want {
+		if out, err := readIn(t, make(recorded), lang, "list"); err != nil || out != want {
 			t.Fatalf("empty list in %s = %q, err = %v, want %q", lang, out, err, want)
 		}
 	}
-	if out := requireRead(t, recorded{}, "list", "--json"); out != "[]" {
+	if out := requireRead(t, make(recorded), "list", "--json"); out != "[]" {
 		t.Fatalf("empty list as JSON = %q, want []", out)
 	}
 }
@@ -186,7 +186,7 @@ func TestAReadRefusesASessionNobodyRecorded(t *testing.T) {
 		{"get-mode", "--name", "ghost"},
 		{"history", "--name", "ghost"},
 	} {
-		_, err := readIn(t, recorded{}, i18n.English, args...)
+		_, err := readIn(t, make(recorded), i18n.English, args...)
 		var missing *roster.NotFoundError
 		if !errors.As(err, &missing) || missing.Name != "ghost" {
 			t.Fatalf("session %s = %v, want ghost told as not found", strings.Join(args, " "), err)

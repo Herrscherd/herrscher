@@ -46,9 +46,9 @@ func SetBudget(name func(verb string) contracts.Name, needs BudgetNeeds) contrac
 	}).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(string(budget.CostCap), clitext.CmdParamSessionSetBudgetCostCap, false).
-		Param(string(budget.TokenCap), clitext.CmdParamSessionSetBudgetTokCap, false).
+		Param(string(budget.TokCap), clitext.CmdParamSessionSetBudgetTokCap, false).
 		Param(string(budget.CohortCostCap), clitext.CmdParamSessionSetBudgetCohortCostCap, false).
-		Param(string(budget.CohortTokenCap), clitext.CmdParamSessionSetBudgetCohortTokCap, false).
+		Param(string(budget.CohortTokCap), clitext.CmdParamSessionSetBudgetCohortTokCap, false).
 		Param(paramScope, clitext.CmdParamSessionSetBudgetScope, false)
 }
 
@@ -57,9 +57,9 @@ func BudgetChange(input contracts.Input) (budget.Change, error) {
 	var change budget.Change
 	unread := cmp.Or(
 		readCap(input, budget.CostCap, amount, &change.Cost),
-		readCap(input, budget.TokenCap, count, &change.Tokens),
+		readCap(input, budget.TokCap, count, &change.Tokens),
 		readCap(input, budget.CohortCostCap, amount, &change.CohortCost),
-		readCap(input, budget.CohortTokenCap, count, &change.CohortTokens),
+		readCap(input, budget.CohortTokCap, count, &change.CohortTokens),
 	)
 	if unread != nil {
 		return budget.Change{}, unread

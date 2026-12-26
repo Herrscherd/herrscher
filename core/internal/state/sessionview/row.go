@@ -6,7 +6,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -138,12 +137,24 @@ func previousAgentsOf(agents []state.ClosedAgent) []protocol.SessionPreviousAgen
 
 func pullRequestOf(record forge.PullRequestRecord) *protocol.SessionPullRequest {
 	row := &protocol.SessionPullRequest{
-		Number: record.Number, State: protocol.SessionPullRequestState(clitext.PullRequestStateID(record.State)), Draft: record.Draft, URL: record.URL,
+		Number: record.Number, State: pullRequestStateOf(record.State), Draft: record.Draft, URL: record.URL,
 	}
 	if record.Checks != contracts.ChecksUnknown {
 		row.Checks = protocol.SessionChecks(record.Checks.String())
 	}
 	return row
+}
+
+func pullRequestStateOf(state contracts.PullRequestState) protocol.SessionPullRequestState {
+	switch state {
+	case contracts.PullRequestOpen:
+		return protocol.SessionPullRequestOpen
+	case contracts.PullRequestClosed:
+		return protocol.SessionPullRequestClosed
+	case contracts.PullRequestMerged:
+		return protocol.SessionPullRequestMerged
+	}
+	return protocol.SessionPullRequestUnknown
 }
 
 func issueOf(claim forge.IssueClaim) *protocol.SessionIssue {

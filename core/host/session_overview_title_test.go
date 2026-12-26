@@ -23,7 +23,7 @@ func TestSessionOverviewJSONCarriesTheTitleOnlyWhenSet(t *testing.T) {
 	}
 	reg := mountSessionReads(t, sessionReadSource{overview: overviewSource{
 		st:        st,
-		branches:  &fakeWTC{},
+		branches:  fakeBranches{},
 		partDir:   t.TempDir(),
 		sessions:  newSessionTable(clitext.NewMessages(), nil, nil),
 		approvals: testApprovals(t),

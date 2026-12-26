@@ -3,6 +3,7 @@ package host
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -10,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 func TestErrorsIsSurvivesATypedNilRemoteResolveError(t *testing.T) {
@@ -32,9 +34,6 @@ func typedNilLocalizables() []error {
 		(*gatewayEnvUnsupportedError)(nil),
 		(*unsafeTarMemberError)(nil),
 		(*remoteAccountError)(nil),
-		(*orphanedSessionError)(nil),
-		(*seedTimedOutError)(nil),
-		(*orphanReportError)(nil),
 	}
 }
 
@@ -106,5 +105,23 @@ func TestSessionlessOperatorFrenchReachesTheWrappedMessage(t *testing.T) {
 	wantWrapped := "commande refusée: " + want
 	if gotWrapped != wantWrapped {
 		t.Fatalf("fmt-wrapped sessionless fr operator got %q, want %q", gotWrapped, wantWrapped)
+	}
+}
+
+func TestModelErrorsRenderInFrench(t *testing.T) {
+	messages := clitext.NewMessages()
+	mismatch := &modelcatalog.BackendMismatchError{Model: "gum-mini", Owner: "cedar", Requested: "banyan"}
+	if got := errorText(messages, i18n.French, mismatch); !strings.Contains(got, "le modèle « gum-mini » appartient au backend « cedar »") {
+		t.Fatalf("French mismatch error = %q", got)
+	}
+	if got := errorText(messages, i18n.English, mismatch); got != mismatch.Error() {
+		t.Fatalf("English mismatch error = %q, want %q", got, mismatch.Error())
+	}
+	unknown := &modelcatalog.UnknownModelError{Model: "nope", Policy: "gateway-only"}
+	if got := errorText(messages, i18n.French, unknown); !strings.Contains(got, "modèle inconnu « nope »") {
+		t.Fatalf("French unknown model error = %q", got)
+	}
+	if got := errorText(messages, i18n.English, unknown); got != unknown.Error() {
+		t.Fatalf("English unknown model error = %q, want %q", got, unknown.Error())
 	}
 }

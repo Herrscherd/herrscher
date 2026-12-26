@@ -66,7 +66,6 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	}
 	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
-	h.coordinator = &recordingCoord{}
 	if withDesk {
 		h.asked = consentOver(st, approvalTab)
 	}

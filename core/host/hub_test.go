@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -293,52 +292,6 @@ func TestHubReconcileGoLiveGoDead(t *testing.T) {
 	h.mu.Unlock()
 	if stillUp {
 		t.Fatal("reconcile did not tear down the removed session")
-	}
-}
-
-type stubForgetCoord struct{ forgotten []string }
-
-func (s *stubForgetCoord) Handoff(context.Context, contracts.HandoffRequest) (string, error) {
-	return "", nil
-}
-
-func (s *stubForgetCoord) Delegate(context.Context, contracts.DelegateRequest) (string, error) {
-	return "", nil
-}
-
-func (s *stubForgetCoord) Report(context.Context, contracts.ReportRequest) (string, error) {
-	return "", nil
-}
-
-func (s *stubForgetCoord) Merge(context.Context, contracts.MergeRequest) (string, error) {
-	return "", nil
-}
-
-func (s *stubForgetCoord) Seal(context.Context, contracts.SealRequest) (string, error) {
-	return "", nil
-}
-
-func (s *stubForgetCoord) FanOut(context.Context, contracts.FanOutRequest) ([]string, error) {
-	return nil, nil
-}
-
-func (s *stubForgetCoord) Route(context.Context, contracts.RouteRequest) (string, string, error) {
-	return "", "", nil
-}
-func (s *stubForgetCoord) forget(name string) { s.forgotten = append(s.forgotten, name) }
-
-func TestGoDeadCallsForget(t *testing.T) {
-	stub := &stubForgetCoord{}
-	h := testHub(t, &hub{
-		messages:      clitext.NewMessages(),
-		warnings:      io.Discard,
-		coordinator:   stub,
-		live:          make(map[string]liveSession),
-		teardownGrace: defaultTeardownGrace,
-	})
-	h.goDead("worker")
-	if len(stub.forgotten) != 1 || stub.forgotten[0] != "worker" {
-		t.Fatalf("goDead devrait appeler forget(\"worker\"): %v", stub.forgotten)
 	}
 }
 

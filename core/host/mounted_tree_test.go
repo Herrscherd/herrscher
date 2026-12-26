@@ -86,7 +86,7 @@ func TestADeclaredUnreconciledLeafSkipsTheReconciliationAndAnOrdinaryLeafDoesNot
 		{nsSession, verbSeed, "--name", "s1"},
 		{nsSession, "fork", "--name", "s1"},
 		{nsSession, verbHandoff, "--name", "s1"},
-		{nsSession, verbSeal},
+		{nsSession, "seal"},
 	} {
 		if h.reconciles(args) {
 			t.Fatalf("%v reconciles, but it is declared unreconciled", args)
@@ -96,7 +96,7 @@ func TestADeclaredUnreconciledLeafSkipsTheReconciliationAndAnOrdinaryLeafDoesNot
 		nsSession + " " + verbSeed:    seedLimit,
 		nsSession + " fork":           sessionSpawnLimit,
 		nsSession + " " + verbHandoff: handoffLimit,
-		nsSession + " " + verbSeal:    sessionMergeLimit,
+		nsSession + " seal":           sessionMergeLimit,
 	} {
 		if got := h.reg.DeclaredBound(strings.Fields(args)); got != want {
 			t.Fatalf("%s bound = %v, want its declared %v", args, got, want)

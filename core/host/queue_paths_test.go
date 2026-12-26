@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -65,17 +67,23 @@ func TestAFullQueueRefusingASeedAndWaitAnnouncesItOnceWhenItsSendIsCancelled(t *
 	}
 }
 
+func reportingTo(sessions *sessionTable) *coordination.Coordinator {
+	world := newCoordinationWorld(&fakeLifecycle{}, state.Session{Name: "api", Worktree: "/wt/api"}, state.Session{Name: "worker", Worktree: "/wt/worker", Parent: "api"})
+	world.inbox = sessions
+	return world.coordinator()
+}
+
 func TestASeedRetriedAgainstAFullQueueIsAnnouncedOnceWhenItIsGivenUp(t *testing.T) {
 	driver, tap := fullQueueDriver(t, 10*time.Millisecond)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register(driver)
-	c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
+	c := reportingTo(sessions)
 	ctx, cancel := context.WithTimeout(t.Context(), 400*time.Millisecond)
 	defer cancel()
-	if c.seedWithRetry(ctx, "api", "tâche relancée", backlog.Handoff{}) {
-		t.Fatal("seedWithRetry delivered into a full queue")
+	if _, err := c.Report(ctx, contracts.ReportRequest{FromSession: "worker", Summary: "tâche relancée"}); err == nil {
+		t.Fatal("the report was delivered into a full queue")
 	}
-	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche relancée" {
+	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || !strings.Contains(got[0], "tâche relancée") {
 		t.Fatalf("abandoned %q after the retries, want the task announced once and not per attempt", got)
 	}
 }
@@ -99,11 +107,11 @@ func TestASeedRetriedUntilItsAttemptsRunOutIsAnnouncedOnce(t *testing.T) {
 		driver, tap := fullQueueDriver(t, 10*time.Millisecond)
 		sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 		sessions.register(driver)
-		c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
-		if c.seedWithRetry(context.Background(), "api", "tâche épuisée", backlog.Handoff{}) {
-			t.Fatal("seedWithRetry delivered into a full queue")
+		c := reportingTo(sessions)
+		if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "worker", Summary: "tâche épuisée"}); err == nil {
+			t.Fatal("the report was delivered into a full queue")
 		}
-		if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche épuisée" {
+		if got := abandonedTexts(tap.snapshot()); len(got) != 1 || !strings.Contains(got[0], "tâche épuisée") {
 			t.Fatalf("abandoned %q after the attempts ran out, want the task announced exactly once", got)
 		}
 	})

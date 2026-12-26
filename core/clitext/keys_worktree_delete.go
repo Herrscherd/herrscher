@@ -4,6 +4,7 @@ package clitext
 const (
 	CmdParamWorktreeDeletePath  = "cli.help.param.worktree.delete.path"
 	CmdParamWorktreeDeleteForce = "cli.help.param.worktree.delete.force"
+	CmdParamWorktreeDeleteHost  = "cli.help.param.worktree.delete.host"
 
 	WorktreeDeletePathRefused = "cli.worktree.delete.path_refused"
 	WorktreeDeleteOccupied    = "cli.worktree.delete.occupied"
@@ -16,6 +17,7 @@ func worktreeDeleteKeys() map[Key][]string {
 	return map[Key][]string{
 		CmdParamWorktreeDeletePath:  nil,
 		CmdParamWorktreeDeleteForce: nil,
+		CmdParamWorktreeDeleteHost:  nil,
 
 		WorktreeDeletePathRefused: {ParamPath},
 		WorktreeDeleteOccupied:    {ParamName},

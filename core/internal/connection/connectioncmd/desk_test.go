@@ -312,8 +312,9 @@ func (d *desk) listed() map[string]connection.Listed {
 		d.t.Fatal(err)
 	}
 	byID := make(map[string]connection.Listed, len(rows))
-	for _, row := range rows {
-		byID[row.ID] = row
+	for index := range rows {
+		row := &rows[index]
+		byID[row.ID] = *row
 	}
 	return byID
 }

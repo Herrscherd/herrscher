@@ -618,6 +618,16 @@ left under `.herrscher-sessions/<instance>/` with no session appears as an orpha
 with `"session": null`. A plain directory there that is not a worktree of the
 repository is skipped.
 
+Each entry carries a `host` field: `""` for this machine, and the name of the
+declared host for a worktree read on that host. The declared hosts are read in
+parallel, each within 30 seconds, and only their worktrees are read: a host
+never answers for the hosts it declares. A host that does not answer is named in
+`"unreachable"`, sorted, and that key is absent when every host answered. The
+sessions of this machine placed on a host are sent with the request, so a worktree
+of that host is named with its session, archived or not, and is not free, as it
+would be locally. A worktree of a host whose path is not absolute, or whose path,
+repo, branch, base, head or session holds a control character, is dropped from the answer.
+
 ```json
 {"worktrees": [
   {"path": "/repo/.herrscher-sessions/ab12/alpha", "repo": "/repo",
@@ -716,7 +726,14 @@ is not atomic with it.
 
 `herrscher worktree delete --path=<chemin> [--force] --json` removes one worktree
 of a project. The path must be exactly the `path` that `worktree list` gives for
-it. The branch of the worktree is kept: the command never deletes a branch.
+it. With `--host=<nom>`, the worktree is removed on that declared host instead,
+and the path is the one that the host gives in its `worktree list`; an unknown
+host is refused with a localized message. The host runs the same removal as a
+local one, with the sessions of this machine placed on it: a worktree held by a
+session is refused even with `--force`, and so are a path that the host does not
+list, a broken folder, a HEAD that no branch or tag reaches, and a dirty worktree
+unless `--force` is given. The refusal comes back with the same localized reason.
+The branch of the worktree is kept: the command never deletes a branch.
 It is an admin verb: an owner or an operator runs it, a member or a viewer is
 refused, and every session and steward is refused whatever its role
 (`never-for-session`), as with `prune-merged`. Its answer is

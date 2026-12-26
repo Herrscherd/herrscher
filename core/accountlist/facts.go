@@ -28,7 +28,10 @@ const (
 	AuthKey          AuthMode = "key"
 )
 
-const maxLimitRows = 8
+const (
+	maxLimitRows   = 8
+	maxRenewalSkew = 24 * time.Hour
+)
 
 // LimitRow is one limit of an account: its window, what share of it is used and when it resets.
 type LimitRow struct {
@@ -47,6 +50,8 @@ type Facts struct {
 	Limits       []LimitRow   `json:"limits,omitempty"`
 	ProjectCount *int         `json:"projectCount,omitempty"`
 	KeyHint      string       `json:"keyHint,omitempty"`
+	Issuer       string       `json:"issuer,omitempty"`
+	RenewedAt    time.Time    `json:"renewedAt,omitzero"`
 }
 
 func (f Facts) trusted() Facts {
@@ -62,11 +67,25 @@ func (f Facts) trusted() Facts {
 	if !ValidLabel(f.KeyHint) {
 		f.KeyHint = ""
 	}
+	if !ValidLabel(f.Issuer) {
+		f.Issuer = ""
+	}
+	if !f.RenewedAt.IsZero() && !renewalPlausible(f.RenewedAt, time.Now()) {
+		f.RenewedAt = time.Time{}
+	}
 	if f.ProjectCount != nil && *f.ProjectCount < 0 {
 		f.ProjectCount = nil
 	}
 	f.Limits = trustedLimits(f.Limits)
 	return f
+}
+
+func renewalPlausible(at, now time.Time) bool {
+	return !at.Before(earliestRenewal()) && !at.After(now.Add(maxRenewalSkew))
+}
+
+func earliestRenewal() time.Time {
+	return time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC)
 }
 
 func trustedLimits(rows []LimitRow) []LimitRow {

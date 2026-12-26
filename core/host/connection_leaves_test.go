@@ -32,9 +32,9 @@ func connectionLeafRun(t *testing.T, reg *cli.Registry, who, verb string, input 
 }
 
 func connectionRowDefault(rows []connection.Listed, id string) (bool, bool) {
-	for _, row := range rows {
-		if row.ID == id {
-			return row.Default, true
+	for index := range rows {
+		if rows[index].ID == id {
+			return rows[index].Default, true
 		}
 	}
 	return false, false

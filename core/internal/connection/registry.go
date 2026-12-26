@@ -80,6 +80,7 @@ type Listed struct {
 	LastUsed *time.Time
 	KeyStore string
 	KeyHint  string
+	Issuer   string
 }
 
 // List returns every connection, without any hint about its key.

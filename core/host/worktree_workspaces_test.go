@@ -81,7 +81,7 @@ func TestRecordedWorkspacesListsTheProjectsWithTheirRepositories(t *testing.T) {
 	}
 }
 
-func TestRecordedWorkspacesListsTheSessionsOfThisMachineOnly(t *testing.T) {
+func TestRecordedWorkspacesListsEverySessionWithTheHostItRunsOn(t *testing.T) {
 	_, workspaces := newRecordedWorkspaces(t)
 	recordSession(t, workspaces, state.Session{Name: "here", Worktree: "/ws/work/here", Repo: "work"})
 	recordSession(t, workspaces, state.Session{Name: "done", Worktree: "/ws/work/done", Archived: true})
@@ -91,6 +91,7 @@ func TestRecordedWorkspacesListsTheSessionsOfThisMachineOnly(t *testing.T) {
 	want := []worktree.Occupant{
 		{Session: "here", Path: "/ws/work/here", Repository: "work"},
 		{Session: "done", Path: "/ws/work/done", Archived: true},
+		{Session: "away", Path: "/ws/work/away", Host: "box"},
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("occupants = %+v, want %+v", got, want)

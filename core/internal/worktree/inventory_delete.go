@@ -40,6 +40,9 @@ func (i *Inventory) DeleteWorktree(ctx context.Context, path string, force bool)
 		if err := i.requireReachableHead(ctx, path); err != nil {
 			return err
 		}
+		if err := i.requireClean(ctx, path); err != nil {
+			return err
+		}
 	}
 	return i.checkouts.RemoveAt(ctx, spot.repository, path, force)
 }
@@ -68,6 +71,17 @@ func (i *Inventory) requireReachableHead(ctx context.Context, path string) error
 		return err
 	}
 	return refuse(RefusedOrphanCommit, strings.TrimSpace(string(short)))
+}
+
+func (i *Inventory) requireClean(ctx context.Context, path string) error {
+	clean, err := i.checkouts.IsCleanAt(ctx, path)
+	if err != nil {
+		return err
+	}
+	if !clean {
+		return refuse(RefusedUncommitted, path)
+	}
+	return nil
 }
 
 func (i *Inventory) deletable(path string) (place, error) {

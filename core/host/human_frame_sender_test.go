@@ -116,28 +116,28 @@ func TestHandoffIsSeededWithoutDelegatedSender(t *testing.T) {
 func TestHumanFrameSenderPerOrigin(t *testing.T) {
 	cases := []struct {
 		name          string
-		trigger       func(ctx context.Context, d *sessionDriver)
+		trigger       func(ctx context.Context, d *live.Session)
 		wantWho       string
 		wantDelegated bool
 	}{
 		{
 			name: "agent delegated",
-			trigger: func(_ context.Context, d *sessionDriver) {
-				_ = d.engine.Seed("task", backlog.Handoff{Delegated: true})
+			trigger: func(_ context.Context, d *live.Session) {
+				_ = d.Engine.Seed("task", backlog.Handoff{Delegated: true})
 			},
 			wantWho:       "handoff",
 			wantDelegated: true,
 		},
 		{
 			name:    "handoff",
-			trigger: func(_ context.Context, d *sessionDriver) { _ = d.engine.Seed("task", backlog.Handoff{}) },
+			trigger: func(_ context.Context, d *live.Session) { _ = d.Engine.Seed("task", backlog.Handoff{}) },
 			wantWho: "handoff",
 		},
 		{
 			name: "seed",
-			trigger: func(ctx context.Context, d *sessionDriver) {
+			trigger: func(ctx context.Context, d *live.Session) {
 				go func() {
-					if _, err := d.backlog.Ask(ctx, "task", newTurnID()); err != nil && ctx.Err() == nil {
+					if _, err := d.Backlog.Ask(ctx, "task", newTurnID()); err != nil && ctx.Err() == nil {
 						panic(err)
 					}
 				}()
@@ -146,8 +146,8 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 		},
 		{
 			name: "gateway",
-			trigger: func(ctx context.Context, d *sessionDriver) {
-				if err := d.engine.Submit(ctx, contracts.Inbound{
+			trigger: func(ctx context.Context, d *live.Session) {
+				if err := d.Engine.Submit(ctx, contracts.Inbound{
 					Author:       "alice",
 					Text:         "task",
 					Conversation: contracts.Conversation{Gateway: "terminal", ID: "chan-1"},
@@ -165,7 +165,7 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 			d, emitted := identifiedTestDriver(toBridge, fromBridge)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			go d.engine.Run(ctx)
+			go d.Engine.Run(ctx)
 
 			tc.trigger(ctx, d)
 			human := receiveTurnEvent(t, emitted)

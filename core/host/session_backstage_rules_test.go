@@ -160,13 +160,13 @@ func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 		link:      agent.link(),
 	})
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.register("w1", d)
+	sessions.register(d)
 	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "corrige X"}}
 
 	if err := sendToSession(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), sessions, input); err != nil {
 		t.Fatalf("send from a session: %v", err)
 	}
-	item, ok := d.backlog.Next()
+	item, ok := d.Backlog.Next()
 	if !ok || item.Exchange != (exchange.Exchange{From: "lead", Genre: exchange.Message}) {
 		t.Fatalf("queued exchange = %+v, want from lead, genre message", item.Exchange)
 	}
@@ -187,13 +187,13 @@ func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 		link:      bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 1)),
 	})
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.register("w1", d)
+	sessions.register(d)
 	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "bonjour"}}
 
 	if err := sendToSession(context.Background(), sessions, input); err != nil {
 		t.Fatalf("send from the operator: %v", err)
 	}
-	item, ok := d.backlog.Next()
+	item, ok := d.Backlog.Next()
 	if !ok || item.Exchange != (exchange.Exchange{}) || item.Event.Who != "you" {
 		t.Fatalf("queued item = %+v, want no exchange and author you", item)
 	}
@@ -216,7 +216,7 @@ func TestAbandonedSessionMessageReachesOnlyTheTap(t *testing.T) {
 		Exchange: exchange.Exchange{From: "lead", Genre: exchange.Message},
 	}
 
-	d.backlog.Abandon(context.Background(), item)
+	d.Backlog.Abandon(context.Background(), item)
 	if len(tapped) == 0 {
 		t.Fatal("the tap did not receive the abandoned session message")
 	}

@@ -360,14 +360,14 @@ func TestASendThroughTheGatewayPathIsRoutedToTheChild(t *testing.T) {
 	}
 }
 
-func wireRoutedTable(t *testing.T, h *hub) (*sessionDriver, *sessionDriver) {
+func wireRoutedTable(t *testing.T, h *hub) (*live.Session, *live.Session) {
 	t.Helper()
 	table := newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
 	table.routes = h.routeMention
 	lead := testDriver(driverNeeds{name: "lead", sessions: table})
 	worker := testDriver(driverNeeds{name: "worker", sessions: table})
-	table.register("lead", lead)
-	table.register("worker", worker)
+	table.register(lead)
+	table.register(worker)
 	h.sessions = table
 	return lead, worker
 }

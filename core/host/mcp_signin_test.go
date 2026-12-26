@@ -73,7 +73,7 @@ type signInFixture struct {
 	keeper   *mcpregistry.Keeper
 	arrivals *signinwait.Arrivals
 	notice   *recordedSignInNotice
-	driver   *sessionDriver
+	driver   *live.Session
 	agent    standInAgent
 	tap      *socketTap
 }
@@ -128,9 +128,9 @@ func sameRendering(got, want contracts.Notice) bool {
 	return got.Code == want.Code
 }
 
-func runAwaitSignIns(ctx context.Context, driver *sessionDriver) <-chan signinwait.Outcome {
+func runAwaitSignIns(ctx context.Context, driver *live.Session) <-chan signinwait.Outcome {
 	done := make(chan signinwait.Outcome, 1)
-	go func() { done <- driver.signIns.Await(ctx) }()
+	go func() { done <- driver.SignIns.Await(ctx) }()
 	return done
 }
 
@@ -157,7 +157,7 @@ func awaitAnnouncement(t *testing.T, notice *recordedSignInNotice) {
 func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
 
-	if outcome := fixture.driver.signIns.Await(context.Background()); outcome == signinwait.Ready {
+	if outcome := fixture.driver.SignIns.Await(context.Background()); outcome == signinwait.Ready {
 		t.Fatal("the turn resumed although the server is still to sign in")
 	}
 	if len(fixture.notice.posted) != 1 {
@@ -195,7 +195,7 @@ func TestSignInNoticeFollowsTheConversationLanguage(t *testing.T) {
 	fixture := newSpokenSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait, i18n.French)
 	fixture.notice.lang = i18n.French
 
-	fixture.driver.signIns.Await(context.Background())
+	fixture.driver.SignIns.Await(context.Background())
 	if len(fixture.notice.posted) != 1 {
 		t.Fatalf("posted %d notices, want 1", len(fixture.notice.posted))
 	}
@@ -214,7 +214,7 @@ func TestSignInExpiryNamesEveryServerStillWaiting(t *testing.T) {
 		t.Fatalf("SetMCPDefaultUse: %v", err)
 	}
 
-	if outcome := fixture.driver.signIns.Await(context.Background()); outcome != signinwait.Expired {
+	if outcome := fixture.driver.SignIns.Await(context.Background()); outcome != signinwait.Expired {
 		t.Fatalf("outcome = %v, want the wait to expire", outcome)
 	}
 	expired := fixture.notice.told[len(fixture.notice.told)-1]
@@ -263,7 +263,7 @@ func TestUserInterruptEndsTheSuspendedTurn(t *testing.T) {
 
 	done := runAwaitSignIns(context.Background(), fixture.driver)
 	awaitAnnouncement(t, fixture.notice)
-	fixture.driver.engine.Interrupt()
+	fixture.driver.Engine.Interrupt()
 
 	if outcome := awaitOutcome(t, done); outcome != signinwait.Interrupted {
 		t.Fatalf("outcome of an interrupted turn = %v, want interrupted", outcome)
@@ -355,7 +355,7 @@ func TestTurnPreparationWaitsForASignInBeforeItStarts(t *testing.T) {
 
 	fixture.agent.neverHears(t, fixture.driver, inputFrame("hello"), fixture.tap)
 
-	if turnID := fixture.driver.signature.TurnID(); turnID != "" {
+	if turnID := fixture.driver.Signature.TurnID(); turnID != "" {
 		t.Fatalf("a turn %q was opened behind the sign in", turnID)
 	}
 }
@@ -363,7 +363,7 @@ func TestTurnPreparationWaitsForASignInBeforeItStarts(t *testing.T) {
 func TestShutdownAbandonsTheSuspendedMessageExplicitly(t *testing.T) {
 	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInHoldWait)
 	stop := startDriver(t.Context(), t, fixture.driver)
-	mustPush(t, fixture.driver.backlog, inputFrame("hello"))
+	mustPush(t, fixture.driver.Backlog, inputFrame("hello"))
 	awaitAnnouncement(t, fixture.notice)
 	stop()
 

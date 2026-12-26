@@ -224,12 +224,12 @@ func compactNoticeLine(t *testing.T, lang i18n.Language) string {
 	return clitext.NewMessages().For(lang).Text(clitext.WarnSessionCompactionNotice, map[string]any{clitext.ParamName: "s1"}) + clitext.NewMessages().CauseDetail(lang, err) + "\n"
 }
 
-func compactWithAMalformedNotice(t *testing.T, d *sessionDriver, toBridge <-chan contracts.Event, fromBridge chan<- contracts.Event) {
+func compactWithAMalformedNotice(t *testing.T, d *live.Session, toBridge <-chan contracts.Event, fromBridge chan<- contracts.Event) {
 	t.Helper()
 	go func() {
 		fromBridge <- compactwire.Answer(<-toBridge, malformedCompactFrame())
 	}()
-	d.compaction.Manual(t.Context())
+	d.Compaction.Manual(t.Context())
 }
 
 func TestCompactionNoticeFollowsTheLiveSessionLanguage(t *testing.T) {

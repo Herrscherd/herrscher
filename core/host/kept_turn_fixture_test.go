@@ -47,18 +47,18 @@ func openParkingState(t *testing.T, path, session string) *state.State {
 	return st
 }
 
-func newParkingDriver(t *testing.T, gate budgetGate) (*sessionDriver, chan contracts.Event, chan contracts.Event) {
+func newParkingDriver(t *testing.T, gate budgetGate) (*live.Session, chan contracts.Event, chan contracts.Event) {
 	t.Helper()
 	return newNamedParkingDriver(t, "s1", gate)
 }
 
-func newNamedParkingDriver(t *testing.T, name string, gate budgetGate) (*sessionDriver, chan contracts.Event, chan contracts.Event) {
+func newNamedParkingDriver(t *testing.T, name string, gate budgetGate) (*live.Session, chan contracts.Event, chan contracts.Event) {
 	t.Helper()
 	st := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), name)
 	return parkingDriverOn(st, name, gate)
 }
 
-func parkingDriverOn(kept parkedturns.Store, name string, gate budgetGate) (*sessionDriver, chan contracts.Event, chan contracts.Event) {
+func parkingDriverOn(kept parkedturns.Store, name string, gate budgetGate) (*live.Session, chan contracts.Event, chan contracts.Event) {
 	a := &fanRecorder{}
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
@@ -72,7 +72,7 @@ func parkingDriverOn(kept parkedturns.Store, name string, gate budgetGate) (*ses
 	return d, toBridge, fromBridge
 }
 
-func recordedParkingDriver(kept parkedturns.Store, gate budgetGate) (*sessionDriver, *sinkRecorder) {
+func recordedParkingDriver(kept parkedturns.Store, gate budgetGate) (*live.Session, *sinkRecorder) {
 	needs, sink := recordedParkingNeeds(kept, gate)
 	return testDriver(needs), sink
 }
@@ -90,18 +90,18 @@ func recordedParkingNeeds(kept parkedturns.Store, gate budgetGate) (driverNeeds,
 	}, sink
 }
 
-func keepRefusedTurn(t *testing.T, d *sessionDriver, text string, reason pause.Reason) {
+func keepRefusedTurn(t *testing.T, d *live.Session, text string, reason pause.Reason) {
 	t.Helper()
 	before := keptTurns(d)
-	d.backlog.RefuseTurn(t.Context(), inputFrame(text), reason)
+	d.Backlog.RefuseTurn(t.Context(), inputFrame(text), reason)
 	if keptTurns(d) != before+1 {
 		t.Fatalf("the refused turn %q is not kept", text)
 	}
 }
 
-func keptTurns(d *sessionDriver) int {
+func keptTurns(d *live.Session) int {
 	kept := 0
-	for _, message := range d.backlog.Waiting() {
+	for _, message := range d.Backlog.Waiting() {
 		if message.Kept {
 			kept++
 		}
@@ -109,20 +109,20 @@ func keptTurns(d *sessionDriver) int {
 	return kept
 }
 
-func awaitKept(t *testing.T, d *sessionDriver) {
+func awaitKept(t *testing.T, d *live.Session) {
 	t.Helper()
 	awaitSignal(t, pollEvery(t, 5*time.Millisecond), "the refused turn is kept", func() bool { return keptTurns(d) > 0 })
 }
 
-func awaitItem(t *testing.T, d *sessionDriver) backlog.Item {
+func awaitItem(t *testing.T, d *live.Session) backlog.Item {
 	t.Helper()
-	awaitSignal(t, pollEvery(t, 5*time.Millisecond), "a turn is relaunched", func() bool { return d.backlog.Len() > 0 })
-	return mustTake(t, d.backlog)
+	awaitSignal(t, pollEvery(t, 5*time.Millisecond), "a turn is relaunched", func() bool { return d.Backlog.Len() > 0 })
+	return mustTake(t, d.Backlog)
 }
 
-func expectNoItem(t *testing.T, d *sessionDriver) {
+func expectNoItem(t *testing.T, d *live.Session) {
 	t.Helper()
-	if waiting := d.backlog.Len(); waiting != 0 {
+	if waiting := d.Backlog.Len(); waiting != 0 {
 		t.Fatalf("%d turns relaunched, want none", waiting)
 	}
 }

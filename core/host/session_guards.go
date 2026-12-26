@@ -134,7 +134,7 @@ func (h *hub) operatorChannel() operatorChannel {
 		language: func(session string) i18n.Language { return h.sessionLanguageSource(session)() },
 		tell: func(ctx context.Context, session string, notice contracts.Notice) {
 			if h.sessions != nil {
-				h.sessions.tellGateways(ctx, session, notice)
+				h.sessions.Tell(ctx, session, notice)
 			}
 		},
 	}

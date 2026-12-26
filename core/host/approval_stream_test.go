@@ -58,7 +58,7 @@ func readStreamedEvents(t *testing.T, conn net.Conn, want int) []streamedEvent {
 	return got
 }
 
-func newApprovalStreamDriver(publish func(string, contracts.Event)) *sessionDriver {
+func newApprovalStreamDriver(publish func(string, contracts.Event)) *live.Session {
 	return testDriver(driverNeeds{name: "s1", operator: fixedLanguageSource(i18n.English), publish: eventTap(publish, "s1")})
 }
 
@@ -70,7 +70,7 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 	es.Attach(server, func() {})
 
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.register("s1", newApprovalStreamDriver(es.Publish))
+	sessions.register(newApprovalStreamDriver(es.Publish))
 	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
@@ -101,7 +101,7 @@ func TestAnUnansweredApprovalIsPublishedAsExpired(t *testing.T) {
 	es.Attach(server, func() {})
 
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.register("s1", newApprovalStreamDriver(es.Publish))
+	sessions.register(newApprovalStreamDriver(es.Publish))
 	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, 50*time.Millisecond)
 	pending := onlyPending(t, approvals)
@@ -148,7 +148,7 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	driver := newApprovalStreamDriver(es.Publish)
-	sessions.register("s1", driver)
+	sessions.register(driver)
 	approvals := testApprovals(t, servedTo(sessions))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -159,7 +159,7 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 	}()
 	pending := onlyPending(t, approvals)
 	readStreamedEvents(t, client, 2)
-	sessions.unregister("s1", driver)
+	sessions.unregister(driver)
 	cancel()
 	awaitAsk(t, out)
 
@@ -174,7 +174,7 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 
 func TestApprovalListHidesSecretValues(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.register("s1", newApprovalStreamDriver(func(string, contracts.Event) {}))
+	sessions.register(newApprovalStreamDriver(func(string, contracts.Event) {}))
 	approvals := testApprovals(t, servedTo(sessions))
 	req := approval.Request{Tool: approval.VerbTool, Subject: "config set --key mail.password --value hunter2", Shown: "config set --key mail.password --value …"}
 	out := askInBackground(approvals, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
@@ -215,7 +215,7 @@ func TestResumedStreamShowsAnAnsweredApprovalAsAnswered(t *testing.T) {
 	journal := eventjournal.New(time.Now())
 	es := eventsocket.New(journal, time.Now)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.register("s1", newApprovalStreamDriver(es.Publish))
+	sessions.register(newApprovalStreamDriver(es.Publish))
 	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
@@ -243,7 +243,7 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	driver := testDriver(driverNeeds{name: "seed", operator: fixedLanguageSource(i18n.English), publish: eventTap(es.Publish, "seed")})
-	sessions.observe("seed", driver)
+	sessions.Observe(driver)
 	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, "seed", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
@@ -272,7 +272,7 @@ func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing
 	runtime := oneShotSeedRuntime{messages: clitext.NewMessages(), warnings: io.Discard, publish: es.Publish}
 	driver, gate := seedDriver(state.Session{Person: authz.LocalPersonID, Name: "seed"}, runtime)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.observe("seed", driver)
+	sessions.Observe(driver)
 	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, "seed", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)

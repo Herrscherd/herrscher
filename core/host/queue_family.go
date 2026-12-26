@@ -82,8 +82,8 @@ func (f queueFamily) listRun(_ context.Context, input contracts.Input) (contract
 		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
 	}
 	var views []queueView
-	if driver := f.sessions.lookup(name); driver != nil {
-		views = queueViews(driver.backlog.Waiting())
+	if driver := f.sessions.Lookup(name); driver != nil {
+		views = queueViews(driver.Backlog.Waiting())
 	}
 	return contracts.DataResult(queueListing{name: name, views: views}), nil
 }
@@ -146,11 +146,11 @@ func (f queueFamily) dropRun(ctx context.Context, input contracts.Input) (contra
 	if _, ok := f.store.FindSession(name); !ok {
 		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
 	}
-	driver := f.sessions.lookup(name)
+	driver := f.sessions.Lookup(name)
 	if driver == nil {
 		return contracts.Result{}, f.refusal(turnqueue.ErrNotWaiting, messageID)
 	}
-	if err := driver.backlog.Drop(ctx, messageID); err != nil {
+	if err := driver.Backlog.Drop(ctx, messageID); err != nil {
 		return contracts.Result{}, f.refusal(err, messageID)
 	}
 	return cli.Data(f.messages.For(f.lang()).Text(clitext.QueueDropped, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
@@ -162,12 +162,12 @@ func (f queueFamily) editRun(ctx context.Context, input contracts.Input) (contra
 	if _, ok := f.store.FindSession(name); !ok {
 		return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
 	}
-	driver := f.sessions.lookup(name)
+	driver := f.sessions.Lookup(name)
 	if driver == nil {
 		return contracts.Result{}, f.refusal(turnqueue.ErrNotWaiting, messageID)
 	}
 	text := input.Get(paramQueueText)
-	child, rest, routed, err := f.sessions.mentionOf(ctx, name, text, driver.backlog.CarriesAttachments(messageID))
+	child, rest, routed, err := f.sessions.mentionOf(ctx, name, text, driver.Backlog.CarriesAttachments(messageID))
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -175,18 +175,18 @@ func (f queueFamily) editRun(ctx context.Context, input contracts.Input) (contra
 		if err := f.moveToChild(ctx, driver, messageID, child, rest); err != nil {
 			return contracts.Result{}, f.refusal(err, messageID)
 		}
-	} else if err := driver.backlog.Edit(messageID, text); err != nil {
+	} else if err := driver.Backlog.Edit(messageID, text); err != nil {
 		return contracts.Result{}, f.refusal(err, messageID)
 	}
 	return cli.Data(f.messages.For(f.lang()).Text(clitext.QueueEdited, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
 }
 
-func (f queueFamily) moveToChild(ctx context.Context, driver *sessionDriver, messageID, child, rest string) error {
-	target := f.sessions.lookup(child)
+func (f queueFamily) moveToChild(ctx context.Context, driver *live.Session, messageID, child, rest string) error {
+	target := f.sessions.Lookup(child)
 	if target == nil {
 		return turnqueue.ErrNotWaiting
 	}
-	if err := driver.backlog.HandOver(messageID, target.backlog, rest); err != nil {
+	if err := driver.Backlog.HandOver(messageID, target.Backlog, rest); err != nil {
 		return err
 	}
 	driver.ackMention(ctx, child)

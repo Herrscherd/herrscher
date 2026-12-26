@@ -475,7 +475,7 @@ func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Res
 		args["force"] = valueTrue
 	}
 	closePath := []string{nsSession, verbClose}
-	notifyKept := h.sessions.keptTurnsAbandonment(name)
+	notifyKept := h.sessions.KeptTurnsAbandonment(name)
 	result, err := h.reconciling(ctx, h.reg.DeclaredBound(closePath), func(runCtx context.Context) (contracts.Result, error) {
 		return h.reg.Run(runCtx, closePath, contracts.Input{Args: args})
 	})
@@ -715,7 +715,7 @@ func (h *hub) Pick(name, value string) bool {
 		slog.Debug("approval pick refused", "session", name, "err", err)
 		return false
 	}
-	return handled || h.sessions.pick(name, value)
+	return handled || h.sessions.Pick(name, value)
 }
 
 func (h *hub) Repos(ctx context.Context) ([]contracts.RepoRef, error) {

@@ -14,28 +14,28 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/salon"
 )
 
-func (d *sessionDriver) salonListener() *salon.Listener {
+func (d *live.Session) salonListener() *salon.Listener {
 	return salon.New(salon.Needs{
-		Sources: func() []audience.Source { return d.audience.Sources() },
+		Sources: func() []audience.Source { return d.Audience.Sources() },
 		Cursors: salonCursors{driver: d},
-		Held:    func(kind, channel string) []string { return d.backlog.KeptMessages(kind, channel) },
+		Held:    func(kind, channel string) []string { return d.Backlog.KeptMessages(kind, channel) },
 		Take:    d.takeRead,
 		Behind:  d.warnEmptyReadCursor,
 		After:   time.After,
-		Log:     obs.Stderr(false).With("component", "poll", keySession, d.name),
+		Log:     obs.Stderr(false).With("component", "poll", keySession, d.Name),
 	})
 }
 
-func (d *sessionDriver) takeRead(ctx context.Context, inbound contracts.Inbound, read *readledger.Entry) error {
+func (d *live.Session) takeRead(ctx context.Context, inbound contracts.Inbound, read *readledger.Entry) error {
 	if d.relayMention(ctx, inbound.Conversation.Gateway, inbound) {
 		read.Settle()
 		return nil
 	}
-	return d.engine.Submit(ctx, inbound, exchange.Exchange{}, read)
+	return d.Engine.Submit(ctx, inbound, exchange.Exchange{}, read)
 }
 
-func (d *sessionDriver) warnEmptyReadCursor(channel string) {
-	warnTo(d.messages, d.warnings, d.tongue.Language(), clitext.WarnSessionReadEmpty, map[string]any{clitext.ParamName: d.name, clitext.ParamChannel: channel})
+func (d *live.Session) warnEmptyReadCursor(channel string) {
+	warnTo(d.messages, d.warnings, d.Tongue.Language(), clitext.WarnSessionReadEmpty, map[string]any{clitext.ParamName: d.Name, clitext.ParamChannel: channel})
 }
 
 type readCursors interface {
@@ -45,21 +45,21 @@ type readCursors interface {
 }
 
 type salonCursors struct {
-	driver *sessionDriver
+	driver *live.Session
 }
 
 func (c salonCursors) Saved(kind, channel string) (string, bool) {
 	if c.driver.cursors == nil {
 		return "", false
 	}
-	return c.driver.cursors.ReadCursor(c.driver.name, kind, channel)
+	return c.driver.cursors.ReadCursor(c.driver.Name, kind, channel)
 }
 
 func (c salonCursors) Settled(kind, channel string) []string {
 	if c.driver.cursors == nil {
 		return nil
 	}
-	return c.driver.cursors.SettledReads(c.driver.name, kind, channel)
+	return c.driver.cursors.SettledReads(c.driver.Name, kind, channel)
 }
 
 func (c salonCursors) Keep(kind, channel, cursor string, settled []string) {
@@ -69,7 +69,7 @@ func (c salonCursors) Keep(kind, channel, cursor string, settled []string) {
 	}
 	end := driver.persists.Begin()
 	defer end()
-	if _, err := driver.cursors.SetReadCursor(driver.name, kind, channel, cursor, settled...); err != nil {
-		warnToCaused(driver.messages, driver.warnings, driver.tongue.Language(), err, clitext.WarnSessionReadCursor, map[string]any{clitext.ParamName: driver.name})
+	if _, err := driver.cursors.SetReadCursor(driver.Name, kind, channel, cursor, settled...); err != nil {
+		warnToCaused(driver.messages, driver.warnings, driver.Tongue.Language(), err, clitext.WarnSessionReadCursor, map[string]any{clitext.ParamName: driver.Name})
 	}
 }

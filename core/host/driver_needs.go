@@ -72,7 +72,7 @@ type driverNeeds struct {
 	enqueueTimeout time.Duration
 }
 
-func newDriver(needs driverNeeds) *sessionDriver {
+func newDriver(needs driverNeeds) *live.Session {
 	needs.queueCapacity = cmp.Or(needs.queueCapacity, turnQueueCapacity)
 	needs.enqueueTimeout = cmp.Or(needs.enqueueTimeout, defaultEnqueueTimeout)
 	if needs.gate == nil {
@@ -84,52 +84,52 @@ func newDriver(needs driverNeeds) *sessionDriver {
 	if needs.onDayCapParked == nil {
 		needs.onDayCapParked = func() {}
 	}
-	driver := &sessionDriver{
+	driver := &live.Session{
 		driverNeeds: needs,
 		audience:    audience.New(needs.channel, needs.following),
 		tongue:      voice.NewTongue(needs.messages, needs.language, needs.operator),
 		signature:   voice.NewSignature(needs.incarnation, needs.agent),
 	}
-	driver.bridge = bridgecall.New(bridgecall.Needs{Link: needs.link, GiveUp: func() { driver.engine.Interrupt() }})
+	driver.Bridge = bridgecall.New(bridgecall.Needs{Link: needs.link, GiveUp: func() { driver.Engine.Interrupt() }})
 	driver.salons = driver.salonListener()
-	driver.delivery = delivery.New(delivery.Needs{
+	driver.Delivery = delivery.New(delivery.Needs{
 		Session:  needs.name,
-		Audience: driver.audience,
+		Audience: driver.Audience,
 		Quiet:    needs.quiet,
-		Stamp:    driver.signature.Stamp,
-		Language: driver.tongue.Language,
-		Spoken:   driver.tongue.Spoken,
+		Stamp:    driver.Signature.Stamp,
+		Language: driver.Tongue.Language,
+		Spoken:   driver.Tongue.Spoken,
 		After:    time.After,
 		Log:      needs.log,
 	})
-	driver.voice = voice.New(voice.Needs{
+	driver.Voice = voice.New(voice.Needs{
 		Session:   needs.name,
-		Audience:  driver.audience,
-		Delivery:  driver.delivery,
+		Audience:  driver.Audience,
+		Delivery:  driver.Delivery,
 		Quiet:     needs.quiet,
-		Signature: driver.signature,
-		Tongue:    driver.tongue,
+		Signature: driver.Signature,
+		Tongue:    driver.Tongue,
 		Files:     needs.files,
 		Senders:   needs.fileSenders,
 		Publish:   needs.publish,
 		Log:       needs.log,
 	})
-	driver.backlog = backlog.New(backlog.Needs{
+	driver.Backlog = backlog.New(backlog.Needs{
 		Session:  needs.name,
 		Capacity: needs.queueCapacity,
 		Patience: needs.enqueueTimeout,
 		Store:    needs.kept,
 		Refusal:  func() pause.Reason { return needs.gate.Check(needs.name).Reason },
 		DayCap:   needs.onDayCapParked,
-		Voice:    driver.voice,
-		Announce: func(event contracts.Event) { needs.publish(driver.signature.Own(event)) },
-		Text:     driver.tongue.Text,
+		Voice:    driver.Voice,
+		Announce: func(event contracts.Event) { needs.publish(driver.Signature.Own(event)) },
+		Text:     driver.Tongue.Text,
 		Now:      time.Now,
 		After:    time.After,
 		Log:      needs.log,
 	})
-	driver.compaction = driver.compactionRunner()
-	driver.signIns = needs.signInDesk.gateOf(driver)
-	driver.engine = driver.turnEngine()
+	driver.Compaction = driver.compactionRunner()
+	driver.SignIns = needs.signInDesk.gateOf(driver)
+	driver.Engine = driver.turnEngine()
 	return driver
 }

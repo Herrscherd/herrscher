@@ -181,7 +181,7 @@ func sessionMoveCmd(name func(string) contracts.Name, messages *clitext.Messages
 		messages: placer.messages,
 		reserve:  placer.reserveMoveSlot,
 		sides:    placer.moveSidesFor,
-		claim:    sessions.claimIdle,
+		claim:    sessions.ClaimIdle,
 		restart: func(sess state.Session) error {
 			return sup.RestartWithin(sess, moveRestartGrace)
 		},

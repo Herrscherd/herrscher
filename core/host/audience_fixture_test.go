@@ -15,7 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func testDriver(needs driverNeeds) *sessionDriver {
+func testDriver(needs driverNeeds) *live.Session {
 	needs.link = cmp.Or(needs.link, bridgelink.New(nil, nil))
 	needs.messages = cmp.Or(needs.messages, clitext.NewMessages())
 	needs.log = cmp.Or(needs.log, discardLogger())
@@ -43,8 +43,8 @@ func roomAt(place int, gateway contracts.Gateway) audience.Room {
 	return audience.Room{GatewaySet: contracts.GatewaySet{Gateway: gateway}, Place: place}
 }
 
-func roomsOf(driver *sessionDriver) []contracts.GatewaySet {
-	rooms := driver.audience.Rooms(audience.Agreement)
+func roomsOf(driver *live.Session) []contracts.GatewaySet {
+	rooms := driver.Audience.Rooms(audience.Agreement)
 	sets := make([]contracts.GatewaySet, 0, len(rooms))
 	for _, room := range rooms {
 		sets = append(sets, room.GatewaySet)
@@ -52,7 +52,7 @@ func roomsOf(driver *sessionDriver) []contracts.GatewaySet {
 	return sets
 }
 
-func seedDriver(sess state.Session, runtime oneShotSeedRuntime) (*sessionDriver, *seedGate) {
+func seedDriver(sess state.Session, runtime oneShotSeedRuntime) (*live.Session, *seedGate) {
 	gate := newSeedGate(runtime.messages, sess.Name, runtime.warnings, runtime.languageOf(sess))
 	return testDriver(driverNeeds{
 		name:     sess.Name,

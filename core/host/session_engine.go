@@ -10,17 +10,17 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 )
 
-func (d *sessionDriver) turnEngine() *turn.Engine {
+func (d *live.Session) turnEngine() *turn.Engine {
 	return turn.New(turn.Needs{
-		Session:     d.name,
+		Session:     d.Name,
 		Link:        d.link,
-		Backlog:     d.backlog,
-		Voice:       d.voice,
-		Signature:   d.signature,
-		Tongue:      d.tongue,
-		Delivery:    d.delivery,
-		Compaction:  d.compaction,
-		SignIns:     d.signIns,
+		Backlog:     d.Backlog,
+		Voice:       d.Voice,
+		Signature:   d.Signature,
+		Tongue:      d.Tongue,
+		Delivery:    d.Delivery,
+		Compaction:  d.Compaction,
+		SignIns:     d.SignIns,
 		Book:        d.openBook(d.modelNow, d.spending()),
 		Files:       d.files,
 		Allowance:   d.allowance,
@@ -35,30 +35,30 @@ func (d *sessionDriver) turnEngine() *turn.Engine {
 	})
 }
 
-func (d *sessionDriver) allowance() turn.Allowance {
-	verdict := d.gate.Check(d.name)
+func (d *live.Session) allowance() turn.Allowance {
+	verdict := d.gate.Check(d.Name)
 	return turn.Allowance{Reason: verdict.Reason, Headroom: verdict.Headroom, Capped: verdict.Capped}
 }
 
-func (d *sessionDriver) spending() sessionSpending {
-	return sessionSpending{session: d.name, model: d.modelNow, keep: d.sink.Usage, log: d.log}
+func (d *live.Session) spending() sessionSpending {
+	return sessionSpending{session: d.Name, model: d.modelNow, keep: d.sink.Usage, log: d.log}
 }
 
-func (d *sessionDriver) resolveAttachments(ctx context.Context, message contracts.Message) []string {
-	return bridge.ResolveAttachments(ctx, Logger(false).With("component", "bridge"), nil, message, d.name, d.audience.AttachmentHosts())
+func (d *live.Session) resolveAttachments(ctx context.Context, message contracts.Message) []string {
+	return bridge.ResolveAttachments(ctx, Logger(false).With("component", "bridge"), nil, message, d.Name, d.Audience.AttachmentHosts())
 }
 
-func (d *sessionDriver) settleRecalls(event contracts.Event) contracts.Event {
+func (d *live.Session) settleRecalls(event contracts.Event) contracts.Event {
 	d.recalls.Observe(event)
 	event.Injected = memory.WithoutKeys(event.Injected)
 	return event
 }
 
-func (d *sessionDriver) run(parent context.Context) {
+func (d *live.Session) run(parent context.Context) {
 	ctx, cancel := context.WithCancel(parent)
-	defer d.delivery.Stop(ctx)
+	defer d.Delivery.Stop(ctx)
 	defer cancel()
 	d.salons.Start(ctx)
-	d.delivery.Start(ctx)
-	d.engine.Run(ctx)
+	d.Delivery.Start(ctx)
+	d.Engine.Run(ctx)
 }

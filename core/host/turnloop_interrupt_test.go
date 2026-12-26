@@ -17,11 +17,11 @@ func TestInterruptAbandonsATurnQueuedBehindACompaction(t *testing.T) {
 	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the compaction request", req)
 	}
-	if f.driver.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "vas-y"}}) != nil {
+	if f.driver.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "vas-y"}}) != nil {
 		t.Fatal("the turn was not queued behind the compaction")
 	}
 
-	f.driver.engine.Interrupt()
+	f.driver.Engine.Interrupt()
 	f.from <- measuredAnswer(t, 4_000)
 
 	if abandoned := waitEmitted(t, f, eventwire.EventAbandoned); abandoned.Who != "alice" || abandoned.Text != "vas-y" {
@@ -41,7 +41,7 @@ func drainUntilInterruptThen(t *testing.T, f *compactFixture, next string) {
 			t.Fatalf("the abandoned turn reached the bridge: %+v", event)
 		}
 	}
-	if f.driver.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: next}}) != nil {
+	if f.driver.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: next}}) != nil {
 		t.Fatalf("the turn %q was not queued after the interrupt", next)
 	}
 	for {
@@ -61,11 +61,11 @@ func TestInterruptAbandonsATurnQueuedBehindAnAutomaticCompaction(t *testing.T) {
 	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the automatic compaction request", req)
 	}
-	if f.driver.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "vas-y"}}) != nil {
+	if f.driver.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "vas-y"}}) != nil {
 		t.Fatal("the turn was not queued behind the automatic compaction")
 	}
 
-	f.driver.engine.Interrupt()
+	f.driver.Engine.Interrupt()
 	f.from <- measuredAnswer(t, 170_000)
 
 	waitEmitted(t, f, eventwire.EventAbandoned)
@@ -74,11 +74,11 @@ func TestInterruptAbandonsATurnQueuedBehindAnAutomaticCompaction(t *testing.T) {
 
 func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {
 	f := newCompactFixture(t, compactPolicy(t, 92))
-	mustPush(t, f.driver.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "premier"}})
+	mustPush(t, f.driver.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "premier"}})
 	if in := nextFrame(t, f); in.T != eventwire.EventInput || in.Text != "premier" {
 		t.Fatalf("frame = %+v, want the first turn", in)
 	}
-	if f.driver.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "avant"}}) != nil {
+	if f.driver.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "avant"}}) != nil {
 		t.Fatal("the message was not queued before the compaction")
 	}
 	askCompaction(t, f.driver)
@@ -92,7 +92,7 @@ func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {
 		t.Fatalf("frame = %+v, want the compaction after the message", req)
 	}
 
-	f.driver.engine.Interrupt()
+	f.driver.Engine.Interrupt()
 	f.from <- measuredAnswer(t, 4_000)
 
 	drainUntilInterruptThen(t, f, "encore")
@@ -110,10 +110,10 @@ func TestInterruptAfterTheCompactionEndAbandonsNothing(t *testing.T) {
 	f.from <- measuredAnswer(t, 4_000)
 	awaitCompactionDone(t, f)
 
-	if f.driver.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "apres"}}) != nil {
+	if f.driver.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "apres"}}) != nil {
 		t.Fatal("the turn was not queued after the compaction")
 	}
-	f.driver.engine.Interrupt()
+	f.driver.Engine.Interrupt()
 
 	if in := nextInputFrame(t, f); in.Text != "apres" {
 		t.Fatalf("frame = %+v, want the turn queued after the compaction to run", in)
@@ -144,10 +144,10 @@ func TestInterruptDuringTheCompactionEndAnnouncementAbandonsNothing(t *testing.T
 	f.from <- measuredAnswer(t, 4_000)
 	awaitCompactionDone(t, f)
 
-	if f.driver.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "apres"}}) != nil {
+	if f.driver.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "apres"}}) != nil {
 		t.Fatal("the turn was not queued during the announcement")
 	}
-	f.driver.engine.Interrupt()
+	f.driver.Engine.Interrupt()
 	releaseAnnouncement()
 
 	if in := nextInputFrame(t, f); in.Text != "apres" {

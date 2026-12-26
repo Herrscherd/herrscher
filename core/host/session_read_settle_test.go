@@ -28,7 +28,7 @@ func botMessage(id string) contracts.Message {
 	return contracts.Message{ID: id, AuthorName: "bot", AuthorID: "b1", Content: id, AuthorBot: true}
 }
 
-func pollBatches(t *testing.T, driver *sessionDriver, batches ...[]contracts.Message) *cursorReader {
+func pollBatches(t *testing.T, driver *live.Session, batches ...[]contracts.Message) *cursorReader {
 	t.Helper()
 	reader := newCursorReader(len(batches)+1, batches...)
 	readSalon(t, driver, cursorKindA, reader)
@@ -54,7 +54,7 @@ func TestAQueuedMessageKeepsTheCursorUntilItIsSettled(t *testing.T) {
 	if got := savedCursor(t, st); got != "m5" {
 		t.Fatalf("a queued message moved the cursor to %q, want it kept at m5 until settled", got)
 	}
-	item, ok := driver.backlog.Next()
+	item, ok := driver.Backlog.Next()
 	if !ok {
 		t.Fatal("the read message was not queued")
 	}
@@ -69,17 +69,17 @@ func TestOutOfOrderSettlementAdvancesOnlyThroughTheSettledPrefix(t *testing.T) {
 	seedCursor(t, st, "m5")
 	driver := cursorDriver(st, &bytes.Buffer{})
 	pollBatches(t, driver, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
-	entries := driver.backlog.Waiting()
+	entries := driver.Backlog.Waiting()
 	if len(entries) != 2 {
 		t.Fatalf("queued %d messages, want 2", len(entries))
 	}
-	if err := driver.backlog.Drop(context.Background(), entries[1].ID); err != nil {
+	if err := driver.Backlog.Drop(context.Background(), entries[1].ID); err != nil {
 		t.Fatalf("dropping m7: %v", err)
 	}
 	if got := savedCursor(t, st); got != "m5" {
 		t.Fatalf("dropping m7 first moved the cursor to %q, want m5 while m6 is unsettled", got)
 	}
-	if err := driver.backlog.Drop(context.Background(), entries[0].ID); err != nil {
+	if err := driver.Backlog.Drop(context.Background(), entries[0].ID); err != nil {
 		t.Fatalf("dropping m6: %v", err)
 	}
 	if got := savedCursor(t, st); got != "m7" {
@@ -93,7 +93,7 @@ func TestAHardStopLeavesQueuedMessagesToBeReReadAtRestart(t *testing.T) {
 	tap := &socketTap{}
 	driver := tappedCursorDriver(st, &bytes.Buffer{}, tap.record)
 	pollBatches(t, driver, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
-	driver.backlog.Close(context.Background())
+	driver.Backlog.Close(context.Background())
 	if got := abandonedTexts(tap.snapshot()); len(got) != 0 {
 		t.Fatalf("a clean stop announced %v as abandoned, want none", got)
 	}
@@ -108,7 +108,7 @@ func TestAMessageRefusedByAStoppingQueueIsNeitherAbandonedNorSettled(t *testing.
 	st := cursorState(t, nil)
 	tap := &socketTap{}
 	driver := tappedCursorDriver(st, &bytes.Buffer{}, tap.record)
-	driver.backlog.Close(t.Context())
+	driver.Backlog.Close(t.Context())
 	read := new(readledger.Ledger).Read("m6")
 	if err := driver.takeRead(t.Context(), contracts.Inbound{Author: "Shan", AuthorID: "u1", Text: "m6", MessageID: "m6"}, read); err == nil {
 		t.Fatal("a stopping queue took a message, want the reading of the salon stopped")
@@ -127,8 +127,8 @@ func TestADefinitiveCloseAbandonsTheQueuedMessages(t *testing.T) {
 	tap := &socketTap{}
 	driver := tappedCursorDriver(st, &bytes.Buffer{}, tap.record)
 	pollBatches(t, driver, []contracts.Message{humanMessage("m6")})
-	driver.backlog.CloseForGood()
-	driver.backlog.Close(context.Background())
+	driver.Backlog.CloseForGood()
+	driver.Backlog.Close(context.Background())
 	if got := abandonedTexts(tap.snapshot()); !slices.Contains(got, "m6") {
 		t.Fatalf("a definitive close announced %v as abandoned, want m6", got)
 	}
@@ -141,7 +141,7 @@ func TestAnAcceptedTurnSettlesItsCursorBeforeItRuns(t *testing.T) {
 	ledger := readledger.New(nil, nil, func(message string, _ []string) { persisted = append(persisted, message) })
 	item := backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "m6"}, Read: ledger.Read("m6")}
 	stop := startDriver(t.Context(), t, driver)
-	if err := driver.backlog.Send(item); err != nil {
+	if err := driver.Backlog.Send(item); err != nil {
 		t.Fatal(err)
 	}
 	<-toBridge
@@ -170,10 +170,10 @@ func TestAMessageHandedToAChildSettlesItsCursor(t *testing.T) {
 	fx := newRelayFixture(t)
 	var persisted []string
 	ledger := readledger.New(nil, nil, func(message string, _ []string) { persisted = append(persisted, message) })
-	if err := fx.lead.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon"}, Read: ledger.Read("m6")}); err != nil {
+	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon"}, Read: ledger.Read("m6")}); err != nil {
 		t.Fatal(err)
 	}
-	id := fx.lead.backlog.Waiting()[0].ID
+	id := fx.lead.Backlog.Waiting()[0].ID
 	family := queueFamily{sessions: fx.table}
 	if err := family.moveToChild(context.Background(), fx.lead, id, "worker", "relis"); err != nil {
 		t.Fatal(err)
@@ -189,19 +189,19 @@ func TestAMessageStoppedByTheLoopIsLeftUnsettledUnlessTheStoreIsClosing(t *testi
 	tap := &socketTap{}
 	driver := tappedCursorDriver(st, &bytes.Buffer{}, tap.record)
 	pollBatches(t, driver, []contracts.Message{humanMessage("m6")})
-	item, ok := driver.backlog.Next()
+	item, ok := driver.Backlog.Next()
 	if !ok {
 		t.Fatal("the read message was not queued")
 	}
-	driver.backlog.Unstarted(context.Background(), item)
+	driver.Backlog.Unstarted(context.Background(), item)
 	if got := abandonedTexts(tap.snapshot()); len(got) != 0 {
 		t.Fatalf("a hard stop announced %v as abandoned, want none", got)
 	}
 	if got := savedCursor(t, st); got != "m5" {
 		t.Fatalf("a hard stop moved the cursor to %q, want m5", got)
 	}
-	driver.backlog.CloseForGood()
-	driver.backlog.Unstarted(context.Background(), item)
+	driver.Backlog.CloseForGood()
+	driver.Backlog.Unstarted(context.Background(), item)
 	if got := abandonedTexts(tap.snapshot()); !slices.Contains(got, "m6") {
 		t.Fatalf("a definitive close announced %v, want m6 abandoned", got)
 	}

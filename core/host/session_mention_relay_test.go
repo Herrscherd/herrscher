@@ -17,8 +17,8 @@ import (
 
 type relayFixture struct {
 	table  *sessionTable
-	lead   *sessionDriver
-	worker *sessionDriver
+	lead   *live.Session
+	worker *live.Session
 	sent   []recordedSend
 	events []contracts.Event
 }
@@ -43,8 +43,8 @@ func newConfiguredRelayFixture(t *testing.T, st *state.State, configure func(lea
 	worker := driverNeeds{name: "worker", sessions: fx.table}
 	configure(&lead, &worker)
 	fx.lead, fx.worker = testDriver(lead), testDriver(worker)
-	fx.table.register("lead", fx.lead)
-	fx.table.register("worker", fx.worker)
+	fx.table.register(fx.lead)
+	fx.table.register(fx.worker)
 	return fx
 }
 
@@ -52,9 +52,9 @@ func polledMessage(kind, author, content string) contracts.Inbound {
 	return contracts.Inbound{MessageID: "m1", AuthorID: author, Author: "shan", Text: content, Conversation: contracts.Conversation{Gateway: kind}}
 }
 
-func queuedTexts(d *sessionDriver) []string {
+func queuedTexts(d *live.Session) []string {
 	var texts []string
-	entries := d.backlog.Waiting()
+	entries := d.Backlog.Waiting()
 	for index := range entries {
 		texts = append(texts, entries[index].Text)
 	}
@@ -138,10 +138,10 @@ func TestAnAgentMessageOnAPolledChannelIsNeverRoutedByAnAtName(t *testing.T) {
 
 func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 	fx := newRelayFixture(t)
-	if err := fx.lead.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon"}}); err != nil {
+	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon"}}); err != nil {
 		t.Fatal(err)
 	}
-	id := fx.lead.backlog.Waiting()[0].ID
+	id := fx.lead.Backlog.Waiting()[0].ID
 	family := queueFamily{sessions: fx.table}
 	if err := family.moveToChild(context.Background(), fx.lead, id, "worker", "relis le diff"); err != nil {
 		t.Fatal(err)
@@ -162,16 +162,16 @@ func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 func TestAQueuedMessageWithAFileMovesToTheChildNamedAlone(t *testing.T) {
 	st := mentionState(t)
 	fx := newRelayFixtureOver(t, st)
-	if err := fx.lead.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon", Attachments: []string{"plan.png"}}}); err != nil {
+	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon", Attachments: []string{"plan.png"}}}); err != nil {
 		t.Fatal(err)
 	}
-	id := fx.lead.backlog.Waiting()[0].ID
+	id := fx.lead.Backlog.Waiting()[0].ID
 	family := queueFamily{store: st, sessions: fx.table, messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}
 	input := contracts.Input{Args: map[string]string{paramName: "lead", paramQueueID: id, paramQueueText: "@reviewer"}}
 	if _, err := family.editRun(contracts.WithPrincipal(context.Background(), "chat:1"), input); err != nil {
 		t.Fatal(err)
 	}
-	moved := fx.worker.backlog.Waiting()
+	moved := fx.worker.Backlog.Waiting()
 	if len(moved) != 1 || moved[0].Text != "" || moved[0].Attachments != 1 {
 		t.Fatalf("worker queue = %+v, want the file moved with an empty text", moved)
 	}
@@ -182,19 +182,19 @@ func TestAQueuedMessageRefusedByItsChildStaysAtItsPlaceInTheParent(t *testing.T)
 		worker.queueCapacity, worker.enqueueTimeout = 1, time.Millisecond
 	})
 	for _, text := range []string{"premier", "second", "troisième"} {
-		if err := fx.lead.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: text}}); err != nil {
+		if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: text}}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := fx.worker.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "occupé"}}); err != nil {
+	if err := fx.worker.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "occupé"}}); err != nil {
 		t.Fatal(err)
 	}
-	before := fx.lead.backlog.Waiting()
+	before := fx.lead.Backlog.Waiting()
 	family := queueFamily{sessions: fx.table}
 	if err := family.moveToChild(context.Background(), fx.lead, before[1].ID, "worker", "relis"); err == nil {
 		t.Fatal("a full child accepted the moved message")
 	}
-	after := fx.lead.backlog.Waiting()
+	after := fx.lead.Backlog.Waiting()
 	if len(after) != len(before) {
 		t.Fatalf("parent queue = %v, want the three messages kept", queuedTexts(fx.lead))
 	}

@@ -13,12 +13,12 @@ type approvalSessions struct {
 }
 
 func (a approvalSessions) Agreed(session string, request approval.Request) bool {
-	driver := a.sessions.lookup(session)
+	driver := a.sessions.Lookup(session)
 	return driver != nil && driver.agreements.Agreed(request)
 }
 
 func (a approvalSessions) Agree(session string, request approval.Request) bool {
-	driver := a.sessions.lookup(session)
+	driver := a.sessions.Lookup(session)
 	if driver == nil {
 		return false
 	}
@@ -27,7 +27,7 @@ func (a approvalSessions) Agree(session string, request approval.Request) bool {
 }
 
 func (a approvalSessions) Risk(session string, request approval.Request) (approval.Risk, bool) {
-	driver := a.sessions.lookup(session)
+	driver := a.sessions.Lookup(session)
 	if driver == nil {
 		return 0, false
 	}
@@ -35,19 +35,19 @@ func (a approvalSessions) Risk(session string, request approval.Request) (approv
 }
 
 func (a approvalSessions) RecordRisk(session string, request approval.Request, risk approval.Risk) {
-	if driver := a.sessions.lookup(session); driver != nil {
+	if driver := a.sessions.Lookup(session); driver != nil {
 		driver.agreements.RecordRisk(request, risk)
 	}
 }
 
 func (a approvalSessions) Audience(session string) approvaldesk.Audience {
-	return approvalAudience{sessions: a.sessions, session: session, driver: a.sessions.approvalDriver(session)}
+	return approvalAudience{sessions: a.sessions, session: session, driver: a.sessions.Asking(session)}
 }
 
 type approvalAudience struct {
 	sessions *sessionTable
 	session  string
-	driver   *sessionDriver
+	driver   *live.Session
 }
 
 func (a approvalAudience) Show(ctx context.Context, waiting approvaldesk.Waiting) {

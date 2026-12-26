@@ -39,9 +39,9 @@ func TestASessionBroughtBackListensInTheSalonOfItsGateway(t *testing.T) {
 	if got := reader.readCalls()[0].channel; got != salon {
 		t.Fatalf("a session brought back reads channel %q, want %q the salon it was followed in", got, salon)
 	}
-	driver := h.sessions.lookup(name)
-	room, _ := driver.audience.First()
-	if got := driver.audience.Conversation(room); got != (contracts.Conversation{Gateway: followProbeKind, ID: salon}) {
+	driver := h.sessions.Lookup(name)
+	room, _ := driver.Audience.First()
+	if got := driver.Audience.Conversation(room); got != (contracts.Conversation{Gateway: followProbeKind, ID: salon}) {
 		t.Fatalf("a session brought back answers in %+v, want the salon it was followed in", got)
 	}
 }

@@ -27,17 +27,17 @@ type queueFixture struct {
 func newQueueFixture(t *testing.T) (*queueFixture, *backlog.Backlog) {
 	t.Helper()
 	driver := testDriver(driverNeeds{name: "api", queueCapacity: 8, enqueueTimeout: time.Second})
-	return newQueueFixtureFor(t, driver), driver.backlog
+	return newQueueFixtureFor(t, driver), driver.Backlog
 }
 
-func newQueueFixtureFor(t *testing.T, driver *sessionDriver) *queueFixture {
+func newQueueFixtureFor(t *testing.T, driver *live.Session) *queueFixture {
 	t.Helper()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "api"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.register("api", driver)
+	sessions.register(driver)
 	reg := newRegistry(clitext.NewMessages())
 	family := queueFamily{store: store, sessions: sessions, messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}
 	if err := mountQueueFamily(reg, family); err != nil {

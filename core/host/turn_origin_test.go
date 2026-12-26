@@ -16,12 +16,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
-func startTapped(needs driverNeeds) (*sessionDriver, func() []contracts.Event, context.CancelFunc) {
+func startTapped(needs driverNeeds) (*live.Session, func() []contracts.Event, context.CancelFunc) {
 	tap := &socketTap{}
 	needs.publish = tap.record
 	driver := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
-	go driver.engine.Run(ctx)
+	go driver.Engine.Run(ctx)
 	return driver, tap.snapshot, cancel
 }
 
@@ -48,7 +48,7 @@ func TestTurnSaidOutsideTheBoundChannelsIsNotPostedThere(t *testing.T) {
 		})
 		defer stop()
 
-		if err := d.engine.Submit(context.Background(), contracts.Inbound{
+		if err := d.Engine.Submit(context.Background(), contracts.Inbound{
 			Author:       "you",
 			Text:         "reprends ici",
 			Conversation: contracts.Conversation{Gateway: "terminal", ID: "chan-1"},
@@ -82,7 +82,7 @@ func TestTurnSaidInABoundChannelIsPostedThere(t *testing.T) {
 		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 		defer stop()
 
-		if err := d.engine.Submit(context.Background(), contracts.Inbound{
+		if err := d.Engine.Submit(context.Background(), contracts.Inbound{
 			Author:       "you",
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "rec", ID: "c"},
@@ -113,13 +113,13 @@ func TestSessionSendCarriesTheOriginItWasTypedIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := testDriver(driverNeeds{name: "s1"})
-	sessionTab.register("s1", d)
-	defer sessionTab.unregister("s1", d)
+	sessionTab.register(d)
+	defer sessionTab.unregister(d)
 
 	if _, err := reg.Dispatch(WithLocalOperator(ctx), []string{"session", "send", "--name", "s1", "--text", "reprends ici", "--origin", "terminal"}); err != nil {
 		t.Fatalf("session send: %v", err)
 	}
-	if q, ok := d.backlog.Next(); ok {
+	if q, ok := d.Backlog.Next(); ok {
 		if q.Origin.Gateway != "terminal" {
 			t.Fatalf("queued origin = %+v, want the terminal it was typed in", q.Origin)
 		}
@@ -130,7 +130,7 @@ func TestSessionSendCarriesTheOriginItWasTypedIn(t *testing.T) {
 	if _, err := reg.Dispatch(ctx, []string{"session", "send", "--name", "s1", "--text", "vas-y"}); err != nil {
 		t.Fatalf("session send: %v", err)
 	}
-	if q, ok := d.backlog.Next(); ok {
+	if q, ok := d.Backlog.Next(); ok {
 		if q.Origin.Gateway != "" {
 			t.Fatalf("queued origin = %+v, want none claimed", q.Origin)
 		}
@@ -147,7 +147,7 @@ func TestTurnWithNoOriginIsPostedToTheBoundChannels(t *testing.T) {
 		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 		defer stop()
 
-		if err := d.engine.Submit(context.Background(), contracts.Inbound{Author: "script", Text: "vas-y"}, exchange.Exchange{}, nil); err != nil {
+		if err := d.Engine.Submit(context.Background(), contracts.Inbound{Author: "script", Text: "vas-y"}, exchange.Exchange{}, nil); err != nil {
 			t.Fatalf("submit: %v", err)
 		}
 		<-toBridge

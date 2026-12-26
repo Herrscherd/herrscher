@@ -649,7 +649,7 @@ func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 		if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c2", Vendor: in.Get("vendor")}, nil); err != nil {
 			return contracts.Result{}, err
 		}
-		sessions.register(name, testDriver(driverNeeds{name: name, queueCapacity: 4}))
+		sessions.register(testDriver(driverNeeds{name: name, queueCapacity: 4}))
 		return cli.Data("created", nil)
 	})
 	brief := func(_ context.Context, source string) (string, error) { return "BRIEF of " + source, nil }

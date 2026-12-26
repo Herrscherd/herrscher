@@ -196,10 +196,10 @@ func TestRewindRefusedWhileTurnInFlight(t *testing.T) {
 	}
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	driver := testDriver(driverNeeds{name: "alpha"})
-	if _, claimed := driver.engine.Claim(); !claimed {
+	if _, claimed := driver.Engine.Claim(); !claimed {
 		t.Fatal("the fixture must put a turn in flight")
 	}
-	sessions.register("alpha", driver)
+	sessions.register(driver)
 	reg := checkpointRegistry(st, sessions)
 
 	_, err := reg.Dispatch(ctx, []string{nsSession, verbRewind, "--name", "alpha", "--to", "1", "--what", "code"})

@@ -330,7 +330,7 @@ func TestDriverPickForwardsWithoutOpeningTurn(t *testing.T) {
 		defer cancel()
 		startDriver(ctx, t, d)
 
-		if err := d.engine.Pick("2"); err != nil {
+		if err := d.Engine.Pick("2"); err != nil {
 			t.Fatal(err)
 		}
 		synctest.Wait()
@@ -384,13 +384,13 @@ func TestPickRegistryRoutesToLiveSession(t *testing.T) {
 func TestSeedEnqueuesInput(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	d := testDriver(driverNeeds{name: "beta", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1))})
-	sessionTab.register("beta", d)
-	defer sessionTab.unregister("beta", d)
+	sessionTab.register(d)
+	defer sessionTab.unregister(d)
 
 	if !sessionTab.Seed("beta", "finir le module") {
 		t.Fatal("Seed should return true for a live session")
 	}
-	if q, ok := d.backlog.Next(); ok {
+	if q, ok := d.Backlog.Next(); ok {
 		if q.Event.T != eventwire.EventInput || q.Event.Text != "finir le module" || q.Event.Who != "handoff" {
 			t.Fatalf("unexpected frame: %+v", q.Event)
 		}
@@ -409,14 +409,14 @@ func TestSeedAndWaitReturnsReply(t *testing.T) {
 		d := testDriver(driverNeeds{name: "solo", link: bridgelink.New(toBridge, from)})
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		go d.engine.Run(ctx)
+		go d.Engine.Run(ctx)
 
 		go func() {
 			<-toBridge
 			from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: "j'ai appris X"}
 		}()
 
-		reply, err := d.backlog.Ask(ctx, "crée un ModuleScript Greeter", newTurnID())
+		reply, err := d.Backlog.Ask(ctx, "crée un ModuleScript Greeter", newTurnID())
 		if err != nil || reply != "j'ai appris X" {
 			t.Fatalf("SeedAndWait = %q, %v; want %q, nil", reply, err, "j'ai appris X")
 		}
@@ -428,13 +428,13 @@ func TestSeedAndWaitAbandonOnCancel(t *testing.T) {
 	from := make(chan contracts.Event, 8)
 	d := testDriver(driverNeeds{name: "solo", link: bridgelink.New(toBridge, from)})
 	ctx, cancel := context.WithCancel(context.Background())
-	go d.engine.Run(ctx)
+	go d.Engine.Run(ctx)
 	go func() {
 		<-toBridge
 		cancel()
 	}()
 
-	if _, err := d.backlog.Ask(ctx, "tâche", newTurnID()); err == nil {
+	if _, err := d.Backlog.Ask(ctx, "tâche", newTurnID()); err == nil {
 		t.Fatal("expected an error on cancel")
 	}
 }
@@ -664,7 +664,7 @@ func TestFanOutPrefersRoutedEventSink(t *testing.T) {
 	rec := &routedRec{}
 	d := testDriver(driverNeeds{name: "s1", channel: "chan-1", following: followedBy(contracts.GatewaySet{Gateway: rec})})
 
-	d.voice.Show(context.Background(), contracts.Event{T: eventwire.EventChunk, Text: "hi"})
+	d.Voice.Show(context.Background(), contracts.Event{T: eventwire.EventChunk, Text: "hi"})
 
 	if len(rec.convs) != 1 {
 		t.Fatalf("EmitTo not called once: %+v", rec.convs)
@@ -785,13 +785,13 @@ func (e *erroringCoord) Route(context.Context, contracts.RouteRequest) (string, 
 func TestSubmitEnqueuesAnInputFrame(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	d := testDriver(driverNeeds{name: "s1"})
-	sessionTab.register("s1", d)
-	defer sessionTab.unregister("s1", d)
+	sessionTab.register(d)
+	defer sessionTab.unregister(d)
 
 	if sessionTab.Submit(t.Context(), "s1", contracts.Inbound{Author: "leo", Text: "fix the login bug"}) != nil {
 		t.Fatal("Submit reported no live session for a registered driver")
 	}
-	if q, ok := d.backlog.Next(); ok {
+	if q, ok := d.Backlog.Next(); ok {
 		if q.Event.T != eventwire.EventInput || q.Event.Who != "leo" || q.Event.Text != "fix the login bug" {
 			t.Fatalf("queued %+v, want an input frame from leo", q.Event)
 		}
@@ -812,13 +812,13 @@ func TestSubmitJournalsTheAuthor(t *testing.T) {
 	dir := t.TempDir()
 	participants := filepath.Join(dir, "participants")
 	d := testDriver(driverNeeds{name: "s2", sink: sessionSink{Participant: participantJournal(t, participants)}})
-	sessionTab.register("s2", d)
-	defer sessionTab.unregister("s2", d)
+	sessionTab.register(d)
+	defer sessionTab.unregister(d)
 
 	if err := sessionTab.Submit(t.Context(), "s2", contracts.Inbound{Author: "leo", AuthorID: "42", Text: "hi"}); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
-	mustTake(t, d.backlog)
+	mustTake(t, d.Backlog)
 	b, err := os.ReadFile(participants)
 	if err != nil || !strings.Contains(string(b), "42") {
 		t.Fatalf("author id not journalled: %q err=%v", b, err)

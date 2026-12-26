@@ -12,7 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-func closingDriver(t *testing.T) (*sessionDriver, *socketTap) {
+func closingDriver(t *testing.T) (*live.Session, *socketTap) {
 	t.Helper()
 	tap := &socketTap{}
 	driver := testDriver(driverNeeds{name: "api", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)), publish: tap.record, queueCapacity: 1})
@@ -33,8 +33,8 @@ func assertClosedError(t *testing.T, err error) {
 func TestASessionSendAfterTheClosingIsRefusedWithTheClosingNotNotFound(t *testing.T) {
 	driver, tap := closingDriver(t)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.register("api", driver)
-	driver.backlog.Close(t.Context())
+	sessions.register(driver)
+	driver.Backlog.Close(t.Context())
 	err := sessions.Submit(t.Context(), "api", contracts.Inbound{Author: "leo", Text: "passerelle"})
 	assertClosedError(t, err)
 	if _, missing := errors.AsType[*NotFoundError](err); missing {

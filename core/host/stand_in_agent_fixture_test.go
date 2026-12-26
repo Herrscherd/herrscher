@@ -39,20 +39,20 @@ func (a standInAgent) awaitMessage(t *testing.T) contracts.Event {
 	}
 }
 
-func (a standInAgent) during(t *testing.T, d *sessionDriver, item backlog.Item, act func()) contracts.Event {
+func (a standInAgent) during(t *testing.T, d *live.Session, item backlog.Item, act func()) contracts.Event {
 	t.Helper()
 	stop := startDriver(t.Context(), t, d)
 	defer stop()
-	if err := d.backlog.Send(item); err != nil {
+	if err := d.Backlog.Send(item); err != nil {
 		t.Fatal(err)
 	}
 	heard := a.awaitMessage(t)
 	act()
-	awaitSignal(t, pollEvery(t, time.Millisecond), "the turn ends", func() bool { return !d.engine.Working() })
+	awaitSignal(t, pollEvery(t, time.Millisecond), "the turn ends", func() bool { return !d.Engine.Working() })
 	return heard
 }
 
-func (a standInAgent) answers(t *testing.T, d *sessionDriver, item backlog.Item, frames ...contracts.Event) contracts.Event {
+func (a standInAgent) answers(t *testing.T, d *live.Session, item backlog.Item, frames ...contracts.Event) contracts.Event {
 	t.Helper()
 	return a.during(t, d, item, func() {
 		for index := range frames {
@@ -61,25 +61,25 @@ func (a standInAgent) answers(t *testing.T, d *sessionDriver, item backlog.Item,
 	})
 }
 
-func (a standInAgent) hangsUp(t *testing.T, d *sessionDriver, item backlog.Item) contracts.Event {
+func (a standInAgent) hangsUp(t *testing.T, d *live.Session, item backlog.Item) contracts.Event {
 	t.Helper()
 	return a.during(t, d, item, func() { close(a.says) })
 }
 
-func (a standInAgent) isLeftWithoutAnswer(t *testing.T, d *sessionDriver, item backlog.Item) contracts.Event {
+func (a standInAgent) isLeftWithoutAnswer(t *testing.T, d *live.Session, item backlog.Item) contracts.Event {
 	t.Helper()
 	stop := startDriver(t.Context(), t, d)
 	defer stop()
-	if err := d.backlog.Send(item); err != nil {
+	if err := d.Backlog.Send(item); err != nil {
 		t.Fatal(err)
 	}
 	return a.awaitMessage(t)
 }
 
-func (a standInAgent) neverHears(t *testing.T, d *sessionDriver, item backlog.Item, tap *socketTap) {
+func (a standInAgent) neverHears(t *testing.T, d *live.Session, item backlog.Item, tap *socketTap) {
 	t.Helper()
 	stop := startDriver(t.Context(), t, d)
-	if err := d.backlog.Send(item); err != nil {
+	if err := d.Backlog.Send(item); err != nil {
 		t.Fatal(err)
 	}
 	awaitSignal(t, pollEvery(t, time.Millisecond), "the message is abandoned", func() bool {

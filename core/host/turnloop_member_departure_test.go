@@ -55,12 +55,12 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 	})
 	stop := startDriver(t.Context(), t, d)
 
-	mustPush(t, d.backlog, inputFrame("premier"))
+	mustPush(t, d.Backlog, inputFrame("premier"))
 	agent.awaitMessage(t)
 	if err := st.LeaveOrg(departureOrgName, choiceAlice, false); err != nil {
 		t.Fatal(err)
 	}
-	mustPush(t, d.backlog, inputFrame("second"))
+	mustPush(t, d.Backlog, inputFrame("second"))
 	agent.says <- contracts.Event{T: eventwire.EventReply, Text: "fini", Done: true}
 	awaitSignal(t, pollEvery(t, time.Millisecond), "the message sent after the departure is refused", func() bool {
 		return hasAbandonedEvent(tap.snapshot(), "second")

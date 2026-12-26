@@ -68,14 +68,14 @@ func assertNoArm(t *testing.T, clock *dayClock) {
 	}
 }
 
-func dayCapTable(t *testing.T, path string, gate budgetGate, clock *dayClock, oldest time.Time) (*sessionTable, *sessionDriver) {
+func dayCapTable(t *testing.T, path string, gate budgetGate, clock *dayClock, oldest time.Time) (*sessionTable, *live.Session) {
 	t.Helper()
 	st := openParkingState(t, path, "s1")
 	d, _ := recordedParkingDriver(st, gate)
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.store = st
 	table.relief = dayRelief{clock: clock, oldest: func() (time.Time, bool) { return oldest, true }, wake: make(chan struct{}, 1)}
-	table.register("s1", d)
+	table.register(d)
 	return table, d
 }
 

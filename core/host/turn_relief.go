@@ -30,13 +30,13 @@ func (t *sessionTable) wakeDayRelief() {
 
 func (t *sessionTable) hasRelaunchableDayParked() bool {
 	t.mu.Lock()
-	drivers := make([]*sessionDriver, 0, len(t.m))
+	drivers := make([]*live.Session, 0, len(t.m))
 	for _, driver := range t.m {
 		drivers = append(drivers, driver)
 	}
 	t.mu.Unlock()
 	for _, driver := range drivers {
-		if driver.backlog.ResumableAfter(pause.DayCost) {
+		if driver.Backlog.ResumableAfter(pause.DayCost) {
 			return true
 		}
 	}

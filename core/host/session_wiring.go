@@ -12,7 +12,7 @@ func (t *sessionTable) telemetryExporter() otelexport.Exporter {
 	return t.telemetry
 }
 
-func (d *sessionDriver) modelNow() modelcatalog.Terms {
+func (d *live.Session) modelNow() modelcatalog.Terms {
 	if d.terms == nil {
 		return modelcatalog.Terms{}
 	}

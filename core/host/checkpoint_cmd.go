@@ -150,7 +150,7 @@ func rewindSession(ctx context.Context, messages *clitext.Messages, lang i18n.La
 	if err != nil {
 		return "", err
 	}
-	release, ok := sessions.claimIdle(sess.Name)
+	release, ok := sessions.ClaimIdle(sess.Name)
 	if !ok {
 		return "", busyRewindError(messages, sess.Name)
 	}
@@ -208,7 +208,7 @@ func undoVerb(name func(string) contracts.Name, messages *clitext.Messages, lang
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		release, ok := sessions.claimIdle(sess.Name)
+		release, ok := sessions.ClaimIdle(sess.Name)
 		if !ok {
 			return contracts.Result{}, busyRewindError(messages, sess.Name)
 		}

@@ -18,8 +18,8 @@ func TestAMessageRetiredBehindAQueuedOneIsNotQueuedAgainAfterARestart(t *testing
 	seedCursor(t, st, "m5")
 	driver := cursorDriver(st, &bytes.Buffer{})
 	pollBatches(t, driver, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
-	entries := driver.backlog.Waiting()
-	if err := driver.backlog.Drop(context.Background(), entries[1].ID); err != nil {
+	entries := driver.Backlog.Waiting()
+	if err := driver.Backlog.Drop(context.Background(), entries[1].ID); err != nil {
 		t.Fatalf("dropping m7: %v", err)
 	}
 	restarted := cursorDriver(st, &bytes.Buffer{})
@@ -34,8 +34,8 @@ func TestSettledMessagesPastThePrefixAreDroppedOnceThePrefixPassesThem(t *testin
 	seedCursor(t, st, "m5")
 	driver := cursorDriver(st, &bytes.Buffer{})
 	pollBatches(t, driver, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
-	entries := driver.backlog.Waiting()
-	if err := driver.backlog.Drop(context.Background(), entries[1].ID); err != nil {
+	entries := driver.Backlog.Waiting()
+	if err := driver.Backlog.Drop(context.Background(), entries[1].ID); err != nil {
 		t.Fatalf("dropping m7: %v", err)
 	}
 	if got := st.SettledReads("alpha", cursorKindA, readChannel); !slices.Equal(got, []string{"m7"}) {
@@ -43,7 +43,7 @@ func TestSettledMessagesPastThePrefixAreDroppedOnceThePrefixPassesThem(t *testin
 	}
 	restarted := cursorDriver(st, &bytes.Buffer{})
 	pollBatches(t, restarted, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
-	item, ok := restarted.backlog.Next()
+	item, ok := restarted.Backlog.Next()
 	if !ok {
 		t.Fatal("m6 was not queued after the restart")
 	}
@@ -116,7 +116,7 @@ func TestAMessageWhoseTurnWasKeptBeforeTheCursorWroteRunsOnceAfterARestart(t *te
 		t.Fatalf("cursor after the restart = %q, want m6 settled from the kept turn", got)
 	}
 	gate.set(0)
-	restarted.backlog.Resume()
+	restarted.Backlog.Resume()
 	if got := awaitItem(t, restarted); got.Event.Text != "m6" {
 		t.Fatalf("relaunched %q, want m6", got.Event.Text)
 	}
@@ -127,7 +127,7 @@ func relayedMention(id, text string) contracts.Message {
 	return contracts.Message{ID: id, AuthorID: "1", AuthorName: "ada", Content: text}
 }
 
-func relayBatch(t *testing.T, d *sessionDriver, msgs []contracts.Message) {
+func relayBatch(t *testing.T, d *live.Session, msgs []contracts.Message) {
 	t.Helper()
 	readSalon(t, d, "chat", newCursorReader(2, msgs))
 }

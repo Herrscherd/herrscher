@@ -14,8 +14,8 @@ func TestABackendNoticeIsDeliveredToTheNoticeSink(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
-	d.delivery.Start(ctx)
-	d.voice.NotifyFromAgent(ctx, contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
+	d.Delivery.Start(ctx)
+	d.Voice.NotifyFromAgent(ctx, contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
 	record := awaitNotice(t, gateway)
 	if record.notice.Code != contracts.CodeResumeLost {
 		t.Fatalf("delivered code = %v, want CodeResumeLost", record.notice.Code)
@@ -32,9 +32,9 @@ func TestABackendNoticeReachesTheAttachedTabs(t *testing.T) {
 		following: followedBy(contracts.GatewaySet{Gateway: gateway}),
 		publish:   func(event contracts.Event) { tapped = append(tapped, event) },
 	})
-	d.delivery.Start(ctx)
+	d.Delivery.Start(ctx)
 	wantCode := strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)
-	d.voice.NotifyFromAgent(ctx, contracts.Event{T: eventwire.EventBackendNotice, Value: wantCode})
+	d.Voice.NotifyFromAgent(ctx, contracts.Event{T: eventwire.EventBackendNotice, Value: wantCode})
 	if len(tapped) != 1 || tapped[0].T != eventwire.EventBackendNotice || tapped[0].Value != wantCode || tapped[0].Text != "" {
 		t.Fatalf("attached tabs got %+v, want one backend_notice event carrying code %s and no text", tapped, wantCode)
 	}
@@ -46,12 +46,12 @@ func TestABackendNoticeFailureRelaysNoCompactionFailure(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
-	d.delivery.Start(ctx)
-	d.voice.NotifyFromAgent(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
+	d.Delivery.Start(ctx)
+	d.Voice.NotifyFromAgent(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
 	awaitCall(t, gateway.calls)
 	drainNotices(t, d)
 	select {
-	case relay := <-d.delivery.Relays():
+	case relay := <-d.Delivery.Relays():
 		t.Fatalf("backend notice relayed %+v", relay)
 	default:
 	}
@@ -73,8 +73,8 @@ func TestABackendNoticeSkipsAGatewayWithoutNoticeSink(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
-	d.voice.NotifyFromAgent(ctx, contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
-	d.delivery.Start(ctx)
+	d.Voice.NotifyFromAgent(ctx, contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
+	d.Delivery.Start(ctx)
 	drainNotices(t, d)
 	select {
 	case text := <-gateway.posts:

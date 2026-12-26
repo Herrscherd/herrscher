@@ -10,20 +10,20 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
-func (d *sessionDriver) prompter() *approvalprompt.Prompter {
+func (d *live.Session) prompter() *approvalprompt.Prompter {
 	return approvalprompt.New(approvalprompt.Needs{
-		Session: d.name,
+		Session: d.Name,
 		Rooms:   d.answeringRooms,
-		Publish: d.publish,
-		Text:    d.tongue.Text,
+		Publish: d.Publish,
+		Text:    d.Tongue.Text,
 	})
 }
 
-func (d *sessionDriver) answeringRooms() []approvalprompt.Room {
-	following := d.audience.Rooms(audience.Agreement)
+func (d *live.Session) answeringRooms() []approvalprompt.Room {
+	following := d.Audience.Rooms(audience.Agreement)
 	rooms := make([]approvalprompt.Room, 0, len(following))
 	for _, room := range following {
-		answering := approvalprompt.Room{Conversation: d.audience.Conversation(room), Gateway: room.Gateway}
+		answering := approvalprompt.Room{Conversation: d.Audience.Conversation(room), Gateway: room.Gateway}
 		if menus, routes := room.Reader.(contracts.MenuRouter); routes {
 			answering.Menus = menus
 		}
@@ -32,7 +32,7 @@ func (d *sessionDriver) answeringRooms() []approvalprompt.Room {
 	return rooms
 }
 
-func (d *sessionDriver) remindApproval(ctx context.Context, approvalID string) {
-	notice := contracts.Notice{Code: contracts.CodeApprovalReminder, Args: []contracts.Arg{contracts.Text(clitext.ParamName, d.name), contracts.Text("Approval", approvalID)}}
-	d.delivery.TellAgreement(ctx, notice)
+func (d *live.Session) remindApproval(ctx context.Context, approvalID string) {
+	notice := contracts.Notice{Code: contracts.CodeApprovalReminder, Args: []contracts.Arg{contracts.Text(clitext.ParamName, d.Name), contracts.Text("Approval", approvalID)}}
+	d.Delivery.TellAgreement(ctx, notice)
 }

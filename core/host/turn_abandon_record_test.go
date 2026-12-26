@@ -77,7 +77,7 @@ func TestTurnAbandonedWhenTheBridgeCannotBeReachedWritesItsNotice(t *testing.T) 
 	}
 	d := testDriver(needs)
 	stop := startDriver(t.Context(), t, d)
-	mustPush(t, d.backlog, inputFrame("question"))
+	mustPush(t, d.Backlog, inputFrame("question"))
 	awaitSignal(t, pollEvery(t, time.Millisecond), "the turn is abandoned", func() bool { return len(abandonedTexts(tap.snapshot())) == 1 })
 	stop()
 

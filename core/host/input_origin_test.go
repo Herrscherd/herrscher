@@ -19,7 +19,7 @@ func TestInputEventCarriesTheGatewayItCameFrom(t *testing.T) {
 		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 		defer stop()
 
-		if err := d.engine.Submit(context.Background(), contracts.Inbound{
+		if err := d.Engine.Submit(context.Background(), contracts.Inbound{
 			Author:       "you",
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "gateway-a", ID: "c"},

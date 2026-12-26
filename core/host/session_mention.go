@@ -99,28 +99,28 @@ func (t *sessionTable) sendRouted(ctx context.Context, parent, child string, inb
 	if err := t.Submit(context.WithoutCancel(ctx), child, inbound); err != nil {
 		return err
 	}
-	if driver := t.lookup(parent); driver != nil {
+	if driver := t.Lookup(parent); driver != nil {
 		driver.ackMention(ctx, child)
 	}
 	return nil
 }
 
-func (d *sessionDriver) relayMention(ctx context.Context, kind string, inbound contracts.Inbound) bool {
+func (d *live.Session) relayMention(ctx context.Context, kind string, inbound contracts.Inbound) bool {
 	if d.sessions == nil || d.sessions.routes == nil || kind == "" || inbound.AuthorID == "" {
 		return false
 	}
 	ctx = authz.WithPrincipal(ctx, authz.Principal{ID: kind + ":" + inbound.AuthorID})
-	child, rest, routed, err := d.sessions.routes(ctx, d.name, inbound.Text, len(inbound.Attachments) > 0)
+	child, rest, routed, err := d.sessions.routes(ctx, d.Name, inbound.Text, len(inbound.Attachments) > 0)
 	if err != nil {
-		d.voice.Say(ctx, d.mentionStatus(err))
+		d.Voice.Say(ctx, d.mentionStatus(err))
 		return true
 	}
 	if !routed {
 		return false
 	}
 	inbound.Text = rest
-	if err := d.sessions.sendRouted(ctx, d.name, child, inbound); err != nil {
-		d.voice.Say(ctx, d.mentionStatus(err))
+	if err := d.sessions.sendRouted(ctx, d.Name, child, inbound); err != nil {
+		d.Voice.Say(ctx, d.mentionStatus(err))
 	}
 	return true
 }
@@ -132,12 +132,12 @@ func (t *sessionTable) mentionOf(ctx context.Context, parent, text string, attac
 	return t.routes(ctx, parent, text, attached)
 }
 
-func (d *sessionDriver) ackMention(ctx context.Context, child string) {
-	d.voice.Say(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.tongue.Text(clitext.MentionRouted, localized.Params{clitext.ParamName: child})})
+func (d *live.Session) ackMention(ctx context.Context, child string) {
+	d.Voice.Say(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.Tongue.Text(clitext.MentionRouted, localized.Params{clitext.ParamName: child})})
 }
 
-func (d *sessionDriver) mentionStatus(err error) contracts.Event {
-	text := LocalizeError(d.messages, d.tongue.Language(), err).Error()
+func (d *live.Session) mentionStatus(err error) contracts.Event {
+	text := LocalizeError(d.messages, d.Tongue.Language(), err).Error()
 	return contracts.Event{T: eventwire.EventStatus, Text: text}
 }
 

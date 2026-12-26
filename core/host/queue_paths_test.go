@@ -21,17 +21,17 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
-func fullQueueDriver(t *testing.T, enqueueTimeout time.Duration) (*sessionDriver, *socketTap) {
+func fullQueueDriver(t *testing.T, enqueueTimeout time.Duration) (*live.Session, *socketTap) {
 	t.Helper()
 	tap := &socketTap{}
 	driver := testDriver(driverNeeds{name: "api", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)), publish: tap.record, queueCapacity: 1, enqueueTimeout: enqueueTimeout})
-	mustPush(t, driver.backlog, inputFrame("occupe"))
+	mustPush(t, driver.Backlog, inputFrame("occupe"))
 	return driver, tap
 }
 
 func TestAFullQueueRefusingASeedFromAnnouncesItOnceWithItsTask(t *testing.T) {
 	driver, tap := fullQueueDriver(t, 10*time.Millisecond)
-	if driver.engine.Seed("tâche refusée", backlog.Handoff{}) == nil {
+	if driver.Engine.Seed("tâche refusée", backlog.Handoff{}) == nil {
 		t.Fatal("SeedFrom on a full queue reported a delivery")
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche refusée" {
@@ -43,7 +43,7 @@ func TestAFullQueueRefusingASubmitAnnouncesItOnceWhenItsSendIsCancelled(t *testi
 	driver, tap := fullQueueDriver(t, time.Minute)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := driver.engine.Submit(ctx, contracts.Inbound{Author: "leo", Text: "passerelle"}, exchange.Exchange{}, nil); !errors.Is(err, turnqueue.ErrCanceled) {
+	if err := driver.Engine.Submit(ctx, contracts.Inbound{Author: "leo", Text: "passerelle"}, exchange.Exchange{}, nil); !errors.Is(err, turnqueue.ErrCanceled) {
 		t.Fatalf("submit on a full queue with a cancelled context = %v, want turnqueue.ErrCanceled", err)
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "passerelle" {
@@ -55,7 +55,7 @@ func TestAFullQueueRefusingASeedAndWaitAnnouncesItOnceWhenItsSendIsCancelled(t *
 	driver, tap := fullQueueDriver(t, time.Minute)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := driver.backlog.Ask(ctx, "attendue", newTurnID()); err == nil {
+	if _, err := driver.Backlog.Ask(ctx, "attendue", newTurnID()); err == nil {
 		t.Fatal("SeedAndWait on a full queue with a cancelled context reported an answer")
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "attendue" {
@@ -66,7 +66,7 @@ func TestAFullQueueRefusingASeedAndWaitAnnouncesItOnceWhenItsSendIsCancelled(t *
 func TestASeedRetriedAgainstAFullQueueIsAnnouncedOnceWhenItIsGivenUp(t *testing.T) {
 	driver, tap := fullQueueDriver(t, 10*time.Millisecond)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.register("api", driver)
+	sessions.register(driver)
 	c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
 	ctx, cancel := context.WithTimeout(t.Context(), 400*time.Millisecond)
 	defer cancel()
@@ -96,7 +96,7 @@ func TestASeedRetriedUntilItsAttemptsRunOutIsAnnouncedOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		driver, tap := fullQueueDriver(t, 10*time.Millisecond)
 		sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-		sessions.register("api", driver)
+		sessions.register(driver)
 		c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
 		if c.seedWithRetry(context.Background(), "api", "tâche épuisée", backlog.Handoff{}) {
 			t.Fatal("seedWithRetry delivered into a full queue")
@@ -123,7 +123,7 @@ func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T
 		defer gate.deliverMu.Unlock()
 		done := make(chan struct{})
 		go func() {
-			driver.publish(contracts.Event{T: eventwire.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueAdded}})
+			driver.Publish(contracts.Event{T: eventwire.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueAdded}})
 			close(done)
 		}()
 		<-done

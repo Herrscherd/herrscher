@@ -317,7 +317,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	notices := newGatewayNotices(gws, sessions.notices).withQuiet(sessions.quiet)
 	defer notices.Wait()
 	deps.handler.SetNoticeRouter(notices)
-	deps.handler.SetProjectChanges(projectChanges{notices: sessions.notices, tell: func(session string, notice contracts.Notice) { sessions.tellGateways(ctx, session, notice) }, relay: func(session string, event contracts.Event) { sessions.relayToGateways(ctx, session, event) }})
+	deps.handler.SetProjectChanges(projectChanges{notices: sessions.notices, tell: func(session string, notice contracts.Notice) { sessions.Tell(ctx, session, notice) }, relay: func(session string, event contracts.Event) { sessions.Relay(ctx, session, event) }})
 	if fallback := accountFallbackFor(cfg, options.usage, tokenDefaultOf(store)); fallback != nil {
 		deps.handler.SetAccountFallback(fallback)
 	}
@@ -438,7 +438,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		defer close(resumesStopped)
 		resumeAfterSelfRestart(ctx, store, sessions.attemptSeeder(), func(session string) string {
 			return messages.For(runningHub.sessionLanguageSource(session)()).Text(clitext.DaemonRestartResumed, nil)
-		}, sessions.postponeResume, log)
+		}, sessions.PostponeResume, log)
 	}()
 	monitor.SetSessions(len(store.SnapshotSessions()))
 	bindSessionControl(gws, runningHub)

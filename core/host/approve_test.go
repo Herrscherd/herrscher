@@ -57,13 +57,13 @@ func waitingFor(approvalTab *approvaldesk.Desk, session string) int {
 func TestSessionDriverAskApproval(t *testing.T) {
 	tests := []struct {
 		name       string
-		build      func() (d *sessionDriver, gw *menuGatewayFake)
+		build      func() (d *live.Session, gw *menuGatewayFake)
 		wantRouted int
 		wantText   int
 	}{
 		{
 			name: "routes a menu when the reader can route and has a channel",
-			build: func() (*sessionDriver, *menuGatewayFake) {
+			build: func() (*live.Session, *menuGatewayFake) {
 				gw := &menuGatewayFake{channel: "chan1"}
 				d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})
 				return d, gw
@@ -73,7 +73,7 @@ func TestSessionDriverAskApproval(t *testing.T) {
 		},
 		{
 			name: "falls back to text when RouteMenu errors",
-			build: func() (*sessionDriver, *menuGatewayFake) {
+			build: func() (*live.Session, *menuGatewayFake) {
 				gw := &menuGatewayFake{channel: "chan1", routeErr: errors.New("boom")}
 				d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})
 				return d, gw
@@ -83,7 +83,7 @@ func TestSessionDriverAskApproval(t *testing.T) {
 		},
 		{
 			name: "falls back to text when the reader has no channel at all",
-			build: func() (*sessionDriver, *menuGatewayFake) {
+			build: func() (*live.Session, *menuGatewayFake) {
 				gw := &menuGatewayFake{channel: ""}
 				d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})
 				return d, gw

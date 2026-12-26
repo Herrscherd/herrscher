@@ -39,8 +39,8 @@ type sessionDriver struct {
 	engine     *turn.Engine
 }
 
-func (d *sessionDriver) bind(following audience.Following) {
-	d.audience.Bind(following)
+func (d *live.Session) bind(following audience.Following) {
+	d.Audience.Bind(following)
 	d.salons.Reconcile()
-	d.delivery.Followed()
+	d.Delivery.Followed()
 }

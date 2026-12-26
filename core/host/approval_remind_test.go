@@ -49,8 +49,8 @@ func reminderRig(t *testing.T, remind time.Duration, window approval.QuietHours)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway}), quiet: quietGateOf(store, quietNoon, runAfter)})
-	driver.delivery.Start(ctx)
-	sessions.register("s1", driver)
+	driver.Delivery.Start(ctx)
+	sessions.register(driver)
 	return approvals, gateway
 }
 

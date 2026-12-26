@@ -100,7 +100,7 @@ func flushTelemetry(t *testing.T, exporter otelexport.Exporter) {
 	}
 }
 
-func telemetryDriver(exporter otelexport.Exporter, terms func() modelcatalog.Terms) (*sessionDriver, standInAgent) {
+func telemetryDriver(exporter otelexport.Exporter, terms func() modelcatalog.Terms) (*live.Session, standInAgent) {
 	agent := newStandInAgent()
 	return testDriver(driverNeeds{
 		name:      "alpha",

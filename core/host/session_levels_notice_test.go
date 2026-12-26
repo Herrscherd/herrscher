@@ -17,7 +17,7 @@ func TestAgreementsLevelKeepsOperatorNoticeOutOfTheLedger(t *testing.T) {
 	muted := &namedGateway{kind: "chat"}
 	loud := &namedGateway{kind: "lobby"}
 	driver := testDriver(driverNeeds{name: "alpha", following: chatHeldToAgreements(contracts.GatewaySet{Gateway: muted}, contracts.GatewaySet{Gateway: loud})})
-	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
+	table := &sessionTable{m: map[string]*live.Session{"alpha": driver}}
 
 	forget := table.tellGatewaysRecorded(context.Background(), "alpha", contracts.Notice{Code: contracts.CodeMCPSignInRequired}, turnInterrupted("wait-level"), ledger)
 	recorded := notedPosts(t, dir)
@@ -50,7 +50,7 @@ func TestAgreementsLevelKeepsOperatorLinkOutOfReach(t *testing.T) {
 	muted := &namedOperatorGateway{kind: "chat"}
 	loud := &namedOperatorGateway{kind: "lobby"}
 	driver := testDriver(driverNeeds{name: "alpha", following: chatHeldToAgreements(contracts.GatewaySet{Gateway: muted}, contracts.GatewaySet{Gateway: loud})})
-	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
+	table := &sessionTable{m: map[string]*live.Session{"alpha": driver}}
 
 	withdraw, landed, err := table.postToOperator(context.Background(), "alpha", contracts.Notice{Code: contracts.CodeMCPSignInRequired}, turnInterrupted("link-level"), ledger)
 	if err != nil || !landed {

@@ -237,7 +237,7 @@ func (h *hub) BeginClose(name string) func(error) {
 	driver := h.closingDriver(name)
 	reopen := func() {}
 	if driver != nil {
-		reopen = driver.backlog.CloseForGood()
+		reopen = driver.Backlog.CloseForGood()
 	}
 	return func(err error) {
 		h.lifecycle.Lock()
@@ -249,11 +249,11 @@ func (h *hub) BeginClose(name string) func(error) {
 	}
 }
 
-func (h *hub) closingDriver(name string) *sessionDriver {
+func (h *hub) closingDriver(name string) *live.Session {
 	if h.sessions == nil {
 		return nil
 	}
-	return h.sessions.lookup(name)
+	return h.sessions.Lookup(name)
 }
 
 func (h *hub) reviveLocked(ctx context.Context, name string, window inflight.Window) ([]retirement, error) {

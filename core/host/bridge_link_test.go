@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func mustStartLink(ctx context.Context, t *testing.T, d *sessionDriver) {
+func mustStartLink(ctx context.Context, t *testing.T, d *live.Session) {
 	t.Helper()
 	if err := d.link.Start(ctx); err != nil {
 		t.Fatal(err)

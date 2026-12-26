@@ -30,9 +30,9 @@ func neverCompacted() int {
 	return 0
 }
 
-func (d *sessionDriver) compactionRunner() *compaction.Runner {
+func (d *live.Session) compactionRunner() *compaction.Runner {
 	return compaction.NewRunner(compaction.Needs{
-		Session:     d.name,
+		Session:     d.Name,
 		Incarnation: d.incarnation,
 		Policy:      d.policy,
 		Percent:     d.percent,
@@ -40,16 +40,16 @@ func (d *sessionDriver) compactionRunner() *compaction.Runner {
 			now := d.modelNow()
 			return compaction.Model{Vendor: now.Vendor, Window: now.Window}
 		},
-		Language: d.tongue.Chosen,
-		Bridge:   d.bridge,
-		Voice:    d.voice,
-		Text:     d.tongue.Text,
+		Language: d.Tongue.Chosen,
+		Bridge:   d.Bridge,
+		Voice:    d.Voice,
+		Text:     d.Tongue.Text,
 		Record:   d.spending().compactions,
 		Warn: func(cause error, key clitext.Key, params map[string]any) {
-			warnToCaused(d.messages, d.warnings, d.tongue.Language(), cause, key, params)
+			warnToCaused(d.messages, d.warnings, d.Tongue.Language(), cause, key, params)
 		},
 		Now: time.Now,
-		Log: d.log.With(keySession, d.name),
+		Log: d.log.With(keySession, d.Name),
 	})
 }
 

@@ -50,7 +50,7 @@ func TestAKeptTurnOpensOnlyOnceTheStoreForgotIt(t *testing.T) {
 				if opened := len(agent.heard) != 0; opened == refuse {
 					t.Fatalf("turn opened: %v, want %v", opened, !refuse)
 				}
-				if open := d.signature.TurnID() != ""; open == refuse {
+				if open := d.Signature.TurnID() != ""; open == refuse {
 					t.Fatalf("the session has an open turn: %v, want %v", open, !refuse)
 				}
 				if stored := len(st.ParkedTurns("s1")) == 1; stored != refuse {
@@ -69,7 +69,7 @@ func TestATurnTheDayCapRefusesIsKeptAndArmsTheDayRelief(t *testing.T) {
 		needs.onDayCapParked = func() { armed.Add(1) }
 		d := testDriver(needs)
 		startDriver(t.Context(), t, d)
-		mustPush(t, d.backlog, inputFrame("hello"))
+		mustPush(t, d.Backlog, inputFrame("hello"))
 		synctest.Wait()
 		if kept := keptTurns(d); kept != 1 {
 			t.Fatalf("%d kept turns, want the refused one", kept)
@@ -91,7 +91,7 @@ func TestInterruptWhileARelaunchedTurnWaitsForTheSlotDiscardsIt(t *testing.T) {
 		needs.link = bridgelink.New(toBridge, make(chan contracts.Event, 4))
 		d := testDriver(needs)
 		keepRefusedTurn(t, d, "kept", pause.Cost)
-		release, claimed := d.engine.Claim()
+		release, claimed := d.Engine.Claim()
 		if !claimed {
 			t.Fatal("the turn slot is busy")
 		}
@@ -99,10 +99,10 @@ func TestInterruptWhileARelaunchedTurnWaitsForTheSlotDiscardsIt(t *testing.T) {
 		defer cancel()
 		startDriver(ctx, t, d)
 		synctest.Wait()
-		if waiting := d.backlog.Len(); waiting != 0 {
+		if waiting := d.Backlog.Len(); waiting != 0 {
 			t.Fatalf("%d messages wait, want the relaunched turn taken", waiting)
 		}
-		d.engine.Interrupt()
+		d.Engine.Interrupt()
 		release()
 		time.Sleep(time.Second)
 		synctest.Wait()

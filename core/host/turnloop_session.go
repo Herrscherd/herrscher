@@ -53,15 +53,15 @@ func runSession(ctx context.Context, sessions *sessionTable, acc *control.Accept
 	fromBridge := make(chan contracts.Event)
 	needs.link = bridgelink.New(toBridge, fromBridge)
 	driver := newDriver(sessions.equip(needs))
-	sessions.register(name, driver)
-	driver.backlog.Resume()
+	sessions.register(driver)
+	driver.Backlog.Resume()
 	driverCtx, stopDriver := context.WithCancel(ctx)
 	driverDone := make(chan struct{})
 	go func() {
 		defer close(driverDone)
-		driver.run(driverCtx)
+		driver.Run(driverCtx)
 	}()
-	defer sessions.retire(name, driver, stopDriver, driverDone)
+	defer sessions.retire(driver, stopDriver, driverDone)
 
 	for {
 		select {

@@ -15,11 +15,11 @@ func TestATurnKeptByTheCapRunsOnceAfterARestart(t *testing.T) {
 	gate := &lockedGate{reason: pause.Cost}
 	driver := testDriver(driverNeeds{name: "alpha", warnings: &bytes.Buffer{}, cursors: st, kept: st, gate: gate})
 	pollBatches(t, driver, []contracts.Message{humanMessage("m6")})
-	item, ok := driver.backlog.Next()
+	item, ok := driver.Backlog.Next()
 	if !ok {
 		t.Fatal("the read message was not queued")
 	}
-	driver.backlog.RefuseTurn(context.Background(), item, pause.Cost)
+	driver.Backlog.RefuseTurn(context.Background(), item, pause.Cost)
 	kept := st.ParkedTurns("alpha")
 	if len(kept) != 1 || kept[0].MessageID != "m6" {
 		t.Fatalf("the kept turn carries %+v, want the message m6 it came from", kept)
@@ -29,10 +29,10 @@ func TestATurnKeptByTheCapRunsOnceAfterARestart(t *testing.T) {
 	}
 
 	restarted := testDriver(driverNeeds{name: "alpha", warnings: &bytes.Buffer{}, cursors: st, kept: st, gate: gate})
-	restarted.backlog.Resume()
+	restarted.Backlog.Resume()
 	expectNoItem(t, restarted)
 	gate.set(0)
-	restarted.backlog.Resume()
+	restarted.Backlog.Resume()
 	if got := awaitItem(t, restarted); got.Event.Text != "m6" {
 		t.Fatalf("relaunched %q after the restart, want m6", got.Event.Text)
 	}

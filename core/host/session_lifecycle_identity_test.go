@@ -65,13 +65,13 @@ func TestOldDriverCannotUnregisterSameNameReplacement(t *testing.T) {
 	name := "registry-" + newTurnID()
 	oldDriver := testDriver(driverNeeds{name: name})
 	replacement := testDriver(driverNeeds{name: name})
-	sessionTab.register(name, oldDriver)
-	t.Cleanup(func() { sessionTab.unregister(name, replacement) })
+	sessionTab.register(oldDriver)
+	t.Cleanup(func() { sessionTab.unregister(replacement) })
 
-	sessionTab.register(name, replacement)
-	sessionTab.unregister(name, oldDriver)
+	sessionTab.register(replacement)
+	sessionTab.unregister(oldDriver)
 
-	got := sessionTab.lookup(name)
+	got := sessionTab.Lookup(name)
 	if got != replacement {
 		t.Fatalf("old teardown removed replacement driver: got %p want %p", got, replacement)
 	}
@@ -121,7 +121,7 @@ func awaitRegisteredIncarnation(t *testing.T, sessionTab *sessionTable, name, in
 }
 
 func registeredIncarnation(sessionTab *sessionTable, name string) string {
-	driver := sessionTab.lookup(name)
+	driver := sessionTab.Lookup(name)
 	if driver == nil {
 		return ""
 	}

@@ -26,7 +26,7 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 	}
 	driver, gate := seedDriver(state.Session{Person: authz.LocalPersonID, Name: "seed-a"}, runtime)
 
-	driver.publish(contracts.Event{T: eventwire.EventReply})
+	driver.Publish(contracts.Event{T: eventwire.EventReply})
 	obs.LogCleanup(driver.sink.Transcript(state.TranscriptEntry{}))
 	driver.sink.Usage(t.Context(), []usage.Record{{In: 1}})
 	if want := []string{"publish", "transcript", "usage"}; !slices.Equal(recorded, want) {
@@ -34,7 +34,7 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 	}
 
 	gate.shut()
-	driver.publish(contracts.Event{T: eventwire.EventReply})
+	driver.Publish(contracts.Event{T: eventwire.EventReply})
 	obs.LogCleanup(driver.sink.Transcript(state.TranscriptEntry{}))
 	driver.sink.Usage(t.Context(), []usage.Record{{In: 1}})
 	if want := []string{"publish", "transcript", "usage"}; !slices.Equal(recorded, want) {

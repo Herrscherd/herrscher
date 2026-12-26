@@ -22,11 +22,11 @@ func TestClosedSessionNoticesItsKeptTurns(t *testing.T) {
 	d, sink := recordedParkingDriver(st, gate)
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.store = st
-	table.register("s1", d)
+	table.register(d)
 	keepRefusedTurn(t, d, "hello", pause.Cost)
 
-	notifyKept := table.keptTurnsAbandonment("s1")
-	table.unregister("s1", d)
+	notifyKept := table.KeptTurnsAbandonment("s1")
+	table.unregister(d)
 	if _, err := st.RemoveSession("s1"); err != nil {
 		t.Fatalf("RemoveSession: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestRunningTurnExposesItsStartWhileOpen(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	startDriver(ctx, t, d)
-	if err := d.backlog.Send(inputFrame("hello")); err != nil {
+	if err := d.Backlog.Send(inputFrame("hello")); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -57,13 +57,13 @@ func TestRunningTurnExposesItsStartWhileOpen(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("the turn never reached the bridge")
 	}
-	if _, ok := d.engine.StartedAt(); !ok {
+	if _, ok := d.Engine.StartedAt(); !ok {
 		t.Fatal("running turn reports no start")
 	}
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "fini", Done: true}
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		if _, ok := d.engine.StartedAt(); !ok {
+		if _, ok := d.Engine.StartedAt(); !ok {
 			return
 		}
 		if time.Now().After(deadline) {
@@ -82,7 +82,7 @@ func TestTableResumesParkedTurnOnlyForLiveSessions(t *testing.T) {
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.store = st
 	d, _, _ := newParkingDriver(t, &lockedGate{})
-	table.register("s1", d)
+	table.register(d)
 	keepRefusedTurn(t, d, "hello", pause.Cost)
 
 	table.ResumeParkedTurn("s1")
@@ -90,23 +90,23 @@ func TestTableResumesParkedTurnOnlyForLiveSessions(t *testing.T) {
 
 	st.Sessions[0].Archived = false
 	table.ResumeParkedTurn("s1")
-	mustTake(t, d.backlog)
+	mustTake(t, d.Backlog)
 }
 
 func TestTableResumesEveryParkedTurnAfterADayCapChange(t *testing.T) {
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	first, _, _ := newNamedParkingDriver(t, "a", &lockedGate{})
 	second, _, _ := newNamedParkingDriver(t, "b", &lockedGate{})
-	table.register("a", first)
-	table.register("b", second)
+	table.register(first)
+	table.register(second)
 	keepRefusedTurn(t, first, "one", pause.Cost)
 	keepRefusedTurn(t, second, "two", pause.Cost)
 
 	table.resumeParkedTurns()
-	if first.backlog.Len() != 1 {
+	if first.Backlog.Len() != 1 {
 		t.Fatal("the first session is not resumed after the day cap changed")
 	}
-	if second.backlog.Len() != 1 {
+	if second.Backlog.Len() != 1 {
 		t.Fatal("the second session is not resumed after the day cap changed")
 	}
 }
@@ -118,7 +118,7 @@ func TestRefusedSeedReturnsItsRefusalAtOnce(t *testing.T) {
 	startDriver(ctx, t, d)
 	done := make(chan error, 1)
 	go func() {
-		_, err := d.backlog.Ask(context.Background(), "task", newTurnID())
+		_, err := d.Backlog.Ask(context.Background(), "task", newTurnID())
 		done <- err
 	}()
 	select {
@@ -137,13 +137,13 @@ func TestRelaunchedTurnReplyIsNotDeliveredToAWaitingSeed(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	startDriver(ctx, t, d)
-	if err := d.backlog.Send(inputFrame("human")); err != nil {
+	if err := d.Backlog.Send(inputFrame("human")); err != nil {
 		t.Fatal(err)
 	}
 	awaitKept(t, d)
 
 	gate.set(0)
-	d.backlog.Resume()
+	d.Backlog.Resume()
 	select {
 	case in := <-toBridge:
 		if in.T != eventwire.EventInput || in.Text != "human" {
@@ -156,17 +156,17 @@ func TestRelaunchedTurnReplyIsNotDeliveredToAWaitingSeed(t *testing.T) {
 	seedGetsItsOwnReply(t, d, toBridge, fromBridge)
 }
 
-func seedGetsItsOwnReply(t *testing.T, d *sessionDriver, toBridge, fromBridge chan contracts.Event) {
+func seedGetsItsOwnReply(t *testing.T, d *live.Session, toBridge, fromBridge chan contracts.Event) {
 	t.Helper()
 	got := make(chan string, 1)
 	go func() {
-		r, err := d.backlog.Ask(context.Background(), "task2", newTurnID())
+		r, err := d.Backlog.Ask(context.Background(), "task2", newTurnID())
 		if err != nil {
 			r = err.Error()
 		}
 		got <- r
 	}()
-	awaitSignal(t, pollEvery(t, 5*time.Millisecond), "the seed waits", func() bool { return d.backlog.Len() == 1 })
+	awaitSignal(t, pollEvery(t, 5*time.Millisecond), "the seed waits", func() bool { return d.Backlog.Len() == 1 })
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "answer-to-human", Done: true}
 	select {
 	case in := <-toBridge:
@@ -190,7 +190,7 @@ func seedGetsItsOwnReply(t *testing.T, d *sessionDriver, toBridge, fromBridge ch
 func TestHumanTurnIsNotDeliveredToAWaitingSeed(t *testing.T) {
 	d, toBridge, fromBridge := newParkingDriver(t, &lockedGate{})
 	startDriver(t.Context(), t, d)
-	if err := d.backlog.Send(inputFrame("hello")); err != nil {
+	if err := d.Backlog.Send(inputFrame("hello")); err != nil {
 		t.Fatal(err)
 	}
 	select {

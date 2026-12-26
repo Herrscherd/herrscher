@@ -48,9 +48,9 @@ func TestQueueChangesReachTheEventsSocketForEachOperation(t *testing.T) {
 	})
 	fx := newQueueFixtureFor(t, driver)
 
-	mustPush(t, driver.backlog, inputFrame("à éditer"))
-	mustPush(t, driver.backlog, inputFrame("à retirer"))
-	waiting := driver.backlog.Waiting()
+	mustPush(t, driver.Backlog, inputFrame("à éditer"))
+	mustPush(t, driver.Backlog, inputFrame("à retirer"))
+	waiting := driver.Backlog.Waiting()
 	editID, dropID := waiting[0].ID, waiting[1].ID
 
 	if out, err := fx.run("queue", "edit", "--name", "api", "--id", editID, "--text", "édité"); err != nil || out == "" {
@@ -59,7 +59,7 @@ func TestQueueChangesReachTheEventsSocketForEachOperation(t *testing.T) {
 	if out, err := fx.run("queue", "drop", "--name", "api", "--id", dropID); err != nil || out == "" {
 		t.Fatalf("queue drop: %v", err)
 	}
-	if got, ok := driver.backlog.Next(); !ok || got.Event.Text != "édité" {
+	if got, ok := driver.Backlog.Next(); !ok || got.Event.Text != "édité" {
 		t.Fatalf("the turn takes %q ok=%t, want the edited message", got.Event.Text, ok)
 	}
 
@@ -132,8 +132,8 @@ func TestARefusedDropOfAGuaranteedMessageSendsNoQueueEvent(t *testing.T) {
 	driver := testDriver(driverNeeds{name: "api", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)), publish: tap.record})
 	fx := newQueueFixtureFor(t, driver)
 
-	mustPush(t, driver.backlog, backlog.Item{Event: contracts.Event{T: "input", Who: "seed", Text: "tâche"}, MustRun: true})
-	id := driver.backlog.Waiting()[0].ID
+	mustPush(t, driver.Backlog, backlog.Item{Event: contracts.Event{T: "input", Who: "seed", Text: "tâche"}, MustRun: true})
+	id := driver.Backlog.Waiting()[0].ID
 	tap.snapshot()
 	if out, err := fx.run("queue", "drop", "--name", "api", "--id", id); err == nil || out != "" {
 		t.Fatal("drop of a seed was accepted")

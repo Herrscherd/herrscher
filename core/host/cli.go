@@ -358,8 +358,8 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 		_, ok := declaration.Of(vendor)
 		return ok
 	})
-	hdl.SetSessionClaim(sessions.claimTurnSlot)
-	hdl.SetSessionStart(sessions.beginStart)
+	hdl.SetSessionClaim(sessions.ClaimTurnSlot)
+	hdl.SetSessionStart(sessions.BeginStart)
 	hdl.SetGatewayOnly(func() bool { return modelcatalog.ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly })
 	hdl.SetDefaultModel(envx.Getenv(modelcatalog.EnvDefaultModel))
 	hdl.SetVendorDefaultModel(func(vendor string) string { return envx.Getenv(modelcatalog.VendorDefaultModelEnv(vendor)) })

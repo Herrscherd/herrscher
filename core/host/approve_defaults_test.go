@@ -184,13 +184,13 @@ func TestApproveDefaultsLogsNothingForAnIdenticalChange(t *testing.T) {
 func TestApproveDefaultsResumesAParkedTurnWhenTheDayCapRises(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	d, _, _ := newParkingDriver(t, &lockedGate{})
-	sessions.register("s1", d)
-	d.backlog.RefuseTurn(t.Context(), backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "hello"}}, pause.Cost)
+	sessions.register(d)
+	d.Backlog.RefuseTurn(t.Context(), backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "hello"}}, pause.Cost)
 	reg, _ := approveReg(t, testApprovals(t), sessions)
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--day-cost", "40"}); err != nil {
 		t.Fatalf("approve defaults --day-cost: %v", err)
 	}
-	if _, ok := d.backlog.Next(); !ok {
+	if _, ok := d.Backlog.Next(); !ok {
 		t.Fatal("parked turn not resumed when the day cap rose")
 	}
 }

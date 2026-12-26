@@ -6,19 +6,19 @@ import (
 )
 
 func (t *sessionTable) keptTurnsAbandonment(name string) func(context.Context) {
-	driver := t.lookup(name)
+	driver := t.Lookup(name)
 	if driver == nil {
 		return func(context.Context) {}
 	}
-	return driver.backlog.AbandonKept()
+	return driver.Backlog.AbandonKept()
 }
 
 func (t *sessionTable) TurnStartedAt(name string) (time.Time, bool) {
-	driver := t.lookup(name)
+	driver := t.Lookup(name)
 	if driver == nil {
 		return time.Time{}, false
 	}
-	return driver.engine.StartedAt()
+	return driver.Engine.StartedAt()
 }
 
 func (t *sessionTable) ResumeParkedTurn(name string) {
@@ -27,8 +27,8 @@ func (t *sessionTable) ResumeParkedTurn(name string) {
 			return
 		}
 	}
-	if driver := t.lookup(name); driver != nil {
-		driver.backlog.Resume()
+	if driver := t.Lookup(name); driver != nil {
+		driver.Backlog.Resume()
 	}
 }
 

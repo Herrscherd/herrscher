@@ -13,17 +13,17 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 )
 
-func guaranteedDriver() *sessionDriver {
+func guaranteedDriver() *live.Session {
 	return testDriver(driverNeeds{name: "api", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1))})
 }
 
 func TestQueueRefusesToDropAHandoffSentWithSeedFrom(t *testing.T) {
 	driver := guaranteedDriver()
 	fx := newQueueFixtureFor(t, driver)
-	if err := driver.engine.Seed("tâche de spawn", backlog.Handoff{Delegated: true}); err != nil {
+	if err := driver.Engine.Seed("tâche de spawn", backlog.Handoff{Delegated: true}); err != nil {
 		t.Fatal("SeedFrom refused on an empty queue")
 	}
-	id := driver.backlog.Waiting()[0].ID
+	id := driver.Backlog.Waiting()[0].ID
 	out, err := fx.run("queue", "drop", "--name", "api", "--id", id)
 	if out != "" {
 		t.Fatalf("a refused command answered %q", out)
@@ -31,7 +31,7 @@ func TestQueueRefusesToDropAHandoffSentWithSeedFrom(t *testing.T) {
 	if !errors.Is(err, turnqueue.ErrGuaranteed) {
 		t.Fatalf("drop of a handoff = %v, want turnqueue.ErrGuaranteed", err)
 	}
-	if n := driver.backlog.Len(); n != 1 {
+	if n := driver.Backlog.Len(); n != 1 {
 		t.Fatalf("the refused handoff left the queue with %d entries, want 1", n)
 	}
 }
@@ -44,14 +44,14 @@ func TestQueueRefusesToDropAnAwaitedSeedSentWithSeedAndWait(t *testing.T) {
 		defer cancel()
 		done := make(chan error, 1)
 		go func() {
-			_, err := driver.backlog.Ask(ctx, "tâche attendue", newTurnID())
+			_, err := driver.Backlog.Ask(ctx, "tâche attendue", newTurnID())
 			done <- err
 		}()
 		synctest.Wait()
-		if driver.backlog.Len() != 1 {
+		if driver.Backlog.Len() != 1 {
 			t.Fatal("the awaited seed never reached the queue")
 		}
-		id := driver.backlog.Waiting()[0].ID
+		id := driver.Backlog.Waiting()[0].ID
 		out, err := fx.run("queue", "drop", "--name", "api", "--id", id)
 		if out != "" {
 			t.Fatalf("a refused command answered %q", out)

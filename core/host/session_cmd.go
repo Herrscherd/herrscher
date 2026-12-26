@@ -268,7 +268,7 @@ func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messag
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		if handled || sessions.pick(name, value) {
+		if handled || sessions.Pick(name, value) {
 			return contracts.DataResult(messages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 		}
 		return contracts.Result{}, &choiceRefusedError{Name: name}
@@ -305,19 +305,19 @@ func compactSession(ctx context.Context, messages *clitext.Messages, lang i18n.L
 	if _, ok := store.FindSession(name); !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
-	driver := sessions.lookup(name)
+	driver := sessions.Lookup(name)
 	if driver == nil {
 		return "", &NotFoundError{Kind: liveSessionKind, Name: name}
 	}
-	if err := driver.compaction.Supported(); err != nil {
+	if err := driver.Compaction.Supported(); err != nil {
 		return "", err
 	}
 	origin, err := messageOrigin(ctx, sessions, input.Get("origin"))
 	if err != nil {
 		return "", err
 	}
-	merged, err := driver.compaction.Request(input.Get("instruction"), func() bool {
-		return driver.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventCompactNow}, Origin: origin}) == nil
+	merged, err := driver.Compaction.Request(input.Get("instruction"), func() bool {
+		return driver.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventCompactNow}, Origin: origin}) == nil
 	})
 	if err != nil {
 		return "", err
@@ -332,11 +332,11 @@ func sizeSessionContext(ctx context.Context, store *state.State, sessions *sessi
 	if _, ok := store.FindSession(name); !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
-	driver := sessions.lookup(name)
+	driver := sessions.Lookup(name)
 	if driver == nil {
 		return "", &NotFoundError{Kind: liveSessionKind, Name: name}
 	}
-	sizes, err := driver.bridge.Sizes(ctx)
+	sizes, err := driver.Bridge.Sizes(ctx)
 	if err != nil {
 		return "", err
 	}

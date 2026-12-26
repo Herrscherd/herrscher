@@ -18,7 +18,7 @@ type turnCapture struct {
 	replies []contracts.Event
 }
 
-func newCapturedDriver(gateways []contracts.Gateway, root string) (*sessionDriver, *turnCapture) {
+func newCapturedDriver(gateways []contracts.Gateway, root string) (*live.Session, *turnCapture) {
 	capture := &turnCapture{agent: newStandInAgent()}
 	needs := outboundNeeds(gateways, root)
 	needs.link = capture.agent.link()
@@ -32,7 +32,7 @@ func newCapturedDriver(gateways []contracts.Gateway, root string) (*sessionDrive
 	return testDriver(needs), capture
 }
 
-func (c *turnCapture) complete(t *testing.T, d *sessionDriver, origin contracts.Conversation, reply contracts.Event, frame outbox.Frame) (contracts.Event, state.TranscriptEntry) {
+func (c *turnCapture) complete(t *testing.T, d *live.Session, origin contracts.Conversation, reply contracts.Event, frame outbox.Frame) (contracts.Event, state.TranscriptEntry) {
 	t.Helper()
 	files, err := outbox.Encode(frame)
 	if err != nil {

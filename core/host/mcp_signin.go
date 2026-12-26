@@ -100,7 +100,7 @@ func (t *sessionTable) signIns() *signInDesk {
 	}
 }
 
-func (s *signInDesk) gateOf(driver *sessionDriver) *signinwait.Gate {
+func (s *signInDesk) gateOf(driver *live.Session) *signinwait.Gate {
 	if s == nil {
 		return signinwait.Open()
 	}
@@ -110,15 +110,15 @@ func (s *signInDesk) gateOf(driver *sessionDriver) *signinwait.Gate {
 type signInWatch struct {
 	*signInDesk
 
-	driver *sessionDriver
+	driver *live.Session
 }
 
 func (w signInWatch) gate() *signinwait.Gate {
 	return signinwait.NewGate(signinwait.Needs{
 		Pending: func(ctx context.Context) []string {
-			return pendingSignIns(ctx, w.store, w.keeper, w.driver.name)
+			return pendingSignIns(ctx, w.store, w.keeper, w.driver.Name)
 		},
-		Arrival:      func() <-chan struct{} { return w.arrivals.Next(sessionPerson(w.store, w.driver.name)) },
+		Arrival:      func() <-chan struct{} { return w.arrivals.Next(sessionPerson(w.store, w.driver.Name)) },
 		Ask:          w.ask,
 		GiveUp:       w.giveUp,
 		Limit:        w.limit,
@@ -127,7 +127,7 @@ func (w signInWatch) gate() *signinwait.Gate {
 }
 
 func (w signInWatch) ask(ctx context.Context, servers []string) func(context.Context) {
-	abandon := operatorpost.NewWait(w.driver.tongue.Language(), contracts.CodeTurnInterrupted)
+	abandon := operatorpost.NewWait(w.driver.Tongue.Language(), contracts.CodeTurnInterrupted)
 	withdrawals := make([]func(context.Context), 0, len(servers))
 	for _, server := range servers {
 		withdrawals = append(withdrawals, w.announce(ctx, signInRequiredNotice(server), abandon))
@@ -140,9 +140,9 @@ func (w signInWatch) ask(ctx context.Context, servers []string) func(context.Con
 }
 
 func (w signInWatch) announce(ctx context.Context, notice contracts.Notice, abandon operatorpost.Wait) func(context.Context) {
-	w.driver.voice.ShowNotice(ctx, notice)
-	withdraw := w.notice.post(ctx, w.driver.name, notice, abandon)
-	forget := w.notice.tell(ctx, w.driver.name, notice, abandon)
+	w.driver.Voice.ShowNotice(ctx, notice)
+	withdraw := w.notice.post(ctx, w.driver.Name, notice, abandon)
+	forget := w.notice.tell(ctx, w.driver.Name, notice, abandon)
 	return func(withdrawCtx context.Context) {
 		forget(withdrawCtx)
 		withdraw(withdrawCtx)
@@ -151,8 +151,8 @@ func (w signInWatch) announce(ctx context.Context, notice contracts.Notice, aban
 
 func (w signInWatch) giveUp(ctx context.Context, servers []string) {
 	notice := signInExpiredNotice(servers)
-	w.driver.voice.ShowNotice(ctx, notice)
-	w.notice.tell(ctx, w.driver.name, notice, operatorpost.Wait{})
+	w.driver.Voice.ShowNotice(ctx, notice)
+	w.notice.tell(ctx, w.driver.Name, notice, operatorpost.Wait{})
 }
 
 func signInRequiredNotice(name string) contracts.Notice {

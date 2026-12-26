@@ -47,7 +47,7 @@ func (g *privateErrorGateway) WithdrawForOperator(_ context.Context, _ contracts
 
 func sessionOwning(gateway contracts.Gateway) *sessionTable {
 	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
-	return &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
+	return &sessionTable{m: map[string]*live.Session{"alpha": driver}}
 }
 
 func operatorThrough(table *sessionTable) *noticeSlot {

@@ -50,13 +50,13 @@ func compactCmdFixture(t *testing.T, vendor string) compactCmd {
 		enqueueTimeout: time.Second,
 	})
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.register("api", driver)
-	return compactCmd{store: store, sessions: sessions, backlog: driver.backlog, instructions: instructions}
+	sessions.register(driver)
+	return compactCmd{store: store, sessions: sessions, backlog: driver.Backlog, instructions: instructions}
 }
 
 func (c compactCmd) runQueued(t *testing.T) string {
 	t.Helper()
-	c.sessions.lookup("api").compaction.Manual(t.Context())
+	c.sessions.Lookup("api").Compaction.Manual(t.Context())
 	return c.instructions.last
 }
 

@@ -83,18 +83,18 @@ func TestOutsideTheQuietWindowAccountNoticesReachTheGateway(t *testing.T) {
 	}
 }
 
-func quietDriver(t *testing.T, window approval.QuietHours, gateway contracts.Gateway) (*sessionTable, *sessionDriver) {
+func quietDriver(t *testing.T, window approval.QuietHours, gateway contracts.Gateway) (*sessionTable, *live.Session) {
 	t.Helper()
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway}), quiet: quietAtNoon(t, window)})
-	table.register("s1", driver)
+	table.register(driver)
 	return table, driver
 }
 
-func requireHeldBack(t *testing.T, driver *sessionDriver, gateway *noticeGateway) {
+func requireHeldBack(t *testing.T, driver *live.Session, gateway *noticeGateway) {
 	t.Helper()
-	driver.delivery.Start(t.Context())
-	driver.delivery.TellAgreement(t.Context(), contracts.Notice{Code: contracts.CodeApprovalReminder})
+	driver.Delivery.Start(t.Context())
+	driver.Delivery.TellAgreement(t.Context(), contracts.Notice{Code: contracts.CodeApprovalReminder})
 	if first := awaitNotice(t, gateway); first.notice.Code != contracts.CodeApprovalReminder {
 		t.Fatalf("the gateway got %+v during the quiet window, want only the notice of an agreement", first.notice)
 	}
@@ -113,7 +113,7 @@ func TestQuietWindowLetsSessionNoticesThroughOutsideIt(t *testing.T) {
 	table, driver := quietDriver(t, windowAfterNoon(), gateway)
 
 	table.Notify(t.Context(), "s1", accountNotice())
-	driver.delivery.Start(t.Context())
+	driver.Delivery.Start(t.Context())
 	if got := awaitNotice(t, gateway); got.notice.Code != contracts.CodeAccountFallback {
 		t.Fatalf("outside the quiet window the gateway got %+v, want the account notice", got.notice)
 	}
@@ -123,7 +123,7 @@ func TestQuietWindowHoldsBackendNoticesOnTheGateway(t *testing.T) {
 	gateway := newNoticeGateway()
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 
-	driver.voice.NotifyFromAgent(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: "12"})
+	driver.Voice.NotifyFromAgent(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: "12"})
 	requireHeldBack(t, driver, gateway)
 }
 

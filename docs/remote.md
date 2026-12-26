@@ -296,8 +296,13 @@ herrscher session create --name x --host build1 --account perso
   back is checked against the accounts of this machine. When the host comes from the project, the account
   is checked there too. Herrscher never falls back to an account of this machine. An account whose state is
   `unknown` is accepted, and the vendor CLI has the last word.
-- The usage limits of an account of a host are not read from here. When the account is exhausted, the
-  message of the vendor CLI shows in the conversation.
+- Each account also carries the facts its host knows of it, when the host knows them: `plan`, `status`
+  (`ready`, `unavailable` or `failed`, the outcome of the last limits read on that host), `authMode`
+  (`subscription` or `key`), `limits` with the same shape as `usage --json`, `projectCount` (the projects
+  of the sessions that run on that host) and, for a key account, `keyHint`, which shows only the public
+  prefix and the last four characters of the key. A fact the host does not know is left out of the JSON,
+  never printed as a zero or an empty text. Reading these facts makes no call to the vendor. When the
+  account is exhausted, the message of the vendor CLI shows in the conversation.
 - Without `--account`, a session of a host uses the default account of the host: the one chosen over there
   with `herrscher account default`, or else the login that the vendor CLI keeps outside the accounts.
 - The vendor CLI is looked up in the `PATH` of a non-interactive ssh login, then in `~/.local/bin`.

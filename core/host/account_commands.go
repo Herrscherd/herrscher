@@ -6,6 +6,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/accounts/accountcmd"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 func accountRuns(needs accountcmd.Needs) TerminalRuns {
@@ -18,10 +19,11 @@ func accountRuns(needs accountcmd.Needs) TerminalRuns {
 }
 
 // AccountNeeds is what the account commands of the terminal and of the daemon work with.
-func AccountNeeds(messages *clitext.Messages, lang func() i18n.Language) accountcmd.Needs {
+func AccountNeeds(messages *clitext.Messages, lang func() i18n.Language, reporter *usage.Reporter) accountcmd.Needs {
 	return accountcmd.Needs{
 		Messages: messages,
 		Lang:     lang,
+		Facts:    knownAccountFacts(reporter),
 		Store: func() (accounts.Store, error) {
 			return accountStore(messages, BackendRequest{})
 		},

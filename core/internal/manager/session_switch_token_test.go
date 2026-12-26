@@ -14,7 +14,7 @@ func switchTo(h *Handler, vendor, cmd, model string) error {
 }
 
 func TestSwitchModelWithinTheVendorKeepsTheConversation(t *testing.T) {
-	h, sup, st := switchGuardHandler(t, nil, nil)
+	h, sup, st := switchGuardHandler(t, nil)
 	if err := st.SetResumeToken("s1", "tok-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestSwitchModelWithinTheVendorKeepsTheConversation(t *testing.T) {
 }
 
 func TestSwitchWithinTheVendorSendsNoHandoffWhenTheConversationIsKept(t *testing.T) {
-	h, _, st := switchGuardHandler(t, nil, nil)
+	h, _, st := switchGuardHandler(t, nil)
 	if err := st.SetResumeToken("s1", "tok-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestSwitchWithinTheVendorSendsNoHandoffWhenTheConversationIsKept(t *testing
 }
 
 func TestSwitchToAnotherVendorStartsANewConversation(t *testing.T) {
-	h, _, st := switchGuardHandler(t, nil, nil)
+	h, _, st := switchGuardHandler(t, nil)
 	if err := st.SetResumeToken("s1", "tok-1"); err != nil {
 		t.Fatal(err)
 	}

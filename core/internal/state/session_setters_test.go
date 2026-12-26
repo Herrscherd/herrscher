@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -28,7 +29,7 @@ func TestSetAccountRollsBackWhenSaveFails(t *testing.T) {
 	}
 
 	s.write = atomicfile.Write
-	must(t, s.SetHome(HomeRef{ID: "home", Type: "chat"}))
+	must(t, s.SetHome(home.Ref{ID: "home", Type: "chat"}))
 	reloaded, err = LoadState(path)
 	must(t, err)
 	if got, _ := reloaded.FindSession("main"); got.Account != "a" || got.ResumeToken != "tok" || got.InterruptedTurn != "turn-1" {
@@ -57,7 +58,7 @@ func TestSetBackendTargetRollsBackWhenSaveFails(t *testing.T) {
 	}
 
 	s.write = atomicfile.Write
-	must(t, s.SetHome(HomeRef{ID: "home", Type: "chat"}))
+	must(t, s.SetHome(home.Ref{ID: "home", Type: "chat"}))
 	reloaded, err = LoadState(path)
 	must(t, err)
 	if got, _ := reloaded.FindSession("main"); got.Vendor != want.Vendor || got.Cmd != want.Cmd || got.ModelID != want.ModelID || got.ResumeToken != want.ResumeToken || got.InterruptedTurn != want.InterruptedTurn {
@@ -69,7 +70,7 @@ func TestZeroStateSetHomeWritesWithoutWriteSeam(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := &State{path: path}
 
-	must(t, s.SetHome(HomeRef{ID: "home", Type: "chat"}))
+	must(t, s.SetHome(home.Ref{ID: "home", Type: "chat"}))
 
 	reloaded, err := LoadState(path)
 	must(t, err)

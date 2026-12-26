@@ -562,16 +562,17 @@ func subWorktreeArgs(repo string, args []string) []string {
 	return append([]string{"-C", repo, subWorktree}, args...)
 }
 
+const addWorktree = "add"
+
 func attachWorktreeArgs(wtPath, branch string) []string {
-	return []string{"add", gitenv.EndOfOptions, wtPath, branch}
+	return []string{addWorktree, gitenv.EndOfOptions, wtPath, branch}
 }
 
 func createWorktreeArgs(wtPath, branch, base string) []string {
-	args := []string{"add", "--no-track", "-b", branch, gitenv.EndOfOptions, wtPath}
-	if base != "" {
-		args = append(args, base)
+	if base == "" {
+		return []string{addWorktree, "-b", branch, gitenv.EndOfOptions, wtPath}
 	}
-	return args
+	return []string{addWorktree, "--no-track", "-b", branch, gitenv.EndOfOptions, wtPath, base}
 }
 
 func removeWorktreeArgs(wtPath string, force bool) []string {

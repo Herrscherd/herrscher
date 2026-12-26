@@ -15,8 +15,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/session/handover"
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -132,7 +132,7 @@ func TestOnlyARefusalOfTheAccountIsBlamedOnIt(t *testing.T) {
 		want bool
 	}{
 		{accounts.ErrNotFound, true},
-		{manager.ErrAccountVendor, true},
+		{launch.ErrAccountVendor, true},
 		{&hostAccountError{Vendor: "banyan", Name: "work", Host: "box"}, true},
 		{context.Canceled, false},
 	} {
@@ -173,9 +173,9 @@ func TestARemoteAccountIsRefusedWithTheCommandToRetry(t *testing.T) {
 	source := handedSource()
 	source.Account = "work"
 	h := newHandoverHost(t, source)
-	h.assembly.checkAccount = func(context.Context, contracts.Input) error { return manager.ErrAccountVendor }
+	h.assembly.checkAccount = func(context.Context, contracts.Input) error { return launch.ErrAccountVendor }
 	_, err := h.run(WithLocalOperator(t.Context()), t, map[string]string{paramName: "alpha", "to": "beta"})
-	if !errors.Is(err, manager.ErrAccountVendor) || !strings.Contains(err.Error(), `herrscher session handoff --name alpha --to beta --account ""`) {
+	if !errors.Is(err, launch.ErrAccountVendor) || !strings.Contains(err.Error(), `herrscher session handoff --name alpha --to beta --account ""`) {
 		t.Fatalf("err = %v, want the refused account and the command to retry", err)
 	}
 	if len(h.briefed) != 0 || len(h.created) != 0 {

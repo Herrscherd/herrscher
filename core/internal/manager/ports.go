@@ -7,9 +7,9 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
-	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 type agentStore interface {
@@ -17,13 +17,12 @@ type agentStore interface {
 	Default() (string, error)
 }
 
-type channelAdmin interface {
-	Kind(ctx context.Context, id string) (string, error)
-	CreateUnder(ctx context.Context, parentID, name string) (channelID string, err error)
-	ForumPost(ctx context.Context, forumID, name, content string) (channelID string, err error)
-	Archive(ctx context.Context, id string) error
-	Send(ctx context.Context, channelID, content string) error
-	ChannelRef(id string) string
+// Approvals knows which approval modes the backends of the sessions hold.
+type Approvals interface {
+	CheckMode(mode string) error
+	CheckSession(session, vendor, mode string) error
+	Ungated(vendor string) error
+	Gated(vendor string) bool
 }
 
 const supervisorGrace = 5 * time.Second
@@ -69,7 +68,6 @@ type Hosts interface {
 	// agreement on versions.
 	Ready(ctx context.Context, name string) (*state.HostSlot, error)
 	ReadyForSession(ctx context.Context, name, session, project string) (*state.HostSlot, error)
-	CheckAccount(ctx context.Context, name, vendor, profile string) error
 	// Worktrees returns the worktree implementation for a host name. An empty
 	// name is this machine.
 	Worktrees(name string) (Worktrees, error)
@@ -93,17 +91,8 @@ type forges interface {
 	Clone(ctx context.Context, spec, workspace string) (projectDir string, err error)
 }
 
-type accountFallback interface {
-	Balance(ctx context.Context, vendor, planned string) usage.Choice
-	TokenConnection(ctx context.Context, person, vendor string) bool
-}
-
-type vendorOutage interface {
-	Down(vendor string) bool
-}
-
 type noticeRouter interface {
-	Notify(ctx context.Context, session string, home state.HomeRef, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice)
+	Notify(ctx context.Context, session string, current home.Ref, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice)
 }
 
 type projectChanges interface {

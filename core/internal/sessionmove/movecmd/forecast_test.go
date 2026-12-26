@@ -1,6 +1,7 @@
 package movecmd
 
 import (
+	"bytes"
 	"encoding/json"
 	"testing"
 	"time"
@@ -118,7 +119,7 @@ func requireView(t *testing.T, encoded string, want map[string]any, withFiles bo
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != string(expected) || hasFiles != withFiles {
+	if !bytes.Equal(got, expected) || hasFiles != withFiles {
 		t.Fatalf("view = %s, want %s and uncommitted files %v", encoded, expected, withFiles)
 	}
 }

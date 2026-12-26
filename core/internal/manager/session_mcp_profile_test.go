@@ -12,12 +12,14 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -59,7 +61,7 @@ func TestSessionCreateWorkerBannerNamesTheProfile(t *testing.T) {
 	router := &recordingNoticeRouter{}
 	h.SetNoticeRouter(router)
 	wt.path = t.TempDir()
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	h.agents = profiledStore(t, st, `{"worker": ["alpha"]}`)
@@ -82,7 +84,7 @@ func provisionChild(t *testing.T, h *Handler, wt *fakeWT, parent string) (string
 	space := workspace{path: dir}
 	req := &createRequest{
 		name:    "child",
-		runtime: runtimeChoice{agent: "roblox"},
+		runtime: launch.Runtime{Agent: "roblox"},
 		options: sessionOptions{parent: parent},
 		mode:    approval.ModeBypass.String(),
 	}

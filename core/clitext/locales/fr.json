@@ -1660,6 +1660,21 @@
     "other": "⚠️ approbations : {{.Vendor}} ne peut pas les appliquer ({{.Why}}), donc **{{.Name}}** tourne désormais sans contrôle."
   },
   {
+    "id": "cli.approval.backend_unknown",
+    "description": "Motif donné quand le fournisseur d'une session n'est pas compilé dans le démon, rien ne dit donc ce qu'il applique",
+    "other": "aucun fournisseur nommé {{.Vendor}} n'est compilé dans ce démon"
+  },
+  {
+    "id": "cli.approval.backend_unnamed",
+    "description": "Motif donné quand une session ne nomme aucun fournisseur, rien ne dit donc ce qu'il applique",
+    "other": "aucun fournisseur n'est nommé sur cette session, rien ici ne peut donc dire ce qu'il applique"
+  },
+  {
+    "id": "cli.session.backend_unnamed",
+    "description": "Mots qui désignent le fournisseur d'une session qui n'en nomme aucun",
+    "other": "ce fournisseur"
+  },
+  {
     "id": "cli.session.approvals.no_channel",
     "description": "Motif donné quand un fournisseur n'expose aucun canal pour appliquer le mode d'approbation",
     "other": "il n'expose aucun canal d'approbation"
@@ -3562,11 +3577,6 @@
     "other": "compte \"{{.Account}}\" et connexion \"{{.Connection}}\" : une session prend soit un compte (abonnement), soit une connexion (clé d'API), pas les deux ; retirez l'un des deux"
   },
   {
-    "id": "cli.host.err.connection_unverified",
-    "description": "Reply of a host command, err connection unverified",
-    "other": "connexion \"{{.Connection}}\" : le démon ne peut pas vérifier cette connexion, donc la session ne peut pas l'utiliser ; relancez le démon ou retirez la connexion"
-  },
-  {
     "id": "cli.host.err.connection_vendor",
     "description": "Reply of a host command, err connection vendor",
     "other": "connexion \"{{.Connection}}\" : aucun fournisseur connu pour cette session, donc sa clé ne peut pas être vérifiée ; passez --vendor ou réglez HERRSCHER_BACKEND"
@@ -3826,11 +3836,6 @@
     "id": "cli.host.fault.account_bad_value",
     "description": "Erreur d'un changement de compte dont le nom n'est pas un nom simple",
     "other": "le nom du compte n'est pas un nom simple : choisissez un autre compte"
-  },
-  {
-    "id": "cli.host.err.account_check_unavailable",
-    "description": "Réponse d'une commande hôte, err account check unavailable",
-    "other": "le compte \"{{.Account}}\" ne peut pas être vérifié sur l'hôte \"{{.Host}}\" car le registre des hôtes est indisponible"
   },
   {
     "id": "cli.host.fault.account_saved_restart",
@@ -4196,6 +4201,11 @@
     "id": "cli.worktree.sessions_read",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.sessions_read)",
     "other": "worktree : impossible de lire le répertoire des sessions"
+  },
+  {
+    "id": "cli.worktree.no_origin_default",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.no_origin_default)",
+    "other": "worktree : origin n'a pas de branche par défaut"
   },
   {
     "id": "cli.host.fault.worktree_subcommand",

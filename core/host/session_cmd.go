@@ -25,6 +25,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -187,7 +188,7 @@ func messageOrigin(ctx context.Context, sessions *sessionTable, requested string
 }
 
 func (t *sessionTable) knownOrigin(name string) bool {
-	if name == state.HomeTerminal {
+	if name == home.Terminal {
 		return true
 	}
 	t.mu.Lock()

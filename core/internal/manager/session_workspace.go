@@ -97,7 +97,7 @@ func (h *Handler) projectStartBase(ctx context.Context, project, repo string) st
 }
 
 func (h *Handler) finishPlacement(ctx context.Context, req *createRequest, place *placement) error {
-	if req.runtime.agent != "" {
+	if req.runtime.Agent != "" {
 		selection, err := h.provisionAgent(ctx, req, place.wt, place.repo, &place.space)
 		if err != nil {
 			return err
@@ -257,7 +257,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 		return agent.MCPSelection{}, enterErr
 	}
 	defer leave()
-	agentName := req.runtime.agent
+	agentName := req.runtime.Agent
 	if req.shared {
 		return agent.MCPSelection{}, &SharedAgentError{Agent: agentName}
 	}
@@ -278,7 +278,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 	if !found {
 		return agent.MCPSelection{}, errors.Join(&UnknownAgentError{Name: agentName}, h.rollbackProvision(ctx, worktrees, repo, req.name, *space))
 	}
-	if err := h.adoptAgentRuntime(req, &agentSpec); err != nil {
+	if err := h.adoptAgentRuntime(ctx, req, &agentSpec); err != nil {
 		return agent.MCPSelection{}, errors.Join(h.provisionFailure(agentName, err), h.rollbackProvision(ctx, worktrees, repo, req.name, *space))
 	}
 	agentSpec.Role = agent.DelegationRole(req.options.parent)
@@ -295,14 +295,14 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 	return selection, nil
 }
 
-func (h *Handler) adoptAgentRuntime(req *createRequest, agentSpec *agent.Agent) error {
-	if req.runtime.vendor == "" {
-		req.runtime.vendor = agentSpec.Backend
+func (h *Handler) adoptAgentRuntime(ctx context.Context, req *createRequest, agentSpec *agent.Agent) error {
+	if req.runtime.Vendor == "" {
+		req.runtime.Vendor = agentSpec.Backend
 	}
-	if !req.runtime.explicit && agentSpec.Cmd != "" {
-		req.runtime.cmd = agentSpec.Cmd
+	if !req.runtime.CmdGiven && agentSpec.Cmd != "" {
+		req.runtime.Cmd = agentSpec.Cmd
 	}
-	kind, err := h.launchVendor(req.runtime)
+	kind, err := h.launch.Vendor(ctx, req.runtime)
 	if err != nil {
 		return err
 	}
@@ -312,8 +312,8 @@ func (h *Handler) adoptAgentRuntime(req *createRequest, agentSpec *agent.Agent) 
 }
 
 func nameGatedVendor(req *createRequest, kind string) {
-	if req.mode != "" && req.runtime.vendor == "" {
-		req.runtime.vendor = kind
+	if req.mode != "" && req.runtime.Vendor == "" {
+		req.runtime.Vendor = kind
 	}
 }
 
@@ -336,13 +336,13 @@ func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, s
 		return selection, nil
 	}
 	h.logMCPSelection(req.name, selection)
-	kind, err := h.launchVendor(req.runtime)
+	kind, err := h.launch.Vendor(ctx, req.runtime)
 	if err != nil {
 		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
 	}
 	nameGatedVendor(req, kind)
 	err = h.materializeMCPOn(h.withTrackedConsent(ctx, req.name), req.hostName, agent.SessionWorkspace{
-		Worktree: space.path, Kind: kind, Selection: selection, Approvals: h.gatesApprovals(req.mode, req.runtime.vendor),
+		Worktree: space.path, Kind: kind, Selection: selection, Approvals: h.gatesApprovals(req.mode, req.runtime.Vendor),
 	})
 	if len(selection.Servers) == 0 {
 		h.keepHookFailure(req.name, space, err)

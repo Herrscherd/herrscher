@@ -12,12 +12,11 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
-
-type sentMsg struct{ channelID, content string }
 
 type fakeChannelAdmin struct {
 	created     []string
@@ -27,8 +26,6 @@ type fakeChannelAdmin struct {
 	kinds       map[string]string
 	kindErr     error
 	idPrefix    string
-	sent        []sentMsg
-	sendErr     error
 	archiveErr  error
 }
 
@@ -66,15 +63,11 @@ func (f *fakeChannelAdmin) Archive(_ context.Context, id string) error {
 	return nil
 }
 
-func (f *fakeChannelAdmin) Send(_ context.Context, channelID, content string) error {
-	if f.sendErr != nil {
-		return f.sendErr
-	}
-	f.sent = append(f.sent, sentMsg{channelID: channelID, content: content})
-	return nil
-}
-
 func (f *fakeChannelAdmin) ChannelRef(id string) string { return "REF(" + id + ")" }
+
+type bareChannels struct{ *fakeChannelAdmin }
+
+func (bareChannels) ChannelRef(channelID string) string { return channelID }
 
 type fakeSup struct {
 	started, stopped []string
@@ -222,6 +215,11 @@ func (f *fakeForge) Clone(_ context.Context, spec, _ string) (string, error) {
 
 const testInstance = "inst"
 
+func homesOf(needs home.Needs) *home.Desk {
+	needs.Messages = clitext.NewMessages()
+	return home.New(needs)
+}
+
 func newTestHandler(t *testing.T, channelKind string) (*Handler, *fakeChannelAdmin, *fakeSup, *fakeWT, *fakeForge, *state.State) {
 	t.Helper()
 	d := &fakeChannelAdmin{channelKind: channelKind}
@@ -232,7 +230,9 @@ func newTestHandler(t *testing.T, channelKind string) (*Handler, *fakeChannelAdm
 	st.ApplyDefaults(nil, "", "")
 	st.InstanceID = testInstance
 	agents := agent.NewStore(t.TempDir())
-	return NewHandler(clitext.NewMessages(), d, sup, wt, fg, agents, st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st), transcripts.NewCache(quietLog())), d, sup, wt, fg, st
+	h := NewHandler(clitext.NewMessages(), homesOf(home.Needs{Home: d}), sup, wt, fg, agents, st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
+	launchWorld(h)
+	return h, d, sup, wt, fg, st
 }
 
 func args(kv ...string) contracts.Input {

@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -59,9 +60,9 @@ func (f *accountFallback) Balance(ctx context.Context, vendor, planned string) u
 	return f.reporter.Balance(ctx, vendor, planned)
 }
 
-func gatewayOfSession(gws []Deps, home state.HomeRef, gateways []string) (Deps, bool) {
+func gatewayOfSession(gws []Deps, current home.Ref, gateways []string) (Deps, bool) {
 	if len(gateways) != 1 {
-		return gatewayForHome(gws, home)
+		return gatewayForHome(gws, current)
 	}
 	for _, dep := range gws {
 		if dep.Gateway != nil && dep.Gateway.Manifest().Kind == gateways[0] {
@@ -91,12 +92,12 @@ func (r gatewayNotices) Wait() {
 	r.delivering.Wait()
 }
 
-func (r gatewayNotices) Notify(ctx context.Context, session string, home state.HomeRef, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice) {
+func (r gatewayNotices) Notify(ctx context.Context, session string, current home.Ref, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice) {
 	r.socket.Announce(session, notice)
 	if r.quiet.Holds(notice, false) {
 		return
 	}
-	gateway, ok := gatewayOfSession(r.gateways, home, gateways)
+	gateway, ok := gatewayOfSession(r.gateways, current, gateways)
 	if !ok {
 		slog.Warn("account notice dropped, no gateway for the home", "code", notice.Code)
 		return

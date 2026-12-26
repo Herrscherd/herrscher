@@ -61,7 +61,7 @@ type Supervisor struct {
 	runtime          runtimedir.Layout
 	sessionCmdSocket func(session string) string
 	sessionToken     func(session string) string
-	gate             func(vendor string) string
+	ungated          func(vendor string) error
 	remoteDirOf      func(ctx context.Context, transport runner.SSH) (string, error)
 	verifyBinary     func(ctx context.Context, transport runner.SSH, bin, digest string) error
 	controlPathOf    func(target string) (string, error)
@@ -75,10 +75,9 @@ type Supervisor struct {
 // SetHostLookup installs the resolver from a session's host name to a placement.
 func (s *Supervisor) SetHostLookup(f func(name string) (Placement, bool)) { s.hosts = f }
 
-// SetGateResolver wires the per-vendor approval granularity. It is the same
-// answer the manager gets when it decides whether to warn, asked again here
-// because only a backend that gates in-process has any use for the mode.
-func (s *Supervisor) SetGateResolver(f func(vendor string) string) { s.gate = f }
+// SetGates records the function that says why the tool calls of a provider go ungated, and returns nil when they are gated.
+// The approval mode is only handed to a backend that gates its calls.
+func (s *Supervisor) SetGates(ungated func(vendor string) error) { s.ungated = ungated }
 
 // SetInstanceID records the daemon's instance, threaded to a remote bridge so
 // its children resolve the same command socket this daemon listens on.
@@ -423,7 +422,7 @@ func (s *Supervisor) bridgeCommand(ctx context.Context, sess state.Session) (*ex
 }
 
 func (s *Supervisor) approvalsEnv(sess state.Session, bin string) map[string]string {
-	if s.gate == nil || s.gate(sess.Vendor) != string(contracts.GrainTool) {
+	if s.ungated == nil || s.ungated(sess.Vendor) != nil {
 		return nil
 	}
 	return contracts.ApprovalsEnv(sess.Name, sess.Approvals, bin)

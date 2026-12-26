@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/launchtest"
 )
 
 func asPrincipal(principal string) context.Context {
@@ -67,8 +68,11 @@ func TestAReadOnlyMemberLearnsNothingOfTheHostOfTheProject(t *testing.T) {
 	if err := st.AddProjectHost("shop", "build1", authz.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	hosts := &fakeHosts{name: "build1", accountErr: errors.New("the host does not have the account")}
-	h.SetHosts(hosts)
+	h.SetHosts(&fakeHosts{name: "build1"})
+	world := launchWorld(h)
+	world.CheckAccount = func(context.Context, launchtest.Account) error {
+		return errors.New("the host does not have the account")
+	}
 	asked := args("name", "alpha", "project", "shop", "vendor", "banyan", "account", "perso")
 	_, createErr := h.sessionCreateRun(asPrincipal("chat:2"), asked)
 	for _, err := range []error{h.PreflightAccount(asPrincipal("chat:2"), asked), createErr} {
@@ -79,8 +83,8 @@ func TestAReadOnlyMemberLearnsNothingOfTheHostOfTheProject(t *testing.T) {
 			t.Fatalf("the refusal %q names the host of the project", err)
 		}
 	}
-	if len(hosts.accountSeen) != 0 {
-		t.Fatalf("the host was asked for an account: %v", hosts.accountSeen)
+	if len(world.Accounts) != 0 {
+		t.Fatalf("the host was asked for an account: %v", world.Accounts)
 	}
 }
 

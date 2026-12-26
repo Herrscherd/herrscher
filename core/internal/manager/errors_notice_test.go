@@ -45,31 +45,11 @@ func TestManagerNoticesCarryTheirCodeArgsAndEnglishText(t *testing.T) {
 			wantArgs: []string{"Mode/1=yolo", "Modes/4=[ask accept-edits plan auto bypass strict smart]"},
 		},
 		{
-			name:     "unsupported home type",
-			err:      &UnsupportedHomeTypeError{Type: "thread"},
-			text:     `home type "thread" unsupported`,
-			wantCode: contracts.CodeUnsupportedHomeType,
-			wantArgs: []string{"Type/1=thread"},
-		},
-		{
-			name:     "channel kind under",
-			err:      &ChannelKindError{Channel: "123", Kind: "voice"},
-			text:     `channel 123 is "voice": under must be category or forum (to run in an existing conversation, pass channel-id)`,
-			wantCode: contracts.CodeChannelKindUnder,
-			wantArgs: []string{"Channel/3=123", "Kind/1=voice", "Kinds/4=[category forum]"},
-		},
-		{
 			name:     "dirty worktree close",
 			err:      newDirtyWorktreeError("s1", "session/inst/s1", errors.New("worktree has uncommitted changes")),
 			text:     "worktree has uncommitted changes; commit, or close with force:true to discard (branch session/inst/s1 is kept)",
 			wantCode: contracts.CodeSessionCloseDirty,
 			wantArgs: []string{"Name/1=s1"},
-		},
-		{
-			name:     "model required",
-			err:      ErrModelRequired,
-			text:     "a model is required under the gateway-only route policy: without one the session would spawn on this machine's own vendor login",
-			wantCode: contracts.CodeModelRequired,
 		},
 	}
 	for _, tc := range cases {

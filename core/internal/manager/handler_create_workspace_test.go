@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -22,7 +23,7 @@ func TestSessionCreateUsesQualifiedTitle(t *testing.T) {
 		name        string
 		instanceID  string
 		channelKind string
-		setHome     state.HomeRef
+		setHome     home.Ref
 		logical     string
 		wantTitle   string
 	}{
@@ -30,7 +31,7 @@ func TestSessionCreateUsesQualifiedTitle(t *testing.T) {
 			name:        "category-namespaced",
 			instanceID:  "alice",
 			channelKind: "",
-			setHome:     state.HomeRef{ID: "cat1", Type: "category"},
+			setHome:     home.Ref{ID: "cat1", Type: "category"},
 			logical:     "foo",
 			wantTitle:   "alice__foo",
 		},
@@ -38,7 +39,7 @@ func TestSessionCreateUsesQualifiedTitle(t *testing.T) {
 			name:        "forum-namespaced",
 			instanceID:  "bob",
 			channelKind: "forum",
-			setHome:     state.HomeRef{ID: "f1", Type: "forum"},
+			setHome:     home.Ref{ID: "f1", Type: "forum"},
 			logical:     "foo",
 			wantTitle:   "forum:bob__foo",
 		},
@@ -65,7 +66,7 @@ func TestSessionCreateUsesQualifiedTitle(t *testing.T) {
 
 func TestSessionCreateUsesWorkspaceProject(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetWorkspace("/ws"); err != nil {
@@ -85,7 +86,7 @@ func TestSessionCreateUsesWorkspaceProject(t *testing.T) {
 
 func TestSessionCreateNoProjectPlacesTheSessionInANeutralScratchFolder(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetWorkspace("/ws"); err != nil {
@@ -109,7 +110,7 @@ func TestSessionCreateNoProjectPlacesTheSessionInANeutralScratchFolder(t *testin
 func TestSessionCreateRejectsProjectTraversal(t *testing.T) {
 	for _, p := range []string{"../escape", "a/b", "..", "with space"} {
 		h, d, _, wt, _, st := newTestHandler(t, "")
-		if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+		if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 			t.Fatal(err)
 		}
 		if err := st.SetWorkspace("/ws"); err != nil {
@@ -126,7 +127,7 @@ func TestSessionCreateRejectsProjectTraversal(t *testing.T) {
 
 func TestSessionCreateWithoutWorkspace(t *testing.T) {
 	h, d, _, wt, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err != nil {
@@ -139,7 +140,7 @@ func TestSessionCreateWithoutWorkspace(t *testing.T) {
 
 func TestSessionCreateClonesThenUsesProject(t *testing.T) {
 	h, _, _, wt, fg, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetWorkspace("/ws"); err != nil {
@@ -163,7 +164,7 @@ func TestSessionCreateClonesThenUsesProject(t *testing.T) {
 
 func TestSessionCreateCloneErrorSurfaces(t *testing.T) {
 	h, d, _, wt, fg, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetWorkspace("/ws"); err != nil {
@@ -180,7 +181,7 @@ func TestSessionCreateCloneErrorSurfaces(t *testing.T) {
 
 func TestSessionCreateCloneWithoutForgeConnectionSaysHowToConnect(t *testing.T) {
 	h, d, _, wt, fg, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetWorkspace("/ws"); err != nil {
@@ -198,7 +199,7 @@ func TestSessionCreateCloneWithoutForgeConnectionSaysHowToConnect(t *testing.T) 
 
 func TestSessionCreateRejectedAtLimit(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	for i := range maxSessions {
@@ -213,7 +214,7 @@ func TestSessionCreateRejectedAtLimit(t *testing.T) {
 
 func TestSessionCreateAdoptsAnExistingChannel(t *testing.T) {
 	h, d, sup, _, _, st := newTestHandler(t, "")
-	st.Home = state.TerminalHome()
+	st.Home = home.TerminalRef()
 	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "ch-123", "channel-id", "123", "shared", "true")))
 	if err != nil {
 		t.Fatalf("create with channel-id failed: %v", err)
@@ -237,11 +238,11 @@ func TestSessionCreateAdoptsAnExistingChannel(t *testing.T) {
 }
 
 func TestASessionAdoptingAConversationOfItsGatewayIsAnnouncedThere(t *testing.T) {
-	h, home, _, _, _, st := newTestHandler(t, "")
+	h, chat, _, _, _, st := newTestHandler(t, "")
 	router := &recordingNoticeRouter{}
 	h.SetNoticeRouter(router)
-	own := &fakeChannelAdmin{}
-	h.SetGatewayAdmins(map[string]contracts.ChannelAdmin{"wireless": own, "chat": home})
+	own := bareChannels{&fakeChannelAdmin{}}
+	h.homes = homesOf(home.Needs{Home: chat, Gateways: map[string]home.Admin{"wireless": own, "chat": chat}})
 
 	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "tg-42", "channel-id", "42", "gateways", "wireless", "shared", "true")))
 	if err != nil {
@@ -254,14 +255,15 @@ func TestASessionAdoptingAConversationOfItsGatewayIsAnnouncedThere(t *testing.T)
 		t.Fatal("create returned no banner")
 	}
 	sess, _ := st.FindSession("tg-42")
-	if got := h.adminFor(sess); got != own {
-		t.Fatalf("the session is named through %T, not its own gateway", got)
+	if got := h.homes.Shown(sess.Conversation()); got != "42" {
+		t.Fatalf("the session is shown as %q, not as its own gateway names it", got)
 	}
 }
 
 func TestASessionAdoptingAConversationWithNoAdminAtAllStillStarts(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
-	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st), transcripts.NewCache(quietLog()))
+	h := NewHandler(clitext.NewMessages(), homesOf(home.Needs{}), &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
+	launchWorld(h)
 
 	if _, err := plain(h.sessionCreateRun(localCtx(), args("name", "tg-42", "channel-id", "42", "gateways", "wireless", "shared", "true"))); err != nil {
 		t.Fatalf("create: %v", err)
@@ -272,30 +274,33 @@ func TestASessionAdoptingAConversationWithNoAdminAtAllStillStarts(t *testing.T) 
 }
 
 func TestASessionAdoptedForAGatewayThatIsNotRunningSaysNothingThroughTheHome(t *testing.T) {
-	h, home, _, _, _, st := newTestHandler(t, "")
-	h.SetGatewayAdmins(map[string]contracts.ChannelAdmin{"chat": home})
+	h, chat, _, _, _, st := newTestHandler(t, "")
+	router := &recordingNoticeRouter{}
+	h.SetNoticeRouter(router)
+	h.homes = homesOf(home.Needs{Home: chat, Gateways: map[string]home.Admin{"chat": chat}})
 
 	if _, err := plain(h.sessionCreateRun(localCtx(), args("name", "tg-43", "channel-id", "43", "gateways", "wireless", "shared", "true"))); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if len(home.sent) != 0 {
-		t.Fatalf("the home gateway posted %+v into a conversation it does not own", home.sent)
+	if len(router.channels) != 0 {
+		t.Fatalf("a notice went to %+v, into a conversation the running gateways do not own", router.channels)
 	}
 	sess, _ := st.FindSession("tg-43")
-	if got := channelRef(h.adminFor(sess), sess.ChannelID); got != "43" {
+	if got := h.homes.Shown(sess.Conversation()); got != "43" {
 		t.Fatalf("listed as %q, want the raw id", got)
 	}
 }
 
 func TestCreatingASessionWithoutAnyChannelAdminIsRefusedNotAPanic(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st), transcripts.NewCache(quietLog()))
+	h := NewHandler(clitext.NewMessages(), homesOf(home.Needs{}), &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
+	launchWorld(h)
 
 	for _, input := range []contracts.Input{args("name", "a1"), args("name", "a2", "under", "c1")} {
-		if _, err := h.sessionCreateRun(localCtx(), input); !errors.Is(err, ErrNoChannelAdmin) {
+		if _, err := h.sessionCreateRun(localCtx(), input); !errors.Is(err, home.ErrNoChannelAdmin) {
 			t.Fatalf("create %v = %v, want the refusal", input.Args, err)
 		}
 	}
@@ -303,7 +308,8 @@ func TestCreatingASessionWithoutAnyChannelAdminIsRefusedNotAPanic(t *testing.T) 
 
 func TestArchivingWithoutAnyChannelAdminSaysTheChannelStaysOpen(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
-	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st), transcripts.NewCache(quietLog()))
+	h := NewHandler(clitext.NewMessages(), homesOf(home.Needs{}), &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
+	launchWorld(h)
 
 	if note := h.tidyChannel(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1", Owned: true}); note == "" {
 		t.Fatal("the channel stayed open without a word")

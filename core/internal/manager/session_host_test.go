@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,16 +25,6 @@ type fakeHosts struct {
 	mcpServers   []int
 	mcpAttempts  int
 	mcpFailOnce  error
-	accountErr   error
-	accountSeen  []string
-}
-
-func (f *fakeHosts) CheckAccount(_ context.Context, name, vendor, profile string) error {
-	if err := f.check(name); err != nil {
-		return err
-	}
-	f.accountSeen = append(f.accountSeen, name+"/"+vendor+"/"+profile)
-	return f.accountErr
 }
 
 func (f *fakeHosts) Ready(_ context.Context, name string) (*state.HostSlot, error) {
@@ -109,7 +100,7 @@ func (f *fakeHosts) EnsureProject(_ context.Context, name, project, _ string) er
 func handlerWithHosts(t *testing.T) (*Handler, *fakeHosts, *fakeWT, *state.State) {
 	t.Helper()
 	h, _, _, localWT, _, st := newTestHandler(t, "category")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	hs := &fakeHosts{name: "build1", wt: &fakeWT{path: "/srv/work/demo-wt", scratchBase: t.TempDir()}, workspace: "/srv/work"}

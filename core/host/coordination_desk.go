@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination/coordinationcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -62,8 +61,9 @@ func wireCoordination(hubCore *hub, deps hostDeps, store *state.State, sessions 
 		Agents:    coordinatedAgents{agents: deps.agents, messages: hubCore.messages},
 		Worktrees: coordinatedWorktrees{deps.wt},
 		Postures: workerPostures{
+			gates:    ungatedBackend,
 			standing: func() string { return store.ExecutionDefaults().Mode },
-			set:      postureSetter(store, deps.handler.HookApprovals),
+			set:      postureSetter(store, ungatedBackend, deps.handler.HookApprovals),
 		},
 		Inbox: sessions,
 	})
@@ -217,6 +217,7 @@ func (w coordinatedWorktrees) Merge(ctx context.Context, leadPath, branch string
 }
 
 type workerPostures struct {
+	gates    approval.Gates
 	standing func() string
 	set      func(ctx context.Context, worker, mode string) error
 }
@@ -229,8 +230,8 @@ func (p workerPostures) Allow(leadMode, granted string) error {
 	return approval.NewDelegation(leadMode, p.standing()).Allow(granted)
 }
 
-func (workerPostures) Check(worker, vendor, mode string) error {
-	return manager.CheckWorkerMode(GateFor, worker, vendor, mode)
+func (p workerPostures) Check(worker, vendor, mode string) error {
+	return p.gates.CheckWorker(worker, vendor, mode)
 }
 
 func (p workerPostures) Set(ctx context.Context, worker, mode string) error {

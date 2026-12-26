@@ -1,10 +1,18 @@
 package host
 
 import (
-	"strings"
+	"errors"
+	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/instance"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func gateRegistry(t *testing.T) {
@@ -29,31 +37,55 @@ func gateRegistry(t *testing.T) {
 	})
 }
 
-func TestGateForReadsTheManifest(t *testing.T) {
+func TestABackendIsGatedOnlyWhenItsManifestShowsEveryCall(t *testing.T) {
 	gateRegistry(t)
+	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: "acacia", Category: contracts.CategoryBackend}})
 
-	if grain, _ := GateFor("banyan"); grain != string(contracts.GrainTool) {
-		t.Fatalf("banyan grain = %q, want tool", grain)
+	if why := ungatedBackend("banyan"); why != nil {
+		t.Fatalf("banyan shows every call, got %v", why)
 	}
-	grain, why := GateFor("cypress")
-	if grain != "" {
-		t.Fatalf("cursor grain = %q, want nothing", grain)
+	if why := ungatedBackend("cypress"); why == nil || why.Error() != "agent exposes no permission hook" {
+		t.Fatalf("cypress must give the reason of its manifest, got %v", why)
 	}
-	if !strings.Contains(why, "permission hook") {
-		t.Fatalf("cursor gives no reason an operator can act on: %q", why)
+	if why := ungatedBackend("acacia"); !errors.Is(why, approval.ErrNoChannel) {
+		t.Fatalf("a manifest without a reason = %v, want ErrNoChannel", why)
 	}
 }
 
-func TestGateForUnknownVendorSaysSoRatherThanAssuming(t *testing.T) {
+func TestABackendNothingHereNamesIsUngatedWithItsReason(t *testing.T) {
 	gateRegistry(t)
 
-	for _, vendor := range []string{"", "ginkgo"} {
-		grain, why := GateFor(vendor)
-		if grain != "" {
-			t.Fatalf("vendor %q reported grain %q", vendor, grain)
-		}
-		if why == "" {
-			t.Fatalf("vendor %q was refused without a reason", vendor)
+	if why := ungatedBackend(""); !errors.Is(why, approval.ErrBackendUnnamed) {
+		t.Fatalf("no vendor = %v, want ErrBackendUnnamed", why)
+	}
+	if unknown, found := errors.AsType[*approval.UnknownBackendError](ungatedBackend("ginkgo")); !found || unknown.Vendor != "ginkgo" {
+		t.Fatalf("an unknown vendor = %v, want UnknownBackendError", ungatedBackend("ginkgo"))
+	}
+}
+
+func TestAFrenchOperatorReadsTheRefusedModeInFrench(t *testing.T) {
+	gateRegistry(t)
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	if err := state.NewState(statePath).AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1", Vendor: "ginkgo"}, nil); err != nil {
+		t.Fatalf("add the session: %v", err)
+	}
+	messages := clitext.NewMessages()
+	reg, err := NewRegistry(t.Context(), messages, nil, Options{
+		Runtime: testRuntime(t), Instance: instance.Request{Instance: instance.Setting{Value: "inst"}},
+		StatePath: statePath, Language: i18n.French,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	commands := asOperator{disp: reg, lang: fixedLanguage(i18n.French), messages: messages}
+	want := "la session s1 ne peut pas tourner en mode plan : ginkgo ne peut pas l'appliquer (aucun fournisseur nommé ginkgo n'est compilé dans ce démon), le mode ne tiendrait pas ; choisis un autre mode"
+
+	for _, command := range [][]string{
+		{"session", "set-mode", "--name", "s1", "--mode", "plan"},
+		{"approve", "mode", "s1", "plan"},
+	} {
+		if _, err := commands.Dispatch(t.Context(), command); err == nil || err.Error() != want {
+			t.Errorf("%v = %v, want %q", command, err, want)
 		}
 	}
 }

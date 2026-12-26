@@ -41,9 +41,9 @@ var (
 )
 
 type gatewaySalons interface {
-	OpenGatewaySalon(ctx context.Context, kind, under, title string) (string, error)
-	DiscardGatewaySalon(ctx context.Context, kind, channelID string) error
-	CheckGatewaySalon(ctx context.Context, kind, channelID string) error
+	OpenSalon(ctx context.Context, kind, under, title string, lang i18n.Language) (string, error)
+	DiscardSalon(ctx context.Context, kind, channelID string) error
+	CheckSalon(ctx context.Context, kind, channelID string) error
 }
 
 type followResult struct {
@@ -100,7 +100,7 @@ func sessionUnfollowLeaf(name func(string) contracts.Name, store *state.State, s
 		ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true)
 }
 
-func (t *sessionTable) openFollowSalon(ctx context.Context, store *state.State, name, kind string) (string, error) {
+func (t *sessionTable) openFollowSalon(ctx context.Context, store *state.State, name, kind string, lang i18n.Language) (string, error) {
 	sess, ok := store.FindSession(name)
 	if !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
@@ -115,7 +115,7 @@ func (t *sessionTable) openFollowSalon(ctx context.Context, store *state.State, 
 	if !ok {
 		return "", errFollowGateway
 	}
-	return t.salons.OpenGatewaySalon(ctx, kind, audience.HomeChannel(dep), store.QualifiedName(name))
+	return t.salons.OpenSalon(ctx, kind, audience.HomeChannel(dep), store.QualifiedName(name), lang)
 }
 
 func (t *sessionTable) lockFollow(name string) func() {
@@ -178,7 +178,7 @@ func (t *sessionTable) discardSalon(ctx context.Context, kind, salon string) boo
 	if t.salons == nil {
 		return false
 	}
-	if err := t.salons.DiscardGatewaySalon(ctx, kind, salon); err != nil {
+	if err := t.salons.DiscardSalon(ctx, kind, salon); err != nil {
 		slog.Warn("the salon of a gateway was not archived", "gateway", kind, "channel", salon, "err", err)
 		return false
 	}
@@ -278,7 +278,7 @@ func (t *sessionTable) follow(ctx context.Context, store *state.State, req follo
 	defer unlock()
 	transfer := req.mode == followTransfer
 	released := droppedSalons(store, req.name, req.kind, transfer)
-	salon, err := t.openFollowSalon(ctx, store, req.name, req.kind)
+	salon, err := t.openFollowSalon(ctx, store, req.name, req.kind, lang())
 	if err != nil {
 		return contracts.Result{}, err
 	}

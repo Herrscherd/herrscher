@@ -6,14 +6,14 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
 
 func TestAdoptionGrantsTheChatGatewayOnATerminalHome(t *testing.T) {
 	h := &Handler{messages: clitext.NewMessages(), defaultGateways: []string{"chat"}}
-	terminal := state.HomeRef{ID: state.HomeTerminal, Type: state.HomeTerminal}
+	terminal := home.Ref{ID: home.Terminal, Type: home.Terminal}
 
-	adopted, err := h.parseSessionOptions(contracts.Input{}, terminal, "adopted-session")
+	adopted, err := h.parseSessionOptions(contracts.Input{}, home.Place{Home: terminal, Adopted: "adopted-session"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +21,7 @@ func TestAdoptionGrantsTheChatGatewayOnATerminalHome(t *testing.T) {
 		t.Fatalf("adopted session on a terminal home gateways = %v, want the default chat gateway", adopted.gateways)
 	}
 
-	plain, err := h.parseSessionOptions(contracts.Input{}, terminal, "")
+	plain, err := h.parseSessionOptions(contracts.Input{}, home.Place{Home: terminal})
 	if err != nil {
 		t.Fatal(err)
 	}

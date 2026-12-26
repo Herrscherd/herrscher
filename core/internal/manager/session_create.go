@@ -14,23 +14,22 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 type createRequest struct {
 	name, base, branch string
-	home               state.HomeRef
-	admin              channelAdmin
-	adopted            string
-	runtime            runtimeChoice
+	talks              home.Place
+	runtime            launch.Runtime
 	options            sessionOptions
 	hostName           string
 	account            string
 	connection         string
 	repo               string
-	notice             *contracts.Notice
-	outage             *contracts.Notice
+	notices            []contracts.Notice
 	mode               string
 	shared             bool
 	lang               string
@@ -67,15 +66,15 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	sess := newSessionRecord(req, place.space, place.project, place.repoName, runDir)
 	sess.Guest = actor.Guest
 	sess.Person = actor.SessionOwner()
-	slot, err := h.openChannel(ctx, req, h.st.QualifiedName(req.name))
+	opened, err := h.homes.Open(ctx, req.talks, h.st.QualifiedName(req.name), h.noticeLanguage(req.lang))
 	if err != nil {
-		if _, unsupported := errors.AsType[*UnsupportedHomeTypeError](err); unsupported {
+		if _, unsupported := errors.AsType[*home.UnsupportedTypeError](err); unsupported {
 			return contracts.Result{}, err
 		}
 		return contracts.Result{}, errors.Join(err, h.rollbackPlacement(ctx, place, req.name))
 	}
-	sess.ChannelID, sess.Owned, sess.Type = slot.id, slot.owned, slot.typ
-	sess.GatewayOpenedAt = h.channelOpenedAt(sess, slot)
+	sess.ChannelID, sess.Owned, sess.Type = opened.Channel, opened.Owned, opened.Type
+	sess.GatewayOpenedAt = h.channelOpenedAt(sess, opened)
 	sess.Approvals = req.mode
 	if err := h.persisted(func() error { return h.st.AddSessionInSlot(sess, placeSlot) }); err != nil {
 		rollbackErr := h.rollbackPlacement(ctx, place, req.name)
@@ -96,7 +95,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if req.hostName != "" {
 		banner = h.hostBanner(lang, req, banner)
 	}
-	return contracts.DataResult(h.text(clitext.SessionRunning, clitext.Params{clitext.ParamChannel: channelRef(req.admin, sess.ChannelID), clitext.ParamBanner: banner, clitext.ParamApprovals: approvalsNote})), nil
+	return contracts.DataResult(h.text(clitext.SessionRunning, clitext.Params{clitext.ParamChannel: req.talks.Shown(sess.ChannelID), clitext.ParamBanner: banner, clitext.ParamApprovals: approvalsNote})), nil
 }
 
 func (h *Handler) homeBanner(lang i18n.Language, rest string) string {
@@ -119,7 +118,7 @@ func bannerAbove(line, rest string) string {
 }
 
 func (h *Handler) sendSessionBanner(ctx context.Context, req createRequest, channelID string, notices []contracts.Notice) {
-	if req.admin == nil {
+	if !req.talks.Announced() {
 		h.log.Warn("session banner not sent, no running gateway owns its conversation", "session", req.name, "gateways", req.options.gateways)
 		return
 	}
@@ -131,7 +130,7 @@ func (h *Handler) sendSessionBanner(ctx context.Context, req createRequest, chan
 func sessionCreateNotices(place placement, req createRequest) []contracts.Notice {
 	var notices []contracts.Notice
 	if !place.home {
-		notices = append(notices, sessionBannerNotice(place.repo, req.name, place.space.path, req.branchName(place.wt), req.runtime.cmd, req.runtime.model, req.shared))
+		notices = append(notices, sessionBannerNotice(place.repo, req.name, place.space.path, req.branchName(place.wt), req.runtime.Cmd, req.runtime.Model, req.shared))
 	}
 	if notice, ok := mcpProfileNotice(place.mcp); ok {
 		notices = append(notices, notice)
@@ -208,7 +207,7 @@ func (h *Handler) parseCreateChoices(input contracts.Input) (createChoices, erro
 	if mode == "" {
 		mode = h.defaultApprovalMode()
 	}
-	if modeErr := validateApprovalsMode(mode); modeErr != nil {
+	if modeErr := h.checkApprovalsMode(mode); modeErr != nil {
 		return createChoices{}, modeErr
 	}
 	base, _ := input.Lookup("base")
@@ -226,36 +225,27 @@ func (h *Handler) parseCreateChoices(input contracts.Input) (createChoices, erro
 	return createChoices{mode: mode, base: base, branch: branch, lang: lang}, nil
 }
 
-func (h *Handler) settleCreateAccount(ctx context.Context, runtime runtimeChoice, hostName, planned, explicitAccount string) (runtimeChoice, string, *contracts.Notice, *contracts.Notice) {
-	chosenAccount := explicitAccount != "" || h.agentAccount(runtime.agent) != "" || h.agentFallbackOff(runtime.agent)
-	account, accountNotice := h.balanceAccount(ctx, runtime, hostName, planned, chosenAccount)
-	runtime, outageNotice := h.fallbackModelWhenUnavailable(runtime, accountNotice, hostName == "")
-	return runtime, account, accountNotice, outageNotice
-}
-
 func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input) (createRequest, error) {
 	name, err := h.parseCreateName(input)
 	if err != nil {
 		return createRequest{}, err
 	}
-	terminalOnly := input.Bool("terminal-only")
-	adopted, _ := input.Lookup("channel-id")
-	home, admin, err := h.chooseHome(ctx, input, adopted, terminalOnly)
+	talks, err := h.homes.Choose(ctx, homeWish(input, h.st.Home))
 	if err != nil {
 		return createRequest{}, err
 	}
-	runtime, err := h.chooseRuntime(input)
+	runtime, err := h.launch.Choose(ctx, launchWish(input))
 	if err != nil {
 		return createRequest{}, err
 	}
-	options, err := h.parseSessionOptions(input, home, adopted)
+	options, err := h.parseSessionOptions(input, talks)
 	if err != nil {
 		return createRequest{}, err
 	}
-	options.caps = h.withAgentCostCap(runtime.agent, options.caps)
-	admin = h.announcingAdmin(adopted, options.gateways, admin)
+	options.caps = h.withAgentCostCap(runtime.Agent, options.caps)
+	talks = h.homes.AnnouncedBy(talks, options.gateways)
 	explicitAccount, _ := input.Lookup("account")
-	hostName, planned, err := h.checkSessionAccount(ctx, input, runtime)
+	hostName, planned, err := h.planAccount(ctx, input, runtime)
 	if err != nil {
 		return createRequest{}, err
 	}
@@ -266,9 +256,9 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	if err != nil {
 		return createRequest{}, err
 	}
-	runtime, account, accountNotice, outageNotice := h.settleCreateAccount(ctx, runtime, hostName, planned, explicitAccount)
+	settled := h.launch.Settle(ctx, runtime, launch.Payment{Host: hostName, Asked: explicitAccount, Planned: planned})
 	connection, _ := input.Lookup("connection")
-	if connErr := h.checkSessionConnection(ctx, runtime, account, connection); connErr != nil {
+	if connErr := h.launch.CheckConnection(ctx, settled.Runtime, settled.Account, connection); connErr != nil {
 		return createRequest{}, connErr
 	}
 	repo, _ := input.Lookup(repoParam)
@@ -283,65 +273,26 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		name:       name,
 		base:       choices.base,
 		branch:     choices.branch,
-		home:       home,
-		admin:      admin,
-		adopted:    adopted,
-		runtime:    runtime,
+		talks:      talks,
+		runtime:    settled.Runtime,
 		options:    options,
 		hostName:   hostName,
-		account:    account,
-		notice:     accountNotice,
-		outage:     outageNotice,
+		account:    settled.Account,
+		notices:    settled.Notices,
 		mode:       choices.mode,
 		shared:     shared,
 	}, nil
 }
 
-func (h *Handler) chooseHome(ctx context.Context, input contracts.Input, adopted string, terminalOnly bool) (state.HomeRef, channelAdmin, error) {
-	home, admin := h.st.Home, h.d
-	if terminalOnly {
-		home = state.TerminalHome()
-		admin = h.td
-	}
-	under, ok := input.Lookup("under")
-	if !ok || under == "" {
-		if terminalOnly && admin == nil {
-			return state.HomeRef{}, nil, h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
-		}
-		return home, admin, nil
-	}
-	if adopted != "" {
-		return state.HomeRef{}, nil, h.failure(clitext.HostErrConflictingChannel, nil, ErrConflictingChannel)
-	}
-	if terminalOnly {
-		return state.HomeRef{}, nil, h.failure(clitext.HostErrConflictingPlacement, nil, ErrConflictingPlacement)
-	}
-	if admin == nil {
-		return state.HomeRef{}, nil, h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
-	}
-	home, err := h.inspectHome(ctx, admin, under)
-	if err != nil {
-		return state.HomeRef{}, nil, err
-	}
-	return home, admin, nil
-}
-
-func (h *Handler) inspectHome(ctx context.Context, admin channelAdmin, under string) (state.HomeRef, error) {
-	kind, err := admin.Kind(ctx, under)
-	if err != nil {
-		return state.HomeRef{}, h.causedBy(clitext.HostErrInspectChannel, clitext.Params{}, err)
-	}
-	if !state.KindOfHome(kind).CanBeHome() {
-		return state.HomeRef{}, &ChannelKindError{Channel: under, Kind: kind}
-	}
-	return state.HomeRef{ID: under, Type: kind}, nil
+func homeWish(input contracts.Input, current home.Ref) home.Wish {
+	return home.Wish{Current: current, Under: input.Get("under"), Adopted: input.Get("channel-id"), Terminal: input.Bool("terminal-only")}
 }
 
 func newSessionRecord(req createRequest, space workspace, project, repo, runDir string) state.Session {
 	runtime, options := req.runtime, req.options
 	return state.Session{
-		Name: req.name, Cmd: runtime.cmd, Backend: runtime.backend, Vendor: runtime.vendor, ModelID: runtime.model,
-		Worktree: space.path, Scratch: space.scratch, Dir: runDir, Base: space.base, Project: project, Repo: repo, Agent: runtime.agent,
+		Name: req.name, Cmd: runtime.Cmd, Backend: runtime.Backend, Vendor: runtime.Vendor, ModelID: runtime.Model,
+		Worktree: space.path, Scratch: space.scratch, Dir: runDir, Base: space.base, Project: project, Repo: repo, Agent: runtime.Agent,
 		MemoryProject: options.memProject, MemoryAgent: options.memAgent, ProjectPinned: options.projectPinned,
 		Parent: options.parent, Gateways: options.gateways, Extractor: options.extractor, Journal: options.journal,
 		ConsolidateEvery: options.consolidateEvery, CostCap: options.caps.cost, TokenCap: options.caps.tokens,

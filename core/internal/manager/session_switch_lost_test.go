@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/statesavestest"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -79,7 +80,8 @@ func switchWithLostRollback(t *testing.T, path string, lang i18n.Language, resta
 		t.Fatal(err)
 	}
 	sup := &jammedRestartSup{t: t, statePath: path, restartErr: restartErr}
-	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{}, sup, &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st), transcripts.NewCache(quietLog()))
+	h := NewHandler(clitext.NewMessages(), homesOf(home.Needs{Home: &fakeChannelAdmin{}}), sup, &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
+	launchWorld(h)
 	h.SetLanguageSource(speaking(lang))
 	_, err := h.sessionSwitchRun(context.Background(), args(
 		"name", "s1", "vendor", "cedar", "cmd", "cedar --model gum-5-cedar", "handoff", "none",

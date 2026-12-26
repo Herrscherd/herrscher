@@ -11,7 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -129,7 +129,7 @@ func TestNoticeReachesTheGatewayOfTheHomeAsATypedNotice(t *testing.T) {
 	notices := newGatewayNotices([]Deps{{Gateway: gateway, Admin: labeledAdmin{"chat"}}}, nil)
 	notice := contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
 
-	notices.Notify(t.Context(), "", state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
+	notices.Notify(t.Context(), "", home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
 
 	record := awaitNotice(t, gateway)
 	if record.conv.ID != "chan-1" || record.notice.Code != contracts.CodeAccountFallback || record.lang != i18n.English {
@@ -142,7 +142,7 @@ func TestNoticeIsDroppedWhenTheGatewayHasNoSink(t *testing.T) {
 	notices := newGatewayNotices([]Deps{{Gateway: fakeGateway{}, Admin: admin}}, nil)
 	notice := contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
 
-	notices.Notify(t.Context(), "", state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
+	notices.Notify(t.Context(), "", home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
 	notices.Wait()
 
 	if len(admin.sent) != 0 {
@@ -191,7 +191,7 @@ func TestNoticeIsNotResentWhenTheGatewayPostedItsFallback(t *testing.T) {
 	notices := newGatewayNotices([]Deps{{Gateway: gateway, Admin: admin}}, nil)
 	notice := contracts.Notice{Code: contracts.CodeAccountNoQuota, Args: []contracts.Arg{contracts.Text("Backend", backendfixture.Kind), contracts.Text("Account", "work")}}
 
-	notices.Notify(t.Context(), "", state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
+	notices.Notify(t.Context(), "", home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
 	notices.Wait()
 
 	if gateway.calls != 1 || len(admin.sent) != 0 {
@@ -224,7 +224,7 @@ func TestAStalledGatewayDoesNotHoldTheCallerOfAnAccountNotice(t *testing.T) {
 	returned := make(chan struct{})
 
 	go func() {
-		notices.Notify(t.Context(), "", state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
+		notices.Notify(t.Context(), "", home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
 		close(returned)
 	}()
 

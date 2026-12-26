@@ -3,11 +3,13 @@ package manager
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -43,6 +45,31 @@ func TestAReadOnlyMemberCannotLaunchASessionInTheProject(t *testing.T) {
 	}
 	if _, exists := h.st.FindSession("alpha"); exists {
 		t.Fatal("the refused session must not be recorded")
+	}
+}
+
+func TestAReadOnlyMemberLearnsNothingOfTheHostOfTheProject(t *testing.T) {
+	h, st := governedShop(t)
+	if err := st.AddHost(fleet.Host{Name: "build1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddProjectHost("shop", "build1", authz.PersonActor("sam"), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	hosts := &fakeHosts{name: "build1", accountErr: errors.New("the host does not have the account")}
+	h.SetHosts(hosts)
+	asked := args("name", "alpha", "project", "shop", "vendor", "banyan", "account", "perso")
+	_, createErr := h.sessionCreateRun(asPrincipal("chat:2"), asked)
+	for _, err := range []error{h.PreflightAccount(asPrincipal("chat:2"), asked), createErr} {
+		if !errors.Is(err, projects.ErrRole) {
+			t.Fatalf("err = %v, want the refusal of the role", err)
+		}
+		if strings.Contains(err.Error(), "build1") {
+			t.Fatalf("the refusal %q names the host of the project", err)
+		}
+	}
+	if len(hosts.accountSeen) != 0 {
+		t.Fatalf("the host was asked for an account: %v", hosts.accountSeen)
 	}
 }
 

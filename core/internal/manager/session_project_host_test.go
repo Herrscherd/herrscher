@@ -49,7 +49,7 @@ func TestTheAccountOfASessionIsCheckedOnTheHostOfItsProject(t *testing.T) {
 	refusal := errors.New("the host does not have the account")
 	hs.accountErr = refusal
 	asked := args("name", "demo", "project", "app", "vendor", "banyan", "account", "perso")
-	if err := h.PreflightAccount(asked); !errors.Is(err, refusal) {
+	if err := h.PreflightAccount(localCtx(), asked); !errors.Is(err, refusal) {
 		t.Fatalf("preflight err = %v, want the refusal of the project's host", err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), asked); !errors.Is(err, refusal) {

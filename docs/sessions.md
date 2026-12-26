@@ -750,16 +750,20 @@ out otherwise.
 
 ### Items named in a message
 
-When a person writes `#28` in a message to a session, without a prefix, the
-agent of that session receives the facts of pull request or issue 28 of the
-session's project: its `state`, its title and, for a pull request that is open,
-the name and state of each of its checks. An issue also brings its description,
-cut at 1200 bytes. A pull request's description is not read. At most five
-numbers are read per message, each once, in the order written, and each read
-has three seconds. A number the forge does not answer in time, or that does not
-exist, adds nothing, and the message is sent as it was written. The facts are
+When a person writes `#28` in a message to a session, the agent of that session
+receives the facts of pull request or issue 28 of the session's project: its
+`state`, its title, its description cut at 1200 bytes and, for a pull request
+that is open, the name and state of each of its checks. In a project that holds
+several repositories, a bare `#28` is read in the first one. `neublox#12` names
+item 12 of the project `neublox`, or of the repository of that name in a project
+that holds several.
+
+At most five items are read per message, each once, in the order written. They
+are read together, and the message waits at most three seconds for them. An item
+the forge does not answer in time, that does not exist, or whose project is not
+known, adds nothing, and the message is sent as it was written. The facts are
 read with the rights of the person who wrote the message. A message from another
-session is not concerned, and a prefixed reference such as `repo#28` is not read.
+session is not concerned.
 
 The facts go in the conversation block of the turn, under the line that says
 they come from the forge. Titles, descriptions and check names are written by

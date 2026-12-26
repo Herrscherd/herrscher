@@ -39,39 +39,51 @@ func mentionRepo(t *testing.T) contracts.ForgeRepoRef {
 	return repo
 }
 
-func TestMentionNumbersReadsOnlyBareNumbers(t *testing.T) {
+func TestMentionsInReadsTheNumbersWithWhatPrecedesThem(t *testing.T) {
 	cases := []struct {
 		name string
 		text string
-		want []int
+		want []Mention
 	}{
-		{name: "bare number", text: "voir #28", want: []int{28}},
-		{name: "prefixed number is not read", text: "dépôt#28", want: nil},
+		{name: "bare number", text: "voir #28", want: []Mention{{Number: 28}}},
+		{name: "number of another place", text: "(neublox#12)", want: []Mention{{Place: "neublox", Number: 12}}},
+		{name: "accented place", text: "dépôt#28", want: []Mention{{Place: "dépôt", Number: 28}}},
 		{name: "number glued to a word is not read", text: "x#3y", want: nil},
+		{name: "number followed by a dash is not read", text: "#3-4", want: nil},
 		{name: "zero is not a number", text: "#0", want: nil},
 		{name: "doubled hash is not read", text: "##4", want: nil},
-		{name: "each number once, in order", text: "#1, #2 et #1", want: []int{1, 2}},
+		{name: "second number of a chain is not read", text: "a#1#2", want: []Mention{{Place: "a", Number: 1}}},
+		{name: "each item once, in order", text: "#1, a#1, #2 et #1", want: []Mention{{Number: 1}, {Place: "a", Number: 1}, {Number: 2}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := MentionNumbers(tc.text); !slices.Equal(got, tc.want) {
-				t.Fatalf("MentionNumbers(%q) = %v, want %v", tc.text, got, tc.want)
+			if got := MentionsIn(tc.text); !slices.Equal(got, tc.want) {
+				t.Fatalf("MentionsIn(%q) = %v, want %v", tc.text, got, tc.want)
 			}
 		})
 	}
 }
 
-func TestMentionNumbersStopsAtTheLimit(t *testing.T) {
+func TestMentionsInStopsAtTheLimit(t *testing.T) {
 	text := "#1 #2 #3 #4 #5 #6 #7 #8"
-	if got := MentionNumbers(text); len(got) != mentionLimit {
-		t.Fatalf("got %d numbers, want %d: %v", len(got), mentionLimit, got)
+	if got := MentionsIn(text); len(got) != mentionLimit {
+		t.Fatalf("got %d mentions, want %d: %v", len(got), mentionLimit, got)
+	}
+}
+
+func TestDistinctFactsKeepsTheFirstReadingOfAnItemWrittenTwoWays(t *testing.T) {
+	first := &contracts.TurnMention{Repo: "forge/a", Number: 1, Title: "first"}
+	other := &contracts.TurnMention{Repo: "forge/b", Number: 1}
+	got := distinctFacts([]*contracts.TurnMention{first, nil, {Repo: "forge/a", Number: 1, Title: "again"}, other})
+	if len(got) != 2 || got[0].Title != "first" || got[1].Repo != "forge/b" {
+		t.Fatalf("facts = %+v, want the first reading of each item", got)
 	}
 }
 
 func TestMentionOfReadsAnOpenPullRequestWithItsChecks(t *testing.T) {
 	repo := mentionRepo(t)
 	fake := mentionForge{
-		issue:  contracts.Issue{IsPullRequest: true},
+		issue:  contracts.Issue{IsPullRequest: true, Body: "corps"},
 		pull:   contracts.PullRequest{Title: "Ajoute le lien", State: contracts.PullRequestOpen},
 		checks: []contracts.Check{{Name: "ci", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionFailure}, {Name: "lint", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionSuccess}},
 	}
@@ -79,7 +91,7 @@ func TestMentionOfReadsAnOpenPullRequestWithItsChecks(t *testing.T) {
 	if !ok {
 		t.Fatal("an open pull request was not read")
 	}
-	if fact.Kind != contracts.MentionPullRequest || fact.State != contracts.MentionOpen || fact.Title != "Ajoute le lien" {
+	if fact.Kind != contracts.MentionPullRequest || fact.State != contracts.MentionOpen || fact.Title != "Ajoute le lien" || fact.Body != "corps" {
 		t.Fatalf("pull request fact = %+v", fact)
 	}
 	if len(fact.Checks) != 2 || fact.Checks[0].State != contracts.MentionCheckFailed || fact.Checks[1].State != contracts.MentionCheckPassed {

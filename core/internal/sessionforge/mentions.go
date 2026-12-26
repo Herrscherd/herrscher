@@ -3,7 +3,9 @@ package sessionforge
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strconv"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -24,34 +26,37 @@ const (
 	mentionSuffixRunes    = "-"
 )
 
-// MentionNumbers lists the numbers a message names with a bare #, without a prefix, at most mentionLimit of them and each once.
-func MentionNumbers(text string) []int {
-	seen := make(map[int]bool)
-	var numbers []int
+// Mention is an item a message names with a #. Place is what the message writes before the #, empty for the session's own project.
+type Mention struct {
+	Place  string
+	Number int
+}
+
+// MentionsIn lists the items a message names, at most mentionLimit of them and each once, in the order written.
+func MentionsIn(text string) []Mention {
+	var mentions []Mention
 	for _, location := range mentionExpression().FindAllStringSubmatchIndex(text, -1) {
-		if len(numbers) == mentionLimit {
+		if len(mentions) == mentionLimit {
 			break
 		}
-		number, ok := bareMentionNumber(text, location)
-		if !ok || seen[number] {
-			continue
+		mention, ok := mentionAt(text, location)
+		if ok && !slices.Contains(mentions, mention) {
+			mentions = append(mentions, mention)
 		}
-		seen[number] = true
-		numbers = append(numbers, number)
 	}
-	return numbers
+	return mentions
 }
 
 func mentionExpression() *regexp.Regexp {
 	return regexp.MustCompile(`([\p{L}\p{N}_./-]*)#([0-9]+)`)
 }
 
-func bareMentionNumber(text string, location []int) (int, bool) {
-	if location[3] > location[2] || precededByMention(text, location[0]) || followedByMention(text, location[5]) {
-		return 0, false
+func mentionAt(text string, location []int) (Mention, bool) {
+	if precededByMention(text, location[0]) || followedByMention(text, location[5]) {
+		return Mention{}, false
 	}
 	number, err := strconv.Atoi(text[location[4]:location[5]])
-	return number, err == nil && number > 0
+	return Mention{Place: text[location[2]:location[3]], Number: number}, err == nil && number > 0
 }
 
 func precededByMention(text string, start int) bool {
@@ -65,7 +70,7 @@ func followedByMention(text string, end int) bool {
 }
 
 func isMentionWord(char rune) bool {
-	return unicode.IsLetter(char) || unicode.IsDigit(char) || char == '_'
+	return unicode.IsLetter(char) || unicode.IsNumber(char) || char == '_'
 }
 
 func containsRune(set string, char rune) bool {
@@ -77,19 +82,40 @@ func containsRune(set string, char rune) bool {
 	return false
 }
 
-// MentionFacts reads what the forge says of the numbered items of the repository whose clone is at dir, the ones it can read in time, in the order given.
-func (d *Desk) MentionFacts(ctx context.Context, dir string, numbers []int) []contracts.TurnMention {
+// MentionFacts reads what the forge says of the items a message names, the ones it can read in time, in the order written. locate finds the clone of the repository a mention designates.
+func (d *Desk) MentionFacts(ctx context.Context, mentions []Mention, locate func(ctx context.Context, place string) (string, error)) []contracts.TurnMention {
 	ctx, cancel := context.WithTimeout(ctx, mentionPatience)
 	defer cancel()
-	tracker, err := d.projectOrigin(ctx, dir)
-	if err != nil {
-		return nil
+	read := make([]*contracts.TurnMention, len(mentions))
+	var running sync.WaitGroup
+	for index, mention := range mentions {
+		running.Go(func() {
+			dir, err := locate(ctx, mention.Place)
+			if err != nil {
+				return
+			}
+			tracker, err := d.projectOrigin(ctx, dir)
+			if err != nil {
+				return
+			}
+			if fact, ok := tracker.mentionOf(ctx, mention.Number); ok {
+				read[index] = &fact
+			}
+		})
 	}
-	facts := make([]contracts.TurnMention, 0, len(numbers))
-	for _, number := range numbers {
-		if fact, ok := tracker.mentionOf(ctx, number); ok {
-			facts = append(facts, fact)
+	running.Wait()
+	return distinctFacts(read)
+}
+
+func distinctFacts(read []*contracts.TurnMention) []contracts.TurnMention {
+	facts := make([]contracts.TurnMention, 0, len(read))
+	for _, fact := range read {
+		if fact == nil || slices.ContainsFunc(facts, func(kept contracts.TurnMention) bool {
+			return kept.Repo == fact.Repo && kept.Number == fact.Number
+		}) {
+			continue
 		}
+		facts = append(facts, *fact)
 	}
 	return facts
 }
@@ -104,7 +130,7 @@ func (o origin) mentionOf(ctx context.Context, number int) (contracts.TurnMentio
 		return contracts.TurnMention{}, false
 	}
 	if issue.IsPullRequest {
-		return o.pullMention(ctx, number)
+		return o.pullMention(ctx, number, issue.Body)
 	}
 	state, ok := issueMentionState(issue.State)
 	if !ok {
@@ -120,7 +146,7 @@ func (o origin) mentionOf(ctx context.Context, number int) (contracts.TurnMentio
 	}, true
 }
 
-func (o origin) pullMention(ctx context.Context, number int) (contracts.TurnMention, bool) {
+func (o origin) pullMention(ctx context.Context, number int, description string) (contracts.TurnMention, bool) {
 	ref, err := contracts.NewPullRequestRef(o.repo, number)
 	if err != nil {
 		return contracts.TurnMention{}, false
@@ -139,6 +165,7 @@ func (o origin) pullMention(ctx context.Context, number int) (contracts.TurnMent
 		Kind:   contracts.MentionPullRequest,
 		State:  state,
 		Title:  clipText(pull.Title, mentionTitleBytes),
+		Body:   clipText(description, mentionBodyBytes),
 	}
 	if pull.State == contracts.PullRequestOpen {
 		fact.Checks = o.checksOf(ctx, pull.HeadSHA)

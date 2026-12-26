@@ -183,14 +183,14 @@ func (e *Engine) Expansions(notes Notices) string {
 		if !ok {
 			continue
 		}
-		bodyTokens := contextwindow.EstimateTokens(body)
+		bodyTokens := BodyTokens(body)
 		if e.budget.Expansions <= 0 || used+bodyTokens <= e.budget.Expansions {
 			used += bodyTokens
 			buf.WriteString(expansionBlock(skill, body, ""))
 			continue
 		}
 		kept := contextwindow.CutTokens(body, e.budget.Expansions-used)
-		used += contextwindow.EstimateTokens(kept)
+		used += BodyTokens(kept)
 		buf.WriteString(expansionBlock(skill, kept, notes.ExpansionCut(name, skill.bodyPath)))
 	}
 	return buf.String()

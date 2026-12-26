@@ -58,7 +58,7 @@ func makeSkillProjectionRoot(root string) error {
 
 // SkillProjectionOf is the projection of the session named session, whose skills are the ones it may use in dir.
 func SkillProjectionOf(ctx context.Context, statePath, dir, session string) bridge.Projection {
-	projection := bridge.Projection{Sync: SkillProjectionSync(ctx, statePath, dir, session)}
+	projection := bridge.Projection{Sync: SkillProjectionSync(ctx, statePath, dir, session), Openings: SkillOpeningsOf(statePath, session)}
 	if root, err := skillProjectionRoot(statePath, session); err == nil {
 		projection.Dir = root
 	}
@@ -89,7 +89,7 @@ func SkillProjectionSync(ctx context.Context, statePath, dir, session string) fu
 		incarnation := live.SessionIncarnation(session)
 		lib := skilllibrary.Open(skillLibraryRoot(statePath), nil)
 		report, projectErr := lib.Project(ctx, skilllibrary.Projection{Base: skillProjectionBase(statePath), Session: session, Incarnation: incarnation, Dirs: declaration.SkillsDirs(), Live: sessionLiveAs(statePath, session, incarnation)}, standings)
-		return bridge.ProjectionReport{Diverged: report.Diverged, SetAside: report.SetAside, Unseen: unseenSkills(standings)}, errors.Join(listErr, projectErr)
+		return bridge.ProjectionReport{Diverged: report.Diverged, SetAside: report.SetAside, Unseen: unseenSkills(standings), Provided: providedSkills(standings, report.Diverged)}, errors.Join(listErr, projectErr)
 	}
 }
 

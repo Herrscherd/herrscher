@@ -8,13 +8,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/movecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func sessionLifecycleCommands(hdl *manager.Handler, messages *clitext.Messages, lang languageSource, store *state.State, asked *consent.Broker, sessions *sessionTable, mover movecmd.Mover) ([]contracts.Command, error) {
-	managed, err := hdl.SessionLifecycleCommands()
+func sessionLifecycleCommands(needs sessioncmd.LifecycleNeeds, messages *clitext.Messages, lang languageSource, store *state.State, asked *consent.Broker, sessions *sessionTable, mover movecmd.Mover) ([]contracts.Command, error) {
+	managed, err := sessioncmd.LifecycleCommands(needs)
 	if err != nil {
 		return nil, err
 	}

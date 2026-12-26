@@ -7,7 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -112,8 +112,8 @@ func TestSetAccountRefusesAClaimedSessionWithTheSingleSessionSentinel(t *testing
 	rec := &restartRecorder{t: t, st: f.store}
 
 	_, err := setAccountWith(withRestarter(context.Background(), rec), f, idleClaim(true))
-	if !errors.Is(err, manager.ErrSessionInTurn) {
-		t.Fatalf("err = %v, want manager.ErrSessionInTurn", err)
+	if !errors.Is(err, lifecycle.ErrInTurn) {
+		t.Fatalf("err = %v, want lifecycle.ErrInTurn", err)
 	}
 	if len(rec.restarts) != 0 {
 		t.Fatalf("a refused change must restart nothing: %v", rec.restarts)

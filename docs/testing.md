@@ -238,7 +238,7 @@ file outside its package adds that file to `files_read_by_tests` in the script. 
 paths. A change to `go.mod`, `go.sum`, `scripts/` or `.golangci.yml`, or `HERRSCHER_CHECK_FULL=1`, runs every
 package. A missing merge base also runs every package and says so. The other steps always cover the whole module.
 
-The slowest packages (`core/host`, `core/internal/manager`, `manage` and the root package)
+The slowest packages (`core/host`, `core/internal/session/sessioncmd`, `manage` and the root package)
 are compiled once with `-race` and their tests are split into batches that a pool of workers takes in turn, each batch
 in its own process under the memory cap. A test that depends on another test of the same package running first in the
 same process fails there, as it already does under `-shuffle=on`.

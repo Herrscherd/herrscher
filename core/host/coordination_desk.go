@@ -63,7 +63,7 @@ func wireCoordination(hubCore *hub, deps hostDeps, store *state.State, sessions 
 		Postures: workerPostures{
 			gates:    ungatedBackend,
 			standing: func() string { return store.ExecutionDefaults().Mode },
-			set:      postureSetter(store, ungatedBackend, deps.handler.HookApprovals),
+			set:      postureSetter(store, ungatedBackend, deps.lifecycle.HookApprovals),
 		},
 		Inbox: sessions,
 	})

@@ -11,9 +11,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
@@ -38,7 +38,7 @@ func newPlacement(store *state.State, dialer fleet.Dialer, sourceVersion func() 
 		Verify:    runner.VerifyBinaryOver,
 		Version:   sourceVersion,
 		LocalCopy: localCopyIn(store),
-		WaitLimit: manager.HostRoomWait,
+		WaitLimit: lifecycle.RoomWait,
 		Poll:      hostPollInterval,
 	})
 }

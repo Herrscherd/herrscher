@@ -6631,11 +6631,6 @@
     "other": "ne renvoyer que la liste des fichiers et les totaux, sans aucun texte de patch"
   },
   {
-    "id": "cli.session.create.base_ignored_shared",
-    "description": "Avis : la base demandée pour une session partagée est ignorée",
-    "other": "la base demandée {{.Ref}} est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle"
-  },
-  {
     "id": "cli.session.create.branch_shared",
     "description": "Erreur : une branche a été demandée pour une session partagée, qui n'a pas de worktree propre",
     "other": "la branche {{.Branch}} ne peut pas être créée : la session est partagée et n'a pas de worktree propre"
@@ -6651,9 +6646,29 @@
     "other": "la branche {{.Branch}} est conservée : son worktree n'a pas pu être retiré, la branche n'a donc pas été supprimée"
   },
   {
-    "id": "cli.session.create.base_ignored",
-    "description": "Avis : la base demandée pour la session n'a pas été appliquée",
-    "other": "la base demandée {{.Ref}} n'a pas été appliquée : la branche ou le worktree de la session existe déjà, ou le dossier n'est pas un dépôt git, donc aucune base n'est enregistrée pour la session"
+    "id": "cli.session.hint.name",
+    "description": "Indication d'un nom de session invalide",
+    "other": "utilisez des lettres, des chiffres, - ou _ (64 au plus, ni /, ni espace, ni ..)"
+  },
+  {
+    "id": "cli.session.hint.consolidate",
+    "description": "Indication d'un nombre de tours entre deux consolidations invalide",
+    "other": "utilisez un entier positif ou nul"
+  },
+  {
+    "id": "cli.session.hint.choice",
+    "description": "Indication d'une valeur hors d'une liste fermée",
+    "other": "utilisez {{.Choices}}"
+  },
+  {
+    "id": "cli.session.hint.parent",
+    "description": "Indication d'un parent qui descend de la session",
+    "other": "{{.Name}} deviendrait son propre ancêtre"
+  },
+  {
+    "id": "cli.session.hint.gateways",
+    "description": "Indication de passerelles demandées pour un accueil sans discussion",
+    "other": "cet accueil n'a pas de passerelle de discussion, une session n'y en prend donc aucune"
   },
   {
     "id": "cli.session.changes.no_base",

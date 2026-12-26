@@ -6646,11 +6646,6 @@
     "other": "return only the file list and totals, with no patch text"
   },
   {
-    "id": "cli.session.create.base_ignored_shared",
-    "description": "Notice: the base requested for a shared session is ignored",
-    "other": "the requested base {{.Ref}} is ignored: the session is shared and has no worktree of its own, so no base is recorded for it"
-  },
-  {
     "id": "cli.session.create.branch_shared",
     "description": "Error: a branch was requested for a shared session, which has no worktree of its own",
     "other": "the branch {{.Branch}} cannot be created: the session is shared and has no worktree of its own"
@@ -6666,9 +6661,29 @@
     "other": "the branch {{.Branch}} is kept: its worktree could not be removed, so the branch was not deleted"
   },
   {
-    "id": "cli.session.create.base_ignored",
-    "description": "Notice: the base requested for the session was not applied",
-    "other": "the requested base {{.Ref}} was not applied: the session's branch or worktree already exists, or the directory is not a git repository, so no base is recorded for the session"
+    "id": "cli.session.hint.name",
+    "description": "Hint of an invalid session name",
+    "other": "use letters, digits, - or _ (max 64, no /, spaces or ..)"
+  },
+  {
+    "id": "cli.session.hint.consolidate",
+    "description": "Hint of an invalid number of turns between two consolidations",
+    "other": "use a non-negative integer"
+  },
+  {
+    "id": "cli.session.hint.choice",
+    "description": "Hint of a value outside a closed list",
+    "other": "use {{.Choices}}"
+  },
+  {
+    "id": "cli.session.hint.parent",
+    "description": "Hint of a parent that descends from the session",
+    "other": "it would make {{.Name}} its own ancestor"
+  },
+  {
+    "id": "cli.session.hint.gateways",
+    "description": "Hint of gateways asked for a home without chat",
+    "other": "this home has no chat gateway, so a session in it takes none"
   },
   {
     "id": "cli.session.changes.no_base",

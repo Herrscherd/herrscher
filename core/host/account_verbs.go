@@ -20,7 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -234,7 +234,7 @@ func backendPath(dir, binary string) string {
 func setSessionAccount(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, claim turnClaim, ends accountEndOf, name, profile string, fresh bool) (string, error) {
 	release, ok := claim(name)
 	if !ok {
-		return "", fmt.Errorf("%s: %w", name, manager.ErrSessionInTurn)
+		return "", fmt.Errorf("%s: %w", name, lifecycle.ErrInTurn)
 	}
 	defer release()
 	sess, ok := findSession(store, name)

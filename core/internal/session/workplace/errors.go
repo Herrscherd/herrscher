@@ -36,6 +36,24 @@ func (e *SharedAgentError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeSharedAgent, Args: []contracts.Arg{contracts.Text("Agent", e.Agent)}}
 }
 
+// ProjectNameError reports a word that cannot name a project.
+type ProjectNameError struct {
+	Name string
+}
+
+func (e *ProjectNameError) Error() string {
+	return fmt.Sprintf("%q cannot name a project", e.Name)
+}
+
+// RepositoryAloneError reports a repository asked without the project it belongs to.
+type RepositoryAloneError struct {
+	Repository string
+}
+
+func (e *RepositoryAloneError) Error() string {
+	return fmt.Sprintf("repository %q was asked without its project", e.Repository)
+}
+
 // DirtyError reports a working copy kept because it holds work that is recorded nowhere else.
 type DirtyError struct {
 	Session string
@@ -47,9 +65,13 @@ func (e *DirtyError) Error() string {
 	return fmt.Sprintf("%v; commit, or close with force:true to discard (branch %s is kept)", e.Cause, e.Branch)
 }
 
-// KeptBranch returns the branch left in place with the working copy.
-func (e *DirtyError) KeptBranch() string {
-	return e.Branch
+// Phrase writes the refusal and names the branch left in place with the working copy.
+func (e *DirtyError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	refused := clitext.RenderNotice(lang, e.Notice())
+	if e.Branch == "" {
+		return refused
+	}
+	return refused + "\n" + messages.For(lang).Text(clitext.SessionCloseBranchKept, clitext.Params{clitext.ParamBranch: e.Branch})
 }
 
 func (e *DirtyError) Unwrap() error {

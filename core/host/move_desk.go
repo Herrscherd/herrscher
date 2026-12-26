@@ -14,8 +14,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/movecmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
@@ -54,8 +54,7 @@ func newSessionMover(lifetime context.Context, assembly moveAssembly) *relocatio
 		supervisor: assembly.supervisor,
 		partDir:    assembly.partDir,
 		claim:      assembly.sessions.ClaimIdle,
-		seed:       assembly.sessions.attemptSeeder(),
-		refuse:     assembly.sessions.refuser(),
+		courier:    courierOf(assembly.sessions),
 	}
 	return relocation.New(lifetime, relocation.Needs{
 		Sessions:        seat,
@@ -102,8 +101,7 @@ type movingSessions struct {
 	supervisor supervisorRestarter
 	partDir    string
 	claim      func(session string) (func(), bool)
-	seed       func(name, task string) bool
-	refuse     func(name, task string)
+	courier    lifecycle.Courier
 }
 
 func (m movingSessions) Find(name string) (relocation.Session, error) {
@@ -149,7 +147,7 @@ func (m movingSessions) ClaimIdle(name string) (func(), bool) {
 }
 
 func (m movingSessions) HandOver(ctx context.Context, name string) bool {
-	return manager.DeliverHandoff(ctx, m.store.Log(), m.seed, m.refuse, transcripts.Path(m.partDir, name), name)
+	return m.courier.Carry(ctx, name, transcripts.Last(m.store.Log(), transcripts.Path(m.partDir, name), lifecycle.HandoffDepth), lifecycle.HandoffFull)
 }
 
 func (m movingSessions) checkWriter(ctx context.Context, session string) error {
@@ -169,7 +167,7 @@ func (m movingSessions) reportPostponed(ctx context.Context, request relocation.
 		clitext.ParamName: request.Session,
 		clitext.ParamHost: host,
 	})
-	if !manager.DeliverSeed(ctx, m.seed, m.refuse, request.Session, notice) {
+	if !m.courier.Deliver(ctx, request.Session, notice) {
 		m.store.Log().Warn("session move notice not delivered", "session", request.Session)
 	}
 }

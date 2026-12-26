@@ -13,9 +13,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -113,7 +113,7 @@ func forgeNeeds(messages *clitext.Messages, lang languageSource, store *state.St
 		Template:        func(session string) worktreerules.Template { return store.SessionWorktreeRules(session).Template() },
 		ProjectTemplate: func(project string) worktreerules.Template { return store.ProjectWorktreeRules(project).Template() },
 		Close: func(ctx context.Context, session string) error {
-			_, err := reg.Run(manager.WithoutRetirement(ctx), []string{nsSession, verbClose}, contracts.Input{Args: map[string]string{paramName: session}})
+			_, err := reg.Run(lifecycle.WithoutRetirement(ctx), []string{nsSession, verbClose}, contracts.Input{Args: map[string]string{paramName: session}})
 			return err
 		},
 		Clone: func(ctx context.Context, project, repository string) (string, error) {

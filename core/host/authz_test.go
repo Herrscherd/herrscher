@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -25,7 +26,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -186,13 +186,10 @@ func TestASessionMayNotSpeakForAnother(t *testing.T) {
 
 func TestASessionAttachesItselfToAProjectButNotAnother(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}, {Name: "worker", Parent: "revue"}}, nil)
-	var handler manager.Handler
-	leaf, err := handler.SessionOpenProjectLeaf()
-	if err != nil {
-		t.Fatal(err)
-	}
+	var failures []error
+	leaf := sessioncmd.OpenProject(func(verb string) contracts.Name { return cli.TreeName(verb, &failures) }, sessioncmd.LifecycleNeeds{})
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err = mountSessionFamily(reg, leaf); err != nil {
+	if err := errors.Join(append(failures, mountSessionFamily(reg, leaf))...); err != nil {
 		t.Fatal(err)
 	}
 	h := authzHubOver(t, st, reg)

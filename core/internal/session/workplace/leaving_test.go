@@ -53,7 +53,7 @@ func TestACopyThatHoldsWorkIsKeptWithItsRealBranch(t *testing.T) {
 	world := newWorld()
 	world.removeErr = errors.New("worktree has uncommitted changes")
 	kept, ok := errors.AsType[*workplace.DirtyError](leave(t, world, held(), false))
-	if !ok || kept.KeptBranch() != "session/first" || !errors.Is(kept, world.removeErr) {
+	if !ok || kept.Branch != "session/first" || !errors.Is(kept, world.removeErr) {
 		t.Fatalf("remove = %v, want the copy kept with session/first", kept)
 	}
 	if want := "worktree has uncommitted changes; commit, or close with force:true to discard (branch session/first is kept)"; kept.Error() != want {

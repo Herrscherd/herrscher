@@ -300,6 +300,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	defer CloseKeyProxy(ctx, log, keys)
 	options.keys = keys
 	options.fallback = accountFallbackFor(cfg, options.usage, tokenDefaultOf(store))
+	sessions.gateways = gws
 	deps, err := buildRegistry(ctx, channelAdminsOf(gws, store.Home), options, store, sup, instID, options.ContributedFamilies, reg, approvals, sessions)
 	if err != nil {
 		return messages.CausedFailure(i18n.English, err, clitext.ServeRegistry, nil)
@@ -317,12 +318,8 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	}))
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = outfiles.SendersOf(closers)
-	sessions.gateways = gws
 	sessions.salons = deps.homes
-	notices := newGatewayNotices(gws, sessions.notices).withQuiet(sessions.quiet)
-	defer notices.Wait()
-	deps.handler.SetNoticeRouter(notices)
-	deps.handler.SetProjectChanges(projectChanges{notices: sessions.notices, tell: func(session string, notice contracts.Notice) { sessions.Tell(ctx, session, notice) }, relay: func(session string, event contracts.Event) { sessions.Relay(ctx, session, event) }})
+	defer deps.announced.Wait()
 	forges, err := deps.connectors.forgeConnections(ctx)
 	if err != nil {
 		log.Warn("forge connections unavailable", "err", err)
@@ -339,7 +336,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		connectors: deps.connectors,
 		compaction: settings.compaction,
 	})))
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.folds), withResumeClaims(deps.handler.ClaimResumedWorkdir), withModels(options.Models))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.folds), withResumeClaims(resumedWorkdirClaim(deps.lifecycle.Desk)), withModels(options.Models))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()

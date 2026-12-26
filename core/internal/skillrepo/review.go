@@ -15,7 +15,6 @@ const (
 	reviewEvery     = 10 * time.Minute
 )
 
-// due reports whether follow is to be reviewed now: it was never checked, its last check is a period old or more, or its last check is dated after now, as a clock set back leaves it.
 func (s *Service) due(follow skilllibrary.Follow) bool {
 	if follow.Checked.IsZero() {
 		return true

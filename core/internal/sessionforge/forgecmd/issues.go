@@ -35,7 +35,7 @@ type issueView struct {
 	URL       string      `json:"url"`
 	Author    string      `json:"author"`
 	Labels    []string    `json:"labels"`
-	UpdatedAt string      `json:"updatedAt"`
+	UpdatedAt string      `json:"updatedAt,omitempty"`
 	Body      string      `json:"body,omitempty"`
 	Tasks     *issueTasks `json:"tasks,omitempty"`
 	Branch    string      `json:"branch"`
@@ -180,15 +180,17 @@ func viewOfIssue(issue contracts.Issue) issueView {
 		labels = []string{}
 	}
 	view := issueView{
-		Number:    issue.Ref.Number(),
-		Title:     issue.Title,
-		State:     sessionforge.IssueState(issue),
-		URL:       issue.URL,
-		Author:    issue.Author.Login,
-		Labels:    labels,
-		UpdatedAt: issue.UpdatedAt.UTC().Format(time.RFC3339),
-		Body:      issue.Body,
-		Branch:    sessionforge.IssueBranch(issue),
+		Number: issue.Ref.Number(),
+		Title:  issue.Title,
+		State:  sessionforge.IssueState(issue),
+		URL:    issue.URL,
+		Author: issue.Author.Login,
+		Labels: labels,
+		Body:   issue.Body,
+		Branch: sessionforge.IssueBranch(issue),
+	}
+	if !issue.UpdatedAt.IsZero() {
+		view.UpdatedAt = issue.UpdatedAt.UTC().Format(time.RFC3339)
 	}
 	if tally := forge.CountTasks(issue.Body); tally.Total > 0 {
 		view.Tasks = &issueTasks{Done: tally.Checked, Total: tally.Total}

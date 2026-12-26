@@ -137,7 +137,8 @@ func newMoveFixture(t *testing.T, sess state.Session, hosts ...fleet.Host) *move
 		reserve: func(context.Context, string) (*state.HostSlot, error) {
 			return state.NoHostSlot(), nil
 		},
-		claim: func(string) (func(), bool) { return func() {}, true },
+		claim:    func(string) (func(), bool) { return func() {}, true },
+		awaiting: func(string) bool { return false },
 		sides: func(context.Context, state.Session, string) (moveTarget, error) {
 			return moveTarget{
 				origin:      &fakeOrigin{log: f.log},

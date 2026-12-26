@@ -46,6 +46,9 @@ func TestForgeIssuesAnswersTheTaskBoxesAndTheProposedBranch(t *testing.T) {
 	if first.UpdatedAt != "2026-12-20T08:30:00Z" {
 		t.Fatalf("updatedAt = %q, want the update in UTC", first.UpdatedAt)
 	}
+	if undated := listing.Issues[1]; undated.UpdatedAt != "" {
+		t.Fatalf("updatedAt = %q for an issue the forge gave no date, want it omitted", undated.UpdatedAt)
+	}
 	if strings.Contains(out, `"body"`) {
 		t.Fatalf("listing carries the body: %s", out)
 	}

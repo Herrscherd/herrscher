@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -75,6 +76,7 @@ type moveDeps struct {
 	refuse   func(name, task string)
 	runs     *moveRuns
 	spawn    func(run func(ctx context.Context)) bool
+	awaiting func(session string) bool
 }
 
 type moveServices struct {
@@ -86,6 +88,7 @@ type moveServices struct {
 	handoff  func(ctx context.Context, name string) bool
 	seed     func(name, task string) bool
 	refuse   func(name, task string)
+	awaiting func(session string) bool
 }
 
 type moveRuns struct {
@@ -163,6 +166,7 @@ func newMoveDeps(messages *clitext.Messages, lang languageSource, store *state.S
 		refuse:   services.refuse,
 		runs:     runs,
 		spawn:    runs.start,
+		awaiting: services.awaiting,
 	}
 }
 
@@ -177,7 +181,7 @@ func (p hostPlacer) moveSidesFor(_ context.Context, sess state.Session, destinat
 	return p.moveTargetFor(sess, destination)
 }
 
-func sessionMoveCmd(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string, runs *moveRuns) contracts.LeafNode {
+func sessionMoveCmd(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string, runs *moveRuns, approvals *approvaldesk.Desk) contracts.LeafNode {
 	return sessionMoveVerb(name, newMoveDeps(messages, lang, store, runs, moveServices{
 		messages: placer.messages,
 		reserve:  placer.reserveMoveSlot,
@@ -189,8 +193,9 @@ func sessionMoveCmd(name func(string) contracts.Name, messages *clitext.Messages
 		handoff: func(ctx context.Context, name string) bool {
 			return manager.DeliverHandoff(ctx, store.Log(), sessions.attemptSeeder(), sessions.refuser(), state.TranscriptPath(partDir, name), name)
 		},
-		seed:   sessions.attemptSeeder(),
-		refuse: sessions.refuser(),
+		seed:     sessions.attemptSeeder(),
+		refuse:   sessions.refuser(),
+		awaiting: awaitingApprovals(approvals),
 	}))
 }
 
@@ -260,62 +265,6 @@ func (d moveDeps) admit(ctx context.Context, name, destination string) (state.Se
 	return sess, nil
 }
 
-type moveCheckView struct {
-	Session  string `json:"session"`
-	Host     string `json:"host"`
-	Possible bool   `json:"possible"`
-	Reason   string `json:"reason,omitempty"`
-}
-
-func (d moveDeps) check(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	name, destination, err := moveRequest(input)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	view := moveCheckView{Session: name, Host: hostLabel(destination), Possible: true}
-	refusal := d.probe(ctx, name, destination)
-	if refusal != nil {
-		view.Possible = false
-		view.Reason = moveReasonKey(refusal)
-	}
-	return cli.Rendered(view, func(messages *clitext.Messages, lang i18n.Language) (string, error) {
-		if refusal == nil {
-			return messages.For(lang).Text(clitext.SessionMoveCheckPossible, clitext.Params{
-				clitext.ParamName: name,
-				clitext.ParamHost: view.Host,
-			}), nil
-		}
-		return LocalizeError(messages, lang, refusal).Error(), nil
-	}), nil
-}
-
-func (d moveDeps) probe(ctx context.Context, name, destination string) error {
-	sess, err := d.admit(ctx, name, destination)
-	if err != nil {
-		return err
-	}
-	release, idle := d.claim(name)
-	if !idle {
-		return errMoveBusy
-	}
-	release()
-	slot, err := d.reserve(ctx, destination)
-	if err != nil {
-		return err
-	}
-	slot.Release()
-	_, err = d.sides(ctx, sess, destination)
-	return err
-}
-
-func moveReasonKey(err error) string {
-	var keyed interface{ Key() localized.Key }
-	if errors.As(err, &keyed) {
-		return string(keyed.Key())
-	}
-	return ""
-}
-
 func (d moveDeps) checkWriter(ctx context.Context, sess state.Session) error {
 	actor, err := d.store.ActorOfPrincipal(authz.PrincipalFrom(ctx).ID)
 	if err != nil {
@@ -374,15 +323,11 @@ func (d moveDeps) execute(ctx context.Context, name, destination string, wait bo
 	if err != nil {
 		return "", err
 	}
-	slot, err := d.reserve(ctx, destination)
+	target, release, err := d.place(ctx, sess, destination)
 	if err != nil {
 		return "", err
 	}
-	defer slot.Release()
-	target, err := d.sides(ctx, sess, destination)
-	if err != nil {
-		return "", err
-	}
+	defer release()
 	resume := declaration.Resumable(sess.Vendor) && sess.ResumeToken != ""
 	outcome, err := sessionmove.Run(ctx, sessionmove.Plan{
 		Origin:      target.origin,
@@ -395,6 +340,19 @@ func (d moveDeps) execute(ctx context.Context, name, destination string, wait bo
 		return "", moveFailure(err)
 	}
 	return d.reply(name, destination, outcome, sess), nil
+}
+
+func (d moveDeps) place(ctx context.Context, sess state.Session, destination string) (moveTarget, func(), error) {
+	slot, err := d.reserve(ctx, destination)
+	if err != nil {
+		return moveTarget{}, nil, err
+	}
+	target, err := d.sides(ctx, sess, destination)
+	if err != nil {
+		slot.Release()
+		return moveTarget{}, nil, err
+	}
+	return target, slot.Release, nil
 }
 
 func (d moveDeps) checkAtExecution(name, destination string) (state.Session, error) {

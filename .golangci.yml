@@ -316,7 +316,7 @@ linters:
       - path: ^core/host/access_question\.go$
         linters: [misspell]
         text: "^`administrer` is a misspelling"
-      - path: ^core/internal/devices/devicescmd/family_test\.go$
+      - path: ^core/(internal/devices/devicescmd/family|host/device_refusal_text)_test\.go$
         linters: [misspell]
         text: "^`appareil` is a misspelling"
       - path: ^core/host/backendenv\.go$

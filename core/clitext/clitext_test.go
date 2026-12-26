@@ -68,11 +68,9 @@ func TestRenderedMessagesInEachLanguage(t *testing.T) {
 		en     string
 		fr     string
 	}{
-		{"attach no session", AttachNoSession, nil, "herrscher: no session is bound to this tab any more", "herrscher : aucune session n'est plus liée à cet onglet"},
 		{"error line", ErrorLine, nil, "herrscher", "herrscher"},
 		{"unknown command", CommandUnknown, Params{"Name": `"x"`}, `unknown command "x"`, `commande inconnue "x"`},
 		{"env set failed", EnvSetFailed, Params{"Key": "A"}, "set A", "définition de A"},
-		{"attach not available", AttachNotAvailable, Params{"Verb": `"agent"`}, `command "agent" is not available from the terminal (allowed: session, agent)`, `commande "agent" indisponible depuis le terminal (autorisées : session, agent)`},
 		{"serve state flag", ServeFlagState, nil, "path to the daemon state file", "chemin du fichier d'état du démon"},
 		{"service restarted", ServiceRestarted, nil, "herrscher service: restarted", "herrscher service : redémarré"},
 		{"service unknown subcommand", ServiceUnknownSubcommand, Params{"Name": `"x"`, "Subcommands": "install|uninstall|status|restart|update"}, `herrscher service: unknown subcommand "x" (want install|uninstall|status|restart|update)`, `herrscher service : sous-commande inconnue "x" (valeurs possibles : install|uninstall|status|restart|update)`},

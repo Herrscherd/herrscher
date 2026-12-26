@@ -43,6 +43,7 @@ const (
 	DeviceFaultUnsupportedKey        = "cli.host.fault.device_unsupported_key"
 	DeviceFaultUnknown               = "cli.host.fault.device_unknown"
 	DeviceFaultAuthority             = "cli.host.fault.device_authority"
+	DeviceFaultAuthorityExpired      = "cli.host.fault.device_authority_expired"
 	DeviceFaultUnspecifiedHost       = "cli.host.fault.device_unspecified_host"
 	CmdParamDevicePairName           = "cli.help.param.device.pair.name"
 	CmdParamDevicePairRole           = "cli.help.param.device.pair.role"
@@ -118,6 +119,7 @@ func deviceKeys() map[Key][]string {
 		DeviceFaultUnsupportedKey:        nil,
 		DeviceFaultUnknown:               nil,
 		DeviceFaultAuthority:             nil,
+		DeviceFaultAuthorityExpired:      nil,
 		DeviceFaultUnspecifiedHost:       nil,
 		CmdParamDevicePairName:           nil,
 		CmdParamDevicePairRole:           nil,

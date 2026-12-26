@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
 
@@ -74,7 +75,7 @@ func TestAddedSessionsGetDistinctIncarnationsThatPersist(t *testing.T) {
 func TestStateRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	s.Home = HomeRef{ID: "123", Type: "category"}
+	s.Home = home.Ref{ID: "123", Type: "category"}
 	s.Sessions = []Session{{Name: "foo", ChannelID: "c1", Type: "text", Cmd: "banyan"}}
 	if err := s.Save(); err != nil {
 		t.Fatal(err)

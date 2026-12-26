@@ -8,17 +8,14 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/participants"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func TestChannelAdminInterfaceHasSend(_ *testing.T) {
-	var _ channelAdmin = (*fakeChannelAdmin)(nil)
-}
-
 func TestSessionCloseStopsAndArchives(t *testing.T) {
 	h, d, sup, wt, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Owned: true, Name: "demo", ChannelID: "ch9", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
@@ -37,7 +34,7 @@ func TestSessionCloseStopsAndArchives(t *testing.T) {
 
 func TestSessionCloseAnswersWithTheClosedNotice(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Owned: true, Name: "demo", ChannelID: "ch9", Type: "text"}, nil); err != nil {
@@ -58,7 +55,7 @@ func TestSessionCloseAnswersWithTheClosedNotice(t *testing.T) {
 
 func TestSessionCloseWithAChannelLeftOpenSaysSo(t *testing.T) {
 	h, d, _, _, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Owned: true, Name: "demo", ChannelID: "ch9", Type: "text"}, nil); err != nil {
@@ -115,7 +112,7 @@ func TestSessionCloseDirtyForced(t *testing.T) {
 func TestSessionCloseOnlyTouchesOwnSession(t *testing.T) {
 	h, d, sup, wt, _, st := newTestHandler(t, "")
 	st.InstanceID = "bob"
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Owned: true, Name: "foo", ChannelID: "bob-foo-ch", Type: "text", Worktree: "/wt/bob"}, nil); err != nil {
@@ -169,7 +166,7 @@ func TestSessionCloseUsesProjectRepo(t *testing.T) {
 
 func TestSessionClosePurgesParticipants(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "demo", ChannelID: "ch9", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
@@ -189,7 +186,7 @@ func TestSessionClosePurgesParticipants(t *testing.T) {
 
 func TestClosingAGuestSessionLeavesTheChannelAlone(t *testing.T) {
 	h, d, sup, wt, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "ch-42", ChannelID: "42", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
@@ -216,7 +213,7 @@ func TestClosingAGuestSessionLeavesTheChannelAlone(t *testing.T) {
 
 func TestASessionFromBeforeTheFlagIsTreatedAsAGuest(t *testing.T) {
 	h, d, _, _, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "old", ChannelID: "ch-old", Type: "text"}, nil); err != nil {
@@ -234,7 +231,7 @@ func TestASessionFromBeforeTheFlagIsTreatedAsAGuest(t *testing.T) {
 func TestAChannelThatCannotBeTidiedDoesNotStrandTheSession(t *testing.T) {
 	h, d, _, _, _, st := newTestHandler(t, "")
 	d.archiveErr = errors.New("archive channel: 403: Missing Permissions")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Owned: true, Name: "demo", ChannelID: "ch9", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
@@ -256,7 +253,7 @@ func TestAChannelThatCannotBeTidiedDoesNotStrandTheSession(t *testing.T) {
 
 func TestASessionTidiesTheChannelItCreated(t *testing.T) {
 	h, d, _, _, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Owned: true, Name: "own", ChannelID: "new-own", Type: "text"}, nil); err != nil {
@@ -273,7 +270,7 @@ func TestASessionTidiesTheChannelItCreated(t *testing.T) {
 
 func TestCreateMarksWhoOwnsTheChannel(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 

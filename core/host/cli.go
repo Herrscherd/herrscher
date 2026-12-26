@@ -35,6 +35,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
@@ -64,6 +65,7 @@ type hostDeps struct {
 	voices     *agent.Directory
 	asked      *consent.Broker
 	handler    *manager.Handler
+	homes      *home.Desk
 	seedCoord  *coordinatorSlot
 	forge      *sessionforge.Desk
 	schedSlot  *schedulerSlot
@@ -160,7 +162,7 @@ func mountStateFamilies(reg *cli.Registry, messages *clitext.Messages, options O
 	return reg.MountNative(worktreeNode, serviceNode, forgeNode)
 }
 
-func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []ContributedFamily, reg *cli.Registry, approvals *approvaldesk.Desk, sessions *sessionTable) (hostDeps, error) {
+func buildRegistry(ctx context.Context, admins channelAdmins, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []ContributedFamily, reg *cli.Registry, approvals *approvaldesk.Desk, sessions *sessionTable) (hostDeps, error) {
 	options = withOperatorLanguage(options).withModels(sessions.messages)
 	partDir := filepath.Dir(options.StatePath)
 	worktrees := worktree.NewWorktreer(sessions.messages, instID)
@@ -192,7 +194,8 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		defaultCmd:     options.DefaultCmd,
 		warnings:       options.Warnings,
 	})
-	hdl := newManagerHandler(sessions.messages, deps, options, partDir, hostState, sup, worktrees, agents, chooser, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)), folds)
+	homes := admins.desk(sessions.messages)
+	hdl := newManagerHandler(sessions.messages, homes, options, partDir, hostState, sup, worktrees, agents, chooser, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)), folds)
 	wireManagerHandler(hdl, placer, sessions, options.workspaces)
 	asked := newConsent(sessions.messages, options.languageSource(), options.Warnings, hostState, agents, approvals)
 	hdl.SetTrackedConsent(asked.AllowsTracked)
@@ -215,7 +218,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		Branches:     worktrees,
 		Turns:        sessions,
 		Coordination: seedCoord.view,
-		Channel:      hdl.ChannelRef,
+		Channel:      func(session state.Session) string { return homes.Shown(session.Conversation()) },
 		Log:          operatorLogger(options.Warnings),
 	})
 	reads, err := recordedSessionReads(sessioncmd.ReadNeeds{Messages: sessions.messages, Language: options.live.Get, Roster: recorded, Conversations: recorded})
@@ -261,7 +264,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	err = addReadVerbs(reg, sessions, options, hostState, notices, newDaemonChoices(deps.Admin, options, hostState, sessions.persists))
+	err = addReadVerbs(reg, sessions, options, hostState, notices, newDaemonChoices(admins.home, options, hostState, sessions.persists))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -292,7 +295,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	hdl.SetForges(forgeCloner{forges: hosted, store: hostState})
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
-	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, handler: hdl, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, folds: folds, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
+	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, handler: hdl, homes: homes, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, folds: folds, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
 }
 
 func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, asked *consent.Broker, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf, budgets *budget.Budget) error {
@@ -370,8 +373,8 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	return reg
 }
 
-func newManagerHandler(messages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, agents *agent.Store, chooser *launch.Chooser, mcpSource manager.MCPSourceOf, folds *transcripts.Cache) *manager.Handler {
-	hdl := manager.NewHandler(messages, deps.Admin, sup, worktrees, forgeCloner{}, agents, hostState, chooser, approval.Gates(ungatedBackend), partDir, options.DefaultGateways, mcpSource, folds)
+func newManagerHandler(messages *clitext.Messages, homes *home.Desk, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, agents *agent.Store, chooser *launch.Chooser, mcpSource manager.MCPSourceOf, folds *transcripts.Cache) *manager.Handler {
+	hdl := manager.NewHandler(messages, homes, sup, worktrees, forgeCloner{}, agents, hostState, chooser, approval.Gates(ungatedBackend), partDir, options.DefaultGateways, mcpSource, folds)
 	hdl.SetLanguageSource(withOperatorLanguage(options).live.Get)
 	hdl.SetProjectionRetire(skillProjectionRetirer(options.StatePath))
 	return hdl
@@ -456,11 +459,11 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	if options.DefaultGateways == nil {
 		options.DefaultGateways = kindsOf(gws)
 	}
-	var home *state.HomeRef
+	var seed *home.Ref
 	if options.Home != nil {
-		home = &state.HomeRef{ID: options.Home.ID, Type: options.Home.Type}
+		seed = &home.Ref{ID: options.Home.ID, Type: options.Home.Type}
 	}
-	hostState.ApplyDefaults(home, options.Workspace, options.Source)
+	hostState.ApplyDefaults(seed, options.Workspace, options.Source)
 
 	instID, err := operatorInstanceID(messages, options, hostState)
 	unset, instanceUnset := errors.AsType[*instance.UnsetError](err)
@@ -481,11 +484,10 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
 	options.gatewayKinds = kindsOf(gws)
 	options.pluginWrites = resolvePluginWrites(envx.Getenv, cfg).policy
-	terminal := newTerminalChannelAdmin()
 	reg := newRegistry(messages)
 	sessions := newSessionTable(messages, options.live.Get, hostState)
 	approvals := newApprovals(messages, options.languageSource(), options.Warnings, hostState, sessions, reg.Index())
-	deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home, terminal)}, options, hostState, sup, instID, nil, reg, approvals, sessions)
+	_, err = buildRegistry(ctx, channelAdminsOf(gws, hostState.Home), options, hostState, sup, instID, nil, reg, approvals, sessions)
 	if err != nil {
 		return nil, err
 	}
@@ -499,7 +501,6 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	if err := checkRoleRefusals(reg); err != nil {
 		return nil, err
 	}
-	wireGatewayHandler(deps.handler, gws, terminal)
 	if instanceUnset {
 		refuseSessionWritesWithoutInstance(reg, LocalizeError(messages, lang, unset))
 	}

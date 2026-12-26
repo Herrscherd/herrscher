@@ -8,6 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -27,7 +28,7 @@ func (g scriptedCloseGuard) RefuseResume(string) error { return g.refuse }
 func archivedSessionWithFolder(t *testing.T) (*Handler, *fakeSup, *state.State, string) {
 	t.Helper()
 	h, _, sup, wt, _, st := newTestHandler(t, "category")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
@@ -44,7 +45,7 @@ func archivedSessionWithFolder(t *testing.T) (*Handler, *fakeSup, *state.State, 
 
 func TestACloseOfAnUnrecordedSessionIsNotRelaunchedAfterItsRemovalFails(t *testing.T) {
 	h, _, sup, wt, _, _ := newTestHandler(t, "category")
-	if err := h.st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := h.st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "keep")); err != nil {
@@ -64,7 +65,7 @@ func TestACloseOfAnUnrecordedSessionIsNotRelaunchedAfterItsRemovalFails(t *testi
 
 func TestACloseOfARecordedSessionIsRelaunchedAfterItsRemovalFails(t *testing.T) {
 	h, _, sup, wt, _, _ := newTestHandler(t, "category")
-	if err := h.st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := h.st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "keep")); err != nil {
@@ -139,7 +140,7 @@ func TestARenameOfAnUnrecordedSessionDoesNotRelaunchIt(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h, _, sup, _, _, st := newTestHandler(t, "category")
-			if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+			if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := h.sessionCreateRun(localCtx(), args("name", "keep")); err != nil {
@@ -184,10 +185,10 @@ func failedRenameStarts(t *testing.T, unrecorded bool) int {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(path)
 	st.InstanceID = testInstance
-	st.Home = state.HomeRef{ID: "cat1", Type: "category"}
+	st.Home = home.Ref{ID: "cat1", Type: "category"}
 	sup := &fakeSup{}
 	wt := &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}
-	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{channelKind: "category"}, sup, wt, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
+	h := NewHandler(clitext.NewMessages(), homesOf(home.Needs{Home: &fakeChannelAdmin{channelKind: "category"}}), sup, wt, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
 	launchWorld(h)
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "keep")); err != nil {
 		t.Fatal(err)

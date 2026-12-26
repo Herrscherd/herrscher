@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
 
 func createdClock() time.Time {
@@ -14,7 +14,7 @@ func createdClock() time.Time {
 func TestSessionCreateUnderACategoryDatesItsChannelForEachGateway(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
 	h.clock = createdClock
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo"))); err != nil {
@@ -46,7 +46,7 @@ func TestSessionCreateWithAdoptedChannelDatesNothing(t *testing.T) {
 
 func TestSessionCreateListsItsMainChannelAsAFollow(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo"))); err != nil {
@@ -59,11 +59,11 @@ func TestSessionCreateListsItsMainChannelAsAFollow(t *testing.T) {
 }
 
 func TestTerminalOnlySessionFollowsNothing(t *testing.T) {
-	h, _, _, _, _, st := newTestHandler(t, "terminal")
-	if err := st.SetHome(state.HomeRef{ID: "term-home", Type: "terminal"}); err != nil {
+	h, d, _, _, _, st := newTestHandler(t, "terminal")
+	if err := st.SetHome(home.Ref{ID: "term-home", Type: "terminal"}); err != nil {
 		t.Fatal(err)
 	}
-	h.SetTerminalAdmin(&fakeChannelAdmin{channelKind: "terminal", idPrefix: "terminal/"})
+	h.homes = homesOf(home.Needs{Home: d, Terminal: &fakeChannelAdmin{channelKind: "terminal", idPrefix: "terminal/"}})
 	if _, err := plain(h.sessionCreateRun(localCtx(), args("name", "alpha", "terminal-only", "true", "shared", "true"))); err != nil {
 		t.Fatalf("create: %v", err)
 	}

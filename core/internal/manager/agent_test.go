@@ -9,17 +9,17 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
 	worktreeDir := t.TempDir()
 	wt.path = worktreeDir
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "cedar"}); err != nil {
@@ -71,7 +71,7 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 func TestSessionCreateInheritsAgentCmd(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "default-cmd")
 	wt.path = t.TempDir()
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "bob", Soul: "P", Backend: "cedar", Cmd: "cedar --model gum-5.6"}); err != nil {
@@ -99,7 +99,7 @@ func TestSessionCreateUnknownAgentRollsBack(t *testing.T) {
 	h, d, _, wt, _, st := newTestHandler(t, "")
 	worktreeDir := t.TempDir()
 	wt.path = worktreeDir
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -119,7 +119,7 @@ func TestSessionCreateUnknownAgentRollsBack(t *testing.T) {
 
 func TestSessionCreateAgentRefusesShared(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "roblox", Backend: "banyan"}); err != nil {
@@ -133,7 +133,7 @@ func TestSessionCreateAgentRefusesShared(t *testing.T) {
 func TestSessionCreateWithAgentOutsideGitGetsAScratchDirectory(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
 	wt.path = ""
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "banyan"}); err != nil {
@@ -172,7 +172,7 @@ func TestSessionCreateWithAgentOutsideGitGetsAScratchDirectory(t *testing.T) {
 func TestSessionCreateDoesNotRollBackAReusedScratchDirectory(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
 	wt.path = ""
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "roblox", Backend: "banyan"}); err != nil {
@@ -202,7 +202,7 @@ func TestSessionCreateNoAgentUnchanged(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
 	worktreeDir := t.TempDir()
 	wt.path = worktreeDir
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err != nil {
@@ -221,7 +221,7 @@ func TestSessionCreateDoesNotRollBackAReusedWorktree(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
 	wt.path = t.TempDir()
 	wt.preExisting = true
-	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
 
 type kindGateway struct{ kind string }
@@ -52,7 +52,7 @@ func TestAdminForHomeMatchesGatewayKind(t *testing.T) {
 		{"category", "chat"},
 		{"forum", "chat"},
 	} {
-		got, ok := adminForHome(gws, state.HomeRef{ID: "h", Type: tc.homeType}, terminalChannelAdmin{}).(labeledAdmin)
+		got, ok := adminForHome(gws, home.Ref{ID: "h", Type: tc.homeType}, terminalChannelAdmin{}).(labeledAdmin)
 		if !ok || got.id != tc.want {
 			t.Fatalf("home %q routed to %+v, want admin %q", tc.homeType, got, tc.want)
 		}
@@ -61,7 +61,7 @@ func TestAdminForHomeMatchesGatewayKind(t *testing.T) {
 
 func TestAdminForHomeFallsBackToFirst(t *testing.T) {
 	gws := []Deps{{Gateway: kindGateway{"chat"}, Admin: labeledAdmin{"chat"}}}
-	got, ok := adminForHome(gws, state.HomeRef{ID: "h", Type: "category"}, terminalChannelAdmin{}).(labeledAdmin)
+	got, ok := adminForHome(gws, home.Ref{ID: "h", Type: "category"}, terminalChannelAdmin{}).(labeledAdmin)
 	if !ok || got.id != "chat" {
 		t.Fatalf("fallback routed to %+v, want admin %q", got, "chat")
 	}
@@ -69,22 +69,22 @@ func TestAdminForHomeFallsBackToFirst(t *testing.T) {
 
 func TestAdminForTerminalHomeIsHeadless(t *testing.T) {
 	gws := []Deps{{Gateway: kindGateway{"chat"}, Admin: labeledAdmin{"chat"}}}
-	admin := adminForHome(gws, state.HomeRef{ID: state.HomeTerminal, Type: state.HomeTerminal}, newTerminalChannelAdmin())
+	admin := adminForHome(gws, home.Ref{ID: home.Terminal, Type: home.Terminal}, newTerminalChannelAdmin())
 	if _, ok := admin.(terminalChannelAdmin); !ok {
 		t.Fatalf("terminal home routed to %T, want terminalChannelAdmin", admin)
 	}
-	if gateway, ok := gatewayForHome(gws, state.HomeRef{ID: state.HomeTerminal, Type: state.HomeTerminal}); ok {
+	if gateway, ok := gatewayForHome(gws, home.Ref{ID: home.Terminal, Type: home.Terminal}); ok {
 		t.Fatalf("terminal home served by %+v, want no gateway", gateway)
 	}
 }
 
 func TestAdminForAbsentHomeIsHeadless(t *testing.T) {
 	gws := []Deps{{Gateway: kindGateway{"chat"}, Admin: labeledAdmin{"chat"}}}
-	admin := adminForHome(gws, state.HomeRef{}, newTerminalChannelAdmin())
+	admin := adminForHome(gws, home.Ref{}, newTerminalChannelAdmin())
 	if _, ok := admin.(terminalChannelAdmin); !ok {
 		t.Fatalf("absent home routed to %T, want terminalChannelAdmin", admin)
 	}
-	if gateway, ok := gatewayForHome(gws, state.HomeRef{}); ok {
+	if gateway, ok := gatewayForHome(gws, home.Ref{}); ok {
 		t.Fatalf("absent home served by %+v, want no gateway", gateway)
 	}
 }

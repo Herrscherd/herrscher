@@ -3,9 +3,7 @@ package manager
 import (
 	"context"
 	"fmt"
-	"maps"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -85,150 +83,10 @@ func (h *Handler) renderNotices(lang i18n.Language, notices []contracts.Notice) 
 	return strings.Join(lines, "\n")
 }
 
-type channelSlot struct {
-	id    string
-	owned bool
-	typ   string
-}
-
-func (h *Handler) openChannel(ctx context.Context, req createRequest, title string) (channelSlot, error) {
-	if req.adopted != "" {
-		return channelSlot{id: req.adopted, typ: "text"}, nil
-	}
-	if req.admin == nil {
-		return channelSlot{}, h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
-	}
-	return h.openUnder(ctx, req.admin, req.home, req.lang, title)
-}
-
-func (h *Handler) openUnder(ctx context.Context, admin channelAdmin, home state.HomeRef, lang, title string) (channelSlot, error) {
-	switch {
-	case state.KindOfHome(home.Type).OpensChannels():
-		chID, err := admin.CreateUnder(ctx, home.ID, title)
-		if err != nil {
-			return channelSlot{}, h.causedBy(clitext.HostErrCreateChannel, clitext.Params{}, err)
-		}
-		return channelSlot{id: chID, owned: true, typ: "text"}, nil
-	case state.KindOfHome(home.Type).PostsToForum():
-		chID, err := admin.ForumPost(ctx, home.ID, title, h.textIn(h.noticeLanguage(lang), clitext.HostSessionStartedPost, clitext.Params{clitext.ParamName: title}))
-		if err != nil {
-			return channelSlot{}, h.causedBy(clitext.HostErrCreateForumPost, clitext.Params{}, err)
-		}
-		return channelSlot{id: chID, owned: true, typ: home.Type}, nil
-	default:
-		return channelSlot{}, &UnsupportedHomeTypeError{Type: home.Type}
-	}
-}
-
-// OpenGatewaySalon opens the salon of a gateway under the given home.
-func (h *Handler) OpenGatewaySalon(ctx context.Context, kind, under, title string) (string, error) {
-	admin := h.gatewayAdmins[kind]
-	if admin == nil {
-		return "", h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
-	}
-	home, err := h.inspectHome(ctx, admin, under)
-	if err != nil {
-		return "", err
-	}
-	slot, err := h.openUnder(ctx, admin, home, "", title)
-	if err != nil {
-		return "", err
-	}
-	return slot.id, nil
-}
-
-// DiscardGatewaySalon archives the salon of a gateway.
-func (h *Handler) DiscardGatewaySalon(ctx context.Context, kind, channelID string) error {
-	admin := h.gatewayAdmins[kind]
-	if admin == nil {
-		return h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
-	}
-	return admin.Archive(ctx, channelID)
-}
-
-func (h *Handler) adminFor(sess state.Session) channelAdmin {
-	if h.td != nil && strings.HasPrefix(sess.ChannelID, "terminal/") {
-		return h.td
-	}
-	if admin, routed := h.gatewayRoute(sess.Owned, sess.Gateways); routed {
-		return admin
-	}
-	return h.d
-}
-
-func (h *Handler) gatewayRoute(owned bool, gateways []string) (channelAdmin, bool) {
-	if owned || len(gateways) != 1 || h.gatewayAdmins == nil {
-		return nil, false
-	}
-	if admin, ok := h.gatewayAdmins[gateways[0]]; ok && admin != nil {
-		return admin, true
-	}
-	return nil, true
-}
-
-func (h *Handler) announcingAdmin(adopted string, gateways []string, home channelAdmin) channelAdmin {
-	if adopted == "" {
-		return home
-	}
-	if admin, routed := h.gatewayRoute(false, gateways); routed {
-		return admin
-	}
-	return home
-}
-
-// ChannelRef returns how the gateway that holds the channel of session refers to it.
-func (h *Handler) ChannelRef(session state.Session) string {
-	return channelRef(h.adminFor(session), session.ChannelID)
-}
-
-func channelRef(admin channelAdmin, channelID string) string {
-	if admin == nil {
-		return channelID
-	}
-	return admin.ChannelRef(channelID)
-}
-
-// CheckGatewaySalon reports whether channelID exists for the gateway kind, creating nothing.
-func (h *Handler) CheckGatewaySalon(ctx context.Context, kind, channelID string) error {
-	admin := h.gatewayAdmins[kind]
-	if admin == nil {
-		return h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
-	}
-	kind, err := admin.Kind(ctx, channelID)
-	if err != nil {
-		return h.causedBy(clitext.HostErrInspectChannel, clitext.Params{}, err)
-	}
-	if kind == state.HomeCategory || kind == state.HomeForum {
-		return h.failure(clitext.HostErrSalonNotText, nil, ErrSalonNotText)
-	}
-	return nil
-}
-
 func (h *Handler) tidyChannel(ctx context.Context, sess state.Session) string {
-	return h.tidyGatewaySalons(ctx, sess) + h.tidyHomeChannel(ctx, sess)
-}
-
-func (h *Handler) tidyGatewaySalons(ctx context.Context, sess state.Session) string {
 	var note strings.Builder
-	opened := sess.OpenedSalons()
-	for _, kind := range slices.Sorted(maps.Keys(opened)) {
-		if err := h.DiscardGatewaySalon(ctx, kind, opened[kind]); err != nil {
-			note.WriteString("\n" + h.text(clitext.SessionChannelLeftOpen, nil) + h.causeDetail(err))
-		}
+	for _, left := range h.homes.Tidy(ctx, sess.Conversation()) {
+		note.WriteString("\n" + h.text(clitext.SessionChannelLeftOpen, nil) + h.causeDetail(left))
 	}
 	return note.String()
-}
-
-func (h *Handler) tidyHomeChannel(ctx context.Context, sess state.Session) string {
-	if !sess.Owned {
-		return ""
-	}
-	admin := h.adminFor(sess)
-	if admin == nil {
-		return "\n" + h.text(clitext.SessionChannelLeftOpen, nil) + h.causeDetail(h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin))
-	}
-	if err := admin.Archive(ctx, sess.ChannelID); err != nil {
-		return "\n" + h.text(clitext.SessionChannelLeftOpen, nil) + h.causeDetail(err)
-	}
-	return ""
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -16,7 +17,7 @@ import (
 func homedRenamedHandler(t *testing.T) (*Handler, *worktree.Worktreer, string) {
 	t.Helper()
 	h, wt, repo := renamedSessionHandler(t)
-	if err := h.st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+	if err := h.st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
 	return h, wt, repo

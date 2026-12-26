@@ -7,6 +7,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -14,15 +15,6 @@ import (
 type agentStore interface {
 	Get(name string) (agent.Agent, bool)
 	Default() (string, error)
-}
-
-type channelAdmin interface {
-	Kind(ctx context.Context, id string) (string, error)
-	CreateUnder(ctx context.Context, parentID, name string) (channelID string, err error)
-	ForumPost(ctx context.Context, forumID, name, content string) (channelID string, err error)
-	Archive(ctx context.Context, id string) error
-	Send(ctx context.Context, channelID, content string) error
-	ChannelRef(id string) string
 }
 
 // Approvals knows which approval modes the backends of the sessions hold.
@@ -100,7 +92,7 @@ type forges interface {
 }
 
 type noticeRouter interface {
-	Notify(ctx context.Context, session string, home state.HomeRef, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice)
+	Notify(ctx context.Context, session string, current home.Ref, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice)
 }
 
 type projectChanges interface {

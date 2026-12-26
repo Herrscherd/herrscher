@@ -7,7 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
 
 const testSession = "sess-1"
@@ -47,7 +47,7 @@ func TestAccountFallbackNoticeIsPublishedOnTheEventSocketWithItsSession(t *testi
 	notices := newGatewayNotices([]Deps{{Gateway: newNoticeGateway(), Admin: labeledAdmin{"chat"}}}, recorder.sink())
 	notice := contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
 
-	notices.Notify(t.Context(), testSession, state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
+	notices.Notify(t.Context(), testSession, home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
 	notices.Wait()
 
 	assertNoticeOnSocket(t, recorder, contracts.CodeAccountFallback)
@@ -58,7 +58,7 @@ func TestAccountNoQuotaNoticeIsPublishedOnTheEventSocketWithItsSession(t *testin
 	notices := newGatewayNotices([]Deps{{Gateway: newNoticeGateway(), Admin: labeledAdmin{"chat"}}}, recorder.sink())
 	notice := contracts.Notice{Code: contracts.CodeAccountNoQuota, Args: []contracts.Arg{contracts.Text("Backend", "vendor-a"), contracts.Text("Account", "work")}}
 
-	notices.Notify(t.Context(), testSession, state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
+	notices.Notify(t.Context(), testSession, home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
 	notices.Wait()
 
 	assertNoticeOnSocket(t, recorder, contracts.CodeAccountNoQuota)
@@ -69,7 +69,7 @@ func TestVendorOutageNoticeIsPublishedOnTheEventSocketWithItsSession(t *testing.
 	notices := newGatewayNotices([]Deps{{Gateway: newNoticeGateway(), Admin: labeledAdmin{"chat"}}}, recorder.sink())
 	notice := contracts.Notice{Code: contracts.CodeAgentVendorDown, Args: []contracts.Arg{contracts.Text("Backend", "vendor-a")}}
 
-	notices.Notify(t.Context(), testSession, state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
+	notices.Notify(t.Context(), testSession, home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
 	notices.Wait()
 
 	assertNoticeOnSocket(t, recorder, contracts.CodeAgentVendorDown)
@@ -80,7 +80,7 @@ func TestAgentFallbackDownNoticeIsPublishedOnTheEventSocketWithItsSession(t *tes
 	notices := newGatewayNotices([]Deps{{Gateway: newNoticeGateway(), Admin: labeledAdmin{"chat"}}}, recorder.sink())
 	notice := contracts.Notice{Code: contracts.CodeAgentFallbackDown, Args: []contracts.Arg{contracts.Text("Vendor", "vendor-a"), contracts.Text("FallbackVendor", "vendor-b")}}
 
-	notices.Notify(t.Context(), testSession, state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
+	notices.Notify(t.Context(), testSession, home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
 	notices.Wait()
 
 	assertNoticeOnSocket(t, recorder, contracts.CodeAgentFallbackDown)
@@ -101,7 +101,7 @@ func TestNoticeWithoutSessionIsNotPublishedOnTheEventSocket(t *testing.T) {
 	notices := newGatewayNotices([]Deps{{Gateway: newNoticeGateway(), Admin: labeledAdmin{"chat"}}}, recorder.sink())
 	notice := contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
 
-	notices.Notify(t.Context(), "", state.HomeRef{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
+	notices.Notify(t.Context(), "", home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
 	notices.Wait()
 
 	if len(recorder.events) != 0 {

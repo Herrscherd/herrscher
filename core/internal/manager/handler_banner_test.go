@@ -7,7 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
 
 func TestSessionBanner(t *testing.T) {
@@ -100,7 +100,7 @@ func TestSessionBannerNamesTheRequestedModel(t *testing.T) {
 type createBannerCase struct {
 	name        string
 	channelKind string
-	homeRef     state.HomeRef
+	homeRef     home.Ref
 	wtPath      string
 	shared      bool
 	wantReply   []string
@@ -112,7 +112,7 @@ func TestSessionCreateBanner(t *testing.T) {
 		{
 			name:        "category isolated",
 			channelKind: "",
-			homeRef:     state.HomeRef{ID: "cat1", Type: "category"},
+			homeRef:     home.Ref{ID: "cat1", Type: "category"},
 			wtPath:      "/wt/x",
 			shared:      false,
 			wantReply: []string{
@@ -127,7 +127,7 @@ func TestSessionCreateBanner(t *testing.T) {
 		{
 			name:        "category non-git shared",
 			channelKind: "",
-			homeRef:     state.HomeRef{ID: "cat1", Type: "category"},
+			homeRef:     home.Ref{ID: "cat1", Type: "category"},
 			wtPath:      "",
 			shared:      false,
 			wantReply: []string{
@@ -139,7 +139,7 @@ func TestSessionCreateBanner(t *testing.T) {
 		{
 			name:        "category shared:true",
 			channelKind: "",
-			homeRef:     state.HomeRef{ID: "cat1", Type: "category"},
+			homeRef:     home.Ref{ID: "cat1", Type: "category"},
 			wtPath:      "/wt/x",
 			shared:      true,
 			wantReply: []string{
@@ -151,7 +151,7 @@ func TestSessionCreateBanner(t *testing.T) {
 		{
 			name:        "forum isolated",
 			channelKind: "forum",
-			homeRef:     state.HomeRef{ID: "forum1", Type: "forum"},
+			homeRef:     home.Ref{ID: "forum1", Type: "forum"},
 			wtPath:      "/wt/x",
 			shared:      false,
 			wantReply: []string{
@@ -180,7 +180,7 @@ type recordingNoticeRouter struct {
 	notices  []contracts.Notice
 }
 
-func (r *recordingNoticeRouter) Notify(_ context.Context, session string, _ state.HomeRef, gateways []string, channelID string, _ i18n.Language, notice contracts.Notice) {
+func (r *recordingNoticeRouter) Notify(_ context.Context, session string, _ home.Ref, gateways []string, channelID string, _ i18n.Language, notice contracts.Notice) {
 	r.sessions = append(r.sessions, session)
 	r.channels = append(r.channels, channelID)
 	r.gateways = append(r.gateways, gateways)

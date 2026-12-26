@@ -32,12 +32,12 @@ func followLanguage() i18n.Language { return i18n.English }
 
 var errSaveRefused = errors.New("save refused")
 
-func (f *fakeSalons) CheckGatewaySalon(_ context.Context, _, channelID string) error {
+func (f *fakeSalons) CheckSalon(_ context.Context, _, channelID string) error {
 	f.checked = append(f.checked, channelID)
 	return f.checkErr
 }
 
-func (f *fakeSalons) OpenGatewaySalon(_ context.Context, kind, _, _ string) (string, error) {
+func (f *fakeSalons) OpenSalon(_ context.Context, kind, _, _ string, _ i18n.Language) (string, error) {
 	if f.beforeOpen != nil {
 		f.beforeOpen()
 	}
@@ -49,7 +49,7 @@ func (f *fakeSalons) OpenGatewaySalon(_ context.Context, kind, _, _ string) (str
 	return id, nil
 }
 
-func (f *fakeSalons) DiscardGatewaySalon(_ context.Context, _, channelID string) error {
+func (f *fakeSalons) DiscardSalon(_ context.Context, _, channelID string) error {
 	if f.beforeDiscard != nil {
 		f.beforeDiscard()
 	}

@@ -7,7 +7,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -24,14 +23,6 @@ var (
 	ErrBranchShared = localized.CauseError("a branch cannot be created for a shared session")
 	// ErrBranchNeedsProject is returned when a branch is requested for a session without a project, which runs in a scratch folder.
 	ErrBranchNeedsProject = localized.CauseError("a branch needs a project: a session without one runs in a scratch folder with no repository to branch from")
-	// ErrConflictingChannel is returned when channel-id and under are both given.
-	ErrConflictingChannel = localized.NewSentinel(clitext.HostErrConflictingChannel, "pass either channel-id or under, not both: one adopts a conversation that exists, the other creates one")
-	// ErrConflictingPlacement is returned when terminal-only and under are both given.
-	ErrConflictingPlacement = localized.NewSentinel(clitext.HostErrConflictingPlacement, "terminal-only and under contradict each other: one keeps the session in the terminal, the other puts it in a gateway container")
-	// ErrNoChannelAdmin is returned when a conversation is needed while no running gateway manages channels.
-	ErrNoChannelAdmin = localized.NewSentinel(clitext.HostErrNoChannelAdmin, "no running gateway manages channels")
-	// ErrSalonNotText is returned when a gateway salon is a category or a forum, which cannot hold a conversation.
-	ErrSalonNotText = localized.NewSentinel(clitext.HostErrSalonNotText, "this channel cannot receive messages, pick a text channel")
 	// ErrMissingName is returned when a command omits the session name.
 	ErrMissingName = localized.NewSentinel(clitext.HostErrMissingName, "missing name")
 	// ErrSessionInTurn is returned when a session must change runtime while one of its turns is running.
@@ -47,21 +38,6 @@ var (
 	// ErrSessionLimit is returned when creating a session would exceed the maximum number of sessions.
 	ErrSessionLimit = localized.CauseError("session limit reached: close a session before creating another")
 )
-
-// ChannelKindError reports a channel whose kind does not fit the requested placement.
-type ChannelKindError struct {
-	Channel string
-	Kind    string
-}
-
-func (e *ChannelKindError) Error() string {
-	return fmt.Sprintf("channel %s is %q: under must be %s (to run in an existing conversation, pass channel-id)", e.Channel, e.Kind, clitext.Choices(state.HomeKindsAnOperatorMaySet()).Text(i18n.English))
-}
-
-// Notice returns the notice that renders ChannelKindError in the caller's language.
-func (e *ChannelKindError) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeChannelKindUnder, Args: []contracts.Arg{contracts.Ref("Channel", e.Channel), contracts.Text("Kind", e.Kind), contracts.List("Kinds", state.HomeKindsAnOperatorMaySet())}}
-}
 
 // SessionExistsError reports an attempt to create a session whose name is already taken.
 type SessionExistsError struct {
@@ -93,20 +69,6 @@ type UnknownAgentError struct {
 
 func (e *UnknownAgentError) Error() string {
 	return fmt.Sprintf("unknown agent %q: create it with `agent create %s`", e.Name, e.Name)
-}
-
-// UnsupportedHomeTypeError reports a home channel kind the manager cannot open sessions in.
-type UnsupportedHomeTypeError struct {
-	Type string
-}
-
-func (e *UnsupportedHomeTypeError) Error() string {
-	return fmt.Sprintf("home type %q unsupported", e.Type)
-}
-
-// Notice returns the notice that renders UnsupportedHomeTypeError in the caller's language.
-func (e *UnsupportedHomeTypeError) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeUnsupportedHomeType, Args: []contracts.Arg{contracts.Text("Type", e.Type)}}
 }
 
 // SessionLimitError reports that creating a session would exceed the maximum number of sessions.

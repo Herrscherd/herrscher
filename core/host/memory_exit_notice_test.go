@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
@@ -20,7 +21,7 @@ func exitOf(t *testing.T, script string) error {
 }
 
 func exitHub() *hub {
-	return &hub{messages: clitext.NewMessages(), lang: i18n.English}
+	return &hub{st: &state.State{}, messages: clitext.NewMessages(), lang: i18n.English}
 }
 
 func TestASigkillWithoutACeilingKeepsTheExitedNotice(t *testing.T) {

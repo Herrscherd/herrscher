@@ -478,3 +478,33 @@ session pr reviewers	steward	true	0
 session pr reviewers	member	true	0
 session pr reviewers	viewer	true	0
 session pr reviewers	agent	true	0
+session comment add	agent	true	0
+session comment add	member	true	0
+session comment add	operator	true	0
+session comment add	owner	true	0
+session comment add	steward	true	0
+session comment add	viewer	false	6
+session comment list	agent	true	0
+session comment list	member	true	0
+session comment list	operator	true	0
+session comment list	owner	true	0
+session comment list	steward	true	0
+session comment list	viewer	true	0
+session comment reply	agent	true	0
+session comment reply	member	true	0
+session comment reply	operator	true	0
+session comment reply	owner	true	0
+session comment reply	steward	true	0
+session comment reply	viewer	false	6
+session comment resolve	agent	true	0
+session comment resolve	member	true	0
+session comment resolve	operator	true	0
+session comment resolve	owner	true	0
+session comment resolve	steward	true	0
+session comment resolve	viewer	false	6
+session pre-review	agent	true	0
+session pre-review	member	false	6
+session pre-review	operator	true	0
+session pre-review	owner	true	0
+session pre-review	steward	true	0
+session pre-review	viewer	false	6

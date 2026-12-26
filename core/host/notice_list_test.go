@@ -124,7 +124,7 @@ func TestAFleetNoticeIsNotListedForASessionCaller(t *testing.T) {
 
 func TestTheMemoryCeilingReachesTheListWithItsOwnerAndHost(t *testing.T) {
 	f := newNoticeListFixture(t)
-	h := &hub{messages: clitext.NewMessages(), lang: i18n.English, eventPublisher: f.notices.emit}
+	h := &hub{st: &state.State{}, messages: clitext.NewMessages(), lang: i18n.English, eventPublisher: f.notices.emit}
 	ceiling := &supervisor.MemoryCeilingError{Cause: errors.New("signal: killed")}
 	h.reportSessionFailure(supervisor.Session{Name: "alpha", Host: "box"}, supervisor.StageExited, ceiling)
 

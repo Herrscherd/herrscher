@@ -7,12 +7,14 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
+	"github.com/Herrscherd/herrscher/core/internal/reviewview"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 )
 
 type changesView struct {
 	sessiondiff.Changes
+	reviewview.Local
 
 	Session    string `json:"session"`
 	BaseSource string `json:"baseSource"`
@@ -20,6 +22,7 @@ type changesView struct {
 
 type changesSummaryView struct {
 	sessiondiff.Summary
+	reviewview.Local
 
 	Session    string `json:"session"`
 	BaseSource string `json:"baseSource"`
@@ -39,12 +42,13 @@ func (c commands) readChanges(ctx context.Context, name string, summarized bool)
 	if err != nil {
 		return nil, err
 	}
+	review := c.Review(ctx, session)
 	if summarized {
 		summary, summaryErr := sessiondiff.Summarize(ctx, session.Dir, session.Base)
-		return changesSummaryView{Session: name, BaseSource: baseSource(session), Summary: summary}, summaryErr
+		return changesSummaryView{Session: name, BaseSource: baseSource(session), Summary: summary, Local: review}, summaryErr
 	}
 	changes, err := sessiondiff.Diff(ctx, session.Dir, session.Base, sessiondiff.DefaultLimits())
-	return changesView{Session: name, BaseSource: baseSource(session), Changes: changes}, err
+	return changesView{Session: name, BaseSource: baseSource(session), Changes: changes, Local: review}, err
 }
 
 func changesPhrases() []phrase {

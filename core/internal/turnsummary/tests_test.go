@@ -1,11 +1,13 @@
 package turnsummary_test
 
 import (
+	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/turnsummary"
+	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 func shellCall(id, command string, outcome contracts.ToolCallState) []contracts.ToolCall {
@@ -264,5 +266,60 @@ func TestACommitThatNamesTheTestsKeepsTheirVerdict(t *testing.T) {
 	)
 	if got != contracts.TestsFailed {
 		t.Fatalf("verdict %q, want failed", got)
+	}
+}
+
+func TestChecksStayOutOfTheTestVerdict(t *testing.T) {
+	var runs turnsummary.TestRuns
+	runs.Observe(contracts.ToolCall{ID: "t1", State: contracts.ToolCallStarted, Command: "go test ./..."})
+	runs.Observe(contracts.ToolCall{ID: "t1", State: contracts.ToolCallFailed})
+	runs.Observe(contracts.ToolCall{ID: "l1", State: contracts.ToolCallStarted, Command: "make lint"})
+	runs.Observe(contracts.ToolCall{ID: "l1", State: contracts.ToolCallSucceeded})
+	if got := runs.Verdict(true); got != contracts.TestsFailed {
+		t.Fatalf("verdict %q after failing go test then passing make lint, want failed", got)
+	}
+}
+
+func TestCheckCommandsAreRecognisedAsChecks(t *testing.T) {
+	for _, command := range []string{"scripts/check.sh", "./scripts/check.sh", "make check", "make lint", "cd repo && make lint"} {
+		var runs turnsummary.CheckRuns
+		runs.Observe(contracts.ToolCall{ID: "c", State: contracts.ToolCallStarted, Command: command})
+		runs.Observe(contracts.ToolCall{ID: "c", State: contracts.ToolCallSucceeded})
+		check, ok := runs.Current()
+		if !ok || check.State != turnsummary.CheckPassed || check.Command == "" || strings.HasPrefix(check.Command, "cd ") {
+			t.Errorf("%q: got %+v ok=%v, want the check part passed", command, check, ok)
+		}
+	}
+}
+
+func TestCheckIsRunningUntilItsResultArrives(t *testing.T) {
+	var runs turnsummary.CheckRuns
+	runs.Observe(contracts.ToolCall{ID: "c", State: contracts.ToolCallStarted, Command: "scripts/check.sh"})
+	check, ok := runs.Current()
+	if !ok || check.State != turnsummary.CheckRunning || check.Command != "scripts/check.sh" {
+		t.Fatalf("got %+v ok=%v, want running scripts/check.sh", check, ok)
+	}
+	runs.Observe(contracts.ToolCall{ID: "c", State: contracts.ToolCallFailed})
+	if check, _ := runs.Current(); check.State != turnsummary.CheckFailed {
+		t.Fatalf("state %q after a failed result, want failed", check.State)
+	}
+}
+
+func TestUnclearCheckCommandsAreNotReported(t *testing.T) {
+	for _, command := range []string{"make check 'unclosed", "make check | tee log", "make check; make lint"} {
+		var runs turnsummary.CheckRuns
+		runs.Observe(contracts.ToolCall{ID: "c", State: contracts.ToolCallStarted, Command: command})
+		if check, ok := runs.Current(); ok {
+			t.Errorf("%q: got %+v, want no check", command, check)
+		}
+	}
+}
+
+func TestATruncatedCommandClearsTheCheck(t *testing.T) {
+	var runs turnsummary.CheckRuns
+	runs.Observe(contracts.ToolCall{ID: "c", State: contracts.ToolCallStarted, Command: "make check"})
+	runs.Observe(contracts.ToolCall{ID: "d", State: contracts.ToolCallStarted, Command: strings.Repeat("x", timeline.MaxCommandBytes)})
+	if _, ok := runs.Current(); ok {
+		t.Fatal("a truncated command must not leave a check reported")
 	}
 }

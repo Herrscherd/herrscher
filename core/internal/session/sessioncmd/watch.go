@@ -17,10 +17,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-const (
-	verbWatch  = "watch"
-	verbAttach = "attach"
-)
+// VerbWatch is the verb that reads the events of a session as they come.
+const VerbWatch = "watch"
+
+const verbAttach = "attach"
 
 // Parameter names of the commands that follow the events of a session.
 const (
@@ -47,7 +47,7 @@ type WatchNeeds struct {
 
 // Watch returns the command that reads the live events of a session.
 func Watch(name func(verb string) contracts.Name, needs WatchNeeds) contracts.LeafNode {
-	return watchLeaf(name(verbWatch), needs.read)
+	return watchLeaf(name(VerbWatch), needs.read)
 }
 
 // Attach returns the command that reads the same events for the operator, under a name of its own.
@@ -57,11 +57,11 @@ func Attach(name func(verb string) contracts.Name, needs WatchNeeds) contracts.L
 
 // ParseWatch reads the arguments of session watch and attach against the declaration of the watch command, and runs nothing.
 func ParseWatch(messages *clitext.Messages, family string, args []string) (contracts.Input, error) {
-	name, err := contracts.ParseName(verbWatch)
+	name, err := contracts.ParseName(VerbWatch)
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	input, err := cli.ParseLeaf(messages, family, verbWatch, watchLeaf(name, cli.ParseOnly), args)
+	input, err := cli.ParseLeaf(messages, family, VerbWatch, watchLeaf(name, cli.ParseOnly), args)
 	if len(input.Rest) > 0 && input.Rest[0] == input.Get(WatchName) {
 		input.Rest = input.Rest[1:]
 	}

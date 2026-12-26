@@ -148,11 +148,11 @@ func scrollbackLine(entry transcripts.Entry) contracts.ScrollbackLine {
 
 // LastActivity returns when something was last said in the session called name, or the zero time.
 func (i *Infos) LastActivity(name string) time.Time {
-	at, err := time.Parse(time.RFC3339Nano, i.needs.Tallies.Summary(transcripts.Path(i.needs.Journals, name)).LastTs)
+	spoken, err := time.Parse(time.RFC3339Nano, i.needs.Tallies.Summary(transcripts.Path(i.needs.Journals, name)).LastTs)
 	if err != nil {
 		return time.Time{}
 	}
-	return at
+	return spoken
 }
 
 // CheckoutOf returns the checkout a session works in, without the rules of its repository.

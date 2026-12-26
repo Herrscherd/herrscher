@@ -180,7 +180,7 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 		messages:    runtime.messages,
 		warnings:    runtime.warnings,
 		log:         obs.Stderr(false),
-		language:    func() i18n.Language { return sess.SpokenLanguage() },
+		language:    sess.SpokenLanguage,
 		publish:     runtime.publisherThrough(gate, sess),
 		files:       outfiles.NewBox(outfiles.Needs{Log: slog.Default()}),
 		terms:       func() modelcatalog.Terms { return terms(sess) },
@@ -446,7 +446,7 @@ func (r oneShotSeedRuntime) languageOf(sess state.Session) languageSource {
 	if r.sessionLanguage != nil {
 		return r.sessionLanguage(sess.Name)
 	}
-	return func() i18n.Language { return sess.SpokenLanguage() }
+	return sess.SpokenLanguage
 }
 
 func cadenceConsolidatedTheOneShot(every int) bool {

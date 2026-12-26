@@ -32,7 +32,7 @@ func TestWatchAndAttachReadTheEventsTheDaemonKeeps(t *testing.T) {
 	journal := eventjournal.New(time.UnixMicro(1000))
 	first := journal.Record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	journal.Record("a", contracts.Event{T: eventwire.EventStatus, Text: "x"})
-	for _, verb := range []string{verbWatch, verbAttach} {
+	for _, verb := range []string{VerbWatch, verbAttach} {
 		read := func(args ...string) []protocol.EventFrame {
 			out, err := followed(t, journal, i18n.English, append([]string{verb}, args...)...)
 			if err != nil {
@@ -56,10 +56,10 @@ func TestWatchAndAttachReadTheEventsTheDaemonKeeps(t *testing.T) {
 func TestWatchRefusesAnUnknownSessionAndAnUnreadableSince(t *testing.T) {
 	journal := eventjournal.New(time.UnixMicro(1000))
 	var missing *roster.NotFoundError
-	if _, err := followed(t, journal, i18n.English, verbWatch, "ghost"); !errors.As(err, &missing) || missing.Name != "ghost" {
+	if _, err := followed(t, journal, i18n.English, VerbWatch, "ghost"); !errors.As(err, &missing) || missing.Name != "ghost" {
 		t.Fatalf("watching an unknown session = %v, want it named as not found", err)
 	}
-	if _, err := followed(t, journal, i18n.English, verbWatch, "a", "--since", "abc"); err == nil || !strings.Contains(err.Error(), "abc") {
+	if _, err := followed(t, journal, i18n.English, VerbWatch, "a", "--since", "abc"); err == nil || !strings.Contains(err.Error(), "abc") {
 		t.Fatalf("watching since a word = %v, want the word refused", err)
 	}
 }
@@ -67,7 +67,7 @@ func TestWatchRefusesAnUnknownSessionAndAnUnreadableSince(t *testing.T) {
 func TestWatchLeavesTheTranscriptReplayToTheLocalClient(t *testing.T) {
 	journal := eventjournal.New(time.UnixMicro(1000))
 	for _, flag := range []string{WatchHistory, WatchSinceTurn} {
-		_, err := followed(t, journal, i18n.French, verbWatch, "a", "--"+flag, "1")
+		_, err := followed(t, journal, i18n.French, VerbWatch, "a", "--"+flag, "1")
 		told, translated := clitext.NewMessages().ErrorText(i18n.French, err)
 		if !errors.Is(err, errReplayIsLocal) || !translated || !strings.Contains(told, "CLI local") {
 			t.Errorf("session watch --%s = %q, want the local only refusal in French", flag, told)

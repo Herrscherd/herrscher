@@ -80,10 +80,7 @@ func TestScrollbackSaysAnInterruptionInTheLanguageOfTheCaller(t *testing.T) {
 				{Role: "user", Text: "hi"},
 				{Role: "notice", Notice: &contracts.Notice{Code: contracts.CodeTurnInterrupted}},
 			}}
-			var lines []contracts.ScrollbackLine
-			if err := json.Unmarshal([]byte(stub.run(t, lang, verbScrollback, "--name", "main")), &lines); err != nil {
-				t.Fatal(err)
-			}
+			lines := stub.scrollback(t, lang, "main")
 			want, err := contracts.NewRenderer().Render(lang, contracts.Notice{Code: contracts.CodeTurnInterrupted})
 			if err != nil {
 				t.Fatal(err)
@@ -94,11 +91,20 @@ func TestScrollbackSaysAnInterruptionInTheLanguageOfTheCaller(t *testing.T) {
 			if lines[1].Text != want || lines[1].Notice == nil || lines[1].Notice.Code != contracts.CodeTurnInterrupted {
 				t.Fatalf("interruption = %+v, want %q and its code", lines[1], want)
 			}
-			if len(stub.read) != 1 || stub.read[0] != "main" {
-				t.Fatalf("read the scrollback of %v, want main", stub.read)
-			}
 		})
 	}
+}
+
+func (s *boardStub) scrollback(t *testing.T, lang i18n.Language, name string) []contracts.ScrollbackLine {
+	t.Helper()
+	var lines []contracts.ScrollbackLine
+	if err := json.Unmarshal([]byte(s.run(t, lang, verbScrollback, "--name", name)), &lines); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(s.read, []string{name}) {
+		t.Fatalf("read the scrollback of %v, want %s", s.read, name)
+	}
+	return lines
 }
 
 func TestSeenRecordsThatAPersonLooksAtTheSession(t *testing.T) {

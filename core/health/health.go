@@ -22,6 +22,8 @@ const (
 	ServiceRTK = "rtk"
 	// ServiceConfig names the check of the config.json values the daemon did not accept, in [GroupCore].
 	ServiceConfig = "config"
+	// ServiceRemoteMemory names the check of the memory that runs in a process of its own, in [GroupMemory].
+	ServiceRemoteMemory = "remote-memory"
 	// ConnectorSuffix ends the name of the check of a connector family in
 	// [GroupCore]: the family, then this suffix, such as drives.
 	ConnectorSuffix = "s"
@@ -60,6 +62,7 @@ type Facts struct {
 	SelfTools           *SelfTools
 	RTK                 *RTK
 	Connector           *Connector
+	RemoteMemory        *RemoteMemory
 	Backend             *Backend
 	ConfigIgnored       []ConfigValue
 }
@@ -90,6 +93,20 @@ type Connector struct {
 	Command string
 	Remedy  string
 	Count   int
+}
+
+// RemoteMemory is the instance that serves the daemon and its address, empty when none does, and why the memory refuses every session or the new ones.
+type RemoteMemory struct {
+	Instance string
+	Addr     string
+	Reason   *Reason
+}
+
+// Reason is the catalog key and params of the sentence that says why, and the cause in English when the sentence does not hold it.
+type Reason struct {
+	Key    clitext.Key
+	Params clitext.Params
+	Cause  string
 }
 
 // Backend is what the host knows about one provider: its command line tool, whether the configuration leaves it on, and its login when a probe found one.

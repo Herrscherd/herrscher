@@ -245,6 +245,9 @@ func (r *Resolver) dialMemoryWithRetry(ctx context.Context) (contracts.Memory, e
 		case <-ctx.Done():
 		case <-r.sleep(backoff.Next(0)):
 		}
+		if ctx.Err() != nil {
+			break
+		}
 	}
 	r.metrics.RemoteFailure()
 	elapsed := r.now().Sub(start)

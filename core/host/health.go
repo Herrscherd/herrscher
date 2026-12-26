@@ -59,11 +59,12 @@ func (options Options) healthNeeds(src healthSources) healthcheck.Needs {
 		AskSelfTools: func(ctx context.Context) (int, error) {
 			return askSelfToolsServer(ctx, daemonlink.CommandPath(options.Runtime, src.instanceID))
 		},
-		Interfaces:  src.interfaces,
-		RTK:         measuredRTK,
-		Connectors:  src.connectors.checked(),
-		Compactors:  src.compaction.Stack(),
-		Compactions: func() healthcheck.CompactionHistory { return lastCompactions(options.ledger) },
+		Interfaces:   src.interfaces,
+		RTK:          measuredRTK,
+		Connectors:   src.connectors.checked(),
+		RemoteMemory: options.askedRemoteMemory(),
+		Compactors:   src.compaction.Stack(),
+		Compactions:  func() healthcheck.CompactionHistory { return lastCompactions(options.ledger) },
 	}
 }
 

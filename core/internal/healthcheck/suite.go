@@ -66,7 +66,7 @@ func (s *Suite) probes(request Request) []health.Probe {
 		s.keyProbes(),
 		s.answers.memoAll(gatewayProbes(s.needs.LiveGateways)),
 		s.answers.memoAll(s.backendProbes()),
-		s.answers.memoAll(memoryProbes()),
+		s.answers.memoAll(memoryProbes(s.needs.RemoteMemory)),
 		forgeProbes(s.forges, request),
 		[]health.Probe{selfToolsProbe(s.needs.SelfTools(), s.needs.AskSelfTools)},
 		interfaceProbes(s.needs.Interfaces()),

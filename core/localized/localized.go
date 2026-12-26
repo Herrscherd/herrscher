@@ -98,6 +98,11 @@ func (e *Error) Key() Key {
 	return e.key
 }
 
+// Params returns the parameters that fill the message of the failure.
+func (e *Error) Params() Params {
+	return e.params
+}
+
 // Sentinels returns the sentinels that err wraps, outermost first.
 func Sentinels(err error) []SentinelError {
 	var found []SentinelError

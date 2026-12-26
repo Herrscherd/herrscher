@@ -206,6 +206,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	if err != nil {
 		return err
 	}
+	defer options.releaseRemoteMemory()
 	ctx, stopHub := context.WithCancelCause(ctx)
 	defer stopHub(nil)
 	log := base.With("component", "serve")

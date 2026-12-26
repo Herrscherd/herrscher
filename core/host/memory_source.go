@@ -25,6 +25,12 @@ func (options Options) memorySource(messages *clitext.Messages) memorySource {
 	return localMemory{messages: messages}
 }
 
+func (options Options) releaseRemoteMemory() {
+	if options.RemoteMemory != nil {
+		obs.CloseRead(options.RemoteMemory)
+	}
+}
+
 type localMemory struct {
 	messages *clitext.Messages
 }

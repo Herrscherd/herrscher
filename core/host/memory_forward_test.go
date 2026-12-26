@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -82,6 +83,31 @@ func TestTheCommandsThatBorrowTheMemoryRunInTheDaemon(t *testing.T) {
 	}
 	if n := opened.Load(); n != 0 {
 		t.Errorf("the command opened its own memory %d time(s) while a daemon answered, want 0", n)
+	}
+}
+
+func TestAMemoryCommandCutInTheDaemonIsNotRunAgainInItsProcess(t *testing.T) {
+	opened := registerLocalMemoryTrap(t)
+	socket := testSocketPath(t, "cut.sock")
+	var received atomic.Int32
+	daemontest.Handle(t, socket, func(conn net.Conn) {
+		if _, err := conn.Read(make([]byte, 1)); err == nil {
+			received.Add(1)
+		}
+	})
+	t.Setenv(envx.CommandSocketVar, socket)
+	layout := testRuntime(t)
+	reg := memoryCommandRegistry(t, nil, localMemory{messages: clitext.NewMessages()})
+	forwardDaemonOwnedCommands(reg, layout, "inst", forwarderFor(layout), true)
+	argv := []string{"memory", "forget", "--key", sharedProjectKey}
+	if out, err := dispatchText(WithLocalOperator(t.Context()), reg, argv); err == nil {
+		t.Errorf("the cut command answered %q, want its failure", out)
+	}
+	if got := received.Load(); got != 1 {
+		t.Errorf("the daemon received the command %d time(s), want 1", got)
+	}
+	if n := opened.Load(); n != 0 {
+		t.Errorf("the command opened its own memory %d time(s) after the cut, want 0", n)
 	}
 }
 

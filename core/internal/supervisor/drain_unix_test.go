@@ -13,8 +13,6 @@ import (
 	"syscall"
 	"testing"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
@@ -34,7 +32,7 @@ func TestDrainBridgesReapsBridgeThatIgnoresSIGTERM(t *testing.T) {
 	parent, cancelParent := context.WithCancel(context.Background())
 	defer cancelParent()
 	sup := NewSupervisor(parent, script, testLayout(t), nil)
-	sup.Start(state.Session{Name: "drain", Dir: dir})
+	sup.Start(Session{Name: "drain", Dir: dir})
 
 	pid := waitForBridgePID(t, pidPath)
 	t.Cleanup(func() {

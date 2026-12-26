@@ -212,7 +212,7 @@ func TestSessionSwitchWithoutModelKeepsCurrentModel(t *testing.T) {
 	if got.ModelID != "gw-banyan-opal-5" {
 		t.Fatalf("ModelID = %q after a switch with no --model, want it kept", got.ModelID)
 	}
-	if len(sup.restarted) != 1 || sup.restarted[0].ModelID != "gw-banyan-opal-5" {
+	if len(sup.restarted) != 1 || sup.restarted[0].Model != "gw-banyan-opal-5" {
 		t.Fatalf("restart must carry the kept model: %+v", sup.restarted)
 	}
 }
@@ -280,7 +280,7 @@ func TestSessionSwitchRollbackRestoresModelID(t *testing.T) {
 	if got.ModelID != "gw-banyan-opal-5" {
 		t.Fatalf("ModelID = %q after rollback, want the prior model restored", got.ModelID)
 	}
-	if len(sup.restarted) != 2 || sup.restarted[1].ModelID != "gw-banyan-opal-5" {
+	if len(sup.restarted) != 2 || sup.restarted[1].Model != "gw-banyan-opal-5" {
 		t.Fatalf("rollback restart must carry the prior model: %+v", sup.restarted)
 	}
 }

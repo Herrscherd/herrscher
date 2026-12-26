@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
 func TestTheSelfToolsEntryLeavesWithItsSessionAndNeverComesBack(t *testing.T) {
@@ -44,9 +45,9 @@ func TestAFailureWithoutAHandEditKeepsTheWarningOfTheFile(t *testing.T) {
 		return &agent.HandEditedError{Path: ".mcp.json"}
 	}, discardLogger(), drift, func(string, string) { warnings++ })
 	sess := state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}
-	prepare(t.Context(), sess)
+	prepare(t.Context(), sessionstore.Supervised(sess))
 	failure = errors.New("symbolic link refused")
-	prepare(t.Context(), sess)
+	prepare(t.Context(), sessionstore.Supervised(sess))
 	if missing := drift.missing(); len(missing) != 1 || missing[0] != "s1: .mcp.json" {
 		t.Fatalf("missing herrscher entries after a failure unrelated to a hand edit = %q, want s1: .mcp.json still listed", missing)
 	}
@@ -67,7 +68,7 @@ func TestTheSelfToolsPreparerWarnsOfEveryFileOfAJoinedError(t *testing.T) {
 	}, discardLogger(), drift, func(session, path string) {
 		warned = append(warned, session+" "+path)
 	})
-	prepare(t.Context(), state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"})
+	prepare(t.Context(), sessionstore.Supervised(state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}))
 	if len(warned) != 2 || warned[0] != "s1 .mcp.json" || warned[1] != "s1 .cypress/mcp.json" {
 		t.Fatalf("operator warnings = %q, want the two hand-edited files of the joined error", warned)
 	}

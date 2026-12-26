@@ -30,7 +30,7 @@ func TestSessionEffortSetsTheLevelAndKeepsTheConversation(t *testing.T) {
 	if sess.ResumeToken != "tok-1" {
 		t.Fatalf("ResumeToken = %q, the conversation must survive an effort change", sess.ResumeToken)
 	}
-	if len(sup.restarted) != 1 || sup.restarted[0].Cmd != "banyan --effort high" {
+	if len(sup.restarted) != 1 || sup.restarted[0].Command != "banyan --effort high" {
 		t.Fatalf("the session must restart with the new effort: %+v", sup.restarted)
 	}
 }

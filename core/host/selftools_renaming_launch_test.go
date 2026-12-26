@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
 func TestARenameDuringALaunchKeepsTheEntryAndTheWarningUnderTheNewName(t *testing.T) {
@@ -33,7 +34,7 @@ func TestARenameDuringALaunchKeepsTheEntryAndTheWarningUnderTheNewName(t *testin
 	}, discardLogger(), drift, func(session, path string) {
 		warned = append(warned, session+" "+path)
 	})
-	prepare(t.Context(), sess)
+	prepare(t.Context(), sessionstore.Supervised(sess))
 	if len(warned) != 1 || warned[0] != "s2 .mcp.json" {
 		t.Fatalf("operator warnings for a session renamed during its launch = %q, want s2 .mcp.json", warned)
 	}
@@ -58,7 +59,7 @@ func TestAFailedLaunchLogsTheSessionUnderTheNameItHasNow(t *testing.T) {
 		}
 		return errors.New("provision refused")
 	}, slog.New(slog.NewTextHandler(&logged, nil)), bindSelfToolsDrift(store), func(string, string) {})
-	prepare(t.Context(), sess)
+	prepare(t.Context(), sessionstore.Supervised(sess))
 	if line := logged.String(); !strings.Contains(line, "session=s2") || strings.Contains(line, "session=s1") {
 		t.Fatalf("log line of a launch whose session was renamed meanwhile = %q, want session=s2", line)
 	}

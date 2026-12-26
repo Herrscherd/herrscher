@@ -20,6 +20,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/movecmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -27,7 +29,7 @@ import (
 const moveRestartGrace = 5 * time.Second
 
 type supervisorRestarter interface {
-	RestartWithin(sess state.Session, grace time.Duration) error
+	RestartWithin(sess supervisor.Session, grace time.Duration) error
 }
 
 type moveAssembly struct {
@@ -139,7 +141,7 @@ func (m movingSessions) Restart(name string) error {
 	if err != nil {
 		return err
 	}
-	return m.supervisor.RestartWithin(sess, moveRestartGrace)
+	return m.supervisor.RestartWithin(sessionstore.Supervised(sess), moveRestartGrace)
 }
 
 func (m movingSessions) ClaimIdle(name string) (func(), bool) {

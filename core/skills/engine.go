@@ -33,9 +33,11 @@ func (e *Engine) SetHidden(hidden map[string]bool) {
 	e.load()
 }
 
-// SetBudget sets the token caps on the menu and on the expansions. A zero Budget
-// leaves both unbounded, which is the default.
-func (e *Engine) SetBudget(budget Budget) { e.budget = budget }
+// LimitMenu caps the menu at tokens. Zero leaves it unbounded, which is the default.
+func (e *Engine) LimitMenu(tokens int) { e.budget.Menu = tokens }
+
+// LimitExpansions caps the activated bodies at tokens. Zero leaves them unbounded, which is the default.
+func (e *Engine) LimitExpansions(tokens int) { e.budget.Expansions = tokens }
 
 // NewEngine discovers skills under roots and returns an engine over them. An
 // engine with no skills is a valid no-op (empty Menu/Expansions).
@@ -80,13 +82,13 @@ func (e *Engine) Refresh() { e.load() }
 // Menu renders the activation instruction and one line per discovered skill. It
 // returns "" when no skills exist so the caller injects nothing. Under a menu
 // budget, active skills are always listed and the rest are ranked by their lexical
-// relevance to message; the skills that do not fit are named by notes.MenuMore.
-func (e *Engine) Menu(message string, notes Notices) string {
+// relevance to message; the skills that do not fit are named by more.
+func (e *Engine) Menu(message string, more func(hidden int, dirs []string) string) string {
 	if len(e.order) == 0 {
 		return ""
 	}
-	shown, hidden := e.selectMenu(message, notes)
-	return e.renderMenu(shown, hidden, notes)
+	shown, hidden := e.selectMenu(message, more)
+	return e.renderMenu(shown, hidden, more)
 }
 
 const (
@@ -99,7 +101,7 @@ const (
 	menuItemClose = "\n"
 )
 
-func (e *Engine) renderMenu(shown map[string]bool, hidden int, notes Notices) string {
+func (e *Engine) renderMenu(shown map[string]bool, hidden int, more func(hidden int, dirs []string) string) string {
 	var buf strings.Builder
 	buf.WriteString(menuOpen)
 	buf.WriteString(menuIntro)
@@ -110,16 +112,16 @@ func (e *Engine) renderMenu(shown map[string]bool, hidden int, notes Notices) st
 		buf.WriteString(e.menuLine(name))
 	}
 	if hidden > 0 {
-		buf.WriteString(menuNotice(notes.MenuMore(hidden, e.roots)))
+		buf.WriteString(menuNotice(more(hidden, e.roots)))
 	}
 	buf.WriteString(menuClose)
 	return buf.String()
 }
 
-func (e *Engine) menuSize(bodyBytes, hidden int, notes Notices) int {
+func (e *Engine) menuSize(bodyBytes, hidden int, more func(hidden int, dirs []string) string) int {
 	size := len(menuOpen) + len(menuIntro) + bodyBytes + len(menuClose)
 	if hidden > 0 {
-		size += len(menuNotice(notes.MenuMore(hidden, e.roots)))
+		size += len(menuNotice(more(hidden, e.roots)))
 	}
 	return size
 }
@@ -169,9 +171,9 @@ func (e *Engine) Strip(reply string) string {
 // Expansions returns the bodies of all active skills, each fenced with its name
 // and absolute directory so the model can Read bundled files. A body that fails
 // to load is skipped. Under an expansions budget the bodies share a token cap: a
-// body that does not fit is cut at a line boundary and notes.ExpansionCut names
+// body that does not fit is cut at a line boundary and cut names
 // the file to read in full. Returns "" when nothing is active.
-func (e *Engine) Expansions(notes Notices) string {
+func (e *Engine) Expansions(cut func(name, path string) string) string {
 	var buf strings.Builder
 	used := 0
 	for _, name := range e.order {
@@ -191,7 +193,7 @@ func (e *Engine) Expansions(notes Notices) string {
 		}
 		kept := contextwindow.CutTokens(body, e.budget.Expansions-used)
 		used += BodyTokens(kept)
-		buf.WriteString(expansionBlock(skill, kept, notes.ExpansionCut(name, skill.bodyPath)))
+		buf.WriteString(expansionBlock(skill, kept, cut(name, skill.bodyPath)))
 	}
 	return buf.String()
 }

@@ -1,4 +1,4 @@
-package bridge
+package skills
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 	"log/slog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 const (
@@ -23,7 +22,7 @@ type projectableMemory struct {
 	log *slog.Logger
 }
 
-// ProjectableMemory hides, whatever its key, every skill skills.IsProjected rejects from recalls, searches, edges and links, and fails a recall of an absent or hidden key with the same error.
+// ProjectableMemory hides, whatever its key, every skill IsProjected rejects from recalls, searches, edges and links, and fails a recall of an absent or hidden key with the same error.
 func ProjectableMemory(log *slog.Logger, mem contracts.Memory) contracts.Memory {
 	if mem == nil {
 		return nil
@@ -208,5 +207,5 @@ func (v *visibility) report(root string) {
 }
 
 func unprojectableSkill(node contracts.Node) bool {
-	return node.Kind == contracts.KindSkill && !skills.IsProjected(node)
+	return node.Kind == contracts.KindSkill && !IsProjected(node)
 }

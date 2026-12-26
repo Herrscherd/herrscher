@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -14,7 +15,7 @@ import (
 var errSessionWorkdirGone = localized.NewSentinel(clitext.HostFaultSessionWorkdirGone, "its folder no longer exists, so it cannot be resumed. Close it with force:true to remove it, or restore the folder first")
 
 func (h *hub) admitWorkdir(sess state.Session) error {
-	if dir, gone := supervisor.MissingDir(sess); gone {
+	if dir, gone := supervisor.MissingDir(sessionstore.Supervised(sess)); gone {
 		h.holdWorkdirGone(sess.Name)
 		return h.localized(fmt.Errorf("%s: %w (%s)", sess.Name, errSessionWorkdirGone, dir))
 	}

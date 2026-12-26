@@ -15,8 +15,18 @@ func TestEngineMenuPrefersTheProjectedCopyOverALocalOne(t *testing.T) {
 	if roots[0] != filepath.Join(projection, ".testbackend", "skills") {
 		t.Fatalf("first root = %q, want the projected skills directory", roots[0])
 	}
-	menu := NewEngine(roots).Menu("", testNotices{})
+	menu := NewEngine(roots).Menu("", testNotices{}.MenuMore)
 	if !strings.Contains(menu, "pdf-fill: from the library") || strings.Contains(menu, "from the repo") {
 		t.Fatalf("menu must offer the library copy and not the repo copy:\n%s", menu)
+	}
+}
+
+func TestSkillRootsOrder(t *testing.T) {
+	roots := Roots("/work/repo", []string{"/opt/x"})
+	if roots[0] != filepath.Join(string(filepath.Separator), "work", "repo", ".testbackend", "skills") {
+		t.Fatalf("workspace root must come first, got %v", roots)
+	}
+	if roots[len(roots)-1] != "/opt/x" {
+		t.Fatalf("extra roots must come last, got %v", roots)
 	}
 }

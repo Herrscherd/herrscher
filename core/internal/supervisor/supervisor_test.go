@@ -14,12 +14,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestBridgeArgsIncludesHubSocket(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	args := s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1", Cmd: "banyan"})
+	args := s.bridgeArgs(Session{Name: "demo", ChannelID: "c1", Command: "banyan"})
 	joined := strings.Join(args, " ")
 	if !strings.Contains(joined, "--hub-socket") {
 		t.Fatalf("bridgeArgs missing --hub-socket: %v", args)
@@ -31,9 +30,9 @@ func TestRestartWaitsForOldBridgeAndStartsTargetedSession(t *testing.T) {
 	oldStarted := make(chan struct{})
 	allowOldExit := make(chan struct{})
 	oldExited := make(chan struct{})
-	newStarted := make(chan state.Session, 1)
-	s.runBridge = func(ctx context.Context, sess state.Session) {
-		if sess.Cmd == "banyan" {
+	newStarted := make(chan Session, 1)
+	s.runBridge = func(ctx context.Context, sess Session) {
+		if sess.Command == "banyan" {
 			close(oldStarted)
 			<-ctx.Done()
 			<-allowOldExit
@@ -44,13 +43,13 @@ func TestRestartWaitsForOldBridgeAndStartsTargetedSession(t *testing.T) {
 		<-ctx.Done()
 	}
 
-	s.Start(state.Session{Name: "worker", Vendor: "banyan", Cmd: "banyan"})
+	s.Start(Session{Name: "worker", Vendor: "banyan", Command: "banyan"})
 	<-oldStarted
 
 	restarted := make(chan error, 1)
 	go func() {
-		restarted <- s.Restart(state.Session{
-			Name: "worker", Vendor: "cedar", Cmd: "cedar --model gum-5.6-terra",
+		restarted <- s.Restart(Session{
+			Name: "worker", Vendor: "cedar", Command: "cedar --model gum-5.6-terra",
 		})
 	}()
 
@@ -73,7 +72,7 @@ func TestRestartWaitsForOldBridgeAndStartsTargetedSession(t *testing.T) {
 	}
 	select {
 	case got := <-newStarted:
-		if got.Vendor != "cedar" || got.Cmd != "cedar --model gum-5.6-terra" {
+		if got.Vendor != "cedar" || got.Command != "cedar --model gum-5.6-terra" {
 			t.Fatalf("replacement bridge target = %+v", got)
 		}
 	case <-time.After(time.Second):
@@ -91,7 +90,7 @@ func TestStopWaitsForRunLoopCompletionWithoutHoldingMutex(t *testing.T) {
 	release := make(chan struct{})
 	replacementStarted := make(chan struct{})
 	var runCount atomic.Int32
-	s.run = func(ctx context.Context, _ state.Session) {
+	s.run = func(ctx context.Context, _ Session) {
 		switch runCount.Add(1) {
 		case 1:
 			close(started)
@@ -106,7 +105,7 @@ func TestStopWaitsForRunLoopCompletionWithoutHoldingMutex(t *testing.T) {
 		}
 	}
 
-	s.Start(state.Session{Name: "demo"})
+	s.Start(Session{Name: "demo"})
 	<-started
 
 	stopped := make(chan error, 1)
@@ -132,7 +131,7 @@ func TestStopWaitsForRunLoopCompletionWithoutHoldingMutex(t *testing.T) {
 
 	startReturned := make(chan struct{})
 	go func() {
-		s.Start(state.Session{Name: "demo"})
+		s.Start(Session{Name: "demo"})
 		close(startReturned)
 	}()
 	select {
@@ -167,7 +166,7 @@ func TestStopWaitsForRunLoopCompletionWithoutHoldingMutex(t *testing.T) {
 
 func TestBridgeArgsIncludeSession(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	args := s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1"})
+	args := s.bridgeArgs(Session{Name: "demo", ChannelID: "c1"})
 	if !strings.Contains(strings.Join(args, " "), "--session demo") {
 		t.Fatalf("expected --session <name> in args: %v", args)
 	}
@@ -175,7 +174,7 @@ func TestBridgeArgsIncludeSession(t *testing.T) {
 
 func TestBridgeArgsIncludeBackend(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	args := s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1", Backend: "oneshot"})
+	args := s.bridgeArgs(Session{Name: "demo", ChannelID: "c1", Backend: "oneshot"})
 	if !strings.Contains(strings.Join(args, " "), "--backend oneshot") {
 		t.Fatalf("expected --backend oneshot in args: %v", args)
 	}
@@ -183,13 +182,13 @@ func TestBridgeArgsIncludeBackend(t *testing.T) {
 
 func TestBridgeArgsThreadsVendor(t *testing.T) {
 	s := NewSupervisor(context.Background(), "herrscher", testLayout(t), nil)
-	args := s.bridgeArgs(state.Session{Name: "w", ChannelID: "c", Vendor: "cedar"})
+	args := s.bridgeArgs(Session{Name: "w", ChannelID: "c", Vendor: "cedar"})
 	joined := strings.Join(args, " ")
 	if !strings.Contains(joined, "--vendor cedar") {
 		t.Fatalf("args missing --vendor cedar: %v", args)
 	}
 
-	args = s.bridgeArgs(state.Session{Name: "w", ChannelID: "c"})
+	args = s.bridgeArgs(Session{Name: "w", ChannelID: "c"})
 	if strings.Contains(strings.Join(args, " "), "--vendor") {
 		t.Fatalf("--vendor present for empty vendor: %v", args)
 	}
@@ -197,7 +196,7 @@ func TestBridgeArgsThreadsVendor(t *testing.T) {
 
 func TestBridgeArgsThreadsMemoryScope(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	args := s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1", Project: "obby", Agent: "roblox"})
+	args := s.bridgeArgs(Session{Name: "demo", ChannelID: "c1", Project: "obby", Agent: "roblox"})
 	joined := strings.Join(args, " ")
 	if !strings.Contains(joined, "--project obby") {
 		t.Fatalf("expected --project for the shared memory scope: %v", args)
@@ -209,7 +208,7 @@ func TestBridgeArgsThreadsMemoryScope(t *testing.T) {
 
 func TestBridgeArgsOmitsScopeWhenUnset(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	args := s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1"})
+	args := s.bridgeArgs(Session{Name: "demo", ChannelID: "c1"})
 	joined := strings.Join(args, " ")
 	if strings.Contains(joined, "--project") || strings.Contains(joined, "--agent") {
 		t.Fatalf("no scope flags expected when project/agent unset: %v", args)
@@ -218,7 +217,7 @@ func TestBridgeArgsOmitsScopeWhenUnset(t *testing.T) {
 
 func TestBridgeArgsThreadsLearningConfig(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	args := s.bridgeArgs(state.Session{
+	args := s.bridgeArgs(Session{
 		Name: "demo", ChannelID: "c1",
 		Extractor: "roblox", Journal: ".neublox/calls.log", ConsolidateEvery: 5,
 	})
@@ -236,7 +235,7 @@ func TestBridgeArgsThreadsLearningConfig(t *testing.T) {
 
 func TestBridgeArgsOmitsLearningConfigWhenUnset(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	args := s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1"})
+	args := s.bridgeArgs(Session{Name: "demo", ChannelID: "c1"})
 	joined := strings.Join(args, " ")
 	if strings.Contains(joined, "--extractor") || strings.Contains(joined, "--journal") ||
 		strings.Contains(joined, "--consolidate-every") {
@@ -258,7 +257,7 @@ func TestRunLoopLogsRestartAsStructuredWarn(t *testing.T) {
 		return ch
 	}
 
-	s.runLoop(ctx, state.Session{Name: "demo"})
+	s.runLoop(ctx, Session{Name: "demo"})
 
 	out := buf.String()
 	if !strings.Contains(out, "level=WARN") {
@@ -286,7 +285,7 @@ func captureDelays(t *testing.T, wantN int, now func() time.Time) []time.Duratio
 		ch <- time.Time{}
 		return ch
 	}
-	s.runLoop(ctx, state.Session{Name: "demo"})
+	s.runLoop(ctx, Session{Name: "demo"})
 	return delays
 }
 
@@ -305,7 +304,7 @@ func TestRunLoopCountsBridgeRestart(t *testing.T) {
 		ch <- time.Time{}
 		return ch
 	}
-	s.runLoop(ctx, state.Session{Name: "demo"})
+	s.runLoop(ctx, Session{Name: "demo"})
 	if got := m.Snapshot().BridgeRestarts; got != 1 {
 		t.Fatalf("bridge restarts = %d, want 1", got)
 	}
@@ -343,7 +342,7 @@ func TestRunLoopResetsBackoffAfterHealthyRun(t *testing.T) {
 func TestBridgeArgsNoBackendWhenStream(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
 	for _, b := range []string{"", "stream"} {
-		args := s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1", Backend: b})
+		args := s.bridgeArgs(Session{Name: "demo", ChannelID: "c1", Backend: b})
 		if strings.Contains(strings.Join(args, " "), "--backend") {
 			t.Fatalf("no --backend expected for backend %q: %v", b, args)
 		}
@@ -352,21 +351,21 @@ func TestBridgeArgsNoBackendWhenStream(t *testing.T) {
 
 func TestBridgeArgsThreadsModelID(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	args := s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1", ModelID: "gw-banyan-opal-5"})
+	args := s.bridgeArgs(Session{Name: "demo", ChannelID: "c1", Model: "gw-banyan-opal-5"})
 	if !strings.Contains(strings.Join(args, " "), "--model gw-banyan-opal-5") {
 		t.Fatalf("expected --model to carry the catalog model id: %v", args)
 	}
 
-	args = s.bridgeArgs(state.Session{Name: "demo", ChannelID: "c1"})
+	args = s.bridgeArgs(Session{Name: "demo", ChannelID: "c1"})
 	if strings.Contains(strings.Join(args, " "), "--model") {
 		t.Fatalf("--model present for a session with no model: %v", args)
 	}
 }
 
-func TestBridgeArgsPrefersTheMemoryRoots(t *testing.T) {
+func TestBridgeArgsPassesAPinnedProject(t *testing.T) {
 	s := &Supervisor{}
-	joined := strings.Join(s.bridgeArgs(state.Session{
-		Name: "demo", MemoryProject: "neublox", MemoryAgent: "tui", ProjectPinned: true,
+	joined := strings.Join(s.bridgeArgs(Session{
+		Name: "demo", Project: "neublox", Agent: "tui", ProjectPinned: true,
 	}), " ")
 	for _, want := range []string{"--project neublox", "--agent tui", "--project-pinned"} {
 		if !strings.Contains(joined, want) {
@@ -375,9 +374,9 @@ func TestBridgeArgsPrefersTheMemoryRoots(t *testing.T) {
 	}
 }
 
-func TestBridgeArgsKeepsThePlacementFieldsWhenNoMemoryRootIsSet(t *testing.T) {
+func TestBridgeArgsPinsNoProjectUnasked(t *testing.T) {
 	s := &Supervisor{}
-	joined := strings.Join(s.bridgeArgs(state.Session{Name: "demo", Project: "game", Agent: "scout"}), " ")
+	joined := strings.Join(s.bridgeArgs(Session{Name: "demo", Project: "game", Agent: "scout"}), " ")
 	if !strings.Contains(joined, "--project game") || !strings.Contains(joined, "--agent scout") {
 		t.Fatalf("scope flags changed: %s", joined)
 	}
@@ -386,16 +385,9 @@ func TestBridgeArgsKeepsThePlacementFieldsWhenNoMemoryRootIsSet(t *testing.T) {
 	}
 }
 
-func TestMemoryAgentBeatsTheProvisionedAgent(t *testing.T) {
-	got := strings.Join((&Supervisor{}).bridgeArgs(state.Session{Name: "s", Agent: "bob", MemoryAgent: "tui"}), " ")
-	if !strings.Contains(got, "--agent tui") {
-		t.Fatalf("args = %q, want the memory agent", got)
-	}
-}
-
 func TestBridgeCarriesTheSessionName(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan"})
+	cmd, err := s.bridgeCommand(context.Background(), Session{Name: "s1", ChannelID: "c1", Command: "banyan"})
 	if err != nil {
 		t.Fatalf("bridgeCommand: %v", err)
 	}
@@ -413,7 +405,7 @@ func TestBridgeCarriesTheSessionName(t *testing.T) {
 func TestBridgeIsGivenItsOwnSessionSocket(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
 	s.SetCommandSocket(func(session string) string { return "/tmp/herrscher-command-alt-s-" + session + ".sock" })
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan"})
+	cmd, err := s.bridgeCommand(context.Background(), Session{Name: "s1", ChannelID: "c1", Command: "banyan"})
 	if err != nil {
 		t.Fatalf("bridgeCommand: %v", err)
 	}
@@ -432,7 +424,7 @@ func TestRemoteForwardPointsAtTheSessionSocket(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
 	s.SetCommandSocket(func(session string) string { return "/tmp/sock-" + session })
 	var found bool
-	for _, f := range s.forwardsFor(state.Session{Name: "revue", Host: "build1"}, remoteDirForTest) {
+	for _, f := range s.forwardsFor(Session{Name: "revue", Host: "build1"}, remoteDirForTest) {
 		if f.Remote != control.RemoteCommandSocketPath(remoteDirForTest, "", "revue") {
 			continue
 		}
@@ -448,7 +440,7 @@ func TestRemoteForwardPointsAtTheSessionSocket(t *testing.T) {
 
 func TestBridgeOmitsAnUnknownCommandSocket(t *testing.T) {
 	s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "s1", ChannelID: "c1", Cmd: "banyan"})
+	cmd, err := s.bridgeCommand(context.Background(), Session{Name: "s1", ChannelID: "c1", Command: "banyan"})
 	if err != nil {
 		t.Fatalf("bridgeCommand: %v", err)
 	}
@@ -457,7 +449,7 @@ func TestBridgeOmitsAnUnknownCommandSocket(t *testing.T) {
 			t.Fatalf("env names a socket nobody set: %q", kv)
 		}
 	}
-	for _, f := range s.forwardsFor(state.Session{Name: "s1", Host: "build1"}, remoteDirForTest) {
+	for _, f := range s.forwardsFor(Session{Name: "s1", Host: "build1"}, remoteDirForTest) {
 		if f.Remote == control.RemoteCommandSocketPath(remoteDirForTest, "", "s1") {
 			t.Fatal("forwarding a socket nobody set")
 		}

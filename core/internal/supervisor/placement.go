@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/Herrscherd/herrscher/core/internal/runner"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 var errHostNotPinned = errors.New("pinned without a known_hosts file")
@@ -19,7 +18,7 @@ type Placement struct {
 	BinSHA256  string
 }
 
-func (s *Supervisor) placementFor(sess state.Session) (Placement, error) {
+func (s *Supervisor) placementFor(sess Session) (Placement, error) {
 	if s.hosts == nil {
 		return Placement{}, fmt.Errorf("session %q wants host %q: %w", sess.Name, sess.Host, errUnknownHost)
 	}

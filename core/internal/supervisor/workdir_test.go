@@ -5,23 +5,21 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestALaunchLoopDoesNotStartABridgeWhoseFolderIsGone(t *testing.T) {
 	sup := NewSupervisor(context.Background(), "/bin/true", testLayout(t), nil)
 	var stages []Stage
-	sup.SetFailureSink(func(_ state.Session, stage Stage, _ error) { stages = append(stages, stage) })
+	sup.SetFailureSink(func(_ Session, stage Stage, _ error) { stages = append(stages, stage) })
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	bridgeStarted := false
-	sup.runBridge = func(context.Context, state.Session) {
+	sup.runBridge = func(context.Context, Session) {
 		bridgeStarted = true
 		cancel()
 	}
 
-	sup.runLoop(ctx, state.Session{Name: "gone", Dir: filepath.Join(t.TempDir(), "missing")})
+	sup.runLoop(ctx, Session{Name: "gone", Dir: filepath.Join(t.TempDir(), "missing")})
 
 	if bridgeStarted {
 		t.Fatal("the bridge was started for a folder that is gone")
@@ -32,10 +30,10 @@ func TestALaunchLoopDoesNotStartABridgeWhoseFolderIsGone(t *testing.T) {
 }
 
 func TestAFolderlessSessionIsNotTakenForAGoneOne(t *testing.T) {
-	if _, gone := MissingDir(state.Session{Name: "remote", Host: "box", Worktree: filepath.Join(t.TempDir(), "missing")}); gone {
+	if _, gone := MissingDir(Session{Name: "remote", Host: "box", Dir: filepath.Join(t.TempDir(), "missing")}); gone {
 		t.Fatal("a remote session's folder lives on its host, it is not missing here")
 	}
-	if _, gone := MissingDir(state.Session{Name: "bare"}); gone {
+	if _, gone := MissingDir(Session{Name: "bare"}); gone {
 		t.Fatal("a session without a folder is not missing one")
 	}
 }
@@ -45,8 +43,8 @@ func TestAGoneFolderRunLeavesNoRunBehindToBlockALaterStart(t *testing.T) {
 	t.Cleanup(cancel)
 	sup := NewSupervisor(ctx, "/bin/true", testLayout(t), nil)
 	reported := make(chan struct{}, 1)
-	sup.SetFailureSink(func(state.Session, Stage, error) { reported <- struct{}{} })
-	sess := state.Session{Name: "gone", Dir: filepath.Join(t.TempDir(), "missing")}
+	sup.SetFailureSink(func(Session, Stage, error) { reported <- struct{}{} })
+	sess := Session{Name: "gone", Dir: filepath.Join(t.TempDir(), "missing")}
 
 	if err := sup.StartWithin(sess, time.Second); err != nil {
 		t.Fatal(err)

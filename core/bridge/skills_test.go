@@ -61,22 +61,12 @@ func writeTestSkill(t *testing.T, root, name, description, body string) {
 	}
 }
 
-func TestSkillRootsOrder(t *testing.T) {
-	roots := skills.Roots("/work/repo", []string{"/opt/x"})
-	if roots[0] != filepath.Join(string(filepath.Separator), "work", "repo", ".testbackend", "skills") {
-		t.Fatalf("workspace root must come first, got %v", roots)
-	}
-	if roots[len(roots)-1] != "/opt/x" {
-		t.Fatalf("extra roots must come last, got %v", roots)
-	}
-}
-
 func TestSkillSessionNilForNativeBackend(t *testing.T) {
 	isolateBridgeConfig(t, `{}`)
-	if eng, err := newSkillSession(testLogger(), nativeBackend{}, t.TempDir(), nil).resolve(); eng != nil || !errors.Is(err, errSkillsOff) {
+	if eng, err := testSkillSession(testLogger(), nativeBackend{}, t.TempDir()).resolve(); eng != nil || !errors.Is(err, errSkillsOff) {
 		t.Fatalf("native backend must get no engine, err = %v", err)
 	}
-	if eng, err := newSkillSession(testLogger(), plainBackend{}, t.TempDir(), nil).resolve(); eng == nil || err != nil {
+	if eng, err := testSkillSession(testLogger(), plainBackend{}, t.TempDir()).resolve(); eng == nil || err != nil {
 		t.Fatalf("non-native backend must get an engine")
 	}
 }

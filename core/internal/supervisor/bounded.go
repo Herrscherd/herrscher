@@ -3,25 +3,23 @@ package supervisor
 import (
 	"context"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 // StartWithin is Start for a caller holding a lock it cannot keep past grace: a
 // loop of the same name still stopping after grace yields ErrStillStopping and
 // nothing is launched.
-func (s *Supervisor) StartWithin(sess state.Session, grace time.Duration) error {
+func (s *Supervisor) StartWithin(sess Session, grace time.Duration) error {
 	return s.startUntil(sess, time.After(grace))
 }
 
-func (s *Supervisor) startUntil(sess state.Session, expired <-chan time.Time) error {
+func (s *Supervisor) startUntil(sess Session, expired <-chan time.Time) error {
 	if !s.startWithin(s.ctx, sess, expired) {
 		return ErrStillStopping
 	}
 	return nil
 }
 
-func (s *Supervisor) startWithin(ctx context.Context, sess state.Session, expired <-chan time.Time) bool {
+func (s *Supervisor) startWithin(ctx context.Context, sess Session, expired <-chan time.Time) bool {
 	for {
 		s.mu.Lock()
 		run, running := s.runs[sess.Name]
@@ -100,7 +98,7 @@ func (s *Supervisor) stopUntil(name string, expired <-chan time.Time) error {
 // RestartWithin is Restart for a caller holding a lock it cannot keep past grace:
 // the stop and the launch share one grace, and a loop still stopping when it runs
 // out yields ErrStillStopping with nothing launched.
-func (s *Supervisor) RestartWithin(sess state.Session, grace time.Duration) error {
+func (s *Supervisor) RestartWithin(sess Session, grace time.Duration) error {
 	expired := time.After(grace)
 	if err := s.stopUntil(sess.Name, expired); err != nil {
 		return err

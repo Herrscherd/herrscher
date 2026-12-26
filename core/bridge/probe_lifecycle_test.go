@@ -36,8 +36,8 @@ func TestSeededSessionProbeKeepsTheSizesOfItsLastTurn(t *testing.T) {
 	input <- contracts.Event{T: eventwire.EventInput, Text: "where is the report"}
 	input <- probewire.Probe("c6")
 	close(input)
-	if err := RunUntilClosedIn(context.Background(), testLogger(), t.TempDir(), nil, nil, nil, factory, stubMemory{recall: "remembered fact"}, "chan", input, out); err != nil {
-		t.Fatalf("RunUntilClosedIn: %v", err)
+	if err := RunUntilClosed(context.Background(), testLogger(), Session{Channel: "chan", Dir: t.TempDir(), Skills: testSkills()}, factory, stubMemory{recall: "remembered fact"}, input, out); err != nil {
+		t.Fatalf("RunUntilClosed: %v", err)
 	}
 	var answer contracts.Event
 	var found bool

@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -192,7 +193,7 @@ func builtHerrscher(ctx context.Context, t *testing.T, dir string) string {
 func startAndReadEnvironment(t *testing.T, sup *supervisor.Supervisor, sess state.Session, read func() (string, error)) string {
 	t.Helper()
 	started := time.Now()
-	sup.Start(sess)
+	sup.Start(sessionstore.Supervised(sess))
 	t.Cleanup(func() { obs.LogCleanup(sup.Stop(e2eSessionName)) })
 	var seen string
 	awaitRemote(t, "the CLI to start", func() bool {

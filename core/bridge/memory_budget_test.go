@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
 type memBudgetDigestOrch struct {
@@ -192,17 +189,6 @@ func TestMemoryNoticeFloorIsTheLongestNoticeOfTheCatalog(t *testing.T) {
 	}
 }
 
-func writeAgentMemoryBudget(t *testing.T, agentsRoot, name, content string) {
-	t.Helper()
-	dir := filepath.Join(agentsRoot, name)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "memory-budget"), []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestNoticeFloorMovesWithALongerNoticeInOneLanguage(t *testing.T) {
 	longer := func(lang i18n.Language, tokens int) string {
 		notice := testNoticeRender()(lang, tokens)
@@ -232,11 +218,9 @@ func TestFramedRecallAtTheNoticeFloorKeepsTheBlockWithinTheCap(t *testing.T) {
 	}
 }
 
-func TestAgentMemoryBudgetBelowTheNoticeFloorIsRefused(t *testing.T) {
-	agentsRoot := t.TempDir()
+func TestMemoryBudgetBelowTheNoticeFloorIsRefused(t *testing.T) {
 	below := testMemoryFloor() - 1
-	writeAgentMemoryBudget(t, agentsRoot, "ada", `{"recallTokens": `+strconv.Itoa(below)+`}`)
-	got, err := AgentMemoryBudget(testLogger(), agentsRoot, "ada")
+	got, err := recallBudget(below).recallReader(testMessages())()
 	if err == nil {
 		t.Fatalf("a cap of %d must be refused, got %d", below, got)
 	}
@@ -253,11 +237,9 @@ func TestAgentMemoryBudgetBelowTheNoticeFloorIsRefused(t *testing.T) {
 	}
 }
 
-func TestAgentMemoryBudgetAtTheNoticeFloorFitsTheBlock(t *testing.T) {
-	agentsRoot := t.TempDir()
+func TestMemoryBudgetAtTheNoticeFloorFitsTheBlock(t *testing.T) {
 	floor := testMemoryFloor()
-	writeAgentMemoryBudget(t, agentsRoot, "ada", `{"recallTokens": `+strconv.Itoa(floor)+`}`)
-	got, err := AgentMemoryBudget(testLogger(), agentsRoot, "ada")
+	got, err := recallBudget(floor).recallReader(testMessages())()
 	if err != nil || got != floor {
 		t.Fatalf("a cap at the floor must be accepted, got %d, %v", got, err)
 	}
@@ -320,22 +302,22 @@ func TestMemoryBudgetRefusalIsOnlyForAMalformedMemoryFile(t *testing.T) {
 	if got := budgetRefusal(nil, errors.New("transient")); got != nil {
 		t.Fatalf("an ordinary read error must not refuse the turn, got %v", got)
 	}
-	broken := &agent.BudgetError{Kind: agent.BudgetMemory, Name: "alpha", Err: errors.New("bad")}
+	broken := unusableBudget(memoryBudget)
 	if got := budgetRefusal(nil, broken); !errors.Is(got, broken) {
 		t.Fatalf("a malformed memory budget must refuse the turn, got %v", got)
 	}
 }
 
 func TestSkillsBudgetRefusalComesFirst(t *testing.T) {
-	skillBroken := &agent.BudgetError{Kind: agent.BudgetSkills, Name: "alpha", Err: errors.New("bad")}
-	memoryBroken := &agent.BudgetError{Kind: agent.BudgetMemory, Name: "alpha", Err: errors.New("bad")}
+	skillBroken := unusableBudget(skillsBudget)
+	memoryBroken := unusableBudget(memoryBudget)
 	if got := budgetRefusal(skillBroken, memoryBroken); !errors.Is(got, skillBroken) {
 		t.Fatalf("the skills refusal must be reported first, got %v", got)
 	}
 }
 
 func TestMemoryBudgetRefusalNamesTheAgentInEachLanguage(t *testing.T) {
-	refusal := &agent.BudgetError{Kind: agent.BudgetMemory, Name: "alpha", Err: errors.New("bad")}
+	refusal := unusableBudget(memoryBudget)
 	cases := []struct {
 		lang i18n.Language
 		want string
@@ -352,20 +334,13 @@ func TestMemoryBudgetRefusalNamesTheAgentInEachLanguage(t *testing.T) {
 }
 
 func TestMemoryBudgetRefusalForADanglingDirectoryNamesNoPath(t *testing.T) {
-	refusal := &agent.BudgetError{Kind: agent.BudgetMemory, Name: "alpha", Directory: true, Err: &fs.PathError{Op: "stat", Path: "/srv/herrscher/agents/alpha", Err: fs.ErrNotExist}}
+	refusal := &budgetError{kind: memoryBudget, agent: "alpha", err: &BudgetFileError{Directory: true, Err: &fs.PathError{Op: "stat", Path: "/srv/herrscher/agents/alpha", Err: fs.ErrNotExist}}}
 	got := budgetRefusalText(refusal, newBridgeMessages(testLogger()), i18n.English)
 	if strings.Contains(got, "/srv/herrscher") {
 		t.Fatalf("the refusal must not carry the path, got %q", got)
 	}
 	if !strings.Contains(got, "The memory budget directory of agent alpha cannot be read") {
 		t.Fatalf("refusal = %q", got)
-	}
-}
-
-func TestAgentMemoryBudgetIsOffWithoutAnAgent(t *testing.T) {
-	got, err := AgentMemoryBudget(testLogger(), t.TempDir(), "")
-	if err != nil || got != 0 {
-		t.Fatalf("no agent must mean no budget, got %d, %v", got, err)
 	}
 }
 
@@ -382,38 +357,26 @@ func (b *memRecordBackend) Respond(_ context.Context, prompt contracts.Prompt, _
 
 func (b *memRecordBackend) Close() error { return nil }
 
-func TestAgentMemoryBudgetInvalidNameRefusesTheTurn(t *testing.T) {
-	_, err := AgentMemoryBudget(testLogger(), t.TempDir(), "../escape")
-	if err == nil {
-		t.Fatal("an invalid agent name must be an error, not a silent zero budget")
+func TestABudgetThatCannotBeLookedUpRefusesTheTurnInEachLanguage(t *testing.T) {
+	_, skillErr := budgetsWithoutLookup().skillReader()()
+	_, memoryErr := budgetsWithoutLookup().recallReader(testMessages())()
+	cases := []struct {
+		name    string
+		refusal error
+		english string
+		french  string
+	}{
+		{"skills", budgetRefusal(skillErr, nil), "The skills budget cannot be read", "Le budget des compétences ne peut pas être lu"},
+		{"memory", budgetRefusal(nil, memoryErr), "The memory budget cannot be read", "Le budget de mémoire ne peut pas être lu"},
 	}
-	if budgetRefusal(nil, err) == nil {
-		t.Fatalf("an unreadable memory budget must refuse the turn, got %v", err)
-	}
-	for lang, want := range map[i18n.Language]string{
-		i18n.English: "The memory budget cannot be read",
-		i18n.French:  "Le budget de mémoire ne peut pas être lu",
-	} {
-		if got := budgetRefusalText(err, newBridgeMessages(testLogger()), lang); !strings.Contains(got, want) {
-			t.Fatalf("%s refusal must contain %q, got %q", lang, want, got)
+	for _, tc := range cases {
+		if !errors.Is(tc.refusal, errBudgetLookup) {
+			t.Fatalf("%s: an unreadable budget must refuse the turn, got %v", tc.name, tc.refusal)
 		}
-	}
-}
-
-func TestAgentSkillBudgetInvalidNameRefusesTheTurn(t *testing.T) {
-	_, err := AgentSkillBudget(t.TempDir(), "../escape")
-	if err == nil {
-		t.Fatal("an invalid agent name must be an error, not a silent unbounded budget")
-	}
-	if budgetRefusal(err, nil) == nil {
-		t.Fatalf("an unreadable skills budget must refuse the turn, got %v", err)
-	}
-	for lang, want := range map[i18n.Language]string{
-		i18n.English: "The skills budget cannot be read",
-		i18n.French:  "Le budget des compétences ne peut pas être lu",
-	} {
-		if got := budgetRefusalText(err, newBridgeMessages(testLogger()), lang); !strings.Contains(got, want) {
-			t.Fatalf("%s refusal must contain %q, got %q", lang, want, got)
+		for lang, want := range map[i18n.Language]string{i18n.English: tc.english, i18n.French: tc.french} {
+			if got := budgetRefusalText(tc.refusal, testMessages(), lang); !strings.Contains(got, want) {
+				t.Fatalf("%s %s refusal must contain %q, got %q", tc.name, lang, want, got)
+			}
 		}
 	}
 }
@@ -421,7 +384,7 @@ func TestAgentSkillBudgetInvalidNameRefusesTheTurn(t *testing.T) {
 func TestRunOneTurnRefusesAnUnreadableMemoryBudgetBeforeTheBackend(t *testing.T) {
 	backend := &memRecordBackend{}
 	sink := &recordSink{}
-	aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: AgentMemoryBudgetReader(testLogger(), t.TempDir(), "../escape")}
+	aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: budgetsWithoutLookup().recallReader(testMessages())}
 	event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
 	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("a refused turn must not fail the hub, got %v", err)
@@ -441,7 +404,7 @@ func TestRunOneTurnRefusesAnUnreadableMemoryBudgetBeforeTheBackend(t *testing.T)
 func TestRunOneTurnRefusesAMalformedMemoryBudgetBeforeTheBackend(t *testing.T) {
 	backend := &memRecordBackend{}
 	sink := &recordSink{}
-	broken := &agent.BudgetError{Kind: agent.BudgetMemory, Name: "alpha", Err: errors.New("bad")}
+	broken := unusableBudget(memoryBudget)
 	aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: func() (int, error) { return 0, broken }}
 	event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
 	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
@@ -488,13 +451,13 @@ func lastReply(sink *recordSink) (contracts.Event, bool) {
 }
 
 func TestRunOneTurnRefusalDoesNotSettleTheScopePin(t *testing.T) {
-	broken := &agent.BudgetError{Kind: agent.BudgetMemory, Name: "alpha", Err: errors.New("bad")}
+	broken := unusableBudget(memoryBudget)
 	aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: func() (int, error) { return 0, broken }}
 	assertRefusalLeavesThePinOpen(t, aff)
 }
 
 func TestRunOneTurnSkillsRefusalDoesNotSettleTheScopePin(t *testing.T) {
-	broken := &agent.BudgetError{Kind: agent.BudgetSkills, Name: "alpha", Err: errors.New("bad")}
+	broken := unusableBudget(skillsBudget)
 	aff := affordances{log: testLogger(), messages: testMessages(), skillErr: broken}
 	assertRefusalLeavesThePinOpen(t, aff)
 }
@@ -589,9 +552,7 @@ func testMemoryFloor() int {
 	return noticeFloor(testNoticeRender())
 }
 
-func TestAgentMemoryBudgetReaderDoesNotRecomputeTheFloorPerTurn(t *testing.T) {
-	agentsRoot := t.TempDir()
-	writeAgentMemoryBudget(t, agentsRoot, "ada", `{"recallTokens": 200}`)
+func TestMemoryBudgetReaderDoesNotRecomputeTheFloorPerTurn(t *testing.T) {
 	renders := 0
 	catalog, err := loadBridgeCatalog(testLogger())
 	if err != nil {
@@ -601,7 +562,7 @@ func TestAgentMemoryBudgetReaderDoesNotRecomputeTheFloorPerTurn(t *testing.T) {
 		renders++
 		return catalog, nil
 	}}
-	read := agentMemoryBudgetReader(agentsRoot, "ada", messages)
+	read := recallBudget(200).recallReader(messages)
 	afterBuild := renders
 	if afterBuild == 0 {
 		t.Fatal("building the reader must compute the notice floor once")

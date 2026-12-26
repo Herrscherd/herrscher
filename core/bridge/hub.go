@@ -20,7 +20,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/identity"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/turnsummary"
-	"github.com/Herrscherd/herrscher/core/skills"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -107,12 +106,6 @@ func dialHub(ctx context.Context, path string) (*control.Conn, error) {
 	}
 }
 
-func hubSkillSession(opts Options, backend contracts.Backend, cwd string) *skillSession {
-	session := newHiddenSkillSession(opts.Log, backend, cwd, opts.SkillsBudget, opts.SkillsHidden)
-	session.projection = opts.SkillsProjection
-	return session
-}
-
 func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Orchestrator, opts Options) error {
 	opts.Log = orStderr(opts.Log)
 	ctx, endHub := context.WithCancel(parent)
@@ -157,14 +150,14 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 	if err != nil {
 		return fmt.Errorf("working directory: %w", err)
 	}
-	ProjectLearnedSkills(ctx, opts.Log, orch, cwd)
+	opts.Skills.projectLearned(ctx, opts.Log, orch, cwd)
 	var pin *scopePin
 	if opts.Scope != nil && !opts.ProjectPinned {
 		pin = &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch, allowed: opts.CanPin, governed: opts.Governed}
 	}
-	skill := hubSkillSession(opts, backend, cwd)
+	skill := newSkillSession(opts.Log, backend, cwd, opts.Budgets, opts.Skills)
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
-		affordances{log: opts.Log, roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd, forgeport.IdentityKey()), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, messages: skill.messages, memoryBudget: opts.MemoryBudget, stable: opts.StablePrefix, lastTurn: &turnSizes{}, workdir: cwd}, pin)
+		affordances{log: opts.Log, roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd, forgeport.IdentityKey()), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, messages: skill.messages, memoryBudget: opts.Budgets.recallReader(skill.messages), stable: opts.StablePrefix, lastTurn: &turnSizes{}, workdir: cwd}, pin)
 	if err := parent.Err(); err != nil {
 		return err
 	}
@@ -191,7 +184,7 @@ type affordances struct {
 	skillSess    *skillSession
 	messages     *bridgeMessages
 	skillErr     error
-	memoryBudget MemoryBudgetReader
+	memoryBudget func() (int, error)
 	stable       bool
 	lastTurn     *turnSizes
 	workdir      string
@@ -215,10 +208,10 @@ func (a affordances) openingSink() SkillOpeningSink {
 	if a.skillSess == nil {
 		return nil
 	}
-	return a.skillSess.projection.Openings
+	return a.skillSess.offered.Projection.Openings
 }
 
-func (a affordances) skillState() (*skills.Engine, error) {
+func (a affordances) skillState() (SkillEngine, error) {
 	if a.skillSess == nil {
 		return nil, errSkillsOff
 	}
@@ -369,7 +362,7 @@ func turnOutcome(ctrl *turnController, failure error) contracts.TurnOutcome {
 	return ""
 }
 
-func finishTurnReply(ctx context.Context, orch contracts.Orchestrator, eng *skills.Engine, out string, turn *openedSkills) string {
+func finishTurnReply(ctx context.Context, orch contracts.Orchestrator, eng SkillEngine, out string, turn *openedSkills) string {
 	if eng != nil {
 		names := eng.Detect(out)
 		reportSkillUse(ctx, orch, names)
@@ -382,7 +375,7 @@ func finishTurnReply(ctx context.Context, orch contracts.Orchestrator, eng *skil
 	return out
 }
 
-func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, event contracts.Event, ctrl *turnController, eng *skills.Engine, aff affordances, pin *scopePin, lang i18n.Language) error {
+func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, event contracts.Event, ctrl *turnController, eng SkillEngine, aff affordances, pin *scopePin, lang i18n.Language) error {
 	mark := turnsummary.Begin(ctx, aff.workdir)
 	recallTokens, recallErr := aff.recallBudget()
 	if refusal := budgetRefusal(aff.skillErr, recallErr); refusal != nil {

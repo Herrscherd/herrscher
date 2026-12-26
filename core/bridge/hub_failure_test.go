@@ -33,7 +33,7 @@ func TestRunUntilClosedReportsAFailedTurn(t *testing.T) {
 	in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
 	close(in)
 	out := make(chan contracts.Event, 8)
-	err := RunUntilClosed(context.Background(), testLogger(), func(string) (contracts.Backend, error) { return errBackend{}, nil }, nil, "channel", in, out)
+	err := RunUntilClosed(context.Background(), testLogger(), Session{Channel: "channel", Skills: testSkills()}, func(string) (contracts.Backend, error) { return errBackend{}, nil }, nil, in, out)
 	if _, ok := errors.AsType[*TurnFailedError](err); !ok {
 		t.Fatalf("RunUntilClosed error = %v, want a TurnFailedError", err)
 	}

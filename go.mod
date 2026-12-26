@@ -18,14 +18,14 @@ require (
 	github.com/Herrscherd/herrscher-imagebank v0.1.0
 	github.com/Herrscherd/herrscher-jev-compactor v0.6.0
 	github.com/Herrscherd/herrscher-llm-extractor v0.5.0
-	github.com/Herrscherd/herrscher-mail v0.14.0
+	github.com/Herrscherd/herrscher-mail v0.16.0
 	github.com/Herrscherd/herrscher-obsidian-memory v0.9.0
 	github.com/Herrscherd/herrscher-orchestrator v0.12.0
 	github.com/Herrscherd/herrscher-pixellab-backend v0.3.1
 	github.com/Herrscherd/herrscher-rclone-drive v0.4.1
 	github.com/Herrscherd/herrscher-superset-skills v0.5.0
 	github.com/Herrscherd/herrscher-telegram-gateway v0.11.0
-	github.com/Herrscherd/herrscher-transport v0.11.0
+	github.com/Herrscherd/herrscher-transport v0.12.0
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/charmbracelet/bubbles v1.0.1
 	github.com/charmbracelet/bubbletea v1.3.11

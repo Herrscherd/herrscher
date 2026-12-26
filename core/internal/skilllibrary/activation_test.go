@@ -192,3 +192,28 @@ func TestNewActivationRefusesAnEmptyName(t *testing.T) {
 func anyoneVisible(Owner) bool {
 	return true
 }
+
+func TestReadStandingsCarriesTheCauseOfAnUnknownConditionAndAnUnreadableRecord(t *testing.T) {
+	lib, dir := libraryWithSkills(t, "pdf-fill", "web")
+	if err := os.WriteFile(filepath.Join(dir, "web", "skill.json"), []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	session := filepath.Join(t.TempDir(), "session")
+	if err := os.WriteFile(session, []byte("not a folder"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	uses := []Activation{{Name: "pdf-fill", Condition: "ready.txt"}, {Name: "web"}}
+	standings, err := ReadStandings(lib, uses, session, anyoneVisible)
+	if err != nil {
+		t.Fatalf("ReadStandings returned %v, want the causes carried by the standings", err)
+	}
+	if got := standingNamed(t, standings, "pdf-fill"); got.Reason != ReasonConditionUnknown || got.Cause == nil {
+		t.Fatalf("pdf-fill standing = %+v, want ReasonConditionUnknown with its cause", got)
+	}
+	if got := standingNamed(t, standings, "web"); got.Reason != ReasonUnreadable || got.Cause == nil {
+		t.Fatalf("web standing = %+v, want ReasonUnreadable with its cause", got)
+	}
+	if _, err := Standings(lib, uses, session, anyoneVisible); err == nil {
+		t.Fatal("Standings must keep returning the causes, the library projection relies on them")
+	}
+}

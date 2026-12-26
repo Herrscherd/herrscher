@@ -207,7 +207,10 @@ func (r *replay) oneShot(stdin io.Reader, out io.Writer, args []string) error {
 	if err := r.record("prompt " + strconv.Quote(prompt)); err != nil {
 		return err
 	}
-	if isHealthProbe(args) || isAuthStatusProbe(args) {
+	if isAuthStatusProbe(args) {
+		return writeJSON(out, authStatus{LoggedIn: true})
+	}
+	if isHealthProbe(args) {
 		return writeJSON(out, r.result(echoPrefix+lastLine(prompt), prompt, 0))
 	}
 	turn, err := r.beginTurn()

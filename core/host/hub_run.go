@@ -415,6 +415,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	}()
 	background.Go(func() { schedules.Run(ctx) })
 	background.Go(func() { issues.Run(ctx, tick) })
+	background.Go(func() { skillRepoService(store).Keep(ctx, log, skillReviewRights(store)) })
 	checks := newCILoop(sessions.messages, options.languageSource(), store, sessions.notices, sessions.Seed, func(session string, notice contracts.Notice) bool { return sessions.Notify(ctx, session, notice) })
 	forgeWatcher := sessionforge.NewWatcher(deps.forge, checks)
 	forgeWatchStopped := make(chan struct{})

@@ -38,12 +38,10 @@ func (d moveDeps) check(ctx context.Context, input contracts.Input) (contracts.R
 		view.Reason = moveReasonKey(refusal)
 		view.Message = LocalizeError(d.messages, namedSessionLanguage(d.store, name, d.lang()), refusal).Error()
 	}
-	if sess, found := d.store.FindSession(name); found && sess.Host == "" && sess.Worktree != "" {
-		if carried, err := sessionmove.ReadUncommitted(ctx, sess.Worktree); err == nil {
-			view.Uncommitted = &carried
-		}
+	if sess, found := d.store.FindSession(name); found && d.checkWriter(ctx, sess) == nil {
+		view.Uncommitted = uncommittedOf(ctx, sess.Host, sess.Worktree)
+		view.PendingApproval = d.awaiting(name)
 	}
-	view.PendingApproval = d.awaiting(name)
 	return cli.Rendered(view, func(messages *clitext.Messages, lang i18n.Language) (string, error) {
 		return checkText(messages, lang, view), nil
 	}), nil
@@ -55,7 +53,7 @@ func checkText(messages *clitext.Messages, lang i18n.Language, view moveCheckVie
 	case !view.Possible:
 		return view.Message
 	case view.AfterTurn:
-		return text.Text(clitext.SessionMoveDeferred, clitext.Params{
+		return text.Text(clitext.SessionMoveCheckDeferred, clitext.Params{
 			clitext.ParamName: view.Session,
 			clitext.ParamHost: view.Host,
 		})
@@ -64,6 +62,17 @@ func checkText(messages *clitext.Messages, lang i18n.Language, view moveCheckVie
 		clitext.ParamName: view.Session,
 		clitext.ParamHost: view.Host,
 	})
+}
+
+func uncommittedOf(ctx context.Context, host, worktree string) *sessionmove.Uncommitted {
+	if host != "" || worktree == "" {
+		return nil
+	}
+	carried, err := sessionmove.ReadUncommitted(ctx, worktree)
+	if err != nil {
+		return nil
+	}
+	return &carried
 }
 
 func (d moveDeps) probe(ctx context.Context, name, destination string, wait bool) (bool, error) {

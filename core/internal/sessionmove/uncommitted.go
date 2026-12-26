@@ -28,13 +28,17 @@ func ReadUncommitted(ctx context.Context, dir string) (Uncommitted, error) {
 			continue
 		}
 		status, path := entry[:2], entry[3:]
-		if status[0] == 'R' || status[0] == 'C' {
+		if isRenameOrCopy(status[0]) || isRenameOrCopy(status[1]) {
 			index++
 		}
 		total.Files++
 		total.Bytes += fileBytes(filepath.Join(dir, path))
 	}
 	return total, nil
+}
+
+func isRenameOrCopy(column byte) bool {
+	return column == 'R' || column == 'C'
 }
 
 func fileBytes(path string) int64 {

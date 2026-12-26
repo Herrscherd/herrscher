@@ -29,3 +29,36 @@ func TestReadUncommittedCountsTheFilesAndTheirBytesWithoutWriting(t *testing.T) 
 		t.Fatal("reading the state left an index lock")
 	}
 }
+
+func TestReadUncommittedCountsARenameOnceWhateverItsColumn(t *testing.T) {
+	tests := []struct {
+		name   string
+		rename func(t *testing.T, dir string)
+	}{
+		{name: "staged in the index column", rename: func(t *testing.T, dir string) {
+			git(t, dir, "mv", "old.txt", "new.txt")
+		}},
+		{name: "in the worktree column after intent to add", rename: func(t *testing.T, dir string) {
+			if err := os.Rename(filepath.Join(dir, "old.txt"), filepath.Join(dir, "new.txt")); err != nil {
+				t.Fatal(err)
+			}
+			git(t, dir, "add", "-N", "new.txt")
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			dir := emptyTarget(t)
+			write(t, filepath.Join(dir, "old.txt"), "kept\n")
+			git(t, dir, "add", "old.txt")
+			git(t, dir, "commit", "-q", "-m", "old")
+			test.rename(t, dir)
+			got, err := ReadUncommitted(t.Context(), dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Files != 1 || got.Bytes != int64(len("kept\n")) {
+				t.Fatalf("got %+v, want the renamed file counted once", got)
+			}
+		})
+	}
+}

@@ -1485,6 +1485,11 @@
     "other": "la session {{.Name}} peut migrer vers {{.Host}}"
   },
   {
+    "id": "cli.session.move.check_deferred",
+    "description": "Réponse de session move --check quand le déplacement attendrait la fin du tour en cours : rien n'est modifié",
+    "other": "la session {{.Name}} pourra migrer vers {{.Host}} à la fin de ce tour"
+  },
+  {
     "id": "cli.help.param.session.move.check",
     "description": "Aide du paramètre --check de la commande session move",
     "other": "vérifier si le déplacement pourrait avoir lieu maintenant, en JSON, sans rien déplacer"

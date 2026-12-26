@@ -1485,6 +1485,11 @@
     "other": "session {{.Name}} can move to {{.Host}}"
   },
   {
+    "id": "cli.session.move.check_deferred",
+    "description": "Reply of session move --check when the move would wait for the current turn to end: nothing is changed",
+    "other": "session {{.Name}} could move to {{.Host}} when this turn ends"
+  },
+  {
     "id": "cli.help.param.session.move.check",
     "description": "Help of the --check param of the command session move",
     "other": "check whether the move could run now, as JSON, without moving anything"

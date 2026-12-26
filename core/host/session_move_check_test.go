@@ -3,12 +3,16 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -122,8 +126,8 @@ func TestMoveCheckOfABusySessionWithWaitIsAfterTheTurn(t *testing.T) {
 	if _, present := reply.JSON["reason"]; present {
 		t.Fatalf("a move that waits for the turn is not refused: %v", reply.JSON)
 	}
-	if reply.Text == "" {
-		t.Fatal("the deferred move has no text form")
+	if !strings.Contains(reply.Text, "when this turn ends") {
+		t.Fatalf("text = %q, want the check wording, not the wording of a move that runs", reply.Text)
 	}
 }
 
@@ -145,5 +149,37 @@ func TestMoveCheckReportsAWaitingApproval(t *testing.T) {
 	reply := runMoveCheck(t, WithLocalOperator(t.Context()), f, false)
 	if reply.JSON["pendingApproval"] != true {
 		t.Fatalf("reply = %v, want pendingApproval", reply.JSON)
+	}
+}
+
+func TestMoveCheckOfAnUnauthorizedCallerReadsNothingOfTheSession(t *testing.T) {
+	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
+	f.deps.awaiting = func(string) bool { return true }
+	governProject(t, f.st, "demo")
+	ctx := authz.WithPrincipal(t.Context(), authz.Principal{ID: "chat:2"})
+	reply := runMoveCheck(t, ctx, f, false)
+	if reply.JSON["possible"] != false || reply.JSON["reason"] == nil {
+		t.Fatalf("reply = %v, want a refusal for the caller", reply.JSON)
+	}
+	if _, present := reply.JSON["pendingApproval"]; present {
+		t.Fatalf("an unauthorized caller learned of a waiting approval: %v", reply.JSON)
+	}
+	if _, present := reply.JSON["uncommitted"]; present {
+		t.Fatalf("an unauthorized caller learned of the uncommitted files: %v", reply.JSON)
+	}
+}
+
+func governProject(t *testing.T, st *state.State, name string) {
+	t.Helper()
+	for _, person := range []organisation.Person{{ID: "sam", Identities: []string{"chat:1"}}, {ID: "lea", Identities: []string{"chat:2"}}} {
+		if err := st.AddPerson(person); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.AddProjectMember(name, "sam", projects.RoleAdmin, authz.PersonActor("sam"), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddProjectMember(name, "lea", projects.RoleRead, authz.PersonActor("sam"), time.Now()); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -51,6 +51,9 @@ func (t *Turn) End(ctx context.Context, event contracts.Event) contracts.Event {
 	} else {
 		t.book.needs.Marks.Finished(t.id, event.Resume)
 	}
+	if event.Outcome == contracts.TurnFailed {
+		t.book.needs.Marks.Failed(t.id)
+	}
 	t.follow(event)
 	return event
 }

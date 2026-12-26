@@ -9853,6 +9853,31 @@
     "other": "faire d'un compte le compte par défaut de son fournisseur"
   },
   {
+    "id": "cli.account.removed",
+    "description": "Confirmation : un compte enregistré a été supprimé",
+    "other": "{{.Vendor}}/{{.Name}} supprimé"
+  },
+  {
+    "id": "cli.account.labeled",
+    "description": "Confirmation : le nom affiché d'un compte a été défini",
+    "other": "{{.Vendor}}/{{.Name}} nommé {{.Label}}"
+  },
+  {
+    "id": "cli.account.unlabeled",
+    "description": "Confirmation : le nom affiché d'un compte a été effacé",
+    "other": "{{.Vendor}}/{{.Name}} n'a plus de nom"
+  },
+  {
+    "id": "cli.account.label_invalid",
+    "description": "Erreur : un nom affiché est trop long ou contient un caractère de contrôle (Max est la longueur maximale)",
+    "other": "le nom du compte fait au plus {{.Max}} caractères et ne contient aucun caractère de contrôle ni caractère invisible"
+  },
+  {
+    "id": "cli.help.cmd.account.label",
+    "description": "Aide de la commande account label",
+    "other": "donner un nom affiché à un compte, ou l'effacer quand aucun texte n'est donné"
+  },
+  {
     "id": "cli.host.fault.terminal_only",
     "description": "Refusal of a command the daemon does not run, because it runs in a terminal",
     "other": "cette commande se lance dans un terminal : {{.Path}}"
@@ -12456,7 +12481,7 @@
   {
     "id": "cli.usage.account.verbs",
     "description": "Ligne d'usage : les verbes de compte",
-    "other": "comptes de chaque fournisseur, avec leur état de connexion"
+    "other": "comptes de chaque fournisseur, avec leur état de connexion et leur nom affiché"
   },
   {
     "id": "cli.usage.config.verbs",

@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
 // Entry is an offered model plus the backend that serves it. The
@@ -83,13 +85,13 @@ type checkedDeclaration struct {
 func checkDeclaration(plugin *contracts.Plugin, models []contracts.ModelSpec, notices *onceNotices) checkedDeclaration {
 	kind := plugin.Manifest.Kind
 	checked := checkedDeclaration{textsValid: true}
-	if err := contracts.ValidateManifestFacts(plugin.Manifest); err != nil {
+	if facts, err := declaration.ReadManifestFacts(plugin.Manifest); err != nil {
 		if notices.first("facts " + kind + " " + err.Error()) {
 			slog.Warn("backend maker or access rejected, not served", "vendor", kind, "err", err)
 		}
 	} else {
-		checked.maker = plugin.Manifest.Maker
-		checked.access = string(plugin.Manifest.Access)
+		checked.maker = facts.Maker
+		checked.access = facts.Access
 	}
 	if err := contracts.ValidateModelTexts(plugin.Catalog, models); err != nil {
 		checked.textsValid = false

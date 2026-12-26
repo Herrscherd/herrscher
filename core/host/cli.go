@@ -265,7 +265,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	lot = append(lot, reads...)
 	projectService := newProjects(projectHost{messages: sessions.messages, lang: options.live.Get, store: hostState, writes: persistTracker{persists: sessions.persists}})
 	err = errors.Join(
-		mountTerminalFamilies(reg, daemonTerminalRuns()),
+		mountTerminalFamilies(reg, daemonTerminalRuns(AccountNeeds(sessions.messages, options.live.Get))),
 		mountStateFamilies(reg, sessions.messages, options, hostState, inventory, desk, daemon, projectService),
 		mountAgents(ctx, reg, agentHost{messages: sessions.messages, lang: options.languageSource(), warnings: options.Warnings, store: hostState, agents: agents, voices: voices, models: models, gateways: options.gatewayKinds}),
 	)

@@ -198,6 +198,9 @@ A computed connection is created by the verb of its source:
   also lists the vendor's models once the login succeeds. Run again on a profile that is
   disconnected, it opens the login of that profile again. A profile that is connected, or whose
   state cannot be read, is refused as already existing.
+  `herrscher account list`, `default`, `label` and `remove` also run in the daemon, for the
+  app. `label` names an account for display, up to 64 characters with no control character
+  and no invisible or direction-changing character, and an empty text clears the name. `remove` refuses an account that a running session uses.
   With `--host <host>` it connects the profile on a registered host instead, see
   [Remote sessions](remote.md#using-an-account-connected-on-the-host).
 - A provider key: the `keys.providers` section of the configuration.

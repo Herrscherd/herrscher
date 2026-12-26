@@ -23,6 +23,7 @@ const ParamAccountHost = "host"
 const (
 	nsAccount                = "account"
 	verbDefault              = "default"
+	verbLabel                = "label"
 	terminalInteractiveBound = time.Hour
 )
 
@@ -138,6 +139,7 @@ func accountFamilyNode(runs TerminalRuns) (contracts.FamilyNode, error) {
 			ValueParam(ParamAccountHost, clitext.CmdParamAccountAddHost, false),
 		terminalLeaf(runs, []string{nsAccount, verbRemove}, contracts.EffectAdmin, &failures).Bound(terminalInteractiveBound),
 		terminalLeaf(runs, []string{nsAccount, verbDefault}, contracts.EffectAdmin, &failures),
+		terminalLeaf(runs, []string{nsAccount, verbLabel}, contracts.EffectWrite, &failures),
 	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)

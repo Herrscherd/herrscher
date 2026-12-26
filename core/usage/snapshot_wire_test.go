@@ -7,7 +7,7 @@ import (
 
 func TestSnapshotWireCarriesProjectCountOnlyWhenPositive(t *testing.T) {
 	snapshot := Snapshot{Range: Range24h, Limits: []AccountLimits{
-		{Vendor: "banyan", Account: "work", Status: LimitsReady, ProjectCount: 3},
+		{Vendor: "banyan", Account: "work", Status: LimitsReady, Projects: []string{"a", "b", "c"}},
 		{Vendor: "banyan", Account: "home", Status: LimitsReady},
 	}}
 	raw, err := json.Marshal(toWire(snapshot))
@@ -33,7 +33,7 @@ func TestSnapshotWireCarriesProjectCountOnlyWhenPositive(t *testing.T) {
 
 func TestSnapshotWireRoundTripKeepsProjectCount(t *testing.T) {
 	snapshot := Snapshot{Range: Range24h, Limits: []AccountLimits{
-		{Vendor: "banyan", Account: "work", Status: LimitsReady, ProjectCount: 3},
+		{Vendor: "banyan", Account: "work", Status: LimitsReady, Projects: []string{"a", "b", "c"}},
 		{Vendor: "banyan", Account: "home", Status: LimitsReady},
 	}}
 	raw, err := json.Marshal(toWire(snapshot))
@@ -45,7 +45,7 @@ func TestSnapshotWireRoundTripKeepsProjectCount(t *testing.T) {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	got := fromWire(wire).Limits
-	if len(got) != 2 || got[0].ProjectCount != 3 || got[1].ProjectCount != 0 {
-		t.Fatalf("round trip ProjectCount = %+v, want 3 then 0", got)
+	if len(got) != 2 || len(got[0].Projects) != 3 || len(got[1].Projects) != 0 {
+		t.Fatalf("round trip Projects = %+v, want 3 then none", got)
 	}
 }

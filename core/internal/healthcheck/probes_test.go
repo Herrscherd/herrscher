@@ -118,7 +118,7 @@ func TestBackendRunHandsTheProfileEnvToThePluginProbe(t *testing.T) {
 		got = access
 		return contracts.ProbeReport{State: contracts.HealthOK}
 	}}
-	run := suiteWith(t, func(*Needs) {}).backendRun(plugin, "work", env)
+	run := suiteWith(t, func(*Needs) {}).backendRun(plugin, "work", false, env)
 	if report, _ := run(context.Background(), false); report.State != contracts.HealthOK {
 		t.Errorf("state = %v, want %v", report.State, contracts.HealthOK)
 	}

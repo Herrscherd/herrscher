@@ -97,3 +97,50 @@ func TestUnknownBackendFactsStayAbsentFromTheWire(t *testing.T) {
 		t.Fatalf("unknown backend facts were written: %s", raw)
 	}
 }
+
+func TestCheckMakerAccessAndCLIChannelSurviveTheWire(t *testing.T) {
+	snapshot := health.Snapshot{Checks: []health.Check{{
+		Group:  health.GroupBackends,
+		Name:   "cedar",
+		Maker:  "Cedar Labs",
+		Access: "key",
+		Report: contracts.ProbeReport{State: contracts.HealthOK},
+		Facts:  health.Facts{Backend: &health.Backend{CLI: &health.CLI{Command: "cedar", Origin: health.CLIFromDefault, Channel: health.ChannelHomebrew}}},
+	}}}
+	raw, err := health.Encode(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := health.Decode(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := decoded.Checks[0]
+	if got.Maker != "Cedar Labs" || got.Access != "key" || got.Facts.Backend == nil || got.Facts.Backend.CLI == nil || got.Facts.Backend.CLI.Channel != health.ChannelHomebrew {
+		t.Fatalf("decoded check = %+v, from %s", got, raw)
+	}
+}
+
+func TestTheWaitingSessionSurvivesTheWireAndIsAbsentWhenNone(t *testing.T) {
+	waiting := health.Backend{Login: health.LoginSignedOut, WaitingSession: &health.WaitingSession{Session: "atelier", Account: "work"}}
+	idle := health.Backend{Login: health.LoginSignedOut}
+	snapshot := health.Snapshot{Checks: []health.Check{
+		{Group: health.GroupBackends, Name: "cedar", Report: contracts.ProbeReport{State: contracts.HealthDegraded}, Facts: health.Facts{Backend: &waiting}},
+		{Group: health.GroupBackends, Name: "birch", Report: contracts.ProbeReport{State: contracts.HealthDegraded}, Facts: health.Facts{Backend: &idle}},
+	}}
+	raw, err := health.Encode(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := health.Decode(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := decoded.Checks[0].Facts.Backend.WaitingSession
+	if got == nil || got.Session != "atelier" || got.Account != "work" {
+		t.Fatalf("decoded waiting session = %+v, from %s", got, raw)
+	}
+	if decoded.Checks[1].Facts.Backend.WaitingSession != nil || strings.Contains(string(raw), `"waiting_session":null`) {
+		t.Fatalf("an idle backend wrote a waiting session: %s", raw)
+	}
+}

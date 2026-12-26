@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -28,7 +29,7 @@ func (s *Suite) backendProbes() []health.Probe {
 	for index := range backends {
 		plugin := backends[index]
 		check := identified(health.Check{Group: health.GroupBackends, Name: plugin.Manifest.Kind}, plugin.Manifest)
-		probes = append(probes, health.Probe{Check: check, Run: s.backendRun(plugin, "", nil)})
+		probes = append(probes, health.Probe{Check: check, Run: s.backendRun(plugin, "", !hasDefault(accounts, plugin.Manifest.Kind), nil)})
 		for _, account := range accounts {
 			if account.Vendor == plugin.Manifest.Kind {
 				probes = append(probes, s.accountProbe(plugin, check, account))
@@ -38,6 +39,10 @@ func (s *Suite) backendProbes() []health.Probe {
 	return probes
 }
 
+func hasDefault(accounts []Account, vendor string) bool {
+	return slices.ContainsFunc(accounts, func(account Account) bool { return account.Default && account.Vendor == vendor })
+}
+
 func (s *Suite) accountProbe(plugin contracts.Plugin, check health.Check, account Account) health.Probe {
 	check.Account, check.Default = account.Name, account.Default
 	env, err := declaration.ProfileEnv(account.Vendor, account.Dir)
@@ -45,7 +50,7 @@ func (s *Suite) accountProbe(plugin contracts.Plugin, check health.Check, accoun
 		slog.Warn("health: profile env unavailable", "vendor", account.Vendor, "err", err)
 		return health.Probe{Check: check, Run: reports(profileFailure(err))}
 	}
-	return health.Probe{Check: check, Run: s.backendRun(plugin, account.Name, env)}
+	return health.Probe{Check: check, Run: s.backendRun(plugin, account.Name, account.Default, env)}
 }
 
 func profileFailure(err error) contracts.ProbeReport {
@@ -55,14 +60,26 @@ func profileFailure(err error) contracts.ProbeReport {
 	return health.Unreachable(err)
 }
 
-func (s *Suite) backendRun(plugin contracts.Plugin, account contracts.ProfileName, env map[string]string) probeRun {
+func (s *Suite) backendRun(plugin contracts.Plugin, account contracts.ProfileName, isDefault bool, env map[string]string) probeRun {
 	getenv := envx.Over(env, os.Getenv)
 	run := s.backendReport(plugin, account, env, getenv)
 	return func(ctx context.Context, deep bool) (contracts.ProbeReport, health.Measured) {
 		report, measured := run(ctx, deep)
 		measured.Backend = s.backendFacts(plugin, report, getenv)
+		measured.Backend.WaitingSession = s.waitingSession(plugin.Manifest.Kind, report, account, isDefault)
 		return report, measured
 	}
+}
+
+func (s *Suite) waitingSession(vendor string, report contracts.ProbeReport, account contracts.ProfileName, isDefault bool) *health.WaitingSession {
+	if s.needs.WaitingSession == nil || !signInRefused(report) {
+		return nil
+	}
+	return s.needs.WaitingSession(vendor, account, isDefault)
+}
+
+func signInRefused(report contracts.ProbeReport) bool {
+	return report.Detail.Code == contracts.CodeHealthNotLoggedIn || report.Detail.Code == contracts.CodeHealthCredentialsRefused
 }
 
 func (s *Suite) backendReport(plugin contracts.Plugin, account contracts.ProfileName, env map[string]string, getenv func(string) string) probeRun {
@@ -119,8 +136,28 @@ func cliFacts(settings []contracts.Setting, getenv func(string) string) *health.
 	cli := &health.CLI{Command: fields[0], Origin: origin}
 	if path, err := exec.LookPath(cli.Command); err == nil {
 		cli.Path = path
+		cli.Channel = channelOf(resolvedPath(path))
 	}
 	return cli
+}
+
+func resolvedPath(path string) string {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return path
+	}
+	return resolved
+}
+
+func channelOf(path string) string {
+	segments := strings.Split(filepath.ToSlash(path), "/")
+	switch {
+	case slices.Contains(segments, "node_modules"):
+		return health.ChannelNPM
+	case slices.Contains(segments, "Cellar"), slices.Contains(segments, "homebrew"):
+		return health.ChannelHomebrew
+	}
+	return ""
 }
 
 func commandSetting(settings []contracts.Setting) (contracts.Setting, bool) {

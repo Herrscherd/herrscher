@@ -166,6 +166,16 @@ In `health --json`, a check of a backend or a gateway carries the `short_name` i
 module declares, and `thread_per_agent` only when the module opens one thread per
 agent. Both are omitted when the module declares nothing: no `short_name` key is
 written for an empty name, and `thread_per_agent` is never written as `false`.
+The `maker` and `access` of a provider check come from its manifest, and only the
+values the manifest declares validly are written. A backend's `cli.channel` is `npm global`
+when its command resolves through a `node_modules` folder, and `Homebrew` when it resolves
+through a `Cellar` or a `homebrew` folder; it is omitted otherwise. A backend carries `waiting_session`
+when its own probe says the account is not signed in or that its credentials are refused.
+It then names the oldest session of that backend and account whose last turn ended in
+failure and that has not run since, with the `session` and, when it has one, the `account`.
+Only sessions still stored, not archived, that run on local accounts count: a session that
+is closed, archived, renamed or moved to another account drops out. The failure is kept in
+the daemon's memory, so a restart clears it, and a turn that opens or succeeds clears it too.
 
 The forge line checks the GitHub connection: where the token comes from and the
 login it belongs to, the permission the account has on the repository of the
@@ -384,7 +394,8 @@ and the default is the limits of each account:
   runs ahead of the clock. An account with no readable window shows the tokens and turns
   it spent over the last seven days, counted from the ledger whatever the range. The
   footer names the next reset and, when a default model is set, the account a new
-  session of its vendor starts on.
+  session of its vendor starts on. In `usage --json`, each account carries its
+  `projects`, sorted and without repeats, its `projectCount`, and its `label` when one is set.
 - `cost`: the spend of the period, by account, by model and by session.
 - `tokens`: the tokens in and out of the period, by model and by session.
 - `compaction`: each compaction stage, with its runs and how they ended (done,

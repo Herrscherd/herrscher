@@ -82,7 +82,9 @@ func TestForgeIssuesListsOpenIssuesOfTheProjectRepositoryWithoutASession(t *test
 	}
 	var listing struct {
 		Issues []struct {
-			Number int `json:"number"`
+			Number        int      `json:"number"`
+			Assignees     []string `json:"assignees"`
+			AssignedToYou *bool    `json:"assignedToYou"`
 		} `json:"issues"`
 		Truncated bool `json:"truncated"`
 	}
@@ -91,6 +93,9 @@ func TestForgeIssuesListsOpenIssuesOfTheProjectRepositoryWithoutASession(t *test
 	}
 	if len(listing.Issues) != 1 || listing.Issues[0].Number != 3 || listing.Truncated {
 		t.Fatalf("listing = %+v, want only issue 3, not truncated", listing)
+	}
+	if issue := listing.Issues[0]; issue.Assignees == nil || issue.AssignedToYou != nil {
+		t.Errorf("issue = %+v, want an empty assignees list and no assignedToYou without a connected account", issue)
 	}
 	if len(fake.queries) != 1 {
 		t.Fatalf("the forge was asked %d times, want one page", len(fake.queries))

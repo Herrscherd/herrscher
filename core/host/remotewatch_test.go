@@ -11,19 +11,19 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-func TestAwaitEntriesWakesWhenAnAnnouncementArrives(t *testing.T) {
+func TestAwaitMemoryWakesWhenAnAnnouncementArrives(t *testing.T) {
 	watch := newRemoteWatch(func(string) bool { return true }, func(error) {})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	type outcome struct {
-		entries []transport.Announcement
-		err     error
+		announced transport.Announcement
+		err       error
 	}
 	done := make(chan outcome, 1)
 	go func() {
-		entries, err := awaitEntries(ctx, clitext.NewMessages(), contracts.CategoryMemory, watch)
-		done <- outcome{entries, err}
+		announced, err := awaitMemory(ctx, clitext.NewMessages(), watch)
+		done <- outcome{announced, err}
 	}()
 
 	watch.record(transport.Announcement{
@@ -35,10 +35,23 @@ func TestAwaitEntriesWakesWhenAnAnnouncementArrives(t *testing.T) {
 
 	got := <-done
 	if got.err != nil {
-		t.Fatalf("awaitEntries returned %v, want the announced entry", got.err)
+		t.Fatalf("awaitMemory returned %v, want the announced memory", got.err)
 	}
-	if len(got.entries) != 1 || got.entries[0].InstanceID != "memory-1" {
-		t.Fatalf("awaitEntries = %v, want the memory announcement", got.entries)
+	if got.announced.InstanceID != "memory-1" {
+		t.Fatalf("awaitMemory = %v, want the memory announcement", got.announced)
+	}
+}
+
+func TestAnAnnouncementOfAnotherCategoryIsNotTheMemory(t *testing.T) {
+	watch := newRemoteWatch(func(string) bool { return true }, func(error) {})
+	watch.record(transport.Announcement{
+		InstanceID: "backend-0",
+		GrpcAddr:   "10.0.0.7:7000",
+		Kind:       "banyan",
+		Category:   contracts.CategoryBackend,
+	})
+	if announced, found := watch.memory(); found {
+		t.Fatalf("memory = %v, want none among the announcements of other categories", announced)
 	}
 }
 

@@ -94,9 +94,12 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 			return loadErr
 		}
 	}
-	remoteMemory, err := memoryIsRemote(messages, langs.Operator)
+	remoteMemory, err := servedRemoteMemory(messages, langs.Operator)
 	if err != nil {
 		return err
+	}
+	if remoteMemory != nil {
+		defer closeLogged(slog.Default(), "remote memory", remoteMemory)
 	}
 	defaultCmd, err := defaultCommand(messages, langs.Operator, *parsed.cmd)
 	if err != nil {
@@ -302,6 +305,8 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 		Source:     cfg.Source,
 		OwnsState:  ownsState,
 		Language:   lang,
+
+		RemoteMemory: commandRemoteMemory(messages, lang),
 	}
 	withCompactionConfig(&opts, cfg)
 	return host.NewRegistry(ctx, messages, built.sets, opts)

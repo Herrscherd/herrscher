@@ -15,8 +15,10 @@ func forwarderFor(layout RuntimeLayout) seedCommandForwarder {
 }
 
 func forwardDaemonOwnedCommands(reg *cli.Registry, layout RuntimeLayout, instID string, forward seedCommandForwarder, ownsState bool) {
+	open := reg.Index().OpenFamilies()
 	reg.Intercept(nil, func(facts contracts.Facts, next cli.Runner) cli.Runner {
-		if facts.Daemon == contracts.DaemonNone {
+		borrowsMemory := facts.Contributed && open[facts.Path[0]]
+		if facts.Daemon == contracts.DaemonNone && !borrowsMemory {
 			return next
 		}
 		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -54,7 +56,7 @@ func argvOf(facts contracts.Facts, input contracts.Input) []string {
 			argv = append(argv, "--"+param.Name)
 			continue
 		}
-		argv = append(argv, "--"+param.Name, value)
+		argv = append(argv, cli.FlagArg(param.Name, value)...)
 	}
 	argv = append(argv, input.Rest...)
 	if input.JSON {

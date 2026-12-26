@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strconv"
 	"sync"
@@ -9,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -90,42 +90,42 @@ func quotaNotice(low usage.LowQuota) contracts.Notice {
 }
 
 type skillWatch struct {
-	messages *clitext.Messages
+	memories memorySource
 	notices  *sessionNotices
 	seen     map[string]struct{}
 	primed   bool
 }
 
-func newSkillWatch(messages *clitext.Messages, notices *sessionNotices) *skillWatch {
-	return &skillWatch{messages: messages, notices: notices, seen: make(map[string]struct{})}
+func newSkillWatch(memories memorySource, notices *sessionNotices) *skillWatch {
+	return &skillWatch{memories: memories, notices: notices, seen: make(map[string]struct{})}
 }
 
 func (w *skillWatch) run(ctx context.Context) {
-	mem, err := buildFirstMemory(ctx, w.messages)
-	if err != nil {
-		slog.Warn("skill watch not started, no memory plugin", "err", err)
+	if !w.step(ctx) {
 		return
 	}
-	defer func() { obs.LogCleanup(mem.Close()) }()
-	w.watch(ctx, mem)
+	everyUntilDone(ctx, skillWatchEvery, func(ctx context.Context) { w.step(ctx) })
 }
 
-func (w *skillWatch) watch(ctx context.Context, mem contracts.Memory) {
-	w.step(ctx, mem)
-	everyUntilDone(ctx, skillWatchEvery, func(ctx context.Context) {
-		w.step(ctx, mem)
-	})
-}
-
-func (w *skillWatch) step(ctx context.Context, mem contracts.Memory) {
-	hits, err := mem.Search(ctx, contracts.Query{Kinds: []contracts.NodeKind{contracts.KindSkill}, Limit: skillWatchLimit})
-	if err != nil {
-		if ctx.Err() == nil {
-			slog.Warn("skill watch search failed", "err", err)
-		}
-		return
+func (w *skillWatch) step(ctx context.Context) (hasMemory bool) {
+	hits, err := w.search(ctx)
+	if err == nil {
+		w.observe(hits)
+		return true
 	}
-	w.observe(hits)
+	if ctx.Err() == nil {
+		slog.Warn("skill watch search failed", "err", err)
+	}
+	return !errors.Is(err, errNoMemoryPlugin)
+}
+
+func (w *skillWatch) search(ctx context.Context) ([]contracts.Node, error) {
+	mem, release, err := w.memories.borrow(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer obs.CloseRead(release)
+	return mem.Search(ctx, contracts.Query{Kinds: []contracts.NodeKind{contracts.KindSkill}, Limit: skillWatchLimit})
 }
 
 func (w *skillWatch) observe(hits []contracts.Node) {

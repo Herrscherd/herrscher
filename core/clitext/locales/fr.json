@@ -14182,6 +14182,11 @@
     "other": "résolveur : mémoire distante indisponible après {{.Attempts}} tentative(s) en {{.Elapsed}}"
   },
   {
+    "id": "cli.remote.interrupted",
+    "description": "La liaison avec la mémoire distante est tombée pendant une commande, Detail porte la cause",
+    "other": "la mémoire distante a cessé de répondre pendant la commande, qui a pu être appliquée : vérifie, puis relance-la"
+  },
+  {
     "id": "cli.remote.no_remote",
     "description": "Aucune mémoire distante ne s'est annoncée, Detail porte la cause",
     "other": "résolveur : aucune mémoire distante n'a annoncé son adresse"

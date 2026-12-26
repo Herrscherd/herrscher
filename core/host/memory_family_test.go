@@ -22,7 +22,7 @@ import (
 func runMemoryAs(t *testing.T, st *state.State, principal authz.Principal, argv ...string) (string, error) {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountMemoryFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st); err != nil {
+	if err := mountMemoryFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, localMemory{messages: clitext.NewMessages()}); err != nil {
 		t.Fatal(err)
 	}
 	return dispatchText(authz.WithPrincipal(context.Background(), principal), reg, append([]string{"memory"}, argv...))

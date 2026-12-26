@@ -110,7 +110,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	skillNode, err := skillFamily(sessions.messages, options.live.Get, hostState)
+	skillNode, err := skillFamily(sessions.messages, options.live.Get, hostState, sessions.memories)
 	if err != nil {
 		return err
 	}
@@ -172,6 +172,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	voices := agent.NewDirectory(agents, os.Environ(), operatorLogger(options.Warnings))
 	keeper := mcpregistry.NewKeeper(vault.DefaultDir())
 	sessions.keeper = keeper
+	sessions.memories = options.memorySource(sessions.messages)
 	hdl := newManagerHandler(ctx, sessions.messages, deps, options, partDir, hostState, sup, worktrees, agents, models, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)))
 	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, options.sshVersion, instID, worktrees, sessions, models, options.workspaces, options.backendEnabled())
 	hdl.SetConnectionValidator(connectionSources{configPath: options.ConfigPath, partDir: partDir}.directory(sessions.messages, hostState).Admit)
@@ -244,7 +245,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	err = admitPluginVerbs(mountPluginMemoryCommands(reg, sessions.messages, contracts.Default.Plugins()), options, sessions)
+	err = admitPluginVerbs(mountPluginMemoryCommands(reg, sessions.messages, contracts.Default.Plugins(), sessions.memories), options, sessions)
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -276,7 +277,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState, desk, settings); err != nil {
 		return err
 	}
-	if err := mountMemoryFamily(reg, sessions.messages, options.live.Get, hostState); err != nil {
+	if err := mountMemoryFamily(reg, sessions.messages, options.live.Get, hostState, sessions.memories); err != nil {
 		return err
 	}
 	if err := mountScheduleFamily(reg, sessions.messages, options.live.Get, hostState, agents, schedSlot); err != nil {
@@ -447,6 +448,7 @@ func wireSupervisor(sup *supervisor.Supervisor, layout RuntimeLayout, store *sta
 // terminal-only one. One set can only ever answer the first.
 func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, options Options) (*cli.Registry, error) {
 	options.sshVersion = runner.NewSSHVersion()
+	options.sessionSocket = daemonlink.NamedSocket()
 	lang := options.operatorLanguage()
 	hostState, err := loadOperatorState(options)
 	if err != nil {

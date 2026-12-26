@@ -22,7 +22,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
-	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -97,7 +96,7 @@ func seedLeaf(name func(string) contracts.Name, sessions *sessionTable, store *s
 	return contracts.Leaf(name(verbSeed), contracts.EffectSend, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		cmdCtx, cancel := context.WithTimeout(cmdCtx, seedLimit)
 		defer cancel()
-		outcome, err := runSeedVerb(cmdCtx, sessions.messages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.coord, models, ledger)
+		outcome, err := runSeedVerb(cmdCtx, sessions, input, store, layout, instID, seedCoord.coord, models, ledger)
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -122,17 +121,17 @@ func (o seedOutcome) RenderText(_ *clitext.Messages, _ i18n.Language) (string, e
 	return o.text, nil
 }
 
-func runSeedVerb(ctx context.Context, messages *clitext.Messages, newOneShot func() *inflight.Writes, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, models *modelcatalog.Discovery, ledger usageLedger) (seedOutcome, error) {
+func runSeedVerb(ctx context.Context, sessions *sessionTable, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, models *modelcatalog.Discovery, ledger usageLedger) (seedOutcome, error) {
 	rawTurnID, supplied := input.Lookup("turn-id")
 	turnID, err := resolveTurnID(rawTurnID, supplied)
 	if err != nil {
 		return seedOutcome{}, err
 	}
-	timeout, err := resolveSeedTimeout(input.Get("timeout"), os.Getenv, messages)
+	timeout, err := resolveSeedTimeout(input.Get("timeout"), os.Getenv, sessions.messages)
 	if err != nil {
 		return seedOutcome{}, err
 	}
-	runtime := oneShotSeedRuntimeFrom(ctx, messages, newOneShot)
+	runtime := oneShotSeedRuntimeFrom(ctx, sessions)
 	runtime.timeout = timeout
 	if runtime.localRun {
 		runtime.models = models

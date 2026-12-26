@@ -1,9 +1,9 @@
 package accountlist_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 
@@ -33,7 +33,7 @@ func TestParseReadsWhatAMachinePrints(t *testing.T) {
 		t.Fatal(err)
 	}
 	read, err := accountlist.Parse(printed)
-	if err != nil || !slices.Equal(read, known()) {
+	if err != nil || !sameAccounts(read, known()) {
 		t.Fatalf("Parse = %+v, %v, want %+v", read, err, known())
 	}
 }
@@ -50,7 +50,7 @@ func TestParseDropsAnAccountThatCannotExistHere(t *testing.T) {
 				t.Fatal(err)
 			}
 			read, err := accountlist.Parse(printed)
-			if err != nil || !slices.Equal(read, known()) {
+			if err != nil || !sameAccounts(read, known()) {
 				t.Fatalf("Parse = %+v, %v, want the known accounts alone", read, err)
 			}
 		})
@@ -76,4 +76,10 @@ func TestRenderTextPrintsOneLinePerAccount(t *testing.T) {
 	if text != want {
 		t.Fatalf("RenderText =\n%s\nwant\n%s", text, want)
 	}
+}
+
+func sameAccounts(left, right accountlist.List) bool {
+	a, errA := json.Marshal(left)
+	b, errB := json.Marshal(right)
+	return errA == nil && errB == nil && bytes.Equal(a, b)
 }

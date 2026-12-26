@@ -39,15 +39,17 @@ type fakeHosts struct {
 	asked     []string
 	discarded []string
 	refusal   error
+	held      []worktree.Occupant
 }
 
 func (f *fakeHosts) Names() []string {
 	return slices.Sorted(maps.Keys(f.answers))
 }
 
-func (f *fakeHosts) List(_ context.Context, host string, _ worktree.Holdings) ([]byte, error) {
+func (f *fakeHosts) List(_ context.Context, host string, held worktree.Holdings) ([]byte, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.held = held.Occupants
 	f.asked = append(f.asked, host)
 	if f.down[host] {
 		return nil, errors.New("no route to " + host)
@@ -55,9 +57,10 @@ func (f *fakeHosts) List(_ context.Context, host string, _ worktree.Holdings) ([
 	return []byte(f.answers[host]), nil
 }
 
-func (f *fakeHosts) Discard(_ context.Context, host string, _ worktree.Holdings, path string, force bool) error {
+func (f *fakeHosts) Discard(_ context.Context, host string, held worktree.Holdings, path string, force bool) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.held = held.Occupants
 	f.discarded = append(f.discarded, host+" "+path+" "+strconv.FormatBool(force))
 	return f.refusal
 }
@@ -135,8 +138,9 @@ func TestDeleteOnAHostReturnsTheRefusalOfTheHost(t *testing.T) {
 	registry := registryWithHosts(t, newSingleRepository(t), &fakeRules{}, hosts)
 
 	_, err := run(t, registry, "delete --host=alpha --path="+refusal.Subject)
-	if err == nil || !strings.Contains(err.Error(), "uncommitted") {
-		t.Fatalf("the refusal of alpha is not said: %v", err)
+	want := "worktree " + refusal.Subject + " has uncommitted changes"
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("err = %v, want the refusal of the catalog %q", err, want)
 	}
 }
 
@@ -145,6 +149,8 @@ func TestListDropsTheEntriesOfAHostThatAreNotTrusted(t *testing.T) {
 		`{"path":"relative/s1","repo":"/srv/alpha/work","branch":"session/s1"},` +
 		`{"path":"/srv/alpha/work/.herrscher-sessions/ab12/s2","repo":"/srv/alpha/work","branch":"session/s2\u001b[2J"},` +
 		`{"path":"/srv/alpha/work/.herrscher-sessions/ab12/s3","repo":"/srv/alpha/work","branch":"session/s3","base":"main\nx"},` +
+		`{"path":"/srv/alpha/work/.herrscher-sessions/ab12/s5","repo":"/srv/alpha/work","branch":"session/s5","session":"s5\u0007"},` +
+		`{"path":"/srv/alpha/work/.herrscher-sessions/ab12/s6","repo":"/srv/alpha/work","branch":"session/s6","head":"c0\u0007"},` +
 		`{"path":"/srv/alpha/work/.herrscher-sessions/ab12/s4","repo":"/srv/alpha/work","branch":"session/s4","base":"main"}` +
 		`]}`
 	hosts := &fakeHosts{answers: map[string]string{"alpha": reply}}
@@ -167,4 +173,20 @@ func anyStrings(value any) []string {
 		out = append(out, text)
 	}
 	return out
+}
+
+func TestAHostIsToldOnlyTheSessionsPlacedOnIt(t *testing.T) {
+	workspace := newSingleRepository(t)
+	workspace.occupants = []worktree.Occupant{
+		{Session: "there", Path: "/srv/alpha/work/.herrscher-sessions/ab12/s1", Host: "alpha"},
+		{Session: "elsewhere", Path: "/srv/beta/work/.herrscher-sessions/ab12/s2", Host: "beta"},
+	}
+	want := []worktree.Occupant{{Session: "there", Path: "/srv/alpha/work/.herrscher-sessions/ab12/s1"}}
+	for _, line := range []string{"list", "delete --host=alpha --path=/srv/alpha/work/.herrscher-sessions/ab12/s1"} {
+		hosts := &fakeHosts{answers: map[string]string{"alpha": alphaInventory}}
+		answer(t, registryWithHosts(t, workspace, &fakeRules{}, hosts), line)
+		if !slices.Equal(hosts.held, want) {
+			t.Errorf("%s told alpha %+v, want %+v", line, hosts.held, want)
+		}
+	}
 }

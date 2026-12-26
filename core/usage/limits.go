@@ -68,6 +68,7 @@ type Target struct {
 	Access     contracts.ProbeAccess
 	Credential string
 	Auth       AuthMode
+	KeyHint    string
 }
 
 // AccountLimits is the limits of one account as they were read.
@@ -83,6 +84,7 @@ type AccountLimits struct {
 	Tally      *LocalTally       `json:"tally,omitempty"`
 	Projects   []string          `json:"projects,omitempty"`
 	Label      string            `json:"label,omitempty"`
+	KeyHint    string            `json:"keyHint,omitempty"`
 	refused    bool
 	credential string
 }
@@ -141,6 +143,31 @@ func (c *LimitsCache) Read(ctx context.Context, targets []Target) []AccountLimit
 	return c.readAll(ctx, targets, false)
 }
 
+// Known returns the limits of each target as the cache holds them, without asking any vendor. A target whose reading is too old or missing has no status.
+func (c *LimitsCache) Known(targets []Target) []AccountLimits {
+	now := c.Now()
+	results := make([]AccountLimits, len(targets))
+	for index := range targets {
+		results[index] = c.knownOne(targets[index], now)
+	}
+	return results
+}
+
+func (c *LimitsCache) knownOne(target Target, now time.Time) AccountLimits {
+	key := limitsKey{AccountKey: AccountKey{Vendor: target.Vendor, Account: string(target.Account)}, credential: target.Credential}
+	reading, failure := c.cached(key)
+	entry := AccountLimits{Vendor: target.Vendor, Account: string(target.Account), Default: target.Default}
+	switch {
+	case reading.isStaleServable(now):
+		entry = reading
+	case failureIsFresh(reading, failure, now):
+		entry = failure
+	}
+	entry.Auth = target.Auth
+	entry.KeyHint = target.KeyHint
+	return entry
+}
+
 // ReadRecent is Read, but serves a stale good reading while it refreshes in the background.
 func (c *LimitsCache) ReadRecent(ctx context.Context, targets []Target) []AccountLimits {
 	return c.readAll(ctx, targets, true)
@@ -161,6 +188,7 @@ func (c *LimitsCache) readAll(ctx context.Context, targets []Target, staleAllowe
 func (c *LimitsCache) readOne(ctx context.Context, target Target, staleAllowed bool) AccountLimits {
 	entry := c.readLimits(ctx, target, staleAllowed)
 	entry.Auth = target.Auth
+	entry.KeyHint = target.KeyHint
 	return entry
 }
 

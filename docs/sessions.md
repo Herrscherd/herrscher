@@ -626,7 +626,7 @@ never answers for the hosts it declares. A host that does not answer is named in
 sessions of this machine placed on a host are sent with the request, so a worktree
 of that host is named with its session, archived or not, and is not free, as it
 would be locally. A worktree of a host whose path is not absolute, or whose path,
-repo, branch or base holds a control character, is dropped from the answer.
+repo, branch, base, head or session holds a control character, is dropped from the answer.
 
 ```json
 {"worktrees": [

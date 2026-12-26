@@ -31,7 +31,7 @@ type listedWorktrees struct {
 
 func runHostGit(t *testing.T, args ...string) {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := exec.CommandContext(t.Context(), "git", args...)
 	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.invalid", "GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.invalid")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
@@ -193,7 +193,7 @@ func TestDiscardRefusesAnOrphanCommitWithoutForce(t *testing.T) {
 	repo := newHostRepo(t)
 	path := addDetachedWorktree(t, repo, "s2")
 	runHostGit(t, "-C", path, "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "orphan")
-	short, err := exec.Command("git", "-C", path, "rev-parse", "--short", "HEAD").Output()
+	short, err := exec.CommandContext(t.Context(), "git", "-C", path, "rev-parse", "--short", "HEAD").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestDiscardRemovesACleanWorktreeAndKeepsItsBranch(t *testing.T) {
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("the folder is still there: %v", err)
 	}
-	branches, err := exec.Command("git", "-C", repo, "branch", "--list", "session/s6").Output()
+	branches, err := exec.CommandContext(t.Context(), "git", "-C", repo, "branch", "--list", "session/s6").Output()
 	if err != nil {
 		t.Fatal(err)
 	}

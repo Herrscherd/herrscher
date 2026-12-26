@@ -26,6 +26,7 @@ type Needs struct {
 	Run      accounts.Runner
 	Users    func(vendor string, name contracts.ProfileName, isDefault bool) ([]string, error)
 	Resuming func(vendor string) ([]string, error)
+	Facts    func() map[accountlist.Key]accountlist.Facts
 }
 
 // Target reads the vendor and the profile name a command names.
@@ -52,6 +53,9 @@ func (n Needs) List(ctx context.Context) (contracts.Result, error) {
 	listed, err := store.Survey(ctx, n.Run)
 	if err != nil {
 		return contracts.Result{}, err
+	}
+	if n.Facts != nil {
+		listed.Attach(n.Facts())
 	}
 	return contracts.DataResult(listed), nil
 }

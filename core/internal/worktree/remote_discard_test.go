@@ -22,6 +22,7 @@ type capturingCommander struct {
 }
 
 func newCapturingCommander(t *testing.T, reply string) *capturingCommander {
+	t.Helper()
 	return &capturingCommander{reply: reply, input: filepath.Join(t.TempDir(), "request.json")}
 }
 

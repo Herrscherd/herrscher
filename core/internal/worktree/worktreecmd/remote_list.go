@@ -64,21 +64,25 @@ func (c commands) holdingsOn(host string, projects []string) worktree.Holdings {
 
 func trustedOn(host string, found []worktreeView) []worktreeView {
 	kept := make([]worktreeView, 0, len(found))
-	for _, view := range found {
-		if !trusted(view) {
+	for index := range found {
+		if !trusted(&found[index]) {
 			continue
 		}
-		view.Host = host
-		kept = append(kept, view)
+		kept = append(kept, found[index])
+		kept[len(kept)-1].Host = host
 	}
 	return kept
 }
 
-func trusted(found worktreeView) bool {
+func trusted(found *worktreeView) bool {
 	if !filepath.IsAbs(found.Path) {
 		return false
 	}
-	for _, field := range []string{found.Path, found.Repo, found.Branch, found.Base} {
+	fields := []string{found.Path, found.Repo, found.Branch, found.Base, found.Head}
+	if found.Session != nil {
+		fields = append(fields, *found.Session)
+	}
+	for _, field := range fields {
 		if strings.IndexFunc(field, unicode.IsControl) >= 0 {
 			return false
 		}
@@ -99,8 +103,8 @@ func (c commands) merge(local worktreesView, listings []remoteListing) worktrees
 
 func renderList(messages *clitext.Messages, lang i18n.Language, view worktreesView) (string, error) {
 	lines := make([]string, 0, len(view.Worktrees)+1)
-	for _, found := range view.Worktrees {
-		line, err := listLine(messages, lang, found)
+	for index := range view.Worktrees {
+		line, err := listLine(messages, lang, &view.Worktrees[index])
 		if err != nil {
 			return "", err
 		}
@@ -118,7 +122,7 @@ func renderList(messages *clitext.Messages, lang i18n.Language, view worktreesVi
 	return strings.Join(lines, "\n"), nil
 }
 
-func listLine(messages *clitext.Messages, lang i18n.Language, found worktreeView) (string, error) {
+func listLine(messages *clitext.Messages, lang i18n.Language, found *worktreeView) (string, error) {
 	host := found.Host
 	if host == "" {
 		local, err := messages.Text(lang, clitext.WorktreeListLocal, nil)

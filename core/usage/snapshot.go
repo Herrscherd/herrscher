@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/accountlist"
 )
 
 // Snapshot is what the daemon answers to the usage verb: the limits of the accounts and
@@ -73,13 +74,7 @@ type accountWire struct {
 	ProjectCount int          `json:"projectCount,omitempty"`
 }
 
-type limitWire struct {
-	Window      contracts.LimitWindow `json:"window"`
-	Scope       string                `json:"scope,omitempty"`
-	UsedPercent float64               `json:"usedPercent"`
-	ResetsAt    time.Time             `json:"resetsAt"`
-	Span        time.Duration         `json:"span"`
-}
+type limitWire = accountlist.LimitRow
 
 func toWire(snapshot Snapshot) snapshotWire {
 	wire := snapshotWire{At: snapshot.At, Range: snapshot.Range, Account: snapshot.Account, Vendor: snapshot.Vendor, NextTurn: snapshot.NextTurn, Spend: snapshot.Spend, Foot: snapshot.Foot, LedgerTruncated: snapshot.LedgerTruncated, TranscriptsPending: snapshot.TranscriptsPending, Unreadable: snapshot.Unreadable, PricesMissing: snapshot.PricesMissing}
@@ -87,7 +82,7 @@ func toWire(snapshot Snapshot) snapshotWire {
 		account := &snapshot.Limits[index]
 		item := accountWire{Vendor: account.Vendor, Account: account.Account, Default: account.Default, Auth: account.Auth, Status: account.Status, ReadAt: account.ReadAt, Plan: account.Plan, Tally: account.Tally, Projects: account.Projects, ProjectCount: account.ProjectCount(), Label: account.Label}
 		for _, limit := range account.Limits {
-			item.Limits = append(item.Limits, limitWire{Window: limit.Window, Scope: limit.Scope, UsedPercent: limit.UsedPercent, ResetsAt: limit.ResetsAt, Span: limit.Span})
+			item.Limits = append(item.Limits, accountlist.LimitRow(limit))
 		}
 		wire.Limits = append(wire.Limits, item)
 	}
@@ -100,7 +95,7 @@ func fromWire(wire snapshotWire) Snapshot {
 		item := &wire.Limits[index]
 		account := AccountLimits{Vendor: item.Vendor, Account: item.Account, Default: item.Default, Auth: item.Auth, Status: item.Status, ReadAt: item.ReadAt, Plan: item.Plan, Tally: item.Tally, Projects: item.Projects, Label: item.Label}
 		for _, limit := range item.Limits {
-			account.Limits = append(account.Limits, contracts.Limit{Window: limit.Window, Scope: limit.Scope, UsedPercent: limit.UsedPercent, ResetsAt: limit.ResetsAt, Span: limit.Span})
+			account.Limits = append(account.Limits, contracts.Limit(limit))
 		}
 		snapshot.Limits = append(snapshot.Limits, account)
 	}

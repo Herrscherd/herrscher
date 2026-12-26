@@ -36,6 +36,7 @@ type OccupantRequest struct {
 // DiscardRequest is what a host removes a worktree with.
 type DiscardRequest struct {
 	InventoryRequest
+
 	Path  string `json:"path"`
 	Force bool   `json:"force"`
 }
@@ -290,8 +291,6 @@ func (r *Remote) Discard(ctx context.Context, repos []string, occupants []Occupa
 func (r *Remote) discardUnreadable(value string) error {
 	return NewFailure(r.messages, clitext.WorktreeRemoteUnreadable, clitext.Params{clitext.ParamCommand: subWorktree + " " + DiscardSub, clitext.ParamWhere: r.run.Describe(), clitext.ParamOutput: strconv.Quote(value)}, nil)
 }
-
-// InventorySub is the verb a host answers with the worktrees of the repositories it is given.
 
 func (r *Remote) call(ctx context.Context, argv []string, into any) error {
 	return r.exchange(ctx, argv, nil, into)

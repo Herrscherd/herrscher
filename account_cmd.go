@@ -10,8 +10,10 @@ import (
 	"maps"
 	"os"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/accounts/accountcmd"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -23,7 +25,14 @@ import (
 
 func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages) host.TerminalRuns {
 	runs := host.TerminalRuns{
-		host.TerminalKey("account", "list"):                              accountListRun(messages),
+		host.TerminalKey("account", "list"): accountListRun(
+			func(ctx context.Context) (contracts.Result, error) {
+				return host.AccountNeeds(messages, clitext.ClientLanguage, nil).List(ctx)
+			},
+			daemonAccountList(func(ctx context.Context, argv []string) (string, bool, error) {
+				return forwardWithin(ctx, accountListDaemonWait, layout, argv)
+			}),
+		),
 		host.TerminalKey("account", "add"):                               accountAddRun(layout, messages),
 		host.TerminalKey("account", "remove"):                            accountRemoveRun(messages),
 		host.TerminalKey("account", "default"):                           accountDefaultRun(messages),
@@ -38,9 +47,27 @@ func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages) hos
 	return runs
 }
 
-func accountListRun(messages *clitext.Messages) host.TerminalRun {
+const accountListDaemonWait = 5 * time.Second
+
+type accountListSource func(ctx context.Context) (accountlist.List, bool)
+
+func accountListRun(local func(ctx context.Context) (contracts.Result, error), daemon accountListSource) host.TerminalRun {
 	return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-		return host.AccountNeeds(messages, clitext.ClientLanguage).List(ctx)
+		if listed, ok := daemon(ctx); ok {
+			return contracts.DataResult(listed), nil
+		}
+		return local(ctx)
+	}
+}
+
+func daemonAccountList(forward func(ctx context.Context, argv []string) (string, bool, error)) accountListSource {
+	return func(ctx context.Context) (accountlist.List, bool) {
+		out, handled, err := forward(ctx, []string{"account", "list", "--json"})
+		if !handled || err != nil {
+			return nil, false
+		}
+		listed, perr := accountlist.Parse([]byte(out))
+		return listed, perr == nil
 	}
 }
 
@@ -65,7 +92,7 @@ func accountRemoveRun(messages *clitext.Messages) host.TerminalRun {
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		return contracts.Result{}, removeAccount(ctx, messages, host.AccountNeeds(messages, clitext.ClientLanguage), vendor, name, os.Stdin, os.Stdout)
+		return contracts.Result{}, removeAccount(ctx, messages, host.AccountNeeds(messages, clitext.ClientLanguage, nil), vendor, name, os.Stdin, os.Stdout)
 	}
 }
 
@@ -75,7 +102,7 @@ func accountDefaultRun(messages *clitext.Messages) host.TerminalRun {
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		text, err := host.AccountNeeds(messages, clitext.ClientLanguage).Default(ctx, vendor, name)
+		text, err := host.AccountNeeds(messages, clitext.ClientLanguage, nil).Default(ctx, vendor, name)
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -85,7 +112,7 @@ func accountDefaultRun(messages *clitext.Messages) host.TerminalRun {
 
 func accountLabelRun(messages *clitext.Messages) host.TerminalRun {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		text, err := host.AccountNeeds(messages, clitext.ClientLanguage).LabelRest(ctx, input.Rest)
+		text, err := host.AccountNeeds(messages, clitext.ClientLanguage, nil).LabelRest(ctx, input.Rest)
 		if err != nil {
 			return contracts.Result{}, err
 		}

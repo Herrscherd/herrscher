@@ -49,7 +49,7 @@ func TestAWiredManagerWriteIsAwaitedByTheStopPath(t *testing.T) {
 			t.Fatal(err)
 		}
 		hdl := handlerOver(t, Options{DefaultCmd: "banyan"}, t.TempDir(), world.store, world.supervisor, agent.NewStore(t.TempDir()))
-		wireManagerHandler(hdl, hostPlacer{}, world.sessions)
+		wireManagerHandler(hdl, world.sessions)
 		leaves, err := hdl.SessionSettingsCommands()
 		if err != nil {
 			t.Fatal(err)

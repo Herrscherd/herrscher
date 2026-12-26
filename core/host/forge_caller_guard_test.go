@@ -10,6 +10,8 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -51,7 +53,7 @@ func TestAMemberCannotCloneARepositoryHeHoldsNoAccessTo(t *testing.T) {
 		t.Fatal("the covering gate is not a connectors.Service")
 	}
 	cloned := 0
-	cloner := forgeCloner{forges: hostOfService(service), store: st, clone: func(context.Context, contracts.ForgeCredentials, string, string) (string, error) {
+	cloner := forgeCloner{forges: func() *connectorHost { return hostOfService(service) }, store: st, clone: func(context.Context, contracts.ForgeCredentials, string, string) (string, error) {
 		cloned++
 		return "", nil
 	}}
@@ -64,5 +66,23 @@ func TestAMemberCannotCloneARepositoryHeHoldsNoAccessTo(t *testing.T) {
 	}
 	if !errors.Is(err, connectors.ErrUnknownPrincipal) {
 		t.Fatalf("Clone for a member with no access = %v, want ErrUnknownPrincipal", err)
+	}
+}
+
+func TestARepositoryTheForgeCannotReadIsRefusedInTheWordsOfThePlacement(t *testing.T) {
+	registerOnlyForgePlugin(t, testForgePlugin(nil))
+	st, err := state.LoadState(t.TempDir() + "/state.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, ok := coveringGate(t, prFixtureRepository).(connectors.Service)
+	if !ok {
+		t.Fatal("the covering gate is not a connectors.Service")
+	}
+	cloner := forgeCloner{forges: func() *connectorHost { return hostOfService(service) }, store: st, clone: func(context.Context, contracts.ForgeCredentials, string, string) (string, error) {
+		return "", forge.ErrRepoSpec
+	}}
+	if _, err = cloner.Clone(WithLocalOperator(t.Context()), prFixtureRepository, t.TempDir()); !errors.Is(err, workplace.ErrRepositorySpec) {
+		t.Fatalf("Clone = %v, want ErrRepositorySpec", err)
 	}
 }

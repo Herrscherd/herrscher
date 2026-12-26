@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/launchtest"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -41,10 +42,12 @@ func launchWorld(h *Handler) *launchtest.World {
 	return world
 }
 
-func handlerOver(t *testing.T, homes *home.Desk, sup supervisor, wt Worktrees, st *state.State) *Handler {
+func handlerOver(t *testing.T, homes *home.Desk, sup supervisor, wt workplaceview.Worktrees, st *state.State) *Handler {
 	t.Helper()
-	h := NewHandler(clitext.NewMessages(), homes, sup, wt, &fakeForge{}, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, nil, transcripts.NewCache(quietLog()))
+	hosts := &hostsByName{remoteHosts: unknownHosts{}, st: st, local: wt}
+	h := NewHandler(clitext.NewMessages(), homes, sup, nil, hosts, agent.NewStore(t.TempDir()), st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, nil, transcripts.NewCache(quietLog()))
 	h.folders = foldersOf(t, h)
+	h.places = placesOver(h, hosts, &fakeForge{})
 	launchWorld(h)
 	return h
 }

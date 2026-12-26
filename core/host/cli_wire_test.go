@@ -17,9 +17,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -61,6 +63,12 @@ func (stoppingWorktrees) Scratch(string, string) (string, error) { return "", er
 func (stoppingWorktrees) ScratchPath(string, string) string { return "" }
 
 func (stoppingWorktrees) RemoveScratchAt(string, string) error { return errStopAfterGuard }
+
+type stoppingHosts struct{ hostPlacer }
+
+func (stoppingHosts) Worktrees(string) (workplaceview.Worktrees, error) {
+	return stoppingWorktrees{}, nil
+}
 
 func TestWiredManagerRefusesAnUnknownAccount(t *testing.T) {
 	userHome := t.TempDir()
@@ -239,7 +247,11 @@ func TestWiredManagerRefusesAnAgentOnAnUnregisteredHost(t *testing.T) {
 	if runErr == nil {
 		t.Fatal("session create for an agent on a host that is not registered must be refused")
 	}
-	if !strings.Contains(runErr.Error(), `"elsewhere"`) {
+	unknown, isUnknown := errors.AsType[*fleet.NotFoundError](runErr)
+	if !isUnknown || unknown.Name != "elsewhere" {
 		t.Fatalf("err %q must name the host the agent wants", runErr)
+	}
+	if recorded := st.SnapshotSessions(); len(recorded) != 0 {
+		t.Fatalf("a refused creation recorded %+v", recorded)
 	}
 }

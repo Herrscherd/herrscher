@@ -10,9 +10,8 @@ var catalogKeyShape = regexp.MustCompile(`^[a-z]+(\.[a-z_]+)+$`)
 
 func TestSentinelsReadAsEnglishSentences(t *testing.T) {
 	sentinels := []error{
-		ErrCloneUnsupported,
 		ErrMissingName, ErrMissingTo,
-		ErrNoHostRegistered, ErrSessionLimit,
+		ErrSessionLimit,
 		ErrSessionCloseUnsaved,
 	}
 	for _, sentinel := range sentinels {

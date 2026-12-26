@@ -143,6 +143,7 @@ func TestSessionCreateRegistersAnUnknownProjectOnlyOnceTheSessionIsSaved(t *test
 		t.Fatal(err)
 	}
 	h.st = st
+	h.places = placesOver(h, hostsOf(t, h), &fakeForge{})
 
 	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "fresh"))
 	if !errors.Is(err, errSessionWrite) {
@@ -231,7 +232,7 @@ func TestSessionSetProjectRefusesAProjectOffTheHostList(t *testing.T) {
 	}
 	ctx := localCtx()
 
-	h.SetHosts(&projectGate{fakeHosts: &fakeHosts{name: "box"}, t: t, allowed: "shop"})
+	useHosts(t, h, &projectGate{fakeHosts: &fakeHosts{name: "box"}, t: t, allowed: "shop"})
 	if _, err := h.sessionSetProjectRun(ctx, args("name", "demo", "project", "lib")); !errors.Is(err, errProjectRefused) {
 		t.Fatalf("a target the host does not take: err = %v, want the host refusal", err)
 	}
@@ -239,7 +240,7 @@ func TestSessionSetProjectRefusesAProjectOffTheHostList(t *testing.T) {
 		t.Fatalf("a refused move changed the project to %q", sess.Project)
 	}
 
-	h.SetHosts(&projectGate{fakeHosts: &fakeHosts{name: "box"}, t: t, allowed: "lib"})
+	useHosts(t, h, &projectGate{fakeHosts: &fakeHosts{name: "box"}, t: t, allowed: "lib"})
 	if _, err := h.sessionSetProjectRun(ctx, args("name", "demo", "project", "lib")); err != nil {
 		t.Fatalf("a target the host takes: %v", err)
 	}

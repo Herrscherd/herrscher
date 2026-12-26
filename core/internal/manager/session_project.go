@@ -3,7 +3,6 @@ package manager
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 
@@ -18,39 +17,6 @@ const (
 	projectParam = "project"
 	repoParam    = "repo"
 )
-
-func (h *Handler) resolveRepo(project, repo string) (string, error) {
-	if project == "" {
-		if repo != "" {
-			return "", &cli.InvalidValueError{Field: repoParam, Value: repo, Hint: h.text(clitext.ProjectHintRepoProject, nil)}
-		}
-		return "", nil
-	}
-	registered, found := h.st.FindProject(project)
-	if !found {
-		if repo == "" || repo == project {
-			return project, nil
-		}
-		return "", &projects.RepoNotInProjectError{Repo: repo, Project: project}
-	}
-	if len(registered.Repos) == 0 {
-		return "", &projects.NoRepoError{Name: project}
-	}
-	return pickRepo(registered, repo)
-}
-
-func pickRepo(project projects.Project, repo string) (string, error) {
-	if repo != "" {
-		if slices.Contains(project.Repos, repo) {
-			return repo, nil
-		}
-		return "", &projects.RepoNotInProjectError{Repo: repo, Project: project.Name}
-	}
-	if len(project.Repos) == 1 {
-		return project.Repos[0], nil
-	}
-	return "", &projects.RepoAmbiguousError{Project: project.Name, Repos: project.Repos}
-}
 
 func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)

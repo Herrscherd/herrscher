@@ -11,7 +11,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 )
 
 type fakeHosts struct {
@@ -41,7 +43,7 @@ func (f *fakeHosts) check(name string) error {
 	return nil
 }
 
-func (f *fakeHosts) Worktrees(name string) (Worktrees, error) {
+func (f *fakeHosts) Worktrees(name string) (workplaceview.Worktrees, error) {
 	if err := f.check(name); err != nil {
 		return nil, err
 	}
@@ -89,7 +91,7 @@ func handlerWithHosts(t *testing.T) (*Handler, *fakeHosts, *fakeWT, *state.State
 		t.Fatal(err)
 	}
 	hs := &fakeHosts{name: "build1", wt: &fakeWT{path: "/srv/work/demo-wt", scratchBase: t.TempDir()}, workspace: "/srv/work"}
-	h.SetHosts(hs)
+	useHosts(t, h, hs)
 	return h, hs, localWT, st
 }
 
@@ -365,8 +367,8 @@ func TestSessionCreateOnHostDoesNotTakeTheWorktreeARenamedRemoteSessionKept(t *t
 	renameSession(t, h, "alpha", "beta")
 
 	_, err := h.sessionCreateRun(localCtx(), args("name", "alpha", "host", "build1", "project", "app"))
-	if !errors.Is(err, ErrWorkspaceTaken) {
-		t.Fatalf("err = %v, want %v", err, ErrWorkspaceTaken)
+	if !errors.Is(err, workplace.ErrTaken) {
+		t.Fatalf("err = %v, want %v", err, workplace.ErrTaken)
 	}
 	if len(hs.wt.created) != 1 {
 		t.Fatalf("the refused create asked the host for a worktree: %v", hs.wt.created)

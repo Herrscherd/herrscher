@@ -15,7 +15,7 @@ func TestSessionSwitchOfARemoteSessionKeepsItsRecordAndRestartsItsRemoteBridge(t
 		t.Fatal(err)
 	}
 	h.SetSeeder(func(_, _ string) bool { return true })
-	h.SetHosts(&fakeHosts{name: "box1"})
+	useHosts(t, h, &fakeHosts{name: "box1"})
 
 	if _, err := h.sessionSwitchRun(context.Background(), args(
 		"name", "delta", "vendor", "cedar", "cmd", "cedar --model gum-5-cedar", "handoff", "none",
@@ -41,7 +41,7 @@ func TestSessionSwitchOfARemoteSessionRestoresItsRecordWhenTheRemoteRestartFails
 		t.Fatal(err)
 	}
 	h.SetSeeder(func(_, _ string) bool { return true })
-	h.SetHosts(&fakeHosts{name: "box1"})
+	useHosts(t, h, &fakeHosts{name: "box1"})
 	sup.stopErrs = []error{errors.New("ssh: connection refused")}
 
 	if _, err := h.sessionSwitchRun(context.Background(), args(

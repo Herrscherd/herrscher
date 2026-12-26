@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -47,8 +48,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	project, _ := input.Lookup("project")
-	placeSlot, readyErr := h.checkHostReadyForSession(ctx, req.hostName, req.name, project)
+	placeSlot, readyErr := h.hs.ReadyForSession(ctx, req.hostName, req.name, input.Get(projectParam))
 	if readyErr != nil {
 		return contracts.Result{}, readyErr
 	}
@@ -57,13 +57,9 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	defer place.space.claim.Release()
-	approvalsNote := h.approvalsNote(req, place.space)
-	runDir := place.space.path
-	if runDir == "" {
-		runDir = place.repo
-	}
-	sess := newSessionRecord(req, place.space, place.project, place.repoName, runDir)
+	defer place.Release()
+	approvalsNote := h.approvalsNote(req, place)
+	sess := newSessionRecord(req, place.Placed)
 	sess.Guest = actor.Guest
 	sess.Person = actor.SessionOwner()
 	opened, err := h.homes.Open(ctx, req.talks, h.st.QualifiedName(req.name), h.noticeLanguage(req.lang))
@@ -71,13 +67,13 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		if _, unsupported := errors.AsType[*home.UnsupportedTypeError](err); unsupported {
 			return contracts.Result{}, err
 		}
-		return contracts.Result{}, errors.Join(err, h.rollbackPlacement(ctx, place, req.name))
+		return contracts.Result{}, errors.Join(err, h.places.Undo(ctx, place.Placed))
 	}
 	sess.ChannelID, sess.Owned, sess.Type = opened.Channel, opened.Owned, opened.Type
 	sess.GatewayOpenedAt = h.channelOpenedAt(sess, opened)
 	sess.Approvals = req.mode
 	if err := h.persisted(func() error { return h.st.AddSessionInSlot(sess, placeSlot) }); err != nil {
-		rollbackErr := h.rollbackPlacement(ctx, place, req.name)
+		rollbackErr := h.places.Undo(ctx, place.Placed)
 		if note := h.tidyChannel(ctx, sess); note != "" {
 			h.log.Warn("channel rollback", "session", req.name, "note", note)
 		}
@@ -89,7 +85,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	h.announceAccount(ctx, req, sess.ChannelID)
 	lang := h.noticeLanguage(req.lang)
 	banner := h.renderNotices(lang, notices)
-	if place.home {
+	if place.Homeless {
 		banner = h.homeBanner(lang, banner)
 	}
 	if req.hostName != "" {
@@ -129,13 +125,13 @@ func (h *Handler) sendSessionBanner(ctx context.Context, req createRequest, chan
 
 func sessionCreateNotices(place placement, req createRequest) []contracts.Notice {
 	var notices []contracts.Notice
-	if !place.home {
-		notices = append(notices, sessionBannerNotice(place.repo, req.name, place.space.path, req.branchName(place.wt), req.runtime.Cmd, req.runtime.Model, req.shared))
+	if !place.Homeless {
+		notices = append(notices, sessionBannerNotice(place.Directory, req.name, place.Folder, place.Branch, req.runtime.Cmd, req.runtime.Model, req.shared))
 	}
 	if notice, ok := mcpProfileNotice(place.mcp); ok {
 		notices = append(notices, notice)
 	}
-	if notice, ok := baseIgnoredNotice(req.base, place.space.base, req.shared); ok {
+	if notice, ok := baseIgnoredNotice(place.Asked, place.Base, req.shared); ok {
 		notices = append(notices, notice)
 	}
 	return notices
@@ -167,21 +163,11 @@ func (h *Handler) checkProjectOn(hostName, project string) error {
 		_, err := h.st.ProjectHostFor(project, fleet.Local)
 		return h.projectFault(project, err)
 	}
-	if h.hs == nil {
-		return nil
-	}
 	return h.hs.CheckProject(hostName, project)
 }
 
 type createChoices struct {
 	mode, base, branch, lang string
-}
-
-func (req createRequest) branchName(worktrees Worktrees) string {
-	if req.branch != "" {
-		return req.branch
-	}
-	return worktrees.Branch(req.name)
 }
 
 func (h *Handler) parseCreateName(input contracts.Input) (string, error) {
@@ -288,11 +274,11 @@ func homeWish(input contracts.Input, current home.Ref) home.Wish {
 	return home.Wish{Current: current, Under: input.Get("under"), Adopted: input.Get("channel-id"), Terminal: input.Bool("terminal-only")}
 }
 
-func newSessionRecord(req createRequest, space workspace, project, repo, runDir string) state.Session {
+func newSessionRecord(req createRequest, placed workplace.Placed) state.Session {
 	runtime, options := req.runtime, req.options
 	return state.Session{
 		Name: req.name, Cmd: runtime.Cmd, Backend: runtime.Backend, Vendor: runtime.Vendor, ModelID: runtime.Model,
-		Worktree: space.path, Scratch: space.scratch, Dir: runDir, Base: space.base, Project: project, Repo: repo, Agent: runtime.Agent,
+		Worktree: placed.Folder, Scratch: placed.Scratch, Dir: placed.RunsIn(), Base: placed.Base, Project: placed.Project, Repo: placed.Repository, Agent: runtime.Agent,
 		MemoryProject: options.memProject, MemoryAgent: options.memAgent, ProjectPinned: options.projectPinned,
 		Parent: options.parent, Gateways: options.gateways, Extractor: options.extractor, Journal: options.journal,
 		ConsolidateEvery: options.consolidateEvery, CostCap: options.caps.cost, TokenCap: options.caps.tokens,

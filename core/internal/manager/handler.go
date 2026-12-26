@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -25,8 +26,7 @@ type Handler struct {
 	notices               noticeRouter
 	projects              projectChanges
 	sup                   supervisor
-	wt                    Worktrees
-	fg                    forges
+	places                *workplace.Desk
 	agents                agentStore
 	st                    *state.State
 	folders               Folders
@@ -46,28 +46,6 @@ type Handler struct {
 	hs                    Hosts
 	language              func() i18n.Language
 	writes                WriteTracker
-}
-
-// SetHosts wires the placement resolver. Without it every session is local,
-// which is exactly what herrscher did before hosts existed.
-func (h *Handler) SetHosts(hs Hosts) { h.hs = hs }
-
-func (h *Handler) worktreesOn(hostName string) (Worktrees, string, error) {
-	if hostName == "" || h.hs == nil {
-		if hostName != "" {
-			return nil, "", h.noHostRegistered(hostName)
-		}
-		return h.wt, h.st.WorkspaceRoot(), nil
-	}
-	worktrees, err := h.hs.Worktrees(hostName)
-	if err != nil {
-		return nil, "", err
-	}
-	workspaceRoot, err := h.hs.Workspace(hostName)
-	if err != nil {
-		return nil, "", err
-	}
-	return worktrees, workspaceRoot, nil
 }
 
 // SetLanguageSource wires where the operator language the messages of the session verbs render in is read. It falls back to English when undefined.
@@ -112,21 +90,19 @@ func (h *Handler) SetSessionStart(fn func(name string) (release func(), ok bool)
 }
 
 // NewHandler builds a Handler. homes opens and tidies the conversations of the
-// sessions. chooser decides what each session runs on. approvals knows which
+// sessions. places gives them their folders. hosts says what the other machines
+// take. chooser decides what each session runs on. approvals knows which
 // approval modes its backends hold. partDir is the directory under which
 // per-session participant journals live (participants/<name>.log). agents owns the
 // durable agent homes used to provision sessions. folders writes what the backend
 // of a session reads in its folder. folds is the transcript reader it shares with
 // every other view of the sessions.
-func NewHandler(messages *clitext.Messages, homes *home.Desk, sup supervisor, wt Worktrees, fg forges, agents agentStore, st *state.State, chooser *launch.Chooser, approvals Approvals, partDir string, defaultGateways []string, folders Folders, folds *transcripts.Cache) *Handler {
-	return &Handler{clock: time.Now, projectionRetireBound: SkillProjectionRetireBound, log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, homes: homes, sup: sup, wt: wt, fg: fg, agents: agents, st: st, folders: folders, launch: chooser, approvals: approvals, partDir: partDir, defaultGateways: defaultGateways, folds: folds}
+func NewHandler(messages *clitext.Messages, homes *home.Desk, sup supervisor, places *workplace.Desk, hosts Hosts, agents agentStore, st *state.State, chooser *launch.Chooser, approvals Approvals, partDir string, defaultGateways []string, folders Folders, folds *transcripts.Cache) *Handler {
+	return &Handler{clock: time.Now, projectionRetireBound: SkillProjectionRetireBound, log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, homes: homes, sup: sup, places: places, hs: hosts, agents: agents, st: st, folders: folders, launch: chooser, approvals: approvals, partDir: partDir, defaultGateways: defaultGateways, folds: folds}
 }
 
 // SetProjectChanges wires the announcement of a session that changes its project, to its gateways and to the events socket.
 func (h *Handler) SetProjectChanges(changes projectChanges) { h.projects = changes }
-
-// SetForges gives the handler the forge connections that serve the forge commands.
-func (h *Handler) SetForges(fg forges) { h.fg = fg }
 
 // PartDir returns the participants journal directory (used by tests/wiring).
 func (h *Handler) PartDir() string { return h.partDir }

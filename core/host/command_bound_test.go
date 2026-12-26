@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -67,7 +68,7 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 		"approve ask":      consent.HookBound,
 		"host provision":   service.BuildTimeout + 5*time.Minute,
 		"usage":            usage.MaxLimitsTimeout,
-		"session create":   manager.HostRoomWait + manager.CloneTimeout + 5*time.Second,
+		"session create":   manager.HostRoomWait + workplace.CloneTimeout + 5*time.Second,
 		"session resume":   manager.HostRoomWait + 5*time.Second,
 		"session commit":   sessionGitLimit,
 		"session rewind":   sessionGitLimit,
@@ -96,14 +97,14 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 
 func TestDeclaredBoundsAreTheSumOfTheirNamedTerms(t *testing.T) {
 	bounds := declaredBounds(t)
-	spawn := []time.Duration{manager.HostRoomWait, manager.CloneTimeout}
+	spawn := []time.Duration{manager.HostRoomWait, workplace.CloneTimeout}
 	rounds := fleet.DefaultRounds()
 	terms := map[string][]time.Duration{
 		"host check":       {rounds.Version, rounds.Reach, rounds.Probe},
 		"host add":         {contracts.DefaultBound, service.BuildTimeout, 5 * time.Minute},
 		"session shell":    {approval.MaxWait, shellTimeout},
 		"session move":     {relocation.WaitLimit, relocation.RunLimit},
-		"session create":   {manager.HostRoomWait, manager.CloneTimeout, 5 * time.Second},
+		"session create":   {manager.HostRoomWait, workplace.CloneTimeout, 5 * time.Second},
 		"session resume":   {manager.HostRoomWait, 5 * time.Second},
 		"host provision":   {service.BuildTimeout, 5 * time.Minute},
 		"session merge":    {sessionGitLimit, sessionGitLimit},

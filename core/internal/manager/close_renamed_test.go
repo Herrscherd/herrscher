@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -43,7 +44,7 @@ func TestARefusedCloseOfARenamedSessionNamesItsRealBranch(t *testing.T) {
 	if err == nil {
 		t.Fatal("a dirty worktree must refuse the close")
 	}
-	kept, ok := errors.AsType[*dirtyWorktreeError](err)
+	kept, ok := errors.AsType[*workplace.DirtyError](err)
 	if !ok || kept.KeptBranch() != "session/inst/alpha" {
 		t.Fatalf("refusal %v, want it to keep session/inst/alpha", err)
 	}

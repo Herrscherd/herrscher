@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net"
 	"sync"
 	"time"
@@ -21,6 +22,7 @@ const AnnounceInterval = 2 * time.Second
 const (
 	announceMargin   = 500 * time.Millisecond
 	announceLateness = time.Second
+	goneAfter        = 3 * AnnounceInterval
 )
 
 var (
@@ -46,16 +48,26 @@ type rivals struct {
 
 type hearing struct {
 	first, last time.Time
+	reported    bool
 }
 
 func (h hearing) outlives(other hearing) bool {
 	return h.last.Sub(other.first) > announceLateness
 }
 
+func (h hearing) goneBy(now time.Time) bool {
+	return now.Sub(h.last) > goneAfter
+}
+
 type heardMemory struct {
 	announced transport.Announcement
 	since     time.Time
 	clash     *rivals
+}
+
+type servedMemory struct {
+	speaker  announcer
+	onSecond func(second announcer)
 }
 
 func (m heardMemory) found() bool { return !m.since.IsZero() }
@@ -69,6 +81,7 @@ type remoteWatch struct {
 	mu       sync.Mutex
 	current  heardMemory
 	hearings map[announcer]hearing
+	served   *servedMemory
 }
 
 func newRemoteWatch(instance string, admit func(addr string) bool, onRejected func(error)) *remoteWatch {
@@ -104,6 +117,9 @@ func (w *remoteWatch) follow(announcement transport.Announcement) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	now, speaker := time.Now(), announcerOf(announcement)
+	if w.served != nil {
+		maps.DeleteFunc(w.hearings, func(_ announcer, heard hearing) bool { return heard.goneBy(now) })
+	}
 	if speaker != announcerOf(w.current.announced) {
 		w.current.since = now
 	}
@@ -117,6 +133,36 @@ func (w *remoteWatch) follow(announcement transport.Announcement) {
 	if w.current.clash == nil {
 		w.current.clash = w.rivalsOf(speaker)
 	}
+	if w.served != nil {
+		w.reportSecondMemories()
+	}
+}
+
+func (w *remoteWatch) reportSecondMemories() {
+	served, alive := w.hearings[w.served.speaker]
+	if !alive {
+		return
+	}
+	for other, heard := range w.hearings {
+		if other == w.served.speaker || heard.reported || !served.outlives(heard) || !heard.outlives(served) {
+			continue
+		}
+		heard.reported = true
+		w.hearings[other] = heard
+		w.served.onSecond(other)
+	}
+}
+
+func (w *remoteWatch) serve(speaker announcer, onSecond func(second announcer)) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.served = &servedMemory{speaker: speaker, onSecond: onSecond}
+}
+
+func (w *remoteWatch) release() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.served = nil
 }
 
 func (w *remoteWatch) rivalsOf(speaker announcer) *rivals {
@@ -188,6 +234,23 @@ func (r *Resolver) noMemory(cause error) error {
 		return r.messages.CausedFailure(i18n.English, cause, clitext.RemoteNoRemote, nil)
 	}
 	return r.messages.CausedFailure(i18n.English, cause, clitext.RemoteNoInstance, clitext.Params{clitext.ParamInstance: r.instance})
+}
+
+func (r *Resolver) listenWhileServing(speaker announcer, watch *remoteWatch, stop func()) {
+	if r.keepListening == nil || r.instance != "" {
+		stop()
+		return
+	}
+	watch.serve(speaker, func(second announcer) { r.warnSecondMemory(speaker, second) })
+	r.keepListening(func() {
+		watch.release()
+		stop()
+	})
+}
+
+func (r *Resolver) warnSecondMemory(served, second announcer) {
+	r.log.Warn("a second memory announces itself, the one that serves this daemon goes on: stop the one too many, or give each its own name with --instance and put the right one in HERRSCHER_MEMORY_INSTANCE",
+		"serving", served.String(), "second", second.String())
 }
 
 func (r *Resolver) watchAnnouncements() (*remoteWatch, func(), error) {

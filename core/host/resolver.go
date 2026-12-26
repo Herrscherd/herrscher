@@ -51,6 +51,7 @@ type Resolver struct {
 	retryBudget    time.Duration
 	attemptTimeout time.Duration
 	dialMemory     func(context.Context) (contracts.Memory, error)
+	keepListening  func(stop func())
 	now            func() time.Time
 	sleep          func(time.Duration) <-chan time.Time
 
@@ -274,14 +275,20 @@ func (r *Resolver) addrAllowed(addr string) bool {
 }
 
 func (r *Resolver) dialRemoteMemoryOnce(ctx context.Context) (contracts.Memory, error) {
-	watch, closeConn, err := r.watchAnnouncements()
+	watch, stop, err := r.watchAnnouncements()
 	if err != nil {
 		return nil, err
 	}
-	defer closeConn()
 	announced, err := r.awaitMemory(ctx, watch)
 	if err != nil {
+		stop()
 		return nil, err
 	}
-	return transport.DialMemory(ctx, announced, r.creds)
+	mem, err := transport.DialMemory(ctx, announced, r.creds)
+	if err != nil {
+		stop()
+		return nil, err
+	}
+	r.listenWhileServing(announcerOf(announced), watch, stop)
+	return mem, nil
 }

@@ -20,7 +20,7 @@ func storeIn(t *testing.T) Store {
 }
 
 func openingAt(at time.Time, skill, session, turn string) Opening {
-	return Opening{Time: at, Skill: skill, Version: 2, Agent: "claude", Session: session, Project: "herrscher", Turn: turn}
+	return Opening{Time: at, Skill: skill, Version: 2, Agent: "builder", Session: session, Project: "herrscher", Turn: turn}
 }
 
 func TestRecordKeepsEachOpeningAndReadsItBackInThePeriod(t *testing.T) {
@@ -154,5 +154,42 @@ func TestOpeningsOfAMissingDirectoryAreEmpty(t *testing.T) {
 	got, unreadable, err := store.Openings(openingNow().AddDate(0, 0, -7), openingNow())
 	if err != nil || len(got) != 0 || len(unreadable) != 0 {
 		t.Fatalf("Openings = %+v, %v, %v; want nothing and no error", got, unreadable, err)
+	}
+}
+
+func TestRecordWritesATurnTakenUpAgainAfterMidnightOnce(t *testing.T) {
+	store := storeIn(t)
+	lateEvening := openingNow().Add(-13 * time.Hour)
+	if err := store.Record(context.Background(), []Opening{openingAt(lateEvening, "deploy", "s1", "t1")}); err != nil {
+		t.Fatalf("Record: %v", err)
+	}
+	again := []Opening{openingAt(openingNow(), "deploy", "s1", "t1"), openingAt(openingNow(), "review", "s1", "t1")}
+	if err := store.Record(context.Background(), again); err != nil {
+		t.Fatalf("Record after midnight: %v", err)
+	}
+	got, _, err := store.Openings(lateEvening, openingNow())
+	if err != nil {
+		t.Fatalf("Openings: %v", err)
+	}
+	if len(got) != 2 || got[0].Skill != "deploy" || got[1].Skill != "review" {
+		t.Fatalf("Openings = %+v, want deploy once and review", got)
+	}
+}
+
+func TestRecordKeepsTheOpeningWhenTheDayBeforeCannotBeRead(t *testing.T) {
+	store := storeIn(t)
+	yesterday := filepath.Join(store.Dir, dayfiles.FileName(openingNow().AddDate(0, 0, -1)))
+	if err := os.MkdirAll(yesterday, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Record(context.Background(), []Opening{openingAt(openingNow(), "deploy", "s1", "t1")}); err == nil {
+		t.Fatal("Record = nil, want the unreadable day reported")
+	}
+	got, _, err := store.Openings(openingNow().Add(-time.Hour), openingNow())
+	if err != nil {
+		t.Fatalf("Openings: %v", err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("Openings = %+v, want the opening of the day kept", got)
 	}
 }

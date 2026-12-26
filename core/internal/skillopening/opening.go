@@ -29,11 +29,6 @@ type Opening struct {
 	Turn    string    `json:"turn,omitempty"`
 }
 
-// Sink takes the openings of a finished turn. The bridge calls it once per turn, and a failure never stops the turn.
-type Sink interface {
-	Record(ctx context.Context, openings []Opening) error
-}
-
 // Store is the directory of the daily opening files.
 type Store struct {
 	Dir string
@@ -50,7 +45,7 @@ func keyOf(opening Opening) dedupeKey {
 	return dedupeKey{session: opening.Session, turn: opening.Turn, skill: opening.Skill}
 }
 
-// Record appends the openings to the files of their days. An opening of a turn already written for the same session and skill is not written again, so a turn that is resumed or sent twice counts once.
+// Record appends the openings to the files of their days. An opening of a turn already written for the same session and skill is not written again, so a turn taken up again the same day or the next one counts once.
 func (s Store) Record(ctx context.Context, openings []Opening) error {
 	byDay := make(map[string][]Opening)
 	for index := range openings {
@@ -71,8 +66,9 @@ func (s Store) recordDay(ctx context.Context, name string, openings []Opening) e
 		if err != nil {
 			return err
 		}
-		seen := make(map[dedupeKey]bool, len(written))
-		for _, opening := range written {
+		dayBefore, beforeErr := readDayIn(root, dayfiles.FileName(openings[0].Time.AddDate(0, 0, -1)))
+		seen := make(map[dedupeKey]bool, len(written)+len(dayBefore))
+		for _, opening := range slices.Concat(dayBefore, written) {
 			seen[keyOf(opening)] = true
 		}
 		var data []byte
@@ -89,10 +85,10 @@ func (s Store) recordDay(ctx context.Context, name string, openings []Opening) e
 			data = append(append(data, line...), '\n')
 		}
 		if len(data) == 0 {
-			return nil
+			return beforeErr
 		}
 		_, err = jsonl.AppendLineIn(root, name, data, dayfiles.FileMode)
-		return err
+		return errors.Join(beforeErr, err)
 	})
 }
 

@@ -2,11 +2,10 @@ package host
 
 import (
 	"context"
-	"path"
 	"path/filepath"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/internal/skillopening"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -18,7 +17,7 @@ func skillOpeningStore(statePath string) skillopening.Store {
 }
 
 // SkillOpeningsOf is the sink where the bridge of the session named session records the skills it opens. Each opening gets the session and the project the state gives it.
-func SkillOpeningsOf(statePath, session string) skillopening.Sink {
+func SkillOpeningsOf(statePath, session string) bridge.SkillOpeningSink {
 	return sessionOpenings{store: skillOpeningStore(statePath), statePath: statePath, session: session}
 }
 
@@ -28,15 +27,23 @@ type sessionOpenings struct {
 	session   string
 }
 
-func (s sessionOpenings) Record(ctx context.Context, openings []skillopening.Opening) error {
+func (s sessionOpenings) Record(ctx context.Context, opened []bridge.SkillOpening) error {
 	live, err := state.ReadState(s.statePath)
 	if err != nil {
 		return err
 	}
 	found, _ := live.FindSession(s.session)
-	for index := range openings {
-		openings[index].Session = s.session
-		openings[index].Project = found.Project
+	openings := make([]skillopening.Opening, 0, len(opened))
+	for _, opening := range opened {
+		openings = append(openings, skillopening.Opening{
+			Time:    opening.Time,
+			Skill:   opening.Skill,
+			Version: opening.Version,
+			Agent:   opening.Agent,
+			Session: s.session,
+			Project: found.Project,
+			Turn:    opening.Turn,
+		})
 	}
 	return s.store.Record(ctx, openings)
 }
@@ -45,28 +52,4 @@ func (s sessionOpenings) Record(ctx context.Context, openings []skillopening.Ope
 func SkillOpeningsReader(statePath string) func(since, now time.Time) ([]skillopening.Opening, []string, error) {
 	store := skillOpeningStore(statePath)
 	return store.Openings
-}
-
-func providedSkills(placed map[string]int, diverged []string) map[string]int {
-	copies := make(map[string]bool, len(diverged))
-	for _, key := range diverged {
-		copies[key] = true
-	}
-	provided := make(map[string]int, len(placed))
-	for name, version := range placed {
-		if divergedInAnyDir(copies, name) {
-			continue
-		}
-		provided[name] = version
-	}
-	return provided
-}
-
-func divergedInAnyDir(copies map[string]bool, name string) bool {
-	for _, dir := range declaration.SkillsDirs() {
-		if copies[path.Join(dir, name)] {
-			return true
-		}
-	}
-	return false
 }

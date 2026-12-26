@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/skillopening"
 )
 
 type blockingOpeningSink struct {
@@ -19,7 +18,7 @@ type blockingOpeningSink struct {
 	release chan struct{}
 }
 
-func (s *blockingOpeningSink) Record(context.Context, []skillopening.Opening) error {
+func (s *blockingOpeningSink) Record(context.Context, []SkillOpening) error {
 	close(s.entered)
 	<-s.release
 	return nil

@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/skillopening"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -36,7 +35,7 @@ type HiddenReader func() (map[string]bool, error)
 type Projection struct {
 	Dir      string
 	Sync     func() (ProjectionReport, error)
-	Openings skillopening.Sink
+	Openings SkillOpeningSink
 }
 
 // ProjectionReport is what a sync left in place or moved: the copies a person changed by hand, the modified copies set aside because their skill is no longer active for the session, and the active skills the session's person cannot see, which are not projected. Provided gives the version of each skill whose copy is left in place, which holds even when the sync failed.

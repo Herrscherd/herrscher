@@ -15,6 +15,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/sshpolicy"
 	"github.com/Herrscherd/herrscher/internal/filelock"
@@ -129,12 +130,12 @@ func TestLimitsBoundsCoverTheirVerbs(t *testing.T) {
 	}
 }
 
-func sshCommandSeenBy(t *testing.T, env []string) string {
+func sshCommandSeenByGit(t *testing.T) string {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "sh", "-c", `printf %s "$GIT_SSH_COMMAND"`)
 	var out bytes.Buffer
 	cmd.Stdout = &out
-	cmd.Env = env
+	cmd.Env = os.Environ()
 	if err := runGit(t.Context(), cmd); err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +143,8 @@ func sshCommandSeenBy(t *testing.T, env []string) string {
 }
 
 func TestGitRunsWithANonInteractiveSSHCommand(t *testing.T) {
-	seen := sshCommandSeenBy(t, []string{"PATH=" + os.Getenv("PATH")})
+	gitenvtest.WithoutChosenSSH(t)
+	seen := sshCommandSeenByGit(t)
 	if seen != sshpolicy.GitCommand() {
 		t.Fatalf("GIT_SSH_COMMAND = %q, want the non-interactive command", seen)
 	}
@@ -150,9 +152,26 @@ func TestGitRunsWithANonInteractiveSSHCommand(t *testing.T) {
 
 func TestGitKeepsTheOperatorsSSHCommand(t *testing.T) {
 	const operator = "ssh -i /keys/deploy"
-	seen := sshCommandSeenBy(t, []string{"PATH=" + os.Getenv("PATH"), "GIT_SSH_COMMAND=" + operator})
+	t.Setenv("GIT_SSH_COMMAND", operator)
+	seen := sshCommandSeenByGit(t)
 	if seen != operator {
 		t.Fatalf("GIT_SSH_COMMAND = %q, want the operator's %q", seen, operator)
+	}
+}
+
+func TestGitKeepsTheOperatorsGitSSH(t *testing.T) {
+	gitenvtest.WithoutChosenSSH(t)
+	t.Setenv("GIT_SSH", "/usr/bin/operator-ssh")
+	if seen := sshCommandSeenByGit(t); seen != "" {
+		t.Fatalf("GIT_SSH_COMMAND = %q, want it unset so that git runs the GIT_SSH of the operator", seen)
+	}
+}
+
+func TestGitKeepsTheOperatorsGlobalCoreSSHCommand(t *testing.T) {
+	gitenvtest.WithoutChosenSSH(t)
+	gitenvtest.IsolateGlobalConfig(t, "[core]\n\tsshCommand = operator-ssh\n")
+	if seen := sshCommandSeenByGit(t); seen != "" {
+		t.Fatalf("GIT_SSH_COMMAND = %q, want it unset so that git runs the core.sshCommand of the operator", seen)
 	}
 }
 

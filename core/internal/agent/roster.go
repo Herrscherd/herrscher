@@ -246,3 +246,23 @@ func namedInUse(read func() (string, error), get func(string) (Agent, bool), log
 	}
 	return name
 }
+
+// StoreAvatar keeps a picture of an agent under the pictures shared by every agent and returns its value.
+func (r *Roster) StoreAvatar(name string, content []byte) (string, error) {
+	return r.needs.Store.StoreAvatar(name, content)
+}
+
+// ReadAvatar returns the bytes of a picture kept by StoreAvatar.
+func (r *Roster) ReadAvatar(value string) ([]byte, error) {
+	return r.needs.Store.ReadAvatar(value)
+}
+
+// AvatarVersions returns the pictures an agent has stored, the most recent first.
+func (r *Roster) AvatarVersions(name string) ([]AvatarVersion, error) {
+	return r.needs.Store.AvatarVersions(name)
+}
+
+// SetAvatarFrame keeps the framing of the picture of an agent.
+func (r *Roster) SetAvatarFrame(name string, frame AvatarFrame) error {
+	return r.needs.Store.SetAvatarFrame(name, frame)
+}

@@ -29,7 +29,10 @@ const (
 	knownHost  = "vps-1"
 )
 
-var errUnknownModel = errors.New("unknown model")
+var (
+	errUnknownModel = errors.New("unknown model")
+	errNoConnector  = errors.New("no connector")
+)
 
 type desk struct {
 	reg      *cli.Registry
@@ -39,6 +42,7 @@ type desk struct {
 	reviewed []string
 	memories map[string]int
 	lang     i18n.Language
+	plugin   func(ctx context.Context, args []string) (contracts.Result, error)
 }
 
 func newDesk(t *testing.T, tokenHolders ...string) *desk {
@@ -58,6 +62,7 @@ func newDesk(t *testing.T, tokenHolders ...string) *desk {
 	err := agentcmd.Mount(opened.reg, agentcmd.Needs{
 		Messages: clitext.NewMessages(),
 		Language: func() i18n.Language { return opened.lang },
+		Plugin:   opened.invoke,
 		Memories: func(_ context.Context, name string) (int, bool) {
 			count, known := opened.memories[name]
 			return count, known
@@ -92,6 +97,13 @@ func vendorOf(modelID string) (string, error) {
 		return "cedar", nil
 	}
 	return "", errUnknownModel
+}
+
+func (d *desk) invoke(ctx context.Context, args []string) (contracts.Result, error) {
+	if d.plugin == nil {
+		return contracts.Result{}, errNoConnector
+	}
+	return d.plugin(ctx, args)
 }
 
 func (d *desk) run(t *testing.T, argv ...string) (string, error) {

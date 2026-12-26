@@ -80,6 +80,7 @@ type shownView struct {
 	Reviews      []string            `json:"reviews"`
 	MemoryCount  *int                `json:"memoryCount,omitempty"`
 	SoulSessions []agent.SoulSession `json:"soulSessions"`
+	AvatarFrame  *agent.AvatarFrame  `json:"avatarFrame,omitempty"`
 }
 
 func (c commands) list(_ context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -207,6 +208,7 @@ func viewOfProfile(profile *agent.Profile) shownView {
 		MemoryBudget: memoryBudgetView{RecallTokens: profile.Memory.RecallTokens},
 		SkillsBudget: skillsBudgetView{MenuTokens: profile.Skills.MenuTokens, ExpansionTokens: profile.Skills.ExpansionTokens},
 		CreatedAt:    current.CreatedAt,
+		AvatarFrame:  current.AvatarFrame,
 		SessionCount: profile.SessionCount,
 		Reviews:      cli.Rows(profile.Reviews),
 	}

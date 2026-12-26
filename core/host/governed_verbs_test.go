@@ -34,6 +34,8 @@ func governedReads() []string {
 		"agent list",
 		"agent show",
 		"agent soul history",
+		"agent avatar versions",
+		"agent avatar content",
 		"approve granted",
 		"approve list",
 		"approve rules",
@@ -100,6 +102,8 @@ func governedReads() []string {
 func governedLevels() map[string]contracts.Level {
 	m := make(map[string]contracts.Level, 100)
 	m["agent create"] = contracts.LevelWrite
+	m["agent avatar store"] = contracts.LevelWrite
+	m["agent avatar frame"] = contracts.LevelWrite
 	m["agent delete"] = contracts.LevelWrite
 	m["agent rename"] = contracts.LevelWrite
 	m["agent set-account"] = contracts.LevelWrite

@@ -290,6 +290,7 @@ const (
 	ParamLevel       = "Level"
 	ParamResource    = "Resource"
 	ParamFailure     = "Failure"
+	ParamFormat      = "Format"
 	ParamWait        = "Wait"
 	ParamModel       = "Model"
 	ParamCount       = "Count"

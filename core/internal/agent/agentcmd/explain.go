@@ -3,6 +3,7 @@ package agentcmd
 import (
 	"context"
 	"errors"
+	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -34,6 +35,25 @@ func (c commands) explain(err error) error {
 	}
 	if unreadable, found := errors.AsType[*agent.UnreadableError](err); found {
 		return c.unreadable(unreadable)
+	}
+	if refused, found := errors.AsType[*agent.AvatarRefusedError](err); found {
+		return c.avatarRefused(refused)
+	}
+	return err
+}
+
+func (c commands) avatarRefused(err *agent.AvatarRefusedError) error {
+	switch err.Reason {
+	case agent.AvatarRefusedFormat:
+		return c.failure(err, clitext.HostErrAvatarFormat, nil)
+	case agent.AvatarRefusedBytes:
+		return c.failure(err, clitext.HostErrAvatarBytes, clitext.Params{clitext.ParamMax: strconv.Itoa(agent.MaxAvatarBytes)})
+	case agent.AvatarRefusedSide:
+		return c.failure(err, clitext.HostErrAvatarSide, clitext.Params{clitext.ParamMax: strconv.Itoa(agent.MaxAvatarSide)})
+	case agent.AvatarRefusedValue:
+		return c.failure(err, clitext.HostErrAvatarValue, nil)
+	case agent.AvatarRefusedMissing:
+		return c.failure(err, clitext.HostErrAvatarMissing, nil)
 	}
 	return err
 }

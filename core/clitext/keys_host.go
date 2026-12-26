@@ -14,6 +14,17 @@ const (
 	HostAgentListEmpty              = "cli.host.agent.list_empty"
 	HostAgentSoulUpdated            = "cli.host.agent.soul_updated"
 	HostAgentSoulHistoryEmpty       = "cli.host.agent.soul_history_empty"
+	HostAgentAvatarStored           = "cli.host.agent.avatar_stored"
+	HostAgentAvatarVersionsEmpty    = "cli.host.agent.avatar_versions_empty"
+	HostAgentAvatarFrameSet         = "cli.host.agent.avatar_frame_set"
+	HostAgentAvatarContent          = "cli.host.agent.avatar_content"
+	HostErrMissingAvatarFile        = "cli.host.err.missing_avatar_file"
+	HostErrMissingAvatarValue       = "cli.host.err.missing_avatar_value"
+	HostErrAvatarFormat             = "cli.host.err.avatar_format"
+	HostErrAvatarBytes              = "cli.host.err.avatar_bytes"
+	HostErrAvatarSide               = "cli.host.err.avatar_side"
+	HostErrAvatarValue              = "cli.host.err.avatar_value"
+	HostErrAvatarMissing            = "cli.host.err.avatar_missing"
 	HostAgentSharedSoulEmpty        = "cli.host.agent.shared_soul_empty"
 	HostAgentSharedSoulSet          = "cli.host.agent.shared_soul_set"
 	HostAgentSharedSoulCleared      = "cli.host.agent.shared_soul_cleared"
@@ -236,6 +247,17 @@ func hostKeys() map[Key][]string {
 		HostAgentListEmpty:              nil,
 		HostAgentSoulUpdated:            {ParamName},
 		HostAgentSoulHistoryEmpty:       nil,
+		HostAgentAvatarStored:           {ParamValue},
+		HostAgentAvatarVersionsEmpty:    nil,
+		HostAgentAvatarFrameSet:         {ParamName},
+		HostAgentAvatarContent:          {ParamFormat},
+		HostErrMissingAvatarFile:        nil,
+		HostErrMissingAvatarValue:       nil,
+		HostErrAvatarFormat:             nil,
+		HostErrAvatarBytes:              {ParamMax},
+		HostErrAvatarSide:               {ParamMax},
+		HostErrAvatarValue:              nil,
+		HostErrAvatarMissing:            nil,
 		HostAgentSharedSoulEmpty:        nil,
 		HostAgentSharedSoulSet:          {ParamName},
 		HostAgentSharedSoulCleared:      {ParamName},

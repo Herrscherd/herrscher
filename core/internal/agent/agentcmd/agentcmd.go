@@ -50,6 +50,7 @@ type Needs struct {
 	Language func() i18n.Language
 	Agents   *agent.Roster
 	Memories func(ctx context.Context, name string) (int, bool)
+	Plugin   func(ctx context.Context, args []string) (contracts.Result, error)
 }
 
 type commands struct {
@@ -83,8 +84,10 @@ func (c commands) family() (contracts.FamilyNode, error) {
 	set := func(verb string, field agent.Field) contracts.LeafNode {
 		return changeNamed(verb, c.setField(field)).Param(paramValue, clitext.CmdParamAgentValue, true).Operand()
 	}
+	avatar, avatarErr := c.avatarGroup()
 	node := contracts.Family(
 		cli.TreeName(Family, &failures), contracts.RoleOperator,
+		avatar,
 		change(verbCreate, c.create).
 			Param(paramName, clitext.CmdParamAgentCreateName, true).Operand().
 			Param(paramSoul, clitext.CmdParamAgentCreateSoul, false).
@@ -129,7 +132,7 @@ func (c commands) family() (contracts.FamilyNode, error) {
 		change(verbSetDefaultReviewer, c.setDefaultReviewer).
 			Param(paramName, clitext.CmdParamAgentName, false).Operand(),
 	)
-	return node, errors.Join(failures...)
+	return node, errors.Join(errors.Join(failures...), avatarErr)
 }
 
 func (c commands) soulFamily() (contracts.FamilyNode, error) {

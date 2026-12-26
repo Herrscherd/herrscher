@@ -38,6 +38,7 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 		Messages: host.messages,
 		Language: host.lang,
 		Memories: host.memoriesOf,
+		Plugin:   reg.Dispatch,
 		Agents: agent.NewRoster(agent.RosterNeeds{
 			Store:               host.agents,
 			Voices:              host.voices,

@@ -1383,6 +1383,23 @@ takes `--json`.
   `set-tags` takes a comma-separated list. `set-host` refuses a host that is not
   registered on this daemon, and `set-account` refuses an account the vendor of
   the agent does not have. A refused command writes nothing.
+- `agent avatar` is the operator group for pictures. `agent avatar store --name <name> --file <path>
+  --json` reads a PNG, JPEG or GIF on the daemon machine (at most 2 MiB, at most 4096 px a side,
+  the format sniffed from its bytes) and returns `{"value":"<file>.png"}`. The file is named after
+  its content, so storing the same bytes again gives the same value, and storing does not change
+  the avatar. Any other file is refused with a translated reason. `agent avatar versions --name
+  <name> --json` returns `[{"value","createdAt"}]`, the most recent first, at most 20: the oldest
+  go first, never the current one, and a file is deleted only when no agent keeps it.
+- `agent avatar frame --name <name> --zoom <100-150> --turn <0|90|180|270> --x <n> --y <n>` keeps the
+  framing of the current picture, which must be a picture. An offset outside what the zoom allows
+  is refused, not clamped. `agent show --json` then carries `avatarFrame` (`zoom`, `turn`, `x`,
+  `y`), and the field is absent without framing. `set-avatar` to a different value clears the
+  framing.
+- `agent avatar content --value <value> [--zoom --turn --x --y] --json` returns `{"format":"png","data":"<base64>"}`.
+  Without framing it is the original picture and its format. With framing it is the square around
+  the circle the framing shows, turned and encoded as PNG. `<value>` is a stored value or a bank
+  address `family:bank:hash`, read through the connector's `content` operation. An emoji is refused
+  with a clear error.
 - `agent set-fallback <name> --value <value>` sets what a session of the agent
   does when its provider has no quota left. `on` and `off` switch the move to
   another account, `off` keeping its sessions on the account they were given.
@@ -1432,8 +1449,8 @@ the open sessions of the agent whose soul differs from the one it holds now, as 
 `account`, `accountFallback` (`on`, `off`, `inherit` or `invalid`), `fallbackModel` (empty
 when none is set), `fallbackVendor` (empty when none is set), `sessionCostBudget` (dollars, `0` when none is set),
 `default`, `memoryBudget` (`recallTokens`), `skillsBudget` (`menuTokens`,
-`expansionTokens`), and the reply, channels, soul and token state described
-above. It also returns `createdAt` (RFC 3339, the moment the agent was made,
+`expansionTokens`), `avatarFrame` (`zoom`, `turn`, `x`, `y`, absent without framing), and the reply,
+channels, soul and token state described above. It also returns `createdAt` (RFC 3339, the moment the agent was made,
 absent when unknown), `sessionCount` (every session of the agent, archived ones
 included) and `reviews`: for the default reviewer only, the sorted names of the
 other agents that run a session holding a pull request, `[]` for any other agent.

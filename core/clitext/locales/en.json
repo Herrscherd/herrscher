@@ -12804,6 +12804,26 @@
     "other": "set the avatar of an agent, one word; an empty value clears it"
   },
   {
+    "id": "cli.help.cmd.agent.avatar.store",
+    "description": "Help of the command agent avatar store",
+    "other": "store a picture for the avatar of an agent and print its value; --json for machine-readable output"
+  },
+  {
+    "id": "cli.help.cmd.agent.avatar.versions",
+    "description": "Help of the command agent avatar versions",
+    "other": "the pictures an agent has had as avatar, newest first, 20 at most; --json for machine-readable output"
+  },
+  {
+    "id": "cli.help.cmd.agent.avatar.frame",
+    "description": "Help of the command agent avatar frame",
+    "other": "set the framing of the avatar of an agent; --json for machine-readable output"
+  },
+  {
+    "id": "cli.help.cmd.agent.avatar.content",
+    "description": "Help of the command agent avatar content",
+    "other": "print the picture of an avatar value, framed when a framing flag is given; --json for machine-readable output"
+  },
+  {
     "id": "cli.help.cmd.agent.set_language",
     "description": "Help of the command agent set-language",
     "other": "set the language of an agent; an empty value clears it"
@@ -12862,6 +12882,31 @@
     "id": "cli.help.param.agent.value",
     "description": "Help of a parameter of an agent command",
     "other": "the new value; an empty value clears the field"
+  },
+  {
+    "id": "cli.help.param.agent.avatar.file",
+    "description": "Help of a parameter of an agent command",
+    "other": "the path of the picture to store: PNG, JPEG or GIF, 2 MiB at most"
+  },
+  {
+    "id": "cli.help.param.agent.avatar.zoom",
+    "description": "Help of a parameter of an agent command",
+    "other": "the zoom of the framing, from 100 to 150"
+  },
+  {
+    "id": "cli.help.param.agent.avatar.turn",
+    "description": "Help of a parameter of an agent command",
+    "other": "the rotation of the framing: 0, 90, 180 or 270"
+  },
+  {
+    "id": "cli.help.param.agent.avatar.x",
+    "description": "Help of a parameter of an agent command",
+    "other": "the horizontal offset of the framing, within the reach of the zoom"
+  },
+  {
+    "id": "cli.help.param.agent.avatar.y",
+    "description": "Help of a parameter of an agent command",
+    "other": "the vertical offset of the framing, within the reach of the zoom"
   },
   {
     "id": "cli.help.param.agent.set_budget.memory_recall",
@@ -12937,6 +12982,41 @@
     "id": "cli.host.err.agent_value",
     "description": "Reply of a host command, agent profile value refused, Field names the field and Value the value given",
     "other": "invalid {{.Field}}: {{.Value}}"
+  },
+  {
+    "id": "cli.host.err.missing_avatar_file",
+    "description": "Reply of a host command, no picture file given",
+    "other": "missing picture file: use --file"
+  },
+  {
+    "id": "cli.host.err.missing_avatar_value",
+    "description": "Reply of a host command, no picture value given",
+    "other": "missing picture value: use --value"
+  },
+  {
+    "id": "cli.host.err.avatar_format",
+    "description": "Reply of a host command, the picture is not a PNG, JPEG or GIF",
+    "other": "the picture must be a PNG, JPEG or GIF"
+  },
+  {
+    "id": "cli.host.err.avatar_bytes",
+    "description": "Reply of a host command, the picture is too large, Max is the limit in bytes",
+    "other": "the picture is over {{.Max}} bytes"
+  },
+  {
+    "id": "cli.host.err.avatar_side",
+    "description": "Reply of a host command, the picture is too wide or too tall, Max is the limit in pixels",
+    "other": "the picture is over {{.Max}} pixels on a side"
+  },
+  {
+    "id": "cli.host.err.avatar_value",
+    "description": "Reply of a host command, the value is not a stored picture",
+    "other": "the value is not a stored picture"
+  },
+  {
+    "id": "cli.host.err.avatar_missing",
+    "description": "Reply of a host command, the stored picture is missing",
+    "other": "the picture is missing"
   },
   {
     "id": "cli.host.err.agent_has_bot",
@@ -16833,6 +16913,26 @@
     "id": "cli.host.agent.soul_history_empty",
     "description": "Reply of a host command, no soul version recorded",
     "other": "no soul version recorded"
+  },
+  {
+    "id": "cli.host.agent.avatar_stored",
+    "description": "Reply of a host command, a picture is stored, Value names it",
+    "other": "stored picture {{.Value}}"
+  },
+  {
+    "id": "cli.host.agent.avatar_versions_empty",
+    "description": "Reply of a host command, no avatar version recorded",
+    "other": "no avatar version recorded"
+  },
+  {
+    "id": "cli.host.agent.avatar_frame_set",
+    "description": "Reply of a host command, the framing of an avatar is set, Name names the agent",
+    "other": "framing of the avatar of {{.Name}} set"
+  },
+  {
+    "id": "cli.host.agent.avatar_content",
+    "description": "Reply of a host command, a picture is read, Format names its format",
+    "other": "picture as {{.Format}}"
   },
   {
     "id": "cli.host.agent.shared_soul_empty",

@@ -85,7 +85,7 @@ func buildSettings() ([]byte, error) {
 }
 
 func validateName(name string) bool {
-	return name != "" && name != "." && name != userFile && !strings.ContainsAny(name, `/\`) && !strings.Contains(name, "..")
+	return name != "" && !strings.HasPrefix(name, ".") && name != userFile && !strings.ContainsAny(name, `/\`) && !strings.Contains(name, "..")
 }
 
 func readTags(home string) []string {
@@ -275,7 +275,7 @@ func readAgent(name, home string) Agent {
 	value := readTrimmed(home, ContextDeltaFile)
 	stable := readTrimmed(home, StablePrefixFile)
 	workerModels, workerModelsErr := readWorkerModels(home)
-	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: ParseSwitch(value), ContextDeltaValue: value, StablePrefix: ParseSwitch(stable), StablePrefixValue: stable, Description: readTrimmed(home, descriptionFile), Color: readTrimmed(home, colorFile), Avatar: readTrimmed(home, avatarFile), Language: readTrimmed(home, languageFile), CreatedAt: readCreatedAt(home), AccountFallback: ParseSwitch(readTrimmed(home, accountFallbackFile)), FallbackVendor: readTrimmed(home, fallbackVendorFile), FallbackModel: readTrimmed(home, fallbackModelFile), SessionCostBudget: readCostBudget(home)}
+	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: ParseSwitch(value), ContextDeltaValue: value, StablePrefix: ParseSwitch(stable), StablePrefixValue: stable, Description: readTrimmed(home, descriptionFile), Color: readTrimmed(home, colorFile), Avatar: readTrimmed(home, avatarFile), AvatarFrame: readAvatarFrame(home), Language: readTrimmed(home, languageFile), CreatedAt: readCreatedAt(home), AccountFallback: ParseSwitch(readTrimmed(home, accountFallbackFile)), FallbackVendor: readTrimmed(home, fallbackVendorFile), FallbackModel: readTrimmed(home, fallbackModelFile), SessionCostBudget: readCostBudget(home)}
 }
 
 func readCostBudget(home string) float64 {
@@ -453,7 +453,7 @@ func (s *Store) names() ([]string, error) {
 	}
 	var names []string
 	for _, entry := range entries {
-		if entry.IsDir() {
+		if entry.IsDir() && !strings.HasPrefix(entry.Name(), ".") {
 			names = append(names, entry.Name())
 		}
 	}

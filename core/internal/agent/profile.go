@@ -76,8 +76,15 @@ func (s *Store) Delete(name string) error {
 	if err != nil {
 		return err
 	}
+	released, err := ownedAvatars(home)
+	if err != nil {
+		return err
+	}
 	if err = os.RemoveAll(home); err != nil {
 		return fmt.Errorf("delete agent %s: %w", name, err)
+	}
+	if err = s.releaseAvatars(released); err != nil {
+		return err
 	}
 	return s.retargetDefaultsLocked(name, "")
 }
@@ -106,7 +113,18 @@ func (s *Store) SetAvatar(name, avatar string) error {
 	if strings.ContainsFunc(trimmed, unicode.IsSpace) {
 		return &ProfileValueError{Field: avatarFile, Value: avatar}
 	}
-	return s.setProfileFile(name, avatarFile, trimmed)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	home, err := s.home(name)
+	if err != nil {
+		return err
+	}
+	if readTrimmed(home, avatarFile) != trimmed {
+		if err := os.Remove(filepath.Join(home, avatarFrameFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("clear %s: %w", avatarFrameFile, err)
+		}
+	}
+	return writeProfileFile(home, avatarFile, trimmed)
 }
 
 // SetLanguage writes the language of an existing agent, a language the catalog knows.
@@ -306,6 +324,10 @@ func (s *Store) setProfileFile(name, file, value string) error {
 	if err != nil {
 		return err
 	}
+	return writeProfileFile(home, file, value)
+}
+
+func writeProfileFile(home, file, value string) error {
 	path := filepath.Join(home, file)
 	if value == "" {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -314,6 +336,21 @@ func (s *Store) setProfileFile(name, file, value string) error {
 		return nil
 	}
 	return atomicfile.Write(path, []byte(value), fileMode)
+}
+
+func ownedAvatars(home string) ([]string, error) {
+	history, err := readAvatarHistory(home)
+	if err != nil {
+		return nil, err
+	}
+	var owned []string
+	if current := readTrimmed(home, avatarFile); current != "" {
+		owned = append(owned, current)
+	}
+	for _, version := range history {
+		owned = append(owned, version.Value)
+	}
+	return owned, nil
 }
 
 func (s *Store) setJSONFile(name, file string, value any) error {

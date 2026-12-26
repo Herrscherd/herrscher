@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
@@ -21,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
+	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/service"
@@ -40,7 +42,7 @@ var errLinkCut = errors.New("the ssh link was cut in the middle of the transfer"
 type moveWorld struct {
 	t        *testing.T
 	st       *state.State
-	placer   hostPlacer
+	hosts    moveHosts
 	host     fleet.Host
 	local    string
 	restarts []string
@@ -67,12 +69,12 @@ func newMoveWorld(t *testing.T, target string) *moveWorld {
 	if err := placer.EnsureProject(ctx, moveInstance, moveProject, repo); err != nil {
 		t.Fatalf("clone onto the host: %v", err)
 	}
-	return &moveWorld{t: t, st: st, placer: placer, host: host, local: workspace}
+	return &moveWorld{t: t, st: st, hosts: moveHosts{hostPlacer: placer}, host: host, local: workspace}
 }
 
 func (w *moveWorld) startSession() string {
 	w.t.Helper()
-	path, err := w.placer.local.Create(w.t.Context(), projects.RepoDirectory(w.local, moveProject), moveSessionName, "")
+	path, err := w.hosts.local.Create(w.t.Context(), projects.RepoDirectory(w.local, moveProject), moveSessionName, "")
 	if err != nil {
 		w.t.Fatalf("local worktree: %v", err)
 	}
@@ -115,26 +117,20 @@ func writeMoveFile(t *testing.T, path, content string) {
 	}
 }
 
-func identityWrap(target moveTarget) moveTarget { return target }
+func (w *moveWorld) RestartWithin(sess state.Session, _ time.Duration) error {
+	w.restarts = append(w.restarts, sess.Host)
+	return nil
+}
 
-func (w *moveWorld) move(host string, wrap func(moveTarget) moveTarget) (string, error) {
-	deps := newMoveDeps(clitext.NewMessages(), testLanguage(), w.st, newMoveRuns(context.Background()), moveServices{
-		reserve: w.placer.reserveMoveSlot,
-		sides: func(ctx context.Context, sess state.Session, destination string) (moveTarget, error) {
-			target, err := w.placer.moveSidesFor(ctx, sess, destination)
-			if err != nil {
-				return moveTarget{}, err
-			}
-			return wrap(target), nil
-		},
-		claim: func(string) (func(), bool) { return func() {}, true },
-		restart: func(sess state.Session) error {
-			w.restarts = append(w.restarts, sess.Host)
-			return nil
-		},
-		handoff: func(context.Context, string) bool { return true },
-	})
-	return deps.run(WithLocalOperator(w.t.Context()), moveInput(moveSessionName, host))
+func (w *moveWorld) move(host string, hosts relocation.Hosts) error {
+	seat := movingSessions{
+		store:      w.st,
+		supervisor: w,
+		claim:      func(string) (func(), bool) { return func() {}, true },
+	}
+	mover := relocation.New(w.t.Context(), relocation.Needs{Sessions: seat, Hosts: hosts, CheckWriter: seat.checkWriter})
+	_, err := mover.Move(WithLocalOperator(w.t.Context()), relocation.Request{Session: moveSessionName, Host: host})
+	return err
 }
 
 func (w *moveWorld) localSnapshot(path string) string {
@@ -188,11 +184,16 @@ type cutOff struct{}
 
 func (cutOff) Read([]byte) (int, error) { return 0, errLinkCut }
 
-func cutLinkAfter(n int64) func(moveTarget) moveTarget {
-	return func(target moveTarget) moveTarget {
-		target.destination = cutLink{Target: target.destination, after: n}
-		return target
-	}
+type cutHosts struct {
+	moveHosts
+
+	after int64
+}
+
+func (h cutHosts) Sides(session relocation.Session, host string) (relocation.Sides, error) {
+	sides, err := h.moveHosts.Sides(session, host)
+	sides.Destination = cutLink{Target: sides.Destination, after: h.after}
+	return sides, err
 }
 
 func TestE2EMovingASessionToTheHostAndBackKeepsItsWork(t *testing.T) {
@@ -201,7 +202,7 @@ func TestE2EMovingASessionToTheHostAndBackKeepsItsWork(t *testing.T) {
 	local := w.startSession()
 	before := w.localSnapshot(local)
 
-	if _, err := w.move(moveInstance, identityWrap); err != nil {
+	if err := w.move(moveInstance, w.hosts); err != nil {
 		t.Fatalf("move to the host: %v", err)
 	}
 	onHost, _ := w.st.FindSession(moveSessionName)
@@ -219,7 +220,7 @@ func TestE2EMovingASessionToTheHostAndBackKeepsItsWork(t *testing.T) {
 		t.Fatal("the conversation transcript must be on the host")
 	}
 
-	if _, err := w.move(fleet.Local, identityWrap); err != nil {
+	if err := w.move("", w.hosts); err != nil {
 		t.Fatalf("move back: %v", err)
 	}
 	back, _ := w.st.FindSession(moveSessionName)
@@ -242,14 +243,14 @@ func TestE2EAnInterruptedMoveLeavesTheSessionOnItsOrigin(t *testing.T) {
 	w := newMoveWorld(t, target)
 	local := w.startSession()
 	before := w.localSnapshot(local)
-	remote, err := w.placer.sessionDirOn(moveInstance, moveProject, moveSessionName)
+	remote, err := w.hosts.sessionDirOn(moveInstance, moveProject, moveSessionName)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, moveErr := w.move(moveInstance, cutLinkAfter(moveCutAfterBytes))
-	if !errors.Is(moveErr, errMoveFailed) {
-		t.Fatalf("err = %v, want errMoveFailed", moveErr)
+	moveErr := w.move(moveInstance, cutHosts{moveHosts: w.hosts, after: moveCutAfterBytes})
+	if !errors.Is(moveErr, relocation.ErrFailed) {
+		t.Fatalf("err = %v, want relocation.ErrFailed", moveErr)
 	}
 	if !strings.Contains(moveErr.Error(), string(sessionmove.StageReceive)) {
 		t.Fatalf("err = %q, the message must name the step and its cause", moveErr)

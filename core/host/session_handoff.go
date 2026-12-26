@@ -25,6 +25,7 @@ import (
 const (
 	verbHandoff         = "handoff"
 	paramTo             = "to"
+	paramHandoffHost    = "host"
 	paramUnder          = "under"
 	paramChannel        = "channel-id"
 	paramParent         = "parent"
@@ -188,7 +189,7 @@ func sessionHandoffLeaf(name func(string) contracts.Name, deps handoffDeps) cont
 		Param("project", clitext.CmdParamSessionHandoffProject, false).
 		Param("model", clitext.CmdParamSessionHandoffModel, false).
 		Param("vendor", clitext.CmdParamSessionHandoffVendor, false).
-		Param(paramMoveHost, clitext.CmdParamSessionHandoffHost, false).
+		Param(paramHandoffHost, clitext.CmdParamSessionHandoffHost, false).
 		Param("account", clitext.CmdParamSessionHandoffAccount, false).
 		Param(paramUnder, clitext.CmdParamSessionHandoffUnder, false).
 		Param(paramChannel, clitext.CmdParamSessionHandoffChannelID, false)
@@ -208,7 +209,7 @@ func (d handoffDeps) run(ctx context.Context, input contracts.Input) (string, er
 	if err := checkHandoffTargets(input, byAgent); err != nil {
 		return "", err
 	}
-	if err := d.checkHost(input.Get(paramMoveHost)); err != nil {
+	if err := d.checkHost(input.Get(paramHandoffHost)); err != nil {
 		return "", err
 	}
 	if source == "" {
@@ -239,7 +240,7 @@ func checkHandoffTargets(input contracts.Input, byAgent bool) error {
 	if byAgent && (under != "" || channel != "") {
 		return errHandoffAgentTargets
 	}
-	if byAgent && input.Get(paramMoveHost) != "" {
+	if byAgent && input.Get(paramHandoffHost) != "" {
 		return errHandoffAgentHost
 	}
 	return nil
@@ -316,7 +317,7 @@ func inheritedAccountError(messages *clitext.Messages, input contracts.Input, so
 
 func retryCommand(source string, input contracts.Input) string {
 	parts := []string{"herrscher", paramSession, verbHandoff, retryFlag(paramName, source)}
-	for _, key := range []string{paramTo, paramProject, "model", "vendor", paramMoveHost, paramUnder, paramChannel} {
+	for _, key := range []string{paramTo, paramProject, "model", "vendor", paramHandoffHost, paramUnder, paramChannel} {
 		if value := input.Get(key); value != "" {
 			parts = append(parts, retryFlag(key, value))
 		}
@@ -345,7 +346,7 @@ func newSessionArgs(target, account string, input contracts.Input, parent string
 	if account != "" {
 		args["account"] = account
 	}
-	for _, key := range []string{"project", "model", "vendor", paramMoveHost, paramUnder, paramChannel} {
+	for _, key := range []string{"project", "model", "vendor", paramHandoffHost, paramUnder, paramChannel} {
 		if value := input.Get(key); value != "" {
 			args[key] = value
 		}

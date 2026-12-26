@@ -149,7 +149,7 @@ func table() []shelf {
 		{placement{layer: domain, context: "settings"}, []string{"core/internal/settings"}},
 		{placement{layer: commands, context: "session"}, []string{
 			"core/internal/checkpoint/checkpointcmd",
-			"core/internal/schedule/schedulecmd",
+			"core/internal/schedule/schedulecmd", "core/internal/sessionmove/movecmd",
 		}},
 		{placement{layer: commands, context: "settings"}, []string{"core/internal/settings/settingscmd"}},
 		{placement{layer: domain, context: "ui"}, []string{"core/internal/ui"}},
@@ -187,7 +187,7 @@ func table() []shelf {
 			"core/internal/session/turn",
 			"core/internal/session/turnqueue",
 			"core/internal/session/voice",
-			"core/internal/sessionmove",
+			"core/internal/sessionmove", "core/internal/sessionmove/relocation",
 			"core/internal/supervisor",
 			"core/internal/transcripts",
 			"core/sessionturns",

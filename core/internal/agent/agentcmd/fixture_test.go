@@ -41,8 +41,20 @@ type desk struct {
 	sessions map[string][]string
 	reviewed []string
 	memories map[string]int
+	drafter  *fakeDrafter
 	lang     i18n.Language
 	plugin   func(ctx context.Context, args []string) (contracts.Result, error)
+}
+
+type fakeDrafter struct {
+	answer  string
+	err     error
+	prompts []string
+}
+
+func (f *fakeDrafter) Draft(_ context.Context, prompt string) (string, error) {
+	f.prompts = append(f.prompts, prompt)
+	return f.answer, f.err
 }
 
 func newDesk(t *testing.T, tokenHolders ...string) *desk {
@@ -57,12 +69,14 @@ func newDesk(t *testing.T, tokenHolders ...string) *desk {
 		store:    store,
 		voices:   agent.NewDirectory(store, environ, slog.New(slog.DiscardHandler)),
 		sessions: make(map[string][]string),
+		drafter:  &fakeDrafter{},
 		lang:     i18n.English,
 	}
 	err := agentcmd.Mount(opened.reg, agentcmd.Needs{
 		Messages: clitext.NewMessages(),
 		Language: func() i18n.Language { return opened.lang },
 		Plugin:   opened.invoke,
+		Soul:     opened.drafter,
 		Memories: func(_ context.Context, name string) (int, bool) {
 			count, known := opened.memories[name]
 			return count, known

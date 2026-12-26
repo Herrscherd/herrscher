@@ -19,6 +19,7 @@ const (
 	paramMCP     = "mcp"
 	paramName    = "name"
 	paramNewName = "new-name"
+	paramPrompt  = "prompt"
 	paramRule    = "rule"
 	paramSoul    = "soul"
 	paramTags    = "tags"

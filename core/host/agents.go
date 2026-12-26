@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"maps"
+	"os"
 	"slices"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
+	"github.com/Herrscherd/herrscher/core/internal/singleturn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -31,6 +33,8 @@ type agentHost struct {
 	models   *modelcatalog.Discovery
 	gateways []string
 	memory   memorySource
+	partDir  string
+	day      func(countSubscriptions bool) (float64, error)
 }
 
 func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
@@ -39,6 +43,13 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 		Language: host.lang,
 		Memories: host.memoriesOf,
 		Plugin:   reg.Dispatch,
+		Soul: soulDrafter{
+			turns:   singleturn.New(singleturn.Needs{Backends: contracts.Default.Backends, Getenv: os.Getenv}),
+			store:   host.store,
+			partDir: host.partDir,
+			day:     host.day,
+			log:     operatorLogger(host.warnings),
+		},
 		Agents: agent.NewRoster(agent.RosterNeeds{
 			Store:               host.agents,
 			Voices:              host.voices,

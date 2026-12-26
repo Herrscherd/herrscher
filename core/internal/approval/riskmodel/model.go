@@ -3,6 +3,7 @@ package riskmodel
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
-	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/singleturn"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -34,51 +35,31 @@ type Needs struct {
 // Rater rates the risk of a request.
 type Rater struct {
 	needs Needs
+	turns *singleturn.Asker
 }
 
 // New returns a rater.
 func New(needs Needs) *Rater {
-	return &Rater{needs: needs}
+	r := &Rater{needs: needs}
+	r.turns = singleturn.New(singleturn.Needs{Backends: needs.Backends, Getenv: r.setting})
+	return r
 }
 
 // Configured reports whether a model can rate requests.
 func (r *Rater) Configured() bool {
-	_, ok := r.plugin()
-	return ok
-}
-
-func (r *Rater) plugin() (contracts.Plugin, bool) {
-	plugins := r.needs.Backends()
-	for index := range plugins {
-		if plugins[index].Backend != nil {
-			return plugins[index], true
-		}
-	}
-	return contracts.Plugin{}, false
+	return r.turns.Configured()
 }
 
 // Rate asks the model for the risk of a request. It returns approvaldesk.ErrNoJudge when no model is configured.
 func (r *Rater) Rate(ctx context.Context, request approval.Request) (approval.Risk, error) {
-	plugin, ok := r.plugin()
-	if !ok {
+	answer, err := r.turns.Ask(ctx, singleturn.Turn{Prompt: prompt(request), Timeout: answerTimeout})
+	if errors.Is(err, singleturn.ErrNoBackend) {
 		return 0, approvaldesk.ErrNoJudge
 	}
-	ctx, cancel := context.WithTimeout(ctx, answerTimeout)
-	defer cancel()
-	cfg, err := contracts.Resolve(plugin.Manifest.Config, r.setting)
 	if err != nil {
 		return 0, err
 	}
-	backend, err := plugin.Backend(ctx, cfg)
-	if err != nil {
-		return 0, err
-	}
-	defer func() { obs.LogCleanup(backend.Close()) }()
-	answer, err := backend.Respond(ctx, contracts.Prompt{Content: prompt(request)}, nil)
-	if err != nil {
-		return 0, err
-	}
-	risk, ok := approval.ParseRisk(answer)
+	risk, ok := approval.ParseRisk(answer.Text)
 	if !ok {
 		return 0, r.needs.Messages.Failure(i18n.English, errAnswerUnknown, clitext.HostFaultRiskUnreadable, clitext.Params{clitext.ParamChoices: clitext.Choices(riskNames())})
 	}

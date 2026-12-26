@@ -103,6 +103,7 @@ func table() []shelf {
 			"core/internal/runner",
 			"core/internal/runtimedir",
 			"core/internal/shellquote",
+			"core/internal/singleturn",
 			"core/internal/slug",
 			"core/internal/sockfile",
 			"core/internal/sshpolicy",

@@ -12,6 +12,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
+type soulDraftView struct {
+	Soul string `json:"soul"`
+}
+
 type sharedSoulView struct {
 	Name   string `json:"name"`
 	Agents int    `json:"agents"`
@@ -69,4 +73,27 @@ func (c commands) setShared(_ context.Context, input contracts.Input) (contracts
 		return c.said(clitext.HostAgentSharedSoulCleared, clitext.Params{clitext.ParamName: name}), nil
 	}
 	return c.said(clitext.HostAgentSharedSoulSet, clitext.Params{clitext.ParamName: name}), nil
+}
+
+func (c commands) writeSoul(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	phrase, _ := input.Lookup(paramPrompt)
+	if err := agent.CheckSoulInput(phrase); err != nil {
+		return contracts.Result{}, err
+	}
+	request := c.text(clitext.HostAgentSoulWritePrompt, clitext.Params{clitext.ParamRequest: phrase})
+	if current, _ := input.Lookup(paramSoul); strings.TrimSpace(current) != "" {
+		if err := agent.CheckSoulInput(current); err != nil {
+			return contracts.Result{}, err
+		}
+		request = c.text(clitext.HostAgentSoulRewritePrompt, clitext.Params{clitext.ParamRequest: phrase, clitext.ParamSoul: current})
+	}
+	answer, err := c.Soul.Draft(ctx, request)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	soul, err := c.Agents.Draft(answer)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return rendered(soulDraftView{Soul: soul}, soul), nil
 }

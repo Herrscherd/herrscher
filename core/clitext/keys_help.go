@@ -40,6 +40,8 @@ const (
 	CmdParamAgentSetSoulSoul              = "cli.help.param.agent.set_soul.soul"
 	CmdParamSoulSetSharedName             = "cli.help.param.soul.set_shared.name"
 	CmdParamSoulSetSharedSoul             = "cli.help.param.soul.set_shared.soul"
+	CmdParamSoulWritePrompt               = "cli.help.param.soul.write.prompt"
+	CmdParamSoulWriteSoul                 = "cli.help.param.soul.write.soul"
 	CmdParamAgentSetReplyName             = "cli.help.param.agent.set_reply.name"
 	CmdParamAgentSetReplyRule             = "cli.help.param.agent.set_reply.rule"
 	CmdParamAgentShowName                 = "cli.help.param.agent.show.name"
@@ -363,5 +365,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionLangLang:                                 {ParamChoices},
 		CmdParamSessionSetTitleTitle:                            nil,
 		CmdParamSkillListLimit:                                  nil,
+		CmdParamSoulWritePrompt:                                 nil,
+		CmdParamSoulWriteSoul:                                   nil,
 	}
 }

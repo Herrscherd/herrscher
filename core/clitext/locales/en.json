@@ -762,7 +762,7 @@
   {
     "id": "cli.account.host_login_failed",
     "description": "Error: the login of an account on a host failed or could not be opened, the message of ssh or of the host was shown just before",
-    "other": "{{.Vendor}}/{{.Name}} was not connected on the host {{.Host}}, run add again"
+    "other": "the login of {{.Vendor}}/{{.Name}} on the host {{.Host}} failed or could not be opened"
   },
   {
     "id": "cli.account.added",

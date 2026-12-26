@@ -252,7 +252,8 @@ herrscher session create --name x --host build1 --account perso
   `disconnected` or `unknown`. `--name` reads one host, `--json` gives the same data. The hosts are read
   at the same time, 20 seconds at most each, and a host that does not answer is reported on its own line.
   `account list` only reads this machine, so an unreachable host does not slow it down.
-- Without `--account`, a session of a host uses the account that the vendor CLI has by default there.
+- Without `--account`, a session of a host uses the default account of the host: the one chosen over there
+  with `herrscher account default`, or else the login that the vendor CLI keeps outside the accounts.
 - The vendor CLI is looked up in the `PATH` of a non-interactive ssh login, then in `~/.local/bin`.
 
 ## Changing the account of a remote session

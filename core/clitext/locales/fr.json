@@ -762,7 +762,7 @@
   {
     "id": "cli.account.host_login_failed",
     "description": "Erreur : la connexion d'un compte sur un hôte a échoué ou n'a pas pu s'ouvrir, le message de ssh ou de l'hôte s'est affiché juste avant",
-    "other": "{{.Vendor}}/{{.Name}} n'est pas connecté sur l'hôte {{.Host}}, relancez add"
+    "other": "la connexion de {{.Vendor}}/{{.Name}} sur l'hôte {{.Host}} a échoué ou n'a pas pu s'ouvrir"
   },
   {
     "id": "cli.account.added",

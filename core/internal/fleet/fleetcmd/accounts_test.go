@@ -34,6 +34,9 @@ func TestAccountsAsJSONCarriesTheStatesAndTheErrors(t *testing.T) {
 	if len(hosts) != 2 || hosts[0].Error == "" || hosts[1].Error != "" || len(hosts[1].Accounts) != 1 || hosts[1].Accounts[0].State != accountlist.Disconnected {
 		t.Fatalf("hosts = %+v, want an error on the first and an account on the second", hosts)
 	}
+	if hosts[0].Accounts == nil {
+		t.Fatal("accounts of a host in error = null, want an empty list")
+	}
 }
 
 func TestAccountsOfOneHostAsksThatHostAlone(t *testing.T) {

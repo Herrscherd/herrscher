@@ -7,7 +7,6 @@ import (
 	"os/exec"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
@@ -18,7 +17,7 @@ import (
 func AccountLoginOn(ctx context.Context, layout RuntimeLayout, messages *clitext.Messages, hostName, vendor string, name contracts.ProfileName) (*exec.Cmd, error) {
 	persisted, err := state.ReadState(DefaultStatePath())
 	if err != nil {
-		return nil, messages.CausedFailure(i18n.English, err, clitext.SessionRead, nil)
+		return nil, messages.CausedFailure(clitext.ClientLanguage(), err, clitext.SessionRead, nil)
 	}
 	dialer := hostDialer(messages, clitext.ClientLanguage, io.Discard, layout, runner.NewSSHVersion())
 	host, transport, err := newPlacement(persisted, dialer, func() string { return sourceVersionOf(ctx, persisted) }).Reach(hostName)

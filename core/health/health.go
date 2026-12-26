@@ -58,6 +58,7 @@ type Facts struct {
 	SelfTools           *SelfTools
 	RTK                 *RTK
 	Connector           *Connector
+	Backend             *Backend
 	ConfigIgnored       []ConfigValue
 }
 
@@ -88,6 +89,40 @@ type Connector struct {
 	Remedy  string
 	Count   int
 }
+
+// Backend is what the host knows about one provider: its command line tool, whether the configuration leaves it on, and its login when a probe found one.
+type Backend struct {
+	CLI     *CLI
+	Enabled *bool
+	Login   Login
+}
+
+// CLI is the command line tool a provider runs: the command, where it resolves on this host (empty when it does not), and whether the command comes from the environment or from the module default.
+type CLI struct {
+	Command string
+	Path    string
+	Origin  CLIOrigin
+}
+
+// CLIOrigin says where the command of a provider comes from.
+type CLIOrigin string
+
+const (
+	// CLIFromEnv is a command read from the environment variable of the setting.
+	CLIFromEnv CLIOrigin = "env"
+	// CLIFromDefault is the command the module declares when the environment does not set one.
+	CLIFromDefault CLIOrigin = "default"
+)
+
+// Login is the connection state of a provider when a probe found one.
+type Login string
+
+const (
+	// LoginConnected means the provider answered that it is signed in.
+	LoginConnected Login = "connected"
+	// LoginSignedOut means the provider answered that it is not signed in.
+	LoginSignedOut Login = "signed_out"
+)
 
 // SelfTools is what a session's herrscher MCP server lists: whether sessions get it, the exposure, the tools and the bytes their declarations add to each turn. PluginWritesUnknown is the value of PluginWritesFrom that is none of allow and ask, read as ask.
 type SelfTools struct {

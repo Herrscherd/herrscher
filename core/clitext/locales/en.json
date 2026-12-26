@@ -13792,6 +13792,11 @@
     "other": "worker-models of agent {{.Name}}, line {{.Line}}: this role is already set above"
   },
   {
+    "id": "cli.model.backend_disabled",
+    "description": "A new session on a backend the configuration disables, Vendor is the backend, Command the config set command that enables it",
+    "other": "backend \"{{.Vendor}}\" is disabled in the configuration, so no new session can start on it. To enable it, run: {{.Command}}"
+  },
+  {
     "id": "cli.model.unknown",
     "description": "A model the catalog does not offer under the route policy, Model is the model, Policy the route policy",
     "other": "unknown model \"{{.Model}}\" (not offered under route policy \"{{.Policy}}\")"

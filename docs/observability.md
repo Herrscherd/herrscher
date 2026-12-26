@@ -175,6 +175,16 @@ so in remote mode (`HERRSCHER_REMOTE=memory`) the local memories show off.
 cause and the remedy when there is one, for instance the login command to run.
 A service is named by its plugin, or by `plugin:account` for one account of a
 backend. `--json` prints the same snapshot as structured data for a script. A gateway or backend check carries `display_name` and `logo` when its plugin declares them in its manifest, and omits them otherwise.
+A backend check also carries a `backend` object: `enabled` (whether `backends.<vendor>.enabled` leaves the backend on), `login`
+(`connected` or `signed_out`, present only when the probe found out) and `cli` with its `command`, its `path` on this
+host (omitted when the command does not resolve) and its `origin` (`env` when the environment sets the command, `default`
+when the module declares it). A field the host does not know is left out, never set to a zero value.
+
+```json
+{"group": "backends", "name": "cedar", "state": "off",
+ "backend": {"enabled": true, "login": "signed_out",
+             "cli": {"command": "cedar", "path": "/usr/local/bin/cedar", "origin": "default"}}}
+```
 
 Each probe runs under a bounded pool with a five second limit. `--deep` lifts the
 limit to thirty seconds and asks the plugins that support it for a real round trip
@@ -562,6 +572,12 @@ Prices, and the window of a model whose backend gives none, come from the public
 list the usage command downloads; the daemon refreshes it with the model lists.
 A vendor that waits for a login is in `signedOut` as `{"vendor", "command"}`, an empty list when there is none.
 `contextWindow` is the model's window in tokens, 0 when neither source knows it.
+`default` is `true` on the model its backend names as its default, and `false` on the others.
+`hiddenBy` is on a hidden model only: `vendor` when the backend declares it hidden, `user` when
+`HERRSCHER_MODELS_HIDDEN` hides it. A backend switched off with `backends.<vendor>.enabled` is
+left out of the list entirely, `--all` included, and a new session on it is refused with the
+`herrscher config set backends.<vendor>.enabled true` command that turns it back on. A session already
+open keeps running. The key is read on each new session, so `config set` takes effect without a restart.
 A turn's cost is the one its backend reports. When the backend reports none, the host
 estimates it from the turn's tokens and the resolved model's prices: uncached input,
 output, cache read and cache write, each times its price, summed and divided by

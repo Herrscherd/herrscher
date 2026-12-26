@@ -332,12 +332,13 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		log.Warn("forge connections unavailable", "err", err)
 	}
 	options.health.bind(healthcheck.New(healthcheck.Needs{
-		Now:           time.Now,
-		Daemon:        servedDaemon(options.Runtime, instID),
-		ConfigIgnored: ignoredConfigFacts(settings.ignored),
-		Keys:          checkedKeys(keys),
-		LiveGateways:  kindsOf(gws),
-		Accounts:      accountsToCheck(messages),
+		Now:            time.Now,
+		Daemon:         servedDaemon(options.Runtime, instID),
+		ConfigIgnored:  ignoredConfigFacts(settings.ignored),
+		Keys:           checkedKeys(keys),
+		LiveGateways:   kindsOf(gws),
+		Accounts:       accountsToCheck(messages),
+		BackendEnabled: backendEnabledNow,
 		Models: func(vendor string, access contracts.ProbeAccess) contracts.ProbeAccess {
 			return options.Models.ProbeAccess(contracts.Default.Backends(), vendor, access)
 		},

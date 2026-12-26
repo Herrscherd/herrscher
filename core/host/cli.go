@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
@@ -119,7 +120,8 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 		DiscoveryAt: func(statePath string) *modelcatalog.Discovery {
 			return BridgeModelDiscovery(sessions.messages, statePath)
 		},
-		RefreshLimit: modelsRefreshLimit,
+		RefreshLimit:   modelsRefreshLimit,
+		BackendEnabled: backendEnabledNow,
 	})
 	if err != nil {
 		return err
@@ -358,6 +360,7 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 		_, ok := declaration.Of(vendor)
 		return ok
 	})
+	hdl.SetBackendEnabled(backendEnabledNow)
 	hdl.SetSessionClaim(sessions.claimTurnSlot)
 	hdl.SetSessionStart(sessions.beginStart)
 	hdl.SetGatewayOnly(func() bool { return modelcatalog.ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly })
@@ -605,4 +608,12 @@ func splitPluginRefusals(err error) ([]error, error) {
 		hard = append(hard, branchHard)
 	}
 	return refusals, errors.Join(hard...)
+}
+
+func backendEnabledNow(vendor string) bool {
+	cfg, err := config.Load(config.DefaultPath())
+	if err != nil {
+		return true
+	}
+	return cfg.BackendEnabled(vendor)
 }

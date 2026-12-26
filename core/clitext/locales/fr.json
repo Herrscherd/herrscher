@@ -13792,6 +13792,11 @@
     "other": "worker-models de l'agent {{.Name}}, ligne {{.Line}} : ce rôle est déjà défini plus haut"
   },
   {
+    "id": "cli.model.backend_disabled",
+    "description": "Une session neuve sur un fournisseur que la configuration désactive, Vendor est le fournisseur, Command la commande config set qui le réactive",
+    "other": "le fournisseur « {{.Vendor}} » est désactivé dans la configuration : aucune session neuve ne peut démarrer dessus. Pour le réactiver, lance : {{.Command}}"
+  },
+  {
     "id": "cli.model.unknown",
     "description": "Un modèle que le catalogue n'offre pas sous la politique de route, Model est le modèle, Policy la politique de route",
     "other": "modèle inconnu « {{.Model}} » (non proposé sous la politique de route « {{.Policy}} »)"

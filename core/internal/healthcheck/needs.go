@@ -12,21 +12,22 @@ import (
 
 // Needs is what the checks ask of the daemon. Keys is nil when no key proxy is served, every other function is required.
 type Needs struct {
-	Now           func() time.Time
-	Daemon        health.Daemon
-	ConfigIgnored []health.ConfigValue
-	Keys          func(now time.Time) KeyProxy
-	LiveGateways  []string
-	Accounts      Accounts
-	Models        func(vendor string, access contracts.ProbeAccess) contracts.ProbeAccess
-	Forges        []Forge
-	SelfTools     func() health.SelfTools
-	AskSelfTools  func(ctx context.Context) (int, error)
-	Interfaces    func() []RejectedInterface
-	RTK           func() health.RTK
-	Connectors    []Connector
-	Compactors    []string
-	Compactions   func() CompactionHistory
+	Now            func() time.Time
+	Daemon         health.Daemon
+	ConfigIgnored  []health.ConfigValue
+	Keys           func(now time.Time) KeyProxy
+	LiveGateways   []string
+	Accounts       Accounts
+	Models         func(vendor string, access contracts.ProbeAccess) contracts.ProbeAccess
+	BackendEnabled func(vendor string) bool
+	Forges         []Forge
+	SelfTools      func() health.SelfTools
+	AskSelfTools   func(ctx context.Context) (int, error)
+	Interfaces     func() []RejectedInterface
+	RTK            func() health.RTK
+	Connectors     []Connector
+	Compactors     []string
+	Compactions    func() CompactionHistory
 }
 
 // KeyProxy is the served key proxy: its address and the pool of keys of each provider.

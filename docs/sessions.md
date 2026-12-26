@@ -168,8 +168,9 @@ lists each file by `path`, `status`, `added` and `removed` only. The answer is
 the worktree is clean: no `truncated`,
 `patch`, `oldPath`, `mergeBase` or `fingerprint`. The summary runs no patch diff
 and hashes no file, so a caller that only counts changed files, such as a status
-line refreshed often, pays for the line counts and one status of the worktree. The files and totals are the
-ones the full answer gives on the same repository, file by file, including an
+line refreshed often, pays for the line counts and one status of the worktree.
+The files and totals are the ones the full answer gives on the same repository,
+file by file, including an
 untracked file larger than 64 KiB, which is listed with `added: 0`. A renamed file
 is listed under its new path with status `renamed`, and a deleted one with status
 `deleted`; its old path is in the full answer only. The file list is capped at 1000

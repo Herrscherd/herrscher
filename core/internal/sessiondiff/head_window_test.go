@@ -100,3 +100,19 @@ func TestCommitChangesReadOnlyTheCommitsAndNotTheWorktree(t *testing.T) {
 		t.Fatalf("head = %q, headSha = %q, want %q", changes.Head, changes.HeadSHA, head)
 	}
 }
+
+func TestDiffOmitsTheHeadSHAWhenTheUserHidesUntrackedFiles(t *testing.T) {
+	dir := newRepo(t)
+	runGit(t, dir, "config", "status.showUntrackedFiles", "no")
+	writeFile(t, filepath.Join(dir, "fresh.txt"), "untracked\n")
+
+	changes, err := Diff(t.Context(), dir, "", DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if changes.HeadSHA != "" {
+		t.Fatalf("headSha = %q with an untracked file hidden by the user's git config, want none", changes.HeadSHA)
+	}
+	fileNamed(t, changes, "fresh.txt")
+}

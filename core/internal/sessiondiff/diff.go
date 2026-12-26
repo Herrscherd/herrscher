@@ -177,7 +177,9 @@ func readCommitChanges(ctx context.Context, dir, base, mergeBase, head string, l
 	if err := readTrackedPatches(ctx, dir, revs, tracked, newPatchBudget(limits, withPatches), nil); err != nil {
 		return Changes{}, err
 	}
-	assignCommitFingerprints(tracked)
+	if err := assignCommitFingerprints(ctx, dir, head, tracked); err != nil {
+		return Changes{}, err
+	}
 	changes := summarize(base, mergeBase, head, tracked)
 	changes.Truncated = changes.Truncated || capped
 	changes.HeadSHA = head
@@ -194,7 +196,7 @@ func readChangesWithIsolatedIndex(ctx context.Context, dir, base, mergeBase, hea
 }
 
 func worktreeClean(ctx context.Context, dir string) (bool, error) {
-	out, err := gitRaw(ctx, dir, "status", "--porcelain")
+	out, err := gitRaw(ctx, dir, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none")
 	if err != nil {
 		return false, err
 	}

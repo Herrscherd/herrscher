@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -15,7 +16,19 @@ const (
 	objectIDSHA1        = 40
 	objectIDSHA256      = 64
 	hexDigits           = "0123456789abcdef"
+	treeModeRegular     = "100644"
+	treeModeExecutable  = "100755"
+	treeTypeBlob        = "blob"
 )
+
+type committedEntry struct {
+	regular bool
+	size    int64
+}
+
+func fingerprintable(regular bool, size int64) bool {
+	return regular && size <= maxFingerprintBytes
+}
 
 func eligibleForFingerprint(dir string, file File) bool {
 	if file.Status == StatusDeleted || file.Truncated {
@@ -25,15 +38,59 @@ func eligibleForFingerprint(dir string, file File) bool {
 	if err != nil {
 		return false
 	}
-	return info.Mode().IsRegular() && info.Size() <= maxFingerprintBytes
+	return fingerprintable(info.Mode().IsRegular(), info.Size())
 }
 
-func assignCommitFingerprints(files []File) {
+func assignCommitFingerprints(ctx context.Context, dir, commit string, files []File) error {
+	candidates := make([]int, 0, len(files))
 	for idx := range files {
-		if files[idx].Status != StatusDeleted && !files[idx].Truncated {
+		if files[idx].Status != StatusDeleted && !files[idx].Truncated && patchObjectID(files[idx].Patch) != "" {
+			candidates = append(candidates, idx)
+		}
+	}
+	if len(candidates) == 0 {
+		return nil
+	}
+	paths := make([]string, 0, len(candidates))
+	for _, idx := range candidates {
+		paths = append(paths, files[idx].Path)
+	}
+	entries, err := committedEntries(ctx, dir, commit, paths)
+	if err != nil {
+		return err
+	}
+	for _, idx := range candidates {
+		entry, found := entries[files[idx].Path]
+		if found && fingerprintable(entry.regular, entry.size) {
 			files[idx].Fingerprint = patchObjectID(files[idx].Patch)
 		}
 	}
+	return nil
+}
+
+func committedEntries(ctx context.Context, dir, commit string, paths []string) (map[string]committedEntry, error) {
+	out, err := gitRaw(ctx, dir, append([]string{"ls-tree", "-r", "-l", "-z", commit, "--"}, paths...)...)
+	if err != nil {
+		return nil, err
+	}
+	entries := make(map[string]committedEntry, len(paths))
+	for _, record := range strings.Split(out, "\x00") {
+		meta, path, found := strings.Cut(record, "\t")
+		fields := strings.Fields(meta)
+		if !found || len(fields) != 4 {
+			continue
+		}
+		size, err := strconv.ParseInt(fields[3], 10, 64)
+		if err != nil {
+			continue
+		}
+		mode := fields[0]
+		entries[path] = committedEntry{
+			regular: fields[1] == treeTypeBlob && (mode == treeModeRegular || mode == treeModeExecutable),
+			size:    size,
+		}
+	}
+	return entries, nil
 }
 
 func assignTrackedFingerprints(dir string, files []File) {

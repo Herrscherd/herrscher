@@ -294,3 +294,23 @@ func TestPRShowWritesNoStateAndNotifiesNobody(t *testing.T) {
 		t.Fatalf("session pr show published %d notices, want none", notified)
 	}
 }
+
+func TestPRShowOmitsTheHeadSHAWhenTheRecordHoldsNone(t *testing.T) {
+	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
+	record := recordedPullRequest()
+	record.HeadSHA = ""
+	if err := st.RecordPullRequest("alpha", record); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runPR(t, prRegistryWithOpener(t, st, unreadableOpener()), "show", "--name", "alpha", "--json")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	var view map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("show output %q is not JSON: %v", out, err)
+	}
+	if raw, present := view["headSha"]; present {
+		t.Fatalf("show named headSha %s though the record holds none: %s", raw, out)
+	}
+}

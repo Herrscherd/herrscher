@@ -201,3 +201,37 @@ func TestDiffShowsRawContentWhenATextconvDriverIsConfigured(t *testing.T) {
 		})
 	}
 }
+
+func TestCommitFingerprintKeepsOnlyStableRegularFilesOnACleanWorktree(t *testing.T) {
+	dir := newRepo(t)
+	writeFile(t, filepath.Join(dir, "small.txt"), "hello\n")
+	writeFile(t, filepath.Join(dir, "big.bin"), string(make([]byte, maxFingerprintBytes+1)))
+	if err := os.Symlink("small.txt", filepath.Join(dir, "link.txt")); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "add", "-A")
+	runGit(t, dir, "commit", "-q", "-m", "files")
+
+	changes, err := Diff(t.Context(), dir, "", DefaultLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changes.HeadSHA == "" {
+		t.Fatal("a clean worktree gave no headSha")
+	}
+	cases := []struct {
+		path string
+		want string
+	}{
+		{path: "small.txt", want: strings.TrimSpace(runGit(t, dir, "rev-parse", "HEAD:small.txt"))},
+		{path: "link.txt", want: ""},
+		{path: "big.bin", want: ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.path, func(t *testing.T) {
+			if got := fileNamed(t, changes, tc.path).Fingerprint; got != tc.want {
+				t.Fatalf("fingerprint of %s on a clean worktree = %q, want %q", tc.path, got, tc.want)
+			}
+		})
+	}
+}

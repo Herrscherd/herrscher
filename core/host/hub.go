@@ -481,8 +481,6 @@ func createArgs(spec contracts.CreateSession, vendor, model string) map[string]s
 
 func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Result, error) {
 	ctx = manager.WithCloseGuard(ctx, h)
-	releasePushes := h.turnPushes.hold(name)
-	defer releasePushes()
 	args := map[string]string{paramName: name}
 	if force {
 		args["force"] = valueTrue

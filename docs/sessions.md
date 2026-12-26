@@ -455,7 +455,8 @@ The rules are stored with the project. What they cover, and what they do not:
   push counts the commits that no remote branch holds; when there are none, it
   does nothing, silently. A push that fails is logged as a warning and not
   retried. A session on another host, or with no directory, is never pushed. The
-  hub waits for the running push at shutdown, and closing a session waits for
+  hub starts no push at shutdown and gives the running one the same few seconds as
+  its other tasks, and closing a session waits for
   its running push before the worktree is removed, with no push after that.
 - `after-merge=delete` runs when a session is closed, and only then: a merged
   pull request alone deletes nothing, and a pull request closed without merge

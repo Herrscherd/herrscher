@@ -87,7 +87,7 @@ func TestATurnEndPushNeedsTheRule(t *testing.T) {
 	newWipBranch(t, work)
 
 	h.pushAtTurnEnd("alpha")
-	h.turnPushes.wait()
+	h.turnPushes.active.Wait()
 
 	if refOnBare(t, bare, "wip") != "" {
 		t.Fatal("a session without the turn-end rule pushed its branch")
@@ -100,7 +100,7 @@ func TestATurnEndPushSendsTheBranchWithTheRule(t *testing.T) {
 	newWipBranch(t, work)
 
 	h.pushAtTurnEnd("alpha")
-	h.turnPushes.wait()
+	h.turnPushes.active.Wait()
 
 	if branchOnBare(t, bare, "wip") == "" {
 		t.Fatal("the turn-end push did not send the branch of the turn")
@@ -114,7 +114,7 @@ func TestTwoTurnEndsPushTheSecondCommitToo(t *testing.T) {
 	h.pushAtTurnEnd("alpha")
 	sessionforgetest.Commit(t, work, "second turn\n")
 	h.pushAtTurnEnd("alpha")
-	h.turnPushes.wait()
+	h.turnPushes.active.Wait()
 
 	if got, want := branchOnBare(t, bare, "wip"), gitOutput(t, work, "rev-parse", "HEAD"); got != want {
 		t.Fatalf("origin wip is %q, want the last commit %q", got, want)
@@ -126,12 +126,45 @@ func TestAClosingSessionGetsNoTurnEndPush(t *testing.T) {
 	h := turnPushHub(t, work, turnEndUpdate())
 	newWipBranch(t, work)
 
-	release := h.turnPushes.hold("alpha")
+	settle := h.BeginClose("alpha")
 	h.pushAtTurnEnd("alpha")
-	h.turnPushes.wait()
-	release()
+	h.turnPushes.active.Wait()
+	settle(nil)
 
 	if refOnBare(t, bare, "wip") != "" {
 		t.Fatal("a session being closed was pushed at turn end")
 	}
+}
+
+func TestAStoppedHubStartsNoTurnEndPush(t *testing.T) {
+	work, bare := gitFixture(t)
+	h := turnPushHub(t, work, turnEndUpdate())
+	newWipBranch(t, work)
+
+	<-h.turnPushes.stop()
+	h.pushAtTurnEnd("alpha")
+	h.turnPushes.active.Wait()
+
+	if refOnBare(t, bare, "wip") != "" {
+		t.Fatal("a turn-end push started after the hub stopped")
+	}
+}
+
+func TestACloseWaitsForTheRunningTurnEndPush(t *testing.T) {
+	work, _ := gitFixture(t)
+	h := turnPushHub(t, work, turnEndUpdate())
+	if !h.turnPushes.request("alpha") {
+		t.Fatal("the first push of the session was refused")
+	}
+	begun := make(chan func(error))
+	go func() { begun <- h.BeginClose("alpha") }()
+
+	select {
+	case <-begun:
+		t.Fatal("the close began while a push was running")
+	case <-time.After(50 * time.Millisecond):
+	}
+	h.turnPushes.next("alpha")
+	settle := <-begun
+	settle(nil)
 }

@@ -380,7 +380,6 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 
 	var background sync.WaitGroup
 	defer background.Wait()
-	defer runningHub.turnPushes.wait()
 	defer stopHub(nil)
 	issues, err := openIssueIntake(ctx, stopHub, &background, webhook, issuetrigger.Needs{
 		Store:    store,
@@ -439,7 +438,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	log.Info("hub up; supervising sessions", "gateways", strings.Join(kindsOf(gws), ","))
 	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
 	movesStopped := deps.moves.Stopped()
-	for _, unfinished := range awaitStopsWithin(runningHub.teardownGrace, namedStop{name: "session PR watcher", done: forgeWatchStopped}, namedStop{name: "resume after self-restart", done: resumesStopped}, namedStop{name: "session moves", done: movesStopped}) {
+	for _, unfinished := range awaitStopsWithin(runningHub.teardownGrace, namedStop{name: "session PR watcher", done: forgeWatchStopped}, namedStop{name: "resume after self-restart", done: resumesStopped}, namedStop{name: "session moves", done: movesStopped}, namedStop{name: "turn-end pushes", done: runningHub.turnPushes.stop()}) {
 		log.Warn("hub task still running at shutdown, shutdown goes on", "task", unfinished)
 	}
 	for _, err := range awaitSyncStop(syncStopped, syncStopWait, deps.connectors) {

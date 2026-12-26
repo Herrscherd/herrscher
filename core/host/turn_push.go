@@ -15,6 +15,7 @@ type turnPushes struct {
 	mu       sync.Mutex
 	sessions map[string]*turnPushState
 	active   sync.WaitGroup
+	stopping bool
 }
 
 type turnPushState struct {
@@ -39,6 +40,9 @@ func (p *turnPushes) stateLocked(session string) *turnPushState {
 func (p *turnPushes) request(session string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.stopping {
+		return false
+	}
 	st := p.stateLocked(session)
 	if st.closing {
 		return false
@@ -57,7 +61,7 @@ func (p *turnPushes) next(session string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	st := p.stateLocked(session)
-	if st.again && !st.closing {
+	if st.again && !st.closing && !p.stopping {
 		st.again = false
 		return true
 	}
@@ -90,8 +94,16 @@ func (p *turnPushes) hold(session string) (release func()) {
 	}
 }
 
-func (p *turnPushes) wait() {
-	p.active.Wait()
+func (p *turnPushes) stop() <-chan struct{} {
+	p.mu.Lock()
+	p.stopping = true
+	p.mu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		p.active.Wait()
+	}()
+	return done
 }
 
 func (h *hub) pushAtTurnEnd(session string) {

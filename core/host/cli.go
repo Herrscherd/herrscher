@@ -182,7 +182,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		agents:         agents,
 		models:         models,
 		placer:         placer,
-		connections:    directory,
+		connections:    connectionSources{configPath: options.ConfigPath, partDir: partDir}.directory(sessions.messages, hostState),
 		backendEnabled: options.backendEnabled(),
 		outage:         keyOutage{keys: options.keys},
 		fallback:       options.fallback,

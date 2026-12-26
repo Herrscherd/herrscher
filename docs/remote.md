@@ -301,7 +301,7 @@ herrscher session create --name x --host build1 --account perso
   (`subscription` or `key`), `limits` with the same shape as `usage --json`, `projectCount` (the projects
   of the sessions that run on that host) and, for a key account, `keyHint`, which shows only the public
   prefix and the last four characters of the key, `issuer`, which follows the same rule as in `usage --json`, and
-  `renewedAt`, the last renewal of the limits, which a key account never carries and which is left out when it is
+  `renewedAt`, the last renewal of the login, which a key account never carries and which is left out when it is
   in the future or before 2000. A fact the host does not know is left out of the JSON,
   never printed as a zero or an empty text. Reading these facts makes no call to the vendor. When the
   account is exhausted, the message of the vendor CLI shows in the conversation.

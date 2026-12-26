@@ -560,10 +560,13 @@ turn and per skill:
 - a native tool call naming the skill, counted only when that call reaches its success.
 
 Only a skill the library provided to the session counts, in the version it was provided. A copy that a
-person changed by hand does not count. The version is the one the projection left in place, read from
-its manifest and not recomputed from the standings: a copy whose condition cannot be checked stays in
-place and keeps counting, so one unknown condition never stops the other skills from counting. A name
-that is unknown or not provided is ignored without a message.
+person changed by hand does not count. The version is the one of the copy checked in place before the
+turn, not one recomputed from the standings: an unchanged copy whose condition cannot be checked stays
+in place and keeps counting, so one unknown condition never stops the other skills from counting. When
+the state itself cannot be read before a turn, no copy is checked and the openings of that turn are not
+counted. A name that is unknown or not provided is ignored without a message.
+
+A turn taken up again after a pause, the same day or the next one, counts its openings once.
 
 Openings are written to daily files next to the usage ledger, in the `openings` directory, and kept
 for the same retention. The write happens after the reply has been emitted, so a slow registry never

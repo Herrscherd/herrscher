@@ -45,7 +45,7 @@ type Projection struct {
 	Live        func() (bool, error)
 }
 
-// Copy records the version and digest of a copy herrscher wrote into a session. Pending is the copy herrscher is about to write in its place, recorded before the old copy is removed, so that a copy stopped at any step is still recognised as herrscher's.
+// Copy records the version and digest of a copy herrscher wrote into a session, and in Pending the copy about to replace it.
 type Copy struct {
 	Version int    `json:"version"`
 	Digest  string `json:"digest"`
@@ -73,7 +73,7 @@ func (r projectionRecord) same(other projectionRecord) bool {
 	return r.Incarnation == other.Incarnation && maps.EqualFunc(r.Copies, other.Copies, Copy.same)
 }
 
-// ProjectionReport lists the copies left in place because a person changed them by hand, or because herrscher does not manage them, and the copies set aside, moved out of the session's directory to the paths relative to Base, because their skill is no longer active for the session.
+// ProjectionReport lists the copies left in place although herrscher did not write them so, the paths under Base of the copies set aside, and the version of each skill whose copies were all checked in place.
 type ProjectionReport struct {
 	Diverged []string
 	SetAside []string
@@ -90,6 +90,7 @@ type sessionCopies struct {
 }
 
 type copyOutcome struct {
+	placed   int
 	diverged bool
 	setAside string
 	released bool
@@ -167,16 +168,8 @@ func (l *Library) projectIn(ctx context.Context, base *os.Root, projection Proje
 	synced, err := l.syncSession(copies, projection.Dirs, standings)
 	report.Diverged = append(report.Diverged, synced.Diverged...)
 	report.SetAside = append(report.SetAside, synced.SetAside...)
-	report.Placed = placedVersions(copies.next)
+	report.Placed = synced.Placed
 	return report, errors.Join(err, finishSession(sess), copies.record(copies.next))
-}
-
-func placedVersions(copies manifest) map[string]int {
-	placed := make(map[string]int, len(copies))
-	for key, placedCopy := range copies {
-		placed[path.Base(key)] = placedCopy.Version
-	}
-	return placed
 }
 
 // CheckProjectionSession refuses a session name that cannot name a projection: one that is not a plain local name, and one that starts with a dot, which the projection reserves for its own entries.
@@ -224,12 +217,14 @@ func resetStaging(sess *os.Root) error {
 
 func (l *Library) syncSession(copies sessionCopies, dirs []string, standings []Standing) (ProjectionReport, error) {
 	var report ProjectionReport
+	checked := make(checkedCopies, len(copies.held))
 	var errs []error
 	wanted := copiesWithReason(standings, dirs, ReasonActive)
 	pending := copiesWithReason(standings, dirs, ReasonConditionUnknown)
 	for _, key := range sortedWanted(wanted) {
 		outcome, err := l.projectOne(copies, key, wanted[key])
 		errs = append(errs, err)
+		checked.add(key, outcome.placed)
 		if outcome.diverged {
 			report.Diverged = append(report.Diverged, key)
 		}
@@ -239,8 +234,13 @@ func (l *Library) syncSession(copies sessionCopies, dirs []string, standings []S
 	}
 	for _, key := range sortedHeld(copies.held) {
 		_, isWanted := wanted[key]
-		_, isPending := pending[key]
-		if isWanted || isPending {
+		if isWanted {
+			continue
+		}
+		if _, isPending := pending[key]; isPending {
+			version, stateErr := heldVersion(copies, key)
+			errs = append(errs, stateErr)
+			checked.add(key, version)
 			continue
 		}
 		outcome, err := dropOne(copies, key)
@@ -259,7 +259,33 @@ func (l *Library) syncSession(copies sessionCopies, dirs []string, standings []S
 	report.Diverged = append(report.Diverged, unmanaged...)
 	slices.Sort(report.Diverged)
 	slices.Sort(report.SetAside)
+	report.Placed = checked.placed()
 	return report, errors.Join(errs...)
+}
+
+type checkedCopies map[string][]int
+
+func (c checkedCopies) add(key string, version int) {
+	name := path.Base(key)
+	c[name] = append(c[name], version)
+}
+
+func (c checkedCopies) placed() map[string]int {
+	placed := make(map[string]int, len(c))
+	for name, versions := range c {
+		if lowest := slices.Min(versions); lowest > 0 {
+			placed[name] = lowest
+		}
+	}
+	return placed
+}
+
+func heldVersion(copies sessionCopies, key string) (int, error) {
+	state, onDisk, err := copyStateOf(copies.sess, key, copies.held[key], Copy{})
+	if state != copyClean {
+		return 0, err
+	}
+	return onDisk.Version, err
 }
 
 func (l *Library) projectOne(copies sessionCopies, key string, standing Standing) (copyOutcome, error) {
@@ -270,7 +296,7 @@ func (l *Library) projectOne(copies sessionCopies, key string, standing Standing
 	}
 	if state == copyClean && onDisk.Digest == want.Digest {
 		copies.next[key] = want
-		return copyOutcome{}, nil
+		return copyOutcome{placed: want.Version}, nil
 	}
 	stageErr := l.stageCopy(copies.sess, projectionStaging, standing)
 	if state == copyDiverged {
@@ -282,17 +308,17 @@ func (l *Library) projectOne(copies sessionCopies, key string, standing Standing
 			delete(copies.next, key)
 			return copyOutcome{}, errors.Join(stageErr, copies.sess.RemoveAll(key))
 		}
-		return copyOutcome{}, stageErr
+		return copyOutcome{placed: onDisk.Version}, stageErr
 	}
 	copies.next[key] = Copy{Version: onDisk.Version, Digest: onDisk.Digest, Pending: &want}
 	if err := copies.record(copies.next); err != nil {
-		return copyOutcome{}, err
+		return copyOutcome{placed: onDisk.Version}, err
 	}
 	if err := placeCopy(copies.sess, projectionStaging, key); err != nil {
 		return copyOutcome{}, err
 	}
 	copies.next[key] = want
-	return copyOutcome{}, nil
+	return copyOutcome{placed: want.Version}, nil
 }
 
 func (c sessionCopies) divergedCopy(key string, stageErr error) (copyOutcome, error) {

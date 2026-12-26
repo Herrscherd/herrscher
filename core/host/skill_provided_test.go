@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -96,5 +97,33 @@ func TestProvidedLeavesOutAHandModifiedCopy(t *testing.T) {
 	}
 	if len(report.Diverged) == 0 {
 		t.Fatal("Diverged is empty, want the hand-modified copy reported")
+	}
+}
+
+func TestProvidedLeavesOutAHandModifiedCopyWhoseConditionIsUnknown(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every directory, so no condition is unknown")
+	}
+	dir := t.TempDir()
+	locked := lockedConditionDir(t, dir)
+	_, statePath := providedTestState(t, dir)
+	sync := SkillProjectionSync(t.Context(), statePath, dir, "lead")
+	if _, err := sync(); err != nil {
+		t.Fatal(err)
+	}
+	root := EnsureSkillProjectionRoot(discardLogger(), statePath, "lead")
+	edited := filepath.Join(root, declaration.SkillsDirs()[0], "cond", "SKILL.md")
+	if err := os.WriteFile(edited, []byte("changed by hand"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	report, err := sync()
+	if err == nil {
+		t.Fatal("sync = nil, want the unknown condition reported")
+	}
+	if _, held := report.Provided["cond"]; held || report.Provided["web"] != 1 {
+		t.Fatalf("Provided = %v, want web alone, without the hand-modified cond", report.Provided)
 	}
 }

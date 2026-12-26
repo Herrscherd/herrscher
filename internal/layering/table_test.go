@@ -78,6 +78,7 @@ func table() []shelf {
 			"core/compactwire",
 			"core/config",
 			"core/contextwindow",
+			"core/internal/worktreerules",
 			"core/declaration",
 			"core/envfile",
 			"core/envx",

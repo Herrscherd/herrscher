@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
-	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
@@ -21,17 +20,17 @@ type fakeRules struct {
 	rules worktreerules.Rules
 }
 
-func (f *fakeRules) Show(_ context.Context, name string) (projects.Project, error) {
-	return projects.Project{Name: name, Worktree: f.rules}, nil
+func (f *fakeRules) Rules(_ context.Context, _ string) (worktreerules.Rules, error) {
+	return f.rules, nil
 }
 
-func (f *fakeRules) SetWorktreeRules(_ context.Context, name string, update worktreerules.Update) (projects.Project, error) {
+func (f *fakeRules) SetWorktreeRules(_ context.Context, _ string, update worktreerules.Update) (worktreerules.Rules, error) {
 	rules, err := f.rules.Updated(update)
 	if err != nil {
-		return projects.Project{}, err
+		return worktreerules.Rules{}, err
 	}
 	f.rules = rules
-	return projects.Project{Name: name, Worktree: rules}, nil
+	return rules, nil
 }
 
 func registryWithRules(t *testing.T, workspaces worktree.Workspaces, rules worktreecmd.ProjectRules) *cli.Registry {
@@ -59,10 +58,14 @@ func entriesOf(t *testing.T, view map[string]any) map[string]map[string]any {
 	if !ok {
 		t.Fatalf("no rules list in %v", view)
 	}
-	entries := map[string]map[string]any{}
+	entries := make(map[string]map[string]any)
 	for _, item := range list {
-		entry := item.(map[string]any)
-		entries[entry["rule"].(string)] = entry
+		entry, ok := item.(map[string]any)
+		name, named := entry["rule"].(string)
+		if !ok || !named {
+			t.Fatalf("malformed rule entry %v", item)
+		}
+		entries[name] = entry
 	}
 	return entries
 }

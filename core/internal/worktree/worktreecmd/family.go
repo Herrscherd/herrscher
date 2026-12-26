@@ -93,7 +93,15 @@ func (c commands) deleteBranch(name contracts.Name) contracts.LeafNode {
 func (c commands) attach(name contracts.Name) contracts.LeafNode {
 	return onRepository(contracts.Leaf(name, contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		branch := input.Get(paramBranch)
-		if err := refuseForbidden(c.rulesOf(ctx, input.Get(paramProject)), branch); err != nil {
+		rules, err := c.rulesOf(ctx, input.Get(paramProject))
+		if err != nil {
+			return contracts.Result{}, Explain(c.messages, clitext.CallerLanguage(ctx, c.lang), err)
+		}
+		defaults, err := c.inventory.RepositoryDefaults(ctx, targetOf(input))
+		if err != nil {
+			return contracts.Result{}, Explain(c.messages, clitext.CallerLanguage(ctx, c.lang), err)
+		}
+		if err := refuseForbidden(rules, branch, defaults...); err != nil {
 			return contracts.Result{}, Explain(c.messages, clitext.CallerLanguage(ctx, c.lang), err)
 		}
 		checkout, err := c.inventory.Attach(ctx, targetOf(input), branch)

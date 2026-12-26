@@ -96,6 +96,13 @@ func (c commands) commentIssue(name naming) contracts.LeafNode {
 		ValueParam(paramBody, clitext.CmdParamSessionIssueBody, true)
 }
 
+func (c commands) projectTemplate(project string) worktreerules.Template {
+	if c.ProjectTemplate == nil {
+		return worktreerules.Template{}
+	}
+	return c.ProjectTemplate(project)
+}
+
 func (c commands) template(session string) worktreerules.Template {
 	if c.Template == nil {
 		return worktreerules.Template{}

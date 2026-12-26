@@ -52,6 +52,7 @@ import (
 const defaultTeardownGrace = service.StopTeardownGrace
 
 type hub struct {
+	turnPushes  turnPushes
 	forges      *connectorHost
 	branches    worktree.BranchReader
 	lang        i18n.Language

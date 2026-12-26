@@ -418,9 +418,26 @@ The rules are stored with the project. What they cover, and what they do not:
   policy does not yet recognise `git push` or `git commit`.
 - `template` is the branch name proposed for an issue (`sessionforge`). It
   changes the proposal only; the branch itself is still created by the verb.
-- `base`, `after-merge` and `push` are stored and reported. Nothing applies them
-  yet: no daemon hook runs at a PR merge or at the end of a turn, so
-  `after-merge` never deletes a worktree and `push` never pushes by itself.
+- `base=origin` fetches the default branch of the project from `origin` (within
+  30 seconds) when a session creates its worktree without `--base`, and starts
+  the worktree from `origin/<default>`. When the fetch fails, the worktree starts
+  from the last known `origin/<default>`, and the failure is logged as a warning.
+  `--base` always wins. `base=head` keeps the behaviour from before the rule.
+- `push=turn-end` pushes the session's branch when a turn ends, through the same
+  path as `session push`, with the same refusals: a forbidden branch and the
+  default branch are never pushed. A push that is still running when the next
+  turn ends is skipped with a logged warning, and a push that fails is logged as
+  a warning and not retried. Nothing to send is silent.
+- `after-merge=delete` runs once, when the pull request of the session is
+  recorded as merged (a pull request closed without merge deletes nothing). The
+  worktree is removed with the rules of `worktree delete`: it is kept when it
+  has uncommitted changes, when a session still holds it, or when it is not
+  checked out on the session's branch. The local branch is deleted only when
+  it is merged into the default branch. Every commit of a merged branch is on
+  `origin/<default>`, so no commit is lost. The remote branch is not deleted.
+  `--force` is never used. When the session still holds the worktree at the
+  merge, nothing is deleted and the worktree stays until it is removed by hand
+  (`worktree delete`); deletion at session close is not implemented yet.
 
 ## Listing worktrees
 

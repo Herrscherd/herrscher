@@ -59,6 +59,7 @@ func (m liveMarks) Opened(ctx context.Context, turnID, text string) {
 
 func (m liveMarks) Finished(turnID, token string) {
 	m.hub.markTurnFinishedOf(m.session, turnID, token)
+	m.hub.pushAtTurnEnd(m.session.Name)
 }
 
 func (m liveMarks) Interrupted(_, token string) {

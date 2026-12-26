@@ -31,3 +31,14 @@ func (s *State) SessionWorktreeRules(session string) worktreerules.Rules {
 	}
 	return s.Projects[pidx].Worktree.Clone()
 }
+
+// ProjectWorktreeRules returns the worktree rules of the project, and the defaults when it has none.
+func (s *State) ProjectWorktreeRules(project string) worktreerules.Rules {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.projectIndexLocked(project)
+	if !ok {
+		return worktreerules.Rules{}
+	}
+	return s.Projects[idx].Worktree.Clone()
+}

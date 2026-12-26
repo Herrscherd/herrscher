@@ -100,7 +100,21 @@ func (d *Desk) claimAndAnnounceEnd(name string, record forge.PullRequestRecord) 
 		return err
 	}
 	d.needs.Announcer.Announce(name, endNotice(name, record))
+	if record.State == contracts.PullRequestMerged {
+		d.retireMerged(name)
+	}
 	return nil
+}
+
+func (d *Desk) retireMerged(name string) {
+	if d.needs.Retire == nil {
+		return
+	}
+	ctx, cancel := d.bounded(context.Background())
+	defer cancel()
+	if err := d.needs.Retire(ctx, name); err != nil {
+		slog.Warn("merged session worktree kept", "session", name, "err", err)
+	}
 }
 
 func endNotice(name string, record forge.PullRequestRecord) contracts.Notice {

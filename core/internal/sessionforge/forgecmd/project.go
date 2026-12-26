@@ -10,7 +10,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
-	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
 )
 
 const (
@@ -48,26 +47,26 @@ type pullListing struct {
 }
 
 func (c commands) projectIssues(name naming) contracts.LeafNode {
-	return c.onProject(name(verbProjectIssues), func(ctx context.Context, clone string) (any, error) {
+	return c.onProject(name(verbProjectIssues), func(ctx context.Context, project, clone string) (any, error) {
 		list, err := c.Desk.ProjectIssues(ctx, clone)
-		return viewOfIssues(list, worktreerules.Template{}), err
+		return viewOfIssues(list, c.projectTemplate(project)), err
 	})
 }
 
 func (c commands) projectPulls(name naming) contracts.LeafNode {
-	return c.onProject(name(verbProjectPulls), func(ctx context.Context, clone string) (any, error) {
+	return c.onProject(name(verbProjectPulls), func(ctx context.Context, _, clone string) (any, error) {
 		list, err := c.Desk.ProjectPulls(ctx, clone)
 		return viewOfPulls(list), err
 	})
 }
 
-func (c commands) onProject(name contracts.Name, read func(ctx context.Context, clone string) (any, error)) contracts.LeafNode {
+func (c commands) onProject(name contracts.Name, read func(ctx context.Context, project, clone string) (any, error)) contracts.LeafNode {
 	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		clone, err := c.Clone(ctx, input.Get(paramProject), input.Get(paramRepo))
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		view, err := read(ctx, clone)
+		view, err := read(ctx, input.Get(paramProject), clone)
 		if err != nil {
 			return contracts.Result{}, c.explain(clitext.CallerLanguage(ctx, c.CallerLanguage), err)
 		}

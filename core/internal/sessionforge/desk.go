@@ -81,6 +81,7 @@ type Needs struct {
 	Reviews      *reviewloop.Loop
 	Announcer    Announcer
 	Delegate     Delegate
+	Retire       func(ctx context.Context, session string) error
 }
 
 // Desk serves the work of the sessions at the forge.

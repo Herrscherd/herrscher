@@ -57,8 +57,9 @@ const (
 // DefaultTemplate is the branch name proposed for an issue when the project sets none.
 const DefaultTemplate = "{type}/{issue}-{titre}"
 
-// DefaultForbidden lists the branch patterns no agent may commit to or push, unless the project sets others.
-var DefaultForbidden = []string{"master", "release/*"}
+func defaultForbidden() []string {
+	return []string{"master", "release/*"}
+}
 
 var placeholder = regexp.MustCompile(`\{([a-z]+)\}`)
 
@@ -71,7 +72,7 @@ type Template struct {
 // branch name for a sample issue.
 func ParseTemplate(text string) (Template, error) {
 	for _, match := range placeholder.FindAllStringSubmatch(text, -1) {
-		if !slices.Contains(templateValues, match[1]) {
+		if !slices.Contains(templatePlaceholders(), match[1]) {
 			return Template{}, &InvalidError{Rule: RuleTemplate, Value: text}
 		}
 	}
@@ -82,7 +83,9 @@ func ParseTemplate(text string) (Template, error) {
 	return candidate, nil
 }
 
-var templateValues = []string{"type", "issue", "titre"}
+func templatePlaceholders() []string {
+	return []string{"type", "issue", "titre"}
+}
 
 // Values fills a template: the kind of the issue, its number and the slug of its title.
 type Values struct {
@@ -242,13 +245,12 @@ func (r Rules) PushRule() string {
 // Forbidden returns the branch patterns no agent may commit to or push, the defaults unless the project sets others.
 func (r Rules) Forbidden() []string {
 	if !r.forbiddenSet {
-		return slices.Clone(DefaultForbidden)
+		return defaultForbidden()
 	}
 	return slices.Clone(r.forbidden)
 }
 
-// Forbids reports whether a branch is forbidden to agents: one of the default branches of the repository, or a branch
-// that one of the forbidden patterns matches.
+// Forbids reports whether a branch is forbidden to agents, as a default branch of the repository or by a pattern.
 func (r Rules) Forbids(branch string, defaultBranches ...string) bool {
 	if branch == "" {
 		return false
@@ -257,7 +259,7 @@ func (r Rules) Forbids(branch string, defaultBranches ...string) bool {
 		return true
 	}
 	for _, pattern := range r.Forbidden() {
-		if matched, _ := path.Match(pattern, branch); matched {
+		if matched, err := path.Match(pattern, branch); err == nil && matched {
 			return true
 		}
 	}
@@ -302,25 +304,25 @@ func (r Rules) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON reads rules written by MarshalJSON, refusing any value that the commands refuse.
 func (r *Rules) UnmarshalJSON(data []byte) error {
-	var in stored
-	if err := json.Unmarshal(data, &in); err != nil {
+	var saved stored
+	if err := json.Unmarshal(data, &saved); err != nil {
 		return err
 	}
 	update := Update{}
-	if in.Base != "" {
-		update.Base = &in.Base
+	if saved.Base != "" {
+		update.Base = &saved.Base
 	}
-	if in.Template != "" {
-		update.Template = &in.Template
+	if saved.Template != "" {
+		update.Template = &saved.Template
 	}
-	if in.AfterMerge != "" {
-		update.AfterMerge = &in.AfterMerge
+	if saved.AfterMerge != "" {
+		update.AfterMerge = &saved.AfterMerge
 	}
-	if in.Push != "" {
-		update.Push = &in.Push
+	if saved.Push != "" {
+		update.Push = &saved.Push
 	}
-	if in.Forbidden != nil {
-		update.Forbidden = in.Forbidden
+	if saved.Forbidden != nil {
+		update.Forbidden = saved.Forbidden
 	}
 	parsed, err := Rules{}.Updated(update)
 	if err != nil {

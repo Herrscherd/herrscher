@@ -8,7 +8,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
 	"github.com/Herrscherd/herrscher/core/termpaint"
@@ -27,8 +26,8 @@ const (
 
 // ProjectRules reads the worktree rules of a project and changes them, as the person asking may.
 type ProjectRules interface {
-	Show(ctx context.Context, name string) (projects.Project, error)
-	SetWorktreeRules(ctx context.Context, name string, update worktreerules.Update) (projects.Project, error)
+	Rules(ctx context.Context, name string) (worktreerules.Rules, error)
+	SetWorktreeRules(ctx context.Context, name string, update worktreerules.Update) (worktreerules.Rules, error)
 }
 
 type rulesView struct {
@@ -38,8 +37,9 @@ type rulesView struct {
 
 func (c commands) rules(name contracts.Name) contracts.LeafNode {
 	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		project, err := c.projectRules.Show(ctx, input.Get(paramProject))
-		return c.reply(ctx, viewOfRules(project), err)
+		name := input.Get(paramProject)
+		rules, err := c.projectRules.Rules(ctx, name)
+		return c.reply(ctx, viewOfRules(name, rules), err)
 	}).Access(contracts.ResourceFolder).Reach(contracts.UIReachAll()).
 		Param(paramProject, clitext.CmdParamWorktreeRulesProject, true)
 }
@@ -47,11 +47,12 @@ func (c commands) rules(name contracts.Name) contracts.LeafNode {
 func (c commands) setRules(name contracts.Name) contracts.LeafNode {
 	return contracts.Leaf(name, contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		update := updateOf(input)
-		project, err := c.projectRules.SetWorktreeRules(ctx, input.Get(paramProject), update)
+		name := input.Get(paramProject)
+		rules, err := c.projectRules.SetWorktreeRules(ctx, name, update)
 		if invalid, ok := errors.AsType[*worktreerules.InvalidError](err); ok {
 			return contracts.Result{}, c.invalid(ctx, invalid)
 		}
-		return c.reply(ctx, viewOfRules(project), err)
+		return c.reply(ctx, viewOfRules(name, rules), err)
 	}).Role(contracts.RoleOperator).Access(contracts.ResourceFolder).Reach(contracts.UIReachAll()).
 		Param(paramProject, clitext.CmdParamWorktreeRulesProject, true).
 		ValueParam(paramBase, clitext.CmdParamWorktreeSetRulesBase, false).
@@ -85,8 +86,8 @@ func updateOf(input contracts.Input) worktreerules.Update {
 	return update
 }
 
-func viewOfRules(project projects.Project) rulesView {
-	return rulesView{Project: project.Name, Rules: project.Worktree.Entries()}
+func viewOfRules(name string, rules worktreerules.Rules) rulesView {
+	return rulesView{Project: name, Rules: rules.Entries()}
 }
 
 func (c commands) invalid(ctx context.Context, invalid *worktreerules.InvalidError) error {
@@ -94,17 +95,13 @@ func (c commands) invalid(ctx context.Context, invalid *worktreerules.InvalidErr
 	return c.messages.Failure(clitext.CallerLanguage(ctx, c.lang), invalid, clitext.WorktreeRulesInvalid, params)
 }
 
-func refuseForbidden(rules worktreerules.Rules, branch string) error {
-	if !rules.Forbids(branch) {
+func refuseForbidden(rules worktreerules.Rules, branch string, defaultBranches ...string) error {
+	if !rules.Forbids(branch, defaultBranches...) {
 		return nil
 	}
 	return &worktree.RefusedError{Refusal: worktree.RefusedForbidden, Subject: branch}
 }
 
-func (c commands) rulesOf(ctx context.Context, project string) worktreerules.Rules {
-	found, err := c.projectRules.Show(ctx, project)
-	if err != nil {
-		return worktreerules.Rules{}
-	}
-	return found.Worktree
+func (c commands) rulesOf(ctx context.Context, project string) (worktreerules.Rules, error) {
+	return c.projectRules.Rules(ctx, project)
 }

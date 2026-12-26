@@ -72,7 +72,7 @@ func openForge(ctx context.Context, forgeHost contracts.ForgeHost, credentials c
 	return forgeport.Open(ctx, forgeport.Family(), forgeHost, credentials)
 }
 
-func newForgeDesk(sessions *sessionTable, options Options, store *state.State, coord *coordinatorSlot) *sessionforge.Desk {
+func newForgeDesk(sessions *sessionTable, options Options, store *state.State, coord *coordinatorSlot, inventory *worktree.Inventory) *sessionforge.Desk {
 	return sessionforge.NewDesk(sessionforge.Needs{
 		Messages:     sessions.messages,
 		Language:     languageOfSessions(store, options.languageSource()),
@@ -87,6 +87,7 @@ func newForgeDesk(sessions *sessionTable, options Options, store *state.State, c
 		Reviews:      sessions.reviews,
 		Announcer:    sessions.notices,
 		Delegate:     coord.delegateReview,
+		Retire:       retireMergedWorktree(inventory, store),
 	})
 }
 
@@ -103,13 +104,14 @@ func (s *coordinatorSlot) delegateReview(ctx context.Context, request contracts.
 
 func forgeNeeds(messages *clitext.Messages, lang languageSource, store *state.State, desk *sessionforge.Desk, reg *cli.Registry) forgecmd.Needs {
 	return forgecmd.Needs{
-		Messages:       messages,
-		Desk:           desk,
-		Language:       languageOfSessions(store, lang),
-		CallerLanguage: lang,
-		UnknownSession: func(session string) error { return &NotFoundError{Kind: kindSession, Name: session} },
-		Listed:         func(ctx context.Context, session string) bool { return listedForCaller(ctx, store, session) },
-		Template:       func(session string) worktreerules.Template { return store.SessionWorktreeRules(session).Template() },
+		Messages:        messages,
+		Desk:            desk,
+		Language:        languageOfSessions(store, lang),
+		CallerLanguage:  lang,
+		UnknownSession:  func(session string) error { return &NotFoundError{Kind: kindSession, Name: session} },
+		Listed:          func(ctx context.Context, session string) bool { return listedForCaller(ctx, store, session) },
+		Template:        func(session string) worktreerules.Template { return store.SessionWorktreeRules(session).Template() },
+		ProjectTemplate: func(project string) worktreerules.Template { return store.ProjectWorktreeRules(project).Template() },
 		Close: func(ctx context.Context, session string) error {
 			_, err := reg.Run(ctx, []string{nsSession, verbClose}, contracts.Input{Args: map[string]string{paramName: session}})
 			return err

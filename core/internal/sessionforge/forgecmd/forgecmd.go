@@ -42,18 +42,19 @@ const (
 // session, Close closes one, and Clone finds the clone of a project, its refusals already phrased. Trust tells whose
 // comments the review loop follows.
 type Needs struct {
-	Messages       *clitext.Messages
-	Desk           *sessionforge.Desk
-	Language       func(session string) i18n.Language
-	CallerLanguage func() i18n.Language
-	UnknownSession func(session string) error
-	Listed         func(ctx context.Context, session string) bool
-	Close          func(ctx context.Context, session string) error
-	Clone          func(ctx context.Context, project, repository string) (string, error)
-	Template       func(session string) worktreerules.Template
-	Trust          func() reviewloop.Trust
-	Limit          time.Duration
-	SpawnLimit     time.Duration
+	Messages        *clitext.Messages
+	Desk            *sessionforge.Desk
+	Language        func(session string) i18n.Language
+	CallerLanguage  func() i18n.Language
+	UnknownSession  func(session string) error
+	Listed          func(ctx context.Context, session string) bool
+	Close           func(ctx context.Context, session string) error
+	Clone           func(ctx context.Context, project, repository string) (string, error)
+	Template        func(session string) worktreerules.Template
+	ProjectTemplate func(project string) worktreerules.Template
+	Trust           func() reviewloop.Trust
+	Limit           time.Duration
+	SpawnLimit      time.Duration
 }
 
 type commands struct {

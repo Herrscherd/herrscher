@@ -234,3 +234,33 @@ func TestAWrapperWithAPipeAfterTheRunStillCountsAsTheLastRun(t *testing.T) {
 		t.Fatalf("verdict %q, want none", got)
 	}
 }
+
+func TestQuotedTextNeitherRunsTestsNorSplitsTheCommand(t *testing.T) {
+	for command, want := range map[string]contracts.TestsVerdict{
+		`git commit -m "x && go test ./..."`:             "",
+		`echo it\'s && go build ./...`:                   "",
+		`go test -run 'A|B' ./...`:                       contracts.TestsPassed,
+		`go test -run "A\"|B" ./...`:                     contracts.TestsPassed,
+		`GOFLAGS="-tags a" go test ./...`:                contracts.TestsPassed,
+		`go test ./... 2>&1`:                             contracts.TestsPassed,
+		`go test ./... &> out.txt`:                       contracts.TestsPassed,
+		`go test -run 'A ./...`:                          "",
+		`cd core && bash -c "go test ./...; true"`:       "",
+		`bash -lc "go test ./... ; echo \"still fine\""`: "",
+		`go test ./... &`:                                "",
+	} {
+		if got := verdictOfRun(t, command, contracts.ToolCallSucceeded); got != want {
+			t.Errorf("%q verdict %q, want %q", command, got, want)
+		}
+	}
+}
+
+func TestACommitThatNamesTheTestsKeepsTheirVerdict(t *testing.T) {
+	got := verdictOfCalls(
+		shellCall("1", "go test ./...", contracts.ToolCallFailed),
+		shellCall("2", `git commit -m "fix && go test ./..."`, contracts.ToolCallSucceeded),
+	)
+	if got != contracts.TestsFailed {
+		t.Fatalf("verdict %q, want failed", got)
+	}
+}

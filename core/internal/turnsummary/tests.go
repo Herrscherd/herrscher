@@ -9,6 +9,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
+const quotedText = '_'
+
 // TestRuns follows the shell calls of one turn and keeps the last one that runs tests.
 type TestRuns struct {
 	last *testRun
@@ -47,10 +49,11 @@ func verdictOf(command string, state contracts.ToolCallState) contracts.TestsVer
 	if !wrapped {
 		script = command
 	}
-	if !plainChain(script) {
+	outside, closed := outsideQuotes(script)
+	if !closed || !plainChain(outside) {
 		return ""
 	}
-	ran, others := countRuns(script)
+	ran, others := countRuns(outside)
 	switch {
 	case state == contracts.ToolCallSucceeded && ran > 0:
 		return contracts.TestsPassed
@@ -61,7 +64,49 @@ func verdictOf(command string, state contracts.ToolCallState) contracts.TestsVer
 }
 
 func launchesTests(command string) bool {
-	return slices.ContainsFunc(commandParts(unquoted(command)), runsTests)
+	outside, closed := outsideQuotes(command)
+	if !closed || slices.ContainsFunc(commandParts(outside), wrapsShell) {
+		return slices.ContainsFunc(commandParts(unquoted(command)), runsTests)
+	}
+	return slices.ContainsFunc(commandParts(outside), runsTests)
+}
+
+func wrapsShell(part string) bool {
+	return isShellWrapper(skipAssignments(strings.Fields(part)))
+}
+
+type quoteReader struct {
+	outside strings.Builder
+	quote   rune
+	escaped bool
+}
+
+func (q *quoteReader) read(r rune) {
+	switch {
+	case q.escaped:
+		q.escaped = false
+	case r == '\\' && q.quote != '\'':
+		q.escaped = true
+		if q.quote == 0 {
+			q.outside.WriteRune(quotedText)
+		}
+	case q.quote == 0 && (r == '\'' || r == '"'):
+		q.quote = r
+		q.outside.WriteRune(quotedText)
+	case q.quote == 0:
+		q.outside.WriteRune(r)
+	case r == q.quote:
+		q.quote = 0
+	}
+}
+
+func outsideQuotes(command string) (string, bool) {
+	var reader quoteReader
+	for _, r := range command {
+		reader.read(r)
+	}
+	joined := strings.NewReplacer(">&", ">", "&>", ">").Replace(reader.outside.String())
+	return joined, reader.quote == 0 && !reader.escaped
 }
 
 func countRuns(script string) (int, int) {

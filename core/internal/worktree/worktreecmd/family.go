@@ -38,15 +38,16 @@ const (
 )
 
 type commands struct {
-	inventory *worktree.Inventory
-	messages  *clitext.Messages
-	lang      func() i18n.Language
+	inventory    *worktree.Inventory
+	projectRules ProjectRules
+	messages     *clitext.Messages
+	lang         func() i18n.Language
 }
 
-// Family returns the worktree commands over inventory, whose refusals are rendered in the language of the caller, or
-// in lang when the caller sent none.
-func Family(inventory *worktree.Inventory, messages *clitext.Messages, lang func() i18n.Language) (contracts.FamilyNode, error) {
-	verbs := commands{inventory: inventory, messages: messages, lang: lang}
+// Family returns the worktree commands over inventory and the worktree rules of projectRules, whose refusals are rendered
+// in the language of the caller, or in lang when the caller sent none.
+func Family(inventory *worktree.Inventory, projectRules ProjectRules, messages *clitext.Messages, lang func() i18n.Language) (contracts.FamilyNode, error) {
+	verbs := commands{inventory: inventory, projectRules: projectRules, messages: messages, lang: lang}
 	var failures []error
 	node := contracts.Family(
 		cli.TreeName(FamilyName, &failures), contracts.RoleViewer,
@@ -56,6 +57,8 @@ func Family(inventory *worktree.Inventory, messages *clitext.Messages, lang func
 		verbs.attach(cli.TreeName(verbAttach, &failures)),
 		verbs.pruneMerged(cli.TreeName(verbPruneMerged, &failures)),
 		verbs.delete(cli.TreeName(verbDelete, &failures)),
+		verbs.rules(cli.TreeName(verbRules, &failures)),
+		verbs.setRules(cli.TreeName(verbSetRules, &failures)),
 	)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)
@@ -90,6 +93,9 @@ func (c commands) deleteBranch(name contracts.Name) contracts.LeafNode {
 func (c commands) attach(name contracts.Name) contracts.LeafNode {
 	return onRepository(contracts.Leaf(name, contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		branch := input.Get(paramBranch)
+		if err := refuseForbidden(c.rulesOf(ctx, input.Get(paramProject)), branch); err != nil {
+			return contracts.Result{}, Explain(c.messages, clitext.CallerLanguage(ctx, c.lang), err)
+		}
 		checkout, err := c.inventory.Attach(ctx, targetOf(input), branch)
 		return c.reply(ctx, attachedView{Branch: branch, Path: checkout.Path}, err)
 	})).Role(contracts.RoleOperator).Access(contracts.ResourceFolder).Reach(contracts.UIReachAll()).

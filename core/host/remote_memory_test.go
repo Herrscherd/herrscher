@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 type vaultMemory struct {
@@ -122,7 +122,7 @@ func TestALinkToAnAbsentNoteOfARemoteMemoryIsDropped(t *testing.T) {
 	vault := &vaultMemory{fakeMemory: &fakeMemory{nodes: map[string]contracts.Node{
 		present: {Key: present, Links: []contracts.Link{{Rel: "see", To: absent}}},
 	}}}
-	projected := bridge.ProjectableMemory(slog.New(slog.DiscardHandler), resolveRemoteMemory(t, vault))
+	projected := skills.ProjectableMemory(slog.New(slog.DiscardHandler), resolveRemoteMemory(t, vault))
 	found, err := projected.Recall(t.Context(), present, 1)
 	if err != nil {
 		t.Fatalf("recall a note linked to an absent one: %v", err)

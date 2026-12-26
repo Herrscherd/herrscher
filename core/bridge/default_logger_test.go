@@ -21,7 +21,7 @@ type capturedStderr struct {
 	err  error
 }
 
-func TestRunUntilClosedInWithoutLoggerWritesItsWarningsToStderr(t *testing.T) {
+func TestRunUntilClosedWithoutLoggerWritesItsWarningsToStderr(t *testing.T) {
 	t.Setenv(obs.EnvLevel, "")
 	reader, writer, err := os.Pipe()
 	if err != nil {
@@ -40,7 +40,7 @@ func TestRunUntilClosedInWithoutLoggerWritesItsWarningsToStderr(t *testing.T) {
 	input := make(chan contracts.Event)
 	close(input)
 	factory := func(string) (contracts.Backend, error) { return failingCloseBackend{}, nil }
-	runErr := RunUntilClosedIn(context.Background(), nil, t.TempDir(), nil, nil, nil, factory, nil, "chan", input, make(chan contracts.Event, 1))
+	runErr := RunUntilClosed(context.Background(), nil, Session{Channel: "chan", Dir: t.TempDir(), Skills: testSkills()}, factory, nil, input, make(chan contracts.Event, 1))
 
 	os.Stderr = original
 	if err := writer.Close(); err != nil {

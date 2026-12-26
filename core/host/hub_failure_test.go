@@ -9,19 +9,17 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestSessionFailureNoticeCarriesTheCodeAndTheCause(t *testing.T) {
-	h := testHub(t, &hub{st: &state.State{}, messages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
 	var published []contracts.Event
 	h.eventPublisher = func(_ string, event contracts.Event) {
 		published = append(published, event)
 	}
-	h.reportSessionFailure(state.Session{Person: authz.LocalPersonID, Name: "revue"}, supervisor.StagePrepare, errors.New("boom"))
+	h.reportSessionFailure(supervisor.Session{Name: "revue"}, supervisor.StagePrepare, errors.New("boom"))
 	if len(published) != 1 || published[0].Notice == nil {
 		t.Fatalf("published = %+v, want one notice", published)
 	}
@@ -38,8 +36,8 @@ func TestSessionFailureNoticeCarriesTheCodeAndTheCause(t *testing.T) {
 func TestSessionFailureWithoutAnEventSinkIsLogged(t *testing.T) {
 	logged := warntest.CaptureDefaultLog(t)
 
-	h := testHub(t, &hub{st: &state.State{}, messages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
-	h.reportSessionFailure(state.Session{Person: authz.LocalPersonID, Name: "revue"}, supervisor.StageLaunch, errors.New("boom"))
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
+	h.reportSessionFailure(supervisor.Session{Name: "revue"}, supervisor.StageLaunch, errors.New("boom"))
 	awaitLogged(t, logged, "session failure not published")
 
 	if !strings.Contains(logged.String(), "revue") {

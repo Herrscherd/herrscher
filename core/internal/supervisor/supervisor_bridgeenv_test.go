@@ -4,8 +4,6 @@ import (
 	"context"
 	"strings"
 	"testing"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
@@ -18,7 +16,7 @@ func TestBridgeCommandCarriesTheGatewayPairInItsEnvironment(t *testing.T) {
 	s := NewSupervisor(context.Background(), "herrscher", testLayout(t), nil)
 	s.SetBridgeEnv([]string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken})
 
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "main", ChannelID: "c1", Cmd: "banyan"})
+	cmd, err := s.bridgeCommand(context.Background(), Session{Name: "main", ChannelID: "c1", Command: "banyan"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,8 +38,8 @@ func TestBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 	s := NewSupervisor(context.Background(), "herrscher", testLayout(t), nil)
 	s.SetBridgeEnv([]string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken})
 
-	sess := state.Session{
-		Name: "main", ChannelID: "c1", Cmd: "banyan", Vendor: "banyan", ModelID: "gw-banyan-opal-5",
+	sess := Session{
+		Name: "main", ChannelID: "c1", Command: "banyan", Vendor: "banyan", Model: "gw-banyan-opal-5",
 	}
 	cmd, err := s.bridgeCommand(context.Background(), sess)
 	if err != nil {
@@ -53,14 +51,14 @@ func TestBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 			t.Fatalf("argv exposes %q: %s", secret, argv)
 		}
 	}
-	if strings.Contains(sess.Cmd, secretToken) {
-		t.Fatalf("the persisted Cmd carries the token: %q", sess.Cmd)
+	if strings.Contains(sess.Command, secretToken) {
+		t.Fatalf("the persisted Cmd carries the token: %q", sess.Command)
 	}
 }
 
 func TestBridgeCommandInheritsEnvironmentWithoutExtras(t *testing.T) {
 	s := NewSupervisor(context.Background(), "herrscher", testLayout(t), nil)
-	cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "main", ChannelID: "c1", Cmd: "banyan"})
+	cmd, err := s.bridgeCommand(context.Background(), Session{Name: "main", ChannelID: "c1", Command: "banyan"})
 	if err != nil {
 		t.Fatal(err)
 	}

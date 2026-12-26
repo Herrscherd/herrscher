@@ -126,7 +126,7 @@ func TestTheMemoryCeilingReachesTheListWithItsOwnerAndHost(t *testing.T) {
 	f := newNoticeListFixture(t)
 	h := &hub{st: &state.State{}, messages: clitext.NewMessages(), lang: i18n.English, eventPublisher: f.notices.emit}
 	ceiling := &supervisor.MemoryCeilingError{Cause: errors.New("signal: killed")}
-	h.reportSessionFailure(state.Session{Name: "alpha", Host: "box"}, supervisor.StageExited, ceiling)
+	h.reportSessionFailure(supervisor.Session{Name: "alpha", Host: "box"}, supervisor.StageExited, ceiling)
 
 	entries := f.listed(f.asPerson("ana"), t)
 	if len(entries) != 1 || entries[0].Notice == nil {

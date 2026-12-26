@@ -3,15 +3,12 @@ package bridge
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 type skillMenuFloorError struct {
@@ -25,93 +22,16 @@ func (e *skillMenuFloorError) Error() string {
 
 var errSkillsOff = errors.New("skills are off for this backend or configuration")
 
-// BudgetReader returns the skills budget of a session. The bridge calls it on every turn, so an edit to the budget applies from the next turn on.
-type BudgetReader func() (skills.Budget, error)
-
-// HiddenReader returns the skills a session must not offer. The bridge calls it on every turn, so an activation changed from the CLI applies from the next turn on. A nil map with an error means the state could not be read and the set in force stays; a map with an error means the set applies and the problem is reported.
-type HiddenReader func() (map[string]bool, error)
-
-// Projection is the directory a session's skill library is projected into and the sync that brings it up to date. The bridge runs Sync on every turn before it resolves the skills. An empty Dir or a nil Sync projects nothing.
-type Projection struct {
-	Dir      string
-	Sync     func() (ProjectionReport, error)
-	Openings SkillOpeningSink
-}
-
-// ProjectionReport is what a sync left in place or moved: the copies a person changed by hand, the modified copies set aside because their skill is no longer active for the session, and the active skills the session's person cannot see, which are not projected. Provided gives the version of each skill whose copy is left in place, which holds even when the sync failed.
-type ProjectionReport struct {
-	Diverged []string
-	SetAside []string
-	Unseen   []string
-	Provided map[string]int
-}
-
-// AgentBudgetReader reads the skills budget stored for the named agent on every call.
-func AgentBudgetReader(agentsRoot, name string) BudgetReader {
-	return func() (skills.Budget, error) {
-		return AgentSkillBudget(agentsRoot, name)
-	}
-}
-
-// AgentSkillBudget returns the skills budget stored for the named agent, or the unbounded zero budget when no agent is named.
-func AgentSkillBudget(agentsRoot, name string) (skills.Budget, error) {
-	if name == "" {
-		return skills.Budget{}, nil
-	}
-	stored, err := agent.NewStore(agentsRoot).SkillsBudget(name)
-	if err != nil {
-		return skills.Budget{}, asBudgetReadError(agent.BudgetSkills, err)
-	}
-	return skills.Budget{Menu: stored.MenuTokens, Expansions: stored.ExpansionTokens}, nil
-}
-
-func skillBudgetText(err error, messages *bridgeMessages, lang i18n.Language) string {
-	if read, ok := errors.AsType[*budgetReadError](err); ok {
-		return messages.renderCaused(lang, read.key(), nil, budgetCause(read.err))
-	}
-	if broken, ok := budgetErrorOf(err, agent.BudgetSkills); ok {
-		key := "skills.budget.malformed"
-		if broken.Directory {
-			key = "skills.budget.directory"
-		}
-		return messages.renderCaused(lang, key, map[string]any{agentParam: broken.Name}, budgetCause(broken.Err))
-	}
-	if floor, ok := errors.AsType[*skillMenuFloorError](err); ok {
-		return messages.render(lang, "skills.budget.floor", map[string]any{"Menu": floor.menu, "Floor": floor.floor})
-	}
-	return err.Error()
-}
-
-func budgetCause(err error) string {
-	if pathErr, ok := errors.AsType[*fs.PathError](err); ok {
-		return pathErr.Err.Error()
-	}
-	return err.Error()
-}
-
-func budgetErrorOf(err error, kind agent.BudgetKind) (*agent.BudgetError, bool) {
-	broken, ok := errors.AsType[*agent.BudgetError](err)
-	return broken, ok && broken.Kind == kind
-}
-
-func isSkillBudgetRefusal(err error) bool {
-	if isBudgetError(err, agent.BudgetSkills) || isBudgetReadError(err, agent.BudgetSkills) {
-		return true
-	}
-	floor, ok := errors.AsType[*skillMenuFloorError](err)
-	return ok && floor != nil
-}
-
-func checkMenuFloor(eng *skills.Engine, budget skills.Budget, messages *bridgeMessages) error {
-	if budget.Menu <= 0 {
+func checkMenuFloor(eng SkillEngine, menu int, messages *bridgeMessages) error {
+	if menu <= 0 {
 		return nil
 	}
 	floor := max(
-		eng.MenuFloor(newSkillNotices(i18n.English, messages)),
-		eng.MenuFloor(newSkillNotices(i18n.French, messages)),
+		eng.MenuFloor(newSkillNotices(i18n.English, messages).MenuMore),
+		eng.MenuFloor(newSkillNotices(i18n.French, messages).MenuMore),
 	)
-	if budget.Menu < floor {
-		return &skillMenuFloorError{menu: budget.Menu, floor: floor}
+	if menu < floor {
+		return &skillMenuFloorError{menu: menu, floor: floor}
 	}
 	return nil
 }
@@ -136,9 +56,8 @@ func (n skillNotices) ExpansionCut(name, path string) string {
 type skillSession struct {
 	backend       contracts.Backend
 	dir           string
-	budget        BudgetReader
-	hidden        HiddenReader
-	projection    Projection
+	budget        func() (SkillBudget, error)
+	offered       Skills
 	projectionErr string
 	provided      map[string]int
 	diverged      string
@@ -146,24 +65,21 @@ type skillSession struct {
 	unseen        string
 	log           *slog.Logger
 	messages      *bridgeMessages
-	engine        *skills.Engine
+	engine        SkillEngine
 	warned        string
 	hiddenWarned  string
 	hiddenApplied bool
 }
 
-func newSkillSession(log *slog.Logger, backend contracts.Backend, dir string, budget BudgetReader) *skillSession {
-	return &skillSession{backend: backend, dir: dir, budget: budget, log: log, messages: newBridgeMessages(log)}
+func newSkillSession(log *slog.Logger, backend contracts.Backend, dir string, budgets Budgets, offered Skills) *skillSession {
+	return &skillSession{backend: backend, dir: dir, budget: budgets.skillReader(), offered: offered, log: log, messages: newBridgeMessages(log)}
 }
 
-func newHiddenSkillSession(log *slog.Logger, backend contracts.Backend, dir string, budget BudgetReader, hidden HiddenReader) *skillSession {
-	session := newSkillSession(log, backend, dir, budget)
-	session.hidden = hidden
-	return session
-}
-
-func (s *skillSession) resolve() (*skills.Engine, error) {
+func (s *skillSession) resolve() (SkillEngine, error) {
 	s.syncProjection()
+	if s.offered.Open == nil {
+		return nil, errSkillsOff
+	}
 	if n, ok := skillNativeOf(s.backend); ok && n.NativeSkills() {
 		return nil, errSkillsOff
 	}
@@ -175,34 +91,27 @@ func (s *skillSession) resolve() (*skills.Engine, error) {
 	if !cfg.SkillsOn() {
 		return nil, errSkillsOff
 	}
-	budget, err := s.currentBudget()
+	budget, err := s.budget()
 	if err != nil {
 		return nil, err
 	}
 	if s.engine == nil {
-		s.engine = skills.NewEngine(s.searchRoots(cfg.SkillRoots()))
+		s.engine = s.offered.Open(s.dir, cfg.SkillRoots(), s.offered.Projection.Dir)
 	}
-	s.engine.SetBudget(budget)
+	s.engine.LimitMenu(budget.Menu)
+	s.engine.LimitExpansions(budget.Expansions)
 	s.applyHidden()
-	if err := checkMenuFloor(s.engine, budget, s.messages); err != nil {
+	if err := checkMenuFloor(s.engine, budget.Menu, s.messages); err != nil {
 		return nil, err
 	}
 	return s.engine, nil
 }
 
-func (s *skillSession) searchRoots(extra []string) []string {
-	roots := skills.Roots(s.dir, extra)
-	if s.projection.Dir == "" {
-		return roots
-	}
-	return append(skills.ProjectionRoots(s.projection.Dir), roots...)
-}
-
 func (s *skillSession) syncProjection() {
-	if s.projection.Sync == nil {
+	if s.offered.Projection.Sync == nil {
 		return
 	}
-	report, err := s.projection.Sync()
+	report, err := s.offered.Projection.Sync()
 	s.provided = report.Provided
 	s.reportProjectionErr(err)
 	s.reportDiverged(report.Diverged)
@@ -254,18 +163,11 @@ func (s *skillSession) reportDiverged(copies []string) {
 	}
 }
 
-func (s *skillSession) currentBudget() (skills.Budget, error) {
-	if s.budget == nil {
-		return skills.Budget{}, nil
-	}
-	return s.budget()
-}
-
 func (s *skillSession) applyHidden() {
-	if s.hidden == nil {
+	if s.offered.Hidden == nil {
 		return
 	}
-	hidden, err := s.hidden()
+	hidden, err := s.offered.Hidden()
 	if hidden != nil {
 		s.engine.SetHidden(hidden)
 		s.hiddenApplied = true

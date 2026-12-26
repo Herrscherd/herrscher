@@ -17,19 +17,19 @@ const (
 	englishFloorRefusal = "The skills menu budget (1 tokens) is below the"
 )
 
-func sequenceBudget(budgets ...skills.Budget) BudgetReader {
+func sequenceBudget(budgets ...SkillBudget) func() (SkillBudget, error) {
 	calls := 0
-	return func() (skills.Budget, error) {
+	return func() (SkillBudget, error) {
 		budget := budgets[min(calls, len(budgets)-1)]
 		calls++
 		return budget, nil
 	}
 }
 
-func menuFloorFor(eng *skills.Engine, messages *bridgeMessages) int {
+func menuFloorFor(eng SkillEngine, messages *bridgeMessages) int {
 	return max(
-		eng.MenuFloor(newSkillNotices(i18n.English, messages)),
-		eng.MenuFloor(newSkillNotices(i18n.French, messages)),
+		eng.MenuFloor(newSkillNotices(i18n.English, messages).MenuMore),
+		eng.MenuFloor(newSkillNotices(i18n.French, messages).MenuMore),
 	)
 }
 
@@ -57,7 +57,7 @@ func TestMenuFloorIsCheckedAgainstTheBudgetOfEveryTurn(t *testing.T) {
 			workspace := t.TempDir()
 			writeDemoSkill(t, workspace, "DEMO BODY\n")
 			floor := menuFloorFor(skills.NewEngine(skills.Roots(workspace, nil)), newBridgeMessages(testLogger()))
-			session := newSkillSession(testLogger(), plainBackend{}, workspace, sequenceBudget(skills.Budget{Menu: floor}, skills.Budget{Menu: 1}))
+			session := budgetedSkillSession(plainBackend{}, workspace, sequenceBudget(SkillBudget{Menu: floor}, SkillBudget{Menu: 1}))
 
 			in := make(chan contracts.Event, 3)
 			in <- contracts.Event{T: eventwire.EventLanguage, Value: tc.language}

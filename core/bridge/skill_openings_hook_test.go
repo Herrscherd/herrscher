@@ -22,7 +22,7 @@ func (s *openingSinkSpy) Record(_ context.Context, openings []SkillOpening) erro
 func affordancesWithOpeningSink(sink SkillOpeningSink) affordances {
 	return affordances{
 		log:       slog.New(slog.DiscardHandler),
-		skillSess: &skillSession{projection: Projection{Openings: sink}},
+		skillSess: &skillSession{offered: Skills{Projection: Projection{Openings: sink}}},
 	}
 }
 

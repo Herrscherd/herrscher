@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
 func TestALaunchThatFindsAHandEditAfterTheRemovalLeavesNoEntry(t *testing.T) {
@@ -23,7 +24,7 @@ func TestALaunchThatFindsAHandEditAfterTheRemovalLeavesNoEntry(t *testing.T) {
 	prepare := selfToolsPreparer(func(context.Context, string) error {
 		return &agent.HandEditedError{Path: ".mcp.json"}
 	}, discardLogger(), drift, func(string, string) { warned++ })
-	prepare(t.Context(), state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"})
+	prepare(t.Context(), sessionstore.Supervised(state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}))
 	if missing := drift.missing(); len(missing) != 0 {
 		t.Fatalf("missing herrscher entries of a session removed during its launch = %q, want none", missing)
 	}

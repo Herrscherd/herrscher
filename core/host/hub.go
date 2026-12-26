@@ -199,9 +199,9 @@ func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir str
 	created.warnings = created.sink
 	if sup != nil {
 		sup.SetFailureSink(created.reportSessionFailure)
-		created.startBridge = sup.StartWithin
+		created.startBridge = supervisedBridge(sup.StartWithin)
 		created.stopBridge = sup.Stop
-		created.restartBridge = sup.RestartWithin
+		created.restartBridge = supervisedBridge(sup.RestartWithin)
 		created.stopping = sup.Stopping
 	}
 	return created
@@ -227,7 +227,7 @@ func (h *hub) sessionServer(name string) daemonsocket.Server {
 	return daemonsocket.Server{Commands: h.sessionCommands(name), CancelOnHangUp: true, JoinBudget: h.teardownGrace / teardownLateShare, OnOverrun: h.warnCommandHandlerOverrun}
 }
 
-func (h *hub) reportSessionFailure(sess state.Session, stage supervisor.Stage, cause error) {
+func (h *hub) reportSessionFailure(sess supervisor.Session, stage supervisor.Stage, cause error) {
 	if h.eventPublisher == nil {
 		slog.Warn("session failure not published, no event sink bound yet", "session", sess.Name, "stage", stage, "err", cause)
 		return

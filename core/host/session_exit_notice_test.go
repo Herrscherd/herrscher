@@ -9,7 +9,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -20,7 +19,7 @@ func TestSessionBridgeExitIsPublishedAsUnexpectedWithTheCause(t *testing.T) {
 	h.eventPublisher = func(_ string, event contracts.Event) {
 		published = append(published, event)
 	}
-	h.reportSessionFailure(state.Session{Person: authz.LocalPersonID, Name: "revue"}, supervisor.StageExited, errors.New("signal: killed"))
+	h.reportSessionFailure(supervisor.Session{Name: "revue"}, supervisor.StageExited, errors.New("signal: killed"))
 	if len(published) != 1 || published[0].Notice == nil {
 		t.Fatalf("published = %+v, want one notice", published)
 	}

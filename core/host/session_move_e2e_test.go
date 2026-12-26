@@ -24,6 +24,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/service"
 )
@@ -117,7 +118,7 @@ func writeMoveFile(t *testing.T, path, content string) {
 	}
 }
 
-func (w *moveWorld) RestartWithin(sess state.Session, _ time.Duration) error {
+func (w *moveWorld) RestartWithin(sess supervisor.Session, _ time.Duration) error {
 	w.restarts = append(w.restarts, sess.Host)
 	return nil
 }

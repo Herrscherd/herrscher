@@ -64,7 +64,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	}
 	mountSessionSettingsForTest(t, reg, st, living)
 	h := newHub(st, sup, nil, partDir, reg, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
-	sup.SetFailureSink(func(state.Session, supervisor.Stage, error) {})
+	sup.SetFailureSink(func(supervisor.Session, supervisor.Stage, error) {})
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 	events := eventsocket.New(h.eventJournal(), time.Now)

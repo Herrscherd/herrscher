@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
@@ -57,7 +58,7 @@ func TestResumeDuringAcceptFailureKeepsItsBridge(t *testing.T) {
 		return err
 	}
 
-	sup.Start(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"})
+	sup.Start(sessionstore.Supervised(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}))
 	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
 		t.Fatal(err)
 	}

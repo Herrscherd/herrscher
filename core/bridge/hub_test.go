@@ -418,7 +418,7 @@ func TestRunUntilClosedAnswersOnlyTheInputAfterControlFrames(t *testing.T) {
 	close(in)
 	out := make(chan contracts.Event, 8)
 
-	err := RunUntilClosed(context.Background(), testLogger(), func(string) (contracts.Backend, error) { return be, nil }, nil, "channel", in, out)
+	err := RunUntilClosed(context.Background(), testLogger(), Session{Channel: "channel", Skills: testSkills()}, func(string) (contracts.Backend, error) { return be, nil }, nil, in, out)
 	if err != nil {
 		t.Fatalf("RunUntilClosed: %v", err)
 	}

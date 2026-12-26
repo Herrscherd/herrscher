@@ -10,7 +10,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/control"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
@@ -20,9 +19,9 @@ const (
 	futureSecret       = "future-secret-5b1e"
 )
 
-func ephemeralSession(name string) state.Session {
-	return state.Session{
-		Name: name, ChannelID: "c1", Cmd: "banyan", Host: "build1",
+func ephemeralSession(name string) Session {
+	return Session{
+		Name: name, ChannelID: "c1", Command: "banyan", Host: "build1",
 		Dir: "/srv/work/proj/.herrscher-sessions/inst/" + name,
 	}
 }

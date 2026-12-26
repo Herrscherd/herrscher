@@ -16,14 +16,6 @@ type Budget struct {
 	Expansions int
 }
 
-// Notices renders the sentences that tell the model what a budget hid, so the
-// hidden skill is named and can still be read in full. The caller supplies the
-// localized text.
-type Notices interface {
-	MenuMore(hidden int, dirs []string) string
-	ExpansionCut(name, path string) string
-}
-
 // MenuTokens estimates what one skill costs in the menu of every turn that lists it.
 func MenuTokens(name, description string) int {
 	return contextwindow.EstimateBytes(menuLineSize(name, description))
@@ -32,21 +24,21 @@ func MenuTokens(name, description string) int {
 // MenuFloor is the fewest tokens a menu takes when no skill is listed: its header
 // and the notice that counts every skill as hidden. A menu budget below it cannot
 // be honored, so the caller rejects it.
-func (e *Engine) MenuFloor(notes Notices) int {
+func (e *Engine) MenuFloor(more func(hidden int, dirs []string) string) int {
 	if len(e.order) == 0 {
 		return 0
 	}
-	return contextwindow.EstimateTokens(e.renderMenu(make(map[string]bool), len(e.order), notes))
+	return contextwindow.EstimateTokens(e.renderMenu(make(map[string]bool), len(e.order), more))
 }
 
-func (e *Engine) selectMenu(message string, notes Notices) (map[string]bool, int) {
+func (e *Engine) selectMenu(message string, more func(hidden int, dirs []string) string) (map[string]bool, int) {
 	all := make(map[string]bool, len(e.order))
 	allBytes := 0
 	for _, name := range e.order {
 		all[name] = true
 		allBytes += e.menuLineBytes(name)
 	}
-	if e.budget.Menu <= 0 || e.fitsMenu(allBytes, 0, notes) {
+	if e.budget.Menu <= 0 || e.fitsMenu(allBytes, 0, more) {
 		return all, 0
 	}
 	shown := make(map[string]bool, len(e.order))
@@ -60,7 +52,7 @@ func (e *Engine) selectMenu(message string, notes Notices) (map[string]bool, int
 	for _, name := range e.rankedInactive(message) {
 		lineBytes := e.menuLineBytes(name)
 		hidden := len(e.order) - len(shown) - 1
-		if e.fitsMenu(shownBytes+lineBytes, hidden, notes) {
+		if e.fitsMenu(shownBytes+lineBytes, hidden, more) {
 			shown[name] = true
 			shownBytes += lineBytes
 		}
@@ -68,8 +60,8 @@ func (e *Engine) selectMenu(message string, notes Notices) (map[string]bool, int
 	return shown, len(e.order) - len(shown)
 }
 
-func (e *Engine) fitsMenu(bodyBytes, hidden int, notes Notices) bool {
-	return contextwindow.EstimateBytes(e.menuSize(bodyBytes, hidden, notes)) <= e.budget.Menu
+func (e *Engine) fitsMenu(bodyBytes, hidden int, more func(hidden int, dirs []string) string) bool {
+	return contextwindow.EstimateBytes(e.menuSize(bodyBytes, hidden, more)) <= e.budget.Menu
 }
 
 func (e *Engine) rankedInactive(message string) []string {

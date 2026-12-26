@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestBridgeCommandDoesNotInheritTheSteeringVariablesOfTheDaemon(t *testing.T) {
@@ -13,7 +12,7 @@ func TestBridgeCommandDoesNotInheritTheSteeringVariablesOfTheDaemon(t *testing.T
 		t.Run(name, func(t *testing.T) {
 			t.Setenv(name, t.TempDir())
 			s := NewSupervisor(context.Background(), "herrscher", testLayout(t), nil)
-			cmd, err := s.bridgeCommand(context.Background(), state.Session{Name: "main", ChannelID: "c1", Cmd: "banyan"})
+			cmd, err := s.bridgeCommand(context.Background(), Session{Name: "main", ChannelID: "c1", Command: "banyan"})
 			if err != nil {
 				t.Fatal(err)
 			}

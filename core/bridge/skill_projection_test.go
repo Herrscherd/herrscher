@@ -10,8 +10,8 @@ import (
 
 func TestSkillSessionSyncsTheProjectionBeforeANativeBackendTurnsSkillsOff(t *testing.T) {
 	calls := 0
-	s := newSkillSession(testLogger(), nativeBackend{}, t.TempDir(), nil)
-	s.projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
+	s := testSkillSession(testLogger(), nativeBackend{}, t.TempDir())
+	s.offered.Projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
 		calls++
 		return ProjectionReport{}, nil
 	}}
@@ -25,8 +25,8 @@ func TestSkillSessionSyncsTheProjectionBeforeANativeBackendTurnsSkillsOff(t *tes
 
 func TestSkillSessionRunsTheProjectionSyncOnEveryTurn(t *testing.T) {
 	calls := 0
-	s := newSkillSession(testLogger(), nativeBackend{}, t.TempDir(), nil)
-	s.projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
+	s := testSkillSession(testLogger(), nativeBackend{}, t.TempDir())
+	s.offered.Projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
 		calls++
 		return ProjectionReport{}, nil
 	}}
@@ -42,8 +42,8 @@ func TestSkillSessionRunsTheProjectionSyncOnEveryTurn(t *testing.T) {
 
 func TestSkillSessionKeepsTheTurnWhenTheProjectionFails(t *testing.T) {
 	failure := errors.New("state unreadable")
-	s := newSkillSession(testLogger(), nativeBackend{}, t.TempDir(), nil)
-	s.projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
+	s := testSkillSession(testLogger(), nativeBackend{}, t.TempDir())
+	s.offered.Projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
 		return ProjectionReport{}, failure
 	}}
 	_, err := s.resolve()
@@ -54,9 +54,9 @@ func TestSkillSessionKeepsTheTurnWhenTheProjectionFails(t *testing.T) {
 
 func TestSkillSessionLogsAnUnseenSkillOncePerChange(t *testing.T) {
 	var out bytes.Buffer
-	s := newSkillSession(slog.New(slog.NewTextHandler(&out, nil)), nativeBackend{}, t.TempDir(), nil)
+	s := testSkillSession(slog.New(slog.NewTextHandler(&out, nil)), nativeBackend{}, t.TempDir())
 	report := ProjectionReport{Unseen: []string{"private-plan"}}
-	s.projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
+	s.offered.Projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
 		return report, nil
 	}}
 	for range 3 {
@@ -71,8 +71,8 @@ func TestSkillSessionLogsAnUnseenSkillOncePerChange(t *testing.T) {
 
 func TestSkillSessionDoesNotLogAProjectionWithoutUnseenSkills(t *testing.T) {
 	var out bytes.Buffer
-	s := newSkillSession(slog.New(slog.NewTextHandler(&out, nil)), nativeBackend{}, t.TempDir(), nil)
-	s.projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
+	s := testSkillSession(slog.New(slog.NewTextHandler(&out, nil)), nativeBackend{}, t.TempDir())
+	s.offered.Projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
 		return ProjectionReport{}, nil
 	}}
 	if _, err := s.resolve(); !errors.Is(err, errSkillsOff) {
@@ -85,9 +85,9 @@ func TestSkillSessionDoesNotLogAProjectionWithoutUnseenSkills(t *testing.T) {
 
 func TestSkillSessionLogsASetAsideCopyOncePerChange(t *testing.T) {
 	var out bytes.Buffer
-	s := newSkillSession(slog.New(slog.NewTextHandler(&out, nil)), nativeBackend{}, t.TempDir(), nil)
+	s := testSkillSession(slog.New(slog.NewTextHandler(&out, nil)), nativeBackend{}, t.TempDir())
 	report := ProjectionReport{SetAside: []string{".kept/lead/web-1"}}
-	s.projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
+	s.offered.Projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
 		return report, nil
 	}}
 	for range 3 {

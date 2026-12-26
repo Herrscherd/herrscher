@@ -129,10 +129,8 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 		MemoryAgent:      *agent,
 		OutboundMaxBytes: cfg.EffectiveOutboundMaxBytes(),
 		ApprovalWait:     host.BridgeApprovalWait(),
-		SkillsBudget:     bridge.AgentBudgetReader(rosterRoot, *agent),
-		SkillsHidden:     host.SkillsHiddenReader(*statePath, workDir, *session),
-		SkillsProjection: host.SkillProjectionOf(ctx, *statePath, workDir, *session),
-		MemoryBudget:     bridge.AgentMemoryBudgetReader(log, rosterRoot, *agent),
+		Budgets:          host.BridgeBudgets(rosterRoot, *agent),
+		Skills:           host.BridgeSkills(ctx, *statePath, workDir, *session),
 	}
 	opts.CanPin = func(project string) bool { return sessionMayPin(*statePath, *session, project, log) }
 	opts.Governed = func(project string) bool { return projectGoverned(*statePath, project, log) }

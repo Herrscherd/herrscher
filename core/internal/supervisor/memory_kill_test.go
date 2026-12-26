@@ -6,8 +6,6 @@ import (
 	"errors"
 	"os/exec"
 	"testing"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 type fakeMemory struct {
@@ -99,7 +97,7 @@ func (f vanishingMemory) watch(int) (func() (memoryCounters, bool), bool) {
 func TestASessionOnAnotherHostIsNeverAMemoryCeiling(t *testing.T) {
 	s := &Supervisor{memory: fakeMemory{before: memoryCounters{oomKills: 3}, after: memoryCounters{oomKills: 4, limit: 1 << 30, bounded: true}}}
 	var ceiling *MemoryCeilingError
-	err := s.runCommand(shell(t, "kill -9 $$"), state.Session{Name: "remote", Host: "far"})
+	err := s.runCommand(shell(t, "kill -9 $$"), Session{Name: "remote", Host: "far"})
 	if errors.As(err, &ceiling) {
 		t.Fatalf("a remote bridge became a memory ceiling from the local cgroup: %v", err)
 	}
@@ -111,7 +109,7 @@ func TestASessionOnAnotherHostIsNeverAMemoryCeiling(t *testing.T) {
 func TestALocalSessionWithAnOOMKillIsAMemoryCeiling(t *testing.T) {
 	s := &Supervisor{memory: fakeMemory{before: memoryCounters{oomKills: 3}, after: memoryCounters{oomKills: 4, limit: 1 << 30, bounded: true}}}
 	var ceiling *MemoryCeilingError
-	if err := s.runCommand(shell(t, "kill -9 $$"), state.Session{Name: "local"}); !errors.As(err, &ceiling) {
+	if err := s.runCommand(shell(t, "kill -9 $$"), Session{Name: "local"}); !errors.As(err, &ceiling) {
 		t.Fatalf("a local SIGKILL with oom_kill counted up is %v, want a memory ceiling", err)
 	}
 }

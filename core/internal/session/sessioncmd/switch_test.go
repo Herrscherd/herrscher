@@ -63,7 +63,7 @@ func TestSessionSwitchNoneRestartsWithoutSeed(t *testing.T) {
 	}
 	if len(sup.restarted) != 1 || sup.restarted[0].Name != "beta" ||
 		sup.restarted[0].Vendor != "cedar" ||
-		sup.restarted[0].Cmd != "cedar --model gum-5-cedar" {
+		sup.restarted[0].Command != "cedar --model gum-5-cedar" {
 		t.Fatalf("switch must atomically replace only beta with the persisted target, got %+v", sup.restarted)
 	}
 	if sup.startedCmds[0] != "cedar --model gum-5-cedar" {

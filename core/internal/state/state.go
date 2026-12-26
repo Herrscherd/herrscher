@@ -127,9 +127,10 @@ type Session struct {
 
 	NotifyLevels map[string]string `json:"notifyLevels,omitempty"`
 
-	Salons        map[string]string `json:"salons,omitempty"`
-	AdoptedSalons []string          `json:"adoptedSalons,omitempty"`
-	ReadCursors   []ReadCursor      `json:"readCursors,omitempty"`
+	Salons          map[string]string `json:"salons,omitempty"`
+	AdoptedSalons   []string          `json:"adoptedSalons,omitempty"`
+	GatewayOpenedAt map[string]string `json:"gatewayOpenedAt,omitempty"`
+	ReadCursors     []ReadCursor      `json:"readCursors,omitempty"`
 
 	Participants []string `json:"participants,omitempty"`
 

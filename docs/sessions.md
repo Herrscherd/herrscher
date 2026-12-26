@@ -96,9 +96,13 @@ a gateway to fill it in.
 - `follows` lists each gateway bound to the session, in the order it was bound. Each
   entry carries `gateway` (the kind of the gateway), `place` (the salon the gateway
   posts in, omitted when none is known), `level` (`all`, or `agreements` for final
-  replies and approvals only) and `threadCreatedAt`. The last one is omitted in every
-  row today: the daemon does not keep the date a thread was opened, so it never sets
-  it. The whole list is omitted when no gateway is bound.
+  replies and approvals only) and `threadCreatedAt`. The last one is the instant, in
+  RFC 3339 UTC, when the host opened the salon or thread of that gateway through
+  `session follow`. It is omitted when the salon was adopted (an existing salon given by
+  the operator), when the binding has no salon opened by the host, and for bindings made
+  before this field existed (there is no migration, so they stay without a date). A
+  binding removed with `session unfollow` takes its date with it, and following again
+  records a new one. The whole list is omitted when no gateway is bound.
 - `usage.last_reply_at` is the date of the last complete final reply of the session,
   read from its transcript. It is omitted when the session has no complete reply yet,
   or when the date of that reply is not known. It is never replaced by another date.

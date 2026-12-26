@@ -25,7 +25,7 @@ const AccountCheckTimeout = 30 * time.Second
 
 func (h *Handler) checkSessionAccount(ctx context.Context, input contracts.Input, runtime runtimeChoice) (string, string, error) {
 	explicitAccount, _ := input.Lookup("account")
-	hostName, err := h.createHost(ctx, input, runtime.agent)
+	hostName, err := h.resolveCreateHost(input, runtime.agent)
 	if err != nil {
 		return "", "", err
 	}
@@ -42,6 +42,9 @@ func (h *Handler) checkSessionAccount(ctx context.Context, input contracts.Input
 
 // PreflightAccount reports the project, host or account refusal that a session create of this caller would meet, without creating anything.
 func (h *Handler) PreflightAccount(ctx context.Context, input contracts.Input) error {
+	if err := h.checkProjectWriter(ctx, input); err != nil {
+		return err
+	}
 	runtime, err := h.chooseRuntime(input)
 	if err != nil {
 		return err

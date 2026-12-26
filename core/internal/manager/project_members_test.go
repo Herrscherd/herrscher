@@ -48,6 +48,17 @@ func TestAReadOnlyMemberCannotLaunchASessionInTheProject(t *testing.T) {
 	}
 }
 
+func TestAReadOnlyMemberIsRefusedBeforeTheNameIsLookedUp(t *testing.T) {
+	h, st := governedShop(t)
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Repo: "api"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	_, err := h.sessionCreateRun(asPrincipal("chat:2"), args("name", "alpha", "project", "shop", "under", "somewhere"))
+	if !errors.Is(err, projects.ErrRole) {
+		t.Fatalf("err = %v, want the refusal of the role and nothing of the session that exists", err)
+	}
+}
+
 func TestAReadOnlyMemberLearnsNothingOfTheHostOfTheProject(t *testing.T) {
 	h, st := governedShop(t)
 	if err := st.AddHost(fleet.Host{Name: "build1"}); err != nil {

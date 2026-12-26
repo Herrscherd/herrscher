@@ -41,6 +41,9 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if actorErr != nil {
 		return contracts.Result{}, actorErr
 	}
+	if writerErr := h.checkProjectWriter(ctx, input); writerErr != nil {
+		return contracts.Result{}, writerErr
+	}
 	req, err := h.parseCreateRequest(ctx, input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -143,16 +146,16 @@ func (h *Handler) actorOfCaller(ctx context.Context) (authz.Actor, error) {
 	return h.st.ActorOfPrincipal(contracts.PrincipalFrom(ctx))
 }
 
-func (h *Handler) createHost(ctx context.Context, input contracts.Input, agentName string) (string, error) {
-	if err := h.checkProjectWriter(ctx, input); err != nil {
-		return "", err
-	}
+func (h *Handler) resolveCreateHost(input contracts.Input, agentName string) (string, error) {
 	requested, err := h.projectHostFor(input, h.requestedHost(input, agentName))
 	if err != nil {
 		return "", err
 	}
 	hostName := normalizeHost(requested)
-	return hostName, h.checkHostProject(hostName, input)
+	if err := h.checkHostProject(hostName, input); err != nil {
+		return "", err
+	}
+	return hostName, nil
 }
 
 func (h *Handler) checkHostProject(hostName string, input contracts.Input) error {

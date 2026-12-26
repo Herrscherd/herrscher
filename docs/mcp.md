@@ -70,6 +70,7 @@ Changing an agent's set or the default set rewrites the provider files of every 
 A session without agent gets the same workspace as an agent session, with no persona, no user notes, no settings model, and an approval hook only when the session asks for approvals (`--approvals`, `session set-mode` or `approve mode`) and its backend enforces them. Removing the default set's servers does not remove that hook.
 
 `mcp list` shows the weight of each server, the agents whose set holds it on an `agents:` line, and a `default:` line when the default set holds it.
+`mcp list --json` gives each server measured by `mcp weight --deep` a top-level `description`: the text its `initialize` answer declares, or its title when that differs from its name. Control characters become spaces, the spaces are collapsed and the text is cut to 200 characters. The description comes from the latest measure and is absent for a server never measured or one that declares none. It is shown only, never sent to a model.
 
 ## Provider configuration
 

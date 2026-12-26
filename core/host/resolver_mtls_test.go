@@ -115,6 +115,11 @@ func startNATS(t *testing.T) string {
 
 func announceMemory(t *testing.T, natsURL string, mem contracts.Memory, opts ...grpc.ServerOption) (stop func()) {
 	t.Helper()
+	return announceMemoryAs(t, natsURL, "memory-0", mem, opts...)
+}
+
+func announceMemoryAs(t *testing.T, natsURL, instance string, mem contracts.Memory, opts ...grpc.ServerOption) (stop func()) {
+	t.Helper()
 	lis, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
@@ -132,7 +137,7 @@ func announceMemory(t *testing.T, natsURL string, mem contracts.Memory, opts ...
 		Kind:       "sqlite",
 		Category:   contracts.CategoryMemory,
 		GrpcAddr:   lis.Addr().String(),
-		InstanceID: "memory-0",
+		InstanceID: instance,
 		Memory:     transport.MemoryCapabilitiesOf(mem),
 	}
 	stopped := make(chan struct{})

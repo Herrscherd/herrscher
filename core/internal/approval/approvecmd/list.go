@@ -19,13 +19,14 @@ import (
 
 // Pending is one waiting request, as an operator sees it.
 type Pending struct {
-	ID       string         `json:"id"`
-	Session  string         `json:"session"`
-	Tool     string         `json:"tool"`
-	Subject  string         `json:"subject"`
-	Age      time.Duration  `json:"age"`
-	Deadline time.Time      `json:"deadline"`
-	Risk     *approval.Risk `json:"risk"`
+	ID         string         `json:"id"`
+	Session    string         `json:"session"`
+	Tool       string         `json:"tool"`
+	Subject    string         `json:"subject"`
+	Age        time.Duration  `json:"age"`
+	Deadline   time.Time      `json:"deadline"`
+	Risk       *approval.Risk `json:"risk"`
+	AlwaysRule string         `json:"always_rule,omitempty"`
 }
 
 func (c commands) list(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -49,12 +50,13 @@ func (c commands) listed(ctx context.Context, waiting approvaldesk.Waiting) bool
 
 func (c commands) pendingOf(waiting approvaldesk.Waiting, now time.Time) Pending {
 	entry := Pending{
-		ID:       waiting.ID,
-		Session:  waiting.Session,
-		Tool:     waiting.Request.Tool,
-		Subject:  clitext.Excerpt(approvalview.Subject(waiting.Request)),
-		Age:      now.Sub(waiting.Asked).Truncate(time.Second),
-		Deadline: waiting.Deadline,
+		ID:         waiting.ID,
+		Session:    waiting.Session,
+		Tool:       waiting.Request.Tool,
+		Subject:    clitext.Excerpt(approvalview.Subject(waiting.Request)),
+		Age:        now.Sub(waiting.Asked).Truncate(time.Second),
+		Deadline:   waiting.Deadline,
+		AlwaysRule: approvalview.AlwaysRuleOf(waiting.Request),
 	}
 	if risk, rated := c.Desk.RiskOf(waiting); rated {
 		entry.Risk = &risk

@@ -55,10 +55,12 @@ func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languag
 	if err != nil {
 		return nil, err
 	}
-	if err := reg.MountNative(queue); err != nil {
+	err = reg.MountNative(queue)
+	if err != nil {
 		return nil, err
 	}
-	if err := mountNoticeFamily(reg, noticeFamily{store: store, sessions: sessions}); err != nil {
+	err = mountNoticeFamily(reg, noticeFamily{store: store, sessions: sessions})
+	if err != nil {
 		return nil, err
 	}
 	reads, err := sessionReadCommands(sessionReadSource{

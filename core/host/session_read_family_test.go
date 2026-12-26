@@ -11,6 +11,9 @@ import (
 
 func mountSessionReads(t *testing.T, src sessionReadSource) *cli.Registry {
 	t.Helper()
+	if src.sessions == nil {
+		src.sessions = newSessionTable(clitext.NewMessages(), nil, nil)
+	}
 	reads, err := sessionReadCommands(src)
 	if err != nil {
 		t.Fatal(err)

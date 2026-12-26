@@ -20,7 +20,8 @@ func (p Preferences) Title(name, raw string) (string, error) {
 		return "", err
 	}
 	found, err := p.Store.SetSessionTitle(name, title)
-	if err := foundOr(name, found, err); err != nil {
+	err = foundOr(name, found, err)
+	if err != nil {
 		return "", err
 	}
 	return title.String(), nil

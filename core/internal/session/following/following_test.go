@@ -17,8 +17,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
+func spaced(word string) string {
+	return " " + word + " "
+}
+
 func TestAModeOrALevelIsReadOrRefused(t *testing.T) {
-	for raw, want := range map[string]following.Mode{"": following.Mirror, " mirror ": following.Mirror, "transfer": following.Transfer} {
+	for raw, want := range map[string]following.Mode{"": following.Mirror, spaced("mirror"): following.Mirror, "transfer": following.Transfer} {
 		if got, err := following.ParseMode(raw); err != nil || got != want {
 			t.Errorf("ParseMode(%q) = %q, %v; want %q", raw, got, err, want)
 		}
@@ -26,7 +30,7 @@ func TestAModeOrALevelIsReadOrRefused(t *testing.T) {
 	if _, err := following.ParseMode("sideways"); !errors.Is(err, following.ErrMode) {
 		t.Errorf("ParseMode(sideways) = %v, want %v", err, following.ErrMode)
 	}
-	for raw, want := range map[string]string{"": audience.LevelAll, " all ": audience.LevelAll, "agreements": audience.LevelAgreements} {
+	for raw, want := range map[string]string{"": audience.LevelAll, spaced("all"): audience.LevelAll, "agreements": audience.LevelAgreements} {
 		if got, err := following.ParseLevel(raw); err != nil || got != want {
 			t.Errorf("ParseLevel(%q) = %q, %v; want %q", raw, got, err, want)
 		}

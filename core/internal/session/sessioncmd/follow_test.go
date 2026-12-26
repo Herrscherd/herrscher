@@ -82,7 +82,7 @@ func TestUnfollowSaysWhenTheSalonStaysOpen(t *testing.T) {
 		i18n.English: "the gateway's salon could not be archived, it stays open and must be closed by hand",
 		i18n.French:  "le salon de la passerelle n'a pas pu être archivé, il reste ouvert et doit être fermé à la main",
 	} {
-		desk := &fakeFollowers{outcome: following.Outcome{Gateways: []string{}, Levels: map[string]string{}, LeftOpen: true}}
+		desk := &fakeFollowers{outcome: following.Outcome{Gateways: []string{}, Levels: make(map[string]string), LeftOpen: true}}
 		got, err := desk.run(t, lang, "unfollow", "--name", "alpha", "--gateway", "radio")
 		if err != nil {
 			t.Fatal(err)

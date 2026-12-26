@@ -61,7 +61,8 @@ func (needs SteerNeeds) compact(ctx context.Context, input contracts.Input) (str
 	if err != nil {
 		return "", err
 	}
-	if err := session.Compaction.Supported(); err != nil {
+	err = session.Compaction.Supported()
+	if err != nil {
 		return "", err
 	}
 	origin, err := originOf(ctx, needs.RunsGateway, input.Get(paramOrigin))

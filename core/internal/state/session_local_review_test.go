@@ -31,8 +31,8 @@ func TestChangedReviewNotesAreKeptWithTheirNumbering(t *testing.T) {
 func TestARefusedReviewNoteChangesNothing(t *testing.T) {
 	st := newReviewedSession(t)
 	found, err := st.ChangeReviewNotes("main", func(notes localreview.Notes) (localreview.Notes, error) {
-		changed, _ := keepNote(notes)
-		return changed, localreview.ErrLimit
+		changed, err := keepNote(notes)
+		return changed, errors.Join(err, localreview.ErrLimit)
 	})
 	if !found || !errors.Is(err, localreview.ErrLimit) {
 		t.Fatalf("found = %v, err = %v, want the refusal of a known session", found, err)

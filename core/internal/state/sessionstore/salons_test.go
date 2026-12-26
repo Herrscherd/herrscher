@@ -17,8 +17,8 @@ import (
 func salonsOver(t *testing.T, sessions ...state.Session) sessionstore.Salons {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	for _, session := range sessions {
-		if err := st.AddSessionInSlot(session, nil); err != nil {
+	for idx := range sessions {
+		if err := st.AddSessionInSlot(sessions[idx], nil); err != nil {
 			t.Fatal(err)
 		}
 	}

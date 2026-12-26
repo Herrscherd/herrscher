@@ -21,11 +21,11 @@ type submission struct {
 	sent    exchange.Exchange
 }
 
-type mailbox struct {
+type outlet struct {
 	received []submission
 }
 
-func (m *mailbox) needs() SendNeeds {
+func (m *outlet) needs() SendNeeds {
 	return SendNeeds{
 		Messages:    clitext.NewMessages(),
 		Limit:       time.Minute,
@@ -37,7 +37,7 @@ func (m *mailbox) needs() SendNeeds {
 	}
 }
 
-func (m *mailbox) only(t *testing.T) submission {
+func (m *outlet) only(t *testing.T) submission {
 	t.Helper()
 	if len(m.received) != 1 {
 		t.Fatalf("%d messages submitted, want 1", len(m.received))
@@ -45,12 +45,12 @@ func (m *mailbox) only(t *testing.T) submission {
 	return m.received[0]
 }
 
-func (m *mailbox) send(ctx context.Context, params ...string) error {
+func (m *outlet) send(ctx context.Context, params ...string) error {
 	return m.needs().send(ctx, args(params...))
 }
 
 func TestTheOperatorWritesToASessionAsThemselves(t *testing.T) {
-	box := &mailbox{}
+	box := &outlet{}
 	_, err := run(t, func(_ *clitext.Messages, name func(string) contracts.Name) contracts.LeafNode {
 		return Send(name, box.needs())
 	}, i18n.English, "send", "--name", "alpha", "--text", "bonjour", "--attachments", `["/tmp/plan.pdf"]`)
@@ -67,7 +67,7 @@ func TestTheOperatorWritesToASessionAsThemselves(t *testing.T) {
 }
 
 func TestAMessageKeepsTheAuthorTheOperatorNames(t *testing.T) {
-	box := &mailbox{}
+	box := &outlet{}
 	if err := box.send(authz.WithPrincipal(t.Context(), authz.Principal{ID: authz.LocalPrincipal}), "name", "alpha", "text", "bonjour", "author", "leo"); err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestAMessageKeepsTheAuthorTheOperatorNames(t *testing.T) {
 }
 
 func TestAMessageWrittenByASessionCarriesItsExchange(t *testing.T) {
-	box := &mailbox{}
+	box := &outlet{}
 	ctx := authz.WithPrincipal(t.Context(), authz.SessionPrincipal("lead"))
 	if err := box.send(ctx, "name", "alpha", "text", "corrige", "author", "leo"); err != nil {
 		t.Fatal(err)
@@ -89,7 +89,7 @@ func TestAMessageWrittenByASessionCarriesItsExchange(t *testing.T) {
 }
 
 func TestOnlyTheOperatorNamesTheGatewayOfAMessage(t *testing.T) {
-	box := &mailbox{}
+	box := &outlet{}
 	ctx := authz.WithPrincipal(t.Context(), authz.SessionPrincipal("alpha"))
 	if err := box.send(ctx, "name", "alpha", "text", "hi", "origin", "wireless"); !errors.Is(err, ErrOriginForged) {
 		t.Fatalf("a session naming the gateway of a message: error = %v, want ErrOriginForged", err)
@@ -107,12 +107,12 @@ func TestOnlyTheOperatorNamesTheGatewayOfAMessage(t *testing.T) {
 
 func TestTheOriginOfAMessageIsTheTerminalOrARunningGateway(t *testing.T) {
 	for _, known := range []string{"terminal", "wireless"} {
-		if err := new(mailbox).send(authz.WithPrincipal(t.Context(), authz.Principal{ID: authz.LocalPrincipal}), "name", "alpha", "text", "hi", "origin", known); err != nil {
+		if err := new(outlet).send(authz.WithPrincipal(t.Context(), authz.Principal{ID: authz.LocalPrincipal}), "name", "alpha", "text", "hi", "origin", known); err != nil {
 			t.Fatalf("origin %q: %v", known, err)
 		}
 	}
 	for _, unknown := range []string{"radio", "Wireless", "wireless "} {
-		if err := new(mailbox).send(authz.WithPrincipal(t.Context(), authz.Principal{ID: authz.LocalPrincipal}), "name", "alpha", "text", "hi", "origin", unknown); !errors.Is(err, ErrOriginUnknown) {
+		if err := new(outlet).send(authz.WithPrincipal(t.Context(), authz.Principal{ID: authz.LocalPrincipal}), "name", "alpha", "text", "hi", "origin", unknown); !errors.Is(err, ErrOriginUnknown) {
 			t.Fatalf("origin %q: error = %v, want ErrOriginUnknown", unknown, err)
 		}
 	}

@@ -31,6 +31,7 @@ func completeTurnThenCrash(t *testing.T, text string) (*hub, *state.State, strin
 		sink: sink,
 	})
 	d.signature.Open("turn-1")
+	d.recorded = d.book.Pick("turn-1")
 	d.completeTurn(context.Background(), contracts.Event{T: eventwire.EventReply, Text: text, Done: true, TurnID: "turn-1"}, outbox.Frame{})
 	return h, st, partDir
 }

@@ -23,6 +23,7 @@ func interruptionDriver(t *testing.T, partDir string) *sessionDriver {
 		}},
 	})
 	d.signature.Open("turn-1")
+	d.recorded = d.book.Pick("turn-1")
 	return d
 }
 

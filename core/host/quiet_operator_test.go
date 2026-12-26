@@ -6,8 +6,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -17,8 +15,10 @@ import (
 
 func operatorTableIn(t *testing.T, window approval.QuietHours, gateway contracts.Gateway) *sessionTable {
 	t.Helper()
-	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway}), quiet: quietAtNoon(t, window)})
-	return &sessionTable{m: map[string]*live.Session{"alpha": driver}}
+	gate := quietAtNoon(t, window)
+	table := tableOf(testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway}), quiet: gate}))
+	table.quiet = gate
+	return table
 }
 
 func TestQuietWindowKeepsConnectorNoticesFromReachingTheOperator(t *testing.T) {

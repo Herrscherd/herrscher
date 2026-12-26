@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/connectors"
@@ -48,8 +46,7 @@ func (g *privateErrorGateway) WithdrawForOperator(_ context.Context, _ contracts
 }
 
 func sessionOwning(gateway contracts.Gateway) *sessionTable {
-	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
-	return &sessionTable{m: map[string]*live.Session{"alpha": driver}}
+	return tableOf(testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway})}))
 }
 
 func operatorThrough(table *sessionTable) *noticeSlot {

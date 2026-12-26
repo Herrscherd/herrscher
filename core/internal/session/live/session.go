@@ -102,9 +102,9 @@ type Session struct {
 	Backlog    *backlog.Backlog
 	SignIns    *signinwait.Gate
 	Engine     *turn.Engine
+	Salons     *salon.Listener
 
-	needs  Needs
-	salons *salon.Listener
+	needs Needs
 }
 
 // New puts the parts of a session together. Nothing runs until Run is called.
@@ -117,7 +117,7 @@ func New(needs Needs) *Session {
 		needs:     needs,
 	}
 	s.Bridge = bridgecall.New(bridgecall.Needs{Link: needs.Link, GiveUp: func() { s.Engine.Interrupt() }})
-	s.salons = s.listener()
+	s.Salons = s.listener()
 	s.Delivery = delivery.New(delivery.Needs{
 		Session:  needs.Name,
 		Audience: s.Audience,
@@ -220,7 +220,7 @@ func (s *Session) Run(ctx context.Context) {
 	running, cancel := context.WithCancel(ctx)
 	defer s.Delivery.Stop(running)
 	defer cancel()
-	s.salons.Start(running)
+	s.Salons.Start(running)
 	s.Delivery.Start(running)
 	s.Engine.Run(running)
 }
@@ -228,7 +228,7 @@ func (s *Session) Run(ctx context.Context) {
 // Bind changes who follows the session while it runs.
 func (s *Session) Bind(following audience.Following) {
 	s.Audience.Bind(following)
-	s.salons.Reconcile()
+	s.Salons.Reconcile()
 	s.Delivery.Followed()
 }
 

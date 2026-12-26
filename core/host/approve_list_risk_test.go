@@ -114,7 +114,7 @@ func TestApproveListShowsTheAccessQuestionDeadlineAsTheGateway(t *testing.T) {
 		publish:  func(event contracts.Event) { tapped = append(tapped, event) },
 	})
 	question := rig.ask(t, contracts.LevelRead)
-	driver.askAccess(context.Background(), question)
+	askAccess(context.Background(), driver, question)
 	gatewayDeadline, ok := gatewayText(tapped, eventwire.EventApproval, question.ID)
 	if !ok {
 		t.Fatal("the gateway was not sent the access question deadline")

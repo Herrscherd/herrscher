@@ -290,10 +290,11 @@ func TestDriverEmitsAbandonedOnHangup(t *testing.T) {
 
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
+		link := bridgelink.New(toBridge, fromBridge)
 		d := testDriver(driverNeeds{
 			name:      "s1",
 			following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}, contracts.GatewaySet{Gateway: rec, Reader: rec}),
-			link:      bridgelink.New(toBridge, fromBridge),
+			link:      link,
 		})
 
 		ctx, cancel := context.WithCancel(context.Background())
@@ -303,7 +304,7 @@ func TestDriverEmitsAbandonedOnHangup(t *testing.T) {
 		if got := <-toBridge; got.T != eventwire.EventInput || got.Text != "hello" {
 			t.Fatalf("driver wrote %+v, want input/hello", got)
 		}
-		d.link.HangUp()
+		link.HangUp()
 
 		requireSettled(t, func() bool {
 			rec.mu.Lock()

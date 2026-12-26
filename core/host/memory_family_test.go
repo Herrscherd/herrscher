@@ -70,15 +70,15 @@ func TestAnUnlinkedDeviceCannotListMemory(t *testing.T) {
 
 func TestSettleRecallsCountsTheTurnAndHandsItOnWithoutKeys(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	driver := testDriver(driverNeeds{recalls: openMemoryRecalls(statePath, slog.New(slog.DiscardHandler))})
+	recalls := openMemoryRecalls(statePath, slog.New(slog.DiscardHandler))
 	count := 1
-	settled := driver.settleRecalls(contracts.Event{T: eventwire.EventReply, Done: true, SessionIncarnation: "inc", TurnID: "t1", Injected: []contracts.InjectedPart{
+	settled := driverNeeds{recalls: recalls}.settleRecalls(contracts.Event{T: eventwire.EventReply, Done: true, SessionIncarnation: "inc", TurnID: "t1", Injected: []contracts.InjectedPart{
 		{Part: contracts.ContextMemory, Keys: []string{"agents/a"}, Items: &count},
 	}})
 	if settled.Injected[0].Keys != nil {
 		t.Fatalf("settled part %+v still carries keys for the gateways and transcript", settled.Injected[0])
 	}
-	if err := driver.recalls.Flush(t.Context()); err != nil {
+	if err := recalls.Flush(t.Context()); err != nil {
 		t.Fatalf("Flush: %v", err)
 	}
 	counts, err := recallfile.Beside(statePath).Read()

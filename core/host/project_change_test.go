@@ -90,7 +90,7 @@ func TestProjectEventReachesEveryGatewayStampedWithTheSessionIncarnation(t *test
 		incarnation: "inc-7",
 		following:   followedBy(contracts.GatewaySet{Gateway: first, Reader: first}, contracts.GatewaySet{Gateway: second, Reader: second}),
 	})
-	table := &sessionTable{m: map[string]*live.Session{"demo": d}}
+	table := tableOf(d)
 	notice := contracts.Notice{Code: contracts.CodeSessionProjectSet}
 
 	table.Relay(t.Context(), "demo", contracts.Event{T: eventwire.EventProject, Project: "lib", Notice: &notice})
@@ -127,7 +127,7 @@ func TestProjectEventStillReachesTheGatewaysWhenTheTurnSaidElsewhere(t *testing.
 }
 
 func TestProjectChangeOfASessionWithoutALiveDriverReachesNoGateway(t *testing.T) {
-	table := &sessionTable{m: make(map[string]*live.Session)}
+	table := &sessionTable{}
 	var socket []contracts.Event
 	notices := &sessionNotices{}
 	notices.bind(func(_ string, event contracts.Event) { socket = append(socket, event) })

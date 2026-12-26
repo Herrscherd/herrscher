@@ -126,12 +126,12 @@ func (h *hub) retireIfArchivedLocked(name string, window inflight.Window) []reti
 }
 
 func (h *hub) retireLocked(name string, window inflight.Window) []retirement {
-	live, dropped := h.dropLocked(name, nil)
+	running, dropped := h.dropLocked(name, nil)
 	if !dropped {
 		return nil
 	}
 	halted := h.haltBridgeWithin(name, window)
-	return []retirement{{name: name, live: live, haltOverran: !halted}}
+	return []retirement{{name: name, live: running, haltOverran: !halted}}
 }
 
 func (h *hub) forgetGoneRefusalsLocked() {
@@ -290,11 +290,11 @@ func (h *hub) startBridgeLocked(sess state.Session, wasLive bool, grace time.Dur
 	if err == nil || wasLive {
 		return nil, err
 	}
-	live, dropped := h.dropLocked(sess.Name, nil)
+	running, dropped := h.dropLocked(sess.Name, nil)
 	if !dropped {
 		return nil, err
 	}
-	return []retirement{{name: sess.Name, live: live}}, err
+	return []retirement{{name: sess.Name, live: running}}, err
 }
 
 func (h *hub) isLive(name string) bool {
@@ -428,13 +428,13 @@ func (h *hub) stopLive() {
 	starts := h.startupsLocked()
 	h.mu.Unlock()
 	h.lifecycle.Unlock()
-	for _, live := range lives {
-		live.cancel()
-		live.release()
+	for _, running := range lives {
+		running.cancel()
+		running.release()
 	}
 	window, cancel := h.newGrace()
-	for name, live := range lives {
-		h.awaitTeardown(name, live, window)
+	for name, running := range lives {
+		h.awaitTeardown(name, running, window)
 	}
 	cancel()
 	h.awaitInFlight()
@@ -491,13 +491,13 @@ func (h *hub) goDead(name string) {
 }
 
 func (h *hub) goDeadLocked(name string, window inflight.Window) []retirement {
-	live, dropped := h.dropLocked(name, nil)
+	running, dropped := h.dropLocked(name, nil)
 	halted := h.haltBridgeWithin(name, window)
 	h.forget(name)
 	if !dropped {
 		return nil
 	}
-	return []retirement{{name: name, live: live, haltOverran: !halted}}
+	return []retirement{{name: name, live: running, haltOverran: !halted}}
 }
 
 func (h *hub) haltBridge(name string) {
@@ -567,8 +567,8 @@ func (h *hub) overrunParams(name string) map[string]any {
 
 func (h *hub) dropLocked(name string, only <-chan struct{}) (liveSession, bool) {
 	h.mu.Lock()
-	live, ok := h.live[name]
-	if ok && only != nil && live.done != only {
+	running, ok := h.live[name]
+	if ok && only != nil && running.done != only {
 		ok = false
 	}
 	if ok {
@@ -576,10 +576,10 @@ func (h *hub) dropLocked(name string, only <-chan struct{}) (liveSession, bool) 
 	}
 	h.mu.Unlock()
 	if ok {
-		live.cancel()
-		live.release()
+		running.cancel()
+		running.release()
 	}
-	return live, ok
+	return running, ok
 }
 
 func (h *hub) forget(name string) {
@@ -588,8 +588,8 @@ func (h *hub) forget(name string) {
 	}
 }
 
-func (h *hub) awaitTeardown(name string, live liveSession, window inflight.Window) {
-	for _, finished := range []<-chan struct{}{live.done, live.released} {
+func (h *hub) awaitTeardown(name string, running liveSession, window inflight.Window) {
+	for _, finished := range []<-chan struct{}{running.done, running.released} {
 		if finished == nil {
 			continue
 		}

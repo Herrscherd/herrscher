@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
@@ -125,7 +126,7 @@ func registeredIncarnation(sessionTab *sessionTable, name string) string {
 	if driver == nil {
 		return ""
 	}
-	return driver.incarnation
+	return driver.Signature.Own(contracts.Event{}).SessionIncarnation
 }
 
 func TestSessionSocketOutlivesTheContextThatCreatedIt(t *testing.T) {

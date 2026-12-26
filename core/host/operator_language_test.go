@@ -38,14 +38,14 @@ func testLanguage() languageSource {
 }
 
 func TestWarningFollowsALiveLanguageChange(t *testing.T) {
-	live := newOperatorLanguage(i18n.English)
+	operator := newOperatorLanguage(i18n.English)
 	params := map[string]any{clitext.ParamName: "digest"}
 	var printed bytes.Buffer
-	warnLive(clitext.NewMessages(), &printed, live.Get, clitext.WarnSessionStart, params)
+	warnLive(clitext.NewMessages(), &printed, operator.Get, clitext.WarnSessionStart, params)
 	english := printed.String()
 	printed.Reset()
-	live.set(i18n.French)
-	warnLive(clitext.NewMessages(), &printed, live.Get, clitext.WarnSessionStart, params)
+	operator.set(i18n.French)
+	warnLive(clitext.NewMessages(), &printed, operator.Get, clitext.WarnSessionStart, params)
 	french := printed.String()
 	wantFrench := clitext.NewMessages().For(i18n.French).Text(clitext.WarnSessionStart, params)
 	if english == french {
@@ -58,9 +58,9 @@ func TestWarningFollowsALiveLanguageChange(t *testing.T) {
 
 func TestBuilderRepliesFollowTheLiveOperatorLanguage(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	live := newOperatorLanguage(i18n.English)
+	operator := newOperatorLanguage(i18n.English)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountScheduleFamily(reg, clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
+	if err := mountScheduleFamily(reg, clitext.NewMessages(), operator.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
 	if err := st.PutSchedule(schedule.Schedule{
@@ -69,7 +69,7 @@ func TestBuilderRepliesFollowTheLiveOperatorLanguage(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("PutSchedule: %v", err)
 	}
-	live.set(i18n.French)
+	operator.set(i18n.French)
 	out, err := dispatchText(WithLocalOperator(context.Background()), reg, []string{"schedule", "rm", "--name", "digest"})
 	if err != nil {
 		t.Fatalf("schedule rm: %v", err)
@@ -85,15 +85,15 @@ func TestBuilderRepliesFollowTheLiveOperatorLanguage(t *testing.T) {
 
 func TestSetLangThroughTheWiredManagerChangesBuilderReplies(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	live := newOperatorLanguage(i18n.English)
-	options := Options{DefaultCmd: "banyan", live: live}
+	operator := newOperatorLanguage(i18n.English)
+	options := Options{DefaultCmd: "banyan", live: operator}
 	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
 	setLang := mountedSetLeaf(t, hdl, "lang")
 	if _, err := setLang.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountScheduleFamily(reg, clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
+	if err := mountScheduleFamily(reg, clitext.NewMessages(), operator.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
 	if err := st.PutSchedule(schedule.Schedule{
@@ -117,11 +117,11 @@ func TestSetLangThroughTheWiredManagerChangesBuilderReplies(t *testing.T) {
 
 func TestCommandsFollowsTheLiveLanguageAfterSetLang(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	live := newOperatorLanguage(i18n.English)
-	options := Options{DefaultCmd: "banyan", live: live}
+	operator := newOperatorLanguage(i18n.English)
+	options := Options{DefaultCmd: "banyan", live: operator}
 	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	mountCommands(t, reg, live.Get)
+	mountCommands(t, reg, operator.Get)
 	setLang := mountedSetLeaf(t, hdl, "lang")
 	if _, err := setLang.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
@@ -161,15 +161,15 @@ func notFoundScheduleText(lang i18n.Language, name string) string {
 
 func TestOperatorCommandReplyFollowsALiveLanguageChange(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	live := newOperatorLanguage(i18n.English)
+	operator := newOperatorLanguage(i18n.English)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountScheduleFamily(reg, clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
+	if err := mountScheduleFamily(reg, clitext.NewMessages(), operator.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, language: operator.Get, live: make(map[string]liveSession)})
 	disp := h.operatorCommands()
 	english := missingScheduleRemoval(t, disp, "digest")
-	live.set(i18n.French)
+	operator.set(i18n.French)
 	french := missingScheduleRemoval(t, disp, "weekly")
 	wantEnglish := notFoundScheduleText(i18n.English, "digest")
 	wantFrench := notFoundScheduleText(i18n.French, "weekly")
@@ -194,13 +194,13 @@ func TestSessionCommandReplyFollowsTheOperatorUnlessItsLanguageIsRecorded(t *tes
 	if _, err := st.SetSessionLanguage("s2", "en"); err != nil {
 		t.Fatalf("SetSessionLanguage: %v", err)
 	}
-	live := newOperatorLanguage(i18n.English)
+	operator := newOperatorLanguage(i18n.English)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountScheduleFamily(reg, clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
+	if err := mountScheduleFamily(reg, clitext.NewMessages(), operator.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
-	live.set(i18n.French)
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: operator.Get, live: make(map[string]liveSession)})
+	operator.set(i18n.French)
 	followed := missingScheduleRemoval(t, asSession{disp: reg, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, "weekly")
 	kept := missingScheduleRemoval(t, asSession{disp: reg, session: "s2", lang: h.sessionLanguageSource("s2"), messages: clitext.NewMessages()}, "daily")
 	wantFrench := notFoundScheduleText(i18n.French, "weekly")
@@ -239,21 +239,22 @@ func TestCompactionNoticeFollowsTheLiveSessionLanguage(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	live := newOperatorLanguage(i18n.English)
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
+	operator := newOperatorLanguage(i18n.English)
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: operator.Get, live: make(map[string]liveSession)})
 	var printed bytes.Buffer
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event, 1)
+	link := bridgelink.New(toBridge, fromBridge)
 	d := testDriver(driverNeeds{
 		name:     "s1",
-		link:     bridgelink.New(toBridge, fromBridge),
+		link:     link,
 		warnings: &printed,
 		language: liveSessionLanguage(st, "s1"),
 		operator: h.textLanguage(),
 		terms:    func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: backendfixture.Kind} },
 		policy:   compactPolicy(t, 92),
 	})
-	mustStartLink(t.Context(), t, d)
+	mustStartLink(t.Context(), t, link)
 
 	compactWithAMalformedNotice(t, d, toBridge, fromBridge)
 	if got, want := printed.String(), compactNoticeLine(t, i18n.English); got != want {
@@ -274,28 +275,29 @@ func TestCompactionNoticeFollowsTheOperatorWithoutASessionLanguage(t *testing.T)
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	live := newOperatorLanguage(i18n.English)
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
+	operator := newOperatorLanguage(i18n.English)
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: operator.Get, live: make(map[string]liveSession)})
 	var printed bytes.Buffer
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event, 1)
+	link := bridgelink.New(toBridge, fromBridge)
 	d := testDriver(driverNeeds{
 		name:     "s1",
-		link:     bridgelink.New(toBridge, fromBridge),
+		link:     link,
 		warnings: &printed,
 		language: liveSessionLanguage(st, "s1"),
 		operator: h.textLanguage(),
 		terms:    func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: backendfixture.Kind} },
 		policy:   compactPolicy(t, 92),
 	})
-	mustStartLink(t.Context(), t, d)
+	mustStartLink(t.Context(), t, link)
 
 	compactWithAMalformedNotice(t, d, toBridge, fromBridge)
 	if got, want := printed.String(), compactNoticeLine(t, i18n.English); got != want {
 		t.Fatalf("before the operator switched, the notice printed %q, want %q", got, want)
 	}
 	printed.Reset()
-	live.set(i18n.French)
+	operator.set(i18n.French)
 	compactWithAMalformedNotice(t, d, toBridge, fromBridge)
 	if got, want := printed.String(), compactNoticeLine(t, i18n.French); got != want {
 		t.Fatalf("after the operator switched to french, the notice printed %q, want %q", got, want)
@@ -362,10 +364,10 @@ func TestSessionStartWarningFollowsTheSessionLanguage(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "revue", Incarnation: "incarnation", Language: "en"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	live := newOperatorLanguage(i18n.French)
+	operator := newOperatorLanguage(i18n.French)
 	var printed bytes.Buffer
 	h := newHub(st, nil, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&printed))
-	h.language = live.Get
+	h.language = operator.Get
 	h.reconcile(context.Background())
 	params := map[string]any{clitext.ParamName: "revue"}
 	want := clitext.NewMessages().CausedText(i18n.English, errNoRuntimeLayout, clitext.WarnSessionStart, params)

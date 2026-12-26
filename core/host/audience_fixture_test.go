@@ -54,6 +54,19 @@ func roomsOf(driver *live.Session) []contracts.GatewaySet {
 	return sets
 }
 
+func tableOf(drivers ...*live.Session) *sessionTable {
+	table := &sessionTable{}
+	for _, driver := range drivers {
+		table.Register(driver)
+	}
+	return table
+}
+
+func seedSink(sess state.Session, runtime oneShotSeedRuntime) (sessionSink, *seedGate) {
+	gate := newSeedGate(runtime.messages, sess.Name, runtime.warnings, runtime.languageOf(sess))
+	return runtime.sinkThrough(gate, sess), gate
+}
+
 func seedDriver(sess state.Session, runtime oneShotSeedRuntime) (*live.Session, *seedGate) {
 	gate := newSeedGate(runtime.messages, sess.Name, runtime.warnings, runtime.languageOf(sess))
 	return testDriver(driverNeeds{

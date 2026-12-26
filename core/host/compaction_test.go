@@ -35,6 +35,7 @@ const quietWindow = 150 * time.Millisecond
 
 type compactFixture struct {
 	driver            *live.Session
+	link              *bridgelink.Link
 	toBridge          chan contracts.Event
 	from              chan contracts.Event
 	mu                sync.Mutex
@@ -137,6 +138,7 @@ func newConfiguredCompactFixture(t *testing.T, vendor string, policy *compaction
 		percent: func() int { return int(f.percent.Load()) },
 	}
 	configure(&needs)
+	f.link = needs.link
 	f.driver = testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	stopped := make(chan struct{})
@@ -374,7 +376,7 @@ func TestAbortedTurnDoesNotReuseThePreviousReading(t *testing.T) {
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}
-	f.driver.link.HangUp()
+	f.link.HangUp()
 	expectNoFrame(t, f)
 	if started := f.emittedOf(eventwire.EventCompactionStarted); len(started) != 0 {
 		t.Fatalf("an aborted turn started a compaction on the reading of the previous turn: %+v", started)

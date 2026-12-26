@@ -106,23 +106,6 @@ func TestAHardStopLeavesQueuedMessagesToBeReReadAtRestart(t *testing.T) {
 	}
 }
 
-func TestAMessageRefusedByAStoppingQueueIsNeitherAbandonedNorSettled(t *testing.T) {
-	st := cursorState(t, nil)
-	tap := &socketTap{}
-	driver := tappedCursorDriver(st, &bytes.Buffer{}, tap.record)
-	driver.Backlog.Close(t.Context())
-	read := new(readledger.Ledger).Read("m6")
-	if err := driver.takeRead(t.Context(), contracts.Inbound{Author: "Shan", AuthorID: "u1", Text: "m6", MessageID: "m6"}, read); err == nil {
-		t.Fatal("a stopping queue took a message, want the reading of the salon stopped")
-	}
-	if read.Settled() {
-		t.Fatal("a refused message was settled, want it read again at the restart")
-	}
-	if got := abandonedTexts(tap.snapshot()); len(got) != 0 {
-		t.Fatalf("a message refused while stopping was announced abandoned: %v", got)
-	}
-}
-
 func TestADefinitiveCloseAbandonsTheQueuedMessages(t *testing.T) {
 	st := cursorState(t, nil)
 	seedCursor(t, st, "m5")

@@ -84,7 +84,7 @@ func readSalon(t *testing.T, driver *live.Session, kind string, reader *cursorRe
 	defer cancel()
 	gateway := contracts.GatewaySet{Gateway: kindedGateway{kind: kind}, Reader: reader}
 	driver.Bind(audience.Following{Gateways: []contracts.GatewaySet{gateway}, Salons: map[string]string{kind: readChannel}})
-	driver.salons.Start(ctx)
+	driver.Salons.Start(ctx)
 	awaitStopped(t, reader)
 }
 

@@ -56,21 +56,22 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 	policy := compactPolicy(t, 50)
 	var entries []state.TranscriptEntry
 	agent := newStandInAgent()
-	d := testDriver(driverNeeds{
+	needs := driverNeeds{
 		name:  "s1",
 		link:  agent.link(),
 		terms: liveModelTerms(st, switchingModels(t), "s1"),
 		sink:  sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
-	})
+	}
+	d := testDriver(needs)
 	contextLimit := func() int {
-		now := d.modelNow()
+		now := needs.modelNow()
 		return policy.LimitFor(now.Vendor, now.Window)
 	}
 
 	if got := contextLimit(); got != 1_050_000 {
 		t.Fatalf("contextLimit on big = %d, want 1050000", got)
 	}
-	if got := d.modelNow().Rates.Input; got != 5 {
+	if got := needs.modelNow().Rates.Input; got != 5 {
 		t.Fatalf("input price on big = %v, want 5", got)
 	}
 
@@ -80,7 +81,7 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 	if got := contextLimit(); got != 200_000 {
 		t.Fatalf("contextLimit after switch to small = %d, want 200000: compaction would fire at the old window", got)
 	}
-	if got := d.modelNow().Rates.Input; got != 1 {
+	if got := needs.modelNow().Rates.Input; got != 1 {
 		t.Fatalf("input price after switch to small = %v, want 1", got)
 	}
 
@@ -104,9 +105,9 @@ func TestUnofferedModelWarnsOnceForTheSession(t *testing.T) {
 	if _, err := st.SetBackendTarget("s1", "alpha", "", "gone"); err != nil {
 		t.Fatalf("SetBackendTarget: %v", err)
 	}
-	d := testDriver(driverNeeds{name: "s1", terms: liveModelTerms(st, switchingModels(t), "s1")})
+	needs := driverNeeds{name: "s1", terms: liveModelTerms(st, switchingModels(t), "s1")}
 	for range 10 {
-		d.modelNow()
+		needs.modelNow()
 	}
 	if got := strings.Count(logs.String(), "no longer resolves"); got != 1 {
 		t.Fatalf("warnings for an unoffered model = %d over 10 uses, want exactly 1: %s", got, logs.String())
@@ -116,7 +117,7 @@ func TestUnofferedModelWarnsOnceForTheSession(t *testing.T) {
 			t.Fatalf("warning lacks %q: %s", want, logs.String())
 		}
 	}
-	if got := d.modelNow().Vendor; got != "alpha" {
+	if got := needs.modelNow().Vendor; got != "alpha" {
 		t.Fatalf("vendor after the unoffered model = %q, want the session vendor alpha", got)
 	}
 }

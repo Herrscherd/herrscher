@@ -15,9 +15,8 @@ import (
 
 func operatorTableIn(t *testing.T, window approval.QuietHours, gateway contracts.Gateway) *sessionTable {
 	t.Helper()
-	gate := quietAtNoon(t, window)
-	table := tableOf(testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway}), quiet: gate}))
-	table.quiet = gate
+	table := tableOf(testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway})}))
+	table.quiet = quietAtNoon(t, window)
 	return table
 }
 

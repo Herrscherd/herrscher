@@ -1,6 +1,10 @@
 package live
 
-import "testing"
+import (
+	"strconv"
+	"sync"
+	"testing"
+)
 
 func TestAnAccountCopyHoldsASessionWithoutADriver(t *testing.T) {
 	table := &Table{}
@@ -119,5 +123,26 @@ func TestOnlyASessionWithNothingToDoIsClaimedAsIdle(t *testing.T) {
 	}
 	if _, idle = table.ClaimIdle("s1"); idle {
 		t.Fatal("a session with a waiting task was claimed as idle")
+	}
+}
+
+func TestSessionsAreHeldAndFreedAtTheSameTime(t *testing.T) {
+	table := &Table{}
+	var wg sync.WaitGroup
+	for index := range 16 {
+		name := strconv.Itoa(index)
+		for _, hold := range []func(string) (func(), bool){table.ClaimTurnSlot, table.BeginStart} {
+			wg.Go(func() {
+				if free, held := hold(name); held {
+					free()
+				}
+			})
+		}
+	}
+	wg.Wait()
+	for index := range 16 {
+		if _, held := table.ClaimTurnSlot(strconv.Itoa(index)); !held {
+			t.Fatalf("session %d is still held", index)
+		}
 	}
 }

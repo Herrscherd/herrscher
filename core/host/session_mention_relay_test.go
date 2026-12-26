@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
@@ -88,6 +89,23 @@ func TestAPolledHumanMessageAddressedToAChildReachesThatChild(t *testing.T) {
 	if got := queuedTexts(fx.worker); len(got) != 1 || got[0] != "relis le diff" {
 		t.Fatalf("worker queue = %v, want the text after the name", got)
 	}
+}
+
+func TestTheChannelOfAPolledMessageLearnsWhichChildTookIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		room := &sinkRecorder{}
+		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead", Agent: "reviewer"}}, map[string]string{"rec:1": "operator"})
+		fx := newConfiguredRelayFixture(t, st, func(lead, _ *driverNeeds) {
+			lead.channel, lead.following = "room", followedBy(contracts.GatewaySet{Gateway: room, Reader: room})
+			lead.link = newStandInAgent().link()
+		})
+		startDriver(t.Context(), t, fx.lead)
+		synctest.Wait()
+		room.feedFrom("@reviewer relis le diff", "1")
+		time.Sleep(time.Minute)
+		requireSettled(t, func() bool { return len(queuedTexts(fx.worker)) == 1 }, "the child gets the message")
+		requireSettled(t, func() bool { return room.toldAbout("worker") }, "the channel learns which child took it")
+	})
 }
 
 func TestAnAmbiguousPolledAtNameIsRefusedWithoutFallback(t *testing.T) {
@@ -196,4 +214,12 @@ func TestAQueuedMessageRefusedByItsChildStaysAtItsPlaceInTheParent(t *testing.T)
 			t.Fatalf("parent queue = %v, want the messages in their order with their ids", queuedTexts(fx.lead))
 		}
 	}
+}
+
+func (s *sinkRecorder) toldAbout(word string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.ContainsFunc(s.emitted, func(event contracts.Event) bool {
+		return event.T == eventwire.EventStatus && strings.Contains(event.Text, word)
+	})
 }

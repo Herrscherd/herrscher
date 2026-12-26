@@ -30,7 +30,9 @@ func (t *Table) ClaimTurnSlot(name string) (func(), bool) {
 	t.claimed = raised(t.claimed, name)
 	return func() {
 		release()
-		t.lower(t.claimed, name)
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		delete(t.claimed, name)
 	}, true
 }
 
@@ -42,7 +44,11 @@ func (t *Table) BeginStart(name string) (func(), bool) {
 		return nil, false
 	}
 	t.starting = raised(t.starting, name)
-	return func() { t.lower(t.starting, name) }, true
+	return func() {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		delete(t.starting, name)
+	}, true
 }
 
 func raised(flags map[string]bool, name string) map[string]bool {
@@ -51,10 +57,4 @@ func raised(flags map[string]bool, name string) map[string]bool {
 	}
 	flags[name] = true
 	return flags
-}
-
-func (t *Table) lower(flags map[string]bool, name string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	delete(flags, name)
 }

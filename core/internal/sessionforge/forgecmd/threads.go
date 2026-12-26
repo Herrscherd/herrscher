@@ -23,15 +23,17 @@ const (
 	paramThread = "thread"
 )
 
-type threadView struct {
+// ThreadView is one review thread as the session commands show it.
+type ThreadView struct {
 	ID       string        `json:"id"`
 	Path     string        `json:"path"`
 	Line     int           `json:"line"`
 	Resolved bool          `json:"resolved"`
-	Comments []commentView `json:"comments"`
+	Comments []CommentView `json:"comments"`
 }
 
-type commentView struct {
+// CommentView is one comment of a review thread.
+type CommentView struct {
 	Author    string    `json:"author"`
 	Body      string    `json:"body"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -72,7 +74,7 @@ func (c commands) listThreads(ctx context.Context, asked request) (contracts.Res
 		return contracts.Result{}, err
 	}
 	trust := c.Trust()
-	views := make([]threadView, 0, len(threads.Items))
+	views := make([]ThreadView, 0, len(threads.Items))
 	for _, thread := range threads.Items {
 		views = append(views, viewOfThread(thread, trust, threads.Viewer))
 	}
@@ -81,10 +83,10 @@ func (c commands) listThreads(ctx context.Context, asked request) (contracts.Res
 	}), nil
 }
 
-func viewOfThread(thread contracts.ReviewThread, trust reviewloop.Trust, viewer string) threadView {
-	view := threadView{ID: thread.ID, Path: thread.Path, Line: thread.Line, Resolved: thread.Resolved, Comments: make([]commentView, 0, len(thread.Comments))}
+func viewOfThread(thread contracts.ReviewThread, trust reviewloop.Trust, viewer string) ThreadView {
+	view := ThreadView{ID: thread.ID, Path: thread.Path, Line: thread.Line, Resolved: thread.Resolved, Comments: make([]CommentView, 0, len(thread.Comments))}
 	for _, comment := range thread.Comments {
-		view.Comments = append(view.Comments, commentView{Author: comment.Author.Login, Body: comment.Body, CreatedAt: comment.CreatedAt, Reviewer: trust.Trusts(comment), Mine: mineComment(comment, viewer)})
+		view.Comments = append(view.Comments, CommentView{Author: comment.Author.Login, Body: comment.Body, CreatedAt: comment.CreatedAt, Reviewer: trust.Trusts(comment), Mine: mineComment(comment, viewer)})
 	}
 	return view
 }

@@ -266,3 +266,14 @@ func TestACommitThatNamesTheTestsKeepsTheirVerdict(t *testing.T) {
 		t.Fatalf("verdict %q, want failed", got)
 	}
 }
+
+func TestTheCheckScriptAndMakeChecksAreRecognised(t *testing.T) {
+	for _, command := range []string{"scripts/check.sh", "./scripts/check.sh", "make check", "make lint"} {
+		if got := verdictOfRun(t, command, contracts.ToolCallSucceeded); got != contracts.TestsPassed {
+			t.Errorf("%q verdict %q, want passed", command, got)
+		}
+	}
+	if got := verdictOfRun(t, "make lint", contracts.ToolCallFailed); got != contracts.TestsFailed {
+		t.Fatalf("failing make lint verdict %q, want failed", got)
+	}
+}

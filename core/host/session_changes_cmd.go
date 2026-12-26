@@ -37,18 +37,19 @@ func sessionChangesVerb(name func(string) contracts.Name, messages *clitext.Mess
 		if err != nil {
 			return contracts.Result{}, err
 		}
+		extras := sessionReviewExtrasOf(ctx, dir, sess)
 		if input.Bool(paramSummary) {
 			summary, summaryErr := sessiondiff.Summarize(ctx, dir, sess.Base)
 			if summaryErr != nil {
 				return contracts.Result{}, localizeFailure(messages, language, params, summaryErr, sessionChangesFailures())
 			}
-			return marshalChanges(sessionChangesSummaryView{Session: name, BaseSource: baseSource(sess), Summary: summary})
+			return marshalChanges(sessionChangesSummaryView{Session: name, BaseSource: baseSource(sess), Summary: summary, sessionReviewExtras: extras})
 		}
 		changes, err := sessiondiff.Diff(ctx, dir, sess.Base, sessiondiff.DefaultLimits())
 		if err != nil {
 			return contracts.Result{}, localizeFailure(messages, language, params, err, sessionChangesFailures())
 		}
-		return marshalChanges(sessionChangesView{Session: name, BaseSource: baseSource(sess), Changes: changes})
+		return marshalChanges(sessionChangesView{Session: name, BaseSource: baseSource(sess), Changes: changes, sessionReviewExtras: extras})
 	}).Reach(contracts.UIReachAll()).Role(contracts.RoleMember).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param(paramSummary, clitext.CmdParamSessionChangesSummary, false)
 }
 
@@ -87,6 +88,7 @@ func baseSource(sess state.Session) string {
 
 type sessionChangesView struct {
 	sessiondiff.Changes
+	sessionReviewExtras
 
 	Session    string `json:"session"`
 	BaseSource string `json:"baseSource"`
@@ -94,6 +96,7 @@ type sessionChangesView struct {
 
 type sessionChangesSummaryView struct {
 	sessiondiff.Summary
+	sessionReviewExtras
 
 	Session    string `json:"session"`
 	BaseSource string `json:"baseSource"`

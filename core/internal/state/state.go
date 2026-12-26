@@ -153,6 +153,9 @@ type Session struct {
 	ReviewOwn               []reviewloop.Own           `json:"reviewOwn,omitempty"`
 	ReviewPending           []reviewloop.Pending       `json:"reviewPending,omitempty"`
 	PullRequestEndNotified  int                        `json:"pullRequestEndNotified,omitempty"`
+	LineComments            []LineComment              `json:"lineComments,omitempty"`
+	LineCommentSeq          int                        `json:"lineCommentSeq,omitempty"`
+	PreReview               *PreReview                 `json:"preReview,omitempty"`
 
 	// ApprovalRules are the rules that bind this session alone, on top of the daemon's.
 	ApprovalRules []string `json:"approvalRules,omitempty"`

@@ -299,6 +299,31 @@ caller that must know whether the list was cut reads the full answer.
 A member can read a session's changes. A viewer and an agent cannot, because the
 patch text is the session's own work and not a status line.
 
+## Line comments and pre-review
+
+A session keeps line comments on its worktree, written by its agent or by a
+person. `herrscher session comment add --name <session> --path <file> --line <n>
+--body <text>` adds one; the path must stay inside the repository, the line must
+be positive, and the text is bounded. `herrscher session comment reply --name
+<session> --comment <id> --body <text>` answers a thread, and `herrscher session
+comment resolve --name <session> --comment <id>` closes it. An agent writes only
+on its own session, and it cannot resolve a thread a person opened. `herrscher
+session comment list --name <session> --json` returns every comment, resolved
+ones included, as `{"session", "comments"}`.
+
+`herrscher session pre-review --name <session> --axes bugs=0,quality=1` records
+the blocking count of each review axis against the commit checked out now. The
+record shows in `session changes` only while `HEAD` is still that commit.
+
+`session changes --json` adds three fields, each absent when empty:
+
+- `notes`: the open threads an agent left, as `[{"id", "path", "line", "agent",
+  "body", "createdAt"}]`.
+- `threads`: the open threads a person opened, in the shape of the pull request
+  threads, with `mine` on the comments written by the caller.
+- `preReview`: `{"axes": [{"axis", "blocking"}]}`, while `HEAD` is the recorded
+  commit.
+
 ## Listing a session's commits
 
 `herrscher session commits --name <session> --json` lists the commits of the

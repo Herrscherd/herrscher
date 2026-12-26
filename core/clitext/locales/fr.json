@@ -6621,6 +6621,31 @@
     "other": "le nombre maximal de chemins à renvoyer, 200 par défaut et 1000 au plus"
   },
   {
+    "id": "cli.help.cmd.session.comment.add",
+    "description": "Help of the command session comment add",
+    "other": "ajouter un commentaire de ligne sur un fichier de l'arbre de travail d'une session, écrit par l'agent de la session ou par une personne"
+  },
+  {
+    "id": "cli.help.cmd.session.comment.list",
+    "description": "Help of the command session comment list",
+    "other": "lister les commentaires de ligne d'une session, résolus compris, en JSON"
+  },
+  {
+    "id": "cli.help.cmd.session.comment.reply",
+    "description": "Help of the command session comment reply",
+    "other": "répondre à un commentaire de ligne d'une session"
+  },
+  {
+    "id": "cli.help.cmd.session.comment.resolve",
+    "description": "Help of the command session comment resolve",
+    "other": "résoudre un commentaire de ligne d'une session"
+  },
+  {
+    "id": "cli.help.cmd.session.pre_review",
+    "description": "Help of the command session pre-review",
+    "other": "enregistrer les comptes bloquants de la relecture par axe, pour le commit extrait, sous la forme bugs=0,quality=1"
+  },
+  {
     "id": "cli.help.cmd.session.changes",
     "description": "Aide de la commande session changes",
     "other": "diff du worktree d'une session contre sa branche de base, celle enregistrée à la création ou sinon celle par défaut du dépôt, modifications non commitées incluses"
@@ -6654,6 +6679,106 @@
     "id": "cli.session.create.base_ignored",
     "description": "Avis : la base demandée pour la session n'a pas été appliquée",
     "other": "la base demandée {{.Ref}} n'a pas été appliquée : la branche ou le worktree de la session existe déjà, ou le dossier n'est pas un dépôt git, donc aucune base n'est enregistrée pour la session"
+  },
+  {
+    "id": "cli.help.param.session.comment.path",
+    "description": "Aide du paramètre --path des verbes de commentaire de session",
+    "other": "chemin du fichier, relatif au dépôt de la session"
+  },
+  {
+    "id": "cli.help.param.session.comment.line",
+    "description": "Aide du paramètre --line du verbe d'ajout de commentaire de session",
+    "other": "ligne de la nouvelle version du fichier, un entier supérieur à zéro"
+  },
+  {
+    "id": "cli.help.param.session.comment.body",
+    "description": "Aide du paramètre --body des verbes de commentaire de session",
+    "other": "texte du commentaire ou de la réponse"
+  },
+  {
+    "id": "cli.help.param.session.comment.id",
+    "description": "Aide du paramètre --comment des verbes de commentaire de session",
+    "other": "identifiant du commentaire, tel que session comment list l'affiche"
+  },
+  {
+    "id": "cli.help.param.session.pre_review.axes",
+    "description": "Aide du paramètre --axes du verbe de revue avant PR",
+    "other": "axes de revue avec leurs remarques bloquantes, comme bugs=0,quality=1"
+  },
+  {
+    "id": "cli.session.comment.added",
+    "description": "Avis : un commentaire de ligne a été ajouté à une session",
+    "other": "commentaire {{.ID}} ajouté sur la session {{.Name}}"
+  },
+  {
+    "id": "cli.session.comment.replied",
+    "description": "Avis : une réponse a été ajoutée à un commentaire de ligne",
+    "other": "réponse ajoutée au commentaire {{.ID}}"
+  },
+  {
+    "id": "cli.session.comment.resolved",
+    "description": "Avis : un commentaire de ligne a été résolu",
+    "other": "commentaire {{.ID}} résolu"
+  },
+  {
+    "id": "cli.session.comment.path",
+    "description": "Erreur : le chemin d'un commentaire de ligne est vide ou sort du dépôt",
+    "other": "le chemin {{.Path}} est vide ou sort du dépôt"
+  },
+  {
+    "id": "cli.session.comment.line",
+    "description": "Erreur : la ligne d'un commentaire de ligne n'est pas un entier supérieur à zéro",
+    "other": "la ligne doit être un entier supérieur à zéro"
+  },
+  {
+    "id": "cli.session.comment.body",
+    "description": "Erreur : le texte d'un commentaire ou d'une réponse est vide ou trop long",
+    "other": "le texte est vide ou dépasse la limite"
+  },
+  {
+    "id": "cli.session.comment.limit",
+    "description": "Erreur : la session a atteint le nombre maximal de commentaires de ligne",
+    "other": "la session {{.Name}} a déjà atteint le nombre maximal de commentaires de ligne"
+  },
+  {
+    "id": "cli.session.comment.replies",
+    "description": "Erreur : un commentaire de ligne a atteint le nombre maximal de réponses",
+    "other": "le commentaire {{.ID}} a déjà atteint le nombre maximal de réponses"
+  },
+  {
+    "id": "cli.session.comment.missing",
+    "description": "Erreur : aucun commentaire de ligne de la session ne porte cet identifiant",
+    "other": "aucun commentaire {{.ID}} sur cette session"
+  },
+  {
+    "id": "cli.session.comment.person",
+    "description": "Erreur : un agent ne peut pas résoudre un fil ouvert par une personne",
+    "other": "un agent ne peut pas résoudre un fil ouvert par une personne, il peut seulement y répondre"
+  },
+  {
+    "id": "cli.session.comment.other_agent",
+    "description": "Erreur : un agent ne peut commenter que sa propre session",
+    "other": "un agent ne peut commenter que sa propre session {{.Name}}"
+  },
+  {
+    "id": "cli.session.pre_review.recorded",
+    "description": "Avis : une revue avant PR a été enregistrée pour une session",
+    "other": "revue avant PR de la session {{.Name}} enregistrée"
+  },
+  {
+    "id": "cli.session.pre_review.axes",
+    "description": "Erreur : les axes de revue avant PR sont mal formés",
+    "other": "les axes de revue sont mal formés : {{.Value}}"
+  },
+  {
+    "id": "cli.session.pre_review.remote",
+    "description": "Erreur : une revue avant PR ne peut pas être enregistrée pour une session d'un autre hôte",
+    "other": "la session {{.Name}} tourne sur un autre hôte, sa revue avant PR y est enregistrée"
+  },
+  {
+    "id": "cli.session.pre_review.no_dir",
+    "description": "Erreur : la session n'a pas de dossier d'où lire son commit",
+    "other": "la session {{.Name}} n'a pas de dossier d'où lire son commit"
   },
   {
     "id": "cli.session.changes.no_base",

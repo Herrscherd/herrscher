@@ -12,6 +12,9 @@ import (
 const (
 	quotedText  = '_'
 	testCommand = "test"
+	checkScript = "scripts/check.sh"
+	checkTarget = "check"
+	lintTarget  = "lint"
 )
 
 // TestRuns follows the shell calls of one turn and keeps the last one that runs tests.
@@ -235,6 +238,9 @@ func runsTests(part string) bool {
 	if len(words) == 0 {
 		return false
 	}
+	if path.Clean(words[0]) == checkScript {
+		return true
+	}
 	return isRunner(path.Base(words[0]), words[1:])
 }
 
@@ -257,8 +263,10 @@ func subcommands(name string) [][]string {
 	switch name {
 	case "cargo":
 		return [][]string{{testCommand}, {"nextest"}}
-	case "go", "mvn", "gradle", "gradlew", "dotnet", "make":
+	case "go", "mvn", "gradle", "gradlew", "dotnet":
 		return [][]string{{testCommand}}
+	case "make":
+		return [][]string{{testCommand}, {checkTarget}, {lintTarget}}
 	case "npm", "pnpm", "yarn", "bun":
 		return [][]string{{testCommand}, {"run", testCommand}}
 	}

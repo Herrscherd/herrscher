@@ -20,6 +20,7 @@ type Worktrees interface {
 	Claim(path string) (worktree.Claim, error)
 	Path(repo, name string) string
 	RemoveAt(ctx context.Context, repo, path string, force bool) error
+	Resume(ctx context.Context, repo, path string) (worktree.Checkout, error)
 	Scratch(root, name string) (path string, err error)
 	ScratchPath(root, name string) string
 	RemoveScratchAt(root, path string) error
@@ -111,6 +112,14 @@ func (m machine) checkout(ctx context.Context, asked workplace.Asked) (worktree.
 
 func (m machine) Remove(ctx context.Context, directory, path string, force bool) error {
 	return meaning(m.worktrees.RemoveAt(ctx, directory, path, force), worktree.ErrOutsideRoot, workplace.ErrUnmanaged)
+}
+
+func (m machine) Resume(ctx context.Context, directory, path string) error {
+	_, err := m.worktrees.Resume(ctx, directory, path)
+	if _, refusal := errors.AsType[*worktree.RefusedError](err); refusal {
+		return &meantError{cause: err, means: workplace.ErrNotResumable}
+	}
+	return err
 }
 
 func (m machine) DropBranch(ctx context.Context, directory string, created workplace.Branch) error {

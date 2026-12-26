@@ -2841,6 +2841,11 @@
     "other": "name of the new local branch the session's worktree is created on; empty = the session/<name> branch"
   },
   {
+    "id": "cli.help.param.session.create.worktree",
+    "description": "Help of the --worktree param of the command session create",
+    "other": "path of an existing free worktree of the project the session takes over, instead of creating one; its branch is the branch of that worktree"
+  },
+  {
     "id": "cli.help.param.session.create.parent",
     "description": "Help of the --parent param of the command session create",
     "other": "lead session that delegated this one (result-back P3); empty = none"
@@ -6684,6 +6689,26 @@
     "id": "cli.session.create.branch_kept",
     "description": "Error: the session's worktree could not be removed, so its branch was kept on disk",
     "other": "the branch {{.Branch}} is kept: its worktree could not be removed, so the branch was not deleted"
+  },
+  {
+    "id": "cli.session.create.worktree_conflict",
+    "description": "Error: --worktree was combined with --branch, --base, shared or clone",
+    "other": "--worktree cannot be combined with --branch, --base, shared or clone: the session takes the branch of the worktree it is given"
+  },
+  {
+    "id": "cli.session.create.worktree_needs_project",
+    "description": "Error: an existing worktree was asked for a session without a project, which runs in a scratch folder",
+    "other": "a worktree needs a project: a session without one runs in a scratch folder"
+  },
+  {
+    "id": "cli.session.create.worktree_remote",
+    "description": "Error: an existing worktree was asked on another host, which cannot take it over yet",
+    "other": "an existing worktree cannot be taken over on host {{.Host}} yet"
+  },
+  {
+    "id": "cli.session.create.worktree_not_free",
+    "description": "Error: the path is not a free worktree of a project",
+    "other": "the worktree {{.Path}} is not a free worktree of a project: it is unknown, held by a session, missing or broken"
   },
   {
     "id": "cli.session.hint.name",

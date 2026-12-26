@@ -13,6 +13,8 @@ import (
 var (
 	// ErrBranchShared is returned when a branch is requested for a shared session, which has no worktree of its own.
 	ErrBranchShared = localized.CauseError("a branch cannot be created for a shared session")
+	// ErrWorktreeConflict is returned when an existing worktree is asked together with a branch, a base, a shared or a cloned repository.
+	ErrWorktreeConflict = localized.CauseError("an existing worktree cannot be combined with a branch, a base, a shared session or a clone")
 	// ErrSessionLimit is returned when creating a session would exceed the maximum number of sessions.
 	ErrSessionLimit = localized.CauseError("session limit reached: close a session before creating another")
 	// ErrInTurn is returned when a change would restart a session in the middle of a turn.

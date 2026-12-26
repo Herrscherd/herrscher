@@ -40,6 +40,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
+	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -58,7 +59,7 @@ type resumedHosts interface {
 }
 
 type hub struct {
-	turnPushes  turnPushes
+	turnPushes  *sessiongit.TurnPushes
 	forges      *connectorHost
 	branches    worktree.BranchReader
 	lang        i18n.Language
@@ -178,7 +179,7 @@ func (h *hub) bindSessionState() {
 }
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvaldesk.Desk, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
-	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.messages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes, resumeClaim: noResumeClaim}
+	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.messages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes, resumeClaim: noResumeClaim, turnPushes: sessiongit.NewTurnPushes(sessionCheckouts{store: st}, sessionRemoteLimit, slog.Default())}
 	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
 	for _, opt := range opts {
@@ -512,7 +513,7 @@ func (h *hub) Sessions() []contracts.SessionInfo {
 func sessionInfos(ctx context.Context, store *state.State, partDir string, folds *transcripts.Cache, branches worktree.BranchReader, policy *compaction.Policy, terms func(state.Session) modelcatalog.Terms) []contracts.SessionInfo {
 	sessions := store.SnapshotSessions()
 	out := make([]contracts.SessionInfo, 0, len(sessions))
-	bases := newRepoBases()
+	counter := sessiongit.NewBranchCounter(slog.Default())
 	for idx := range sessions {
 		live := sessions[idx]
 		path := transcripts.Path(partDir, live.Name)
@@ -547,7 +548,7 @@ func sessionInfos(ctx context.Context, store *state.State, partDir string, folds
 			Host:               live.Host,
 			Branch:             branch,
 			Account:            live.Account,
-			BranchCommits:      branchCommits(ctx, live, branch, bases),
+			BranchCommits:      counter.Commits(ctx, gitCheckoutOf(live), branch),
 			MessageCount:       messageCount(ctx, folds, transcripts.Path(partDir, live.Name)),
 		})
 	}

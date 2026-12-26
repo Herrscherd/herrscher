@@ -2,12 +2,14 @@ package host
 
 import (
 	"errors"
+	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/checkpointcmd"
+	"github.com/Herrscherd/herrscher/core/internal/sessiongit/gitcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -23,20 +25,21 @@ func sessionRepoCommands(messages *clitext.Messages, lang languageSource, store 
 	if err != nil {
 		return nil, err
 	}
-	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	commands := []contracts.Command{
-		sessionGitVerb(name, messages, lang, store).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),
-		sessionCommitVerb(name, messages, lang, store).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),
-		sessionCommitsVerb(name, messages, lang, store).Stewards(contracts.SessionAll),
-		sessionChangesVerb(name, messages, lang, store).Stewards(contracts.SessionAll),
-		sessionFilesVerb(name, messages, lang, store).Stewards(contracts.SessionAll),
-		sessionPushVerb(name, messages, lang, store).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),
-		sessionRevertVerb(name, messages, lang, store).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),
-		backstageVerb(name, store, partDir, sessions),
+	checkouts, err := gitcmd.SessionCommands(gitcmd.Needs{
+		Messages:       messages,
+		Language:       lang,
+		Sessions:       sessionCheckouts{store: store},
+		UnknownSession: func(session string) error { return &NotFoundError{Kind: kindSession, Name: session} },
+		CommitLimit:    sessionGitLimit,
+		PushLimit:      sessionRemoteLimit,
+	})
+	if err != nil {
+		return nil, err
 	}
+	var failures []error
+	backstage := backstageVerb(func(text string) contracts.Name { return cli.TreeName(text, &failures) }, store, partDir, sessions)
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)
 	}
-	return append(commands, checkpoints...), nil
+	return slices.Concat(checkouts, []contracts.Command{backstage}, checkpoints), nil
 }

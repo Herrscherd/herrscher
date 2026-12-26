@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 )
@@ -42,6 +43,9 @@ func testHubLogged(t *testing.T, h *hub, logger *slog.Logger) *hub {
 	h.bindSessionState()
 	if h.accessAsked == nil {
 		h.accessAsked = func(string) bool { return false }
+	}
+	if h.turnPushes == nil {
+		h.turnPushes = sessiongit.NewTurnPushes(sessionCheckouts{store: h.st}, sessionRemoteLimit, logger)
 	}
 	if h.warnBudget == 0 {
 		h.warnBudget = warnsink.WriteBudget

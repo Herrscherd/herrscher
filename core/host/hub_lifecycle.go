@@ -233,7 +233,7 @@ func (h *hub) relaunchLocked(ctx context.Context, name string) (retiredBatch, er
 }
 
 func (h *hub) BeginClose(name string) func(error) {
-	releasePushes := h.turnPushes.hold(name)
+	releasePushes := h.turnPushes.Hold(name)
 	h.lifecycle.Lock()
 	defer h.lifecycle.Unlock()
 	h.closes.begin(name, h.incarnationOf(name))

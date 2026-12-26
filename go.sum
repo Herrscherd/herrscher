@@ -12,8 +12,8 @@ github.com/Herrscherd/herrscher-antigravity-backend v0.6.0 h1:xk7LXLd+QLJFrbWP6b
 github.com/Herrscherd/herrscher-antigravity-backend v0.6.0/go.mod h1:WfXixGu1WaIogw2dsG2dmA8ES/eh6brC30TMUtcKzOA=
 github.com/Herrscherd/herrscher-backend-kit v0.1.0 h1:JrA03KJrfgZwt1sYsHlkDoA+VFmLkwvMsujZ2BesAtY=
 github.com/Herrscherd/herrscher-backend-kit v0.1.0/go.mod h1:UvmJrxtzRRJhw6V+rrQBUf07kr37Z+4pWdUQeFhbglI=
-github.com/Herrscherd/herrscher-calendar v0.11.0 h1:xXYAV6pWE/szIQLOrwTO9AaDFIZtev6r2amFb273cLs=
-github.com/Herrscherd/herrscher-calendar v0.11.0/go.mod h1:2Sk8onrmj3rplMeugTOpScqDnYEbJuHkn78AooKTiWk=
+github.com/Herrscherd/herrscher-calendar v0.12.0 h1:nahGQysrH5Z8AExqeSdny/SSUcukbL+kp/egP7CVwRI=
+github.com/Herrscherd/herrscher-calendar v0.12.0/go.mod h1:2Sk8onrmj3rplMeugTOpScqDnYEbJuHkn78AooKTiWk=
 github.com/Herrscherd/herrscher-claude-backend v0.30.0 h1:K8lIAn1Pbo53EtZPtxPnRLxwzTTx+OhjTdMEjrgKbWY=
 github.com/Herrscherd/herrscher-claude-backend v0.30.0/go.mod h1:5KUo0J1EBrwv94dW9tVNo8V+VWIkKdLL8/tW+7GTAx4=
 github.com/Herrscherd/herrscher-codex-backend v0.19.0 h1:DBDUcrzwyx0zYqm9uTB3AqgWtPRhjkuGXRC0meBQeQU=
@@ -50,8 +50,8 @@ github.com/Herrscherd/herrscher-superset-skills v0.5.0 h1:f/6/MdBSQISlVbsqCXDYBB
 github.com/Herrscherd/herrscher-superset-skills v0.5.0/go.mod h1:8A/4cg5ny+2RDKp1gSfrV/d+ZFsBMfmrEsB0KfF8V3w=
 github.com/Herrscherd/herrscher-telegram-gateway v0.11.0 h1:UgpOKLi5OaAIeYvZppcsglG90AJxNTEDhXkgJXBPtfM=
 github.com/Herrscherd/herrscher-telegram-gateway v0.11.0/go.mod h1:v+4T4p+xyeV68gw/GT+yphHLBKa65NNChszjUIQ74qU=
-github.com/Herrscherd/herrscher-transport v0.10.0 h1:3O47KKPgHD7tTmmxxdlez97tDg7fcmce58N4/VbO/6A=
-github.com/Herrscherd/herrscher-transport v0.10.0/go.mod h1:+/t+bYxe6nnlCKqcab0HzcTlIO9bDj+wg8zwjvhlCIA=
+github.com/Herrscherd/herrscher-transport v0.11.0 h1:HNM7hT6CBwy91N3xCIPBPiflQTqLJR/GJ6C/VWLroUg=
+github.com/Herrscherd/herrscher-transport v0.11.0/go.mod h1:+/t+bYxe6nnlCKqcab0HzcTlIO9bDj+wg8zwjvhlCIA=
 github.com/Herrscherd/tgctl v0.3.0 h1:CYO3AmWyDFoBK34IoCKMG7EbPGxQIoga9FAupmas4GY=
 github.com/Herrscherd/tgctl v0.3.0/go.mod h1:4712YOXRATYRC76sPz0QBp2u/5M5hCq9hE4kwZK9qRo=
 github.com/Microsoft/go-winio v0.6.4 h1:kJF2pamtYCWXf0xAT8sAkwKC0pMl2HYBrRPHAqyUc+g=

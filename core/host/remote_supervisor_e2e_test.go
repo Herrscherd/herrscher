@@ -224,7 +224,7 @@ func TestE2EStoppingTheLocalSSHEndsTheRemoteBridge(t *testing.T) {
 	t.Cleanup(func() { obs.LogCleanup(sup.Stop(e2eSessionName)) })
 
 	var pid string
-	awaitRemote(t, "the remote backend to start", func() bool {
+	awaitRemote(t, "the backend over there to start", func() bool {
 		out, err := captureOn(ctx, bare, "cat", "--", pidFile)
 		pid = strings.TrimSpace(out)
 		return err == nil && pid != ""
@@ -238,7 +238,7 @@ func TestE2EStoppingTheLocalSSHEndsTheRemoteBridge(t *testing.T) {
 			t.Fatalf("kill local ssh %d: %v", client, err)
 		}
 	}
-	awaitRemote(t, "the remote backend to end once its local ssh is gone", func() bool {
+	awaitRemote(t, "the backend over there to end once its local ssh is gone", func() bool {
 		return !remoteProcessAlive(ctx, t, bare, pid)
 	})
 	awaitRemote(t, "the session to start its remote backend again", func() bool {

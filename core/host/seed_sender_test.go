@@ -15,7 +15,7 @@ import (
 func TestASeedRunBySessionCarriesThatSessionAsSender(t *testing.T) {
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
-	if from := seedHumanFrom(t, ctx, sess); from != "lead" {
+	if from := seedHumanFrom(ctx, t, sess); from != "lead" {
 		t.Fatalf("seed run by session lead: human event from = %q, want lead", from)
 	}
 }
@@ -23,12 +23,12 @@ func TestASeedRunBySessionCarriesThatSessionAsSender(t *testing.T) {
 func TestASeedRunByTheOperatorCarriesNoSender(t *testing.T) {
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
 	ctx := WithLocalOperator(context.Background())
-	if from := seedHumanFrom(t, ctx, sess); from != "" {
+	if from := seedHumanFrom(ctx, t, sess); from != "" {
 		t.Fatalf("seed run by the operator: human event from = %q, want none", from)
 	}
 }
 
-func seedHumanFrom(t *testing.T, ctx context.Context, sess state.Session) string {
+func seedHumanFrom(ctx context.Context, t *testing.T, sess state.Session) string {
 	t.Helper()
 	var mu sync.Mutex
 	var events []contracts.Event

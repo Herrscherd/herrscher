@@ -518,12 +518,17 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 		}
 		return "", c.messages.CausedFailure(i18n.English, &deliveryTimeoutError{Role: roleParent, Name: from.Parent}, clitext.ReportWrap, nil)
 	}
-	if c.markDone != nil {
-		if err := c.markDone(from.Name, true); err != nil {
-			slog.Warn("task done mark not saved", "session", from.Name, "err", err)
-		}
-	}
+	c.markTaskDone(from.Name)
 	return from.Parent, nil
+}
+
+func (c *coordinator) markTaskDone(session string) {
+	if c.markDone == nil {
+		return
+	}
+	if err := c.markDone(session, true); err != nil {
+		slog.Warn("task done mark not saved", "session", session, "err", err)
+	}
 }
 
 func reportMessage(worker, branch, summary string, done, total int, sealed bool) string {

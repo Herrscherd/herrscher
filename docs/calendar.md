@@ -99,6 +99,8 @@ When `posted-notices.json` cannot be read, the host reports a warning at each
 period and posts no notice of the family, since it cannot tell which ones the
 operator has already read. When it cannot be written, the notice is posted all
 the same, a warning is reported, and the write is retried at the next period.
+To repair a file that stays unreadable, delete it: at the next period, the
+notices still to acknowledge are posted once more.
 
 A post that returns an error is not a post, even with an identifier: the notice
 is not acknowledged, and the host withdraws at once the message that the post
@@ -151,9 +153,11 @@ resets it, so the warning may come again after a restart while the refusal
 lasts. A gateway that never comes back keeps the withdrawal pending, with that
 warning, until it returns or the operator removes the message by hand.
 
-Removing an instance erases its identifiers from `posted-notices.json`. It also
-retries its pending withdrawals once and drops their identifiers from memory, and the operator is warned about those that reached
-the threshold. A withdrawal refused at that point is still recorded in the
+Removing an instance erases its identifiers from `posted-notices.json`. While
+that file cannot be read, the removal is refused before anything is revoked or
+forgotten. The removal also retries the pending withdrawals of the instance once
+and drops their identifiers from memory, and the operator is warned about those
+that reached the threshold. A withdrawal refused at that point is still recorded in the
 ledger as above, and is retried at the next start.
 
 The one case that repeats a notice is a daemon killed between the post and the

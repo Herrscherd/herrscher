@@ -15466,7 +15466,7 @@
   {
     "id": "cli.host.skill_reason.not_visible",
     "description": "cli.host.skill_reason.not_visible",
-    "other": "its owner is not visible to this caller"
+    "other": "the person of this session does not see this skill"
   },
   {
     "id": "cli.host.skill_reason.condition_unknown",

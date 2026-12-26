@@ -520,13 +520,19 @@ one session: the reason each library skill has there, and the copies of that ses
 that a person changed by hand.
 
 - Reason: `active`, `not_activated` (the skill is not activated for the session), `condition_unmet`,
-  `unreadable` (its record cannot be read), `not_visible` (its owner is not visible to the session's
-  person), or `condition_unknown` (the session folder cannot be checked). An unknown condition is
-  never reported as unmet: its cause is given beside it. In `--json` the stable name is `reason`
-  and the cause is `cause`; the text gives the translated phrase.
+  `unreadable` (its record cannot be read), `not_visible` (the session's person does not see the
+  skill), or `condition_unknown` (the session folder cannot be checked). An unknown condition is
+  never reported as unmet: its cause is given beside it. A skill whose condition cannot be checked
+  or whose record cannot be read is a reason of its own, and the other skills are still reported.
+  In `--json` the stable name is `reason` and the cause is `cause`; the text gives the translated
+  phrase.
 - Edits: a copy of the session's projection that a person changed by hand is reported with its
-  path, and herrscher no longer updates it. `skill list --session` also lists the copies kept aside
-  for the session under `.kept/<session>`, with their path.
+  path, and herrscher no longer updates it. The copies kept aside for the session, under
+  `.kept/<session>`, appear only in `skill list --session`, with their path; `skill show` does not
+  list them.
+- A projection whose manifest or copies cannot be read does not hide the reasons: `skill list
+  --session` shows its root with the fault in a row that has a `path` and no `name`, and `skill
+  show --session` names the same fault.
 - The reading only reads. It takes no lock, creates no directory and writes no manifest, so the
   projection stays byte for byte as it was. A session without projection has no edit.
 - Only the local operator can ask. For anyone else the command is refused with the same message

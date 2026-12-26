@@ -31,7 +31,7 @@ const (
 )
 
 type row struct {
-	Name        string     `json:"name"`
+	Name        string     `json:"name,omitempty"`
 	Label       string     `json:"label"`
 	Origin      string     `json:"origin"`
 	State       string     `json:"state,omitempty"`
@@ -81,14 +81,16 @@ func (c commands) list(ctx context.Context, input contracts.Input) (contracts.Re
 		kept = append(kept, rootRows(copies.Roots)...)
 		if session != nil {
 			kept = append(kept, keptRows(session.Edits)...)
+			if session.Fault != nil {
+				kept = append(kept, rootRows([]skilllibrary.RootFault{*session.Fault})...)
+			}
 		}
+		damaged := damagedRows(library.Damaged, session)
 		rows := append(sessionRows(learned, settings, limit), kept...)
-		for _, name := range library.Damaged {
-			rows = append(rows, row{Name: name, Label: name, Origin: originLibrary, Unreadable: true})
-		}
+		rows = append(rows, damaged...)
 		lang := c.Language()
 		return cli.Rendered(cli.Rows(rows), func(*clitext.Messages, i18n.Language) (string, error) {
-			return c.listText(lang, learned[:min(limit, len(learned))], kept, library.Damaged), nil
+			return c.listText(lang, learned[:min(limit, len(learned))], kept, damaged), nil
 		}), nil
 	})
 }
@@ -203,10 +205,24 @@ func (c commands) placeRows(rows []row, uses map[string][]skilllibrary.SkillUse,
 	}
 }
 
+func damagedRows(names []string, session *skilllibrary.SessionSkills) []row {
+	rows := make([]row, 0, len(names))
+	for _, name := range names {
+		found := row{Name: name, Label: name, Origin: originLibrary, Unreadable: true}
+		if session != nil {
+			if standing, held := standingsByName(session.Standings)[name]; held {
+				found.reasonFields = standingFields(standing)
+			}
+		}
+		rows = append(rows, found)
+	}
+	return rows
+}
+
 func rootRows(faults []skilllibrary.RootFault) []row {
 	rows := make([]row, 0, len(faults))
 	for _, fault := range faults {
-		rows = append(rows, row{Name: fault.Root, Label: fault.Root, Origin: originRoot, Unreadable: true, Path: fault.Root, Fault: fault.Err.Error()})
+		rows = append(rows, row{Origin: originRoot, Unreadable: true, Path: fault.Root, Fault: fault.Err.Error()})
 	}
 	return rows
 }
@@ -232,7 +248,7 @@ func scopeOf(owner skilllibrary.Owner) string {
 	return scopeProject
 }
 
-func (c commands) listText(lang i18n.Language, learned []contracts.Node, library []row, damaged []string) string {
+func (c commands) listText(lang i18n.Language, learned []contracts.Node, library []row, damaged []row) string {
 	texts := c.Messages.For(lang)
 	var lines []string
 	for _, node := range learned {
@@ -270,8 +286,11 @@ func (c commands) listText(lang i18n.Language, learned []contracts.Node, library
 			lines = append(lines, "\t"+c.editText(lang, edit))
 		}
 	}
-	for _, name := range damaged {
-		lines = append(lines, texts.Text(clitext.HostSkillLibUnreadable, clitext.Params{clitext.ParamName: name}))
+	for index := range damaged {
+		lines = append(lines, texts.Text(clitext.HostSkillLibUnreadable, clitext.Params{clitext.ParamName: damaged[index].Name}))
+		if damaged[index].reason != 0 {
+			lines = append(lines, "\t"+c.reasonText(lang, damaged[index].reasonFields))
+		}
 	}
 	return strings.Join(lines, "\n")
 }

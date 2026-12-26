@@ -1,8 +1,6 @@
 package host
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -20,34 +18,6 @@ type turnIDPlainGateway struct {
 
 func (g *turnIDPlainGateway) Emit(e contracts.Event) {
 	g.events = append(g.events, e)
-}
-
-func TestScrollbackCarriesTurnIDAndOldTranscriptReadsWithout(t *testing.T) {
-	partDir := t.TempDir()
-	path := transcripts.Path(partDir, "s")
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(`{"ts":"t","role":"user","text":"avant"}`+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := transcripts.Append(discardLogger(), path, transcripts.Entry{Ts: "t", Role: "assistant", Text: "ok", TurnID: "turn-7"}); err != nil {
-		t.Fatal(err)
-	}
-
-	got := scrollbackOf(discardLogger(), partDir, "s")
-	want := []contracts.ScrollbackLine{
-		{Role: "user", Text: "avant"},
-		{Role: "assistant", Text: "ok", TurnID: "turn-7"},
-	}
-	if len(got) != len(want) {
-		t.Fatalf("scrollback = %+v, want %+v", got, want)
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("line %d = %+v, want %+v", i, got[i], want[i])
-		}
-	}
 }
 
 func TestTurnRecordsUserAndAssistantWithTheTurnID(t *testing.T) {

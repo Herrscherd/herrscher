@@ -50,6 +50,8 @@ func putShareTest(t *testing.T, store *state.State, connID string, level contrac
 	}
 }
 
+func neverActive(string) time.Time { return time.Time{} }
+
 type accessRig struct {
 	store    *state.State
 	sessions *sessionTable
@@ -59,7 +61,7 @@ type accessRig struct {
 
 func accessOver(t *testing.T, store *state.State, sessions *sessionTable) *connection.Access {
 	t.Helper()
-	return newConnectionAccess(clitext.NewMessages(), store, connectionTestCatalog(t).over(store), sessions, time.Now)
+	return newConnectionAccess(clitext.NewMessages(), store, connectionTestCatalog(t).over(store), sessions, neverActive, time.Now)
 }
 
 func newAccessRig(t *testing.T, store *state.State) *accessRig {
@@ -70,7 +72,7 @@ func newAccessRig(t *testing.T, store *state.State) *accessRig {
 func newAccessRigOver(store *state.State, catalog connectionSources) *accessRig {
 	rig := &accessRig{store: store, now: time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)}
 	rig.sessions = newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
-	rig.access = newConnectionAccess(clitext.NewMessages(), store, catalog.over(store), rig.sessions, func() time.Time { return rig.now })
+	rig.access = newConnectionAccess(clitext.NewMessages(), store, catalog.over(store), rig.sessions, neverActive, func() time.Time { return rig.now })
 	return rig
 }
 

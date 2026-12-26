@@ -34,6 +34,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -73,10 +74,7 @@ func newDeviceFixture(t *testing.T, clock func() time.Time) deviceFixture {
 		t.Fatal(err)
 	}
 	mountSettingsAt(t, reg, envFile, &noticeSlot{})
-	watch, err := sessionWatchNode(clitext.NewMessages(), st, eventjournal.New(time.Now()))
-	if err != nil {
-		t.Fatal(err)
-	}
+	watch := sessioncmd.Watch(testSessionLeafNames(), watchNeeds(clitext.NewMessages(), st, eventjournal.New(time.Now())))
 	if err = mountSessionFamily(reg, watch); err != nil {
 		t.Fatal(err)
 	}

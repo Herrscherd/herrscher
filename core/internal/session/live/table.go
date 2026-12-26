@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
+	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 )
 
 // Table finds the sessions that run by their name. Its zero value is empty and ready, and it is safe for concurrent use.
@@ -157,6 +158,26 @@ func (t *Table) Relay(ctx context.Context, name string, event contracts.Event) {
 	if session := t.Lookup(name); session != nil {
 		session.Delivery.Relay(ctx, event)
 	}
+}
+
+// HandOver moves a message that waits in from to the queue of the session named child, under text, and relays the child to
+// those who follow from.
+func (t *Table) HandOver(ctx context.Context, from *Session, messageID, child, text string) error {
+	target := t.Lookup(child)
+	if target == nil {
+		return turnqueue.ErrNotWaiting
+	}
+	if err := from.Backlog.HandOver(messageID, target.Backlog, text); err != nil {
+		return err
+	}
+	from.Relayed(ctx, child)
+	return nil
+}
+
+// Working tells whether a turn of a session runs.
+func (t *Table) Working(name string) bool {
+	session := t.Lookup(name)
+	return session != nil && session.Engine.Working()
 }
 
 // TurnStartedAt gives the instant the running turn of a session was opened, and whether one is.

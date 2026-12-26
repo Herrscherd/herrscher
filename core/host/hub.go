@@ -22,7 +22,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
@@ -37,16 +36,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
-	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionview"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
-	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -62,7 +60,6 @@ type resumedHosts interface {
 type hub struct {
 	turnPushes  *sessiongit.TurnPushes
 	forges      *connectorHost
-	branches    worktree.BranchReader
 	lang        i18n.Language
 	language    languageSource
 	st          *state.State
@@ -128,7 +125,7 @@ type hub struct {
 	approvals    *approvaldesk.Desk
 	accessAsked  func(questionID string) bool
 	sessions     *sessionTable
-	folds        *transcripts.Cache
+	infos        *sessionview.Infos
 	asked        *consent.Broker
 	selfRestarts *selfRestarts
 }
@@ -155,8 +152,8 @@ func withAccess(access *connection.Access) hubOption {
 	return func(h *hub) { h.accessAsked = access.Asked }
 }
 
-func withTranscripts(folds *transcripts.Cache) hubOption {
-	return func(h *hub) { h.folds = folds }
+func withInfos(infos *sessionview.Infos) hubOption {
+	return func(h *hub) { h.infos = infos }
 }
 
 func withResumeClaims(claim func(state.Session) (func(), error)) hubOption {
@@ -184,18 +181,13 @@ func (h *hub) bindSessionState() {
 }
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvaldesk.Desk, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
-	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.messages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes, resumeClaim: noResumeClaim, turnPushes: sessiongit.NewTurnPushes(sessionCheckouts{store: st}, sessionRemoteLimit, slog.Default())}
+	created := &hub{log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes, resumeClaim: noResumeClaim, turnPushes: sessiongit.NewTurnPushes(sessionCheckouts{store: st}, sessionRemoteLimit, slog.Default())}
 	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
 	for _, opt := range opts {
 		opt(created)
 	}
 	created.bindSessionState()
-	if folds := created.folds; folds != nil {
-		created.sessions.transcriptTs = func(name string) string {
-			return folds.Summary(transcripts.Path(partDir, name)).LastTs
-		}
-	}
 	created.sink = warnsink.New(created.warnings, warnsink.Lines{Lost: created.lostWarningLine, StillRunning: created.writeStillRunningLine}, slog.Default(), created.warnBudget)
 	created.warnings = created.sink
 	if sup != nil {
@@ -510,110 +502,11 @@ func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Res
 }
 
 func (h *hub) Sessions() []contracts.SessionInfo {
-	ctx, cancel := context.WithTimeout(context.Background(), worktree.SessionsBranchBudget)
-	defer cancel()
-	return sessionInfos(ctx, h.st, h.partDir, h.folds, h.branches, h.sessions.compaction, knownTermsOfSessions(h.models))
+	return h.infos.All(context.Background())
 }
-
-func sessionInfos(ctx context.Context, store *state.State, partDir string, folds *transcripts.Cache, branches worktree.BranchReader, policy *compaction.Policy, terms func(state.Session) modelcatalog.Terms) []contracts.SessionInfo {
-	sessions := store.SnapshotSessions()
-	out := make([]contracts.SessionInfo, 0, len(sessions))
-	counter := sessiongit.NewBranchCounter(slog.Default())
-	for idx := range sessions {
-		session := sessions[idx]
-		path := transcripts.Path(partDir, session.Name)
-		sum := folds.Summary(path)
-		launched := folds.Tally(path)
-		branch := localBranch(ctx, branches, session)
-		out = append(out, contracts.SessionInfo{
-			Name:               session.Name,
-			Incarnation:        session.Incarnation,
-			Title:              session.Title,
-			ChannelID:          session.ChannelID,
-			Type:               session.Type,
-			Gateways:           session.BoundGateways(),
-			Backend:            session.Vendor,
-			Model:              sessionModel(session),
-			Effort:             sessionEffort(session),
-			Project:            session.Project,
-			Repo:               session.RepoName(),
-			Archived:           session.Archived,
-			Resumable:          session.ResumeToken != "",
-			LastTs:             sum.LastTs,
-			LaunchedAt:         launched.StartedAt,
-			ToolAccess:         approval.ToolAccessOf(session.Approvals),
-			ContextTokens:      sum.ContextTokens,
-			Dir:                sessionDir(session),
-			AutoCompactPercent: policy.PercentFor(session.CompactPercent),
-			ContextWindow:      policy.LimitFor(session.Vendor, terms(session).Window),
-			Language:           knownSessionLanguage(session),
-			PullRequest:        sessionPullRequest(session),
-			Issue:              sessionIssue(store, session.Name),
-			Base:               session.Base,
-			Host:               session.Host,
-			Branch:             branch,
-			Account:            session.Account,
-			BranchCommits:      counter.Commits(ctx, gitCheckoutOf(session), branch),
-			MessageCount:       messageCount(ctx, folds, transcripts.Path(partDir, session.Name)),
-		})
-	}
-	return out
-}
-
-func localBranch(ctx context.Context, branches worktree.BranchReader, sess state.Session) string {
-	if sess.Host != "" {
-		return ""
-	}
-	return worktree.CheckedOutBranch(ctx, branches, sess.Worktree)
-}
-
-func sessionPullRequest(s state.Session) contracts.SessionPullRequest {
-	record := s.PullRequestRecord()
-	if !record.Known() {
-		return contracts.SessionPullRequest{}
-	}
-	return contracts.SessionPullRequest{Number: record.Number, State: record.State, Draft: record.Draft, URL: record.URL, Checks: record.Checks}
-}
-
-func sessionIssue(store *state.State, name string) contracts.SessionIssue {
-	claim, ok := store.IssueClaimOf(name)
-	if !ok || !claim.Read {
-		return contracts.SessionIssue{}
-	}
-	return contracts.SessionIssue{Number: claim.Number, Checked: claim.Checked, Total: claim.Total}
-}
-
-func sessionDir(session state.Session) string {
-	if session.Dir != "" {
-		return session.Dir
-	}
-	return session.Worktree
-}
-
-const scrollbackCap = 200
 
 func (h *hub) Scrollback(name string) []contracts.ScrollbackLine {
-	return scrollbackOf(h.st.Log(), h.partDir, name)
-}
-
-func scrollbackOf(log *slog.Logger, partDir, name string) []contracts.ScrollbackLine {
-	entries := transcripts.Last(log, transcripts.Path(partDir, name), scrollbackCap)
-	if len(entries) == 0 {
-		return nil
-	}
-	out := make([]contracts.ScrollbackLine, 0, len(entries))
-	for i := range entries {
-		out = append(out, scrollbackLineOf(entries[i]))
-	}
-	return out
-}
-
-func scrollbackLineOf(entry transcripts.Entry) contracts.ScrollbackLine {
-	line := contracts.ScrollbackLine{Role: entry.Role, Text: entry.ShownText(), TurnID: entry.TurnID}
-	if entry.Kind == turnInterruptedKind {
-		line.Notice = &contracts.Notice{Code: contracts.CodeTurnInterrupted}
-	}
-	return line
+	return h.infos.Scrollback(name)
 }
 
 func (h *hub) keepResumeToken(session, token string) {

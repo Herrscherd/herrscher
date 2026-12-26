@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -48,12 +47,14 @@ func productionSessionLeaves() map[string]contracts.Command {
 	names := testSessionLeafNames()
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	follows := sessioncmd.Follows(names, sessioncmd.FollowNeeds{})
+	shown := sessioncmd.BoardCommands(names, sessioncmd.BoardNeeds{})
+	seen := shown[len(shown)-1]
 	return map[string]contracts.Command{
 		verbSeed:   seedLeaf(names, nil, nil, RuntimeLayout{}, "", nil, nil, usageLedger{}),
 		verbSend:   sessionSendLeaf(names, sessions),
 		verbPick:   sessionPickLeaf(names, clitext.NewMessages(), fixedLanguage(i18n.English), nil, nil, sessions),
-		verbSeen:   sessionSeenLeaf(names, newSeenTable(time.Now())),
-		verbWatch:  sessionWatchLeaf(names(verbWatch), cli.ParseOnly),
+		"seen":     seen,
+		"watch":    sessioncmd.Watch(names, sessioncmd.WatchNeeds{}),
 		"follow":   follows[0],
 		"unfollow": follows[1],
 		"handoff":  handovercmd.Leaf(names, handovercmd.Needs{Limit: handoffLimit}),

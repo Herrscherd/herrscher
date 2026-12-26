@@ -468,7 +468,7 @@ func (h *hub) mayWatchEvents(principal authz.Principal) bool {
 	if err != nil || holder == authz.Human(authz.RoleNone) {
 		return false
 	}
-	req := authz.RequestOf(verbFacts(h.reg.Index(), h.writes, []string{nsSession, verbWatch}))
+	req := authz.RequestOf(verbFacts(h.reg.Index(), h.writes, []string{nsSession, "watch"}))
 	req.Principal = principal
 	allowed, _ := authz.Decide(req, holder)
 	return allowed

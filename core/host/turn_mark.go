@@ -11,7 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
-const turnInterruptedKind = transcripts.KindTurnInterrupted
+const interruptionLookback = 200
 
 func (h *hub) openTurnMark(session, turnID string) {
 	if sess, ok := h.st.FindSession(session); ok && !h.announceInterruptedTurn(sess) {
@@ -69,9 +69,9 @@ func (h *hub) clearTurnMark(session, turnID string) {
 }
 
 func (h *hub) interruptionAnnounced(name, turnID string) bool {
-	entries := transcripts.Last(h.st.Log(), transcripts.Path(h.partDir, name), scrollbackCap)
+	entries := transcripts.Last(h.st.Log(), transcripts.Path(h.partDir, name), interruptionLookback)
 	for i := range entries {
-		if entries[i].Kind == turnInterruptedKind && entries[i].TurnID == turnID {
+		if entries[i].Kind == transcripts.KindTurnInterrupted && entries[i].TurnID == turnID {
 			return true
 		}
 	}

@@ -181,25 +181,13 @@ func (needs Needs) edit(ctx context.Context, input contracts.Input) (contracts.R
 		return contracts.Result{}, err
 	}
 	if routed {
-		if err := needs.moveToChild(ctx, session, messageID, route); err != nil {
+		if err := needs.Live.HandOver(ctx, session, messageID, route.Child, route.Text); err != nil {
 			return contracts.Result{}, needs.refusal(err, messageID)
 		}
 	} else if err := session.Backlog.Edit(messageID, text); err != nil {
 		return contracts.Result{}, needs.refusal(err, messageID)
 	}
 	return cli.Data(needs.Messages.For(needs.Language()).Text(clitext.QueueEdited, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
-}
-
-func (needs Needs) moveToChild(ctx context.Context, session *live.Session, messageID string, route mention.Route) error {
-	target := needs.Live.Lookup(route.Child)
-	if target == nil {
-		return turnqueue.ErrNotWaiting
-	}
-	if err := session.Backlog.HandOver(messageID, target.Backlog, route.Text); err != nil {
-		return err
-	}
-	session.Relayed(ctx, route.Child)
-	return nil
 }
 
 func (needs Needs) refusal(err error, messageID string) error {

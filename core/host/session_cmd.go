@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"os"
 	"slices"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -19,8 +18,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/session/queuecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/transcripts"
-	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -36,16 +33,13 @@ func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language)
 	return sessionLanguage(sess, i18n.Resolve(operator))
 }
 
-func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvaldesk.Desk, sessions *sessionTable, access *connection.Access, seedCoord *coordinatorSlot, models *modelcatalog.Discovery, folds *transcripts.Cache, warnings io.Writer, log *slog.Logger) ([]contracts.Command, error) {
-	seen := newSeenTable(time.Now())
-	branches := worktree.NewWorktreer(messages, instID)
+func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvaldesk.Desk, sessions *sessionTable, access *connection.Access, seedCoord *coordinatorSlot, models *modelcatalog.Discovery, warnings io.Writer, log *slog.Logger) ([]contracts.Command, error) {
 	var failures []error
 	name := sessionLeafNames(&failures)
 	lot := []contracts.Command{
 		seedLeaf(name, sessions, store, layout, instID, seedCoord, models, localUsageLedger(partDir, store, sessions.messages, warnings, log)),
 		sessionSendLeaf(name, sessions),
 		sessionPickLeaf(name, messages, lang, access, approvals, sessions),
-		sessionSeenLeaf(name, seen),
 	}
 	lot = append(lot, coordinationCommands(name, lang, store, sessions, warnings, seedCoord)...)
 	if err := errors.Join(failures...); err != nil {
@@ -63,27 +57,17 @@ func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languag
 	if err != nil {
 		return nil, err
 	}
-	reads, err := sessionReadCommands(sessionReadSource{
-		store: store, partDir: partDir, sessions: sessions, models: models, folds: folds, branches: branches,
-		overview: overviewSource{st: store, branches: branches, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen},
-		messages: messages, lang: lang,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return append(lot, reads...), nil
+	return lot, nil
+}
+
+func namedSessionLeaves(declare func(name func(string) contracts.Name) []contracts.Command) ([]contracts.Command, error) {
+	var failures []error
+	commands := declare(sessionLeafNames(&failures))
+	return commands, errors.Join(failures...)
 }
 
 func sessionLeafNames(failures *[]error) func(string) contracts.Name {
 	return func(text string) contracts.Name { return cli.TreeName(text, failures) }
-}
-
-func sessionSeenLeaf(name func(string) contracts.Name, seen *seenTable) contracts.LeafNode {
-	return contracts.Leaf(name(verbSeen), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-		seen.mark(input.Get(paramName), time.Now())
-		return contracts.Result{}, nil
-	}).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
-		Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 func localUsageLedger(partDir string, store *state.State, messages *clitext.Messages, warnings io.Writer, log *slog.Logger) usageLedger {
@@ -156,18 +140,7 @@ func (t *sessionTable) runsGateway(kind string) bool {
 	})
 }
 
-func cliScrollback(log *slog.Logger, partDir, name string, lang i18n.Language) []contracts.ScrollbackLine {
-	lines := scrollbackOf(log, partDir, name)
-	for idx := range lines {
-		if lines[idx].Notice != nil && lines[idx].Text == "" {
-			lines[idx].Text = clitext.RenderNotice(lang, *lines[idx].Notice)
-		}
-	}
-	return lines
-}
-
 const (
 	verbPick = "pick"
-	verbSeen = "seen"
 	verbSend = "send"
 )

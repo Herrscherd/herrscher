@@ -30,14 +30,14 @@ const (
 
 var errAccessSessionScope = localized.NewSentinel(clitext.HostFaultAccessSession, "herrscher: --session does not apply to an access question: answer it with allow, allow --always or deny")
 
-func newConnectionAccess(messages *clitext.Messages, store *state.State, directory *connection.Directory, sessions *sessionTable, clock func() time.Time) *connection.Access {
+func newConnectionAccess(messages *clitext.Messages, store *state.State, directory *connection.Directory, sessions *sessionTable, activeAt func(session string) time.Time, clock func() time.Time) *connection.Access {
 	return connection.NewAccess(connection.AccessNeeds{
 		Messages:  messages,
 		Directory: directory,
 		Rights:    connectionRights(store),
 		Ledger:    store,
 		Leases:    &sessions.relay,
-		Desk:      accessDesk{store: store, sessions: sessions},
+		Desk:      accessDesk{store: store, sessions: sessions, activeAt: activeAt},
 		Clock:     clock,
 		NewID:     rand.Text,
 	})
@@ -46,6 +46,7 @@ func newConnectionAccess(messages *clitext.Messages, store *state.State, directo
 type accessDesk struct {
 	store    *state.State
 	sessions *sessionTable
+	activeAt func(session string) time.Time
 }
 
 func (d accessDesk) SessionOf(approvers []string) string {
@@ -55,7 +56,7 @@ func (d accessDesk) SessionOf(approvers []string) string {
 		if !slices.Contains(approvers, d.store.PersonOfSession(name)) {
 			continue
 		}
-		activeAt := d.sessions.lastActivity(name)
+		activeAt := d.activeAt(name)
 		if chosen == "" || activeAt.After(chosenAt) {
 			chosen, chosenAt = name, activeAt
 		}
@@ -73,17 +74,6 @@ func (d accessDesk) Close(question *connection.Question, answer connection.Answe
 	if driver := d.sessions.Asking(question.Session); driver != nil {
 		prompterOf(driver).Publish(contracts.Event{T: eventwire.EventApprovalAnswered, Value: question.ID, Text: answer.String()})
 	}
-}
-
-func (s *sessionTable) lastActivity(name string) time.Time {
-	if s.transcriptTs == nil {
-		return time.Time{}
-	}
-	parsed, err := time.Parse(time.RFC3339Nano, s.transcriptTs(name))
-	if err != nil {
-		return time.Time{}
-	}
-	return parsed
 }
 
 func askAccess(ctx context.Context, session *live.Session, question *connection.Question) {

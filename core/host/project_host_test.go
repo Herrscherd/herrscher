@@ -6,9 +6,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestTheMountedProjectVerbsAreDecidedByTheRunningDaemon(t *testing.T) {
@@ -37,25 +34,5 @@ func TestHubCreateForwardsTheRepo(t *testing.T) {
 	}
 	if _, ok := createArgs(contracts.CreateSession{Name: "demo", Project: "shop"}, "", "")["repo"]; ok {
 		t.Fatal("an unset repo must not be sent")
-	}
-}
-
-func TestSessionInfosCarryTheRepo(t *testing.T) {
-	st := state.NewState(t.TempDir() + "/s.json")
-	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "demo", Project: "shop", Repo: "api"}, nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "bare", Project: "solo"}, nil); err != nil {
-		t.Fatal(err)
-	}
-	got := make(map[string]string)
-	for _, info := range sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(t, 0), knownTermsOfSessions(nil)) {
-		got[info.Name] = info.Repo
-	}
-	if got["demo"] != "api" {
-		t.Fatalf("repo of demo = %q, want api", got["demo"])
-	}
-	if got["bare"] != "" {
-		t.Fatalf("a session without a repo reports no repo, got %q", got["bare"])
 	}
 }

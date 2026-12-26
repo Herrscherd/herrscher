@@ -325,16 +325,6 @@
     "other": "herrscher: skill {{.Name}} from plugin {{.Kind}} was left out: plugin {{.Owner}} already ships one by that name"
   },
   {
-    "id": "cli.attach.not_available",
-    "description": "Error for a command the attached terminal does not run",
-    "other": "command {{.Verb}} is not available from the terminal (allowed: session, agent)"
-  },
-  {
-    "id": "cli.attach.no_session",
-    "description": "Notice in an attached tab whose session is gone",
-    "other": "herrscher: no session is bound to this tab any more"
-  },
-  {
     "id": "cli.serve.flag.config",
     "description": "Help of the --config flag of serve",
     "other": "path to the declarative config.json (optional)"
@@ -573,11 +563,6 @@
     "id": "cli.service.flag.source",
     "description": "Description of the --source flag of herrscher service update",
     "other": "path to the herrscher source checkout to build from"
-  },
-  {
-    "id": "cli.service.flag.no_pull",
-    "description": "Description of the --no-pull flag of herrscher service update",
-    "other": "skip `git pull --ff-only` before building"
   },
   {
     "id": "cli.service.unsupported_os",
@@ -1036,11 +1021,6 @@
     "other": "path to the host module"
   },
   {
-    "id": "cli.manage.flag.plugin_no_build",
-    "description": "Flag help: the --no-build flag of herrscher plugin",
-    "other": "edit plugins.go but skip go get/build"
-  },
-  {
     "id": "cli.manage.flag.update_no_build",
     "description": "Flag help: the --no-build flag of herrscher update",
     "other": "go get -u the plugins but skip tidy/build"
@@ -1105,11 +1085,6 @@
     "id": "cli.manage.seeded",
     "description": "Confirmation: setup copied .env.example to .env",
     "other": "seeded {{.Path}} from .env.example: fill in your secrets"
-  },
-  {
-    "id": "cli.manage.env_write_failed",
-    "description": "Error: setup could not write the secrets",
-    "other": "write secrets"
   },
   {
     "id": "cli.manage.route.policy_all",
@@ -1678,46 +1653,6 @@
     "id": "cli.session.approvals.hook_failed",
     "description": "Warning on session create: the approval hook could not be written, so the session runs ungated (Err is the cause)",
     "other": "⚠️ approvals: the hook could not be written, so **{{.Name}}** runs ungated"
-  },
-  {
-    "id": "cli.session.banner.ready",
-    "description": "First line of the banner posted in the channel of a new session",
-    "other": "🚀 Session **{{.Name}}** ready."
-  },
-  {
-    "id": "cli.session.banner.project_cwd",
-    "description": "Banner line: the session runs in the current directory, not in a named project",
-    "other": "• Project: **(cwd)**"
-  },
-  {
-    "id": "cli.session.banner.project",
-    "description": "Banner line: the project of the session, its name and its path",
-    "other": "• Project: **{{.Name}}** ({{.Repo}})"
-  },
-  {
-    "id": "cli.session.banner.worktree",
-    "description": "Banner lines: the session works in an isolated worktree, with its path and its branch",
-    "other": "• Mode: isolated worktree\n• Worktree: {{.Path}}\n• Branch: {{.Branch}}"
-  },
-  {
-    "id": "cli.session.banner.shared",
-    "description": "Banner lines: the session works in the main checkout, on the current branch",
-    "other": "• Mode: shared (main checkout)\n• Branch: none (runs on current branch)"
-  },
-  {
-    "id": "cli.session.banner.not_git",
-    "description": "Banner line: the session works in a shared directory that is not a git repository",
-    "other": "• Mode: shared (not a git repo)"
-  },
-  {
-    "id": "cli.session.banner.command",
-    "description": "Banner line: the command the session runs",
-    "other": "• Command: {{.Command}}"
-  },
-  {
-    "id": "cli.session.banner.model",
-    "description": "Banner line: the model the session runs, shown only when one is set; it starts with a line break",
-    "other": "\n• Model: {{.Model}}"
   },
   {
     "id": "cli.session.running",
@@ -4723,21 +4658,6 @@
     "other": "session {{.Name}} has no title anymore"
   },
   {
-    "id": "cli.terminal.no_session_control",
-    "description": "Error for a terminal command that needs a session control the host did not bind",
-    "other": "no session control is bound to this terminal"
-  },
-  {
-    "id": "cli.terminal.not_available",
-    "description": "Error for a command the terminal does not offer",
-    "other": "command {{.Command}} is not available from the terminal (allowed: {{.Allowed}})"
-  },
-  {
-    "id": "cli.terminal.session_unbound",
-    "description": "Error for a terminal session action before the host bound its control",
-    "other": "session control is not bound yet"
-  },
-  {
     "id": "cli.usage.wrap",
     "description": "A failure to render the usage help, Detail carries the cause",
     "other": "usage"
@@ -5745,11 +5665,6 @@
     "id": "cli.setup.screen.unknown",
     "description": "Error: setup screen was given a plugin this build does not compile in",
     "other": "no plugin named {{.Name}} in this build"
-  },
-  {
-    "id": "cli.help.param.setup.screen.kind",
-    "description": "Help of the parameter plugin of setup screen",
-    "other": "the kind of the plugin, as plugin list names it"
   },
   {
     "id": "cli.setup.stack_takes_no_section",
@@ -7191,16 +7106,6 @@
     "other": "close a session whose pull request is merged or closed, and remove its worktree and branch"
   },
   {
-    "id": "cli.session.pr.ended_merged",
-    "description": "Notice: the pull request of a session was merged, the operator can end the session",
-    "other": "session {{.Name}}: pull request #{{.Number}} was merged. To close the session and remove its worktree and branch, run: herrscher session end --name {{.Name}}"
-  },
-  {
-    "id": "cli.session.pr.ended_closed",
-    "description": "Notice: the pull request of a session was closed without merge, the operator can end the session",
-    "other": "session {{.Name}}: pull request #{{.Number}} was closed without merge. To close the session and remove its worktree and branch, run: herrscher session end --name {{.Name}}"
-  },
-  {
     "id": "cli.session.end.done",
     "description": "Result of session end: the session is closed and its worktree removed",
     "other": "session {{.Name}} is closed and its worktree is removed."
@@ -7679,11 +7584,6 @@
     "id": "cli.manage.flag.setup_probe",
     "description": "Help of the --probe flag of setup check",
     "other": "also check each account against its service (no sign-in is opened)"
-  },
-  {
-    "id": "cli.manage.flag.json",
-    "description": "Help of the --json flag of setup check",
-    "other": "print the report as JSON"
   },
   {
     "id": "cli.help.cmd.session.issue.list",
@@ -10594,11 +10494,6 @@
     "other": "--args wants a JSON array of strings"
   },
   {
-    "id": "cli.mcp.error.env",
-    "description": "Refusal of --env that is not a JSON object of strings; the value is never echoed",
-    "other": "--env wants a JSON object of strings; its values are not shown"
-  },
-  {
     "id": "cli.mcp.error.import_read",
     "description": "Refusal of mcp import on a file that cannot be read, From is the path",
     "other": "cannot read {{.From}}"
@@ -10857,11 +10752,6 @@
     "id": "cli.help.param.person.id",
     "description": "Help of the person identifier parameter",
     "other": "the person's identifier, without spaces, such as sam"
-  },
-  {
-    "id": "cli.help.param.person.identity",
-    "description": "Help of the identity parameters",
-    "other": "an identity such as chat:189234, chat:5521, device:laptop-7f2c or local"
   },
   {
     "id": "cli.tree.fault.key_missing",
@@ -12662,11 +12552,6 @@
     "id": "cli.help.cmd.connection.move",
     "description": "Help of the connection move command",
     "other": "give a connection to an organisation: connection move <connection> --to org:<name>"
-  },
-  {
-    "id": "cli.help.param.org.name",
-    "description": "Help, organization name parameter",
-    "other": "the organisation name, with no space and no colon"
   },
   {
     "id": "cli.help.param.org.member",
@@ -15887,11 +15772,6 @@
     "id": "cli.host.skill_lib.proposal_from_repo",
     "description": "cli.host.skill_lib.proposal_from_repo",
     "other": "from a followed repository, at commit {{.Commit}}"
-  },
-  {
-    "id": "cli.host.skill_lib.proposal_file",
-    "description": "cli.host.skill_lib.proposal_file",
-    "other": "file {{.File}}"
   },
   {
     "id": "cli.host.skill_lib.proposal_truncated",

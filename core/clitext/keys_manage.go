@@ -71,7 +71,6 @@ const (
 	ManageUpdatedNoBuild            = "cli.manage.updated_no_build"
 	ManageUpdated                   = "cli.manage.updated"
 	ManageFlagHost                  = "cli.manage.flag.host"
-	ManageFlagPluginNoBuild         = "cli.manage.flag.plugin_no_build"
 	ManageFlagUpdateNoBuild         = "cli.manage.flag.update_no_build"
 	ManageFlagSetupNoBuild          = "cli.manage.flag.setup_no_build"
 	ManageFlagSetupNoTrial          = "cli.manage.flag.setup_no_trial"
@@ -85,7 +84,6 @@ const (
 	ManageSeedFailed                = "cli.manage.seed_failed"
 	ManageWriteFailed               = "cli.manage.write_failed"
 	ManageSeeded                    = "cli.manage.seeded"
-	ManageEnvWriteFailed            = "cli.manage.env_write_failed"
 	ManagePolicyAllHelp             = "cli.manage.route.policy_all"
 	ManagePolicyGatewayHelp         = "cli.manage.route.policy_gateway_only"
 	ManageGatewayPairRequired       = "cli.manage.gateway_pair.required"
@@ -155,7 +153,6 @@ func manageKeys() map[Key][]string {
 		ManageUpdatedNoBuild:            nil,
 		ManageUpdated:                   nil,
 		ManageFlagHost:                  nil,
-		ManageFlagPluginNoBuild:         nil,
 		ManageFlagUpdateNoBuild:         nil,
 		ManageFlagSetupNoBuild:          nil,
 		ManageFlagSetupNoTrial:          nil,
@@ -169,7 +166,6 @@ func manageKeys() map[Key][]string {
 		ManageSeedFailed:                {ParamPath},
 		ManageWriteFailed:               {ParamPath},
 		ManageSeeded:                    {ParamPath},
-		ManageEnvWriteFailed:            nil,
 		ManagePolicyAllHelp:             nil,
 		ManagePolicyGatewayHelp:         nil,
 		ManageGatewayPairRequired:       nil,

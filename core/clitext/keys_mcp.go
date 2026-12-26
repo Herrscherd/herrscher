@@ -56,7 +56,6 @@ const (
 	MCPErrTarget             = "cli.mcp.error.target"
 	MCPErrTransport          = "cli.mcp.error.transport"
 	MCPErrArgs               = "cli.mcp.error.args"
-	MCPErrEnv                = "cli.mcp.error.env"
 	MCPErrImportRead         = "cli.mcp.error.import_read"
 	MCPErrImportParse        = "cli.mcp.error.import_parse"
 	MCPEnabled               = "cli.mcp.enabled"
@@ -185,7 +184,6 @@ func mcpKeys() map[Key][]string {
 		MCPErrTarget:              nil,
 		MCPErrTransport:           {ParamTransport, ParamChoices},
 		MCPErrArgs:                nil,
-		MCPErrEnv:                 nil,
 		MCPErrImportRead:          {ParamFrom},
 		MCPErrImportParse:         {ParamFrom},
 		MCPEnabled:                {ParamName},

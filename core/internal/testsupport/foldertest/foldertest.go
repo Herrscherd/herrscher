@@ -4,6 +4,7 @@ package foldertest
 import (
 	"context"
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -71,7 +72,7 @@ func Agents(tb testing.TB, spec agent.CreateSpec, profiles string) *agent.Store 
 // Read returns the workspace written into folder.
 func Read(tb testing.TB, folder string) backendfixture.Workspace {
 	tb.Helper()
-	raw, err := os.ReadFile(filepath.Join(folder, backendfixture.WorkspaceFile))
+	raw, err := fs.ReadFile(os.DirFS(folder), backendfixture.WorkspaceFile)
 	if err != nil {
 		tb.Fatal(err)
 	}

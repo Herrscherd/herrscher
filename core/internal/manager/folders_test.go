@@ -2,6 +2,7 @@ package manager
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -22,6 +23,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state/provisionview"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/foldertest"
 )
+
+var errNoFolderHosts = errors.New("the hosts of this test write no folder")
 
 type deskFolders struct{ desk *provision.Desk }
 
@@ -53,12 +56,28 @@ func (p currentParts) Vendor(ctx context.Context, runtime launch.Runtime) (strin
 
 func (p currentParts) gated(vendor string) bool { return p.handler.approvals.Gated(vendor) }
 
+func (p currentParts) hosts() (provision.Hosts, error) {
+	hosts, ok := p.handler.hs.(provision.Hosts)
+	if !ok {
+		return nil, errNoFolderHosts
+	}
+	return hosts, nil
+}
+
 func (p currentParts) Materialize(ctx context.Context, host string, profile agent.Agent, folder string) error {
-	return p.handler.hs.(provision.Hosts).Materialize(ctx, host, profile, folder)
+	hosts, err := p.hosts()
+	if err != nil {
+		return err
+	}
+	return hosts.Materialize(ctx, host, profile, folder)
 }
 
 func (p currentParts) MaterializeMCP(ctx context.Context, host, kind string, selection agent.MCPSelection, folder string) error {
-	return p.handler.hs.(provision.Hosts).MaterializeMCP(ctx, host, kind, selection, folder)
+	hosts, err := p.hosts()
+	if err != nil {
+		return err
+	}
+	return hosts.MaterializeMCP(ctx, host, kind, selection, folder)
 }
 
 func foldersOf(t *testing.T, h *Handler) deskFolders {

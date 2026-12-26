@@ -543,7 +543,8 @@ repository at a time. The period is fixed, and a restart keeps it, since it is c
 last check recorded for the follow. A check that fails counts as a check: the reason is kept, and
 the repository is not read again before the next 24 hours. A `skill repo check` by hand counts too.
 If the check ran but its record cannot be written, the daemon does not try that follow again before
-24 hours have passed, and it logs the warning once; a restart forgets this and tries again.
+24 hours have passed, so the warning is logged at most once per follow in that time; a restart
+forgets this and tries again.
 The review does exactly what `skill repo check` does without `--yes`: changed skills become
 proposals, and new skills are only announced in the output of a check, never created and never
 sent anywhere. No current version moves, and nothing notifies anyone. A review that finds the lock

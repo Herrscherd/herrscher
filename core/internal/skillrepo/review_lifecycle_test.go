@@ -18,16 +18,39 @@ import (
 
 func allowRights() (skilllibrary.Permit, error) { return allowAll, nil }
 
+func fakeGitThatHangs(t *testing.T) string {
+	t.Helper()
+	started := filepath.Join(t.TempDir(), "started")
+	fakeGit(t, ": > \""+started+"\"\nexec sleep 30\n")
+	return started
+}
+
+func whenItExists(ctx context.Context, path string, act func()) {
+	poll := time.NewTicker(5 * time.Millisecond)
+	defer poll.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-poll.C:
+			if _, err := os.Stat(path); err == nil {
+				act()
+				return
+			}
+		}
+	}
+}
+
 func TestCheckCutByACallerWithACustomCauseRecordsNothing(t *testing.T) {
 	clock := &movingClock{at: fixedClock()}
 	service, lib := newMovingService(t, DefaultLimits(), t.TempDir(), clock)
 	follow := followedAt(t, service, newUpstream(t))
 	clock.advance(24 * time.Hour)
-	fakeGit(t, "exec sleep 30\n")
+	started := fakeGitThatHangs(t)
 
 	ctx, cancel := context.WithCancelCause(context.Background())
 	defer cancel(nil)
-	time.AfterFunc(100*time.Millisecond, func() { cancel(errors.New("the caller left")) })
+	go whenItExists(ctx, started, func() { cancel(errors.New("the caller left")) })
 	outcome, err := service.Check(ctx, follow.ID, testOptions(t, false))
 	if err != nil || outcome.Err == nil {
 		t.Fatalf("Check = %+v, %v; want the cut check reported", outcome, err)

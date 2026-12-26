@@ -262,10 +262,11 @@ func TestReviewStopsAtShutdownWithoutRecordingTheCut(t *testing.T) {
 	service, lib := newMovingService(t, DefaultLimits(), t.TempDir(), clock)
 	follow := followedAt(t, service, newUpstream(t))
 	clock.advance(24 * time.Hour)
-	fakeGit(t, "exec sleep 30\n")
+	cloning := fakeGitThatHangs(t)
 
 	ctx, cancel := context.WithCancel(context.Background())
-	time.AfterFunc(100*time.Millisecond, cancel)
+	defer cancel()
+	go whenItExists(ctx, cloning, cancel)
 	started := time.Now()
 	outcomes, err := service.review(ctx, allowAll, attempts{})
 	if elapsed := time.Since(started); elapsed > 20*time.Second {

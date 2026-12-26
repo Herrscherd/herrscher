@@ -17,9 +17,9 @@ Two kinds of accounts. Each connected account is one mailbox.
   read only: the verbs that mark, label, move or snooze messages, that send,
   schedule or cancel them, `mail resolve`, `mail rule-set` and `mail rule-remove`
   are refused before any network call. Drafts, with their attachments, stay on
-  this machine. Follow-ups need a Sent folder that the
-  server marks `\Sent`, and a message sent from an alias is watched only when the
-  `aliases` setting names that alias.
+  this machine. Follow-ups need a Sent folder that the server marks `\Sent`, and a
+  message sent from an alias is watched only when the `aliases` setting names that
+  alias.
 
 | Verb | Access | What it does |
 |------|--------|--------------|
@@ -42,7 +42,7 @@ Two kinds of accounts. Each connected account is one mailbox.
 | `mail send` | send | Queues a draft, which leaves 10 seconds later. |
 | `mail schedule` | send | Queues a draft for a date. |
 | `mail cancel` | send | Brings a queued or blocked message back to the drafts. |
-| `mail outbox` | read | Lists the messages that are queued, leaving, blocked or uncertain. |
+| `mail outbox` | read | Lists the messages of the outbox with their state: queued, sending, blocked, uncertain, returning, unreadable, or sent during the last 24 hours. |
 | `mail resolve` | admin | Settles a message whose departure got no clear answer. |
 | `mail rules` | read | Lists the rules of the mailbox. |
 | `mail rule-test` | read | Shows the messages a rule would match, and writes nothing. |
@@ -68,17 +68,18 @@ when Gmail gives no clear answer it is marked uncertain, it is never sent again
 on its own, and you get a notice.
 
 Attachments of received messages are described by name, type and size. Their
-content is not downloaded.
+content is not kept.
 
 ## Follow-ups
 
-The `followup` setting of a mailbox, such as `3d` or `72h`, watches the messages
-you send from the end of the first sync pass that finds it set, or from the first
-change to a follow-up if that comes sooner. A message sent earlier is watched only when its
-thread has its own delay. When the delay passes without a reply, you get a notice
-with the recipient and the subject. It is withdrawn when the reply arrives.
-Nothing is ever sent to the recipient, and an empty setting watches only the
-threads that have their own delay.
+The `followup` setting of a mailbox, such as `3d` or `72h`, watches the latest
+message you send to someone else in each thread, from the end of the first sync
+pass that finds it set, or from the first change to a follow-up if that comes
+sooner. A message sent before that moment is watched only when its thread has its
+own delay and it is the latest send of that thread. When the delay passes without
+a reply, you get a notice with the recipient and the subject. It is withdrawn
+when the reply arrives. Nothing is ever sent to the recipient, and an empty
+setting watches only the threads that have their own delay.
 
 A bounce or an automatic reply does not count as a reply. A notice comes only
 after a complete sync that started at or after the due time, so a mailbox that

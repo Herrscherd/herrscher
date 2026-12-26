@@ -238,6 +238,9 @@ linters:
       - path: ^core/(identity|scope|service|keyproxy|internal/(forge|runner|supervisor|worktree|checkpoint|sessiondiff))/
         linters: [gosec]
         text: "^G204:"
+      - path: ^core/internal/fleet/start\.go$
+        linters: [gosec]
+        text: "^G204:"
       - path: ^core/internal/sessiondiff/diff\.go$
         linters: [gosec]
         text: "^G(304|703):"
@@ -313,7 +316,7 @@ linters:
       - path: ^core/host/access_question\.go$
         linters: [misspell]
         text: "^`administrer` is a misspelling"
-      - path: ^core/internal/devices/devicescmd/family_test\.go$
+      - path: ^core/(internal/devices/devicescmd/family|host/device_refusal_text)_test\.go$
         linters: [misspell]
         text: "^`appareil` is a misspelling"
       - path: ^core/host/backendenv\.go$

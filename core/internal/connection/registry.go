@@ -70,7 +70,7 @@ type Declaration struct {
 	Token        func() (string, error)
 }
 
-// Listed is a connection with what the daemon remembers about it. KeyHint is empty unless the caller may recognise the key.
+// Listed is a connection with what the daemon remembers about it. KeyStore names where its key is kept, empty when it has none. KeyHint is empty unless the caller may recognise the key.
 type Listed struct {
 	ID       string
 	Type     string
@@ -78,6 +78,7 @@ type Listed struct {
 	Source   string
 	Default  bool
 	LastUsed *time.Time
+	KeyStore string
 	KeyHint  string
 }
 

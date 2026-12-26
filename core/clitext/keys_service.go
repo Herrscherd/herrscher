@@ -14,7 +14,6 @@ const (
 	ServiceFlagEnvFile            = "cli.service.flag.env_file"
 	ServiceFlagCmd                = "cli.service.flag.cmd"
 	ServiceFlagSource             = "cli.service.flag.source"
-	ServiceFlagNoPull             = "cli.service.flag.no_pull"
 	ServiceUnsupportedOS          = "cli.service.unsupported_os"
 	ServiceNoSourceDir            = "cli.service.no_source_dir"
 	ServiceNotCheckoutNoModule    = "cli.service.not_checkout.no_module"
@@ -52,7 +51,6 @@ func serviceKeys() map[Key][]string {
 		ServiceFlagEnvFile:            nil,
 		ServiceFlagCmd:                nil,
 		ServiceFlagSource:             nil,
-		ServiceFlagNoPull:             nil,
 		ServiceUnsupportedOS:          {ParamOS},
 		ServiceNoSourceDir:            nil,
 		ServiceNotCheckoutNoModule:    {ParamPath},

@@ -325,16 +325,6 @@
     "other": "herrscher : la compétence {{.Name}} du plugin {{.Kind}} a été écartée : le plugin {{.Owner}} en livre déjà une de ce nom"
   },
   {
-    "id": "cli.attach.not_available",
-    "description": "Erreur pour une commande que le terminal attaché n'exécute pas",
-    "other": "commande {{.Verb}} indisponible depuis le terminal (autorisées : session, agent)"
-  },
-  {
-    "id": "cli.attach.no_session",
-    "description": "Notice dans un onglet attaché dont la session a disparu",
-    "other": "herrscher : aucune session n'est plus liée à cet onglet"
-  },
-  {
     "id": "cli.serve.flag.config",
     "description": "Aide de l'option --config de serve",
     "other": "chemin du fichier config.json déclaratif (facultatif)"
@@ -573,11 +563,6 @@
     "id": "cli.service.flag.source",
     "description": "Description de l'option --source de herrscher service update",
     "other": "chemin du dépôt source de herrscher à compiler"
-  },
-  {
-    "id": "cli.service.flag.no_pull",
-    "description": "Description de l'option --no-pull de herrscher service update",
-    "other": "ne pas lancer `git pull --ff-only` avant la compilation"
   },
   {
     "id": "cli.service.unsupported_os",
@@ -1036,11 +1021,6 @@
     "other": "chemin du module hôte"
   },
   {
-    "id": "cli.manage.flag.plugin_no_build",
-    "description": "Flag help: the --no-build flag of herrscher plugin",
-    "other": "modifie plugins.go sans lancer go get ni la compilation"
-  },
-  {
     "id": "cli.manage.flag.update_no_build",
     "description": "Flag help: the --no-build flag of herrscher update",
     "other": "lance go get -u sur les plugins, sans tidy ni compilation"
@@ -1105,11 +1085,6 @@
     "id": "cli.manage.seeded",
     "description": "Confirmation: setup copied .env.example to .env",
     "other": "{{.Path}} créé à partir de .env.example : renseignez vos secrets"
-  },
-  {
-    "id": "cli.manage.env_write_failed",
-    "description": "Error: setup could not write the secrets",
-    "other": "écriture des secrets"
   },
   {
     "id": "cli.manage.route.policy_all",
@@ -1640,6 +1615,11 @@
     "other": "session {{.Name}} re-ciblée sur {{.Vendor}} (sans reprise){{.Note}}"
   },
   {
+    "id": "cli.session.switch.kept",
+    "description": "Confirmation de session switch quand le vendeur reste le même et que la conversation continue, suivie de la note sur les approbations",
+    "other": "session {{.Name}} re-ciblée chez {{.Vendor}} (conversation conservée){{.Note}}"
+  },
+  {
     "id": "cli.session.switch.unconfirmed",
     "description": "Confirmation de session switch quand la reprise de la conversation n'a pas été confirmée par la session, suivie de la note sur les approbations",
     "other": "session {{.Name}} re-ciblée sur {{.Vendor}} (reprise {{.Handoff}} non confirmée){{.Note}}"
@@ -1693,46 +1673,6 @@
     "id": "cli.session.approvals.hook_failed",
     "description": "Avertissement à la création de session : le point d'accroche des approbations n'a pas pu être écrit, la session tourne sans contrôle (Err est la cause)",
     "other": "⚠️ approbations : le point d'accroche n'a pas pu être écrit, donc **{{.Name}}** tourne sans contrôle"
-  },
-  {
-    "id": "cli.session.banner.ready",
-    "description": "Première ligne de la bannière publiée dans le salon d'une nouvelle session",
-    "other": "🚀 Session **{{.Name}}** prête."
-  },
-  {
-    "id": "cli.session.banner.project_cwd",
-    "description": "Ligne de bannière : la session tourne dans le dossier courant, sans projet nommé",
-    "other": "• Projet : **(cwd)**"
-  },
-  {
-    "id": "cli.session.banner.project",
-    "description": "Ligne de bannière : le projet de la session, son nom et son chemin",
-    "other": "• Projet : **{{.Name}}** ({{.Repo}})"
-  },
-  {
-    "id": "cli.session.banner.worktree",
-    "description": "Lignes de bannière : la session travaille dans un arbre de travail isolé, avec son chemin et sa branche",
-    "other": "• Mode : arbre de travail isolé\n• Arbre de travail : {{.Path}}\n• Branche : {{.Branch}}"
-  },
-  {
-    "id": "cli.session.banner.shared",
-    "description": "Lignes de bannière : la session travaille dans la copie principale, sur la branche courante",
-    "other": "• Mode : partagé (copie principale)\n• Branche : aucune (tourne sur la branche courante)"
-  },
-  {
-    "id": "cli.session.banner.not_git",
-    "description": "Ligne de bannière : la session travaille dans un dossier partagé qui n'est pas un dépôt git",
-    "other": "• Mode : partagé (pas un dépôt git)"
-  },
-  {
-    "id": "cli.session.banner.command",
-    "description": "Ligne de bannière : la commande que la session lance",
-    "other": "• Commande : {{.Command}}"
-  },
-  {
-    "id": "cli.session.banner.model",
-    "description": "Ligne de bannière : le modèle de la session, affiché seulement s'il est défini ; elle commence par un saut de ligne",
-    "other": "\n• Modèle : {{.Model}}"
   },
   {
     "id": "cli.session.running",
@@ -2310,6 +2250,11 @@
     "other": "reconstruire et réinstaller herrscher sur un hôte depuis la source configurée"
   },
   {
+    "id": "cli.help.cmd.host.start",
+    "description": "Aide de la commande host start",
+    "other": "démarrer un hôte éphémère avec sa commande de démarrage, puis attendre qu'il réponde"
+  },
+  {
     "id": "cli.help.cmd.host.rm",
     "description": "Help of the command host rm",
     "other": "oublier un hôte (refusé tant que des sessions y tournent)"
@@ -2656,6 +2601,21 @@
     "other": "reprendre une session archivée : retirer l'archive et redémarrer le pont (elle revit avec sa transcription et son jeton de reprise enregistrés)"
   },
   {
+    "id": "cli.help.cmd.session.effort",
+    "description": "Help of the command session effort",
+    "other": "règle l'effort de raisonnement d'une session en cours ; il s'applique au prochain tour, la conversation continue"
+  },
+  {
+    "id": "cli.help.param.session.effort.level",
+    "description": "Help of the level param of the command session effort",
+    "other": "niveau d'effort que le modèle de la session propose (voir `herrscher models list`)"
+  },
+  {
+    "id": "cli.session.effort.set",
+    "description": "Confirmation of session effort, the effort applies from the next turn",
+    "other": "la session {{.Name}} passe à l'effort {{.Effort}} dès son prochain tour"
+  },
+  {
     "id": "cli.help.cmd.session.switch",
     "description": "Help of the command session switch",
     "other": "réassigner le fournisseur, le modèle et l'effort d'une session en direct, sous le même identifiant"
@@ -2774,6 +2734,11 @@
     "id": "cli.help.param.session.create.gateways",
     "description": "Help of the --gateways param of the command session create",
     "other": "types de passerelles à lier, séparés par des virgules (ex. chat,terminal)"
+  },
+  {
+    "id": "cli.help.param.session.create.no-agent",
+    "description": "Help of the --no-agent param of the command session create",
+    "other": "démarrer la session sans agent, même si le démon en a un par défaut"
   },
   {
     "id": "cli.help.param.session.create.terminal-only",
@@ -3520,6 +3485,11 @@
     "id": "cli.host.err.conflicting_channel",
     "description": "Reply of a host command, err conflicting channel",
     "other": "passez channel-id ou under, pas les deux : l'un adopte une conversation qui existe, l'autre en crée une"
+  },
+  {
+    "id": "cli.host.err.conflicting_agent",
+    "description": "Reply of a host command, err conflicting agent",
+    "other": "no-agent et agent se contredisent : l'un laisse la session sans agent, l'autre en nomme un"
   },
   {
     "id": "cli.host.err.conflicting_placement",
@@ -4733,21 +4703,6 @@
     "other": "la session {{.Name}} n'a plus de titre"
   },
   {
-    "id": "cli.terminal.no_session_control",
-    "description": "Erreur pour une commande du terminal qui exige un contrôle de session que l'hôte n'a pas lié",
-    "other": "aucun contrôle de session n'est lié à ce terminal"
-  },
-  {
-    "id": "cli.terminal.not_available",
-    "description": "Erreur pour une commande que le terminal n'offre pas",
-    "other": "la commande {{.Command}} n'est pas disponible depuis le terminal (autorisées : {{.Allowed}})"
-  },
-  {
-    "id": "cli.terminal.session_unbound",
-    "description": "Erreur pour une action de session du terminal avant que l'hôte ait lié son contrôle",
-    "other": "le contrôle de session n'est pas encore lié"
-  },
-  {
     "id": "cli.usage.wrap",
     "description": "A failure to render the usage help, Detail carries the cause",
     "other": "usage"
@@ -5755,11 +5710,6 @@
     "id": "cli.setup.screen.unknown",
     "description": "Erreur : setup screen a reçu un plugin que ce binaire ne contient pas",
     "other": "aucun plugin nommé {{.Name}} dans ce binaire"
-  },
-  {
-    "id": "cli.help.param.setup.screen.kind",
-    "description": "Aide du paramètre plugin de setup screen",
-    "other": "le genre du plugin, tel que plugin list le nomme"
   },
   {
     "id": "cli.setup.stack_takes_no_section",
@@ -7186,16 +7136,6 @@
     "other": "fermer une session dont la pull request est fusionnée ou fermée, et retirer son worktree et sa branche"
   },
   {
-    "id": "cli.session.pr.ended_merged",
-    "description": "Notice : la pull request d'une session a été fusionnée, l'opérateur peut fermer la session",
-    "other": "session {{.Name}} : la pull request #{{.Number}} a été fusionnée. Pour fermer la session et retirer son worktree et sa branche, lancez : herrscher session end --name {{.Name}}"
-  },
-  {
-    "id": "cli.session.pr.ended_closed",
-    "description": "Notice : la pull request d'une session a été fermée sans fusion, l'opérateur peut fermer la session",
-    "other": "session {{.Name}} : la pull request #{{.Number}} a été fermée sans fusion. Pour fermer la session et retirer son worktree et sa branche, lancez : herrscher session end --name {{.Name}}"
-  },
-  {
     "id": "cli.session.end.done",
     "description": "Résultat de session end : la session est fermée et son worktree retiré",
     "other": "la session {{.Name}} est fermée et son worktree est retiré."
@@ -7674,11 +7614,6 @@
     "id": "cli.manage.flag.setup_probe",
     "description": "Help of the --probe flag of setup check",
     "other": "vérifier aussi chaque compte auprès de son service (aucune connexion n'est ouverte)"
-  },
-  {
-    "id": "cli.manage.flag.json",
-    "description": "Help of the --json flag of setup check",
-    "other": "afficher le rapport en JSON"
   },
   {
     "id": "cli.help.cmd.session.issue.list",
@@ -8670,6 +8605,21 @@
     "other": "moment où l'hôte éphémère démarre, au format RFC 3339, vide pour effacer ; une heure passée est acceptée, l'hôte ayant pu démarrer avant son ajout, et elle est stockée en UTC"
   },
   {
+    "id": "cli.help.param.host.add.start_command",
+    "description": "Aide du paramètre --start-command de la commande host add",
+    "other": "commande qui démarre l'hôte éphémère, lancée sur cette machine sans shell : les mots sont découpés sur les espaces, les guillemets les regroupent"
+  },
+  {
+    "id": "cli.help.param.host.set.start_command",
+    "description": "Aide du paramètre --start-command de la commande host set",
+    "other": "commande qui démarre l'hôte éphémère, lancée sur cette machine sans shell, vide pour effacer"
+  },
+  {
+    "id": "cli.help.param.host.start.name",
+    "description": "Aide du paramètre --name de la commande host start",
+    "other": "nom de l'hôte ; accepte aussi un argument seul"
+  },
+  {
     "id": "cli.host.fault.unreachable",
     "description": "Reply of a host command, the host cannot be reached over ssh",
     "other": "l'hôte ne répond pas en ssh"
@@ -8687,7 +8637,52 @@
   {
     "id": "cli.host.fault.ephemeral_needed",
     "description": "Réponse de host add ou host set, champs éphémères donnés à un hôte qui ne l’est pas",
-    "other": "--hourly-price et --start-at demandent un hôte éphémère : passer --ephemeral true"
+    "other": "--hourly-price, --start-at et --start-command demandent un hôte éphémère : passer --ephemeral true"
+  },
+  {
+    "id": "cli.host.fault.start_command_quote",
+    "description": "Réponse de host add ou host set, la commande de démarrage laisse un guillemet ou une barre oblique ouverts",
+    "other": "--start-command a un guillemet non fermé ou une barre oblique en fin"
+  },
+  {
+    "id": "cli.host.fault.start_no_command",
+    "description": "Réponse de host start, l'hôte n'a pas de commande de démarrage",
+    "other": "l'hôte n'a pas de commande de démarrage : en donner une avec --start-command sur host set"
+  },
+  {
+    "id": "cli.host.fault.start_in_progress",
+    "description": "Réponse de host start, le même hôte est déjà en cours de démarrage",
+    "other": "l'hôte est déjà en cours de démarrage"
+  },
+  {
+    "id": "cli.host.fault.already_reachable",
+    "description": "Réponse de host start, l'hôte répond déjà donc rien n'est lancé",
+    "other": "l'hôte répond déjà, rien n'a été démarré"
+  },
+  {
+    "id": "cli.host.fault.still_silent",
+    "description": "Réponse de host start, l'hôte ne répond pas à temps après sa commande de démarrage",
+    "other": "l'hôte ne répond toujours pas après la commande de démarrage"
+  },
+  {
+    "id": "cli.host.fault.start_exit",
+    "description": "Réponse de host start, la commande de démarrage s'est terminée avec un code d'erreur et a affiché une sortie, les deux suivent",
+    "other": "la commande de démarrage s'est terminée avec le code {{.Code}} : {{.Output}}"
+  },
+  {
+    "id": "cli.host.fault.start_exit_silent",
+    "description": "Réponse de host start, la commande de démarrage s'est terminée avec un code d'erreur sans rien afficher",
+    "other": "la commande de démarrage s'est terminée avec le code {{.Code}}"
+  },
+  {
+    "id": "cli.host.fault.start_missing",
+    "description": "Réponse de host start, le programme de la commande de démarrage ne peut pas être lancé",
+    "other": "le programme {{.Command}} ne se lance pas"
+  },
+  {
+    "id": "cli.host.start.done",
+    "description": "Réponse de host start, l'hôte répond après sa commande de démarrage",
+    "other": "hôte {{.Host}} démarré"
   },
   {
     "id": "cli.host.fault.ephemeral_invalid",
@@ -9170,6 +9165,11 @@
     "other": "l'autorité des appareils ne peut être lue ni créée : consultez le journal du daemon"
   },
   {
+    "id": "cli.host.fault.device_authority_expired",
+    "description": "Error of a host command, the certificate of the device authority is past its validity",
+    "other": "le certificat de l'autorité des appareils a expiré"
+  },
+  {
     "id": "cli.help.cmd.device.pair",
     "description": "Help of the command device pair",
     "other": "ouvre une fenêtre d'appairage et affiche son code à usage unique ; le rôle vaut viewer par défaut"
@@ -9297,7 +9297,7 @@
   {
     "id": "cli.host.fault.device_certificate_expired",
     "description": "Reply or error of a device command: device certificate expired",
-    "other": "le certificat client a expiré, réappairez l'appareil"
+    "other": "le certificat client est hors de sa période de validité : vérifiez l'heure des deux machines, puis réappairez l'appareil"
   },
   {
     "id": "cli.host.fault.device_certificate_mismatch",
@@ -10589,11 +10589,6 @@
     "other": "--args attend un tableau JSON de chaînes"
   },
   {
-    "id": "cli.mcp.error.env",
-    "description": "Refusal of --env that is not a JSON object of strings; the value is never echoed",
-    "other": "--env attend un objet JSON de chaînes ; ses valeurs ne sont pas affichées"
-  },
-  {
     "id": "cli.mcp.error.import_read",
     "description": "Refusal of mcp import on a file that cannot be read, From is the path",
     "other": "impossible de lire {{.From}}"
@@ -10852,11 +10847,6 @@
     "id": "cli.help.param.person.id",
     "description": "Aide du paramètre identifiant de personne",
     "other": "l'identifiant de la personne, sans espace, par exemple sam"
-  },
-  {
-    "id": "cli.help.param.person.identity",
-    "description": "Aide des paramètres identité",
-    "other": "une identité comme chat:189234, chat:5521, device:laptop-7f2c ou local"
   },
   {
     "id": "cli.tree.fault.key_missing",
@@ -12672,11 +12662,6 @@
     "id": "cli.help.cmd.connection.move",
     "description": "Aide de la commande connection move",
     "other": "confie une connexion à une organisation : connection move <connexion> --to org:<nom>"
-  },
-  {
-    "id": "cli.help.param.org.name",
-    "description": "Aide, paramètre du nom d'une organisation",
-    "other": "le nom de l'organisation, sans espace ni deux-points"
   },
   {
     "id": "cli.help.param.org.member",
@@ -15902,11 +15887,6 @@
     "id": "cli.host.skill_lib.proposal_from_repo",
     "description": "cli.host.skill_lib.proposal_from_repo",
     "other": "venue d'un dépôt suivi, au commit {{.Commit}}"
-  },
-  {
-    "id": "cli.host.skill_lib.proposal_file",
-    "description": "cli.host.skill_lib.proposal_file",
-    "other": "fichier {{.File}}"
   },
   {
     "id": "cli.host.skill_lib.proposal_truncated",

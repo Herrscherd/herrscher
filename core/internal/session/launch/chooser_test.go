@@ -38,6 +38,19 @@ func TestASessionThatNamesNoAgentRunsTheDefaultOne(t *testing.T) {
 	}
 }
 
+func TestASessionAskedWithoutAnAgentIgnoresTheDefaultOne(t *testing.T) {
+	world := twoVendors()
+	world.DefaultAgent = "rin"
+	world.Profiles = map[string]launch.Profile{"rin": {Vendor: "cedar", Model: "gw-cedar-1"}}
+	got := choose(t, world, launch.Wish{NoAgent: true})
+	if want := (launch.Runtime{Cmd: defaultCmd, Backend: "stream"}); got != want {
+		t.Fatalf("runtime = %+v, want nothing of the default agent", got)
+	}
+	if err := refusedChoice(t, world, launch.Wish{Agent: "bob", NoAgent: true}); !errors.Is(err, launch.ErrConflictingAgent) {
+		t.Fatalf("err = %v, want an agent and no agent refused together", err)
+	}
+}
+
 func TestTheModelComesFromTheClosestSource(t *testing.T) {
 	const daemonModel, vendorModel, agentModel, askedModel = "gw-banyan-opal-5", "gw-banyan-spruce-5", "gw-banyan-hazel-5", "gw-cedar-1"
 	cases := []struct {
@@ -151,6 +164,38 @@ func TestAnEffortTheModelDoesNotOfferIsRefused(t *testing.T) {
 	}
 	if got := choose(t, world, launch.Wish{Model: "gw-banyan-opal-5"}); got.Cmd != "banyan" {
 		t.Fatalf("cmd = %q, want no effort when none is asked", got.Cmd)
+	}
+}
+
+func TestTheEffortOfARunningSessionReplacesTheOneItHad(t *testing.T) {
+	world := twoVendors()
+	current := launch.Runtime{Cmd: "banyan --effort low --fast", Vendor: "banyan", Model: "gw-banyan-opal-5"}
+	got, err := chooserIn(world).ChangeEffort(t.Context(), current, "high")
+	if err != nil {
+		t.Fatalf("ChangeEffort = %v", err)
+	}
+	if want := (launch.Runtime{Cmd: "banyan --fast --effort high", Vendor: "banyan", Model: "gw-banyan-opal-5"}); got != want {
+		t.Fatalf("runtime = %+v, want %+v", got, want)
+	}
+	if want := []launchtest.Effort{{Cmd: "banyan --fast", Model: "gw-banyan-opal-5", Level: "high"}}; !slices.Equal(world.Efforts, want) {
+		t.Fatalf("efforts checked = %+v, want the command without its former level: %+v", world.Efforts, want)
+	}
+}
+
+func TestARunningSessionIsRefusedAnEffortItsModelDoesNotOffer(t *testing.T) {
+	notOffered := errors.New("effort not offered")
+	world := twoVendors()
+	world.EffortErr = notOffered
+	if _, err := chooserIn(world).ChangeEffort(t.Context(), launch.Runtime{Cmd: "banyan"}, "max"); !errors.Is(err, notOffered) {
+		t.Fatalf("err = %v, want the effort refused", err)
+	}
+}
+
+func TestTheEffortOfACommandIsCheckedAsItsCallerWroteIt(t *testing.T) {
+	world := twoVendors()
+	choose(t, world, launch.Wish{Cmd: "banyan --effort low", Effort: "high"})
+	if want := []launchtest.Effort{{Cmd: "banyan --effort low", Level: "high"}}; !slices.Equal(world.Efforts, want) {
+		t.Fatalf("efforts checked = %+v, want %+v", world.Efforts, want)
 	}
 }
 

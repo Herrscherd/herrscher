@@ -1,15 +1,14 @@
 // Package launch decides what a session runs on: its command, its provider, its model, and the account or connection that pays for it.
 package launch
 
-import "strings"
-
 const defaultBackend = "stream"
 
-// Wish is what the caller asks a session to run on. An empty field leaves the choice to the agent, then to the daemon.
+// Wish is what the caller asks a session to run on. An empty field leaves the choice to the agent, then to the daemon. NoAgent asks for a session without any agent, not even the default one.
 type Wish struct {
 	Cmd     string
 	Backend string
 	Agent   string
+	NoAgent bool
 	Vendor  string
 	Model   string
 	Effort  string
@@ -33,11 +32,4 @@ type Profile struct {
 	FallbackModel  string
 	FallbackVendor string
 	KeepsAccount   bool
-}
-
-func withEffort(cmd, effort string) string {
-	if effort == "" {
-		return cmd
-	}
-	return strings.TrimSpace(cmd) + " --effort " + effort
 }

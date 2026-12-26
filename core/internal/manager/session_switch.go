@@ -67,6 +67,9 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	if err := h.sup.RestartWithin(sess, supervisorGrace); err != nil {
 		return contracts.Result{}, h.revertSwitch(name, prior, err)
 	}
+	if sess.ResumeToken != "" {
+		return contracts.DataResult(h.text(clitext.SessionSwitchedKept, clitext.Params{clitext.ParamName: name, clitext.ParamVendor: vendor, clitext.ParamNote: switchNote})), nil
+	}
 	return contracts.DataResult(h.switchReply(ctx, name, vendor, handoff, switchNote)), nil
 }
 

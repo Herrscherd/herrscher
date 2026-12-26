@@ -16,6 +16,8 @@ var (
 	ErrAccountVendor = localized.CauseError("no backend vendor is known for this session: pass --vendor, or set HERRSCHER_BACKEND")
 	// ErrAccountConnection is returned when a session names both an account and a connection.
 	ErrAccountConnection = localized.CauseError("a session takes either an account (a subscription) or a connection (an API key), not both; drop one of them")
+	// ErrConflictingAgent is returned when a session names an agent and asks for none.
+	ErrConflictingAgent = localized.NewSentinel(clitext.HostErrConflictingAgent, "no-agent and agent contradict each other: one leaves the session without an agent, the other names one")
 	// ErrExplicitCmdRefused is returned when a session names a command while the daemon only runs its catalogue.
 	ErrExplicitCmdRefused = &catalogOnlyError{text: "an explicit cmd is refused under the gateway-only route policy: it bypasses the model catalog; select a model instead", code: contracts.CodeExplicitCmdRefused}
 	// ErrModelRequired is returned when a session names no model while the daemon only runs its catalogue.

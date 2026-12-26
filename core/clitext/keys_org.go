@@ -2,7 +2,6 @@ package clitext
 
 // Keys of the org command: its help, its replies and its refusals.
 const (
-	CmdParamOrgName           = "cli.help.param.org.name"
 	CmdParamOrgRole           = "cli.help.param.org.role"
 	CmdParamOrgMember         = "cli.help.param.org.member"
 	CmdParamConnectionTo      = "cli.help.param.connection.to"
@@ -48,7 +47,6 @@ const ParamExpires = "Expires"
 
 func orgKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdParamOrgName:           nil,
 		CmdParamOrgRole:           {ParamChoices},
 		CmdParamOrgMember:         nil,
 		CmdParamConnectionTo:      nil,

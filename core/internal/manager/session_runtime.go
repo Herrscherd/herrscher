@@ -40,6 +40,7 @@ func launchWish(input contracts.Input) launch.Wish {
 		Cmd:     input.Get("cmd"),
 		Backend: input.Get("backend"),
 		Agent:   input.Get("agent"),
+		NoAgent: input.Bool("no-agent"),
 		Vendor:  input.Get("vendor"),
 		Model:   input.Get("model"),
 		Effort:  input.Get("effort"),

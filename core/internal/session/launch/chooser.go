@@ -3,6 +3,8 @@ package launch
 import (
 	"cmp"
 	"context"
+
+	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
 )
 
 // Chooser decides what the sessions of a daemon run on.
@@ -17,6 +19,9 @@ func New(needs Needs) *Chooser {
 
 // Choose completes wish with what its agent then the daemon set, and refuses a runtime the daemon would not start.
 func (c *Chooser) Choose(ctx context.Context, wish Wish) (Runtime, error) {
+	if wish.NoAgent && wish.Agent != "" {
+		return Runtime{}, ErrConflictingAgent
+	}
 	runtime := Runtime{
 		Cmd:      cmp.Or(wish.Cmd, c.needs.DefaultCmd),
 		CmdGiven: wish.Cmd != "",
@@ -24,7 +29,7 @@ func (c *Chooser) Choose(ctx context.Context, wish Wish) (Runtime, error) {
 		Agent:    wish.Agent,
 		Vendor:   wish.Vendor,
 	}
-	if runtime.Agent == "" {
+	if runtime.Agent == "" && !wish.NoAgent {
 		runtime.Agent = c.needs.Agents.InUse()
 	}
 	runtime.Model = wish.Model
@@ -41,11 +46,23 @@ func (c *Chooser) Choose(ctx context.Context, wish Wish) (Runtime, error) {
 		if err := c.needs.Models.CheckEffort(ctx, runtime.Cmd, runtime.Model, wish.Effort); err != nil {
 			return Runtime{}, err
 		}
+		runtime.Cmd = launchcmd.WithEffort(runtime.Cmd, wish.Effort)
 	}
-	runtime.Cmd = withEffort(runtime.Cmd, wish.Effort)
 	if err := c.checkSource(runtime); err != nil {
 		return Runtime{}, err
 	}
+	return runtime, nil
+}
+
+// ChangeEffort returns runtime with its command on the effort level asked, in place of the one it named, and refuses a level the model does not offer. An empty effort leaves the command without one.
+func (c *Chooser) ChangeEffort(ctx context.Context, runtime Runtime, effort string) (Runtime, error) {
+	bare := launchcmd.WithEffort(runtime.Cmd, "")
+	if effort != "" {
+		if err := c.needs.Models.CheckEffort(ctx, bare, runtime.Model, effort); err != nil {
+			return Runtime{}, err
+		}
+	}
+	runtime.Cmd = launchcmd.WithEffort(bare, effort)
 	return runtime, nil
 }
 

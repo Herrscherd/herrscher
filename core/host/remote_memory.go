@@ -25,9 +25,10 @@ type RemoteMemory struct {
 	messages *clitext.Messages
 	resolver func() (*Resolver, error)
 
-	turn     ctxMutex
-	link     *memoryLink
-	lastFail dialFailure
+	turn      ctxMutex
+	link      *memoryLink
+	listening *listening
+	lastFail  dialFailure
 }
 
 type dialFailure struct {
@@ -37,14 +38,17 @@ type dialFailure struct {
 
 // NewRemoteMemory returns the remote memory resolver finds. Nothing is resolved nor dialled before the first use.
 func NewRemoteMemory(messages *clitext.Messages, resolver func() (*Resolver, error)) *RemoteMemory {
-	return &RemoteMemory{messages: messages, resolver: sync.OnceValues(func() (*Resolver, error) {
+	remote := &RemoteMemory{messages: messages}
+	remote.resolver = sync.OnceValues(func() (*Resolver, error) {
 		resolver, err := resolver()
 		if err != nil {
 			return nil, err
 		}
 		resolver.requireAnswer()
+		resolver.keepListening = remote.listenUntilDropped
 		return resolver, nil
-	})}
+	})
+	return remote
 }
 
 // Close gives the kept connection back. A caller that still holds it keeps it until it is done.
@@ -67,7 +71,7 @@ func (r *RemoteMemory) borrow(ctx context.Context) (contracts.Memory, io.Closer,
 	}
 	defer r.turn.Unlock()
 	if r.link != nil {
-		silence := resolver.checkAnswer(ctx, r.link.mem)
+		silence := checkAnswer(ctx, r.link.mem)
 		if silence == nil {
 			return r.link.mem, r.link.lend(), nil
 		}
@@ -81,6 +85,7 @@ func (r *RemoteMemory) borrow(ctx context.Context) (contracts.Memory, io.Closer,
 	}
 	mem, found, err := resolver.Memory(ctx, contracts.Default.Memories(), os.Getenv)
 	if err != nil {
+		r.dropWatch()
 		if ctx.Err() == nil {
 			r.lastFail = dialFailure{err: err, at: time.Now()}
 		}
@@ -90,10 +95,26 @@ func (r *RemoteMemory) borrow(ctx context.Context) (contracts.Memory, io.Closer,
 		return nil, nil, errNoMemoryPlugin
 	}
 	r.link = newMemoryLink(mem)
+	if r.listening != nil {
+		r.listening.start()
+	}
 	return mem, r.link.lend(), nil
 }
 
+func (r *RemoteMemory) listenUntilDropped(opened listening) {
+	r.dropWatch()
+	r.listening = &opened
+}
+
+func (r *RemoteMemory) dropWatch() {
+	if r.listening != nil {
+		r.listening.stop()
+		r.listening = nil
+	}
+}
+
 func (r *RemoteMemory) dropLink() {
+	r.dropWatch()
 	if r.link != nil {
 		r.link.retire()
 		r.link = nil
@@ -170,8 +191,8 @@ func (r *Resolver) requireAnswer() {
 	}
 }
 
-func (r *Resolver) checkAnswer(ctx context.Context, mem contracts.Memory) error {
-	probe, cancel := context.WithTimeout(ctx, r.attemptTimeout)
+func checkAnswer(ctx context.Context, mem contracts.Memory) error {
+	probe, cancel := context.WithTimeout(ctx, answerTimeout)
 	defer cancel()
 	return silenceOf(probe, mem)
 }

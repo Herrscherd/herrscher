@@ -64,6 +64,10 @@ func commandRemoteMemory(messages *clitext.Messages, lang i18n.Language) *host.R
 	})
 }
 
+func memoryInstance() string {
+	return strings.TrimSpace(os.Getenv("HERRSCHER_MEMORY_INSTANCE"))
+}
+
 func bindAddr() string {
 	if a := strings.TrimSpace(os.Getenv("HERRSCHER_BIND")); a != "" {
 		return a
@@ -81,6 +85,7 @@ func newResolver(messages *clitext.Messages, log *slog.Logger, announceSecret st
 		return nil, err
 	}
 	resolver.SetLogger(log)
+	resolver.SetMemoryInstance(memoryInstance())
 	if !remote {
 		return resolver, nil
 	}

@@ -89,6 +89,8 @@ type Options struct {
 	// that RunHub spawns and supervises. Nil opens the memory in this process.
 	RemoteMemory *RemoteMemory
 
+	MemoryInstance string
+
 	// DefaultGateways is the primary gateway set a new session binds to when it
 	// names none. The caller derives it from the built gateways (the concrete
 	// platform kinds), so the manager package never names a gateway itself.
@@ -300,24 +302,41 @@ func startHubProbes(ctx context.Context, messages *clitext.Messages, gws []Deps,
 	}
 }
 
-func pluginHostCommand(ctx context.Context, self string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, self, "plugin-host", "--instance", "memory-0")
+// PluginHostStdinStopFlag names the plugin-host flag that ends it when its standard input closes.
+const PluginHostStdinStopFlag = "stop-with-stdin"
+
+func pluginHostCommand(ctx context.Context, self string) (*exec.Cmd, error) {
+	cmd := exec.CommandContext(ctx, self, "plugin-host", "--instance", "memory-0", "--"+PluginHostStdinStopFlag)
+	if _, err := cmd.StdinPipe(); err != nil {
+		return nil, err
+	}
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 	cmd.Env = append(gitenv.Environ(), AnnounceKeyEnvPairs()...)
-	return cmd
+	return cmd, nil
+}
+
+func runPluginHostOnce(ctx context.Context, self string) error {
+	cmd, err := pluginHostCommand(ctx, self)
+	if err != nil {
+		return err
+	}
+	return cmd.Run()
+}
+
+func (options Options) startsPluginHost() bool {
+	return options.RemoteMemory != nil && options.MemoryInstance == ""
 }
 
 func startRemoteMemoryHost(ctx context.Context, self string, options Options, log *slog.Logger) {
-	if options.RemoteMemory == nil {
+	if !options.startsPluginHost() {
 		return
 	}
 	hostLog := log.With("component", "plugin-host")
 	go func() {
 		backoff := obs.RestartBackoff()
 		for ctx.Err() == nil {
-			cmd := pluginHostCommand(ctx, self)
 			start := time.Now()
-			obs.LogCleanup(cmd.Run())
+			obs.LogCleanup(runPluginHostOnce(ctx, self))
 			if ctx.Err() != nil {
 				return
 			}

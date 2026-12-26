@@ -108,7 +108,7 @@ func (h *Handler) needsItsWorkspace(sess state.Session, err error) bool {
 	if _, undeclared := errors.AsType[*agent.UnknownBackendError](err); undeclared {
 		return true
 	}
-	return (sess.Agent != "" || sess.Approvals != "") && h.approvals.Ungated(sess.Vendor) == nil
+	return (sess.Agent != "" || sess.Approvals != "") && h.approvals.Gated(sess.Vendor)
 }
 
 func (h *Handler) prepareHooked(ctx context.Context, name string) error {

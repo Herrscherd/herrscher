@@ -8,11 +8,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
-	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestAwaitMemoryWakesWhenAnAnnouncementArrives(t *testing.T) {
-	watch := newRemoteWatch(func(string) bool { return true }, func(error) {})
+	watch := newRemoteWatch("", func(string) bool { return true }, func(error) {})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -22,7 +21,7 @@ func TestAwaitMemoryWakesWhenAnAnnouncementArrives(t *testing.T) {
 	}
 	done := make(chan outcome, 1)
 	go func() {
-		announced, err := awaitMemory(ctx, clitext.NewMessages(), watch)
+		announced, err := quickResolver(t, "").awaitMemory(ctx, watch)
 		done <- outcome{announced, err}
 	}()
 
@@ -43,20 +42,20 @@ func TestAwaitMemoryWakesWhenAnAnnouncementArrives(t *testing.T) {
 }
 
 func TestAnAnnouncementOfAnotherCategoryIsNotTheMemory(t *testing.T) {
-	watch := newRemoteWatch(func(string) bool { return true }, func(error) {})
+	watch := newRemoteWatch("", func(string) bool { return true }, func(error) {})
 	watch.record(transport.Announcement{
 		InstanceID: "backend-0",
 		GrpcAddr:   "10.0.0.7:7000",
 		Kind:       "banyan",
 		Category:   contracts.CategoryBackend,
 	})
-	if announced, found := watch.memory(); found {
-		t.Fatalf("memory = %v, want none among the announcements of other categories", announced)
+	if heard := watch.memory(); heard.found() {
+		t.Fatalf("memory = %v, want none among the announcements of other categories", heard.announced)
 	}
 }
 
 func TestRecordSignalsTheWaitingResolver(t *testing.T) {
-	watch := newRemoteWatch(func(string) bool { return true }, func(error) {})
+	watch := newRemoteWatch("", func(string) bool { return true }, func(error) {})
 	watch.record(transport.Announcement{
 		InstanceID: "memory-1",
 		GrpcAddr:   "10.0.0.7:7000",
@@ -92,15 +91,15 @@ func TestRecordRefusesAnAnnouncementItCannotDial(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			var rejected error
-			watch := newRemoteWatch(func(addr string) bool { return addr != refusedAddr }, func(err error) { rejected = err })
+			watch := newRemoteWatch("", func(addr string) bool { return addr != refusedAddr }, func(err error) { rejected = err })
 			announcement := usable
 			tc.spoil(&announcement)
 			watch.record(announcement)
 			if !errors.Is(rejected, tc.want) {
 				t.Fatalf("rejected with %v, want %v", rejected, tc.want)
 			}
-			if len(watch.entries) != 0 {
-				t.Fatalf("a rejected announcement was kept: %v", watch.entries)
+			if heard := watch.memory(); heard.found() {
+				t.Fatalf("a rejected announcement was kept: %v", heard.announced)
 			}
 		})
 	}

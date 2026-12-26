@@ -53,7 +53,7 @@ func (h *Handler) hookFailedNote(name string, err error) string {
 }
 
 func (h *Handler) gatesApprovals(mode, vendor string) bool {
-	return mode != "" && h.approvals.Ungated(vendor) == nil
+	return mode != "" && h.approvals.Gated(vendor)
 }
 
 func (h *Handler) switchApprovalsNote(sess state.Session) string {

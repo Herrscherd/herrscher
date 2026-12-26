@@ -41,7 +41,7 @@ func newPluginServer(messages *clitext.Messages, lang i18n.Language, tlsCfg tran
 }
 
 func announceEvery(ctx context.Context, conn *nats.Conn, ann transport.Announcement, key transport.AnnounceKey) {
-	ticker := time.NewTicker(announceInterval)
+	ticker := time.NewTicker(host.AnnounceInterval)
 	defer ticker.Stop()
 	for {
 		if err := transport.Announce(conn, ann, key); err != nil {
@@ -71,6 +71,7 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, args []strin
 	flags := flag.NewFlagSet("plugin-host", flag.ContinueOnError)
 	natsURL := flags.String("nats", "", translator.Text(clitext.PluginHostFlagNATS, nil))
 	instanceID := flags.String("instance", "", translator.Text(clitext.PluginHostFlagInstance, nil))
+	stopWithStdin := flags.Bool(host.PluginHostStdinStopFlag, false, translator.Text(clitext.PluginHostFlagStopWithStdin, nil))
 	if err := translator.Err(); err != nil {
 		return err
 	}
@@ -89,6 +90,9 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, args []strin
 		return renderCaused(messages, lang, err, clitext.PluginHostFailed, clitext.Params{})
 	}
 
+	if *stopWithStdin {
+		ctx = endWhenStdinCloses(ctx, os.Stdin)
+	}
 	return hostMemory(ctx, messages, lang, memoryService{
 		instanceID:  *instanceID,
 		natsURL:     pluginHostNATSURL(*natsURL),

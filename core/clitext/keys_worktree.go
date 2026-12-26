@@ -24,6 +24,7 @@ const (
 	WorktreeFlagBranch               = "cli.worktree.flag_branch"
 	WorktreeBranchInvalid            = "cli.worktree.branch_invalid"
 	WorktreeBranchExists             = "cli.worktree.branch_exists"
+	WorktreeBranchDropFailed         = "cli.worktree.branch_drop_failed"
 	WorktreeBranchNotRepo            = "cli.worktree.branch_not_repo"
 	WorktreeNotAWorktree             = "cli.worktree.not_a_worktree"
 	WorktreeOtherBranch              = "cli.worktree.other_branch"
@@ -66,6 +67,7 @@ func worktreeKeys() map[Key][]string {
 		WorktreeFlagBranch:               {ParamBranch},
 		WorktreeBranchInvalid:            {ParamBranch},
 		WorktreeBranchExists:             {ParamBranch},
+		WorktreeBranchDropFailed:         {ParamBranch, ParamOutput},
 		WorktreeBranchNotRepo:            {ParamPath},
 		WorktreeNotAWorktree:             {ParamPath},
 		WorktreeOtherBranch:              {ParamPath, ParamTip, ParamBranch},

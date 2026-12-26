@@ -4472,6 +4472,11 @@
     "other": "la branche existe déjà : {{.Branch}}"
   },
   {
+    "id": "cli.worktree.branch_drop_failed",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_drop_failed)",
+    "other": "la branche {{.Branch}} n'a pas pu être supprimée : {{.Output}}"
+  },
+  {
     "id": "cli.worktree.branch_not_repo",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_not_repo)",
     "other": "le dossier n'est pas un dépôt git, aucune branche ne peut y être créée : {{.Path}}"

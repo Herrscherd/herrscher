@@ -4472,6 +4472,11 @@
     "other": "the branch already exists: {{.Branch}}"
   },
   {
+    "id": "cli.worktree.branch_drop_failed",
+    "description": "Worktree package error shown to the operator (cli.worktree.branch_drop_failed)",
+    "other": "the branch {{.Branch}} could not be removed: {{.Output}}"
+  },
+  {
     "id": "cli.worktree.branch_not_repo",
     "description": "Worktree package error shown to the operator (cli.worktree.branch_not_repo)",
     "other": "the folder is not a git repository, so no branch can be created in it: {{.Path}}"

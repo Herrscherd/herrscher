@@ -17,7 +17,7 @@ func TestDropBranchFreesTheNameAfterAFailedCreation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("checkout branch: %v", err)
 	}
-	if err := w.RemoveAt(t.Context(), repo, checkout.Path, true); err != nil {
+	if err = w.RemoveAt(t.Context(), repo, checkout.Path, true); err != nil {
 		t.Fatalf("remove worktree: %v", err)
 	}
 	dropped, err := w.DropBranch(t.Context(), repo, checkout.Created)
@@ -43,7 +43,7 @@ func TestDropBranchKeepsABranchThatGotAnExtraCommit(t *testing.T) {
 		t.Fatalf("checkout branch: %v", err)
 	}
 	commitFile(t, checkout.Path, "work.txt", "work\n", "work done")
-	if err := w.RemoveAt(t.Context(), repo, checkout.Path, true); err != nil {
+	if err = w.RemoveAt(t.Context(), repo, checkout.Path, true); err != nil {
 		t.Fatalf("remove worktree: %v", err)
 	}
 

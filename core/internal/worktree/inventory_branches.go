@@ -86,7 +86,10 @@ func lastFetch(ctx context.Context, dir string) time.Time {
 		gitDir = filepath.Join(dir, gitDir)
 	}
 	var last time.Time
-	fetchHeads, _ := filepath.Glob(filepath.Join(gitDir, "worktrees", "*", "FETCH_HEAD"))
+	fetchHeads, err := filepath.Glob(filepath.Join(gitDir, "worktrees", "*", "FETCH_HEAD"))
+	if err != nil {
+		return time.Time{}
+	}
 	for _, path := range append([]string{filepath.Join(gitDir, "FETCH_HEAD")}, fetchHeads...) {
 		if info, err := os.Stat(path); err == nil && info.ModTime().After(last) {
 			last = info.ModTime()

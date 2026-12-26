@@ -4,7 +4,6 @@ package worktree
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -150,7 +149,9 @@ func (w *Worktreer) CheckoutBranch(ctx context.Context, repo, name, branch, base
 	created := BranchCreation{Branch: branch, Start: w.startCommit(ctx, repo, base)}
 	out, err := gitenv.Command(ctx, subWorktreeArgs(repo, createWorktreeArgs(wtPath, branch, base))...).CombinedOutput()
 	if err != nil {
-		_, _ = w.DropBranch(ctx, repo, created)
+		if _, dropErr := w.DropBranch(ctx, repo, created); dropErr != nil {
+			err = errors.Join(err, dropErr)
+		}
 		return Checkout{}, NewFailure(w.messages, clitext.WorktreeAddFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)}, err)
 	}
 	return Checkout{Path: wtPath, Base: applied, Created: created}, nil
@@ -173,14 +174,21 @@ func (w *Worktreer) DropBranch(ctx context.Context, repo string, created BranchC
 	if created.Branch == "" || created.Start == "" {
 		return false, nil
 	}
-	tip, err := gitenv.Command(ctx, "-C", repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+created.Branch).Output()
-	if err != nil || strings.TrimSpace(string(tip)) != created.Start {
+	if tip, ok := branchTip(ctx, repo, created.Branch); !ok || tip != created.Start {
 		return false, nil
 	}
 	if out, err := gitenv.Command(ctx, "-C", repo, "branch", "-D", "--", created.Branch).CombinedOutput(); err != nil {
-		return false, fmt.Errorf("drop branch %s: %s: %w", created.Branch, redact.Output(out), err)
+		return false, NewFailure(w.messages, clitext.WorktreeBranchDropFailed, clitext.Params{clitext.ParamBranch: strconv.Quote(created.Branch), clitext.ParamOutput: redact.Output(out)}, err)
 	}
 	return true, nil
+}
+
+func branchTip(ctx context.Context, repo, branch string) (string, bool) {
+	out, err := gitenv.Command(ctx, "-C", repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch).Output()
+	if err != nil {
+		return "", false
+	}
+	return strings.TrimSpace(string(out)), true
 }
 
 func (w *Worktreer) headBase(ctx context.Context, repo string) string {

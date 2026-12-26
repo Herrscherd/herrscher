@@ -82,6 +82,7 @@ func (c *course) relay(ctx context.Context, event contracts.Event) {
 		return
 	}
 	c.recorded.Observe(event)
+	c.slot.note(event)
 	c.needs.Voice.Show(ctx, event)
 	if spent, crossed := c.ceiling.crossedBy(event); crossed {
 		c.Interrupt()

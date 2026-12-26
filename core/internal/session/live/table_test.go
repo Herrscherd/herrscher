@@ -85,6 +85,9 @@ func TestASessionThatDoesNotRunTakesNothing(t *testing.T) {
 	if _, open := table.TurnStartedAt("ghost"); open {
 		t.Error("a session that does not run has a turn")
 	}
+	if text, busy := table.ActivityOf("ghost"); busy {
+		t.Errorf("a session that does not run is busy with %q", text)
+	}
 	table.RefuseSeed("ghost", "relis", backlog.Handoff{})
 	table.PostponeResume("ghost")
 	table.Relay(t.Context(), "ghost", contracts.Event{T: eventwire.EventProject})
@@ -124,6 +127,11 @@ func TestTheTableReachesTheTurnAndTheFollowersOfASession(t *testing.T) {
 		if _, open := table.TurnStartedAt("alpha"); !open {
 			t.Fatal("the running turn has no start")
 		}
+		fx.says <- contracts.Event{T: eventwire.EventStatus, Text: "lecture du dépôt"}
+		synctest.Wait()
+		if got, busy := table.ActivityOf("alpha"); !busy || got != "lecture du dépôt" {
+			t.Fatalf("activity = %q (%v), want the status of the running turn", got, busy)
+		}
 		if !table.Tell(t.Context(), "alpha", contracts.Notice{Code: contracts.CodeSessionProjectSet}) {
 			t.Fatal("the notice reached no session")
 		}
@@ -139,6 +147,9 @@ func TestTheTableReachesTheTurnAndTheFollowersOfASession(t *testing.T) {
 		synctest.Wait()
 		if _, open := table.TurnStartedAt("alpha"); open {
 			t.Fatal("the ended turn is still open")
+		}
+		if got, busy := table.ActivityOf("alpha"); busy {
+			t.Fatalf("activity = %q after the turn, want nothing", got)
 		}
 		if got := fx.screen.texts(eventwire.EventProject); !slices.Equal(got, []string{"lib"}) {
 			t.Fatalf("the followers received the project events %v, want lib", got)

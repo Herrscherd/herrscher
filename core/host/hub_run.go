@@ -19,7 +19,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
-	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
@@ -331,27 +330,18 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	if err != nil {
 		log.Warn("forge connections unavailable", "err", err)
 	}
-	options.health.bind(healthcheck.New(healthcheck.Needs{
-		Now:           time.Now,
-		Daemon:        servedDaemon(options.Runtime, instID),
-		ConfigIgnored: ignoredConfigFacts(settings.ignored),
-		Keys:          checkedKeys(keys),
-		LiveGateways:  kindsOf(gws),
-		Accounts:      accountsToCheck(messages),
-		Models: func(vendor string, access contracts.ProbeAccess) contracts.ProbeAccess {
-			return options.Models.ProbeAccess(contracts.Default.Backends(), vendor, access)
-		},
-		Forges:    checkedForges(forges),
-		SelfTools: selfTools,
-		AskSelfTools: func(ctx context.Context) (int, error) {
-			return askSelfToolsServer(ctx, daemonlink.CommandPath(options.Runtime, instID))
-		},
-		Interfaces:  deps.uiRejected,
-		RTK:         measuredRTK,
-		Connectors:  deps.connectors.checked(),
-		Compactors:  settings.compaction.Stack(),
-		Compactions: func() healthcheck.CompactionHistory { return lastCompactions(options.ledger) },
-	}))
+	options.health.bind(healthcheck.New(options.healthNeeds(healthSources{
+		messages:   messages,
+		instanceID: instID,
+		ignored:    settings.ignored,
+		keys:       keys,
+		gateways:   gws,
+		forges:     forges,
+		selfTools:  selfTools,
+		interfaces: deps.uiRejected,
+		connectors: deps.connectors,
+		compaction: settings.compaction,
+	})))
 	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()), withResumeClaims(deps.handler.ClaimResumedWorkdir), withModels(options.Models))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language

@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
@@ -27,13 +28,20 @@ const (
 )
 
 type issueView struct {
-	Number int      `json:"number"`
-	Title  string   `json:"title"`
-	State  string   `json:"state"`
-	URL    string   `json:"url"`
-	Author string   `json:"author"`
-	Labels []string `json:"labels"`
-	Body   string   `json:"body,omitempty"`
+	Number int         `json:"number"`
+	Title  string      `json:"title"`
+	State  string      `json:"state"`
+	URL    string      `json:"url"`
+	Author string      `json:"author"`
+	Labels []string    `json:"labels"`
+	Body   string      `json:"body,omitempty"`
+	Tasks  *issueTasks `json:"tasks,omitempty"`
+	Branch string      `json:"branch"`
+}
+
+type issueTasks struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
 }
 
 type openedIssueView struct {
@@ -169,7 +177,7 @@ func viewOfIssue(issue contracts.Issue) issueView {
 	if labels == nil {
 		labels = []string{}
 	}
-	return issueView{
+	view := issueView{
 		Number: issue.Ref.Number(),
 		Title:  issue.Title,
 		State:  sessionforge.IssueState(issue),
@@ -177,5 +185,10 @@ func viewOfIssue(issue contracts.Issue) issueView {
 		Author: issue.Author.Login,
 		Labels: labels,
 		Body:   issue.Body,
+		Branch: sessionforge.IssueBranch(issue),
 	}
+	if tally := forge.CountTasks(issue.Body); tally.Total > 0 {
+		view.Tasks = &issueTasks{Done: tally.Checked, Total: tally.Total}
+	}
+	return view
 }

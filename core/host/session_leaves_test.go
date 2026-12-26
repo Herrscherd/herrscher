@@ -8,7 +8,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -33,13 +32,6 @@ func sessionLeafRegistry(t *testing.T, leaves ...contracts.Command) *cli.Registr
 		t.Fatal(err)
 	}
 	return reg
-}
-
-func runSessionLeaf(t *testing.T, reg *cli.Registry, verb string, input contracts.Input) {
-	t.Helper()
-	if _, err := reg.Run(principalCtx(t, authz.LocalPrincipal), []string{nsSession, verb}, input); err != nil {
-		t.Fatalf("session %s: %v", verb, err)
-	}
 }
 
 func mountSessionSettingsForTest(t *testing.T, reg *cli.Registry, st *state.State, living sessioncmd.LifecycleNeeds) {

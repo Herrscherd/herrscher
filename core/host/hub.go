@@ -520,41 +520,41 @@ func sessionInfos(ctx context.Context, store *state.State, partDir string, folds
 	out := make([]contracts.SessionInfo, 0, len(sessions))
 	counter := sessiongit.NewBranchCounter(slog.Default())
 	for idx := range sessions {
-		live := sessions[idx]
-		path := transcripts.Path(partDir, live.Name)
+		session := sessions[idx]
+		path := transcripts.Path(partDir, session.Name)
 		sum := folds.Summary(path)
 		launched := folds.Tally(path)
-		branch := localBranch(ctx, branches, live)
+		branch := localBranch(ctx, branches, session)
 		out = append(out, contracts.SessionInfo{
-			Name:               live.Name,
-			Incarnation:        live.Incarnation,
-			Title:              live.Title,
-			ChannelID:          live.ChannelID,
-			Type:               live.Type,
-			Gateways:           live.BoundGateways(),
-			Backend:            live.Vendor,
-			Model:              sessionModel(live),
-			Effort:             sessionEffort(live),
-			Project:            live.Project,
-			Repo:               live.RepoName(),
-			Archived:           live.Archived,
-			Resumable:          live.ResumeToken != "",
+			Name:               session.Name,
+			Incarnation:        session.Incarnation,
+			Title:              session.Title,
+			ChannelID:          session.ChannelID,
+			Type:               session.Type,
+			Gateways:           session.BoundGateways(),
+			Backend:            session.Vendor,
+			Model:              sessionModel(session),
+			Effort:             sessionEffort(session),
+			Project:            session.Project,
+			Repo:               session.RepoName(),
+			Archived:           session.Archived,
+			Resumable:          session.ResumeToken != "",
 			LastTs:             sum.LastTs,
 			LaunchedAt:         launched.StartedAt,
-			ToolAccess:         approval.ToolAccessOf(live.Approvals),
+			ToolAccess:         approval.ToolAccessOf(session.Approvals),
 			ContextTokens:      sum.ContextTokens,
-			Dir:                sessionDir(live),
-			AutoCompactPercent: policy.PercentFor(live.CompactPercent),
-			ContextWindow:      policy.LimitFor(live.Vendor, terms(live).Window),
-			Language:           knownSessionLanguage(live),
-			PullRequest:        sessionPullRequest(live),
-			Issue:              sessionIssue(store, live.Name),
-			Base:               live.Base,
-			Host:               live.Host,
+			Dir:                sessionDir(session),
+			AutoCompactPercent: policy.PercentFor(session.CompactPercent),
+			ContextWindow:      policy.LimitFor(session.Vendor, terms(session).Window),
+			Language:           knownSessionLanguage(session),
+			PullRequest:        sessionPullRequest(session),
+			Issue:              sessionIssue(store, session.Name),
+			Base:               session.Base,
+			Host:               session.Host,
 			Branch:             branch,
-			Account:            live.Account,
-			BranchCommits:      counter.Commits(ctx, gitCheckoutOf(live), branch),
-			MessageCount:       messageCount(ctx, folds, transcripts.Path(partDir, live.Name)),
+			Account:            session.Account,
+			BranchCommits:      counter.Commits(ctx, gitCheckoutOf(session), branch),
+			MessageCount:       messageCount(ctx, folds, transcripts.Path(partDir, session.Name)),
 		})
 	}
 	return out
@@ -659,9 +659,9 @@ func (h *hub) Resume(name string) error {
 		return err
 	}
 	defer place.Release()
-	live := sess
-	live.Archived = false
-	return h.goLiveStarted(context.Background(), live, func() error {
+	resumed := sess
+	resumed.Archived = false
+	return h.goLiveStarted(context.Background(), resumed, func() error {
 		if !sess.Archived {
 			return nil
 		}
@@ -749,13 +749,13 @@ func (h *hub) Repos(ctx context.Context) ([]contracts.RepoRef, error) {
 		slog.Warn("repos unavailable", "err", err)
 		return out, nil
 	}
-	for _, connection := range connections {
-		repos, err := forge.New(connection.Credentials, connection.Host).List(ctx)
+	for _, granted := range connections {
+		repos, err := forge.New(granted.Credentials, granted.Host).List(ctx)
 		if err != nil {
 			slog.Warn("repos unavailable", "err", err)
 			continue
 		}
-		out = append(out, remoteRepos(coveredRepos(connection.Folders, repos))...)
+		out = append(out, remoteRepos(coveredRepos(granted.Folders, repos))...)
 	}
 	return out, nil
 }

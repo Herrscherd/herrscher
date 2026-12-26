@@ -159,8 +159,7 @@ func TestAMessageHandedToAChildSettlesItsCursor(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := fx.lead.Backlog.Waiting()[0].ID
-	family := queueFamily{sessions: fx.table}
-	if err := family.moveToChild(context.Background(), fx.lead, id, "worker", "relis"); err != nil {
+	if err := fx.editQueued(t, id, "@reviewer relis"); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(persisted, []string{"m6"}) {

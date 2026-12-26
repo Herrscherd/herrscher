@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 
@@ -36,7 +37,17 @@ func (h *hub) routeMention(ctx context.Context, parent, text string, attached bo
 	if principal.Session != "" || principal.ID == "" || principal.OnlyClaimed() || h.st == nil {
 		return mention.Route{}, false, nil
 	}
-	return mention.New(h.childrenOf, mentionAccess{hub: h}).Route(ctx, parent, text, attached)
+	route, routed, err := mention.New(h.childrenOf, mentionAccess{hub: h}).Route(ctx, parent, text, attached)
+	return route, routed, h.mentionRefused(ctx, parent, err)
+}
+
+func (h *hub) mentionRefused(ctx context.Context, parent string, err error) error {
+	_, ambiguous := errors.AsType[*mention.AmbiguousError](err)
+	_, empty := errors.AsType[*mention.EmptyError](err)
+	if !ambiguous && !empty {
+		return err
+	}
+	return LocalizeError(h.messages, clitext.CallerLanguage(ctx, h.sessionLanguageSource(parent)), err)
 }
 
 func (h *hub) childrenOf(parent string) []mention.Child {

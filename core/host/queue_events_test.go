@@ -46,17 +46,17 @@ func TestQueueChangesReachTheEventsSocketForEachOperation(t *testing.T) {
 		link:    bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)),
 		publish: func(event contracts.Event) { es.Publish("api", event) },
 	})
-	fx := newQueueFixtureFor(t, driver)
+	sessions := tableOf(driver)
 
 	mustPush(t, driver.Backlog, inputFrame("à éditer"))
 	mustPush(t, driver.Backlog, inputFrame("à retirer"))
 	waiting := driver.Backlog.Waiting()
 	editID, dropID := waiting[0].ID, waiting[1].ID
 
-	if out, err := fx.run("queue", "edit", "--name", "api", "--id", editID, "--text", "édité"); err != nil || out == "" {
+	if out, err := runQueue(WithLocalOperator(t.Context()), t, sessions, "edit", "--name", "api", "--id", editID, "--text", "édité"); err != nil || out == "" {
 		t.Fatalf("queue edit: %v", err)
 	}
-	if out, err := fx.run("queue", "drop", "--name", "api", "--id", dropID); err != nil || out == "" {
+	if out, err := runQueue(WithLocalOperator(t.Context()), t, sessions, "drop", "--name", "api", "--id", dropID); err != nil || out == "" {
 		t.Fatalf("queue drop: %v", err)
 	}
 	if got, ok := driver.Backlog.Next(); !ok || got.Event.Text != "édité" {
@@ -130,12 +130,12 @@ func readSocketLines(client net.Conn, count int) <-chan socketLines {
 func TestARefusedDropOfAGuaranteedMessageSendsNoQueueEvent(t *testing.T) {
 	tap := &socketTap{}
 	driver := testDriver(driverNeeds{name: "api", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)), publish: tap.record})
-	fx := newQueueFixtureFor(t, driver)
+	sessions := tableOf(driver)
 
 	mustPush(t, driver.Backlog, backlog.Item{Event: contracts.Event{T: "input", Who: "seed", Text: "tâche"}, MustRun: true})
 	id := driver.Backlog.Waiting()[0].ID
 	tap.snapshot()
-	if out, err := fx.run("queue", "drop", "--name", "api", "--id", id); err == nil || out != "" {
+	if out, err := runQueue(WithLocalOperator(t.Context()), t, sessions, "drop", "--name", "api", "--id", id); err == nil || out != "" {
 		t.Fatal("drop of a seed was accepted")
 	}
 	if n := len(tap.snapshot()); n != 1 {

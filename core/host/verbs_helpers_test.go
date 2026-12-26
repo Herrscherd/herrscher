@@ -46,11 +46,12 @@ func sessionAuthzLeaf(verb string) (contracts.Command, bool) {
 
 func productionSessionLeaves() map[string]contracts.Command {
 	names := testSessionLeafNames()
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	follows := sessioncmd.Follows(names, sessioncmd.FollowNeeds{})
 	return map[string]contracts.Command{
 		verbSeed:   seedLeaf(names, nil, nil, RuntimeLayout{}, "", nil, nil, usageLedger{}),
-		verbSend:   sessionSendLeaf(names, nil),
-		verbPick:   sessionPickLeaf(names, clitext.NewMessages(), fixedLanguage(i18n.English), nil, nil, nil),
+		verbSend:   sessionSendLeaf(names, sessions),
+		verbPick:   sessionPickLeaf(names, clitext.NewMessages(), fixedLanguage(i18n.English), nil, nil, sessions),
 		verbSeen:   sessionSeenLeaf(names, newSeenTable(time.Now())),
 		verbWatch:  sessionWatchLeaf(names(verbWatch), cli.ParseOnly),
 		"follow":   follows[0],

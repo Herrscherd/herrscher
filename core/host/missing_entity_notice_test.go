@@ -56,7 +56,6 @@ func TestNotFoundKindsRouteToTheirDedicatedCodes(t *testing.T) {
 		want contracts.Code
 	}{
 		{kindSession, contracts.CodeSessionNotFound},
-		{liveSessionKind, contracts.CodeSessionNotFound},
 		{kindAgent, contracts.CodeAgentNotFound},
 		{kindProject, contracts.CodeEntityNotFound},
 	}

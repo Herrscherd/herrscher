@@ -165,7 +165,7 @@ func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 	sessions.register(d)
 	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "corrige X"}}
 
-	if err := sendToSession(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), sessions, input); err != nil {
+	if _, err := sessionLeafFor(verbSend, sessionSendLeaf(testSessionLeafNames(), sessions)).Run(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), input); err != nil {
 		t.Fatalf("send from a session: %v", err)
 	}
 	item, ok := d.Backlog.Next()
@@ -192,7 +192,7 @@ func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 	sessions.register(d)
 	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "bonjour"}}
 
-	if err := sendToSession(context.Background(), sessions, input); err != nil {
+	if _, err := sessionLeafFor(verbSend, sessionSendLeaf(testSessionLeafNames(), sessions)).Run(context.Background(), input); err != nil {
 		t.Fatalf("send from the operator: %v", err)
 	}
 	item, ok := d.Backlog.Next()

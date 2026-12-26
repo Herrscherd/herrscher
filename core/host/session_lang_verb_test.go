@@ -10,45 +10,29 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
-func TestSessionLangStoresTheLanguageAndRepliesInIt(t *testing.T) {
-	st := languageStore(t, state.Session{Person: authz.LocalPersonID, Name: "alpha"})
-	got, err := setSessionLang(clitext.NewMessages(), st, i18n.English, "alpha", "fr")
-	if err != nil {
-		t.Fatalf("setSessionLang: %v", err)
-	}
-	want := clitext.For(i18n.French).Text(clitext.HostSessionLangSet, clitext.Params{clitext.ParamName: "alpha", clitext.ParamLang: "fr"})
-	if got != want {
-		t.Fatalf("reply = %q, want the french %q", got, want)
-	}
-	sess, ok := st.FindSession("alpha")
-	if !ok || sess.Language != "fr" {
-		t.Fatalf("stored language = %q, want fr", sess.Language)
-	}
-}
-
-func TestSessionLangAutoClearsTheSessionAndRepliesInTheOperatorLanguage(t *testing.T) {
-	st := languageStore(t, state.Session{Person: authz.LocalPersonID, Name: "alpha", Language: "fr"})
-	got, err := setSessionLang(clitext.NewMessages(), st, i18n.French, "alpha", language.Auto)
-	if err != nil {
-		t.Fatalf("setSessionLang: %v", err)
-	}
-	want := clitext.For(i18n.French).Text(clitext.HostSessionLangReset, clitext.Params{clitext.ParamName: "alpha", clitext.ParamLang: "fr"})
-	if got != want {
-		t.Fatalf("reply = %q, want the french %q", got, want)
-	}
-	if sess, _ := st.FindSession("alpha"); sess.Language != "" {
-		t.Fatalf("stored language = %q, want it cleared to follow the operator", sess.Language)
-	}
+func runLang(t *testing.T, st *state.State, lang string) error {
+	t.Helper()
+	leaf := sessionLeafFor("lang", sessioncmd.Lang(testSessionLeafNames(), sessioncmd.PreferenceNeeds{
+		Messages:    clitext.NewMessages(),
+		Language:    fixedLanguage(i18n.English),
+		Preferences: sessionstore.Preferences{Store: st},
+	}))
+	_, err := leaf.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{paramName: "alpha", "lang": lang}})
+	return err
 }
 
 func TestSessionLangVerbRunsThroughTheCommand(t *testing.T) {
 	st := languageStore(t, state.Session{Person: authz.LocalPersonID, Name: "alpha"})
-	reg := sessionLeafRegistry(t, sessionLangLeaf(testLeafNames(t), clitext.NewMessages(), st, fixedLanguage(i18n.English)))
-	runSessionLeaf(t, reg, "lang", contracts.Input{Args: map[string]string{paramName: "alpha", paramLang: "fr"}})
+	if err := runLang(t, st, "fr"); err != nil {
+		t.Fatal(err)
+	}
 	if sess, _ := st.FindSession("alpha"); sess.Language != "fr" {
 		t.Fatalf("stored language = %q after the command, want fr", sess.Language)
 	}
@@ -56,9 +40,9 @@ func TestSessionLangVerbRunsThroughTheCommand(t *testing.T) {
 
 func TestSessionLangRefusesAnythingOutsideTheClosedSetInTheSessionLanguage(t *testing.T) {
 	st := languageStore(t, state.Session{Person: authz.LocalPersonID, Name: "alpha", Language: "fr"})
-	_, err := setSessionLang(clitext.NewMessages(), st, i18n.English, "alpha", "klingon")
+	err := runLang(t, st, "klingon")
 	if !errors.Is(err, language.ErrUnsupportedLang) {
-		t.Fatalf("setSessionLang(klingon) = %v, want language.ErrUnsupportedLang", err)
+		t.Fatalf("lang klingon = %v, want language.ErrUnsupportedLang", err)
 	}
 	phrase, textErr := clitext.Text(i18n.French, clitext.HostErrUnsupportedLang, clitext.Params{clitext.ParamLang: "klingon", clitext.ParamChoices: clitext.Choices(language.Settings())})
 	if textErr != nil {
@@ -71,10 +55,10 @@ func TestSessionLangRefusesAnythingOutsideTheClosedSetInTheSessionLanguage(t *te
 }
 
 func TestLocalizeHostErrorTranslatesEverySentinelInOneError(t *testing.T) {
-	err := fmt.Errorf("%w; %w", errNoPendingChoice, errNoPendingChoice)
+	err := fmt.Errorf("%w; %w", live.ErrNoPendingChoice, live.ErrNoPendingChoice)
 	got := LocalizeError(clitext.NewMessages(), i18n.French, err).Error()
-	if strings.Contains(got, errNoPendingChoice.Error()) {
-		t.Fatalf("%q still carries the english sentinel %q", got, errNoPendingChoice.Error())
+	if strings.Contains(got, live.ErrNoPendingChoice.Error()) {
+		t.Fatalf("%q still carries the english sentinel %q", got, live.ErrNoPendingChoice.Error())
 	}
 	phrase, textErr := clitext.Text(i18n.French, clitext.Key("cli.host.fault.no_pending_choice"), nil)
 	if textErr != nil {
@@ -104,21 +88,5 @@ func TestCommandErrorsUseTheTargetSessionLanguage(t *testing.T) {
 				t.Fatalf("commandErrorLanguage = %v, want %v", got, tc.want)
 			}
 		})
-	}
-}
-
-func TestSessionLangUnknownSessionIsANotFoundNotice(t *testing.T) {
-	st := languageStore(t)
-	_, err := setSessionLang(clitext.NewMessages(), st, i18n.French, "ghost", "fr")
-	var notFound *NotFoundError
-	if !errors.As(err, &notFound) {
-		t.Fatalf("setSessionLang on an unknown session = %v, want a NotFoundError", err)
-	}
-	notice := notFound.Notice()
-	if notice.Code != contracts.CodeSessionNotFound {
-		t.Fatalf("notice code = %s, want %s", notice.Code.Key(), contracts.CodeSessionNotFound.Key())
-	}
-	if fmt.Sprint(describeNoticeArgs(notice.Args)) != fmt.Sprint([]string{"Name/1=ghost"}) {
-		t.Fatalf("notice args = %v, want the session name ghost", describeNoticeArgs(notice.Args))
 	}
 }

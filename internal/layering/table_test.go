@@ -259,6 +259,7 @@ func table() []shelf {
 			"core/internal/testsupport/framestest",
 			"core/internal/testsupport/gitspytest",
 			"core/internal/testsupport/launchtest",
+			"core/internal/testsupport/livetest",
 			"core/internal/testsupport/runtimetest",
 			"core/internal/testsupport/statesavestest",
 			"core/internal/testsupport/stagingtest",

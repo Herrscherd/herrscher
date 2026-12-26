@@ -70,3 +70,44 @@ func TestCallWritesMeasuresOnlyWhenTheBackendReportedThem(t *testing.T) {
 		}
 	}
 }
+
+func TestPathsAreKeptToTheBound(t *testing.T) {
+	var r Recorder
+	start := startEvent("a", "env.go")
+	start.ToolCall.Paths = make([]string, MaxPaths+10)
+	for i := range start.ToolCall.Paths {
+		start.ToolCall.Paths[i] = "f.go"
+	}
+	start.ToolCall.Paths[0] = strings.Repeat("p", MaxFieldBytes*3)
+	feed(t, &r, start)
+	feed(t, &r, failedEvent(""))
+	paths := r.Calls()[0].Paths
+	if len(paths) != MaxPaths {
+		t.Fatalf("kept %d paths, want %d", len(paths), MaxPaths)
+	}
+	if len(paths[0]) > MaxFieldBytes {
+		t.Fatalf("a path of %d bytes was kept, want at most %d", len(paths[0]), MaxFieldBytes)
+	}
+}
+
+func TestFinishedCallPathsReplaceTheStartsWhenReported(t *testing.T) {
+	var r Recorder
+	start := startEvent("a", "env.go")
+	start.ToolCall.Paths = []string{"a.go"}
+	feed(t, &r, start)
+	done := failedEvent("")
+	done.ToolCall.State = contracts.ToolCallSucceeded
+	done.ToolCall.Paths = []string{"b.go"}
+	feed(t, &r, done)
+	if paths := r.Calls()[0].Paths; !slices.Equal(paths, []string{"b.go"}) {
+		t.Fatalf("paths = %v, want the end's paths", paths)
+	}
+}
+
+func TestAFinishWithoutAStartIsNotRecorded(t *testing.T) {
+	var r Recorder
+	feed(t, &r, failedEvent("boom"))
+	if calls := r.Calls(); len(calls) != 0 {
+		t.Fatalf("recorded %d calls for an end without a start, want none", len(calls))
+	}
+}

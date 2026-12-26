@@ -17,8 +17,11 @@ import (
 // MaxCalls bounds the calls one turn keeps.
 const MaxCalls = 4096
 
-// MaxFieldBytes bounds the detail and the error one call keeps.
+// MaxFieldBytes bounds the detail, the error and each path one call keeps.
 const MaxFieldBytes = 4096
+
+// MaxPaths bounds the number of paths one call keeps; the rest are dropped.
+const MaxPaths = 64
 
 // ErrFull is returned by Apply once, on the first call a turn drops for MaxCalls.
 var ErrFull = errors.New("timeline: the turn has more tool calls than it keeps")
@@ -51,7 +54,18 @@ type Measures struct {
 }
 
 func measuresOf(call *contracts.ToolCall) Measures {
-	return Measures{Added: call.Added, Removed: call.Removed, Paths: slices.Clone(call.Paths), Results: call.Results, Files: call.Files, Lines: call.Lines}
+	return Measures{Added: call.Added, Removed: call.Removed, Paths: boundedPaths(call.Paths), Results: call.Results, Files: call.Files, Lines: call.Lines}
+}
+
+func boundedPaths(paths []string) []string {
+	if paths == nil {
+		return nil
+	}
+	kept := make([]string, min(len(paths), MaxPaths))
+	for i := range kept {
+		kept[i] = BoundField(paths[i])
+	}
+	return kept
 }
 
 func (m Measures) over(later Measures) Measures {

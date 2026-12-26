@@ -215,6 +215,14 @@ func parseAttachmentPaths(messages *clitext.Messages, raw string) ([]contracts.A
 	return out, nil
 }
 
+func (t *sessionTable) sendFromSession(ctx context.Context, target, from, text string) error {
+	return t.SubmitFrom(ctx, target, contracts.Inbound{
+		Author:   "session " + from,
+		AuthorID: authz.LocalPersonID,
+		Text:     text,
+	}, exchange{from: from, genre: state.GenreMessage})
+}
+
 func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.Input) error {
 	atts, err := parseAttachmentPaths(sessions.messages, input.Get("attachments"))
 	if err != nil {

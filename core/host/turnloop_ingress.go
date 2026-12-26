@@ -94,7 +94,19 @@ func handoffEvent(task string, sender handoffSender) contracts.Event {
 }
 
 func (d *sessionDriver) SeedAndWait(ctx context.Context, task string) (string, error) {
-	return d.SeedAndWaitWithTurnID(ctx, task, newTurnID())
+	return d.SeedAndWaitWithTurnID(ctx, task, newTurnID(), exchange{})
+}
+
+func seedExchange(ctx context.Context) exchange {
+	session := authz.PrincipalFrom(ctx).Session
+	if session == "" {
+		return exchange{}
+	}
+	return exchange{from: session, genre: state.GenreMessage}
+}
+
+func seedEvent(task, turnID string, sent exchange) contracts.Event {
+	return contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID, From: sent.from}
 }
 
 type awaitedReply struct {
@@ -103,12 +115,12 @@ type awaitedReply struct {
 	failure chan error
 }
 
-func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID string) (string, error) {
+func (d *sessionDriver) SeedAndWaitWithTurnID(ctx context.Context, task, turnID string, sent exchange) (string, error) {
 	awaited := &awaitedReply{turnID: turnID, reply: make(chan string, 1), failure: make(chan error, 1)}
 	d.seenMu.Lock()
 	d.pendingReply = awaited
 	d.seenMu.Unlock()
-	item := queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}, interrupts: d.interrupts.Load(), guaranteed: true}
+	item := queued{ev: seedEvent(task, turnID, sent), interrupts: d.interrupts.Load(), guaranteed: true}
 	if err := d.queue.Push(ctx.Done(), item, nil); err != nil {
 		d.abandonItem(ctx, item)
 		d.clearAwaitedReply(awaited)

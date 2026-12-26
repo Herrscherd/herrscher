@@ -35,6 +35,8 @@ type Check struct {
 	Default        bool
 	DisplayName    string
 	ShortName      string
+	Maker          string
+	Access         string
 	Logo           string
 	ThreadPerAgent bool
 	Report         contracts.ProbeReport
@@ -94,9 +96,16 @@ type Connector struct {
 
 // Backend is what the host knows about one provider: its command line tool, whether the configuration leaves it on, and its login when a probe found one.
 type Backend struct {
-	CLI     *CLI
-	Enabled *bool
-	Login   Login
+	CLI            *CLI
+	Enabled        *bool
+	Login          Login
+	WaitingSession *WaitingSession
+}
+
+// WaitingSession is the session whose last turn failed because its account is not signed in and that has not run since.
+type WaitingSession struct {
+	Session string
+	Account string
 }
 
 // CLI is the command line tool a provider runs: the command, where it resolves on this host (empty when it does not), and whether the command comes from the environment or from the module default.
@@ -104,9 +113,17 @@ type CLI struct {
 	Command string
 	Path    string
 	Origin  CLIOrigin
+	Channel string
 	Version string
 	Install []string
 }
+
+const (
+	// ChannelNPM is the channel of a command installed by npm globally.
+	ChannelNPM = "npm global"
+	// ChannelHomebrew is the channel of a command installed by Homebrew.
+	ChannelHomebrew = "Homebrew"
+)
 
 // CLIOrigin says where the command of a provider comes from.
 type CLIOrigin string

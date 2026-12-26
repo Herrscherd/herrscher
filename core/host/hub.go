@@ -354,6 +354,7 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 		backend:         h.seedBackend,
 		models:          h.models,
 		sessions:        h.sessions,
+		turnWaits:       h.sessions.turnWaits,
 		asked:           h.asked,
 		persists:        oneShot,
 		memories:        h.sessions.memories,

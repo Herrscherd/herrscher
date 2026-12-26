@@ -24,6 +24,7 @@ import (
 
 const (
 	defaultsFileName = "defaults.json"
+	labelsFileName   = "labels.json"
 	defaultsLockWait = 10 * time.Second
 	statusWaitDelay  = time.Second
 	dirMode          = 0o700
@@ -45,6 +46,7 @@ type Profile struct {
 	Name    string
 	Dir     string
 	Default bool
+	Label   string
 }
 
 // Store keeps the profile directories and the vendor defaults under Root.
@@ -91,6 +93,10 @@ func (s Store) List() ([]Profile, error) {
 	if err != nil {
 		return nil, err
 	}
+	labels, err := s.loadLabels()
+	if err != nil {
+		return nil, err
+	}
 	vendors, err := os.ReadDir(s.Root)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -103,7 +109,7 @@ func (s Store) List() ([]Profile, error) {
 		if !vendor.IsDir() {
 			continue
 		}
-		vendorProfiles, err := s.listVendor(vendor.Name(), defaults)
+		vendorProfiles, err := s.listVendor(vendor.Name(), defaults, labels)
 		if err != nil {
 			return nil, err
 		}
@@ -113,7 +119,7 @@ func (s Store) List() ([]Profile, error) {
 	return profiles, nil
 }
 
-func (s Store) listVendor(vendor string, defaults map[string]string) ([]Profile, error) {
+func (s Store) listVendor(vendor string, defaults, labels map[string]string) ([]Profile, error) {
 	entries, err := os.ReadDir(filepath.Join(s.Root, vendor))
 	if err != nil {
 		return nil, fmt.Errorf("read %s profiles: %w", vendor, err)
@@ -133,6 +139,7 @@ func (s Store) listVendor(vendor string, defaults map[string]string) ([]Profile,
 			Name:    string(name),
 			Dir:     dir,
 			Default: defaults[vendor] == string(name),
+			Label:   labels[labelKey(vendor, string(name))],
 		})
 	}
 	return profiles, nil
@@ -183,10 +190,15 @@ func (s Store) Remove(ctx context.Context, vendor string, name contracts.Profile
 	if err = os.RemoveAll(dir); err != nil {
 		return fmt.Errorf("remove profile dir: %w", err)
 	}
-	return s.updateDefaults(ctx, func(defaults map[string]string) {
+	if err = s.updateDefaults(ctx, func(defaults map[string]string) {
 		if defaults[vendor] == string(name) {
 			delete(defaults, vendor)
 		}
+	}); err != nil {
+		return err
+	}
+	return s.updateLabels(ctx, func(labels map[string]string) {
+		delete(labels, labelKey(vendor, string(name)))
 	})
 }
 
@@ -218,52 +230,75 @@ func (s Store) Resolve(session, vendor string) (string, string, error) {
 }
 
 func (s Store) loadDefaults() (map[string]string, error) {
-	raw, err := os.ReadFile(filepath.Clean(s.defaultsPath()))
-	if errors.Is(err, fs.ErrNotExist) {
-		return make(map[string]string), nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("read account defaults: %w", err)
-	}
-	return parseDefaults(raw)
+	return readStringMap(s.defaultsPath())
+}
+
+func (s Store) loadLabels() (map[string]string, error) {
+	return readStringMap(s.labelsPath())
 }
 
 func (s Store) defaultsPath() string {
 	return filepath.Join(s.Root, defaultsFileName)
 }
 
-func parseDefaults(raw []byte) (map[string]string, error) {
-	defaults := make(map[string]string)
+func (s Store) labelsPath() string {
+	return filepath.Join(s.Root, labelsFileName)
+}
+
+func labelKey(vendor, name string) string {
+	return vendor + "/" + name
+}
+
+func readStringMap(path string) (map[string]string, error) {
+	raw, err := os.ReadFile(filepath.Clean(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return make(map[string]string), nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read account file: %w", err)
+	}
+	return parseStringMap(raw)
+}
+
+func parseStringMap(raw []byte) (map[string]string, error) {
+	values := make(map[string]string)
 	if len(raw) == 0 {
-		return defaults, nil
+		return values, nil
 	}
-	if err := json.Unmarshal(raw, &defaults); err != nil {
-		return nil, fmt.Errorf("parse account defaults: %w", err)
+	if err := json.Unmarshal(raw, &values); err != nil {
+		return nil, fmt.Errorf("parse account file: %w", err)
 	}
-	return defaults, nil
+	return values, nil
 }
 
 func (s Store) updateDefaults(ctx context.Context, change func(defaults map[string]string)) error {
+	return s.updateStringMap(ctx, s.defaultsPath(), change)
+}
+
+func (s Store) updateLabels(ctx context.Context, change func(labels map[string]string)) error {
+	return s.updateStringMap(ctx, s.labelsPath(), change)
+}
+
+func (s Store) updateStringMap(ctx context.Context, path string, change func(values map[string]string)) error {
 	if err := os.MkdirAll(s.Root, dirMode); err != nil {
 		return fmt.Errorf("create accounts root: %w", err)
 	}
 	lockCtx, cancel := context.WithTimeout(ctx, defaultsLockWait)
 	defer cancel()
-	path := s.defaultsPath()
 	err := atomicfile.Update(lockCtx, path, fileMode, func(current []byte) ([]byte, error) {
-		defaults, err := parseDefaults(current)
+		values, err := parseStringMap(current)
 		if err != nil {
 			return nil, err
 		}
-		before := maps.Clone(defaults)
-		change(defaults)
-		if maps.Equal(before, defaults) {
+		before := maps.Clone(values)
+		change(values)
+		if maps.Equal(before, values) {
 			return current, nil
 		}
-		return json.MarshalIndent(defaults, "", "  ")
+		return json.MarshalIndent(values, "", "  ")
 	})
 	if err != nil {
-		return fmt.Errorf("update account defaults: %w", err)
+		return fmt.Errorf("update account file: %w", err)
 	}
 	return nil
 }

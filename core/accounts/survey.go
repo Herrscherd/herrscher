@@ -50,7 +50,7 @@ func (s Store) Survey(ctx context.Context, run Runner) (accountlist.List, error)
 		if envErr != nil {
 			continue
 		}
-		listed = append(listed, accountlist.Account{Vendor: profile.Vendor, Name: profile.Name, Default: profile.Default})
+		listed = append(listed, accountlist.Account{Vendor: profile.Vendor, Name: profile.Name, Default: profile.Default, Label: profile.Label})
 		environments = append(environments, env)
 	}
 	var reading sync.WaitGroup

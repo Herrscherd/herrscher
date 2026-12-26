@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -84,6 +85,9 @@ func (s *Suite) backendFacts(plugin contracts.Plugin, report contracts.ProbeRepo
 		backend.CLI.Version = report.Version
 		backend.CLI.Install = installOf(plugin.Declaration)
 	}
+	if s.needs.WaitingSession != nil {
+		backend.WaitingSession = s.needs.WaitingSession(plugin.Manifest.Kind)
+	}
 	if s.needs.BackendEnabled != nil {
 		enabled, err := s.needs.BackendEnabled(plugin.Manifest.Kind)
 		if err != nil {
@@ -119,8 +123,28 @@ func cliFacts(settings []contracts.Setting, getenv func(string) string) *health.
 	cli := &health.CLI{Command: fields[0], Origin: origin}
 	if path, err := exec.LookPath(cli.Command); err == nil {
 		cli.Path = path
+		cli.Channel = channelOf(resolvedPath(path))
 	}
 	return cli
+}
+
+func resolvedPath(path string) string {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return path
+	}
+	return resolved
+}
+
+func channelOf(path string) string {
+	segments := strings.Split(filepath.ToSlash(path), "/")
+	switch {
+	case slices.Contains(segments, "node_modules"):
+		return health.ChannelNPM
+	case slices.Contains(segments, "Cellar"), slices.Contains(segments, "homebrew"):
+		return health.ChannelHomebrew
+	}
+	return ""
 }
 
 func commandSetting(settings []contracts.Setting) (contracts.Setting, bool) {

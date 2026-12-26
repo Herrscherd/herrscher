@@ -29,6 +29,7 @@ type Needs struct {
 	Connectors     []Connector
 	Compactors     []string
 	Compactions    func() CompactionHistory
+	WaitingSession func(vendor string) *health.WaitingSession
 }
 
 // KeyProxy is the served key proxy: its address and the pool of keys of each provider.

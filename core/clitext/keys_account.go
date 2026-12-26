@@ -19,6 +19,10 @@ const (
 	AccountReadConfirmation  = "cli.account.read_confirmation"
 	AccountCancelled         = "cli.account.cancelled"
 	AccountInUse             = "cli.account.in_use"
+	AccountRemoved           = "cli.account.removed"
+	AccountLabeled           = "cli.account.labeled"
+	AccountUnlabeled         = "cli.account.unlabeled"
+	AccountLabelInvalid      = "cli.account.label_invalid"
 	AccountResuming          = "cli.account.resuming"
 	AccountGatewayApply      = "cli.account.gateway_apply"
 	AccountGatewayPrepare    = "cli.account.gateway_prepare"
@@ -37,6 +41,11 @@ func accountKeys() map[Key][]string {
 		CommandHelpKey([]string{accountNamespace, "add"}):     nil,
 		CommandHelpKey([]string{accountNamespace, "remove"}):  nil,
 		CommandHelpKey([]string{accountNamespace, "default"}): nil,
+		CommandHelpKey([]string{accountNamespace, "label"}):   nil,
+		AccountRemoved:           {ParamVendor, ParamName},
+		AccountLabeled:           {ParamVendor, ParamName, ParamLabel},
+		AccountUnlabeled:         {ParamVendor, ParamName},
+		AccountLabelInvalid:      {ParamCount},
 		AccountResolveHome:       nil,
 		AccountDefault:           {ParamVendor, ParamName},
 		DefaultMarker:            nil,

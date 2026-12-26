@@ -9843,6 +9843,31 @@
     "other": "make an account the default one of its vendor"
   },
   {
+    "id": "cli.account.removed",
+    "description": "Confirmation: a stored account was removed",
+    "other": "{{.Vendor}}/{{.Name}} removed"
+  },
+  {
+    "id": "cli.account.labeled",
+    "description": "Confirmation: the display name of an account was set",
+    "other": "{{.Vendor}}/{{.Name}} named {{.Label}}"
+  },
+  {
+    "id": "cli.account.unlabeled",
+    "description": "Confirmation: the display name of an account was cleared",
+    "other": "{{.Vendor}}/{{.Name}} has no name"
+  },
+  {
+    "id": "cli.account.label_invalid",
+    "description": "Error: a display name is too long or holds a control character (Count is the longest length)",
+    "other": "the account name is at most {{.Count}} characters long and holds no control character"
+  },
+  {
+    "id": "cli.help.cmd.account.label",
+    "description": "Help of the command account label",
+    "other": "give an account a display name, or clear it when no text is given"
+  },
+  {
     "id": "cli.host.fault.terminal_only",
     "description": "Refusal of a command the daemon does not run, because it runs in a terminal",
     "other": "this command runs in a terminal: {{.Path}}"
@@ -12431,7 +12456,7 @@
   {
     "id": "cli.usage.account.verbs",
     "description": "Usage line: the account verbs",
-    "other": "accounts of each vendor, with their login state"
+    "other": "accounts of each vendor, with their login state and display name"
   },
   {
     "id": "cli.usage.config.verbs",

@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/accounts/accountcmd"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
@@ -224,10 +225,13 @@ func selfExecs() []selfExec {
 	return []selfExec{setupCheckVerb(), setupScreenVerb(), pluginListVerb(), pluginAddVerb(), pluginRemoveVerb(), connectStatusVerb()}
 }
 
-func daemonTerminalRuns() TerminalRuns {
+func daemonTerminalRuns(accounts accountcmd.Needs) TerminalRuns {
 	runs := make(TerminalRuns)
 	for _, verb := range selfExecs() {
 		runs[TerminalKey(verb.path...)] = verb.run
+	}
+	for path, run := range accountRuns(accounts) {
+		runs[path] = run
 	}
 	return runs
 }

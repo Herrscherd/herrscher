@@ -143,8 +143,18 @@ func (a *usageAccounts) profiles() []accounts.Profile {
 	return profiles
 }
 
-func (a *usageAccounts) projectCounts() map[usage.AccountKey]int {
+func (a *usageAccounts) projectCounts() map[usage.AccountKey][]string {
 	return projectCountsByAccount(a.sessions(), a.profiles())
+}
+
+func (a *usageAccounts) accountLabels() map[usage.AccountKey]string {
+	labels := make(map[usage.AccountKey]string)
+	for _, profile := range a.profiles() {
+		if profile.Label != "" {
+			labels[usage.AccountKey{Vendor: profile.Vendor, Account: profile.Name}] = profile.Label
+		}
+	}
+	return labels
 }
 
 func (a *usageAccounts) homes() []usage.TranscriptSource {

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -43,9 +44,17 @@ type Account struct {
 	Default bool   `json:"default,omitempty"`
 	State   State  `json:"state"`
 	Login   string `json:"login,omitempty"`
+	Label   string `json:"label,omitempty"`
 }
 
 const maxLoginLength = 254
+
+// MaxLabelLength bounds the display name of an account, in runes.
+const MaxLabelLength = 64
+
+func (a Account) trustedLabel() bool {
+	return utf8.RuneCountInString(a.Label) <= MaxLabelLength && !strings.ContainsFunc(a.Label, unicode.IsControl)
+}
 
 func (a Account) trustedLogin() bool {
 	if a.Login == "" {
@@ -84,6 +93,9 @@ func Parse(answer []byte) (List, error) {
 		if !listed[idx].trustedLogin() {
 			listed[idx].Login = ""
 		}
+		if !listed[idx].trustedLabel() {
+			listed[idx].Label = ""
+		}
 	}
 	return listed, nil
 }
@@ -112,7 +124,14 @@ func (a Account) line(text *clitext.Translator) string {
 	if a.Default {
 		marker = " " + text.Text(clitext.DefaultMarker, nil)
 	}
-	return fmt.Sprintf("%-8s %-10s %s%s%s", a.Vendor, name, a.State.Text(text), a.loginMark(), marker)
+	return fmt.Sprintf("%-8s %-10s %s%s%s%s", a.Vendor, name, a.State.Text(text), a.loginMark(), a.labelMark(), marker)
+}
+
+func (a Account) labelMark() string {
+	if a.Label == "" {
+		return ""
+	}
+	return " (" + a.Label + ")"
 }
 
 func (a Account) loginMark() string {

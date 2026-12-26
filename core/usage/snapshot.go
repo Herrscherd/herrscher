@@ -62,12 +62,14 @@ type accountWire struct {
 	Vendor       string       `json:"vendor"`
 	Account      string       `json:"account,omitempty"`
 	Default      bool         `json:"default,omitempty"`
+	Label        string       `json:"label,omitempty"`
 	Auth         AuthMode     `json:"authMode,omitzero"`
 	Status       LimitsStatus `json:"status"`
 	ReadAt       time.Time    `json:"readAt"`
 	Plan         string       `json:"plan,omitempty"`
 	Limits       []limitWire  `json:"limits,omitempty"`
 	Tally        *LocalTally  `json:"tally,omitempty"`
+	Projects     []string     `json:"projects,omitempty"`
 	ProjectCount int          `json:"projectCount,omitempty"`
 }
 
@@ -83,7 +85,7 @@ func toWire(snapshot Snapshot) snapshotWire {
 	wire := snapshotWire{At: snapshot.At, Range: snapshot.Range, Account: snapshot.Account, Vendor: snapshot.Vendor, NextTurn: snapshot.NextTurn, Spend: snapshot.Spend, Foot: snapshot.Foot, LedgerTruncated: snapshot.LedgerTruncated, TranscriptsPending: snapshot.TranscriptsPending, Unreadable: snapshot.Unreadable, PricesMissing: snapshot.PricesMissing}
 	for index := range snapshot.Limits {
 		account := &snapshot.Limits[index]
-		item := accountWire{Vendor: account.Vendor, Account: account.Account, Default: account.Default, Auth: account.Auth, Status: account.Status, ReadAt: account.ReadAt, Plan: account.Plan, Tally: account.Tally, ProjectCount: account.ProjectCount}
+		item := accountWire{Vendor: account.Vendor, Account: account.Account, Default: account.Default, Auth: account.Auth, Status: account.Status, ReadAt: account.ReadAt, Plan: account.Plan, Tally: account.Tally, Projects: account.Projects, ProjectCount: account.ProjectCount(), Label: account.Label}
 		for _, limit := range account.Limits {
 			item.Limits = append(item.Limits, limitWire{Window: limit.Window, Scope: limit.Scope, UsedPercent: limit.UsedPercent, ResetsAt: limit.ResetsAt, Span: limit.Span})
 		}
@@ -96,7 +98,7 @@ func fromWire(wire snapshotWire) Snapshot {
 	snapshot := Snapshot{At: wire.At, Range: wire.Range, Account: wire.Account, Vendor: wire.Vendor, NextTurn: wire.NextTurn, Spend: wire.Spend, Foot: wire.Foot, LedgerTruncated: wire.LedgerTruncated, TranscriptsPending: wire.TranscriptsPending, Unreadable: wire.Unreadable, PricesMissing: wire.PricesMissing}
 	for index := range wire.Limits {
 		item := &wire.Limits[index]
-		account := AccountLimits{Vendor: item.Vendor, Account: item.Account, Default: item.Default, Auth: item.Auth, Status: item.Status, ReadAt: item.ReadAt, Plan: item.Plan, Tally: item.Tally, ProjectCount: item.ProjectCount}
+		account := AccountLimits{Vendor: item.Vendor, Account: item.Account, Default: item.Default, Auth: item.Auth, Status: item.Status, ReadAt: item.ReadAt, Plan: item.Plan, Tally: item.Tally, Projects: item.Projects, Label: item.Label}
 		for _, limit := range item.Limits {
 			account.Limits = append(account.Limits, contracts.Limit{Window: limit.Window, Scope: limit.Scope, UsedPercent: limit.UsedPercent, ResetsAt: limit.ResetsAt, Span: limit.Span})
 		}

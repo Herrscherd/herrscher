@@ -1,6 +1,11 @@
 package usage
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	"maps"
+	"slices"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
 
 // Attachment is what a session says of the project it works on, if any, and of the account it was started on: empty for the default account of the vendor.
 type Attachment struct {
@@ -11,8 +16,8 @@ type Attachment struct {
 	Archived  bool
 }
 
-// CountProjects counts the distinct projects each account works on, archived sessions left out. defaults names the default account of the vendors that have one.
-func CountProjects(attachments []Attachment, defaults map[string]string) map[AccountKey]int {
+// CountProjects lists, sorted and without repeats, the projects each account works on, archived sessions left out. defaults names the default account of the vendors that have one.
+func CountProjects(attachments []Attachment, defaults map[string]string) map[AccountKey][]string {
 	projects := make(map[AccountKey]map[string]struct{})
 	for _, attached := range attachments {
 		project := attached.projectIdentity()
@@ -25,11 +30,11 @@ func CountProjects(attachments []Attachment, defaults map[string]string) map[Acc
 		}
 		projects[key][project] = struct{}{}
 	}
-	counts := make(map[AccountKey]int, len(projects))
+	listed := make(map[AccountKey][]string, len(projects))
 	for key, distinct := range projects {
-		counts[key] = len(distinct)
+		listed[key] = slices.Sorted(maps.Keys(distinct))
 	}
-	return counts
+	return listed
 }
 
 func (a Attachment) projectIdentity() string {

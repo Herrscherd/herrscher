@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/accounts/accountcmd"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -63,7 +64,7 @@ func TestTheTerminalRegistryReportsANilRun(t *testing.T) {
 
 func TestTheDaemonRefusesATerminalCommandItHasNoRunFor(t *testing.T) {
 	reg := newRegistry(clitext.NewMessages())
-	if err := mountTerminalFamilies(reg, daemonTerminalRuns()); err != nil {
+	if err := mountTerminalFamilies(reg, daemonTerminalRuns(accountcmd.Needs{})); err != nil {
 		t.Fatal(err)
 	}
 	_, err := reg.Dispatch(t.Context(), []string{nsProxy, verbCommand})

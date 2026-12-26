@@ -61,6 +61,7 @@ type oneShotSeedRuntime struct {
 	memories        memorySource
 	joinGrace       time.Duration
 	holder          connectionHolder
+	turnWaits       *signInWaits
 }
 
 func (r oneShotSeedRuntime) grace() time.Duration {
@@ -88,7 +89,7 @@ func withOneShotSeedRuntime(ctx context.Context, provide func() oneShotSeedRunti
 func oneShotSeedRuntimeFrom(ctx context.Context, sessions *sessionTable) oneShotSeedRuntime {
 	provide, ok := ctx.Value(oneShotSeedRuntimeKey{}).(func() oneShotSeedRuntime)
 	if !ok {
-		return oneShotSeedRuntime{messages: sessions.messages, persists: sessions.oneShotPersists(), memories: sessions.memories, localRun: true}
+		return oneShotSeedRuntime{messages: sessions.messages, persists: sessions.oneShotPersists(), memories: sessions.memories, localRun: true, turnWaits: sessions.turnWaits}
 	}
 	return provide()
 }
@@ -117,6 +118,7 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 	if sess.Archived {
 		return "", errSeedArchivedSession
 	}
+	runtime.turnWaits.clear(name)
 	if err := requireApprovalDesk(runtime); err != nil {
 		return "", err
 	}
@@ -131,7 +133,9 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 	if err != nil {
 		return "", LocalizeError(runtime.messages, runtime.languageOf(sess)(), err)
 	}
-	return runOneShotSeedWithIDRuntime(ctx, sess, task, turnID, orch, runtime, release)
+	reply, err := runOneShotSeedWithIDRuntime(ctx, sess, task, turnID, orch, runtime, release)
+	runtime.turnWaits.observe(sess, err, time.Now())
+	return reply, err
 }
 
 func clearTaskDoneIn(store *state.State) func(session string) {

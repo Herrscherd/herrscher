@@ -39,6 +39,7 @@ type healthSources struct {
 	interfaces func() []healthcheck.RejectedInterface
 	connectors *connectorHost
 	compaction *compaction.Policy
+	turnWaits  *signInWaits
 }
 
 func (options Options) healthNeeds(src healthSources) healthcheck.Needs {
@@ -59,11 +60,12 @@ func (options Options) healthNeeds(src healthSources) healthcheck.Needs {
 		AskSelfTools: func(ctx context.Context) (int, error) {
 			return askSelfToolsServer(ctx, daemonlink.CommandPath(options.Runtime, src.instanceID))
 		},
-		Interfaces:  src.interfaces,
-		RTK:         measuredRTK,
-		Connectors:  src.connectors.checked(),
-		Compactors:  src.compaction.Stack(),
-		Compactions: func() healthcheck.CompactionHistory { return lastCompactions(options.ledger) },
+		Interfaces:     src.interfaces,
+		RTK:            measuredRTK,
+		Connectors:     src.connectors.checked(),
+		Compactors:     src.compaction.Stack(),
+		Compactions:    func() healthcheck.CompactionHistory { return lastCompactions(options.ledger) },
+		WaitingSession: src.turnWaits.waiting,
 	}
 }
 

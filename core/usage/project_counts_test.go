@@ -3,6 +3,7 @@ package usage
 import (
 	"context"
 	"maps"
+	"slices"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -17,12 +18,12 @@ func TestCountProjectsCountsDistinctProjectsUnderTheAccountTheyRunOn(t *testing.
 		{Vendor: "oak", Project: "alpha"},
 	}, map[string]string{"cedar": "work"})
 
-	want := map[AccountKey]int{
-		{Vendor: "cedar", Account: "work"}: 2,
-		{Vendor: "cedar"}:                  1,
-		{Vendor: "oak"}:                    1,
+	want := map[AccountKey][]string{
+		{Vendor: "cedar", Account: "work"}: {"alpha", "beta"},
+		{Vendor: "cedar"}:                  {"gamma"},
+		{Vendor: "oak"}:                    {"alpha"},
 	}
-	if !maps.Equal(got, want) {
+	if !maps.EqualFunc(got, want, slices.Equal) {
 		t.Fatalf("CountProjects = %+v, want %+v", got, want)
 	}
 }
@@ -33,7 +34,7 @@ func TestCountProjectsKnowsAProjectByItsIDThenByItsName(t *testing.T) {
 		{Vendor: "cedar", ProjectID: "p-1", Project: "renamed"},
 		{Vendor: "cedar", Project: "gamma"},
 	}, nil)
-	if want := map[AccountKey]int{{Vendor: "cedar"}: 2}; !maps.Equal(got, want) {
+	if want := map[AccountKey][]string{{Vendor: "cedar"}: {"gamma", "p-1"}}; !maps.EqualFunc(got, want, slices.Equal) {
 		t.Fatalf("CountProjects = %+v, want %+v", got, want)
 	}
 }
@@ -52,8 +53,8 @@ func TestCountProjectsSkipsArchivedAndProjectlessSessions(t *testing.T) {
 func TestReportGivesEachAccountItsProjectCount(t *testing.T) {
 	reporter := limitedReporter(Needs{
 		Ledger: Ledger{Dir: t.TempDir(), Now: fakeAt},
-		ProjectCounts: func() map[AccountKey]int {
-			return map[AccountKey]int{{Vendor: fakeKind, Account: "work"}: 3}
+		ProjectCounts: func() map[AccountKey][]string {
+			return map[AccountKey][]string{{Vendor: fakeKind, Account: "work"}: {"alpha", "beta", "gamma"}}
 		},
 	}, func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
 		return contracts.LimitReport{}, nil
@@ -61,7 +62,7 @@ func TestReportGivesEachAccountItsProjectCount(t *testing.T) {
 
 	counts := make(map[string]int)
 	for _, account := range reporter.Report(t.Context(), Query{Range: Range24h}).Limits {
-		counts[account.Account] = account.ProjectCount
+		counts[account.Account] = account.ProjectCount()
 	}
 
 	if want := map[string]int{"work": 3, "home": 0}; !maps.Equal(counts, want) {

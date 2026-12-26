@@ -12,9 +12,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/accounts/accountcmd"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonproxy"
 	"github.com/Herrscherd/herrscher/core/declaration"
@@ -22,16 +21,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 )
 
-const accountArgCount = 2
-
-var errAccountUsage = errors.New("account usage")
-
 func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages) host.TerminalRuns {
 	runs := host.TerminalRuns{
 		host.TerminalKey("account", "list"):                              accountListRun(messages),
 		host.TerminalKey("account", "add"):                               accountAddRun(layout, messages),
 		host.TerminalKey("account", "remove"):                            accountRemoveRun(messages),
 		host.TerminalKey("account", "default"):                           accountDefaultRun(messages),
+		host.TerminalKey("account", "label"):                             accountLabelRun(messages),
 		host.TerminalKey(connectVerb, connectSubStatus):                  connectTerminalRun(messages, connectVerb, connectSubStatus),
 		host.TerminalKey(connectVerb, connectSubLogin):                   connectTerminalRun(messages, connectVerb, connectSubLogin),
 		host.TerminalKey(connectVerb, connectSubLogout):                  connectTerminalRun(messages, connectVerb, connectSubLogout),
@@ -44,16 +40,7 @@ func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages) hos
 
 func accountListRun(messages *clitext.Messages) host.TerminalRun {
 	return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-		var listed accountlist.List
-		err := accountStoreRun(messages, func(store accounts.Store) error {
-			surveyed, err := store.Survey(ctx, accounts.OSRunner)
-			listed = surveyed
-			return err
-		})
-		if err != nil {
-			return contracts.Result{}, err
-		}
-		return contracts.DataResult(listed), nil
+		return host.AccountNeeds(messages, clitext.ClientLanguage).List(ctx)
 	}
 }
 
@@ -74,21 +61,35 @@ func accountAddRun(layout host.RuntimeLayout, messages *clitext.Messages) host.T
 
 func accountRemoveRun(messages *clitext.Messages) host.TerminalRun {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
-			vendor, name, err := accountArgs(messages, input.Rest)
-			if err != nil {
-				return err
-			}
-			return removeAccount(ctx, messages, store, vendor, name, os.Stdin, os.Stdout)
-		})
+		vendor, name, err := accountArgs(messages, input.Rest)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return contracts.Result{}, removeAccount(ctx, messages, host.AccountNeeds(messages, clitext.ClientLanguage), vendor, name, os.Stdin, os.Stdout)
 	}
 }
 
 func accountDefaultRun(messages *clitext.Messages) host.TerminalRun {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
-			return setAccountDefault(ctx, messages, store, input.Rest)
-		})
+		vendor, name, err := accountArgs(messages, input.Rest)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		text, err := host.AccountNeeds(messages, clitext.ClientLanguage).Default(ctx, vendor, name)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return contracts.Result{}, emitf(os.Stdout, "%s\n", text)
+	}
+}
+
+func accountLabelRun(messages *clitext.Messages) host.TerminalRun {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		text, err := host.AccountNeeds(messages, clitext.ClientLanguage).LabelRest(ctx, input.Rest)
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return contracts.Result{}, emitf(os.Stdout, "%s\n", text)
 	}
 }
 
@@ -100,37 +101,8 @@ func accountStoreRun(messages *clitext.Messages, run func(accounts.Store) error)
 	return run(accounts.Store{Root: accounts.DefaultRoot(home)})
 }
 
-func setAccountDefault(ctx context.Context, messages *clitext.Messages, store accounts.Store, rest []string) error {
-	vendor, name, err := accountArgs(messages, rest)
-	if err != nil {
-		return err
-	}
-	if setErr := store.SetDefault(ctx, vendor, name); setErr != nil {
-		return setErr
-	}
-	translator := messages.For(clitext.ClientLanguage())
-	if defaultErr := writeText(os.Stdout, translator, clitext.AccountDefault, clitext.Params{clitext.ParamVendor: vendor, clitext.ParamName: string(name)}); defaultErr != nil {
-		return defaultErr
-	}
-	return warnResumingSessions(messages, vendor, os.Stdout)
-}
-
-func accountUsage(messages *clitext.Messages, lang i18n.Language) error {
-	return messages.Failure(lang, errAccountUsage, clitext.AccountUsage, nil)
-}
-
 func accountArgs(messages *clitext.Messages, args []string) (string, contracts.ProfileName, error) {
-	if len(args) != accountArgCount {
-		return "", "", accountUsage(messages, clitext.ClientLanguage())
-	}
-	if _, err := declaration.HomeEnv(args[0]); err != nil {
-		return "", "", err
-	}
-	name, err := contracts.ParseProfileName(args[1])
-	if err != nil {
-		return "", "", err
-	}
-	return args[0], name, nil
+	return accountcmd.Target(messages, clitext.ClientLanguage(), args)
 }
 
 func emitf(output io.Writer, format string, values ...any) error {
@@ -211,19 +183,11 @@ func modelReload(messages *clitext.Messages) func(context.Context, string) strin
 	}
 }
 
-func removeAccount(ctx context.Context, messages *clitext.Messages, store accounts.Store, vendor string, name contracts.ProfileName, input io.Reader, output io.Writer) error {
+func removeAccount(ctx context.Context, messages *clitext.Messages, needs accountcmd.Needs, vendor string, name contracts.ProfileName, input io.Reader, output io.Writer) error {
+	if err := needs.Refuse(ctx, vendor, name); err != nil {
+		return err
+	}
 	translator := messages.For(clitext.ClientLanguage())
-	defaultName, err := store.Default(vendor)
-	if err != nil {
-		return err
-	}
-	users, err := host.ProfileUsers(messages, vendor, string(name), defaultName == string(name))
-	if err != nil {
-		return err
-	}
-	if refuseErr := refuseProfileInUse(messages, vendor, name, users); refuseErr != nil {
-		return refuseErr
-	}
 	prompt := translator.Text(clitext.AccountRemovePrompt, clitext.Printable(clitext.Params{clitext.ParamVendor: vendor, clitext.ParamName: string(name)}))
 	if textErr := translator.Err(); textErr != nil {
 		return textErr
@@ -238,38 +202,11 @@ func removeAccount(ctx context.Context, messages *clitext.Messages, store accoun
 	if !confirmed(answer) {
 		return writeText(output, translator, clitext.AccountCancelled, nil)
 	}
-	return store.Remove(ctx, vendor, name, false)
-}
-
-func refuseProfileInUse(messages *clitext.Messages, vendor string, name contracts.ProfileName, users []string) error {
-	if len(users) == 0 {
-		return nil
-	}
-	return messages.Failure(clitext.ClientLanguage(), accounts.ErrInUse, clitext.AccountInUse, clitext.Params{
-		clitext.ParamVendor:   vendor,
-		clitext.ParamName:     string(name),
-		clitext.ParamSessions: strings.Join(users, ", "),
-	})
-}
-
-func warnResumingSessions(messages *clitext.Messages, vendor string, output io.Writer) error {
-	names, err := host.ResumingSessions(messages, vendor)
+	text, err := needs.Remove(ctx, vendor, name)
 	if err != nil {
 		return err
 	}
-	return warnResuming(messages, vendor, names, output)
-}
-
-func warnResuming(messages *clitext.Messages, vendor string, names []string, output io.Writer) error {
-	if len(names) == 0 {
-		return nil
-	}
-	translator := messages.For(clitext.ClientLanguage())
-	return writeText(output, translator, clitext.AccountResuming, clitext.Params{
-		clitext.ParamCount:    len(names),
-		clitext.ParamVendor:   vendor,
-		clitext.ParamSessions: strings.Join(names, ", "),
-	})
+	return emitf(output, "%s\n", text)
 }
 
 func confirmed(answer string) bool {

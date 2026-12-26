@@ -261,6 +261,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		Targets:       paying.targets,
 		Homes:         paying.homes,
 		ProjectCounts: paying.projectCounts,
+		AccountLabels: paying.accountLabels,
 		DefaultVendor: defaultModelVendor(options.DefaultCmd, options.Models),
 		LinkedPerson:  store.LinkedPersonName,
 		Log:           log,
@@ -338,6 +339,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		interfaces: deps.uiRejected,
 		connectors: deps.connectors,
 		compaction: settings.compaction,
+		turnWaits:  sessions.turnWaits,
 	})))
 	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.folds), withResumeClaims(deps.handler.ClaimResumedWorkdir), withModels(options.Models))
 	runningHub.deviceSpans = telemetry

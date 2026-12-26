@@ -13,7 +13,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-var startedAt = time.Date(2026, 12, 26, 9, 30, 0, 0, time.FixedZone("CET", 3600))
+func startMoment() time.Time {
+	return time.Date(2026, 12, 26, 9, 30, 0, 0, time.FixedZone("CET", 3600))
+}
 
 func ephemeralWithCommand(reachable bool) fleet.Host {
 	answers := reachable
@@ -53,7 +55,7 @@ func startDesk(store *state.State, reply scripted, launch fleet.Launcher, rounds
 		Hosts:   store,
 		Connect: line{run: reply},
 		Source:  withoutSource,
-		Now:     func() time.Time { return startedAt },
+		Now:     func() time.Time { return startMoment() },
 		Rounds:  rounds,
 		Launch:  launch,
 	})
@@ -140,8 +142,8 @@ func TestAStartThatSucceedsMarksTheHostAnswering(t *testing.T) {
 		t.Fatalf("Start = %v", err)
 	}
 	host := registered(t, store)
-	if host.Reachable == nil || !*host.Reachable || host.ReachableAt == nil || !host.ReachableAt.Equal(startedAt.UTC()) {
-		t.Fatalf("after a successful start Reachable = %v at %v, want true at %v", host.Reachable, host.ReachableAt, startedAt.UTC())
+	if host.Reachable == nil || !*host.Reachable || host.ReachableAt == nil || !host.ReachableAt.Equal(startMoment().UTC()) {
+		t.Fatalf("after a successful start Reachable = %v at %v, want true at %v", host.Reachable, host.ReachableAt, startMoment().UTC())
 	}
 	if host.Startable() {
 		t.Fatal("a host that just started is still startable")
@@ -183,8 +185,8 @@ func TestStartWaitsForTheHostAndRecordsWhenItStarted(t *testing.T) {
 		t.Fatalf("Start = %v", err)
 	}
 	got := registered(t, store).StartAt
-	if got == nil || !got.Equal(startedAt) || got.Location() != time.UTC {
-		t.Fatalf("StartAt = %v, want %v in UTC", got, startedAt.UTC())
+	if got == nil || !got.Equal(startMoment()) || got.Location() != time.UTC {
+		t.Fatalf("StartAt = %v, want %v in UTC", got, startMoment().UTC())
 	}
 }
 

@@ -38,6 +38,7 @@ const (
 	verbSetSoul            = "set-soul"
 	verbSetTags            = "set-tags"
 	verbShared             = "shared"
+	verbTemplates          = "templates"
 	verbSetShared          = "set-shared"
 	verbShow               = "show"
 	verbSoul               = "soul"
@@ -151,6 +152,7 @@ func (c commands) soulFamily() (contracts.FamilyNode, error) {
 	node := contracts.Family(
 		cli.TreeName(verbSoul, &failures), contracts.RoleOperator,
 		contracts.Leaf(cli.TreeName(verbShared, &failures), contracts.EffectRead, c.explained(c.sharedSoul)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
+		contracts.Leaf(cli.TreeName(verbTemplates, &failures), contracts.EffectRead, c.explained(c.soulTemplates)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
 		contracts.Leaf(cli.TreeName(verbSetShared, &failures), contracts.EffectWrite, c.explained(c.setShared)).Access(agentResource).
 			Param(paramName, clitext.CmdParamSoulSetSharedName, true).
 			Param(paramSoul, clitext.CmdParamSoulSetSharedSoul, true),

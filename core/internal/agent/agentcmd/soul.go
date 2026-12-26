@@ -97,3 +97,16 @@ func (c commands) writeSoul(ctx context.Context, input contracts.Input) (contrac
 	}
 	return rendered(soulDraftView{Soul: soul}, soul), nil
 }
+
+func (c commands) soulTemplates(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+	templates := c.soulTemplateList()
+	return rendered(cli.Rows(templates), soulTemplatesText(templates)), nil
+}
+
+func soulTemplatesText(templates []soulTemplate) string {
+	var out strings.Builder
+	for index := range templates {
+		fmt.Fprintf(&out, "%s: %s\n", templates[index].Name, templates[index].Description)
+	}
+	return out.String()
+}

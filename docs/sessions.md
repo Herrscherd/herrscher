@@ -1359,6 +1359,8 @@ or `[]` when none is set. `herrscher soul set-shared --name USER.md --soul "…"
 sets it (operator role); an empty `--soul` removes it, and any other name is
 refused. No agent can be named `USER.md`.
 
+`herrscher soul templates --json` returns the templates an agent can start from, in this order: `[{"name","soul","description","icon","tags","starter"}]`. Eight are built in, in the operator's language: Companion (the herrscher default, with an empty soul), Reviewer, Artist (tagged `art`), Blank, then Reviewer in its feminine form, Writer, Tester and Architect. The first four are the starters (`starter` is true). `icon` and `tags` are absent when a template has none. Any role that can read `soul shared` can read the templates, which change nothing. The text output is one line per template.
+
 The bot token of an agent on a gateway is a daemon secret, not a file of the
 agent's folder. Its name is the gateway kind and the agent name in capitals, with
 dashes turned into underscores, followed by `_BOT_TOKEN_`: `DISCORD_BOT_TOKEN_RIN`,
@@ -1466,6 +1468,7 @@ included) and `reviews`: for the default reviewer only, the sorted names of the
 other agents that run a session holding a pull request, `[]` for any other agent.
 `memoryCount` is how many memories the agent holds, absent when they cannot be
 counted: no memory backend, a refused reader, or no answer within two seconds.
+It also returns `delivered`, the files the agent's backend writes into its worktree, sorted by path, read from the backend's declaration: `path`, then `source` on the soul file, `includes` (`@USER.md`) when the shared text is delivered, `readers` (the backends that read the same path, given only when two or more do), `servers` (the number of MCP servers of the agent's set, on the MCP config file only, absent when the backend declares no MCP config format) and `permission` (the default permission mode, on the settings file only). `delivered` is absent when the agent has no backend.
 `agent list --json` returns one row per agent with `name`, `home`,
 `tags`, `backend`, `soul`, `description`, `color`, `avatar`, `language`,
 `model`, `host`, `account`, `accountFallback`, `default` and `defaultReviewer`

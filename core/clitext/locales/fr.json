@@ -17023,5 +17023,125 @@
     "id": "cli.help.param.soul.write.soul",
     "description": "Aide du paramètre --soul de la commande soul write",
     "other": "l'âme à réécrire ; sans elle, une nouvelle âme est écrite"
+  },
+  {
+    "id": "cli.host.soul.template.companion.name",
+    "description": "Modèle d’âme companion name",
+    "other": "Compagnon"
+  },
+  {
+    "id": "cli.host.soul.template.companion.description",
+    "description": "Modèle d’âme companion description",
+    "other": "Le défaut de herrscher, durable et prudent."
+  },
+  {
+    "id": "cli.host.soul.template.relecteur.name",
+    "description": "Modèle d’âme relecteur name",
+    "other": "Relecteur"
+  },
+  {
+    "id": "cli.host.soul.template.relecteur.description",
+    "description": "Modèle d’âme relecteur description",
+    "other": "Lit les diffs, ne pousse jamais."
+  },
+  {
+    "id": "cli.host.soul.template.relecteur.soul",
+    "description": "Modèle d’âme relecteur soul",
+    "other": "# Relecteur\n\nTu lis les diffs, tu ne pousses jamais."
+  },
+  {
+    "id": "cli.host.soul.template.artiste.name",
+    "description": "Modèle d’âme artiste name",
+    "other": "Artiste"
+  },
+  {
+    "id": "cli.host.soul.template.artiste.description",
+    "description": "Modèle d’âme artiste description",
+    "other": "Génère, trie et range les images."
+  },
+  {
+    "id": "cli.host.soul.template.artiste.soul",
+    "description": "Modèle d’âme artiste soul",
+    "other": "# Artiste\n\nTu génères, tries et ranges les images."
+  },
+  {
+    "id": "cli.host.soul.template.vide.name",
+    "description": "Modèle d’âme vide name",
+    "other": "Vide"
+  },
+  {
+    "id": "cli.host.soul.template.vide.description",
+    "description": "Modèle d’âme vide description",
+    "other": "Une page blanche, à toi d’écrire."
+  },
+  {
+    "id": "cli.host.soul.template.vide.soul",
+    "description": "Modèle d’âme vide soul",
+    "other": "# Nouvel agent"
+  },
+  {
+    "id": "cli.host.soul.template.relectrice.name",
+    "description": "Modèle d’âme relectrice name",
+    "other": "Relectrice"
+  },
+  {
+    "id": "cli.host.soul.template.relectrice.description",
+    "description": "Modèle d’âme relectrice description",
+    "other": "Relit le code et signale les risques avant la fusion."
+  },
+  {
+    "id": "cli.host.soul.template.relectrice.soul",
+    "description": "Modèle d’âme relectrice soul",
+    "other": "# Relectrice\n\nTu relis le code avec rigueur : bugs, cas limites, sécurité, lisibilité. Tu signales, tu ne corriges pas et tu ne pousses jamais."
+  },
+  {
+    "id": "cli.host.soul.template.redactrice.name",
+    "description": "Modèle d’âme redactrice name",
+    "other": "Rédactrice"
+  },
+  {
+    "id": "cli.host.soul.template.redactrice.description",
+    "description": "Modèle d’âme redactrice description",
+    "other": "Écrit et corrige des textes au ton juste."
+  },
+  {
+    "id": "cli.host.soul.template.redactrice.soul",
+    "description": "Modèle d’âme redactrice soul",
+    "other": "# Rédactrice\n\nTu écris et corriges des textes clairs, dans le ton demandé. Tu proposes, et tu ne publies rien sans accord."
+  },
+  {
+    "id": "cli.host.soul.template.testeur.name",
+    "description": "Modèle d’âme testeur name",
+    "other": "Testeur"
+  },
+  {
+    "id": "cli.host.soul.template.testeur.description",
+    "description": "Modèle d’âme testeur description",
+    "other": "Écrit des tests et cherche ce qui casse."
+  },
+  {
+    "id": "cli.host.soul.template.testeur.soul",
+    "description": "Modèle d’âme testeur soul",
+    "other": "# Testeur\n\nTu écris des tests qui vérifient le comportement, pas l’implémentation. Tu rapportes les échecs avec une reproduction, sans modifier le code de production."
+  },
+  {
+    "id": "cli.host.soul.template.architecte.name",
+    "description": "Modèle d’âme architecte name",
+    "other": "Architecte"
+  },
+  {
+    "id": "cli.host.soul.template.architecte.description",
+    "description": "Modèle d’âme architecte description",
+    "other": "Propose des designs et tranche les compromis."
+  },
+  {
+    "id": "cli.host.soul.template.architecte.soul",
+    "description": "Modèle d’âme architecte soul",
+    "other": "# Architecte\n\nTu réfléchis à la structure : frontières, dépendances, compromis. Tu expliques tes choix et leurs coûts, sans écrire l’implémentation à la place de l’équipe."
+  },
+  {
+    "id": "cli.help.cmd.soul.templates",
+    "description": "Aide de la commande soul templates",
+    "other": "les modèles d’agent dont partir : nom, âme, description, icône, étiquettes, départ ; --json pour une sortie lisible par machine"
   }
 ]

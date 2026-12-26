@@ -189,15 +189,16 @@ func endOfOutput(err error) error {
 	return fail(CauseExited, err)
 }
 
-func listTools(ctx context.Context, session *session) ([]json.RawMessage, error) {
-	if _, err := session.call(ctx, methodInitialize, initializeParams{
+func listTools(ctx context.Context, session *session) (listing, error) {
+	initialized, err := session.call(ctx, methodInitialize, initializeParams{
 		ProtocolVersion: protocolVersion,
 		ClientInfo:      clientInfo{Name: clientName, Version: clientVersion},
-	}); err != nil {
-		return nil, err
+	})
+	if err != nil {
+		return listing{}, err
 	}
 	if err := session.send(ctx, request{JSONRPC: rpcVersion, Method: methodInitialized}); err != nil {
-		return nil, err
+		return listing{}, err
 	}
 	var tools []json.RawMessage
 	definitionBytes := 0
@@ -205,26 +206,26 @@ func listTools(ctx context.Context, session *session) ([]json.RawMessage, error)
 	for page := 1; page <= MaxPages; page++ {
 		raw, err := session.call(ctx, methodToolsList, listParams{Cursor: cursor})
 		if err != nil {
-			return nil, err
+			return listing{}, err
 		}
 		var listed toolsPage
 		if err := json.Unmarshal(raw, &listed); err != nil {
-			return nil, fail(CauseProtocol, err)
+			return listing{}, fail(CauseProtocol, err)
 		}
 		if listed.Tools == nil {
-			return nil, fail(CauseProtocol, errNoTools)
+			return listing{}, fail(CauseProtocol, errNoTools)
 		}
 		definitionBytes += totalBytes(listed.Tools)
 		if definitionBytes > maxDefinitionBytes {
-			return nil, fail(CauseTooLarge, errDefinitionsTooLarge)
+			return listing{}, fail(CauseTooLarge, errDefinitionsTooLarge)
 		}
 		tools = append(tools, listed.Tools...)
 		if listed.NextCursor == "" {
-			return tools, nil
+			return listing{tools: tools, description: describeServer(initialized)}, nil
 		}
 		cursor = listed.NextCursor
 	}
-	return nil, fail(CauseTooManyPages, errPageLimit)
+	return listing{}, fail(CauseTooManyPages, errPageLimit)
 }
 
 func totalBytes(tools []json.RawMessage) int {

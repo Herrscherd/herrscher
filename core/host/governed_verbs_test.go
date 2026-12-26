@@ -74,6 +74,7 @@ func governedReads() []string {
 		"settings describe",
 		"settings get",
 		"soul shared",
+		"soul templates",
 		"setup check",
 		"setup screen",
 		"skill list",

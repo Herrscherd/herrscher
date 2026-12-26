@@ -20,6 +20,7 @@ type hostListing struct {
 	running       []int
 	local         fleet.LocalMeasures
 	localSessions int
+	nearImages    bool
 }
 
 type hostRecord struct {
@@ -37,6 +38,7 @@ type localRecord struct {
 	Cores           *int     `json:"cores,omitempty"`
 	MemoryBytes     *uint64  `json:"memorybytes,omitempty"`
 	MemoryUsedBytes *uint64  `json:"memoryusedbytes,omitempty"`
+	NearImages      bool     `json:"nearimages,omitempty"`
 }
 
 func (l hostListing) MarshalJSON() ([]byte, error) {
@@ -49,6 +51,7 @@ func (l hostListing) MarshalJSON() ([]byte, error) {
 		Cores:           l.local.Cores,
 		MemoryBytes:     l.local.MemoryBytes,
 		MemoryUsedBytes: l.local.MemoryUsedBytes,
+		NearImages:      l.nearImages,
 	})
 	for index := range l.hosts {
 		host := l.hosts[index]

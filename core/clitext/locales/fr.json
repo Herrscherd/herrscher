@@ -16247,5 +16247,105 @@
     "id": "cli.help.cmd.skill.repo.check",
     "description": "cli.help.cmd.skill.repo.check",
     "other": "vérifier le dépôt dont le numéro est donné, ou tous les dépôts suivis sans numéro : les changements deviennent des propositions, les nouvelles skills sont annoncées (créées avec --yes)"
+  },
+  {
+    "id": "cli.help.cmd.skill.usage",
+    "description": "cli.help.cmd.skill.usage",
+    "other": "compter les ouvertures de chaque skill de la bibliothèque sur les derniers jours, avec son poids dans le menu et à l'ouverture ; l'opérateur local voit aussi les agents, les sessions et les projets"
+  },
+  {
+    "id": "cli.help.param.skill.usage.days",
+    "description": "cli.help.param.skill.usage.days",
+    "other": "nombre de jours à compter, de 1 à 120 (7 par défaut)"
+  },
+  {
+    "id": "cli.host.skill_lib.weights",
+    "description": "cli.host.skill_lib.weights",
+    "other": "poids : menu {{.Menu}} tokens, ouverture {{.Open}} tokens"
+  },
+  {
+    "id": "cli.host.fault.skill_usage_days",
+    "description": "cli.host.fault.skill_usage_days",
+    "other": "le nombre de jours doit être entre 1 et {{.Limit}}"
+  },
+  {
+    "id": "cli.host.skill_usage.row",
+    "description": "cli.host.skill_usage.row",
+    "one": "{{.Name}} : menu {{.Menu}} tokens, ouverture {{.Open}} tokens, ouvertures {{.Count}} sur {{.Days}} jours, dernière {{.When}}",
+    "other": "{{.Name}} : menu {{.Menu}} tokens, ouverture {{.Open}} tokens, ouvertures {{.Count}} sur {{.Days}} jours, dernière {{.When}}"
+  },
+  {
+    "id": "cli.host.skill_usage.never",
+    "description": "cli.host.skill_usage.never",
+    "other": "jamais ouverte"
+  },
+  {
+    "id": "cli.host.skill_usage.none",
+    "description": "cli.host.skill_usage.none",
+    "other": "aucune skill de la bibliothèque à montrer"
+  },
+  {
+    "id": "cli.host.skill_usage.agent",
+    "description": "cli.host.skill_usage.agent",
+    "one": "agent {{.Name}} : {{.Count}}",
+    "other": "agent {{.Name}} : {{.Count}}"
+  },
+  {
+    "id": "cli.host.skill_usage.no_agent",
+    "description": "cli.host.skill_usage.no_agent",
+    "other": "aucun agent"
+  },
+  {
+    "id": "cli.host.skill_usage.session",
+    "description": "cli.host.skill_usage.session",
+    "one": "session {{.Name}} : {{.Count}}",
+    "other": "session {{.Name}} : {{.Count}}"
+  },
+  {
+    "id": "cli.host.skill_usage.project",
+    "description": "cli.host.skill_usage.project",
+    "one": "projet {{.Name}} : {{.Count}}",
+    "other": "projet {{.Name}} : {{.Count}}"
+  },
+  {
+    "id": "cli.host.skill_usage.no_project",
+    "description": "cli.host.skill_usage.no_project",
+    "other": "hors projet"
+  },
+  {
+    "id": "cli.host.skill_usage.weight_default",
+    "description": "cli.host.skill_usage.weight_default",
+    "other": "aucun agent : poids du menu {{.Menu}} tokens, sans plafond"
+  },
+  {
+    "id": "cli.host.skill_usage.weight_capped",
+    "description": "cli.host.skill_usage.weight_capped",
+    "other": "agent {{.Agent}} : poids du menu {{.Menu}} tokens, plafonné à {{.Limit}}"
+  },
+  {
+    "id": "cli.host.skill_usage.weight_agent",
+    "description": "cli.host.skill_usage.weight_agent",
+    "other": "agent {{.Agent}} : poids du menu {{.Menu}} tokens, sans plafond"
+  },
+  {
+    "id": "cli.host.skill_usage.weight_budget_unreadable",
+    "description": "cli.host.skill_usage.weight_budget_unreadable",
+    "other": "agent {{.Agent}} : poids du menu {{.Menu}} tokens, plafond illisible"
+  },
+  {
+    "id": "cli.host.skill_usage.weight_incomplete",
+    "description": "cli.host.skill_usage.weight_incomplete",
+    "other": "total incomplet : une skill de ce jeu est illisible ou absente de la bibliothèque"
+  },
+  {
+    "id": "cli.host.skill_usage.unreadable_row",
+    "description": "cli.host.skill_usage.unreadable_row",
+    "one": "{{.Name}} : illisible, ouvertures {{.Count}} sur {{.Days}} jours, dernière {{.When}}",
+    "other": "{{.Name}} : illisible, ouvertures {{.Count}} sur {{.Days}} jours, dernière {{.When}}"
+  },
+  {
+    "id": "cli.host.skill_usage.days_unreadable",
+    "description": "cli.host.skill_usage.days_unreadable",
+    "other": "jours non comptés, illisibles : {{.Dates}}"
   }
 ]

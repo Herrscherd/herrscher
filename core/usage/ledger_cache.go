@@ -1,7 +1,6 @@
 package usage
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -10,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Herrscherd/herrscher/internal/boundedlines"
+	"github.com/Herrscherd/herrscher/core/internal/dayfiles"
 )
 
 // DayCache keeps the records of each daily ledger file and decodes only what is appended to it.
@@ -103,29 +102,11 @@ func (c *DayCache) forgetBefore(cutoff time.Time) {
 }
 
 func decodeLines(file io.Reader, name string) ([]Record, int64, error) {
-	lines := boundedlines.New(file, maxLedgerLine)
-	var out []Record
-	var consumed int64
-	for {
-		line, err := lines.Next()
-		if errors.Is(err, io.EOF) {
-			return out, consumed, nil
-		}
-		if err != nil {
-			return nil, 0, fmt.Errorf("usage ledger %s: %w", name, err)
-		}
-		if !line.Terminated {
-			return out, consumed, nil
-		}
-		consumed += line.Size
-		if line.TooLong {
-			continue
-		}
-		var record Record
-		if json.Unmarshal(line.Data, &record) == nil {
-			out = append(out, record)
-		}
+	records, consumed, err := dayfiles.Decode[Record](file, name)
+	if err != nil {
+		return nil, 0, fmt.Errorf("usage ledger %s: %w", name, err)
 	}
+	return records, consumed, nil
 }
 
 func recordsFrom(records []Record, since time.Time) []Record {

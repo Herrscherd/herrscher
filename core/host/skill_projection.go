@@ -58,7 +58,7 @@ func makeSkillProjectionRoot(root string) error {
 
 // SkillProjectionOf is the projection of the session named session, whose skills are the ones it may use in dir.
 func SkillProjectionOf(ctx context.Context, statePath, dir, session string) bridge.Projection {
-	projection := bridge.Projection{Sync: SkillProjectionSync(ctx, statePath, dir, session)}
+	projection := bridge.Projection{Sync: SkillProjectionSync(ctx, statePath, dir, session), Openings: SkillOpeningsOf(statePath, session)}
 	if root, err := skillProjectionRoot(statePath, session); err == nil {
 		projection.Dir = root
 	}
@@ -77,7 +77,7 @@ func sessionStandings(read standingsReader, statePath, dir, session string, live
 	return standings, errors.Join(actorErr, err)
 }
 
-// SkillProjectionSync returns the sync that brings the projection of the session named session up to date with the skills it may use in dir. It reports the copies a person changed by hand, the copies it set aside because their skill is no longer active for the session, and the active skills the session's person cannot see; when the state or the library cannot be read, it returns an error and leaves the copies in force as they are.
+// SkillProjectionSync returns the sync that brings the projection of the session named session up to date with the skills it may use in dir, and leaves the copies as they are when the state cannot be read.
 func SkillProjectionSync(ctx context.Context, statePath, dir, session string) func() (bridge.ProjectionReport, error) {
 	return func() (bridge.ProjectionReport, error) {
 		live, err := state.ReadState(statePath)
@@ -91,7 +91,7 @@ func SkillProjectionSync(ctx context.Context, statePath, dir, session string) fu
 		incarnation := live.SessionIncarnation(session)
 		lib := skilllibrary.Open(skillLibraryRoot(statePath), nil)
 		report, projectErr := lib.Project(ctx, skilllibrary.Projection{Base: skillProjectionBase(statePath), Session: session, Incarnation: incarnation, Dirs: declaration.SkillsDirs(), Live: sessionLiveAs(statePath, session, incarnation)}, standings)
-		return bridge.ProjectionReport{Diverged: report.Diverged, SetAside: report.SetAside, Unseen: unseenSkills(standings)}, errors.Join(listErr, projectErr)
+		return bridge.ProjectionReport{Diverged: report.Diverged, SetAside: report.SetAside, Unseen: unseenSkills(standings), Provided: report.Placed}, errors.Join(listErr, projectErr)
 	}
 }
 

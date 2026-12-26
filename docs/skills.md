@@ -539,6 +539,60 @@ that a person changed by hand.
 - Only the local operator can ask. For anyone else the command is refused with the same message
   whether the session exists or not. For the operator, an unknown session is an error.
 
+## Weight and openings: `skill usage` and the weights of `skill show`
+
+A skill has two weights, both in tokens. The menu weight is what its name and description cost in
+the menu of every session that has it, `skills.MenuTokens`. The opening weight is what the body
+costs once the session opens it, `skills.BodyTokens`, the same count the engine uses for its
+expansions. `skill show <name>` gives both.
+
+The menu weight of an agent is the sum of the menu weights of the skills in its set, that is every
+skill the set activates, whether its condition holds in the session or not. It is capped by the
+agent's menu budget when that budget is set. The weight without agent is the default set, summed
+without a cap. The sets are read the way the state gives them to a session (`State.SkillActivationsFor`):
+a sub-session without an agent of its own takes the set of its parent. The weights are shown only in
+the full list, `skill usage` without a name; `skill usage <name>` shows the row of one skill.
+
+An opening is a skill of the library that a session opened in a turn. Two sources count, once per
+turn and per skill:
+
+- the marker a reply carries, when the engine detects it in the reply;
+- a native tool call naming the skill, counted only when that call reaches its success.
+
+Only a skill the library provided to the session counts, in the version it was provided. A copy that a
+person changed by hand does not count. The version is the one of the copy checked in place before the
+turn, not one recomputed from the standings: an unchanged copy whose condition cannot be checked stays
+in place and keeps counting, so one unknown condition never stops the other skills from counting. When
+the state itself cannot be read before a turn, no copy is checked and the openings of that turn are not
+counted. A name that is unknown or not provided is ignored without a message.
+
+A turn taken up again after a pause, the same day or the next one, counts its openings once.
+
+Openings are written to daily files next to the usage ledger, in the `openings` directory, and kept
+for the same retention. The write happens after the reply has been emitted, so a slow registry never
+delays the reply. A failure to write is logged and never stops the turn.
+
+`skill usage [<name>] [--days N]` reads them. The period is the last 7 days by default, and `--days`
+takes a value from 1 to 120; any other value is refused. For each skill it gives the menu weight,
+the opening weight, the openings in the period and the last opening. A skill never opened in the
+period shows zero, not an absence. An invisible name gets the same answer as an unknown one.
+
+- A skill whose record or whose `SKILL.md` body cannot be read is shown as unreadable, without token
+  numbers, instead of two silent zeros.
+- A day file that cannot be read is not counted. Its date, without any path, is listed in the report
+  for every reader: as `unreadableDays` in JSON, and as a line of the text. The total is never low
+  without saying so.
+- The local operator sees the breakdown by agent (or no agent), by session and by project, with
+  every key listed and no remainder hidden. The weight of each agent is its own set, capped by its
+  menu budget. A budget that cannot be read flags the line of its agent only; the other lines still
+  show. A set that cites a skill unreadable or missing from the library flags its total as incomplete.
+  An agent deleted whose set still exists keeps its line, uncapped, since it has no budget.
+- A linked person sees only the totals of the skills they can read. Agents, sessions and projects
+  are never named for them, and no weight is shown to them.
+
+Untrusted text in the names, descriptions and keys is written through the escaped text of the
+command, never raw.
+
 ## Following a git repository: `skill repo`
 
 `skill repo follow <origin>` follows a git repository as a source of skills. The origin is a

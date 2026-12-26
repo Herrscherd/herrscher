@@ -31,6 +31,9 @@ type fakeIssueForge struct {
 
 func (f *fakeIssueForge) Issues(_ context.Context, _ contracts.ForgeRepoRef, query contracts.IssueQuery, page contracts.PageRequest) (contracts.Page[contracts.Issue], error) {
 	f.queries = append(f.queries, query)
+	if query.Listed() == contracts.IssueClosed {
+		return forgefake.PageAt([][]contracts.Issue{{}}, page.Cursor), nil
+	}
 	return forgefake.PageAt(f.pages, page.Cursor), nil
 }
 

@@ -726,17 +726,23 @@ The `kept` list gives every branch the confirmed call keeps, with its `reason`:
 `{"project", "repo", "base", "fingerprint", "truncated", "candidates",
 "deleted", "kept"}`.
 
-`herrscher forge issues --project=<name> [--repo=<name>] --json` lists the open
-issues of the project's repository, read through the forge of its `origin` remote
-with no session. Pull requests are left out. The answer is
-`{"issues": [...], "truncated": <bool>}`. `herrscher forge pulls` takes the same
-parameters and answers `{"pullRequests": [...], "truncated": <bool>}`, each entry
-with `number`, `title`, `url`, `state` at `open`, `draft`, `head`, `base`,
-`author`, `checks`, `labels` and `updatedAt`. Entries of both listings carry
+`herrscher forge issues --project=<name> [--repo=<name>] --json` lists the issues
+of the project's repository, read through the forge of its `origin` remote with
+no session. Pull requests are left out. The open issues come first, then the
+issues closed in the last two weeks (at most 30). `truncated` tells only about
+the open ones. The answer is `{"issues": [...], "truncated": <bool>}`, each
+entry with its real `state`. `herrscher forge pulls` takes the same parameters
+and answers `{"pullRequests": [...], "truncated": <bool>}`: the open pull
+requests first, with their `checks`, then the most recently merged or closed
+ones (at most 30), without checks. Each entry carries its real `state` (`open`,
+`merged` or `closed`), `number`, `title`, `url`, `draft`, `head`, `base`,
+`author`, `labels` and `updatedAt`. Entries of both listings carry
 `assignees`, the logins the forge gives, and `assignedToYou`, left out when the
 connected account is not known. `forge pulls` goes through the forge's pull
-request listing port. A forge plugin that does not implement that
-port answers a refusal that it cannot list pull requests yet. Both listings are
+request listing port. A forge plugin that does not implement that port answers a
+refusal that it cannot list pull requests yet. A forge that cannot list by state
+serves its open items only. When the closed listing fails for another reason,
+the open items are still served and a warning is logged. Both listings are
 readable by the interface.
 
 ## Messages waiting in a session's queue

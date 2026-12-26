@@ -88,7 +88,7 @@ func viewOfPulls(list sessionforge.PullList) pullListing {
 			Number:       pull.Ref().Number(),
 			Title:        pull.Title(),
 			URL:          pull.URL(),
-			State:        clitext.PullRequestStateID(contracts.PullRequestOpen),
+			State:        clitext.PullRequestStateID(pull.State()),
 			Draft:        pull.Draft(),
 			Head:         pull.Head().String(),
 			Base:         pull.Base().String(),

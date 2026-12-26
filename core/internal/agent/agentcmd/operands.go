@@ -28,10 +28,11 @@ const (
 )
 
 var (
-	errMissingName    = localized.NewSentinel(clitext.HostErrMissingName, "missing name")
-	errMissingNewName = localized.NewSentinel(clitext.HostErrMissingNewName, "missing new name")
-	errMissingSoul    = localized.NewSentinel(clitext.HostErrMissingSoul, "missing soul")
-	errMCPRemoved     = localized.NewSentinel(clitext.HostErrAgentMCPRemoved, "agent create no longer takes --mcp")
+	errMissingName     = localized.NewSentinel(clitext.HostErrMissingName, "missing name")
+	errMissingNewName  = localized.NewSentinel(clitext.HostErrMissingNewName, "missing new name")
+	errMissingSoul     = localized.NewSentinel(clitext.HostErrMissingSoul, "missing soul")
+	errMCPRemoved      = localized.NewSentinel(clitext.HostErrAgentMCPRemoved, "agent create no longer takes --mcp")
+	errOperandConflict = localized.NewSentinel(clitext.HostErrOperandConflict, "the operand was given twice with different values")
 )
 
 func namedAgent(input contracts.Input) (string, error) {
@@ -42,10 +43,41 @@ func namedAgent(input contracts.Input) (string, error) {
 	return slug.Of(name), nil
 }
 
-func newAgent(input contracts.Input) (agent.CreateSpec, error) {
-	text, given := input.Lookup(paramName)
+func operandAt(input contracts.Input, flag string, index int) (string, bool, error) {
+	flagged, hasFlag := input.Lookup(flag)
+	if index >= len(input.Rest) {
+		return flagged, hasFlag, nil
+	}
+	positional := input.Rest[index]
+	if hasFlag && flagged != positional {
+		return "", false, errOperandConflict
+	}
+	return positional, true, nil
+}
+
+func operandName(input contracts.Input) (string, error) {
+	text, given, err := operandAt(input, paramName, 0)
+	if err != nil {
+		return "", err
+	}
 	if !given {
-		return agent.CreateSpec{}, errMissingName
+		return "", errMissingName
+	}
+	return text, nil
+}
+
+func operandAgent(input contracts.Input) (string, error) {
+	text, err := operandName(input)
+	if err != nil {
+		return "", err
+	}
+	return slug.Of(text), nil
+}
+
+func newAgent(input contracts.Input) (agent.CreateSpec, error) {
+	text, err := operandName(input)
+	if err != nil {
+		return agent.CreateSpec{}, err
 	}
 	name := slug.Of(text)
 	if name == "" {

@@ -16753,5 +16753,50 @@
     "id": "cli.state.err.line_comment_person",
     "description": "Message of the state failure ErrLineCommentPerson, rendered at the operator boundary",
     "other": "an agent cannot resolve a thread a person opened"
+  },
+  {
+    "id": "cli.help.param.soul.set_shared.name",
+    "description": "Help of the --name param of the command soul set-shared",
+    "other": "name of the shared file, only USER.md"
+  },
+  {
+    "id": "cli.help.param.soul.set_shared.soul",
+    "description": "Help of the --soul param of the command soul set-shared",
+    "other": "the shared text; an empty text removes it"
+  },
+  {
+    "id": "cli.host.agent.soul_history_empty",
+    "description": "Reply of a host command, no soul version recorded",
+    "other": "no soul version recorded"
+  },
+  {
+    "id": "cli.host.agent.shared_soul_empty",
+    "description": "Reply of a host command, no shared soul",
+    "other": "no shared soul"
+  },
+  {
+    "id": "cli.host.agent.shared_soul_set",
+    "description": "Reply of a host command, shared soul updated",
+    "other": "shared soul {{.Name}} updated (applies to new sessions)."
+  },
+  {
+    "id": "cli.host.agent.shared_soul_cleared",
+    "description": "Reply of a host command, shared soul removed",
+    "other": "shared soul {{.Name}} removed."
+  },
+  {
+    "id": "cli.host.err.shared_soul_name",
+    "description": "Reply of a host command, err shared soul name",
+    "other": "only the shared file USER.md can be set, not {{.Name}}"
+  },
+  {
+    "id": "cli.host.err.operand_conflict",
+    "description": "Reply of a host command, err operand given twice",
+    "other": "the name was given twice with different values"
+  },
+  {
+    "id": "cli.usage.soul.verbs",
+    "description": "Usage line: the soul verbs",
+    "other": "shared soul text delivered to every agent (USER.md)"
   }
 ]

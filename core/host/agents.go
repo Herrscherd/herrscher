@@ -3,6 +3,8 @@ package host
 import (
 	"context"
 	"io"
+	"maps"
+	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -30,13 +32,14 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 		Messages: host.messages,
 		Language: host.lang,
 		Agents: agent.NewRoster(agent.RosterNeeds{
-			Store:          host.agents,
-			Voices:         host.voices,
-			Gateways:       func() []string { return host.gateways },
-			KnowsHost:      host.knowsHost,
-			FallbackVendor: func(modelID string) (string, error) { return host.fallbackVendor(ctx, modelID) },
-			SessionsOf:     host.sessionsOf,
-			Log:            operatorLogger(host.warnings),
+			Store:               host.agents,
+			Voices:              host.voices,
+			Gateways:            func() []string { return host.gateways },
+			KnowsHost:           host.knowsHost,
+			FallbackVendor:      func(modelID string) (string, error) { return host.fallbackVendor(ctx, modelID) },
+			SessionsOf:          host.sessionsOf,
+			PullRequestAgentsOf: host.pullRequestAgentsOf,
+			Log:                 operatorLogger(host.warnings),
 		}),
 	})
 }
@@ -55,6 +58,17 @@ func (h agentHost) fallbackVendor(ctx context.Context, modelID string) (string, 
 		return "", err
 	}
 	return vendor, h.models.CheckChoice(ctx, contracts.Default.Backends(), vendor, modelID)
+}
+
+func (h agentHost) pullRequestAgentsOf() []string {
+	names := make(map[string]bool)
+	sessions := h.store.SnapshotSessions()
+	for index := range sessions {
+		if sessions[index].PullRequest > 0 && sessions[index].Agent != "" {
+			names[sessions[index].Agent] = true
+		}
+	}
+	return slices.Collect(maps.Keys(names))
 }
 
 func (h agentHost) sessionsOf(agentName string) []string {

@@ -54,7 +54,7 @@ func (c commands) remove(_ context.Context, input contracts.Input) (contracts.Re
 }
 
 func (c commands) setSoul(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	name, err := namedAgent(input)
+	name, err := operandAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -66,6 +66,24 @@ func (c commands) setSoul(_ context.Context, input contracts.Input) (contracts.R
 		return contracts.Result{}, err
 	}
 	return c.said(clitext.HostAgentSoulUpdated, clitext.Params{clitext.ParamName: name}), nil
+}
+
+func (c commands) setAvatar(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	name, err := operandAgent(input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	value, given, err := operandAt(input, paramValue, 1)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if !given {
+		return contracts.Result{}, &agent.ProfileValueError{Field: string(agent.FieldAvatar)}
+	}
+	if err := c.Agents.Set(name, agent.FieldAvatar, value); err != nil {
+		return contracts.Result{}, err
+	}
+	return c.said(clitext.HostAgentFieldSet, clitext.Params{clitext.ParamName: name, clitext.ParamField: string(agent.FieldAvatar)}), nil
 }
 
 func (c commands) setReply(_ context.Context, input contracts.Input) (contracts.Result, error) {

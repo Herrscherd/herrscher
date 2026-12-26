@@ -75,6 +75,9 @@ type shownView struct {
 	StablePrefix string           `json:"stablePrefix"`
 	MemoryBudget memoryBudgetView `json:"memoryBudget"`
 	SkillsBudget skillsBudgetView `json:"skillsBudget"`
+	CreatedAt    string           `json:"createdAt,omitempty"`
+	SessionCount int              `json:"sessionCount"`
+	Reviews      []string         `json:"reviews"`
 }
 
 func (c commands) list(_ context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -192,6 +195,9 @@ func viewOfProfile(profile *agent.Profile) shownView {
 		StablePrefix: switchWord(current.StablePrefix),
 		MemoryBudget: memoryBudgetView{RecallTokens: profile.Memory.RecallTokens},
 		SkillsBudget: skillsBudgetView{MenuTokens: profile.Skills.MenuTokens, ExpansionTokens: profile.Skills.ExpansionTokens},
+		CreatedAt:    current.CreatedAt,
+		SessionCount: profile.SessionCount,
+		Reviews:      cli.Rows(profile.Reviews),
 	}
 }
 

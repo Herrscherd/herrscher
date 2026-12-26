@@ -368,7 +368,6 @@ func materializeOverSymlink(t *testing.T, rel string, run func(context.Context, 
 	t.Helper()
 	a := profiledAgent(t, `{"worker": ["alpha"]}`)
 	a.Role = RoleWorker
-	writeAgentFile(t, a, userFile, "USER NOTES")
 	wt := t.TempDir()
 	target := filepath.Join(t.TempDir(), "outside")
 	if err := os.WriteFile(target, []byte("keep"), 0o644); err != nil {

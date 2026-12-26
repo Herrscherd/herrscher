@@ -13,6 +13,10 @@ const (
 	HostAgentCreated                = "cli.host.agent.created"
 	HostAgentListEmpty              = "cli.host.agent.list_empty"
 	HostAgentSoulUpdated            = "cli.host.agent.soul_updated"
+	HostAgentSoulHistoryEmpty       = "cli.host.agent.soul_history_empty"
+	HostAgentSharedSoulEmpty        = "cli.host.agent.shared_soul_empty"
+	HostAgentSharedSoulSet          = "cli.host.agent.shared_soul_set"
+	HostAgentSharedSoulCleared      = "cli.host.agent.shared_soul_cleared"
 	HostAgentRenamed                = "cli.host.agent.renamed"
 	HostAgentDeleted                = "cli.host.agent.deleted"
 	HostAgentDeletedSessions        = "cli.host.agent.deleted_sessions"
@@ -113,6 +117,8 @@ const (
 	HostServiceRebuildUnnamedFailed = "cli.host.service.rebuilt_unversioned_restart_failed"
 	HostSessionBudgetPersist        = "cli.host.session.budget_persist"
 	HostErrMissingSoul              = "cli.host.err.missing_soul"
+	HostErrSharedSoulName           = "cli.host.err.shared_soul_name"
+	HostErrOperandConflict          = "cli.host.err.operand_conflict"
 	HostErrAgentValue               = "cli.host.err.agent_value"
 	HostErrAgentHasBot              = "cli.host.err.agent_has_bot"
 	HostErrAgentSkillsBudgetRead    = "cli.host.err.agent_skills_budget_read"
@@ -230,6 +236,10 @@ func hostKeys() map[Key][]string {
 		HostAgentCreated:                {ParamName, ParamHome},
 		HostAgentListEmpty:              nil,
 		HostAgentSoulUpdated:            {ParamName},
+		HostAgentSoulHistoryEmpty:       nil,
+		HostAgentSharedSoulEmpty:        nil,
+		HostAgentSharedSoulSet:          {ParamName},
+		HostAgentSharedSoulCleared:      {ParamName},
 		HostAgentRenamed:                {ParamName, ParamNewName},
 		HostAgentDeleted:                {ParamName},
 		HostAgentDeletedSessions:        {ParamName, ParamSessions},
@@ -339,6 +349,8 @@ func hostKeys() map[Key][]string {
 		HostErrMissingNewName:           nil,
 		HostErrMissingPath:              nil,
 		HostErrMissingSoul:              nil,
+		HostErrSharedSoulName:           {ParamName},
+		HostErrOperandConflict:          nil,
 		HostErrAgentValue:               {ParamField, ParamValue},
 		HostErrAgentHasBot:              {ParamName},
 		HostErrAgentSkillsBudgetRead:    {ParamName},

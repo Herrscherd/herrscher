@@ -37,7 +37,11 @@ const (
 	verbSetReply           = "set-reply"
 	verbSetSoul            = "set-soul"
 	verbSetTags            = "set-tags"
+	verbShared             = "shared"
+	verbSetShared          = "set-shared"
 	verbShow               = "show"
+	verbSoul               = "soul"
+	verbHistory            = "history"
 )
 
 // Needs is everything the commands are built from. Language is the language of the operator.
@@ -55,11 +59,19 @@ type runner func(ctx context.Context, input contracts.Input) (contracts.Result, 
 
 // Mount adds the agent commands built from needs to reg.
 func Mount(reg *cli.Registry, needs Needs) error {
-	node, err := commands{Needs: needs}.family()
+	agents := commands{Needs: needs}
+	node, err := agents.family()
 	if err != nil {
 		return err
 	}
-	return reg.MountNative(node)
+	if err := reg.MountNative(node); err != nil {
+		return err
+	}
+	soul, err := agents.soulFamily()
+	if err != nil {
+		return err
+	}
+	return reg.MountNative(soul)
 }
 
 func (c commands) family() (contracts.FamilyNode, error) {
@@ -79,7 +91,7 @@ func (c commands) family() (contracts.FamilyNode, error) {
 	node := contracts.Family(
 		cli.TreeName(Family, &failures), contracts.RoleOperator,
 		change(verbCreate, c.create).
-			Param(paramName, clitext.CmdParamAgentCreateName, true).
+			Param(paramName, clitext.CmdParamAgentCreateName, false).
 			Param(paramSoul, clitext.CmdParamAgentCreateSoul, false).
 			Param(paramMCP, clitext.CmdParamAgentCreateMcp, false).Secret().
 			Param(paramBackend, clitext.CmdParamAgentCreateBackend, false).
@@ -89,8 +101,12 @@ func (c commands) family() (contracts.FamilyNode, error) {
 		leaf(verbList, contracts.EffectRead, c.list).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
 		leaf(verbShow, contracts.EffectRead, c.show).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
 			Param(paramName, clitext.CmdParamAgentShowName, true),
+		contracts.Group(cli.TreeName(verbSoul, &failures),
+			leaf(verbHistory, contracts.EffectRead, c.soulHistory).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
+				Param(paramName, clitext.CmdParamAgentShowName, true),
+		),
 		change(verbSetSoul, c.setSoul).
-			Param(paramName, clitext.CmdParamAgentShowName, true).
+			Param(paramName, clitext.CmdParamAgentShowName, false).
 			Param(paramSoul, clitext.CmdParamAgentSetSoulSoul, true),
 		change(verbSetReply, c.setReply).
 			Param(paramName, clitext.CmdParamAgentSetReplyName, false).
@@ -100,7 +116,9 @@ func (c commands) family() (contracts.FamilyNode, error) {
 		changeNamed(verbDelete, c.remove),
 		set(verbSetDescription, agent.FieldDescription),
 		set(verbSetColor, agent.FieldColor),
-		set(verbSetAvatar, agent.FieldAvatar),
+		change(verbSetAvatar, c.setAvatar).
+			Param(paramName, clitext.CmdParamAgentShowName, false).
+			Param(paramValue, clitext.CmdParamAgentValue, false),
 		set(verbSetLanguage, agent.FieldLanguage),
 		set(verbSetTags, agent.FieldTags),
 		set(verbSetModel, agent.FieldModel),
@@ -117,6 +135,18 @@ func (c commands) family() (contracts.FamilyNode, error) {
 			Param(paramName, clitext.CmdParamAgentName, false),
 		change(verbSetDefaultReviewer, c.setDefaultReviewer).
 			Param(paramName, clitext.CmdParamAgentName, false),
+	)
+	return node, errors.Join(failures...)
+}
+
+func (c commands) soulFamily() (contracts.FamilyNode, error) {
+	var failures []error
+	node := contracts.Family(
+		cli.TreeName(verbSoul, &failures), contracts.RoleOperator,
+		contracts.Leaf(cli.TreeName(verbShared, &failures), contracts.EffectRead, c.explained(c.sharedSoul)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
+		contracts.Leaf(cli.TreeName(verbSetShared, &failures), contracts.EffectWrite, c.explained(c.setShared)).Access(agentResource).
+			Param(paramName, clitext.CmdParamSoulSetSharedName, true).
+			Param(paramSoul, clitext.CmdParamSoulSetSharedSoul, true),
 	)
 	return node, errors.Join(failures...)
 }

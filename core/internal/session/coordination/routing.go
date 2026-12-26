@@ -19,14 +19,14 @@ func pickAgent(roster []Agent, task string) (Agent, bool) {
 	words := wordsOf(task)
 	best, bestScore := Agent{}, 0
 	for idx := range roster {
-		score := 0
-		for _, tag := range roster[idx].Tags {
+		agent, score := &roster[idx], 0
+		for _, tag := range agent.Tags {
 			if words[strings.ToLower(tag)] {
 				score++
 			}
 		}
 		if score > bestScore {
-			best, bestScore = roster[idx], score
+			best, bestScore = *agent, score
 		}
 	}
 	return best, bestScore > 0

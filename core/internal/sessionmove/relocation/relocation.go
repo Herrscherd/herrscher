@@ -135,7 +135,7 @@ func (m *Mover) Move(ctx context.Context, request Request) (Receipt, error) {
 		return Receipt{}, err
 	}
 	if request.Caller == session.Name {
-		if err := m.postpone(request); err != nil {
+		if err := m.postpone(ctx, request); err != nil {
 			return Receipt{}, err
 		}
 		return Receipt{Postponed: true}, nil
@@ -148,9 +148,9 @@ func (m *Mover) Stopped() <-chan struct{} {
 	return m.postponed.stopped()
 }
 
-func (m *Mover) postpone(request Request) error {
+func (m *Mover) postpone(ctx context.Context, request Request) error {
 	request.Wait = true
-	return m.postponed.start(request.Session, func(ctx context.Context) {
+	return m.postponed.start(ctx, request.Session, func(ctx context.Context) {
 		if _, err := m.carry(ctx, request); err != nil {
 			m.needs.PostponedFailed(ctx, request, err)
 		}
@@ -179,7 +179,7 @@ func (m *Mover) carry(ctx context.Context, request Request) (Receipt, error) {
 	if err != nil {
 		return Receipt{}, err
 	}
-	if err := m.check(session, request.Host); err != nil {
+	if err = m.check(session, request.Host); err != nil {
 		return Receipt{}, err
 	}
 	leave, err := m.needs.Hosts.Reserve(ctx, request.Host)

@@ -41,7 +41,7 @@ func TestInspectingAProjectionReportsAHandEditedCopyAndChangesNothing(t *testing
 	}
 	before := snapshotTree(t, base)
 
-	edits, err := InspectProjection(base, "alpha", projectionDirs(), nil)
+	edits, err := InspectProjection(base, "alpha")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestInspectingAProjectionListsTheCopyKeptAsideForTheSession(t *testing.T) {
 	}
 	projectSession(t, lib, base, "alpha")
 
-	edits, err := InspectProjection(base, "alpha", projectionDirs(), nil)
+	edits, err := InspectProjection(base, "alpha")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestInspectingAProjectionListsTheCopyKeptAsideForTheSession(t *testing.T) {
 
 func TestInspectingASessionWithoutProjectionReadsNothingAndCreatesNothing(t *testing.T) {
 	base := projectionBase(t)
-	edits, err := InspectProjection(base, "ghost", projectionDirs(), nil)
+	edits, err := InspectProjection(base, "ghost")
 	if err != nil || edits != nil {
 		t.Fatalf("edits = %v, err = %v, want none", edits, err)
 	}
@@ -88,7 +88,7 @@ func TestInspectingAnotherSessionOfAProjectionFindsNoEditsForIt(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)
 	projectSession(t, lib, base, "alpha", "web")
-	edits, err := InspectProjection(base, "ghost", projectionDirs(), nil)
+	edits, err := InspectProjection(base, "ghost")
 	if err != nil || edits != nil {
 		t.Fatalf("edits = %v, err = %v, want none for a session without projection", edits, err)
 	}

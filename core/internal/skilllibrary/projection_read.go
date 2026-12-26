@@ -26,7 +26,7 @@ type SessionSkills struct {
 }
 
 // InspectProjection reads the copies of the session's projection that a person changed by hand, against the digest herrscher recorded for them, and the copies kept aside for the session. It only reads: it takes no lock, creates no directory and writes no manifest, so the projection stays byte for byte as it was. A projection that does not exist holds nothing. A copy whose record entry moves while it is read is read again, up to a few attempts; on the last one, a copy whose entry still moves is left out rather than announced.
-func InspectProjection(base, session string, dirs []string, standings []Standing) ([]ProjectionEdit, error) {
+func InspectProjection(base, session string) ([]ProjectionEdit, error) {
 	return inspectProjection(base, session, func(*os.Root) {})
 }
 

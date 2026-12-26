@@ -69,11 +69,12 @@ type standingsReader func(lib *skilllibrary.Library, uses []skilllibrary.Activat
 
 func sessionStandings(read standingsReader, statePath, dir, session string, live *state.State) ([]skilllibrary.Standing, error) {
 	found, _ := live.FindSession(session)
-	actor, _ := actorOfPrincipal(live, authz.SessionPrincipal(session))
+	actor, actorErr := actorOfPrincipal(live, authz.SessionPrincipal(session))
 	circles := skillCircles{store: live}
-	return read(skilllibrary.Open(skillLibraryRoot(statePath), nil), live.SkillActivationsFor(found.Agent, found.Parent), dir, func(owner skilllibrary.Owner) bool {
+	standings, err := read(skilllibrary.Open(skillLibraryRoot(statePath), nil), live.SkillActivationsFor(found.Agent, found.Parent), dir, func(owner skilllibrary.Owner) bool {
 		return actor.Linked() && circles.Reads(actor, owner)
 	})
+	return standings, errors.Join(actorErr, err)
 }
 
 // SkillProjectionSync returns the sync that brings the projection of the session named session up to date with the skills it may use in dir. It reports the copies a person changed by hand, the copies it set aside because their skill is no longer active for the session, and the active skills the session's person cannot see; when the state or the library cannot be read, it returns an error and leaves the copies in force as they are.
@@ -108,7 +109,7 @@ func sessionSkillsOf(statePath, session string) (skilllibrary.SessionSkills, boo
 		return skilllibrary.SessionSkills{}, true, err
 	}
 	skills := skilllibrary.SessionSkills{Standings: standings}
-	edits, editErr := skilllibrary.InspectProjection(skillProjectionBase(statePath), session, declaration.SkillsDirs(), standings)
+	edits, editErr := skilllibrary.InspectProjection(skillProjectionBase(statePath), session)
 	if editErr != nil {
 		skills.Fault = &skilllibrary.RootFault{Root: filepath.Join(skillProjectionBase(statePath), session), Err: editErr}
 		return skills, true, nil

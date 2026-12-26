@@ -427,29 +427,35 @@ func TestRestartDoesNotOpenTheSameIssueAgain(t *testing.T) {
 	}
 }
 
+const listingPatience = 10 * time.Second
+
 func TestConcurrentTicksOpenOneSession(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
 	h.forge.add(h.issue(14, time.Minute, contracts.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
-	var other sync.WaitGroup
+	var concurrent sync.WaitGroup
 	h.creator.beforeAdd = func() {
 		h.creator.beforeAdd = nil
 		listed := h.forge.nextListing()
-		other.Go(func() {
+		concurrent.Go(func() {
 			if err := h.poll(t); err != nil {
 				t.Errorf("the read started during the opening: %v", err)
 			}
 		})
-		<-listed
+		select {
+		case <-listed:
+		case <-time.After(listingPatience):
+			t.Fatal("the read started during the opening never listed the issues")
+		}
 		if !h.poller.Deciding() {
-			other.Wait()
+			concurrent.Wait()
 		}
 	}
 	if err := h.poll(t); err != nil {
 		t.Errorf("the read that opens the session: %v", err)
 	}
-	other.Wait()
+	concurrent.Wait()
 	if h.creator.count() != 1 || len(h.delivered) != 1 {
 		t.Fatalf("concurrent ticks opened %d sessions and delivered %v, want one session and one task", h.creator.count(), h.delivered)
 	}

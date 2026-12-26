@@ -96,7 +96,11 @@ func TestReviewTriesAFollowWhoseStoreWriteFailsOncePerDay(t *testing.T) {
 	if err := os.Chmod(libDir, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(libDir, 0o700) })
+	t.Cleanup(func() {
+		if err := os.Chmod(libDir, 0o700); err != nil {
+			t.Error(err)
+		}
+	})
 
 	var logged bytes.Buffer
 	loop := &reviewer{service: service, log: slog.New(slog.NewTextHandler(&logged, nil)), rights: allowRights, tried: attempts{}}
@@ -178,7 +182,7 @@ func TestKeepReviewsAtOneMinuteThenEveryTenMinutes(t *testing.T) {
 		var passes atomic.Int32
 		rights := func() (skilllibrary.Permit, error) {
 			passes.Add(1)
-			return allowAll, nil
+			return allowRights()
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		done := make(chan struct{})
@@ -188,7 +192,7 @@ func TestKeepReviewsAtOneMinuteThenEveryTenMinutes(t *testing.T) {
 		}()
 		start := time.Now()
 		expect := func(offset time.Duration, want int32) {
-			time.Sleep(start.Add(offset).Sub(time.Now()))
+			time.Sleep(time.Until(start.Add(offset)))
 			synctest.Wait()
 			if got := passes.Load(); got != want {
 				t.Fatalf("%v after the start: %d reviews, want %d", offset, got, want)

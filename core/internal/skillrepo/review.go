@@ -105,7 +105,7 @@ func (s *Service) reviewOne(parent context.Context, followID int, permit skillli
 
 // Keep reviews the due followed repositories until ctx ends: a first pass shortly after the start, then one every ten minutes, with the permit rights returns.
 func (s *Service) Keep(ctx context.Context, log *slog.Logger, rights func() (skilllibrary.Permit, error)) {
-	loop := &reviewer{service: s, log: log, rights: rights, tried: attempts{}}
+	loop := &reviewer{service: s, log: log, rights: rights, tried: make(attempts)}
 	first := time.NewTimer(reviewFirstPass)
 	defer first.Stop()
 	ticker := time.NewTicker(reviewEvery)

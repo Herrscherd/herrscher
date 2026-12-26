@@ -3,7 +3,6 @@ package skillrepo
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -305,7 +304,7 @@ func TestKeepReturnsAtOnceWhenItsContextEnds(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		service.Keep(ctx, slog.New(slog.NewTextHandler(io.Discard, nil)), func() (skilllibrary.Permit, error) { return allowAll, nil })
+		service.Keep(ctx, slog.New(slog.DiscardHandler), func() (skilllibrary.Permit, error) { return allowAll, nil })
 	}()
 	cancel()
 	select {

@@ -28,7 +28,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 const fakeSignInLink = connectorstest.Link + "box"
@@ -201,7 +201,7 @@ func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	if strings.Contains(watched, connectorstest.Link) || !strings.Contains(watched, "alpha add box") {
 		t.Fatalf("session watch as the session = %q, want the add announced and never the link", watched)
 	}
-	transcript := state.ReadTranscript(discardLogger(), state.TranscriptPath(rig.partDir, "s1"), 0)
+	transcript := transcripts.Read(discardLogger(), transcripts.Path(rig.partDir, "s1"), 0)
 	if raw, err := json.Marshal(transcript); err != nil || strings.Contains(string(raw), connectorstest.Link) {
 		t.Fatalf("the transcript that session log and session history read holds the link: %s, %v", raw, err)
 	}

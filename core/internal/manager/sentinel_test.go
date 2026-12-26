@@ -14,7 +14,7 @@ var catalogKeyShape = regexp.MustCompile(`^[a-z]+(\.[a-z_]+)+$`)
 func TestSentinelsReadAsEnglishSentences(t *testing.T) {
 	sentinels := []error{
 		ErrCloneUnsupported, ErrConflictingChannel, ErrConflictingPlacement,
-		ErrExplicitCmdRefused, ErrMissingChannel, ErrMissingName, ErrMissingPath,
+		ErrExplicitCmdRefused, ErrMissingName,
 		ErrMissingTo, ErrModelRequired,
 		ErrNoHostRegistered, ErrSessionLimit,
 		ErrAccountVendor, ErrSessionCloseUnsaved,
@@ -41,7 +41,7 @@ func TestAccountVendorErrorIsFrozenInEnglishAndFrench(t *testing.T) {
 		t.Fatalf("en notice = %q, want %q", renderNotice(t, i18n.English, err), want)
 	}
 	french := newAccountHandler(t, func(_, _ string) error { return nil }, unresolved)
-	french.SetLanguage(i18n.French)
+	french.SetLanguageSource(speaking(i18n.French))
 	frErr := french.checkAccount(runtimeChoice{}, "ghost")
 	if want := `erreur inattendue : compte "ghost" : aucun fournisseur de backend n'est connu pour cette session : passez --vendor, ou réglez HERRSCHER_BACKEND : no backend`; renderNotice(t, i18n.French, frErr) != want {
 		t.Fatalf("fr notice = %q, want %q", renderNotice(t, i18n.French, frErr), want)

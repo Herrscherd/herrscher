@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestHandoffSeedHasNoEmptyAssistantLine(t *testing.T) {
-	seed := buildHandoffSeed([]state.TranscriptEntry{
+	seed := buildHandoffSeed([]transcripts.Entry{
 		{Role: "user", Text: "question"},
 		{Role: "assistant", Text: "", Displayed: "SHOWN-ONLY-NOTICE"},
 	}, "full")
@@ -21,7 +21,7 @@ func TestHandoffSeedHasNoEmptyAssistantLine(t *testing.T) {
 }
 
 func TestHandoffSeedReadsTextNotDisplayedText(t *testing.T) {
-	seed := buildHandoffSeed([]state.TranscriptEntry{
+	seed := buildHandoffSeed([]transcripts.Entry{
 		{Role: "assistant", Text: "hello", Displayed: "hello\n\nSHOWN-ONLY-NOTICE"},
 	}, "full")
 	if strings.Contains(seed, "SHOWN-ONLY-NOTICE") {

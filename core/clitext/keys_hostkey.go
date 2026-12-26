@@ -59,6 +59,15 @@ const (
 	HostFaultPriceAmount          = "cli.host.fault.price_amount"
 	HostFaultPriceCurrency        = "cli.host.fault.price_currency"
 	HostFaultStartAtInvalid       = "cli.host.fault.start_at_invalid"
+	HostFaultStartCommandQuote    = "cli.host.fault.start_command_quote"
+	HostFaultStartNoCommand       = "cli.host.fault.start_no_command"
+	HostFaultStartInProgress      = "cli.host.fault.start_in_progress"
+	HostFaultAlreadyReachable     = "cli.host.fault.already_reachable"
+	HostFaultStartExit            = "cli.host.fault.start_exit"
+	HostFaultStartExitSilent      = "cli.host.fault.start_exit_silent"
+	HostFaultStartMissing         = "cli.host.fault.start_missing"
+	HostFaultStillSilent          = "cli.host.fault.still_silent"
+	HostStarted                   = "cli.host.start.done"
 	HostFaultSSHTargetDash        = "cli.host.fault.ssh_target_dash"
 	HostFaultSetNothing           = "cli.host.fault.set_nothing"
 	HostFaultKeyFormat            = "cli.host.fault.key_format"
@@ -94,6 +103,9 @@ const (
 	CmdParamHostSetHourlyPrice    = "cli.help.param.host.set.hourly_price"
 	CmdParamHostSetCurrency       = "cli.help.param.host.set.currency"
 	CmdParamHostSetStartAt        = "cli.help.param.host.set.start_at"
+	CmdParamHostAddStartCommand   = "cli.help.param.host.add.start_command"
+	CmdParamHostSetStartCommand   = "cli.help.param.host.set.start_command"
+	CmdParamHostStartName         = "cli.help.param.host.start.name"
 )
 
 // Parameter names of host key pinning and host load replies.
@@ -198,5 +210,17 @@ func hostKeyKeys() map[Key][]string {
 		CmdParamHostSetHourlyPrice:    nil,
 		CmdParamHostSetCurrency:       nil,
 		CmdParamHostSetStartAt:        nil,
+		HostFaultStartCommandQuote:    nil,
+		HostFaultStartNoCommand:       nil,
+		HostFaultStartInProgress:      nil,
+		HostFaultAlreadyReachable:     nil,
+		HostFaultStartExit:            {ParamCode, ParamOutput},
+		HostFaultStartExitSilent:      {ParamCode},
+		HostFaultStartMissing:         {ParamCommand},
+		HostFaultStillSilent:          nil,
+		HostStarted:                   {ParamHost},
+		CmdParamHostAddStartCommand:   nil,
+		CmdParamHostSetStartCommand:   nil,
+		CmdParamHostStartName:         nil,
 	}
 }

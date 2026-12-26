@@ -39,6 +39,14 @@ type fakeForge struct {
 	conditional bool
 	failNext    bool
 	notModified int
+	listed      chan struct{}
+}
+
+func (f *fakeForge) nextListing() <-chan struct{} {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.listed = make(chan struct{})
+	return f.listed
 }
 
 func (f *fakeForge) touch(number int, updated time.Duration) {
@@ -91,6 +99,10 @@ func (f *fakeForge) Issues(_ context.Context, _ contracts.ForgeRepoRef, query co
 		f.failNext = false
 		return contracts.Page[contracts.Issue]{}, errForgeDown
 	}
+	if f.listed != nil {
+		close(f.listed)
+		f.listed = nil
+	}
 	return contracts.Page[contracts.Issue]{Items: f.selected(query)}, nil
 }
 
@@ -125,6 +137,7 @@ type recordingCreator struct {
 	failNext   bool
 	closeFails bool
 	store      *state.State
+	beforeAdd  func()
 	afterAdd   func()
 }
 
@@ -148,6 +161,9 @@ func (c *recordingCreator) Close(_ context.Context, name string, _ bool) (contra
 func (c *recordingCreator) Create(ctx context.Context, spec contracts.CreateSession) (contracts.Result, error) {
 	if err := ctx.Err(); err != nil {
 		return contracts.Result{}, err
+	}
+	if c.beforeAdd != nil {
+		c.beforeAdd()
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -411,25 +427,44 @@ func TestRestartDoesNotOpenTheSameIssueAgain(t *testing.T) {
 	}
 }
 
+const listingPatience = 10 * time.Second
+
+func (h *harness) readDuringTheOpening(concurrent *sync.WaitGroup) {
+	h.t.Helper()
+	listed := h.forge.nextListing()
+	concurrent.Go(func() {
+		if err := h.poll(h.t); err != nil {
+			h.t.Errorf("the read started during the opening: %v", err)
+		}
+	})
+	select {
+	case <-listed:
+	case <-time.After(listingPatience):
+		h.t.Error("the read started during the opening never listed the issues")
+		return
+	}
+	lockFree := !h.poller.Deciding()
+	if lockFree {
+		concurrent.Wait()
+	}
+}
+
 func TestConcurrentTicksOpenOneSession(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
 	h.forge.add(h.issue(14, time.Minute, contracts.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
-	other := h.newPoller(h.store)
-	var wg sync.WaitGroup
-	for _, poller := range []*issuetrigger.Poller{h.poller, other} {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if err := poller.Read(context.Background(), h.target); err != nil {
-				t.Error(err)
-			}
-		}()
+	var concurrent sync.WaitGroup
+	h.creator.beforeAdd = func() {
+		h.creator.beforeAdd = nil
+		h.readDuringTheOpening(&concurrent)
 	}
-	wg.Wait()
-	if h.creator.count() != 1 {
-		t.Fatalf("concurrent ticks opened %d sessions, want 1", h.creator.count())
+	if err := h.poll(t); err != nil {
+		t.Errorf("the read that opens the session: %v", err)
+	}
+	concurrent.Wait()
+	if h.creator.count() != 1 || len(h.delivered) != 1 {
+		t.Fatalf("concurrent ticks opened %d sessions and delivered %v, want one session and one task", h.creator.count(), h.delivered)
 	}
 }
 

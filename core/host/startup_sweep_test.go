@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/stagingtest"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestLoadHubStateSweepsTheStagingFilesOfTheState(t *testing.T) {
@@ -17,12 +17,12 @@ func TestLoadHubStateSweepsTheStagingFilesOfTheState(t *testing.T) {
 	fresh := filepath.Join(dir, ".state.json.4242581")
 	stagingtest.Plant(t, stale, time.Hour)
 	stagingtest.Plant(t, fresh, time.Second)
-	transcripts := state.TranscriptsDir(dir)
-	if err := os.MkdirAll(transcripts, 0o700); err != nil {
+	kept := transcripts.Dir(dir)
+	if err := os.MkdirAll(kept, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	ghostStale := filepath.Join(transcripts, ".ghost.jsonl.4242582")
-	ghostFresh := filepath.Join(transcripts, ".ghost.jsonl.4242583")
+	ghostStale := filepath.Join(kept, ".ghost.jsonl.4242582")
+	ghostFresh := filepath.Join(kept, ".ghost.jsonl.4242583")
 	stagingtest.Plant(t, ghostStale, time.Hour)
 	stagingtest.Plant(t, ghostFresh, time.Second)
 
@@ -38,12 +38,12 @@ func TestLoadHubStateSweepsTheStagingFilesOfTheState(t *testing.T) {
 
 func TestSweepTranscriptStagingCoversSessionsAbsentFromState(t *testing.T) {
 	partDir := t.TempDir()
-	transcripts := state.TranscriptsDir(partDir)
-	if err := os.MkdirAll(transcripts, 0o700); err != nil {
+	kept := transcripts.Dir(partDir)
+	if err := os.MkdirAll(kept, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	ghostStale := filepath.Join(transcripts, ".ghost.jsonl.4242590")
-	ghostFresh := filepath.Join(transcripts, ".ghost.jsonl.4242591")
+	ghostStale := filepath.Join(kept, ".ghost.jsonl.4242590")
+	ghostFresh := filepath.Join(kept, ".ghost.jsonl.4242591")
 	stagingtest.Plant(t, ghostStale, time.Hour)
 	stagingtest.Plant(t, ghostFresh, time.Second)
 

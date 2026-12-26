@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -61,7 +63,7 @@ func (h *Handler) RefreshMCP(ctx context.Context, name string) error {
 func (h *Handler) refreshMCPLocked(ctx context.Context, name string) error {
 	sess, found := h.st.FindSession(name)
 	if !found {
-		return &SessionNotFoundError{Name: name}
+		return &roster.NotFoundError{Name: name}
 	}
 	if sess.Worktree == "" {
 		return nil

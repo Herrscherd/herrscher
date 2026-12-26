@@ -93,6 +93,9 @@ func (r *Reporter) Report(ctx context.Context, query Query) Snapshot {
 	}
 	now := r.needs.Ledger.LocalNow()
 	spend, notes := r.spend(views.ranged, query, now)
+	if previous, covered := r.previousCost(query, now); covered {
+		spend.PreviousCost = &previous
+	}
 	limits := <-read
 	r.countProjects(limits)
 	tallied := AttachTallies(limits, views.week)
@@ -273,4 +276,24 @@ func (r *Reporter) countProjects(limits []AccountLimits) {
 	for index := range limits {
 		limits[index].ProjectCount = counts[AccountKey{Vendor: limits[index].Vendor, Account: limits[index].Account}]
 	}
+}
+
+func (r *Reporter) previousCost(query Query, now time.Time) (float64, bool) {
+	end := query.Range.previousEnd(now)
+	since := query.Range.Since(end)
+	if truncDay(since).Before(truncDay(now.Add(-Retention))) {
+		return 0, false
+	}
+	ledger, err := r.needs.Ledger.RecordsFrom(since)
+	if err != nil {
+		return 0, false
+	}
+	window, notes := r.withTranscripts(query.filter(ledger), query, since)
+	if notes.pending || notes.unreadable > 0 {
+		return 0, false
+	}
+	window = slices.DeleteFunc(window, func(record Record) bool {
+		return record.Time.Before(since) || !record.Time.Before(end)
+	})
+	return Summarize(window, query.Range, end, query.Account).Cost, true
 }

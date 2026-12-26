@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/statesavestest"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestARollbackThatCannotPersistIsReported(t *testing.T) {
@@ -22,7 +23,7 @@ func TestARollbackThatCannotPersistIsReported(t *testing.T) {
 	}
 	statesavestest.Block(t, path)
 	sup := &fakeSup{}
-	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{}, sup, &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st))
+	h := NewHandler(clitext.NewMessages(), &fakeChannelAdmin{}, sup, &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st), transcripts.NewCache(quietLog()))
 
 	err := h.rollbackSwitch("beta", "banyan", "", "", "")
 	if err == nil {

@@ -251,10 +251,10 @@ func (s *State) SetAccountCarried(name string, read AccountRecord, account, toke
 	return false, nil
 }
 
-// SetBackendTarget re-points a live session's backend: it rewrites Vendor and the
-// opaque Cmd string (which carries model+effort) and clears the resume token,
-// which is backend-specific and meaningless once the vendor/model changes. It also
-// drops the interrupted-turn mark, which belongs to the previous backend. The
+// SetBackendTarget re-points a live session's backend: it rewrites Vendor, the
+// opaque Cmd string (which carries model+effort) and ModelID. The resume token and
+// the interrupted-turn mark are backend-specific, so they are cleared only when the
+// vendor changes; a model change inside the same vendor keeps the conversation. The
 // caller restarts the supervised child so the new values take effect. A failed
 // save restores the session as it was in memory. Returns false when no session
 // matches name, and the persistence error when the new target could not be
@@ -271,8 +271,10 @@ func (s *State) SetBackendTarget(name, vendor, cmd, modelID string) (bool, error
 		sess.Vendor = vendor
 		sess.Cmd = cmd
 		sess.ModelID = modelID
-		sess.ResumeToken = ""
-		sess.InterruptedTurn = ""
+		if vendor != previous.Vendor {
+			sess.ResumeToken = ""
+			sess.InterruptedTurn = ""
+		}
 		if err := s.saveLocked(); err != nil {
 			*sess = previous
 			return true, err
@@ -320,6 +322,17 @@ func (s *State) SetSessionLanguage(name, lang string) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// SetSessionCmd stores the launch command of the named session, which carries its effort, and keeps its resume token. It reports false when no session has the name.
+func (s *State) SetSessionCmd(name, cmd string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.sessionIndexLocked(name)
+	if !ok {
+		return false, nil
+	}
+	return true, setAndSaveLocked(s, &s.Sessions[idx].Cmd, cmd)
 }
 
 // SetSessionTitle stores the title of the named session and persists it only when it changes. It reports false when no session has the name.

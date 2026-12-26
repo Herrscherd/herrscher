@@ -117,9 +117,7 @@ func TestALocalSessionJoiningAProjectOnAnotherHostIsWrittenInFrench(t *testing.T
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "demo", Repo: "app"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h.langMu.Lock()
-	h.lang = i18n.French
-	h.langMu.Unlock()
+	h.SetLanguageSource(speaking(i18n.French))
 	_, err := h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "app"))
 	want, textErr := h.messages.Text(i18n.French, clitext.ProjectHostNotDeclared, clitext.Params{clitext.ParamProject: "app"})
 	if textErr != nil {

@@ -1,34 +1,23 @@
 package state
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
+)
 
 // ClosedAgentsLimit bounds how many closed sub-agents a parent session keeps, the newest ones.
 const ClosedAgentsLimit = 20
 
-// AgentStatus says where a sub-agent's last turn ended when it was closed.
-type AgentStatus string
-
-// AgentReplied, AgentInterrupted and AgentOpen are the statuses a closed sub-agent can carry.
-const (
-	AgentReplied     AgentStatus = "replied"
-	AgentInterrupted AgentStatus = "interrupted"
-	AgentOpen        AgentStatus = "open"
-)
-
-// AgentStatuses lists every status a closed sub-agent can carry.
-func AgentStatuses() []AgentStatus {
-	return []AgentStatus{AgentReplied, AgentInterrupted, AgentOpen}
-}
-
 // ClosedAgent is what a parent session keeps of a sub-agent once that sub-agent is closed.
 type ClosedAgent struct {
-	Name       string      `json:"name"`
-	Status     AgentStatus `json:"status"`
-	EndedAt    string      `json:"endedAt"`
-	Transcript string      `json:"transcript,omitempty"`
-	BusyMs     int         `json:"busyMs,omitempty"`
-	Cost       float64     `json:"cost,omitempty"`
-	Person     string      `json:"person,omitempty"`
+	Name       string              `json:"name"`
+	Status     transcripts.Outcome `json:"status"`
+	EndedAt    string              `json:"endedAt"`
+	Transcript string              `json:"transcript,omitempty"`
+	BusyMs     int                 `json:"busyMs,omitempty"`
+	Cost       float64             `json:"cost,omitempty"`
+	Person     string              `json:"person,omitempty"`
 }
 
 // RemoveSessionRecordingClosedAgent drops the session name and, when it has a parent still present, appends agent to that parent's closed sub-agents. Both change in one save and both revert if the save fails. It returns the archived transcripts that no closed sub-agent names any more once the save is written, agent's own archive included when no live parent recorded it.

@@ -9,7 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestDeliverHandoffWithoutRecordedTurnsSendsNothing(t *testing.T) {
@@ -27,7 +27,7 @@ func TestDeliverHandoffWithoutRecordedTurnsSendsNothing(t *testing.T) {
 func TestDeliverHandoffSendsTheEarlierTurnsToTheSession(t *testing.T) {
 	transcript := filepath.Join(t.TempDir(), "alpha.jsonl")
 	for _, entry := range entries(2) {
-		if err := state.AppendTranscript(quietLog(), transcript, entry); err != nil {
+		if err := transcripts.Append(quietLog(), transcript, entry); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -47,7 +47,7 @@ func TestDeliverHandoffSendsTheEarlierTurnsToTheSession(t *testing.T) {
 
 func TestDeliverHandoffGivesUpWhenTheSessionNeverTakesIt(t *testing.T) {
 	transcript := filepath.Join(t.TempDir(), "alpha.jsonl")
-	if err := state.AppendTranscript(quietLog(), transcript, entries(1)[0]); err != nil {
+	if err := transcripts.Append(quietLog(), transcript, entries(1)[0]); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -64,7 +64,7 @@ func TestDeliverHandoffGivesUpWhenTheSessionNeverTakesIt(t *testing.T) {
 
 func TestDeliverHandoffAnnouncesAGivenUpSeedOnceNotPerAttempt(t *testing.T) {
 	transcript := filepath.Join(t.TempDir(), "alpha.jsonl")
-	if err := state.AppendTranscript(quietLog(), transcript, entries(1)[0]); err != nil {
+	if err := transcripts.Append(quietLog(), transcript, entries(1)[0]); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 400*time.Millisecond)

@@ -7,7 +7,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/participants"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -21,7 +23,7 @@ func eventTap(publish func(string, contracts.Event), session string) func(contra
 func (h *hub) liveSink(sess state.Session) sessionSink {
 	return sessionSink{
 		Marks: liveMarks{hub: h, session: sess},
-		Transcript: func(e state.TranscriptEntry) error {
+		Transcript: func(e transcripts.Entry) error {
 			err := h.appendTranscript(sess.Name, e)
 			if err != nil {
 				warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), err, clitext.WarnSessionTranscript, map[string]any{clitext.ParamName: sess.Name})
@@ -34,7 +36,7 @@ func (h *hub) liveSink(sess state.Session) sessionSink {
 		Participant: func(personID string) {
 			end := h.persists.Begin()
 			defer end()
-			_, err := state.AppendParticipant(h.log, state.ParticipantsPath(h.partDir, sess.Name), personID)
+			_, err := participants.Append(h.log, participants.Path(h.partDir, sess.Name), personID)
 			obs.LogCleanup(err)
 		},
 		Project: func(pinned string) {

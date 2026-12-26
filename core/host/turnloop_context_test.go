@@ -6,25 +6,25 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func recordedTurn(t *testing.T, events ...contracts.Event) state.TranscriptEntry {
+func recordedTurn(t *testing.T, events ...contracts.Event) transcripts.Entry {
 	t.Helper()
 	a := &fanRecorder{}
 	a.feed("vas-y")
 	toBridge := make(chan contracts.Event, 8)
 	fromBridge := make(chan contracts.Event, 8)
-	entries := make(chan state.TranscriptEntry, 8)
+	entries := make(chan transcripts.Entry, 8)
 	d := testDriver(driverNeeds{
 		name:      "s1",
 		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
 		link:      bridgelink.New(toBridge, fromBridge),
-		sink:      sessionSink{Transcript: func(e state.TranscriptEntry) error { entries <- e; return nil }},
+		sink:      sessionSink{Transcript: func(e transcripts.Entry) error { entries <- e; return nil }},
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)

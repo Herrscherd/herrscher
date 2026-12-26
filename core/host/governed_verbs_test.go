@@ -76,6 +76,7 @@ func governedReads() []string {
 		"skill proposals",
 		"skill repo list",
 		"skill show",
+		"skill usage",
 		"skill versions",
 		"ui apps get",
 		"ui apps list",
@@ -142,6 +143,7 @@ func governedLevels() map[string]contracts.Level {
 	m["host provision"] = contracts.LevelAdmin
 	m["host rm"] = contracts.LevelAdmin
 	m["host set"] = contracts.LevelAdmin
+	m["host start"] = contracts.LevelAdmin
 	m["host trust"] = contracts.LevelAdmin
 	m["mcp add"] = contracts.LevelAdmin
 	m["mcp connect"] = contracts.LevelWrite

@@ -30,24 +30,49 @@ func (plainVoice) Reply(key clitext.Key, _ clitext.Params, _ vault.KeyHome) (str
 
 func (plainVoice) Failure(err error) error { return err }
 
+type choices struct {
+	kind   string
+	unseen error
+	unkept error
+}
+
+func (c *choices) Kind(context.Context, string) (string, error) { return c.kind, c.unseen }
+
+func (c *choices) ChannelRef(channel string) string { return "#" + channel }
+
+func (c *choices) HomeKinds() []string { return []string{"category", "forum"} }
+
+func (c *choices) RecordHome(string, string) error { return c.unkept }
+
+func (c *choices) RecordSource(string) error { return c.unkept }
+
+func (c *choices) RecordLanguage(string) error { return c.unkept }
+
 type rig struct {
 	registry *cli.Registry
+	chosen   *choices
+	spoken   i18n.Language
 	asked    []string
 	unheard  error
 }
 
 func newRig(t *testing.T, path string, plugins []contracts.Plugin) *rig {
 	t.Helper()
-	built := &rig{registry: cli.NewRegistry(clitext.NewMessages())}
+	built := &rig{registry: cli.NewRegistry(clitext.NewMessages()), chosen: &choices{}, spoken: i18n.English}
 	file := func() string { return path }
 	variables := settings.NewVariables(settings.Places{File: file, Vault: vault.DefaultDir})
 	needs := Needs{
 		Messages:  clitext.NewMessages(),
-		Language:  func() i18n.Language { return i18n.English },
+		Language:  func() i18n.Language { return built.spoken },
 		Variables: variables,
 		Plugins:   settings.NewPlugins(func() []contracts.Plugin { return plugins }, variables),
 		Config:    settings.NewConfig(file),
-		Vault:     func(i18n.Language) VaultVoice { return plainVoice{} },
+		Daemon: settings.NewDaemon(settings.DaemonNeeds{
+			Channels: built.chosen,
+			Ledger:   built.chosen,
+			Speak:    func(lang i18n.Language) { built.spoken = lang },
+		}),
+		Vault: func(i18n.Language) VaultVoice { return plainVoice{} },
 		AskOperator: func(session, key, reason string) error {
 			built.asked = []string{session, key, reason}
 			return built.unheard

@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -46,7 +47,7 @@ type oneShotSeedRuntime struct {
 	warnings        io.Writer
 	sessionLanguage func(name string) languageSource
 	publish         func(session string, event contracts.Event)
-	record          func(session string, entry state.TranscriptEntry) error
+	record          func(session string, entry transcripts.Entry) error
 	recordUsage     func(ctx context.Context, sess state.Session, records []usage.Record)
 	resume          func(session, token string)
 	clearTaskDone   func(session string)
@@ -57,6 +58,7 @@ type oneShotSeedRuntime struct {
 	asked           *consent.Broker
 	localRun        bool
 	persists        *inflight.Writes
+	memories        memorySource
 	joinGrace       time.Duration
 	holder          connectionHolder
 }
@@ -83,10 +85,10 @@ func withOneShotSeedRuntime(ctx context.Context, provide func() oneShotSeedRunti
 	return context.WithValue(ctx, oneShotSeedRuntimeKey{}, provide)
 }
 
-func oneShotSeedRuntimeFrom(ctx context.Context, messages *clitext.Messages, newOneShot func() *inflight.Writes) oneShotSeedRuntime {
+func oneShotSeedRuntimeFrom(ctx context.Context, sessions *sessionTable) oneShotSeedRuntime {
 	provide, ok := ctx.Value(oneShotSeedRuntimeKey{}).(func() oneShotSeedRuntime)
 	if !ok {
-		return oneShotSeedRuntime{messages: messages, persists: newOneShot(), localRun: true}
+		return oneShotSeedRuntime{messages: sessions.messages, persists: sessions.oneShotPersists(), memories: sessions.memories, localRun: true}
 	}
 	return provide()
 }
@@ -125,11 +127,11 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 		runtime.clearTaskDone = clearTaskDoneIn(store)
 	}
 	memProject, _ := sess.MemoryRoots()
-	orch, mem, err := seedOrchestrator(ctx, runtime.messages, sess, store.ProjectGoverned(memProject), store.ExecutionDefaults().LearnedSkills)
+	orch, release, err := seedOrchestrator(ctx, runtime.memories, sess, store.ProjectGoverned(memProject), store.ExecutionDefaults().LearnedSkills)
 	if err != nil {
 		return "", LocalizeError(runtime.messages, runtime.languageOf(sess)(), err)
 	}
-	return runOneShotSeedWithIDRuntime(ctx, sess, task, turnID, orch, runtime, mem)
+	return runOneShotSeedWithIDRuntime(ctx, sess, task, turnID, orch, runtime, release)
 }
 
 func clearTaskDoneIn(store *state.State) func(session string) {
@@ -291,7 +293,7 @@ func (r oneShotSeedRuntime) publisherThrough(gate *seedGate, sess state.Session)
 func (r oneShotSeedRuntime) sinkThrough(gate *seedGate, sess state.Session) sessionSink {
 	var sink sessionSink
 	if r.record != nil {
-		sink.Transcript = func(entry state.TranscriptEntry) error {
+		sink.Transcript = func(entry transcripts.Entry) error {
 			var err error
 			gate.admit(clitext.SeedLateTranscript, func() { err = r.record(sess.Name, entry) })
 			return err

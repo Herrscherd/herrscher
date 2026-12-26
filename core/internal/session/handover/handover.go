@@ -6,6 +6,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -159,7 +161,7 @@ func (d *Desk) keepConnection(order Order) error {
 func (d *Desk) find(name string) (Session, error) {
 	session, found := d.needs.Sessions.Find(name)
 	if !found {
-		return Session{}, &MissingSessionError{Name: name}
+		return Session{}, &roster.NotFoundError{Name: name}
 	}
 	return session, nil
 }

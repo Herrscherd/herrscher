@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -19,6 +20,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/skillopening"
+	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 const (
@@ -169,16 +172,21 @@ func holding(nodes ...contracts.Node) memory {
 }
 
 type bench struct {
-	root     string
-	home     string
-	registry *cli.Registry
-	library  *skilllibrary.Library
-	circles  circles
-	projects projects
-	uses     uses
-	sessions *sessions
-	memory   memory
-	settings Settings
+	root           string
+	home           string
+	registry       *cli.Registry
+	library        *skilllibrary.Library
+	circles        circles
+	projects       projects
+	uses           uses
+	sessions       *sessions
+	memory         memory
+	settings       Settings
+	openings       []skillopening.Opening
+	unreadableDays []string
+	budgets        map[string]skills.Budget
+	budgetErrs     map[string]error
+	now            time.Time
 }
 
 func (b *bench) ProjectID(name string) (string, bool) {
@@ -195,15 +203,18 @@ func newBench(t *testing.T) *bench {
 	t.Setenv("HOME", home)
 	root := filepath.Join(t.TempDir(), "skill-library")
 	b := &bench{
-		root:     root,
-		home:     home,
-		registry: cli.NewRegistry(clitext.NewMessages()),
-		library:  skilllibrary.Open(root, nil),
-		circles:  make(circles),
-		uses:     uses{byDefault: make(map[string]skilllibrary.Activation), byAgent: make(map[string]map[string]skilllibrary.Activation)},
-		sessions: &sessions{byName: make(map[string]skilllibrary.SessionSkills)},
-		memory:   holding(),
-		settings: Settings{Offered: true},
+		root:       root,
+		home:       home,
+		registry:   cli.NewRegistry(clitext.NewMessages()),
+		library:    skilllibrary.Open(root, nil),
+		circles:    make(circles),
+		uses:       uses{byDefault: make(map[string]skilllibrary.Activation), byAgent: make(map[string]map[string]skilllibrary.Activation)},
+		sessions:   &sessions{byName: make(map[string]skilllibrary.SessionSkills)},
+		memory:     holding(),
+		settings:   Settings{Offered: true},
+		budgets:    make(map[string]skills.Budget),
+		budgetErrs: make(map[string]error),
+		now:        time.Date(2026, time.December, 26, 12, 0, 0, 0, time.UTC),
 	}
 	family, err := Family(Needs{
 		Messages: clitext.NewMessages(),
@@ -221,6 +232,9 @@ func newBench(t *testing.T) *bench {
 		Settings: func() Settings { return b.settings },
 		Projects: b,
 		Sessions: b.sessions,
+		Openings: b.openingsBetween,
+		Budgets:  func(agent string) (skills.Budget, error) { return b.budgets[agent], b.budgetErrs[agent] },
+		Clock:    func() time.Time { return b.now },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -229,6 +243,16 @@ func newBench(t *testing.T) *bench {
 		t.Fatal(err)
 	}
 	return b
+}
+
+func (b *bench) openingsBetween(since, now time.Time) ([]skillopening.Opening, []string, error) {
+	var found []skillopening.Opening
+	for _, opening := range b.openings {
+		if !opening.Time.Before(since) && !opening.Time.After(now) {
+			found = append(found, opening)
+		}
+	}
+	return found, b.unreadableDays, nil
 }
 
 func acting(ctx context.Context) (authz.Actor, error) {

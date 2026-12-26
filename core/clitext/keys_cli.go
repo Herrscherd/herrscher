@@ -18,9 +18,6 @@ const (
 	FlagChannel                 = "cli.flag.channel"
 	FlagChannelShort            = "cli.flag.channel_short"
 	ParamMissing                = "cli.param.missing"
-	TerminalNoSessionControl    = "cli.terminal.no_session_control"
-	TerminalNotAvailable        = "cli.terminal.not_available"
-	TerminalSessionUnbound      = "cli.terminal.session_unbound"
 	FlagUnknown                 = "cli.flag.unknown"
 	FlagNeedsValue              = "cli.flag.needs_value"
 	FirstRunHint                = "cli.first_run.hint"
@@ -51,9 +48,6 @@ func cliKeys() map[Key][]string {
 		ParamMissing:                {ParamCommand, ParamName},
 		FlagUnknown:                 {ParamCommand, ParamName},
 		FlagNeedsValue:              {ParamCommand, ParamName},
-		TerminalNoSessionControl:    nil,
-		TerminalNotAvailable:        {ParamCommand, ParamAllowed},
-		TerminalSessionUnbound:      nil,
 		FirstRunHint:                {ParamCommand},
 		PluginEnvPrefixRefused:      {ParamKind, ParamPrefix, ParamReason},
 		PluginEnvPrefixEmpty:        nil,

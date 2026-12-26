@@ -21,7 +21,6 @@ const (
 	CmdParamSettingsKey                   = "cli.help.param.settings.key"
 	CmdParamSettingsValue                 = "cli.help.param.settings.value"
 	CmdParamPersonID                      = "cli.help.param.person.id"
-	CmdParamPersonIdentity                = "cli.help.param.person.identity"
 	CmdParamSessionFollowGateway          = "cli.help.param.session.follow.gateway"
 	CmdParamSessionFollowMode             = "cli.help.param.session.follow.mode"
 	CmdParamSessionFollowLevel            = "cli.help.param.session.follow.level"
@@ -115,6 +114,7 @@ const (
 	CmdParamSessionCreateProjectPinned    = "cli.help.param.session.create.project-pinned"
 	CmdParamSessionCreateShared           = "cli.help.param.session.create.shared"
 	CmdParamSessionCreateTerminalOnly     = "cli.help.param.session.create.terminal-only"
+	CmdParamSessionCreateNoAgent          = "cli.help.param.session.create.no-agent"
 	CmdParamSessionCreateTokCap           = "cli.help.param.session.create.token-cap"
 	CmdParamSessionCreateUnder            = "cli.help.param.session.create.under"
 	CmdParamSessionForkAs                 = "cli.help.param.session.fork.as"
@@ -158,6 +158,7 @@ const (
 	CmdParamSessionSwitchCmd              = "cli.help.param.session.switch.cmd"
 	CmdParamSessionSwitchHandoff          = "cli.help.param.session.switch.handoff"
 	CmdParamSessionSwitchModel            = "cli.help.param.session.switch.model"
+	CmdParamSessionEffortLevel            = "cli.help.param.session.effort.level"
 	CmdParamSessionSwitchVendor           = "cli.help.param.session.switch.vendor"
 	CmdParamSetHomeChannel                = "cli.help.param.set.home.channel"
 	CmdParamSetSourcePath                 = "cli.help.param.set.source.path"
@@ -183,7 +184,6 @@ func helpKeys() map[Key][]string {
 		CmdParamSettingsKey:                                  nil,
 		CmdParamSettingsValue:                                nil,
 		CmdParamPersonID:                                     nil,
-		CmdParamPersonIdentity:                               nil,
 		CommandHelpKey([]string{sessionWord, "rename"}):      nil,
 		CmdParamSessionFollowGateway:                         nil,
 		CmdParamSessionFollowMode:                            nil,
@@ -291,6 +291,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionCreateProjectPinned:                   nil,
 		CmdParamSessionCreateShared:                          nil,
 		CmdParamSessionCreateTerminalOnly:                    nil,
+		CmdParamSessionCreateNoAgent:                         nil,
 		CmdParamSessionCreateTokCap:                          nil,
 		CmdParamSessionCreateUnder:                           nil,
 		CmdParamSessionForkAs:                                nil,
@@ -334,6 +335,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionSwitchCmd:                             nil,
 		CmdParamSessionSwitchHandoff:                         {ParamChoices},
 		CmdParamSessionSwitchModel:                           nil,
+		CmdParamSessionEffortLevel:                           nil,
 		CmdParamSessionSwitchVendor:                          nil,
 		CmdParamSetHomeChannel:                               nil,
 		CmdParamSetSourcePath:                                nil,

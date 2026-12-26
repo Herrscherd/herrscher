@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -45,39 +44,6 @@ func TestASessionRestartsTheDaemonOncePerWindowAcrossRestarts(t *testing.T) {
 	resumes, err := reloaded.TakeRestartResumes()
 	if err != nil || len(resumes) != 2 {
 		t.Fatalf("resumes = %v, %v, want s1 and s2 told to carry on", resumes, err)
-	}
-}
-
-func TestASessionNeverSetsABudgetAboveItsParent(t *testing.T) {
-	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, sess := range []state.Session{{Name: "lead", CostCap: 5, TokenCap: 1000}, {Name: "worker", Parent: "lead"}, {Name: "free"}} {
-		if err := st.AddSessionInSlot(sess, nil); err != nil {
-			t.Fatal(err)
-		}
-	}
-	cases := []struct {
-		target string
-		args   map[string]string
-		ok     bool
-	}{
-		{"worker", map[string]string{"cost-cap": "4"}, true},
-		{"worker", map[string]string{"cost-cap": "6"}, false},
-		{"worker", map[string]string{"cost-cap": "0"}, false},
-		{"worker", map[string]string{"token-cap": "2000"}, false},
-		{"free", map[string]string{"cost-cap": "100"}, true},
-	}
-	for _, tc := range cases {
-		args := map[string]string{paramName: tc.target}
-		for key, value := range tc.args {
-			args[key] = value
-		}
-		err := budgetWithinParent(st, "lead", contracts.Input{Args: args})
-		if (err == nil) != tc.ok {
-			t.Errorf("%s %v: err = %v, want ok=%v", tc.target, tc.args, err, tc.ok)
-		}
 	}
 }
 

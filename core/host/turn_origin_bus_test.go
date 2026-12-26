@@ -10,11 +10,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestPreparedTurnPutsItsOriginOnTheBusAndTheUserEntry(t *testing.T) {
-	var entries []state.TranscriptEntry
+	var entries []transcripts.Entry
 	journal := eventjournal.New(time.UnixMicro(journalTestBase))
 	es := eventsocket.New(journal, time.Now)
 	defer es.Close()
@@ -23,7 +23,7 @@ func TestPreparedTurnPutsItsOriginOnTheBusAndTheUserEntry(t *testing.T) {
 		name:    "s1",
 		link:    agent.link(),
 		publish: eventTap(es.Publish, "s1"),
-		sink:    sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
+		sink:    sessionSink{Transcript: func(e transcripts.Entry) error { entries = append(entries, e); return nil }},
 	})
 
 	agent.isLeftWithoutAnswer(t, d, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Origin: "passerelle", Text: "bonjour"}})

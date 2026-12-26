@@ -177,7 +177,7 @@ func TestTheLeadOfARecordedSessionSpeaksFrenchUnlessItChose(t *testing.T) {
 	}
 }
 
-func TestAReportHoldsWhenTheDoneMarkCannotBeSaved(t *testing.T) {
+func TestAReportReachesItsLeadEvenWhenTheDoneMarkCannotBeSaved(t *testing.T) {
 	world := newCoordinationWorld(&fakeLifecycle{}, leadSession(), state.Session{Name: "worker", Parent: "lead", Worktree: "/wt/worker"})
 	world.journal.doneErr = errors.New("state is read only")
 	if lead, err := world.coordinator().Report(t.Context(), contracts.ReportRequest{FromSession: "worker", Summary: "done"}); err != nil || lead != "lead" {
@@ -195,7 +195,7 @@ func TestForgettingASessionEmptiesItsCohort(t *testing.T) {
 	}
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, coordinator: coord, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace})
 	h.goDead("lead")
-	if view, _ := (coordinationReader{coord}).CoordinationView("lead"); view.Expected != 0 {
+	if view, _ := (&coordinatorSlot{coord: coord}).view("lead"); view.Expected != 0 {
 		t.Fatalf("the ended session still expects %d reports", view.Expected)
 	}
 }

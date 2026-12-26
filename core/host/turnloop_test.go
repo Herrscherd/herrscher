@@ -20,7 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/participants"
 )
 
 type fanRecorder struct {
@@ -444,7 +444,7 @@ func TestSeedAndWaitAbandonOnCancel(t *testing.T) {
 func participantJournal(t *testing.T, path string) func(string) {
 	t.Helper()
 	return func(personID string) {
-		if _, err := state.AppendParticipant(discardLogger(), path, personID); err != nil {
+		if _, err := participants.Append(discardLogger(), path, personID); err != nil {
 			t.Error(err)
 		}
 	}
@@ -468,7 +468,7 @@ func TestDriverJournalsParticipants(t *testing.T) {
 		startDriver(ctx, t, d)
 
 		requireSettled(t, func() bool {
-			ids := state.ReadParticipants(discardLogger(), journal)
+			ids := participants.Read(discardLogger(), journal)
 			return len(ids) == 1 && ids[0] == "u1"
 		}, "author journaled for /session who")
 	})
@@ -734,8 +734,8 @@ func TestSubmitOnUnknownSessionReportsFalse(t *testing.T) {
 func TestSubmitJournalsTheAuthor(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	dir := t.TempDir()
-	participants := filepath.Join(dir, "participants")
-	d := testDriver(driverNeeds{name: "s2", sink: sessionSink{Participant: participantJournal(t, participants)}})
+	journal := filepath.Join(dir, "participants")
+	d := testDriver(driverNeeds{name: "s2", sink: sessionSink{Participant: participantJournal(t, journal)}})
 	sessionTab.register(d)
 	defer sessionTab.unregister(d)
 
@@ -743,7 +743,7 @@ func TestSubmitJournalsTheAuthor(t *testing.T) {
 		t.Fatalf("submit: %v", err)
 	}
 	mustTake(t, d.Backlog)
-	b, err := os.ReadFile(participants)
+	b, err := os.ReadFile(journal)
 	if err != nil || !strings.Contains(string(b), "42") {
 		t.Fatalf("author id not journalled: %q err=%v", b, err)
 	}

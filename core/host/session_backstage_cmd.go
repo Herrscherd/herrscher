@@ -117,13 +117,13 @@ func (r *backstageReader) visit(ctx context.Context, node string) error {
 		return err
 	}
 	if readable {
-		r.read(node, state.TranscriptPath(r.partDir, node))
+		r.read(node, transcripts.Path(r.partDir, node))
 	} else {
 		r.view.Hidden = true
 	}
 	for _, agent := range r.closedAgentsOf(node) {
 		if readable && r.mayReadClosed(node, agent) {
-			r.read(agent.Name, state.TranscriptPath(r.partDir, agent.Transcript))
+			r.read(agent.Name, transcripts.Path(r.partDir, agent.Transcript))
 		} else {
 			r.view.Hidden = true
 		}
@@ -203,7 +203,7 @@ func (r *backstageReader) finish() backstageView {
 	return view
 }
 
-func isExchange(entry state.TranscriptEntry) bool {
+func isExchange(entry transcripts.Entry) bool {
 	return entry.From != ""
 }
 

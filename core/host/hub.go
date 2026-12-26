@@ -37,6 +37,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
+	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -80,7 +81,7 @@ type hub struct {
 	eventPublisher func(session string, event contracts.Event)
 	eventSocket    *eventsocket.Socket
 
-	gate budgetGate
+	budget *budget.Budget
 
 	voices *agent.Directory
 
@@ -126,8 +127,8 @@ type hub struct {
 
 type hubOption func(*hub)
 
-func withWarnBudget(budget time.Duration) hubOption {
-	return func(h *hub) { h.warnBudget = budget }
+func withWarnBudget(limit time.Duration) hubOption {
+	return func(h *hub) { h.warnBudget = limit }
 }
 
 func withWarnings(w io.Writer) hubOption {
@@ -180,7 +181,7 @@ func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir str
 	created.bindSessionState()
 	if folds := created.folds; folds != nil {
 		created.sessions.transcriptTs = func(name string) string {
-			return folds.Summary(state.TranscriptPath(partDir, name)).LastTs
+			return folds.Summary(transcripts.Path(partDir, name)).LastTs
 		}
 	}
 	created.sink = warnsink.New(created.warnings, warnsink.Lines{Lost: created.lostWarningLine, StillRunning: created.writeStillRunningLine}, slog.Default(), created.warnBudget)
@@ -355,6 +356,7 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 		sessions:        h.sessions,
 		asked:           h.asked,
 		persists:        oneShot,
+		memories:        h.sessions.memories,
 		recordUsage: func(ctx context.Context, sess state.Session, records []usage.Record) {
 			h.recordUsageWith(ctx, oneShot, sess, records)
 		},
@@ -366,7 +368,7 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 			defer end()
 			clearTaskDoneIn(h.st)(session)
 		},
-		record: func(session string, entry state.TranscriptEntry) error {
+		record: func(session string, entry transcripts.Entry) error {
 			err := h.appendTranscriptWith(oneShot, session, entry)
 			if err != nil {
 				warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionSeedTranscript, map[string]any{clitext.ParamName: session})
@@ -506,7 +508,7 @@ func sessionInfos(ctx context.Context, store *state.State, partDir string, folds
 	bases := newRepoBases()
 	for idx := range sessions {
 		live := sessions[idx]
-		path := state.TranscriptPath(partDir, live.Name)
+		path := transcripts.Path(partDir, live.Name)
 		sum := folds.Summary(path)
 		launched := folds.Tally(path)
 		branch := localBranch(ctx, branches, live)
@@ -539,7 +541,7 @@ func sessionInfos(ctx context.Context, store *state.State, partDir string, folds
 			Branch:             branch,
 			Account:            live.Account,
 			BranchCommits:      branchCommits(ctx, live, branch, bases),
-			MessageCount:       messageCount(ctx, folds, state.TranscriptPath(partDir, live.Name)),
+			MessageCount:       messageCount(ctx, folds, transcripts.Path(partDir, live.Name)),
 		})
 	}
 	return out
@@ -582,7 +584,7 @@ func (h *hub) Scrollback(name string) []contracts.ScrollbackLine {
 }
 
 func scrollbackOf(log *slog.Logger, partDir, name string) []contracts.ScrollbackLine {
-	entries := transcripts.Last(log, state.TranscriptPath(partDir, name), scrollbackCap)
+	entries := transcripts.Last(log, transcripts.Path(partDir, name), scrollbackCap)
 	if len(entries) == 0 {
 		return nil
 	}
@@ -593,7 +595,7 @@ func scrollbackOf(log *slog.Logger, partDir, name string) []contracts.Scrollback
 	return out
 }
 
-func scrollbackLineOf(entry state.TranscriptEntry) contracts.ScrollbackLine {
+func scrollbackLineOf(entry transcripts.Entry) contracts.ScrollbackLine {
 	line := contracts.ScrollbackLine{Role: entry.Role, Text: entry.ShownText(), TurnID: entry.TurnID}
 	if entry.Kind == turnInterruptedKind {
 		line.Notice = &contracts.Notice{Code: contracts.CodeTurnInterrupted}
@@ -719,7 +721,7 @@ func (h *hub) Pick(name, value string) bool {
 	if strings.HasPrefix(value, accessPickPrefix) {
 		return false
 	}
-	handled, err := approvalview.AnswerPick(h.messages, h.approvals, name, value)
+	handled, err := approvalview.AnswerPick(h.messages, h.approvals, name, value, true)
 	if err != nil {
 		slog.Debug("approval pick refused", "session", name, "err", err)
 		return false

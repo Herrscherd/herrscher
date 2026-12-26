@@ -9,7 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/settings"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -21,15 +21,11 @@ func setVerbs() [][]string {
 	}
 }
 
-func mountedSetLeaf(t *testing.T, hdl *manager.Handler, leaf string) mountedCommand {
+func mountedSetLeaf(t *testing.T, leaf string, daemon *settings.Daemon, spoken languageSource) mountedCommand {
 	t.Helper()
-	node, err := hdl.SetFamily()
-	if err != nil {
-		t.Fatalf("the set family refused to build: %v", err)
-	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.MountNative(node); err != nil {
-		t.Fatalf("the set family refused to mount: %v", err)
+	if err := mountSettings(reg, clitext.NewMessages(), spoken, daemonSettings(""), &noticeSlot{}, daemon); err != nil {
+		t.Fatalf("the settings commands refused to mount: %v", err)
 	}
 	return mountedLeaf(t, reg, []string{"set", leaf})
 }

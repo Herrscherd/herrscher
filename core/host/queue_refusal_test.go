@@ -57,7 +57,7 @@ func TestAMessageRefusedByTheBudgetIsAbandoned(t *testing.T) {
 		name:    "api",
 		link:    agent.link(),
 		publish: tap.record,
-		gate:    reasonGate{reason: pause.Cost},
+		gate:    fixedGate{reason: pause.Cost},
 	})
 	agent.neverHears(t, d, inputFrame("budget"), tap)
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "budget" {

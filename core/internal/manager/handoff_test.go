@@ -4,17 +4,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
-func entries(n int) []state.TranscriptEntry {
-	out := make([]state.TranscriptEntry, 0, n)
+func entries(n int) []transcripts.Entry {
+	out := make([]transcripts.Entry, 0, n)
 	for i := range n {
 		role := "user"
 		if i%2 == 1 {
 			role = "assistant"
 		}
-		out = append(out, state.TranscriptEntry{Role: role, Text: "msg" + string(rune('A'+i))})
+		out = append(out, transcripts.Entry{Role: role, Text: "msg" + string(rune('A'+i))})
 	}
 	return out
 }

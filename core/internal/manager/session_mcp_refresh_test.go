@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -45,8 +47,8 @@ func TestRefreshMCPWritesTheProviderFilesOfAnAgentSession(t *testing.T) {
 
 func TestRefreshMCPOfAnUnknownSessionFails(t *testing.T) {
 	h, _ := refreshHandler(t)
-	if _, ok := errors.AsType[*SessionNotFoundError](h.RefreshMCP(t.Context(), "ghost")); !ok {
-		t.Fatal("RefreshMCP of an unknown session must report SessionNotFoundError")
+	if _, ok := errors.AsType[*roster.NotFoundError](h.RefreshMCP(t.Context(), "ghost")); !ok {
+		t.Fatal("RefreshMCP of an unknown session must report roster.NotFoundError")
 	}
 }
 

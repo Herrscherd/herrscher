@@ -6,6 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
 )
 
 // CheckChoice refuses a model no backend serves, or one that another backend than the requested vendor serves.
@@ -33,7 +34,7 @@ func (d *Discovery) VendorOf(ctx context.Context, plugins []contracts.Plugin, mo
 // CheckEffort refuses an effort level the launch command already sets, one given without a model, or one the model does not offer.
 func (d *Discovery) CheckEffort(ctx context.Context, plugins []contracts.Plugin, command, modelID, effort string) error {
 	d.EnsureListedFor(ctx, plugins, modelID)
-	if LaunchEffort(command) != "" {
+	if launchcmd.Effort(command) != "" {
 		return &EffortAlreadySetError{}
 	}
 	if modelID == "" {

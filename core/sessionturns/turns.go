@@ -10,7 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -40,7 +40,7 @@ type Turn struct {
 }
 
 // Group rebuilds the turns of a transcript, in the order they started.
-func Group(entries []state.TranscriptEntry) []Turn {
+func Group(entries []transcripts.Entry) []Turn {
 	var turns []Turn
 	byID := make(map[string]int)
 	for idx := range entries {
@@ -63,7 +63,7 @@ func Group(entries []state.TranscriptEntry) []Turn {
 	return turns
 }
 
-func ownerOf(turns []Turn, byID map[string]int, entry state.TranscriptEntry) int {
+func ownerOf(turns []Turn, byID map[string]int, entry transcripts.Entry) int {
 	if entry.TurnID != "" {
 		if owner, known := byID[entry.TurnID]; known {
 			return owner
@@ -76,12 +76,12 @@ func ownerOf(turns []Turn, byID map[string]int, entry state.TranscriptEntry) int
 	return len(turns) - 1
 }
 
-func absorb(turn *Turn, entry state.TranscriptEntry) {
+func absorb(turn *Turn, entry transcripts.Entry) {
 	if turn.TurnID == "" {
 		turn.TurnID = entry.TurnID
 	}
 	switch {
-	case entry.Kind == state.KindTurnInterrupted:
+	case entry.Kind == transcripts.KindTurnInterrupted:
 		turn.Interrupted = true
 		turn.Finished = true
 	case entry.Role == roleUser:

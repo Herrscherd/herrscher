@@ -1020,6 +1020,24 @@ runs before anything is created, and the level is appended to the session's comm
 `--effort <level>`. A `--cmd` that already sets `--effort` refuses it too, so only one of the
 two decides.
 
+`herrscher session effort --name <session> --effort <level>` changes the effort of a live
+session. The level is checked against the model the session runs, the same way as at
+creation, and a refused level changes nothing. The level replaces the previous one in the
+session's command, the session restarts with it, and its conversation goes on, since the
+resume token is kept. The change applies from the session's next turn, and the reply says
+so. A session that is in a turn refuses the change until that turn ends, and `session list
+--json` shows the new level as the session's `effort`.
+
+`session create --no-agent` starts a session without an agent. It takes precedence over the
+daemon's default agent, so the session gets none of that agent's model, account or
+persona. Combined with `--agent`, the command refuses both, before anything is created.
+
+`session switch --model <model>` within the same vendor keeps the conversation: the resume
+token and the interrupted-turn mark are kept, and the session restarts on the new model. No
+handoff is sent then, whatever `--handoff` says, since the session already knows its turns. A
+switch to another vendor starts a new conversation, since a vendor's resume token means
+nothing to another vendor.
+
 
 ## Agents that start their own turns
 

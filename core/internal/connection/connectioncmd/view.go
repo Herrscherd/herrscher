@@ -19,6 +19,7 @@ type listedRow struct {
 	Source   string     `json:"source"`
 	Default  bool       `json:"default"`
 	LastUsed *time.Time `json:"lastUsed,omitempty"`
+	KeyStore string     `json:"keyStore,omitempty"`
 	KeyHint  string     `json:"keyHint,omitempty"`
 }
 

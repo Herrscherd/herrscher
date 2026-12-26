@@ -11,22 +11,20 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const initialWindowBytes = 64 << 10
 
-// Last returns the newest limit entries of the transcript at path in file order, the same entries state.ReadTranscript(path, limit) returns.
-func Last(log *slog.Logger, path string, limit int) []state.TranscriptEntry {
-	entries, _ := LastMatching(log, path, limit, func(state.TranscriptEntry) bool { return true })
+// Last returns the newest limit entries of the transcript at path in file order, the same entries Read(path, limit) returns.
+func Last(log *slog.Logger, path string, limit int) []Entry {
+	entries, _ := LastMatching(log, path, limit, func(Entry) bool { return true })
 	return entries
 }
 
 // LastMatching returns the newest limit entries that keep accepts, in file order (every match when limit is 0), and how many unreadable lines the scanned tail held.
-func LastMatching(log *slog.Logger, path string, limit int, keep func(state.TranscriptEntry) bool) ([]state.TranscriptEntry, int) {
-	var newest []state.TranscriptEntry
-	unreadable := backward(log, path, math.MaxInt64, func(entry state.TranscriptEntry) bool {
+func LastMatching(log *slog.Logger, path string, limit int, keep func(Entry) bool) ([]Entry, int) {
+	var newest []Entry
+	unreadable := backward(log, path, math.MaxInt64, func(entry Entry) bool {
 		if keep(entry) {
 			newest = append(newest, entry)
 		}
@@ -36,7 +34,7 @@ func LastMatching(log *slog.Logger, path string, limit int, keep func(state.Tran
 	return newest, unreadable
 }
 
-func backward(log *slog.Logger, path string, maxWindow int64, yield func(state.TranscriptEntry) bool) int {
+func backward(log *slog.Logger, path string, maxWindow int64, yield func(Entry) bool) int {
 	yielded := 0
 	window := min(initialWindowBytes, maxWindow)
 	for {
@@ -54,12 +52,12 @@ func backward(log *slog.Logger, path string, maxWindow int64, yield func(state.T
 	}
 }
 
-func tailEntries(log *slog.Logger, path string, window int64) ([]state.TranscriptEntry, int, bool) {
+func tailEntries(log *slog.Logger, path string, window int64) ([]Entry, int, bool) {
 	file, err := os.Open(filepath.Clean(path))
 	if err != nil {
 		return nil, 0, true
 	}
-	defer state.CloseLogged(log, file)
+	defer closeLogged(log, file)
 	info, err := file.Stat()
 	if err != nil {
 		return nil, 0, true
@@ -73,7 +71,7 @@ func tailEntries(log *slog.Logger, path string, window int64) ([]state.Transcrip
 	if start > 0 {
 		lines = lines[1:]
 	}
-	var entries []state.TranscriptEntry
+	var entries []Entry
 	unreadable := 0
 	for _, line := range lines {
 		entry, ok := parseEntry(line)
@@ -87,14 +85,14 @@ func tailEntries(log *slog.Logger, path string, window int64) ([]state.Transcrip
 	return entries, unreadable, start == 0
 }
 
-func parseEntry(line []byte) (state.TranscriptEntry, bool) {
+func parseEntry(line []byte) (Entry, bool) {
 	trimmed := bytes.TrimSpace(line)
 	if len(trimmed) == 0 {
-		return state.TranscriptEntry{}, false
+		return Entry{}, false
 	}
-	var entry state.TranscriptEntry
+	var entry Entry
 	if json.Unmarshal(trimmed, &entry) != nil {
-		return state.TranscriptEntry{}, false
+		return Entry{}, false
 	}
 	return entry, true
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestHubScrollbackAndResume(t *testing.T) {
@@ -28,9 +29,9 @@ func TestHubScrollbackAndResume(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "seam", ChannelID: "c", Type: "text", Archived: true, ResumeToken: "tok", Vendor: "banyan", Project: "alpha"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	p := state.TranscriptPath(partDir, "seam")
-	obs.LogCleanup(state.AppendTranscript(discardLogger(), p, state.TranscriptEntry{Ts: "t1", Role: "user", Text: "hi"}))
-	obs.LogCleanup(state.AppendTranscript(discardLogger(), p, state.TranscriptEntry{Ts: "t2", Role: "assistant", Text: "yo"}))
+	p := transcripts.Path(partDir, "seam")
+	obs.LogCleanup(transcripts.Append(discardLogger(), p, transcripts.Entry{Ts: "t1", Role: "user", Text: "hi"}))
+	obs.LogCleanup(transcripts.Append(discardLogger(), p, transcripts.Entry{Ts: "t2", Role: "assistant", Text: "yo"}))
 
 	lines := h.Scrollback("seam")
 	if len(lines) != 2 || lines[0].Role != "user" || lines[1].Text != "yo" {

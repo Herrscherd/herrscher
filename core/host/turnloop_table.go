@@ -45,6 +45,7 @@ type sessionTable struct {
 	arrivals      *signinwait.Arrivals
 	ledger        *operatorpost.Ledger
 	recalls       *memory.Recalls
+	memories      memorySource
 	keeper        *mcpregistry.Keeper
 	relay         relayHub
 	readAdmission func(ctx context.Context, session string) error

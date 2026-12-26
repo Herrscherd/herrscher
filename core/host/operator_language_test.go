@@ -7,6 +7,7 @@ import (
 	"io"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,7 +20,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
@@ -83,12 +83,11 @@ func TestBuilderRepliesFollowTheLiveOperatorLanguage(t *testing.T) {
 	}
 }
 
-func TestSetLangThroughTheWiredManagerChangesBuilderReplies(t *testing.T) {
+func TestSetLangChangesBuilderReplies(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	operator := newOperatorLanguage(i18n.English)
 	options := Options{DefaultCmd: "banyan", live: operator}
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
-	setLang := mountedSetLeaf(t, hdl, "lang")
+	setLang := mountedSetLeaf(t, "lang", newDaemonChoices(nil, options, st, newPersistWrites()), operator.Get)
 	if _, err := setLang.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
 	}
@@ -119,10 +118,9 @@ func TestCommandsFollowsTheLiveLanguageAfterSetLang(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	operator := newOperatorLanguage(i18n.English)
 	options := Options{DefaultCmd: "banyan", live: operator}
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountCommands(t, reg, operator.Get)
-	setLang := mountedSetLeaf(t, hdl, "lang")
+	setLang := mountedSetLeaf(t, "lang", newDaemonChoices(nil, options, st, newPersistWrites()), operator.Get)
 	if _, err := setLang.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
 	}
@@ -144,6 +142,32 @@ func TestCommandsFollowsTheLiveLanguageAfterSetLang(t *testing.T) {
 	if !strings.Contains(out, want) {
 		t.Fatalf("after set lang fr, commands replied %q, want the french help %q", out, want)
 	}
+}
+
+func TestTheOperatorLanguageMayChangeWhileACommandReplies(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	options := withOperatorLanguage(Options{})
+	setLang := mountedSetLeaf(t, "lang", newDaemonChoices(nil, options, st, newPersistWrites()), options.live.Get)
+	setSource := mountedSetLeaf(t, "source", newDaemonChoices(nil, options, st, newPersistWrites()), options.live.Get)
+	ctx := WithLocalOperator(t.Context())
+	var both sync.WaitGroup
+	both.Go(func() {
+		for range 50 {
+			for _, tag := range []string{"fr", "en"} {
+				if _, err := setLang.Run(ctx, contracts.Input{Args: map[string]string{"lang": tag}}); err != nil {
+					t.Errorf("set lang %s: %v", tag, err)
+				}
+			}
+		}
+	})
+	both.Go(func() {
+		for range 50 {
+			if _, err := setSource.Run(ctx, contracts.Input{Args: map[string]string{"path": "/src/herrscher"}}); err != nil {
+				t.Errorf("set source: %v", err)
+			}
+		}
+	})
+	both.Wait()
 }
 
 func missingScheduleRemoval(t *testing.T, disp daemonsocket.Dispatcher, name string) string {

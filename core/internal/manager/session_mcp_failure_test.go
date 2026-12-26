@@ -20,7 +20,7 @@ func TestSessionMCPFailureNamesTheSessionInEachLanguage(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			h := &Handler{lang: tc.lang, messages: clitext.NewMessages()}
+			h := &Handler{language: speaking(tc.lang), messages: clitext.NewMessages()}
 			err := h.provisionSessionFailure("demo", errors.New("boom"))
 			if got := renderNotice(t, tc.lang, err); !strings.Contains(got, tc.want) {
 				t.Fatalf("notice = %q, want it to carry %q", got, tc.want)

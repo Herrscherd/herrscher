@@ -171,7 +171,7 @@ func TestProvisionUnknownProfileServerRollsBackWithLocalizedError(t *testing.T) 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			h, wt := profiledSessionHandler(t, `{"worker": ["ghost"]}`)
-			h.SetLanguage(tc.lang)
+			h.SetLanguageSource(speaking(tc.lang))
 			dir, _, err := provisionChild(t, h, wt, "lead-session")
 			if err == nil {
 				t.Fatal("provisioning must fail on an unknown profile server")
@@ -200,7 +200,7 @@ func requireLocalizedDetail(t *testing.T, err error, want string) {
 
 func TestProvisionRejectsAProfileRoleThatIsNotAssignable(t *testing.T) {
 	h, wt := profiledSessionHandler(t, `{"lead": ["alpha"]}`)
-	h.SetLanguage(i18n.English)
+	h.SetLanguageSource(speaking(i18n.English))
 	_, _, err := provisionChild(t, h, wt, "lead-session")
 	if err == nil || !strings.Contains(err.Error(), `"lead"`) || !strings.Contains(err.Error(), "worker") {
 		t.Fatalf("error = %v, want the key and the accepted roles", err)
@@ -246,7 +246,7 @@ func TestProvisionWorkerNamesTheDroppedServerToTheModelInEachLanguage(t *testing
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			h, wt := profiledSessionHandler(t, `{"worker": ["alpha"]}`)
-			h.SetLanguage(tc.lang)
+			h.SetLanguageSource(speaking(tc.lang))
 			dir, _, err := provisionChild(t, h, wt, "lead-session")
 			if err != nil {
 				t.Fatal(err)

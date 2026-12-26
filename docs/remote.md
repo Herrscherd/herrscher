@@ -103,6 +103,27 @@ herrscher host set build1 --allow-project app
 herrscher host set build1 --allow-all-projects
 ```
 
+An ephemeral host is a machine that is started on demand, for instance a cloud
+instance. It takes a start command, run on the daemon's machine without a shell:
+
+```bash
+herrscher host add build1 --ssh me@build1 --workspace /srv/work \
+  --host-key SHA256:... --allow-all-projects --ephemeral true \
+  --start-command "gcloud compute instances start build1"
+herrscher host start build1
+```
+
+- `--start-command` takes the words of the command, split on blanks. Quotes group
+  the words that hold a blank, and a backslash escapes the next character. An
+  unclosed quote is refused, and the command is never echoed back. It needs
+  `--ephemeral true`, and `--start-command ""` on `host set` clears it.
+- `host start` runs the command, then waits for the host to answer for about two
+  minutes. It does nothing when the host already answers, and it refuses a second
+  start of the same host while one is running. A command that exits with an error
+  is reported with its exit code and its output, with the secrets masked.
+- `host list --json` marks a host that can be started with `"startable": true`.
+  The start command itself never appears in the list.
+
 - `host add` needs a project choice: `--allow-project` with the projects the host
   may run, or `--allow-all-projects` to allow every project on purpose. Without
   either, it is refused. `--allow-project` takes a comma-separated list of project
@@ -516,6 +537,25 @@ A hosted memory announces which optional capabilities its plugin serves: creatin
 the root of a project or an agent, locating a note, deleting one. A session sees a
 remote memory with exactly those, as it would in-process. Host and plugin-host run
 the same build: an announcement with a field the reader does not know is refused.
+
+Everything that reads or writes the memory goes through that one: the sessions, the
+`memory` commands, `skill list`, `skill promote`, the skill watch and a one-shot
+turn. The daemon keeps one connection for them and opens it again when it drops.
+A remote memory that cannot be reached is an error that names it, never a silent
+return to a memory of this machine. A command cut while the memory was running it
+may have been applied: the error says so, and the command is not run again.
+
+While a daemon runs, the commands above run in the daemon, so the vault is the one
+that the environment of the daemon names, not the one of the shell. This holds for a
+memory of this machine too. Without a daemon, the command opens the memory itself,
+from its own environment. Inside a session there is no such second way: when the
+command socket of the session no longer answers, the command is refused.
+
+An agent on an [ssh host](#sessions-that-run-on-another-machine) dials the socket of its session, forwarded back
+to the daemon, so it reaches the same vault as an agent on this machine. The daemon
+applies the rights and the language of that session in both cases: the project
+rights of the session decide what it may read and write, and `memory forget` keeps
+the approval rule it has for every agent.
 
 ## Discovery
 

@@ -31,9 +31,9 @@ func TestCheckWorkerModeAlwaysHoldsBypass(t *testing.T) {
 }
 
 func TestCheckWorkerModeRefusesAnUnknownMode(t *testing.T) {
-	var unknown *UnknownApprovalModeError
+	var unknown *approval.UnknownModeError
 	if err := CheckWorkerMode(enforcingGate, "w", "banyan", "nonsense"); !errors.As(err, &unknown) {
-		t.Fatalf("unknown mode: got %v, want UnknownApprovalModeError", err)
+		t.Fatalf("unknown mode: got %v, want UnknownModeError", err)
 	}
 }
 

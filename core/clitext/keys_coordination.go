@@ -15,6 +15,9 @@ const (
 	CoordinationOrphanReportRefused = "cli.coordination.orphan_report_refused"
 	CoordinationOrphaned            = "cli.coordination.orphaned"
 	CoordinationRefused             = "cli.coordination.refused"
+	CoordinationReport              = "cli.coordination.report"
+	CoordinationReportAllDelivered  = "cli.coordination.report_all_delivered"
+	CoordinationReportComplete      = "cli.coordination.report_complete"
 	CoordinationReportDelivered     = "cli.coordination.report_delivered"
 	CoordinationRouteRefused        = "cli.coordination.route_refused"
 	CoordinationRouted              = "cli.coordination.routed"
@@ -38,6 +41,9 @@ func daemonCoordinationKeys() map[Key][]string {
 		CoordinationOrphanReportRefused: {ParamName},
 		CoordinationOrphaned:            {ParamName},
 		CoordinationRefused:             nil,
+		CoordinationReport:              {ParamBranch, ParamDone, ParamSummary, ParamTotal, ParamWorker},
+		CoordinationReportAllDelivered:  {ParamBranch, ParamDone, ParamSummary, ParamTotal, ParamWorker},
+		CoordinationReportComplete:      {ParamBranch, ParamDone, ParamSummary, ParamTotal, ParamWorker},
 		CoordinationReportDelivered:     {ParamParent},
 		CoordinationRouteRefused:        nil,
 		CoordinationRouted:              {ParamAgent, ParamSession},

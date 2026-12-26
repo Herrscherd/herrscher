@@ -37,7 +37,7 @@ func TestManagerNoticesCarryTheirCodeArgsAndEnglishText(t *testing.T) {
 		},
 		{
 			name:     "unknown approval mode",
-			err:      &UnknownApprovalModeError{Mode: "yolo"},
+			err:      &approval.UnknownModeError{Mode: "yolo"},
 			text:     `unknown approval mode "yolo": ask, accept-edits, plan, auto, bypass, strict or smart`,
 			wantCode: contracts.CodeUnknownApprovalMode,
 			wantArgs: []string{"Mode/1=yolo", "Modes/4=[ask accept-edits plan auto bypass strict smart]"},

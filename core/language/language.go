@@ -114,6 +114,18 @@ func Tags() []string {
 	return tags
 }
 
+// Setting returns the language setting a config.json value stands for: auto when it is unset or auto, the tag of the language it names otherwise. It returns "" when the value names neither.
+func Setting(configured string) string {
+	if configured == "" || configured == Auto {
+		return Auto
+	}
+	lang, err := i18n.ParseLanguage(configured)
+	if err != nil {
+		return ""
+	}
+	return lang.String()
+}
+
 // Settings lists the values a language setting takes: each supported language, then auto.
 func Settings() []string {
 	return append(Tags(), Auto)

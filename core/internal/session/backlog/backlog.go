@@ -55,14 +55,14 @@ type Backlog struct {
 
 // New is the backlog of a session, with the turns its store kept.
 func New(needs Needs) *Backlog {
-	b := &Backlog{
+	backlog := &Backlog{
 		needs: needs,
 		log:   needs.Log.With(keySession, needs.Session),
 		kept:  parkedturns.New(needs.Session, needs.Store),
 		drops: newDropList(),
 	}
-	b.queue = turnqueue.New[Item](needs.Capacity, needs.Now, b.announceChange)
-	return b
+	backlog.queue = turnqueue.New[Item](needs.Capacity, needs.Now, backlog.announceChange)
+	return backlog
 }
 
 func (b *Backlog) announceChange(change contracts.QueueOp, messageID string) {

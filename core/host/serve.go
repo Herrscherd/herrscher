@@ -26,7 +26,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/health"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
@@ -82,9 +81,9 @@ type Options struct {
 	Workspace string
 	Source    string
 
-	// RemoteCategories lists plugin categories served out-of-process; RunHub
-	// spawns and supervises a plugin-host child per entry. Empty => all in-proc.
-	RemoteCategories map[contracts.Category]bool
+	// RemoteMemory runs the memory in a process of its own, a plugin-host child
+	// that RunHub spawns and supervises. False keeps the memory in this process.
+	RemoteMemory bool
 
 	// DefaultGateways is the primary gateway set a new session binds to when it
 	// names none. The caller derives it from the built gateways (the concrete
@@ -237,19 +236,6 @@ func hubBridgeEnv(specs []contracts.Spec, verbOf func(path []string) authz.Verb,
 	return bridgeEnv
 }
 
-func wireCoordination(hubCore *hub, deps hostDeps, store *state.State, sessions *sessionTable) *coordinator {
-	coord := newCoordinator(hubCore.messages, hubCore, deps.agents, deps.wt, store, hubCore, sessions.SeedAttempt)
-	coord.refuse = sessions.RefuseSeed
-	coord.posture = postureSetter(store, deps.handler.HookApprovals)
-	coord.workerMode = func(name, vendor, mode string) error {
-		return manager.CheckWorkerMode(GateFor, name, vendor, mode)
-	}
-	coord.daemonMode = func() string { return store.ExecutionDefaults().Mode }
-	hubCore.coordinator = coord
-	deps.seedCoord.coord = coord
-	return coord
-}
-
 func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID string, hubCore *hub) (<-chan struct{}, error) {
 	events := eventsocket.New(hubCore.eventJournal(), time.Now)
 	eventsListener, err := daemonsocket.Listen(ctx, layout, daemonlink.EventsPath(layout, instID))
@@ -310,36 +296,29 @@ func startHubProbes(ctx context.Context, messages *clitext.Messages, gws []Deps,
 	}
 }
 
-func startRemotePluginHosts(ctx context.Context, self string, remote map[contracts.Category]bool, log *slog.Logger) {
-	base := log.With("component", "plugin-host")
-	for category := range remote {
-		if !SupportedRemoteCategory(category) {
-			base.Warn("remote category not yet supported; staying in-process", "category", category)
-			continue
-		}
-		startRemotePluginHost(ctx, self, category, base.With("category", string(category)))
-	}
-}
-
-func pluginHostCommand(ctx context.Context, self string, cat contracts.Category) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, self, "plugin-host", "--category", string(cat), "--instance", string(cat)+"-0")
+func pluginHostCommand(ctx context.Context, self string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, self, "plugin-host", "--instance", "memory-0")
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 	cmd.Env = append(gitenv.Environ(), AnnounceKeyEnvPairs()...)
 	return cmd
 }
 
-func startRemotePluginHost(ctx context.Context, self string, cat contracts.Category, log *slog.Logger) {
+func startRemoteMemoryHost(ctx context.Context, self string, options Options, log *slog.Logger) {
+	if !options.RemoteMemory {
+		return
+	}
+	hostLog := log.With("component", "plugin-host")
 	go func() {
 		backoff := obs.RestartBackoff()
 		for ctx.Err() == nil {
-			cmd := pluginHostCommand(ctx, self, cat)
+			cmd := pluginHostCommand(ctx, self)
 			start := time.Now()
 			obs.LogCleanup(cmd.Run())
 			if ctx.Err() != nil {
 				return
 			}
 			delay := backoff.Next(time.Since(start))
-			log.Warn("plugin-host exited, restarting", "delay", delay)
+			hostLog.Warn("plugin-host exited, restarting", "delay", delay)
 			select {
 			case <-ctx.Done():
 				return

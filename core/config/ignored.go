@@ -124,6 +124,7 @@ func sections() []section {
 		{name: "contextDelta", wrongType: readOff},
 		{name: "stablePrefix", wrongType: readOff},
 		{name: approvalsKey, wrongType: pluginWritesAsk, repair: repairPluginWrites},
+		{name: backendsKey, wrongType: readUnset, entries: []string{}},
 	}
 }
 

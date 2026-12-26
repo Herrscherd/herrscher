@@ -1,10 +1,12 @@
 package host
 
 import (
+	"log/slog"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/record"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -17,6 +19,9 @@ func (h *hub) openTurnMark(session, turnID string) {
 	}
 	end := h.persists.Begin()
 	defer end()
+	if err := h.st.SetTaskDone(session, false); err != nil {
+		slog.Warn("task done mark not cleared", "session", session, "err", err)
+	}
 	if err := h.st.SetInterruptedTurn(session, turnID); err != nil {
 		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionTurnMarkSet, map[string]any{clitext.ParamName: session})
 	}
@@ -74,12 +79,7 @@ func (h *hub) interruptionAnnounced(name, turnID string) bool {
 }
 
 func interruptedTurnEntry(turnID string) state.TranscriptEntry {
-	return state.TranscriptEntry{
-		Ts:     time.Now().UTC().Format(time.RFC3339Nano),
-		Role:   "notice",
-		Kind:   turnInterruptedKind,
-		TurnID: turnID,
-	}
+	return transcriptEntry(record.Interruption(turnID, time.Now().UTC()))
 }
 
 func (h *hub) announceInterruptedTurn(sess state.Session) bool {

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -281,7 +282,11 @@ func (t *sessionTable) follow(ctx context.Context, store *state.State, req follo
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	bound, err := store.FollowSessionGateway(req.name, req.kind, req.level, salon, transfer)
+	openedAt := ""
+	if salon != "" {
+		openedAt = t.clock().UTC().Format(time.RFC3339)
+	}
+	bound, err := store.FollowSessionGateway(req.name, req.kind, req.level, salon, openedAt, transfer)
 	if errors.Is(err, state.ErrSalonInUse) {
 		return contracts.Result{}, errFollowSalonInUse
 	}

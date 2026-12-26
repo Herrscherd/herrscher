@@ -141,7 +141,7 @@ func TestASessionRunsTheMountedWorktreeOnlyWhenTheOperatorAllowsIt(t *testing.T)
 }
 
 func worktreeFacadeSubs() []string {
-	return []string{worktreeSubCreate, worktreeSubPreExisting, worktreeSubRemove, worktreeSubMove, worktreeSubMaterialize}
+	return []string{worktreeSubCreate, worktreeSubPreExisting, worktreeSubRemove, worktreeSubMove, worktreeSubMaterialize, worktreeSubDropBranch}
 }
 
 func TestAWorktreeFacadeStaysOutsideTheMountedFamily(t *testing.T) {

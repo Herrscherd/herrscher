@@ -46,6 +46,7 @@ func (h *Handler) SessionLifecycleCommands() ([]contracts.Command, error) {
 			Param("consolidate-every", clitext.CmdParamSessionCreateConsolidateEvery, false).
 			Param(langParam, clitext.CmdParamSessionCreateLang, false).
 			Param("base", clitext.CmdParamSessionCreateBase, false).
+			Param("branch", clitext.CmdParamSessionCreateBranch, false).
 			Param(repoParam, clitext.CmdParamSessionCreateRepo, false).
 			Param("parent", clitext.CmdParamSessionCreateParent, false).
 			Param("cost-cap", clitext.CmdParamSessionCreateCostCap, false).

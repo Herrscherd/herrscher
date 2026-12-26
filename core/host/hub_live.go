@@ -6,6 +6,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -17,22 +18,24 @@ func eventTap(publish func(string, contracts.Event), session string) func(contra
 	return func(e contracts.Event) { publish(session, e) }
 }
 
-func (h *hub) liveSink(ctx context.Context, sess state.Session) sessionSink {
+func (h *hub) liveSink(sess state.Session) sessionSink {
 	return sessionSink{
-		Resume: func(tok string) {
-			h.keepResumeTokenOf(sess, tok)
+		Marks: liveMarks{hub: h, session: sess},
+		Transcript: func(e state.TranscriptEntry) error {
+			err := h.appendTranscript(sess.Name, e)
+			if err != nil {
+				warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), err, clitext.WarnSessionTranscript, map[string]any{clitext.ParamName: sess.Name})
+			}
+			return err
 		},
-		TurnOpened: func(turnID string) {
-			h.openTurnMark(sess.Name, turnID)
+		Usage: func(turnCtx context.Context, records []usage.Record) {
+			h.recordUsage(turnCtx, sess, records)
 		},
-		TurnFinished: func(turnID, token string) {
-			h.markTurnFinishedOf(sess, turnID, token)
-		},
-		TurnInterrupted: func(string) {
-			h.failUnfinishedReview(sess)
-		},
-		TurnSettled: func(turnID string) {
-			h.clearTurnMark(sess.Name, turnID)
+		Participant: func(personID string) {
+			end := h.persists.Begin()
+			defer end()
+			_, err := state.AppendParticipant(h.log, state.ParticipantsPath(h.partDir, sess.Name), personID)
+			obs.LogCleanup(err)
 		},
 		Project: func(pinned string) {
 			end := h.persists.Begin()
@@ -41,18 +44,30 @@ func (h *hub) liveSink(ctx context.Context, sess state.Session) sessionSink {
 				warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), err, clitext.WarnSessionProjectPin, map[string]any{clitext.ParamName: sess.Name})
 			}
 		},
-		Transcript: func(e state.TranscriptEntry) error {
-			err := h.appendTranscript(sess.Name, e)
-			if err != nil {
-				warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), err, clitext.WarnSessionTranscript, map[string]any{clitext.ParamName: sess.Name})
-			}
-			return err
-		},
-		Checkpoint: func(turnID, text string) {
-			h.takeCheckpoint(ctx, sess, turnID, text)
-		},
-		Usage: func(turnCtx context.Context, records []usage.Record) {
-			h.recordUsage(turnCtx, sess, records)
-		},
 	}
+}
+
+type liveMarks struct {
+	hub     *hub
+	session state.Session
+}
+
+func (m liveMarks) Opened(ctx context.Context, turnID, text string) {
+	m.hub.openTurnMark(m.session.Name, turnID)
+	m.hub.takeCheckpoint(ctx, m.session, turnID, text)
+}
+
+func (m liveMarks) Finished(turnID, token string) {
+	m.hub.markTurnFinishedOf(m.session, turnID, token)
+}
+
+func (m liveMarks) Interrupted(_, token string) {
+	if token != "" {
+		m.hub.keepResumeTokenOf(m.session, token)
+	}
+	m.hub.failUnfinishedReview(m.session)
+}
+
+func (m liveMarks) Settled(turnID string) {
+	m.hub.clearTurnMark(m.session.Name, turnID)
 }

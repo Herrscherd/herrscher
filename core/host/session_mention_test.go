@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -360,14 +362,14 @@ func TestASendThroughTheGatewayPathIsRoutedToTheChild(t *testing.T) {
 	}
 }
 
-func wireRoutedTable(t *testing.T, h *hub) (*sessionDriver, *sessionDriver) {
+func wireRoutedTable(t *testing.T, h *hub) (*live.Session, *live.Session) {
 	t.Helper()
 	table := newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
 	table.routes = h.routeMention
-	lead := testDriver(driverNeeds{name: "lead", sessions: table})
-	worker := testDriver(driverNeeds{name: "worker", sessions: table})
-	table.register("lead", lead)
-	table.register("worker", worker)
+	lead := testDriver(driverNeeds{name: "lead", relay: table.relayFrom("lead")})
+	worker := testDriver(driverNeeds{name: "worker", relay: table.relayFrom("worker")})
+	table.register(lead)
+	table.register(worker)
 	h.sessions = table
 	return lead, worker
 }

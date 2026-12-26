@@ -28,6 +28,32 @@ func refusingOpener(t *testing.T) forgeOpener {
 	}
 }
 
+func connectedOpener() forgeOpener {
+	return func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
+		return connectionForge{login: "leo"}, nil
+	}
+}
+
+func unreadableOpener() forgeOpener {
+	return func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
+		return connectionForge{err: errors.New("token revoked")}, nil
+	}
+}
+
+type connectionForge struct {
+	contracts.Forge
+
+	login string
+	err   error
+}
+
+func (f connectionForge) Connection(context.Context) (contracts.ForgeConnection, error) {
+	if f.err != nil {
+		return contracts.ForgeConnection{}, f.err
+	}
+	return contracts.ForgeConnection{Login: f.login}, nil
+}
+
 func recordedPullRequest() forge.PullRequestRecord {
 	return forge.PullRequestRecord{
 		Number:       forgefake.Number,
@@ -42,12 +68,12 @@ func recordedPullRequest() forge.PullRequestRecord {
 	}
 }
 
-func TestPRShowReportsTheRecordedPullRequestWithoutTheForge(t *testing.T) {
+func TestPRShowReportsTheRecordedPullRequest(t *testing.T) {
 	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
 	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
 		t.Fatal(err)
 	}
-	reg := prRegistryWithOpener(t, st, refusingOpener(t))
+	reg := prRegistryWithOpener(t, st, connectedOpener())
 
 	out, err := runPR(t, reg, "show", "--name", "alpha", "--json")
 	if err != nil {
@@ -81,7 +107,7 @@ func TestPRShowTextNamesTheRecordedPullRequest(t *testing.T) {
 	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
 		t.Fatal(err)
 	}
-	reg := prRegistryWithOpener(t, st, refusingOpener(t))
+	reg := prRegistryWithOpener(t, st, connectedOpener())
 
 	out, err := runPR(t, reg, "show", "--name", "alpha")
 	if err != nil {
@@ -89,6 +115,104 @@ func TestPRShowTextNamesTheRecordedPullRequest(t *testing.T) {
 	}
 	if !strings.Contains(out, "#42") || !strings.Contains(out, "https://forge.example.test/acme/widget/pull/42") {
 		t.Fatalf("show output %q does not name pull request #42 and its URL", out)
+	}
+}
+
+func TestPRShowMarksTheConnectedAccountAmongTheReviewersWithSelf(t *testing.T) {
+	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
+	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPullRequestReviewers("alpha", forge.PullRequestReviewers{Revision: "rev-7", Known: true, Reviewers: []forge.PullRequestReviewer{
+		{Account: "Leo", State: contracts.ReviewerApproved},
+		{Account: "ana", State: contracts.ReviewerChangesRequested},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	needs := sessionforgetest.Needs(st, nil)
+	needs.Open = connectedOpener()
+	out, err := runPR(t, deskRegistry(t, needs), "show", "--name", "alpha", "--json")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	var view struct {
+		Reviewers []struct {
+			Account string `json:"account"`
+			Self    *bool  `json:"self"`
+		} `json:"reviewers"`
+	}
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("show output %q is not JSON: %v", out, err)
+	}
+	if len(view.Reviewers) != 2 || view.Reviewers[0].Self == nil || !*view.Reviewers[0].Self || view.Reviewers[1].Self == nil || *view.Reviewers[1].Self {
+		t.Fatalf("show reviewers = %+v, want Leo self true and ana self false (output %s)", view.Reviewers, out)
+	}
+}
+
+func TestPRShowOmitsSelfWhenTheConnectedAccountIsUnknown(t *testing.T) {
+	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
+	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPullRequestReviewers("alpha", forge.PullRequestReviewers{Revision: "rev-7", Known: true, Reviewers: []forge.PullRequestReviewer{
+		{Account: "Leo", State: contracts.ReviewerApproved},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runPR(t, prRegistryWithOpener(t, st, unreadableOpener()), "show", "--name", "alpha", "--json")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	var view struct {
+		Reviewers []map[string]any `json:"reviewers"`
+	}
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("show output %q is not JSON: %v", out, err)
+	}
+	if len(view.Reviewers) != 1 {
+		t.Fatalf("show reviewers = %v, want one (output %s)", view.Reviewers, out)
+	}
+	if _, present := view.Reviewers[0]["self"]; present {
+		t.Fatalf("show named self with the account unknown: %s", out)
+	}
+}
+
+func TestPRShowLeavesReviewersOutWhenTheyWereNeverRead(t *testing.T) {
+	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
+	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runPR(t, prRegistryWithOpener(t, st, unreadableOpener()), "show", "--name", "alpha", "--json")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	var view map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("show output %q is not JSON: %v", out, err)
+	}
+	if raw, present := view["reviewers"]; present {
+		t.Fatalf("show named reviewers %s though they were never read: %s", raw, out)
+	}
+}
+
+func TestPRShowGivesNoReviewersWhenTheReadFoundNone(t *testing.T) {
+	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
+	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPullRequestReviewers("alpha", forge.PullRequestReviewers{Revision: "rev-7", Known: true}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runPR(t, prRegistryWithOpener(t, st, unreadableOpener()), "show", "--name", "alpha", "--json")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	var view map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("show output %q is not JSON: %v", out, err)
+	}
+	if raw := string(view["reviewers"]); raw != "[]" {
+		t.Fatalf("show reviewers = %q, want an empty list read and found none (output %s)", raw, out)
 	}
 }
 
@@ -141,7 +265,7 @@ func TestPRShowWritesNoStateAndNotifiesNobody(t *testing.T) {
 	}
 	notified := 0
 	needs := sessionforgetest.Needs(st, nil)
-	needs.Open = refusingOpener(t)
+	needs.Open = connectedOpener()
 	needs.Announcer = countingAnnouncer{&notified}
 	reg := deskRegistry(t, needs)
 
@@ -168,5 +292,71 @@ func TestPRShowWritesNoStateAndNotifiesNobody(t *testing.T) {
 	}
 	if notified != 0 {
 		t.Fatalf("session pr show published %d notices, want none", notified)
+	}
+}
+
+func TestPRShowOmitsTheHeadSHAWhenTheRecordHoldsNone(t *testing.T) {
+	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
+	record := recordedPullRequest()
+	record.HeadSHA = ""
+	if err := st.RecordPullRequest("alpha", record); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runPR(t, prRegistryWithOpener(t, st, unreadableOpener()), "show", "--name", "alpha", "--json")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	var view map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("show output %q is not JSON: %v", out, err)
+	}
+	if raw, present := view["headSha"]; present {
+		t.Fatalf("show named headSha %s though the record holds none: %s", raw, out)
+	}
+}
+
+func TestPRShowLeavesLineCountsOutWhenTheForgeGaveNone(t *testing.T) {
+	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
+	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runPR(t, prRegistryWithOpener(t, st, unreadableOpener()), "show", "--name", "alpha", "--json")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	var view map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("show output %q is not JSON: %v", out, err)
+	}
+	for _, key := range []string{"added", "removed"} {
+		if raw, present := view[key]; present {
+			t.Fatalf("show named %s = %s though the forge gave none: %s", key, raw, out)
+		}
+	}
+}
+
+func TestPRShowGivesZeroLineCountsWhenTheForgeSaidZero(t *testing.T) {
+	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
+	zero := 0
+	seven := 7
+	record := recordedPullRequest()
+	record.Added = &zero
+	record.Removed = &seven
+	if err := st.RecordPullRequest("alpha", record); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runPR(t, prRegistryWithOpener(t, st, unreadableOpener()), "show", "--name", "alpha", "--json")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	var view map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("show output %q is not JSON: %v", out, err)
+	}
+	if raw := string(view["added"]); raw != "0" {
+		t.Fatalf("show added = %q, want 0 as the forge said (output %s)", raw, out)
+	}
+	if raw := string(view["removed"]); raw != "7" {
+		t.Fatalf("show removed = %q, want 7 as the forge said (output %s)", raw, out)
 	}
 }

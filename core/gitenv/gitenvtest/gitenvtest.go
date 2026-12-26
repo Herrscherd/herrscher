@@ -84,11 +84,24 @@ func IsolateConfig(tb testing.TB) {
 // IsolateGlobalConfig is IsolateConfig with the global git configuration read from a fresh file holding content, which may be empty.
 func IsolateGlobalConfig(tb testing.TB, content string) {
 	tb.Helper()
+	isolate(tb, freshConfig(tb, content))
+}
+
+// IsolateSystemConfig is IsolateConfig with the system git configuration read from a fresh file holding content.
+func IsolateSystemConfig(tb testing.TB, content string) {
+	tb.Helper()
+	IsolateConfig(tb)
+	tb.Setenv("GIT_CONFIG_SYSTEM", freshConfig(tb, content))
+	tb.Setenv("GIT_CONFIG_NOSYSTEM", "0")
+}
+
+func freshConfig(tb testing.TB, content string) string {
+	tb.Helper()
 	path := filepath.Join(tb.TempDir(), "gitconfig")
 	if err := os.WriteFile(path, []byte(content), configFileMode); err != nil {
 		tb.Fatal(err)
 	}
-	isolate(tb, path)
+	return path
 }
 
 // IsolateIdentity sets the author and committer name and email for the rest of tb.
@@ -237,4 +250,16 @@ func HasVariable(env []string, name string) bool {
 		}
 	}
 	return false
+}
+
+// WithoutChosenSSH makes git run for tb as for an operator who chose no ssh: no GIT_SSH_COMMAND, no GIT_SSH, and no configuration of the machine.
+func WithoutChosenSSH(tb testing.TB) {
+	tb.Helper()
+	IsolateConfig(tb)
+	for _, variable := range []string{"GIT_SSH_COMMAND", "GIT_SSH"} {
+		tb.Setenv(variable, "")
+		if err := os.Unsetenv(variable); err != nil {
+			tb.Fatal(err)
+		}
+	}
 }

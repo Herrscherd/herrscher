@@ -68,10 +68,11 @@ func DefaultLimits() Limits {
 
 // Summary is the file list and totals of a diff, without any patch text.
 type Summary struct {
-	Base   string        `json:"base"`
-	Head   string        `json:"head"`
-	Files  []FileSummary `json:"files"`
-	Totals Totals        `json:"totals"`
+	Base    string        `json:"base"`
+	Head    string        `json:"head"`
+	HeadSHA string        `json:"headSha,omitempty"`
+	Files   []FileSummary `json:"files"`
+	Totals  Totals        `json:"totals"`
 }
 
 // FileSummary is one changed path with its status and line counts.
@@ -87,6 +88,7 @@ type Changes struct {
 	Base      string `json:"base"`
 	MergeBase string `json:"mergeBase"`
 	Head      string `json:"head"`
+	HeadSHA   string `json:"headSha,omitempty"`
 	Files     []File `json:"files"`
 	Totals    Totals `json:"totals"`
 	Truncated bool   `json:"truncated"`
@@ -128,44 +130,82 @@ type statusRecord struct {
 
 // Diff compares the working tree at dir, uncommitted changes included, with the merge base of HEAD and base, or with the repository's base branch when base is empty. It writes nothing into the repository.
 func Diff(ctx context.Context, dir, base string, limits Limits) (Changes, error) {
-	return compare(ctx, dir, base, limits, true)
+	return diffWith(ctx, dir, base, limits, true)
 }
 
 // Summarize is Diff without any patch text: the same files, line counts and totals, built without running a patch diff or fingerprinting a file.
 func Summarize(ctx context.Context, dir, base string) (Summary, error) {
-	changes, err := compare(ctx, dir, base, DefaultLimits(), false)
+	changes, err := diffWith(ctx, dir, base, DefaultLimits(), false)
 	if err != nil {
 		return Summary{}, err
 	}
 	return summaryOf(changes), nil
 }
 
-func compare(ctx context.Context, dir, base string, limits Limits, withPatches bool) (Changes, error) {
+func diffWith(ctx context.Context, dir, requested string, limits Limits, withPatches bool) (Changes, error) {
 	if _, err := gitOutput(ctx, dir, "rev-parse", "--is-inside-work-tree"); err != nil {
 		return Changes{}, err
 	}
-	indexEnv, releaseIndex, err := isolatedIndex(ctx, dir)
-	if err != nil {
-		return Changes{}, err
-	}
-	changes, err := diffFromIsolatedIndex(ctx, dir, base, limits, indexEnv, withPatches)
-	return changes, errors.Join(err, releaseIndex())
-}
-
-func diffFromIsolatedIndex(ctx context.Context, dir, requested string, limits Limits, indexEnv []string, withPatches bool) (Changes, error) {
 	base, err := resolveBase(ctx, dir, requested)
 	if err != nil {
 		return Changes{}, err
 	}
-	mergeBase, err := mergeBaseWith(ctx, dir, base)
+	head, err := Head(ctx, dir)
 	if err != nil {
 		return Changes{}, err
 	}
-	head, err := gitOutput(ctx, dir, "rev-parse", "HEAD")
+	mergeBase, err := mergeBaseOf(ctx, dir, head, base)
 	if err != nil {
 		return Changes{}, err
 	}
-	tracked, trackedCapped, err := readTracked(ctx, dir, mergeBase, limits.MaxFiles, indexEnv)
+	clean, err := worktreeClean(ctx, dir)
+	if err != nil {
+		return Changes{}, err
+	}
+	if clean {
+		return readCommitChanges(ctx, dir, base, mergeBase, head, limits, withPatches)
+	}
+	return readChangesWithIsolatedIndex(ctx, dir, base, mergeBase, head, limits, withPatches)
+}
+
+func readCommitChanges(ctx context.Context, dir, base, mergeBase, head string, limits Limits, withPatches bool) (Changes, error) {
+	revs := comparison{mergeBase: mergeBase, commit: head}
+	tracked, capped, err := readTracked(ctx, dir, revs, limits.MaxFiles, nil)
+	if err != nil {
+		return Changes{}, err
+	}
+	if err := readTrackedPatches(ctx, dir, revs, tracked, newPatchBudget(limits, withPatches), nil); err != nil {
+		return Changes{}, err
+	}
+	if err := assignCommitFingerprints(ctx, dir, head, tracked); err != nil {
+		return Changes{}, err
+	}
+	changes := summarize(base, mergeBase, head, tracked)
+	changes.Truncated = changes.Truncated || capped
+	changes.HeadSHA = head
+	return changes, nil
+}
+
+func readChangesWithIsolatedIndex(ctx context.Context, dir, base, mergeBase, head string, limits Limits, withPatches bool) (Changes, error) {
+	indexEnv, releaseIndex, err := isolatedIndex(ctx, dir)
+	if err != nil {
+		return Changes{}, err
+	}
+	changes, err := readChanges(ctx, dir, base, mergeBase, head, limits, indexEnv, withPatches)
+	return changes, errors.Join(err, releaseIndex())
+}
+
+func worktreeClean(ctx context.Context, dir string) (bool, error) {
+	out, err := gitRaw(ctx, dir, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none")
+	if err != nil {
+		return false, err
+	}
+	return strings.TrimSpace(out) == "", nil
+}
+
+func readChanges(ctx context.Context, dir, base, mergeBase, head string, limits Limits, indexEnv []string, withPatches bool) (Changes, error) {
+	revs := comparison{mergeBase: mergeBase}
+	tracked, trackedCapped, err := readTracked(ctx, dir, revs, limits.MaxFiles, indexEnv)
 	if err != nil {
 		return Changes{}, err
 	}
@@ -174,7 +214,7 @@ func diffFromIsolatedIndex(ctx context.Context, dir, requested string, limits Li
 		return Changes{}, err
 	}
 	budget := newPatchBudget(limits, withPatches)
-	err = readTrackedPatches(ctx, dir, mergeBase, tracked, budget, indexEnv)
+	err = readTrackedPatches(ctx, dir, revs, tracked, budget, indexEnv)
 	if err != nil {
 		return Changes{}, err
 	}
@@ -230,18 +270,30 @@ func resolveBase(ctx context.Context, dir, requested string) (string, error) {
 	return requested, nil
 }
 
-func trackedDiffArgs(mergeBase string, extra ...string) []string {
-	args := []string{"diff", "-M", "--no-color", "--full-index"}
-	args = append(args, extra...)
-	return append(args, mergeBase)
+type comparison struct {
+	mergeBase string
+	commit    string
 }
 
-func readTracked(ctx context.Context, dir, mergeBase string, maxFiles int, env []string) ([]File, bool, error) {
-	stats, capped, err := readNumstat(ctx, dir, mergeBase, maxFiles, env)
+func (c comparison) revisions() []string {
+	if c.commit == "" {
+		return []string{c.mergeBase}
+	}
+	return []string{c.mergeBase, c.commit}
+}
+
+func trackedDiffArgs(compared comparison, extra ...string) []string {
+	args := []string{"diff", "-M", "--no-color", "--full-index"}
+	args = append(args, extra...)
+	return append(args, compared.revisions()...)
+}
+
+func readTracked(ctx context.Context, dir string, compared comparison, maxFiles int, env []string) ([]File, bool, error) {
+	stats, capped, err := readNumstat(ctx, dir, compared, maxFiles, env)
 	if err != nil {
 		return nil, false, err
 	}
-	statuses, _, err := readStatuses(ctx, dir, mergeBase, maxFiles, env)
+	statuses, _, err := readStatuses(ctx, dir, compared, maxFiles, env)
 	if err != nil {
 		return nil, false, err
 	}
@@ -249,8 +301,8 @@ func readTracked(ctx context.Context, dir, mergeBase string, maxFiles int, env [
 	return files, capped, err
 }
 
-func readNumstat(ctx context.Context, dir, mergeBase string, maxFiles int, env []string) ([]fileStat, bool, error) {
-	stream, err := startStream(ctx, dir, env, trackedDiffArgs(mergeBase, "--numstat", "-z")...)
+func readNumstat(ctx context.Context, dir string, compared comparison, maxFiles int, env []string) ([]fileStat, bool, error) {
+	stream, err := startStream(ctx, dir, env, trackedDiffArgs(compared, "--numstat", "-z")...)
 	if err != nil {
 		return nil, false, err
 	}
@@ -260,8 +312,8 @@ func readNumstat(ctx context.Context, dir, mergeBase string, maxFiles int, env [
 	return stats, capped, err
 }
 
-func readStatuses(ctx context.Context, dir, mergeBase string, maxFiles int, env []string) ([]statusRecord, bool, error) {
-	stream, err := startStream(ctx, dir, env, trackedDiffArgs(mergeBase, "--name-status", "-z")...)
+func readStatuses(ctx context.Context, dir string, compared comparison, maxFiles int, env []string) ([]statusRecord, bool, error) {
+	stream, err := startStream(ctx, dir, env, trackedDiffArgs(compared, "--name-status", "-z")...)
 	if err != nil {
 		return nil, false, err
 	}
@@ -452,7 +504,7 @@ func summaryOf(changes Changes) Summary {
 	for _, file := range changes.Files {
 		files = append(files, FileSummary{Path: file.Path, Status: file.Status, Added: file.Added, Removed: file.Removed})
 	}
-	return Summary{Base: changes.Base, Head: changes.Head, Files: files, Totals: changes.Totals}
+	return Summary{Base: changes.Base, Head: changes.Head, HeadSHA: changes.HeadSHA, Files: files, Totals: changes.Totals}
 }
 
 func summarize(base, mergeBase, head string, files []File) Changes {
@@ -519,5 +571,9 @@ func keepIndexTimestamp(source, destination string) error {
 }
 
 func mergeBaseWith(ctx context.Context, dir, base string) (string, error) {
-	return gitOutput(ctx, dir, "merge-base", "HEAD", gitenv.EndOfOptions, base)
+	return mergeBaseOf(ctx, dir, "HEAD", base)
+}
+
+func mergeBaseOf(ctx context.Context, dir, commit, base string) (string, error) {
+	return gitOutput(ctx, dir, "merge-base", commit, gitenv.EndOfOptions, base)
 }

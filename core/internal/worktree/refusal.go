@@ -13,6 +13,7 @@ const (
 	RefusedOutside         Refusal = "the repository is outside the workspace"
 	RefusedBranchName      Refusal = "not a valid branch name"
 	RefusedUnknownBranch   Refusal = "not a local branch"
+	RefusedBranchExists    Refusal = "the branch already exists"
 	RefusedCheckedOut      Refusal = "the branch is checked out"
 	RefusedNotMerged       Refusal = "the branch is not merged"
 	RefusedMoved           Refusal = "the branch moved before its deletion"

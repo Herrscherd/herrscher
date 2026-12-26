@@ -159,7 +159,8 @@ func forgePhrases() []phrase {
 		{matches: numbered(is(contracts.ErrReviewBodyRequired)), key: clitext.SessionPRReviewBodyRequired, params: number},
 		{matches: numbered(as[*contracts.ForgeMergeRefusedError]()), key: clitext.SessionPRMergeRefused, params: refusedMerge},
 		{matches: numbered(is(contracts.ErrForgeWriteRefused)), key: clitext.SessionPRWriteRefused, params: number},
-		{matches: gitSpoke, key: clitext.SessionPRGitFailed, cause: gitOutput},
+		{matches: as[checkout.HostKeyUnconfirmedError](), key: clitext.SessionPRFailed, cause: gitReason},
+		{matches: gitSpoke, key: clitext.SessionPRGitFailed, cause: gitReason},
 		{matches: as[checkout.FailedError](), key: clitext.SessionPRGitExited, params: gitCode},
 	}
 }
@@ -180,6 +181,5 @@ func numbered(matches func(refusal) bool) func(refusal) bool {
 }
 
 func gitSpoke(refused refusal) bool {
-	failed, ok := errors.AsType[checkout.FailedError](refused.err)
-	return ok && failed.Output != ""
+	return checkout.Reason(refused.err) != nil
 }

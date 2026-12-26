@@ -15,9 +15,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -47,6 +49,7 @@ type oneShotSeedRuntime struct {
 	record          func(session string, entry state.TranscriptEntry) error
 	recordUsage     func(ctx context.Context, sess state.Session, records []usage.Record)
 	resume          func(session, token string)
+	clearTaskDone   func(session string)
 	timeout         time.Duration
 	backend         func(context.Context, state.Session) (contracts.Backend, error)
 	models          *modelcatalog.Discovery
@@ -90,8 +93,8 @@ func oneShotSeedRuntimeFrom(ctx context.Context, messages *clitext.Messages, new
 
 type seedCommandForwarder func(context.Context, string, []string) (string, bool, error)
 
-func runOneShotSeedCommand(ctx context.Context, hostState *state.State, name, task, turnID string, runtime oneShotSeedRuntime, coord contracts.Coordinator, layout RuntimeLayout, instID string, forward seedCommandForwarder) (string, error) {
-	if coord == nil && forward != nil {
+func runOneShotSeedCommand(ctx context.Context, hostState *state.State, name, task, turnID string, runtime oneShotSeedRuntime, layout RuntimeLayout, instID string, forward seedCommandForwarder) (string, error) {
+	if forward != nil {
 		argv := append([]string{nsSession, verbSeed, "--name", name}, cli.FlagArg("task", task)...)
 		argv = append(argv, "--turn-id", turnID)
 		if runtime.timeout > 0 {
@@ -118,12 +121,23 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 	if runtime.holder == nil {
 		runtime.holder = connection.NewStanding(store, time.Now)
 	}
+	if runtime.clearTaskDone == nil {
+		runtime.clearTaskDone = clearTaskDoneIn(store)
+	}
 	memProject, _ := sess.MemoryRoots()
 	orch, mem, err := seedOrchestrator(ctx, runtime.messages, sess, store.ProjectGoverned(memProject), store.ExecutionDefaults().LearnedSkills)
 	if err != nil {
 		return "", LocalizeError(runtime.messages, runtime.languageOf(sess)(), err)
 	}
 	return runOneShotSeedWithIDRuntime(ctx, sess, task, turnID, orch, runtime, mem)
+}
+
+func clearTaskDoneIn(store *state.State) func(session string) {
+	return func(session string) {
+		if err := store.SetTaskDone(session, false); err != nil {
+			slog.Warn("task done mark not cleared", "session", session, "err", err)
+		}
+	}
 }
 
 func requireApprovalDesk(runtime oneShotSeedRuntime) error {
@@ -172,16 +186,16 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 		persists:    oneShot,
 		recalls:     runtime.sessions.recallLedger(),
 		telemetry:   runtime.sessions.telemetryExporter(),
-		renewLease:  runtime.sessions.renewLease,
+		renewLease:  func() { runtime.sessions.renewLease(sess.Name) },
 	})
-	runtime.sessions.observe(sess.Name, driver)
-	defer runtime.sessions.forget(sess.Name, driver)
+	forgetDriver := runtime.sessions.watched(driver)
+	defer forgetDriver()
 	defer awaitOneShotWrites(runtime.messages, oneShot, runtime.warnings, runtime.languageOf(sess))
 	defer gate.shut()
 	pumpCtx, pumpCancel := context.WithCancel(seedCtx)
 	defer pumpCancel()
 	pumpDone := make(chan struct{})
-	go func() { defer close(pumpDone); driver.pump(pumpCtx) }()
+	go func() { defer close(pumpDone); driver.Engine.Run(pumpCtx) }()
 
 	forwardCtx, stopForward := context.WithCancel(seedCtx)
 	defer stopForward()
@@ -200,9 +214,9 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 		}
 		stopForward()
 	}
-	reply, replyErr := driver.SeedAndWaitWithTurnID(seedCtx, task, turnID, seedExchange(ctx))
+	reply, replyErr := driver.Backlog.Ask(seedCtx, backlog.Seed{Task: task, TurnID: turnID, From: authz.PrincipalFrom(ctx).Session})
 	if replyErr == nil {
-		driver.awaitTurnRelease(seedCtx)
+		driver.Engine.AwaitRest(seedCtx)
 	}
 	stopSeedWork()
 	joined, bridgeRunErr := endBridge(seedCtx, bridgeErr, grace, stopBridge)
@@ -237,7 +251,7 @@ func closeAll(closers []io.Closer) {
 
 func seedReplyError(replyErr, bridgeRunErr error) error {
 	if replyErr != nil {
-		if errors.Is(replyErr, errSeedTimeout) && bridgeRunErr != nil {
+		if errors.Is(replyErr, backlog.ErrTimeout) && bridgeRunErr != nil {
 			return bridgeRunErr
 		}
 		return replyErr
@@ -288,12 +302,48 @@ func (r oneShotSeedRuntime) sinkThrough(gate *seedGate, sess state.Session) sess
 			gate.admit(clitext.SeedLateUsage, func() { r.recordUsage(turnCtx, sess, records) })
 		}
 	}
+	sink.Marks = r.marksThrough(gate, sess.Name)
+	return sink
+}
+
+func (r oneShotSeedRuntime) marksThrough(gate *seedGate, session string) seedMarks {
+	var marks seedMarks
 	if r.resume != nil {
-		sink.Resume = func(token string) {
-			gate.admit(clitext.SeedLateResume, func() { r.resume(sess.Name, token) })
+		marks.resume = func(token string) {
+			gate.admit(clitext.SeedLateResume, func() { r.resume(session, token) })
 		}
 	}
-	return sink
+	if r.clearTaskDone != nil {
+		marks.opened = func() { r.clearTaskDone(session) }
+	}
+	return marks
+}
+
+type seedMarks struct {
+	opened func()
+	resume func(token string)
+}
+
+func (m seedMarks) Opened(context.Context, string, string) {
+	if m.opened != nil {
+		m.opened()
+	}
+}
+
+func (m seedMarks) Finished(_, token string) {
+	m.keep(token)
+}
+
+func (m seedMarks) Interrupted(_, token string) {
+	m.keep(token)
+}
+
+func (seedMarks) Settled(string) {}
+
+func (m seedMarks) keep(token string) {
+	if token != "" && m.resume != nil {
+		m.resume(token)
+	}
 }
 
 func forwardToBridge(ctx context.Context, from <-chan contracts.Event, bridgeIn chan<- contracts.Event) {

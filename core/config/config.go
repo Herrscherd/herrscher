@@ -82,10 +82,33 @@ type Config struct {
 
 	Approvals *ApprovalsConfig `json:"approvals,omitempty"`
 
+	Backends map[string]BackendConfig `json:"backends,omitempty"`
+
 	Ignored []IgnoredValue `json:"-"`
 }
 
+// BackendConfig configures one backend vendor. A nil Enabled means enabled.
+type BackendConfig struct {
+	Enabled *bool `json:"enabled,omitempty"`
+}
+
+// BackendEnabledKey is the dotted configuration key that switches a backend vendor on or off.
+func BackendEnabledKey(vendor string) string {
+	return backendsKey + "." + vendor + ".enabled"
+}
+
+// BackendEnabled reports whether the configuration leaves the vendor on, a vendor it does not name being on.
+func (c Config) BackendEnabled(vendor string) bool {
+	for name, backend := range c.Backends {
+		if strings.EqualFold(name, vendor) {
+			return backend.Enabled == nil || *backend.Enabled
+		}
+	}
+	return true
+}
+
 const (
+	backendsKey          = "backends"
 	approvalsKey         = "approvals"
 	compactAtKey         = "compactAt"
 	compactStackKey      = "compactStack"

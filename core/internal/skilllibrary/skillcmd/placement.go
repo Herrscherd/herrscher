@@ -100,7 +100,7 @@ type editView struct {
 	Path string `json:"path"`
 }
 
-func standingFields(standing skilllibrary.Standing) reasonFields {
+func standingFields(standing *skilllibrary.Standing) reasonFields {
 	fields := reasonFields{reason: standing.Reason, Reason: reasonName(standing.Reason)}
 	if standing.Cause != nil {
 		fields.Cause = standing.Cause.Error()
@@ -138,10 +138,10 @@ func (c commands) reasonText(lang i18n.Language, fields reasonFields) string {
 	return c.Messages.For(lang).Text(key, clitext.Printable(params))
 }
 
-func standingsByName(standings []skilllibrary.Standing) map[string]skilllibrary.Standing {
-	byName := make(map[string]skilllibrary.Standing, len(standings))
-	for _, standing := range standings {
-		byName[standing.Name] = standing
+func reasonsByName(standings []skilllibrary.Standing) map[string]reasonFields {
+	byName := make(map[string]reasonFields, len(standings))
+	for index := range standings {
+		byName[standings[index].Name] = standingFields(&standings[index])
 	}
 	return byName
 }
@@ -174,6 +174,14 @@ func (c commands) keptText(lang i18n.Language, path string) string {
 	return c.Messages.For(lang).Text(clitext.HostSkillLibCopyKept, clitext.Printable(clitext.Params{clitext.ParamPath: path}))
 }
 
+func (c commands) sessionFrom(actor authz.Actor, input contracts.Input) (skilllibrary.SessionSkills, error) {
+	session := input.Get(paramSession)
+	if session == "" {
+		return skilllibrary.SessionSkills{}, nil
+	}
+	return c.sessionSkills(actor, session)
+}
+
 func (c commands) sessionSkills(actor authz.Actor, session string) (skilllibrary.SessionSkills, error) {
 	if !actor.IsLocal() {
 		return skilllibrary.SessionSkills{}, c.failure(nil, clitext.HostFaultSkillSessionLocal, nil)
@@ -186,16 +194,4 @@ func (c commands) sessionSkills(actor authz.Actor, session string) (skilllibrary
 		return skilllibrary.SessionSkills{}, c.failure(nil, clitext.HostFaultSkillSessionUnknown, clitext.Params{clitext.ParamName: session})
 	}
 	return skills, nil
-}
-
-func (c commands) sessionFrom(actor authz.Actor, input contracts.Input) (*skilllibrary.SessionSkills, error) {
-	session := input.Get(paramSession)
-	if session == "" {
-		return nil, nil
-	}
-	skills, err := c.sessionSkills(actor, session)
-	if err != nil {
-		return nil, err
-	}
-	return &skills, nil
 }

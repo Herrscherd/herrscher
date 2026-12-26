@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -76,13 +78,13 @@ func newCursorReader(stopAt int, batches ...[]contracts.Message) *cursorReader {
 	return &cursorReader{batches: batches, stopAt: stopAt, stopped: make(chan struct{})}
 }
 
-func readSalon(t *testing.T, driver *sessionDriver, kind string, reader *cursorReader) {
+func readSalon(t *testing.T, driver *live.Session, kind string, reader *cursorReader) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	gateway := contracts.GatewaySet{Gateway: kindedGateway{kind: kind}, Reader: reader}
-	driver.bind(audience.Following{Gateways: []contracts.GatewaySet{gateway}, Salons: map[string]string{kind: readChannel}})
-	driver.salons.Start(ctx)
+	driver.Bind(audience.Following{Gateways: []contracts.GatewaySet{gateway}, Salons: map[string]string{kind: readChannel}})
+	driver.Salons.Start(ctx)
 	awaitStopped(t, reader)
 }
 
@@ -115,11 +117,11 @@ func cursorState(t *testing.T, write func(string, []byte, os.FileMode) error) *s
 	return st
 }
 
-func cursorDriver(st *state.State, warnings *bytes.Buffer) *sessionDriver {
+func cursorDriver(st *state.State, warnings *bytes.Buffer) *live.Session {
 	return tappedCursorDriver(st, warnings, nil)
 }
 
-func tappedCursorDriver(st *state.State, warnings *bytes.Buffer, publish func(contracts.Event)) *sessionDriver {
+func tappedCursorDriver(st *state.State, warnings *bytes.Buffer, publish func(contracts.Event)) *live.Session {
 	return testDriver(driverNeeds{name: "alpha", warnings: warnings, cursors: st, publish: publish})
 }
 

@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/sshpolicy"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -129,16 +130,15 @@ func scanArgs(ctx context.Context, learned string, version *SSHVersion) ([]strin
 	if err != nil {
 		return nil, err
 	}
-	args := []string{
-		"-o", batchModeOption,
-		"-o", "ConnectTimeout=10",
+	args := append(
+		sshpolicy.Options(),
 		"-o", "PreferredAuthentications=none",
 		"-o", "StrictHostKeyChecking=accept-new",
-		"-o", "UserKnownHostsFile=\"" + learned + "\"",
-		"-o", "GlobalKnownHostsFile=" + os.DevNull,
+		"-o", "UserKnownHostsFile=\""+learned+"\"",
+		"-o", "GlobalKnownHostsFile="+os.DevNull,
 		"-o", "ControlMaster=no",
 		"-o", "ControlPath=none",
-	}
+	)
 	args = append(args, algorithms...)
 	return append(args, version.knownHostsCommandOff(ctx)...), nil
 }

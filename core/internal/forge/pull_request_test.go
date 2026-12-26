@@ -28,3 +28,45 @@ func TestPullRequestRecordIsKnownOnlyWithANumberAndAForgeState(t *testing.T) {
 		})
 	}
 }
+
+func TestNewPullRequestRecordKeepsTheLineCountsOnlyWhenTheForgeGivesThem(t *testing.T) {
+	zero := 0
+	seven := 7
+	absent := NewPullRequestRecord(42, contracts.PullRequest{})
+	if absent.Added != nil || absent.Removed != nil {
+		t.Fatalf("counts = %v/%v, want absent when the forge gave none", absent.Added, absent.Removed)
+	}
+	given := NewPullRequestRecord(42, contracts.PullRequest{Additions: &zero, Deletions: &seven})
+	if given.Added == nil || *given.Added != 0 || given.Removed == nil || *given.Removed != 7 {
+		t.Fatalf("counts = %v/%v, want 0 and 7 as the forge gave them", given.Added, given.Removed)
+	}
+}
+
+func TestPullRequestRecordSameAsComparesLineCountsByValue(t *testing.T) {
+	first, second := 3, 3
+	other := 4
+	base := PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}
+	withCounts := func(added, removed *int) PullRequestRecord {
+		record := base
+		record.Added = added
+		record.Removed = removed
+		return record
+	}
+	if !withCounts(&first, nil).SameAs(withCounts(&second, nil)) {
+		t.Fatal("equal line counts held in distinct pointers must be the same record")
+	}
+	if withCounts(&first, nil).SameAs(withCounts(&other, nil)) {
+		t.Fatal("a changed added count must be a different record")
+	}
+	if withCounts(&first, nil).SameAs(withCounts(nil, nil)) {
+		t.Fatal("a count given against an absent count must be a different record")
+	}
+	if withCounts(nil, nil).SameAs(withCounts(nil, &other)) {
+		t.Fatal("a changed removed count must be a different record")
+	}
+	renamed := base
+	renamed.Title = "other"
+	if base.SameAs(renamed) {
+		t.Fatal("a changed title must be a different record")
+	}
+}

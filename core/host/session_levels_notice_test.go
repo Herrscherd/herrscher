@@ -17,7 +17,7 @@ func TestAgreementsLevelKeepsOperatorNoticeOutOfTheLedger(t *testing.T) {
 	muted := &namedGateway{kind: "chat"}
 	loud := &namedGateway{kind: "lobby"}
 	driver := testDriver(driverNeeds{name: "alpha", following: chatHeldToAgreements(contracts.GatewaySet{Gateway: muted}, contracts.GatewaySet{Gateway: loud})})
-	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
+	table := tableOf(driver)
 
 	forget := table.tellGatewaysRecorded(context.Background(), "alpha", contracts.Notice{Code: contracts.CodeMCPSignInRequired}, turnInterrupted("wait-level"), ledger)
 	recorded := notedPosts(t, dir)
@@ -50,7 +50,7 @@ func TestAgreementsLevelKeepsOperatorLinkOutOfReach(t *testing.T) {
 	muted := &namedOperatorGateway{kind: "chat"}
 	loud := &namedOperatorGateway{kind: "lobby"}
 	driver := testDriver(driverNeeds{name: "alpha", following: chatHeldToAgreements(contracts.GatewaySet{Gateway: muted}, contracts.GatewaySet{Gateway: loud})})
-	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
+	table := tableOf(driver)
 
 	withdraw, landed, err := table.postToOperator(context.Background(), "alpha", contracts.Notice{Code: contracts.CodeMCPSignInRequired}, turnInterrupted("link-level"), ledger)
 	if err != nil || !landed {
@@ -69,7 +69,7 @@ func TestAgreementsLevelKeepsOperatorLinkOutOfReach(t *testing.T) {
 		name:      "beta",
 		following: audience.Following{Gateways: []contracts.GatewaySet{{Gateway: &namedOperatorGateway{kind: "chat"}}}, Levels: map[string]string{"chat": audience.LevelAgreements}},
 	})
-	if quietOnly.postsForOperator() {
+	if postsForOperator(quietOnly) {
 		t.Fatal("a session whose only operator gateway is at agreements level reports that it reaches the operator, want false")
 	}
 }

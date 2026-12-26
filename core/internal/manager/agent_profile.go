@@ -50,6 +50,10 @@ func (h *Handler) takeFallbackModel(runtime runtimeChoice, profile agent.Agent, 
 		h.log.Warn("agent fallback model skipped, it does not fit the vendor", "agent", runtime.agent, "model", profile.FallbackModel, "vendor", vendor, "err", err)
 		return runtime, false
 	}
+	if err := h.checkEffectiveBackend(vendor, runtime.cmd, profile.FallbackModel); err != nil {
+		h.log.Warn("agent fallback model skipped, its vendor is switched off or its configuration unreadable", "agent", runtime.agent, "model", profile.FallbackModel, "vendor", vendor, "err", err)
+		return runtime, false
+	}
 	if profile.FallbackVendor != "" {
 		runtime.vendor = profile.FallbackVendor
 	}

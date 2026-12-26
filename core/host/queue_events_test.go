@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
@@ -47,9 +48,9 @@ func TestQueueChangesReachTheEventsSocketForEachOperation(t *testing.T) {
 	})
 	fx := newQueueFixtureFor(t, driver)
 
-	mustPush(t, driver.queue, inputFrame("à éditer"))
-	mustPush(t, driver.queue, inputFrame("à retirer"))
-	waiting := driver.queue.Messages()
+	mustPush(t, driver.Backlog, inputFrame("à éditer"))
+	mustPush(t, driver.Backlog, inputFrame("à retirer"))
+	waiting := driver.Backlog.Waiting()
 	editID, dropID := waiting[0].ID, waiting[1].ID
 
 	if out, err := fx.run("queue", "edit", "--name", "api", "--id", editID, "--text", "édité"); err != nil || out == "" {
@@ -58,8 +59,8 @@ func TestQueueChangesReachTheEventsSocketForEachOperation(t *testing.T) {
 	if out, err := fx.run("queue", "drop", "--name", "api", "--id", dropID); err != nil || out == "" {
 		t.Fatalf("queue drop: %v", err)
 	}
-	if got, ok := driver.queue.Take(); !ok || got.ev.Text != "édité" {
-		t.Fatalf("the turn takes %q ok=%t, want the edited message", got.ev.Text, ok)
+	if got, ok := driver.Backlog.Next(); !ok || got.Event.Text != "édité" {
+		t.Fatalf("the turn takes %q ok=%t, want the edited message", got.Event.Text, ok)
 	}
 
 	want := []struct {
@@ -131,8 +132,8 @@ func TestARefusedDropOfAGuaranteedMessageSendsNoQueueEvent(t *testing.T) {
 	driver := testDriver(driverNeeds{name: "api", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)), publish: tap.record})
 	fx := newQueueFixtureFor(t, driver)
 
-	mustPush(t, driver.queue, queued{ev: contracts.Event{T: "input", Who: authorSeed, Text: "tâche"}, guaranteed: true})
-	id := driver.queue.Messages()[0].ID
+	mustPush(t, driver.Backlog, backlog.Item{Event: contracts.Event{T: "input", Who: "seed", Text: "tâche"}, MustRun: true})
+	id := driver.Backlog.Waiting()[0].ID
 	tap.snapshot()
 	if out, err := fx.run("queue", "drop", "--name", "api", "--id", id); err == nil || out != "" {
 		t.Fatal("drop of a seed was accepted")

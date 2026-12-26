@@ -68,17 +68,23 @@ func TestAnUnlinkedDeviceCannotListMemory(t *testing.T) {
 	}
 }
 
-func TestSettleRecallsCountsTheTurnAndHandsItOnWithoutKeys(t *testing.T) {
+func TestATurnCountsTheMemoriesItRecalledAndHidesTheirKeys(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	driver := testDriver(driverNeeds{recalls: openMemoryRecalls(statePath, slog.New(slog.DiscardHandler))})
-	count := 1
-	settled := driver.settleRecalls(contracts.Event{T: eventwire.EventReply, Done: true, SessionIncarnation: "inc", TurnID: "t1", Injected: []contracts.InjectedPart{
-		{Part: contracts.ContextMemory, Keys: []string{"agents/a"}, Items: &count},
+	recalls := openMemoryRecalls(statePath, slog.New(slog.DiscardHandler))
+	agent := newStandInAgent()
+	var replies []contracts.Event
+	driver := testDriver(driverNeeds{name: "s", link: agent.link(), recalls: recalls, publish: func(event contracts.Event) {
+		if event.T == eventwire.EventReply {
+			replies = append(replies, event)
+		}
 	}})
-	if settled.Injected[0].Keys != nil {
-		t.Fatalf("settled part %+v still carries keys for the gateways and transcript", settled.Injected[0])
+	agent.answers(t, driver, inputFrame("hello"), contracts.Event{T: eventwire.EventReply, Done: true, SessionIncarnation: "inc", TurnID: "t1", Injected: []contracts.InjectedPart{
+		{Part: contracts.ContextMemory, Keys: []string{"agents/a"}, Items: new(1)},
+	}})
+	if len(replies) != 1 || len(replies[0].Injected) != 1 || replies[0].Injected[0].Keys != nil {
+		t.Fatalf("published replies = %+v, want one whose memory part carries no key", replies)
 	}
-	if err := driver.recalls.Flush(t.Context()); err != nil {
+	if err := recalls.Flush(t.Context()); err != nil {
 		t.Fatalf("Flush: %v", err)
 	}
 	counts, err := recallfile.Beside(statePath).Read()

@@ -5,6 +5,7 @@ package host
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -48,6 +49,25 @@ func TestHookThroughTheCommandSocket(t *testing.T) {
 	assertHookDeniedWithReason(t, out.Bytes(), "not today")
 }
 
+func assertHookDeniedWithReason(t *testing.T, raw []byte, reason string) {
+	t.Helper()
+	var got struct {
+		HookSpecificOutput struct {
+			PermissionDecision       string `json:"permissionDecision"`
+			PermissionDecisionReason string `json:"permissionDecisionReason"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatalf("hook output %q: %v", raw, err)
+	}
+	if got.HookSpecificOutput.PermissionDecision != "deny" {
+		t.Fatalf("got %q, want deny", got.HookSpecificOutput.PermissionDecision)
+	}
+	if !strings.Contains(got.HookSpecificOutput.PermissionDecisionReason, reason) {
+		t.Fatalf("reason %q must carry what the operator typed", got.HookSpecificOutput.PermissionDecisionReason)
+	}
+}
+
 type menuRecorder struct {
 	fanRecorder
 
@@ -81,7 +101,7 @@ func newApprovalRegistry(t *testing.T, menus *menuRecorder) *cli.Registry {
 	}
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	t.Setenv(envx.SessionTokenVar, sessionTab.issueToken("s1"))
-	sessionTab.register("s1", testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: menus, Reader: menus})}))
+	sessionTab.register(testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: menus, Reader: menus})}))
 	approvals := testApprovals(t, servedTo(sessionTab))
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, approvals, consentOver(st, approvals), sessionTab, accessOver(t, st, sessionTab), nil); err != nil {

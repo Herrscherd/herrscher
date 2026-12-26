@@ -14,7 +14,7 @@ func TestVerdictVerbsDeclareTheirLevelAndNoAgentReachesThem(t *testing.T) {
 	requireDeclaredLevel(t, reg, []string{"session", "pr", "approve"}, contracts.LevelSend)
 	requireDeclaredLevel(t, reg, []string{"session", "pr", "request-changes"}, contracts.LevelSend)
 	requireDeclaredLevel(t, reg, []string{"session", "pr", "merge"}, contracts.LevelAdmin)
-	approve := []string{"session", "pr", "approve", "--name", "alpha"}
+	approve := []string{"session", "pr", "approve", "--name", "alpha", "--confirm", "0123456789abcdef0123456789abcdef01234567"}
 	merge := []string{"session", "pr", "merge", "--name", "alpha", "--confirm", "0123456789abcdef0123456789abcdef01234567"}
 	requireDecision(t, reg, merge, authz.Human(authz.RoleOwner), true)
 	requireDecision(t, reg, merge, authz.Human(authz.RoleMember), false)

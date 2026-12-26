@@ -297,20 +297,6 @@ func TestRemoteHostAccountIsNeverMoved(t *testing.T) {
 	}
 }
 
-func TestRemoteBackendAccountIsNeverMoved(t *testing.T) {
-	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 10))
-	h.SetRemoteBackend(true)
-
-	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan")); err != nil {
-		t.Fatal(err)
-	}
-
-	sess, _ := st.FindSession("fresh")
-	if sess.Account != "" || len(fallback.balanced) != 0 || len(fallback.notices) != 0 {
-		t.Fatalf("account %q, balanced %v, notices %+v: a remote backend never balances accounts", sess.Account, fallback.balanced, fallback.notices)
-	}
-}
-
 func TestRefusedTargetKeepsThePlannedAccount(t *testing.T) {
 	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 10))
 	h.validateAccount = func(_, profile string) error {
@@ -349,7 +335,7 @@ func TestLaunchVendorErrorKeepsThePlannedAccount(t *testing.T) {
 func TestPreflightNeverBalancesAnAccount(t *testing.T) {
 	h, fallback, _ := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 10))
 
-	if err := h.PreflightAccount(args("name", "preview", "vendor", "banyan")); err != nil {
+	if err := h.PreflightAccount(localCtx(), args("name", "preview", "vendor", "banyan")); err != nil {
 		t.Fatal(err)
 	}
 

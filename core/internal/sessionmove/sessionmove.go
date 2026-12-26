@@ -47,7 +47,7 @@ var (
 	ErrBundleTooLarge = localized.NewSentinel(clitext.HostFaultMoveBundleTooLarge, "the bundle is larger than a session move accepts")
 	// ErrTranscriptUnreadable reports a conversation transcript the origin cannot open.
 	ErrTranscriptUnreadable = localized.NewSentinel(clitext.HostFaultMoveTranscriptUnreadable, "the conversation transcript of the session cannot be read on its origin")
-	// ErrProfileUnavailable reports an account profile the machine does not have set up under the backend.
+	// ErrProfileUnavailable reports an account profile the machine does not have set up and connected under the backend.
 	ErrProfileUnavailable = localized.NewSentinel(clitext.HostFaultMoveProfileUnavailable, "the account profile is not set up on this machine: create it there and sign in, then retry")
 	// ErrBadValue reports a value of a move step that would not travel as one plain argument.
 	ErrBadValue = localized.NewSentinel(clitext.HostFaultMoveBadValue, "a value of the session move is not a plain name or token")

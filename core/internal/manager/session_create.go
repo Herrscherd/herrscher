@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -17,28 +19,24 @@ import (
 )
 
 type createRequest struct {
-	name, base string
-	home       state.HomeRef
-	admin      channelAdmin
-	adopted    string
-	runtime    runtimeChoice
-	options    sessionOptions
-	hostName   string
-	account    string
-	connection string
-	repo       string
-	notice     *contracts.Notice
-	outage     *contracts.Notice
-	mode       string
-	shared     bool
-	lang       string
+	name, base, branch string
+	home               state.HomeRef
+	admin              channelAdmin
+	adopted            string
+	runtime            runtimeChoice
+	options            sessionOptions
+	hostName           string
+	account            string
+	connection         string
+	repo               string
+	notice             *contracts.Notice
+	outage             *contracts.Notice
+	mode               string
+	shared             bool
+	lang               string
 }
 
 func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	req, err := h.parseCreateRequest(ctx, input)
-	if err != nil {
-		return contracts.Result{}, err
-	}
 	actor, actorErr := h.actorOfCaller(ctx)
 	if actorErr != nil {
 		return contracts.Result{}, actorErr
@@ -46,8 +44,9 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if writerErr := h.checkProjectWriter(ctx, input); writerErr != nil {
 		return contracts.Result{}, writerErr
 	}
-	if hostErr := h.assignCreateHost(input, &req); hostErr != nil {
-		return contracts.Result{}, hostErr
+	req, err := h.parseCreateRequest(ctx, input)
+	if err != nil {
+		return contracts.Result{}, err
 	}
 	project, _ := input.Lookup("project")
 	placeSlot, readyErr := h.checkHostReadyForSession(ctx, req.hostName, req.name, project)
@@ -73,44 +72,50 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		if _, unsupported := errors.AsType[*UnsupportedHomeTypeError](err); unsupported {
 			return contracts.Result{}, err
 		}
-		h.rollbackPlacement(ctx, place, req.name)
-		return contracts.Result{}, err
+		return contracts.Result{}, errors.Join(err, h.rollbackPlacement(ctx, place, req.name))
 	}
 	sess.ChannelID, sess.Owned, sess.Type = slot.id, slot.owned, slot.typ
+	sess.GatewayOpenedAt = h.channelOpenedAt(sess, slot)
 	sess.Approvals = req.mode
 	if err := h.persisted(func() error { return h.st.AddSessionInSlot(sess, placeSlot) }); err != nil {
-		h.rollbackPlacement(ctx, place, req.name)
+		rollbackErr := h.rollbackPlacement(ctx, place, req.name)
 		if note := h.tidyChannel(ctx, sess); note != "" {
 			h.log.Warn("channel rollback", "session", req.name, "note", note)
 		}
-		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
+		return contracts.Result{}, errors.Join(h.causedBy(clitext.HostErrPersist, clitext.Params{}, err), rollbackErr)
 	}
 	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+req.name)
 	notices := sessionCreateNotices(place, req)
 	h.sendSessionBanner(ctx, req, sess.ChannelID, notices)
 	h.announceAccount(ctx, req, sess.ChannelID)
-	banner := h.renderNotices(h.noticeLanguage(req.lang), notices)
+	lang := h.noticeLanguage(req.lang)
+	banner := h.renderNotices(lang, notices)
 	if place.home {
-		banner = h.homeBanner(banner)
+		banner = h.homeBanner(lang, banner)
+	}
+	if req.hostName != "" {
+		banner = h.hostBanner(lang, req, banner)
 	}
 	return contracts.DataResult(h.text(clitext.SessionRunning, clitext.Params{clitext.ParamChannel: channelRef(req.admin, sess.ChannelID), clitext.ParamBanner: banner, clitext.ParamApprovals: approvalsNote})), nil
 }
 
-func (h *Handler) homeBanner(rest string) string {
-	noProject := h.text(clitext.SessionNoProjectBanner, nil)
-	if rest == "" {
-		return noProject
-	}
-	return noProject + "\n" + rest
+func (h *Handler) homeBanner(lang i18n.Language, rest string) string {
+	return bannerAbove(h.messages.For(lang).Text(clitext.SessionNoProjectBanner, nil), rest)
 }
 
-func (h *Handler) assignCreateHost(input contracts.Input, req *createRequest) error {
-	host, err := h.projectHostFor(input, h.requestedHost(input, req.runtime.agent))
-	if err != nil {
-		return err
+func (h *Handler) hostBanner(lang i18n.Language, req createRequest, rest string) string {
+	text := h.messages.For(lang)
+	return bannerAbove(text.Text(clitext.SessionHostBanner, clitext.Params{
+		clitext.ParamHost:    req.hostName,
+		clitext.ParamAccount: accountlist.Label(text, req.account),
+	}), rest)
+}
+
+func bannerAbove(line, rest string) string {
+	if rest == "" {
+		return line
 	}
-	req.hostName = normalizeHost(host)
-	return h.checkHostProject(req.hostName, input)
+	return line + "\n" + rest
 }
 
 func (h *Handler) sendSessionBanner(ctx context.Context, req createRequest, channelID string, notices []contracts.Notice) {
@@ -126,7 +131,7 @@ func (h *Handler) sendSessionBanner(ctx context.Context, req createRequest, chan
 func sessionCreateNotices(place placement, req createRequest) []contracts.Notice {
 	var notices []contracts.Notice
 	if !place.home {
-		notices = append(notices, sessionBannerNotice(place.repo, req.name, place.space.path, place.wt.Branch(req.name), req.runtime.cmd, req.runtime.model, req.shared))
+		notices = append(notices, sessionBannerNotice(place.repo, req.name, place.space.path, req.branchName(place.wt), req.runtime.cmd, req.runtime.model, req.shared))
 	}
 	if notice, ok := mcpProfileNotice(place.mcp); ok {
 		notices = append(notices, notice)
@@ -139,6 +144,18 @@ func sessionCreateNotices(place placement, req createRequest) []contracts.Notice
 
 func (h *Handler) actorOfCaller(ctx context.Context) (authz.Actor, error) {
 	return h.st.ActorOfPrincipal(contracts.PrincipalFrom(ctx))
+}
+
+func (h *Handler) resolveCreateHost(input contracts.Input, agentName string) (string, error) {
+	requested, err := h.projectHostFor(input, h.requestedHost(input, agentName))
+	if err != nil {
+		return "", err
+	}
+	hostName := normalizeHost(requested)
+	if err := h.checkHostProject(hostName, input); err != nil {
+		return "", err
+	}
+	return hostName, nil
 }
 
 func (h *Handler) checkHostProject(hostName string, input contracts.Input) error {
@@ -158,7 +175,14 @@ func (h *Handler) checkProjectOn(hostName, project string) error {
 }
 
 type createChoices struct {
-	mode, base, lang string
+	mode, base, branch, lang string
+}
+
+func (req createRequest) branchName(worktrees Worktrees) string {
+	if req.branch != "" {
+		return req.branch
+	}
+	return worktrees.Branch(req.name)
 }
 
 func (h *Handler) parseCreateName(input contracts.Input) (string, error) {
@@ -191,18 +215,21 @@ func (h *Handler) parseCreateChoices(input contracts.Input) (createChoices, erro
 	if baseErr := h.checkCreateBase(base); baseErr != nil {
 		return createChoices{}, baseErr
 	}
+	branch, _ := input.Lookup("branch")
+	if branchErr := h.checkCreateBranch(branch); branchErr != nil {
+		return createChoices{}, branchErr
+	}
 	lang, err := parseSessionLanguage(input)
 	if err != nil {
 		return createChoices{}, err
 	}
-	return createChoices{mode: mode, base: base, lang: lang}, nil
+	return createChoices{mode: mode, base: base, branch: branch, lang: lang}, nil
 }
 
 func (h *Handler) settleCreateAccount(ctx context.Context, runtime runtimeChoice, hostName, planned, explicitAccount string) (runtimeChoice, string, *contracts.Notice, *contracts.Notice) {
 	chosenAccount := explicitAccount != "" || h.agentAccount(runtime.agent) != "" || h.agentFallbackOff(runtime.agent)
 	account, accountNotice := h.balanceAccount(ctx, runtime, hostName, planned, chosenAccount)
-	local := hostName == "" && !h.remoteBackend
-	runtime, outageNotice := h.fallbackModelWhenUnavailable(runtime, accountNotice, local)
+	runtime, outageNotice := h.fallbackModelWhenUnavailable(runtime, accountNotice, hostName == "")
 	return runtime, account, accountNotice, outageNotice
 }
 
@@ -245,12 +272,17 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		return createRequest{}, connErr
 	}
 	repo, _ := input.Lookup(repoParam)
+	shared := input.Bool("shared")
+	if choices.branch != "" && shared {
+		return createRequest{}, h.failure(clitext.SessionCreateBranchShared, clitext.Params{clitext.ParamBranch: strconv.Quote(choices.branch)}, ErrBranchShared)
+	}
 	return createRequest{
 		connection: connection,
 		repo:       repo,
 		lang:       choices.lang,
 		name:       name,
 		base:       choices.base,
+		branch:     choices.branch,
 		home:       home,
 		admin:      admin,
 		adopted:    adopted,
@@ -261,7 +293,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		notice:     accountNotice,
 		outage:     outageNotice,
 		mode:       choices.mode,
-		shared:     input.Bool("shared"),
+		shared:     shared,
 	}, nil
 }
 
@@ -316,6 +348,16 @@ func newSessionRecord(req createRequest, space workspace, project, repo, runDir 
 		CohortCostCap: options.caps.cohortCost, CohortTokenCap: options.caps.cohortTokens, Host: req.hostName,
 		Account: req.account, Connection: req.connection, Language: req.lang,
 	}
+}
+
+func (h *Handler) checkCreateBranch(branch string) error {
+	if branch == "" {
+		return nil
+	}
+	if err := gitref.CheckBranch(branch); err != nil {
+		return h.failure(clitext.WorktreeBranchInvalid, clitext.Params{clitext.ParamBranch: strconv.Quote(branch)}, err)
+	}
+	return nil
 }
 
 func (h *Handler) checkCreateBase(base string) error {

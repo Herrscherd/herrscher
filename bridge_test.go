@@ -42,7 +42,7 @@ func TestBuildOrchestratorHandsThePluginItsScopeAndMemory(t *testing.T) {
 		},
 	})
 	mem := quietMemory{}
-	orch := buildOrchestrator(context.Background(), testMessages(), mem, "sess", "alpha", "bishop",
+	orch := buildOrchestrator(context.Background(), mem, "sess", "alpha", "bishop",
 		learnConfig{extractor: "distil", journal: "calls.log", consolidateEvery: 3}, host.Logger(false))
 	built, ok := orch.(recordingOrchestrator)
 	if !ok {
@@ -82,7 +82,7 @@ func (sharedTwinMemory) Recall(_ context.Context, key string, _ int) (contracts.
 func TestLearnedSkillsProjectTheSharedTwinWhenTheAgentsPrivateOneIsEmpty(t *testing.T) {
 	t.Setenv("MEMORY_LEARNED_SKILLS", "true")
 	cwd := t.TempDir()
-	orch := buildOrchestrator(context.Background(), testMessages(), sharedTwinMemory{}, "sess", "p", "alpha", learnConfig{}, host.Logger(false))
+	orch := buildOrchestrator(context.Background(), sharedTwinMemory{}, "sess", "p", "alpha", learnConfig{}, host.Logger(false))
 	bridge.ProjectLearnedSkills(context.Background(), host.Logger(false), orch, cwd)
 	root := skills.LearnedRoots(cwd)[0]
 	if _, err := os.Stat(filepath.Join(root, skills.LearnedDirName("agents/alpha/skills/deploy"), "SKILL.md")); err == nil {
@@ -116,7 +116,7 @@ func TestBuildOrchestratorMarksOnlyAGovernedProjectExplicit(t *testing.T) {
 		{name: "personal project", explicit: false, want: ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			orch := buildOrchestrator(context.Background(), testMessages(), quietMemory{}, "sess", "alpha", "",
+			orch := buildOrchestrator(context.Background(), quietMemory{}, "sess", "alpha", "",
 				learnConfig{explicitProject: tc.explicit}, host.Logger(false))
 			built, ok := orch.(recordingOrchestrator)
 			if !ok {
@@ -150,51 +150,6 @@ func TestBackendFlagsCarryModelID(t *testing.T) {
 	}
 	if got := f.request(nil, "", "").ModelID; got != "" {
 		t.Fatalf("a call with no --model produced ModelID %q", got)
-	}
-}
-
-type remoteStub struct{}
-
-func (remoteStub) Backend(context.Context, []contracts.Plugin, ...string) (contracts.Backend, bool, error) {
-	return stubBackend{}, true, nil
-}
-
-type stubBackend struct{}
-
-func (stubBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
-	return "", nil
-}
-func (stubBackend) Close() error { return nil }
-
-func TestNewBackendForRefusesModelWithRemoteBackend(t *testing.T) {
-	_, err := newBackendFor(context.Background(), testMessages(), remoteStub{}, host.BackendRequest{
-		Cmd: "banyan", ModelID: "gw-banyan-opal-5",
-	})
-	if err == nil {
-		t.Fatal("remote backend + catalog model must be refused")
-	}
-	if !strings.Contains(err.Error(), "gw-banyan-opal-5") {
-		t.Fatalf("error does not name the model: %v", err)
-	}
-}
-
-func TestNewBackendForKeepsRemoteBackendWithoutModel(t *testing.T) {
-	be, err := newBackendFor(context.Background(), testMessages(), remoteStub{}, host.BackendRequest{Cmd: "banyan"})
-	if err != nil {
-		t.Fatalf("newBackendFor: %v", err)
-	}
-	if be == nil {
-		t.Fatal("remote backend not returned")
-	}
-}
-
-func TestNewBackendForRefusesAccountWithRemoteBackend(t *testing.T) {
-	_, err := newBackendFor(context.Background(), testMessages(), remoteStub{}, host.BackendRequest{Cmd: "banyan", Account: "perso"})
-	if err == nil {
-		t.Fatal("remote backend + account must be refused")
-	}
-	if !strings.Contains(err.Error(), "perso") {
-		t.Fatalf("error does not name the account: %v", err)
 	}
 }
 
@@ -238,7 +193,7 @@ func TestBuildOrchestratorHandsThePluginTheDaemonLearnedSkills(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("MEMORY_LEARNED_SKILLS", tc.env)
-			orch := buildOrchestrator(context.Background(), testMessages(), quietMemory{}, "sess", "alpha", "",
+			orch := buildOrchestrator(context.Background(), quietMemory{}, "sess", "alpha", "",
 				learnConfig{learnedSkills: tc.learned}, host.Logger(false))
 			built, ok := orch.(recordingOrchestrator)
 			if !ok {

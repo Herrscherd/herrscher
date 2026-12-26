@@ -34,21 +34,22 @@ type Usage struct {
 
 // Tally is the fold of a whole transcript: the spend of every entry, the assistant's usage alone, and the last things said.
 type Tally struct {
-	Entries    int
-	StartedAt  string
-	Cost       float64
-	Assistant  Usage
-	Messages   int
-	LastTs     string
-	LastDone   string
-	LastText   string
-	FirstUser  string
-	LastUser   string
-	LastReply  string
-	LastTurnMs int
-	BusyMs     int
-	Status     state.AgentStatus
-	lastTurn   string
+	Entries     int
+	StartedAt   string
+	Cost        float64
+	Assistant   Usage
+	Messages    int
+	LastTs      string
+	LastDone    string
+	LastText    string
+	FirstUser   string
+	LastUser    string
+	LastReply   string
+	LastReplyAt string
+	LastTurnMs  int
+	BusyMs      int
+	Status      state.AgentStatus
+	lastTurn    string
 }
 
 func (t *Tally) absorb(line []byte) {
@@ -80,6 +81,7 @@ func (t *Tally) apply(entry state.TranscriptEntry) {
 		if shown := entry.ShownText(); shown != "" {
 			t.Messages++
 			t.LastReply = clipText(shown)
+			t.LastReplyAt = entry.Ts
 		}
 		t.foldTurnDuration(entry)
 		t.BusyMs += entry.DurMs

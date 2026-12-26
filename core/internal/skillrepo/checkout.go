@@ -8,12 +8,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/sshpolicy"
 )
 
 const sizeWatchInterval = 20 * time.Millisecond
@@ -96,9 +95,7 @@ func watchSize(ctx context.Context, cancel context.CancelCauseFunc, dir string, 
 
 func runGit(ctx context.Context, cmd *exec.Cmd) error {
 	cmd.Env = append(cmd.Env, gitenv.NonInteractive, "GIT_LFS_SKIP_SMUDGE=1")
-	if !slices.ContainsFunc(cmd.Env, isSSHCommandSetting) {
-		cmd.Env = append(cmd.Env, "GIT_SSH_COMMAND="+gitenv.SSHCommand)
-	}
+	sshpolicy.ApplyToGit(ctx, cmd)
 	gitenv.Untraced(cmd)
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
@@ -107,10 +104,6 @@ func runGit(ctx context.Context, cmd *exec.Cmd) error {
 		return ErrCheckout
 	}
 	return nil
-}
-
-func isSSHCommandSetting(setting string) bool {
-	return strings.HasPrefix(setting, "GIT_SSH_COMMAND=")
 }
 
 func commitOf(ctx context.Context, dir string) (string, error) {

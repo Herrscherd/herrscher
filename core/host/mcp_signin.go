@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
+	"github.com/Herrscherd/herrscher/core/internal/session/voice"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -100,25 +101,29 @@ func (t *sessionTable) signIns() *signInDesk {
 	}
 }
 
-func (s *signInDesk) gateOf(driver *sessionDriver) *signinwait.Gate {
+func (s *signInDesk) gateOf(session string) func(*voice.Voice, *voice.Tongue) *signinwait.Gate {
 	if s == nil {
-		return signinwait.Open()
+		return nil
 	}
-	return signInWatch{signInDesk: s, driver: driver}.gate()
+	return func(speaking *voice.Voice, tongue *voice.Tongue) *signinwait.Gate {
+		return signInWatch{signInDesk: s, session: session, voice: speaking, tongue: tongue}.gate()
+	}
 }
 
 type signInWatch struct {
 	*signInDesk
 
-	driver *sessionDriver
+	session string
+	voice   *voice.Voice
+	tongue  *voice.Tongue
 }
 
 func (w signInWatch) gate() *signinwait.Gate {
 	return signinwait.NewGate(signinwait.Needs{
 		Pending: func(ctx context.Context) []string {
-			return pendingSignIns(ctx, w.store, w.keeper, w.driver.name)
+			return pendingSignIns(ctx, w.store, w.keeper, w.session)
 		},
-		Arrival:      func() <-chan struct{} { return w.arrivals.Next(sessionPerson(w.store, w.driver.name)) },
+		Arrival:      func() <-chan struct{} { return w.arrivals.Next(sessionPerson(w.store, w.session)) },
 		Ask:          w.ask,
 		GiveUp:       w.giveUp,
 		Limit:        w.limit,
@@ -127,7 +132,7 @@ func (w signInWatch) gate() *signinwait.Gate {
 }
 
 func (w signInWatch) ask(ctx context.Context, servers []string) func(context.Context) {
-	abandon := operatorpost.NewWait(w.driver.tongue.Language(), contracts.CodeTurnInterrupted)
+	abandon := operatorpost.NewWait(w.tongue.Language(), contracts.CodeTurnInterrupted)
 	withdrawals := make([]func(context.Context), 0, len(servers))
 	for _, server := range servers {
 		withdrawals = append(withdrawals, w.announce(ctx, signInRequiredNotice(server), abandon))
@@ -140,9 +145,9 @@ func (w signInWatch) ask(ctx context.Context, servers []string) func(context.Con
 }
 
 func (w signInWatch) announce(ctx context.Context, notice contracts.Notice, abandon operatorpost.Wait) func(context.Context) {
-	w.driver.voice.ShowNotice(ctx, notice)
-	withdraw := w.notice.post(ctx, w.driver.name, notice, abandon)
-	forget := w.notice.tell(ctx, w.driver.name, notice, abandon)
+	w.voice.ShowNotice(ctx, notice)
+	withdraw := w.notice.post(ctx, w.session, notice, abandon)
+	forget := w.notice.tell(ctx, w.session, notice, abandon)
 	return func(withdrawCtx context.Context) {
 		forget(withdrawCtx)
 		withdraw(withdrawCtx)
@@ -151,8 +156,8 @@ func (w signInWatch) announce(ctx context.Context, notice contracts.Notice, aban
 
 func (w signInWatch) giveUp(ctx context.Context, servers []string) {
 	notice := signInExpiredNotice(servers)
-	w.driver.voice.ShowNotice(ctx, notice)
-	w.notice.tell(ctx, w.driver.name, notice, operatorpost.Wait{})
+	w.voice.ShowNotice(ctx, notice)
+	w.notice.tell(ctx, w.session, notice, operatorpost.Wait{})
 }
 
 func signInRequiredNotice(name string) contracts.Notice {

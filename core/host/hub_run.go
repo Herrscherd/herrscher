@@ -19,7 +19,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
-	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
@@ -238,7 +237,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 
 	self, execErr := os.Executable()
 	obs.LogCleanup(execErr)
-	startRemotePluginHosts(ctx, self, options.RemoteCategories, base)
+	startRemoteMemoryHost(ctx, self, options, base)
 	partDir := filepath.Dir(options.StatePath)
 	sup := newHubSupervisor(ctx, self, options.Runtime, options.sshVersion, base, monitor, partDir, options.StatePath)
 
@@ -317,7 +316,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	notices := newGatewayNotices(gws, sessions.notices).withQuiet(sessions.quiet)
 	defer notices.Wait()
 	deps.handler.SetNoticeRouter(notices)
-	deps.handler.SetProjectChanges(projectChanges{notices: sessions.notices, tell: func(session string, notice contracts.Notice) { sessions.tellGateways(ctx, session, notice) }, relay: func(session string, event contracts.Event) { sessions.relayToGateways(ctx, session, event) }})
+	deps.handler.SetProjectChanges(projectChanges{notices: sessions.notices, tell: func(session string, notice contracts.Notice) { sessions.Tell(ctx, session, notice) }, relay: func(session string, event contracts.Event) { sessions.Relay(ctx, session, event) }})
 	if fallback := accountFallbackFor(cfg, options.usage, tokenDefaultOf(store)); fallback != nil {
 		deps.handler.SetAccountFallback(fallback)
 	}
@@ -331,33 +330,23 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	if err != nil {
 		log.Warn("forge connections unavailable", "err", err)
 	}
-	options.health.bind(healthcheck.New(healthcheck.Needs{
-		Now:           time.Now,
-		Daemon:        servedDaemon(options.Runtime, instID),
-		ConfigIgnored: ignoredConfigFacts(settings.ignored),
-		Keys:          checkedKeys(keys),
-		LiveGateways:  kindsOf(gws),
-		Accounts:      accountsToCheck(messages),
-		Models: func(vendor string, access contracts.ProbeAccess) contracts.ProbeAccess {
-			return options.Models.ProbeAccess(contracts.Default.Backends(), vendor, access)
-		},
-		Forges:    checkedForges(forges),
-		SelfTools: selfTools,
-		AskSelfTools: func(ctx context.Context) (int, error) {
-			return askSelfToolsServer(ctx, daemonlink.CommandPath(options.Runtime, instID))
-		},
-		Interfaces:  deps.uiRejected,
-		RTK:         measuredRTK,
-		Connectors:  deps.connectors.checked(),
-		Compactors:  settings.compaction.Stack(),
-		Compactions: func() healthcheck.CompactionHistory { return lastCompactions(options.ledger) },
-	}))
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()), withResumeClaims(deps.handler.ClaimResumedWorkdir))
+	options.health.bind(healthcheck.New(options.healthNeeds(healthSources{
+		messages:   messages,
+		instanceID: instID,
+		ignored:    settings.ignored,
+		keys:       keys,
+		gateways:   gws,
+		forges:     forges,
+		selfTools:  selfTools,
+		interfaces: deps.uiRejected,
+		connectors: deps.connectors,
+		compaction: settings.compaction,
+	})))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()), withResumeClaims(deps.handler.ClaimResumedWorkdir), withModels(options.Models))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
 	runningHub.hosts = newHostPlacer(messages, store, newPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces)
-	runningHub.models = options.Models
 	runningHub.seedBackend = boundSeedBackend(messages, store, deps.directory, keys, runningHub.models, limits, sessions, deps.access, sessions.keeper)
 	runningHub.asked = deps.asked
 	runningHub.selfRestarts = newSelfRestarts(store)
@@ -388,7 +377,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	runningHub.voices = deps.voices
 	coord := wireCoordination(runningHub, deps, store, sessions)
 
-	deps.handler.SetCoordinationReader(coordViewAdapter{c: coord})
+	deps.handler.SetCoordinationReader(coordinationReader{coordinator: coord})
 	deps.handler.SetTurnReader(sessions)
 
 	var background sync.WaitGroup
@@ -439,7 +428,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		defer close(resumesStopped)
 		resumeAfterSelfRestart(ctx, store, sessions.attemptSeeder(), func(session string) string {
 			return messages.For(runningHub.sessionLanguageSource(session)()).Text(clitext.DaemonRestartResumed, nil)
-		}, sessions.postponeResume, log)
+		}, sessions.PostponeResume, log)
 	}()
 	monitor.SetSessions(len(store.SnapshotSessions()))
 	bindSessionControl(gws, runningHub)
@@ -450,7 +439,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 
 	log.Info("hub up; supervising sessions", "gateways", strings.Join(kindsOf(gws), ","))
 	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
-	movesStopped := deps.moves.stopped()
+	movesStopped := deps.moves.Stopped()
 	for _, unfinished := range awaitStopsWithin(runningHub.teardownGrace, namedStop{name: "session PR watcher", done: forgeWatchStopped}, namedStop{name: "resume after self-restart", done: resumesStopped}, namedStop{name: "session moves", done: movesStopped}) {
 		log.Warn("hub task still running at shutdown, shutdown goes on", "task", unfinished)
 	}

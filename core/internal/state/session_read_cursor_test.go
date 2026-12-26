@@ -79,7 +79,7 @@ func TestTransferRemovesTheReadCursorsOfTheGatewaysItReplaces(t *testing.T) {
 	s, _ := readCursorFixture(t)
 	mustSetCursor(t, s, "chat", "C1", "m5")
 	mustSetCursor(t, s, "relay", "R1", "m9")
-	if _, err := s.FollowSessionGateway("alpha", "relay", "all", "", true); err != nil {
+	if _, err := s.FollowSessionGateway("alpha", "relay", "all", "", "", true); err != nil {
 		t.Fatal(err)
 	}
 	got := cursorsOf(t, s)
@@ -91,7 +91,7 @@ func TestTransferRemovesTheReadCursorsOfTheGatewaysItReplaces(t *testing.T) {
 func TestAChangedSalonRemovesTheCursorOfTheOldSalon(t *testing.T) {
 	s, _ := readCursorFixture(t)
 	mustSetCursor(t, s, "chat", "C1", "m5")
-	if _, err := s.FollowSessionGateway("alpha", "chat", "all", "C2", false); err != nil {
+	if _, err := s.FollowSessionGateway("alpha", "chat", "all", "C2", "", false); err != nil {
 		t.Fatal(err)
 	}
 	if got := cursorsOf(t, s); len(got) != 0 {

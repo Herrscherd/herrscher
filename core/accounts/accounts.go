@@ -25,6 +25,7 @@ import (
 const (
 	defaultsFileName = "defaults.json"
 	defaultsLockWait = 10 * time.Second
+	statusWaitDelay  = time.Second
 	dirMode          = 0o700
 	fileMode         = 0o600
 )
@@ -283,6 +284,7 @@ func OSRunner(ctx context.Context, vendor string, env map[string]string) ([]byte
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
+	cmd.WaitDelay = statusWaitDelay
 	if err = cmd.Run(); err != nil {
 		var exitErr *exec.ExitError
 		if !errors.As(err, &exitErr) {

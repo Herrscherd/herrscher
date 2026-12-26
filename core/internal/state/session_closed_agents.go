@@ -49,6 +49,7 @@ func (s *State) RemoveSessionRecordingClosedAgent(name string, agent ClosedAgent
 	recorded := false
 	if parentIdx, found := s.sessionIndexLocked(parent); found && parent != "" {
 		s.Sessions[parentIdx].ClosedAgents = withClosedAgent(s.Sessions[parentIdx].ClosedAgents, agent)
+		s.Sessions[parentIdx].PreviousAgentsTotal++
 		recorded = true
 	} else if parent != "" {
 		s.logger().Debug("closed sub-agent has no live parent to record it on", "agent", name, "parent", parent)

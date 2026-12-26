@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
@@ -35,11 +36,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
+	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
+	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 	"github.com/Herrscherd/herrscher/core/service"
@@ -62,12 +65,8 @@ type hostDeps struct {
 	connectors *connectorHost
 	directory  *connection.Directory
 	access     *connection.Access
-	moves      *moveRuns
+	moves      *relocation.Mover
 	uiRejected func() []healthcheck.RejectedInterface
-}
-
-type coordinatorSlot struct {
-	coord contracts.Coordinator
 }
 
 func applyUserBudget(agents *agent.Store) {
@@ -119,7 +118,8 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 		DiscoveryAt: func(statePath string) *modelcatalog.Discovery {
 			return BridgeModelDiscovery(sessions.messages, statePath)
 		},
-		RefreshLimit: modelsRefreshLimit,
+		RefreshLimit:   modelsRefreshLimit,
+		BackendEnabled: options.backendEnabled(),
 	})
 	if err != nil {
 		return err
@@ -171,7 +171,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	keeper := mcpregistry.NewKeeper(vault.DefaultDir())
 	sessions.keeper = keeper
 	hdl := newManagerHandler(ctx, sessions.messages, deps, options, partDir, hostState, sup, worktrees, agents, models, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)))
-	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, options.sshVersion, instID, worktrees, sessions, models, options.workspaces)
+	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, options.sshVersion, instID, worktrees, sessions, models, options.workspaces, options.backendEnabled())
 	hdl.SetConnectionValidator(connectionSources{configPath: options.ConfigPath, partDir: partDir}.directory(sessions.messages, hostState).Admit)
 	asked := newConsent(sessions.messages, options.languageSource(), options.Warnings, hostState, agents, approvals)
 	hdl.SetTrackedConsent(asked.AllowsTracked)
@@ -202,16 +202,22 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	brief := sessionBrief(hostState, sessions, options.live.Get, options.Runtime, instID, seedCoord, models, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings)))
 	var handoffFailures []error
-	handoff := sessionHandoffCmd(sessionLeafNames(&handoffFailures), options.live.Get, reg, hostState, sessions, brief, hdl.PreflightAccount)
+	handoff := sessionHandoffCmd(sessionLeafNames(&handoffFailures), handoverAssembly{
+		lang:         options.live.Get,
+		reg:          reg,
+		store:        hostState,
+		sessions:     sessions,
+		ask:          oneShotAsk(hostState, sessions, options.Runtime, instID, seedCoord, models, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings))),
+		checkAccount: hdl.PreflightAccount,
+	})
 	err = errors.Join(handoffFailures...)
 	if err != nil {
 		return hostDeps{}, err
 	}
 	lot = append(lot, handoff)
 	placer := newHostPlacer(sessions.messages, hostState, newPlacement(hostState, hostDialer(sessions.messages, options.live.Get, options.Warnings, options.Runtime, options.sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, options.workspaces)
-	moves := newMoveRuns(ctx)
+	moves := newSessionMover(ctx, moveAssembly{messages: sessions.messages, lang: options.live.Get, store: hostState, sessions: sessions, supervisor: sup, placer: placer, partDir: partDir, approvals: approvals})
 	mcpServers := newMCPRegistry(
 		mcpAgents{messages: sessions.messages, lang: options.live.Get, agents: agents},
 		mcpSessions{messages: sessions.messages, lang: options.live.Get, store: hostState, table: sessions, refresher: hdl},
@@ -221,7 +227,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	lifecycle, lifecycleErr := sessionLifecycleCommands(hdl, sessions.messages, options.live.Get, hostState, asked, sessions, placer, sup, partDir, moves)
+	lifecycle, lifecycleErr := sessionLifecycleCommands(hdl, sessions.messages, options.live.Get, hostState, asked, sessions, moves)
 	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, asked, access, schedSlot, desk, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle), placer.accountEndFor))
 	if err != nil {
 		return hostDeps{}, err
@@ -341,7 +347,6 @@ func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Dep
 		return launchListedVendor(ctx, models, vendor, modelID, cmd)
 	}
 	hdl := manager.NewHandler(messages, deps.Admin, sup, worktrees, forgeCloner{}, agents, hostState, options.DefaultCmd, partDir, options.DefaultGateways, func(vendor, profile string) error { return validateProfileChoice(messages, vendor, profile) }, launch, mcpSource)
-	hdl.SetRemoteBackend(options.RemoteCategories[contracts.CategoryBackend])
 	hdl.SetLanguage(options.live.Get())
 	hdl.SetDefaultLanguage(options.DefaultLanguage)
 	hdl.OnLanguageChange(options.live.set)
@@ -349,7 +354,7 @@ func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Dep
 	return hdl
 }
 
-func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer, hdl *manager.Handler, hostState *state.State, layout RuntimeLayout, sshVersion *runner.SSHVersion, instID string, worktrees *worktree.Worktreer, sessions *sessionTable, models *modelcatalog.Discovery, workspaces agent.Workspaces) {
+func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer, hdl *manager.Handler, hostState *state.State, layout RuntimeLayout, sshVersion *runner.SSHVersion, instID string, worktrees *worktree.Worktreer, sessions *sessionTable, models *modelcatalog.Discovery, workspaces agent.Workspaces, backendEnabled func(vendor string) (bool, error)) {
 	hdl.SetSeeder(sessions.attemptSeeder())
 	hdl.SetSeedRefusal(sessions.refuser())
 	hdl.SetWorkspaces(workspaces)
@@ -358,8 +363,16 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 		_, ok := declaration.Of(vendor)
 		return ok
 	})
-	hdl.SetSessionClaim(sessions.claimTurnSlot)
-	hdl.SetSessionStart(sessions.beginStart)
+	hdl.SetBackendEnabled(backendEnabled)
+	hdl.SetEffectiveVendor(func(requested, cmd, modelID string) string {
+		vendor, err := launchVendor(models, requested, modelID, cmd)
+		if err != nil {
+			return requested
+		}
+		return vendor
+	})
+	hdl.SetSessionClaim(sessions.ClaimTurnSlot)
+	hdl.SetSessionStart(sessions.BeginStart)
 	hdl.SetGatewayOnly(func() bool { return modelcatalog.ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly })
 	hdl.SetDefaultModel(envx.Getenv(modelcatalog.EnvDefaultModel))
 	hdl.SetVendorDefaultModel(func(vendor string) string { return envx.Getenv(modelcatalog.VendorDefaultModelEnv(vendor)) })
@@ -605,4 +618,26 @@ func splitPluginRefusals(err error) ([]error, error) {
 		hard = append(hard, branchHard)
 	}
 	return refusals, errors.Join(hard...)
+}
+
+func (options Options) configuredLanguage() func() (string, error) {
+	path := configPathOr(options.ConfigPath)
+	return func() (string, error) {
+		cfg, err := config.Load(path)
+		if err != nil {
+			return "", err
+		}
+		return language.Setting(cfg.Language), nil
+	}
+}
+
+func (options Options) backendEnabled() func(vendor string) (bool, error) {
+	path := configPathOr(options.ConfigPath)
+	return func(vendor string) (bool, error) {
+		cfg, err := config.Load(path)
+		if err != nil {
+			return false, err
+		}
+		return cfg.BackendEnabled(vendor), nil
+	}
 }

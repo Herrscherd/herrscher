@@ -7,12 +7,15 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
@@ -46,10 +49,10 @@ func TestAnswerApprovalPickIsSessionScoped(t *testing.T) {
 func TestDriverEnqueueIsBounded(t *testing.T) {
 	cases := []struct {
 		name string
-		call func(*sessionDriver) bool
+		call func(*live.Session) bool
 	}{
-		{name: "seed", call: func(d *sessionDriver) bool { return d.Seed("task") }},
-		{name: "pick", call: func(d *sessionDriver) bool { return d.Pick("value") }},
+		{name: "seed", call: func(d *live.Session) bool { return d.Engine.Seed("task", backlog.Handoff{}) == nil }},
+		{name: "pick", call: func(d *live.Session) bool { return d.Engine.Pick("value") == nil }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -58,8 +61,8 @@ func TestDriverEnqueueIsBounded(t *testing.T) {
 				link:           bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event)),
 				enqueueTimeout: 50 * time.Millisecond,
 			})
-			for d.queue.Len() < turnQueueCapacity {
-				mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput}})
+			for d.Backlog.Len() < turnQueueCapacity {
+				mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput}})
 			}
 			done := make(chan bool, 1)
 			go func() { done <- tc.call(d) }()

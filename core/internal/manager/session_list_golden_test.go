@@ -39,6 +39,8 @@ func (goldenTurns) TurnStartedAt(name string) (time.Time, bool) {
 
 func (goldenTurns) ResumeParkedTurn(string) {}
 
+func (goldenTurns) ActivityOf(string) (string, bool) { return "", false }
+
 func goldenHandler(t *testing.T) *Handler {
 	t.Helper()
 	h, _, _, _, _, st := newTestHandler(t, "category")

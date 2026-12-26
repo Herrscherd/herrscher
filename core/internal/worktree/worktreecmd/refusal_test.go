@@ -25,6 +25,7 @@ func phrases() map[worktree.Refusal]phrase {
 		worktree.RefusedRepository:      {key: clitext.WorktreeBranchesRepoNotRepo, params: about},
 		worktree.RefusedOutside:         {key: clitext.WorktreeBranchesOutside, params: about},
 		worktree.RefusedBranchName:      {key: clitext.WorktreeBranchBadName, params: about},
+		worktree.RefusedBranchExists:    {key: clitext.WorktreeBranchExists, params: clitext.Params{clitext.ParamBranch: "feat"}},
 		worktree.RefusedUnknownBranch:   {key: clitext.WorktreeBranchUnknown, params: about},
 		worktree.RefusedCheckedOut:      {key: clitext.WorktreeDeleteBranchCheckedOut, params: about},
 		worktree.RefusedNotMerged:       {key: clitext.WorktreeDeleteBranchNotMerged, params: about},

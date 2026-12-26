@@ -94,6 +94,10 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 			return loadErr
 		}
 	}
+	remoteMemory, err := memoryIsRemote(messages, langs.Operator)
+	if err != nil {
+		return err
+	}
 	defaultCmd, err := defaultCommand(messages, langs.Operator, *parsed.cmd)
 	if err != nil {
 		return err
@@ -117,22 +121,22 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		return err
 	}
 	opts := started.hubOptions(host.Options{
-		Warnings:         os.Stderr,
-		StatePath:        *parsed.state,
-		Runtime:          layout,
-		Language:         langs.Operator,
-		DefaultLanguage:  langs.Default,
-		Models:           models,
-		Prices:           prices,
-		DefaultCmd:       defaultCmd,
-		HealthAddr:       *parsed.healthAddr,
-		StatusChannel:    *parsed.statusChannel,
-		Instance:         servedInstanceRequest(*parsed.instance, cfg),
-		Home:             home,
-		Workspace:        cfg.Workspace,
-		Source:           cfg.Source,
-		RemoteCategories: remoteCategories(),
-		ConfigPath:       *parsed.config,
+		Warnings:        os.Stderr,
+		StatePath:       *parsed.state,
+		Runtime:         layout,
+		Language:        langs.Operator,
+		DefaultLanguage: langs.Default,
+		Models:          models,
+		Prices:          prices,
+		DefaultCmd:      defaultCmd,
+		HealthAddr:      *parsed.healthAddr,
+		StatusChannel:   *parsed.statusChannel,
+		Instance:        servedInstanceRequest(*parsed.instance, cfg),
+		Home:            home,
+		Workspace:       cfg.Workspace,
+		Source:          cfg.Source,
+		RemoteMemory:    remoteMemory,
+		ConfigPath:      *parsed.config,
 	})
 
 	withCompactionConfig(&opts, cfg)
@@ -146,12 +150,14 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if err != nil {
 		return err
 	}
-	defer func() {
-		if restoreErr := restoreLog(); restoreErr != nil {
-			slog.Error("restore stderr", "err", restoreErr)
-		}
-	}()
+	defer restoreStderr(restoreLog)
 	return runHub(ctx, messages, started.gws, started.closers, opts)
+}
+
+func restoreStderr(restore func() error) {
+	if err := restore(); err != nil {
+		slog.Error("restore stderr", "err", err)
+	}
 }
 
 type gatewayStatus interface {

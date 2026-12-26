@@ -73,7 +73,7 @@ func pauseReasonOf(reason pause.Reason) protocol.SessionPauseReason {
 	return protocol.SessionPauseReason(reason.String())
 }
 
-func sessionRowOf(store *state.State, session state.Session) protocol.SessionRow {
+func sessionRowOf(store *state.State, roles state.SessionRoles, session state.Session) protocol.SessionRow {
 	status := protocol.SessionRunning
 	if session.PausedReason != 0 {
 		status = protocol.SessionPaused
@@ -85,8 +85,14 @@ func sessionRowOf(store *state.State, session state.Session) protocol.SessionRow
 		ID: session.Name, Incarnation: session.Incarnation, Name: session.Name, Agent: session.Agent, Project: session.Project, Repo: session.RepoName(), Status: status,
 		Worktree: session.Worktree, Gateways: session.BoundGateways(), Parent: session.Parent,
 		Host: session.Host, Account: session.Account,
-		Title: session.Title, Resumable: session.ResumeToken != "",
+		Title: session.Title, Resumable: session.ResumeToken != "", TaskDone: session.TaskDone,
 	}
+	row.OpenPullRequests = roles.OpenPullRequests(session.Name)
+	if roles.Reviewing(session.Name, session.Incarnation) {
+		row.Role = protocol.SessionPurposeReview
+	}
+	row.Follows = followsOf(session)
+	row.PreviousAgentsTotal = session.PreviousAgentsTotal
 	if len(session.ClosedAgents) > 0 {
 		row.PreviousAgents = previousAgentRows(session.ClosedAgents)
 	}
@@ -104,17 +110,21 @@ func sessionRowOf(store *state.State, session state.Session) protocol.SessionRow
 
 func (h *Handler) sessionListRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	sessions := h.st.SnapshotSessions()
-	rows := h.sessionBaseRows(sessions)
+	var roles state.SessionRoles
+	if input.JSON {
+		roles = h.st.ReadSessionRoles()
+	}
+	rows := h.sessionBaseRows(sessions, roles)
 	if input.JSON {
 		h.enrichSessionRows(ctx, sessions, rows)
 	}
 	return cli.Rendered(cli.Rows(rows), staticText(h.sessionListText(sessions))), nil
 }
 
-func (h *Handler) sessionBaseRows(sessions []state.Session) []protocol.SessionRow {
+func (h *Handler) sessionBaseRows(sessions []state.Session, roles state.SessionRoles) []protocol.SessionRow {
 	rows := make([]protocol.SessionRow, 0, len(sessions))
 	for i := range sessions {
-		rows = append(rows, sessionRowOf(h.st, sessions[i]))
+		rows = append(rows, sessionRowOf(h.st, roles, sessions[i]))
 	}
 	return rows
 }
@@ -130,6 +140,7 @@ func (h *Handler) enrichSessionRows(ctx context.Context, sessions []state.Sessio
 		h.stampBudget(&rows[idx], session)
 		h.stampBranch(branchCtx, &rows[idx], session)
 		h.stampTurn(&rows[idx], session.Name)
+		h.stampActivity(&rows[idx], session.Name)
 		h.stampCoordination(&rows[idx], session.Name)
 	}
 }
@@ -167,6 +178,15 @@ func (h *Handler) stampTurn(row *protocol.SessionRow, name string) {
 	}
 }
 
+func (h *Handler) stampActivity(row *protocol.SessionRow, name string) {
+	if h.turns == nil {
+		return
+	}
+	if text, ok := h.turns.ActivityOf(name); ok {
+		row.Activity = text
+	}
+}
+
 func (h *Handler) stampBranch(ctx context.Context, row *protocol.SessionRow, session state.Session) {
 	if session.Host != "" {
 		return
@@ -191,7 +211,11 @@ func (h *Handler) sessionWhoRun(ctx context.Context, input contracts.Input) (con
 	if !exists {
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
-	row := sessionRowOf(h.st, sess)
+	var roles state.SessionRoles
+	if input.JSON {
+		roles = h.st.ReadSessionRoles()
+	}
+	row := sessionRowOf(h.st, roles, sess)
 	var ids []string
 	if input.JSON {
 		h.attachUsage(ctx, &row)

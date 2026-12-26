@@ -39,8 +39,9 @@ type pendingView struct {
 }
 
 type deviceListing struct {
-	Devices []deviceView `json:"devices"`
-	Pending *pendingView `json:"pending,omitempty"`
+	Devices     []deviceView `json:"devices"`
+	Pending     *pendingView `json:"pending,omitempty"`
+	LinkSeconds int64        `json:"linkSeconds"`
 }
 
 func (l deviceListing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
@@ -48,7 +49,7 @@ func (l deviceListing) RenderText(messages *clitext.Messages, lang i18n.Language
 }
 
 func listingOf(registry *devices.Registry, assignments map[string]authz.Holder, now time.Time) deviceListing {
-	listing := deviceListing{Devices: make([]deviceView, 0, len(registry.Devices))}
+	listing := deviceListing{Devices: make([]deviceView, 0, len(registry.Devices)), LinkSeconds: int64(devices.PairingWindowLength / time.Second)}
 	for idx := range registry.Devices {
 		device := &registry.Devices[idx]
 		view := deviceView{

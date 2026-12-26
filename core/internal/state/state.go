@@ -101,6 +101,7 @@ type Session struct {
 	InterruptedTurn string             `json:"interruptedTurn,omitempty"`
 	ParkedTurns     []parkedturns.Turn `json:"parkedTurns,omitempty"`
 	FinishedTurn    string             `json:"finishedTurn,omitempty"`
+	TaskDone        bool               `json:"taskDone,omitempty"`
 
 	// Archived marks a session closed-but-kept (session archive): its row,
 	// transcript and ResumeToken are retained so /resume can revive it, but the
@@ -126,14 +127,16 @@ type Session struct {
 
 	NotifyLevels map[string]string `json:"notifyLevels,omitempty"`
 
-	Salons        map[string]string `json:"salons,omitempty"`
-	AdoptedSalons []string          `json:"adoptedSalons,omitempty"`
-	ReadCursors   []ReadCursor      `json:"readCursors,omitempty"`
+	Salons          map[string]string `json:"salons,omitempty"`
+	AdoptedSalons   []string          `json:"adoptedSalons,omitempty"`
+	GatewayOpenedAt map[string]string `json:"gatewayOpenedAt,omitempty"`
+	ReadCursors     []ReadCursor      `json:"readCursors,omitempty"`
 
 	Participants []string `json:"participants,omitempty"`
 
 	PullRequest             int                        `json:"pullRequest,omitempty"`
 	ClosedAgents            []ClosedAgent              `json:"closedAgents,omitempty"`
+	PreviousAgentsTotal     int                        `json:"previousAgentsTotal,omitempty"`
 	PullRequestState        contracts.PullRequestState `json:"pullRequestState,omitempty"`
 	PullRequestDraft        bool                       `json:"pullRequestDraft,omitempty"`
 	PullRequestURL          string                     `json:"pullRequestUrl,omitempty"`
@@ -143,6 +146,8 @@ type Session struct {
 	PullRequestChecks       contracts.ChecksState      `json:"pullRequestChecks,omitempty"`
 	PullRequestLatestReview contracts.ReviewID         `json:"pullRequestLatestReview,omitempty"`
 	PullRequestAuthor       string                     `json:"pullRequestAuthor,omitempty"`
+	PullRequestAdded        *int                       `json:"pullRequestAdded,omitempty"`
+	PullRequestRemoved      *int                       `json:"pullRequestRemoved,omitempty"`
 	AgentReview             *forge.AgentReview         `json:"agentReview,omitempty"`
 	PullRequestReviewers    forge.PullRequestReviewers `json:"pullRequestReviewers,omitzero"`
 	CINudgePullRequest      int                        `json:"ciNudgePullRequest,omitempty"`

@@ -17,6 +17,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
+// ParamAccountHost names the host on which `account add` connects the account.
+const ParamAccountHost = "host"
+
 const (
 	nsAccount                = "account"
 	verbDefault              = "default"
@@ -131,7 +134,8 @@ func accountFamilyNode(runs TerminalRuns) (contracts.FamilyNode, error) {
 	node := contracts.Family(
 		cli.TreeName(nsAccount, &failures), contracts.RoleOperator,
 		terminalLeaf(runs, []string{nsAccount, verbList}, contracts.EffectAdmin, &failures),
-		terminalLeaf(runs, []string{nsAccount, verbAdd}, contracts.EffectAdmin, &failures).Bound(terminalInteractiveBound),
+		terminalLeaf(runs, []string{nsAccount, verbAdd}, contracts.EffectAdmin, &failures).Bound(terminalInteractiveBound).
+			ValueParam(ParamAccountHost, clitext.CmdParamAccountAddHost, false),
 		terminalLeaf(runs, []string{nsAccount, verbRemove}, contracts.EffectAdmin, &failures).Bound(terminalInteractiveBound),
 		terminalLeaf(runs, []string{nsAccount, verbDefault}, contracts.EffectAdmin, &failures),
 	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)

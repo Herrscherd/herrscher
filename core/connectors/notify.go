@@ -3,7 +3,6 @@ package connectors
 import (
 	"context"
 	"errors"
-	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -49,6 +48,9 @@ func (s Service) notifyRound(ctx context.Context, deliver func(string, contracts
 }
 
 func (s Service) notifyInstance(ctx context.Context, name string, deliver func(string, contracts.OperatorNotice) bool) error {
+	if err := s.posted.load(); err != nil {
+		return err
+	}
 	release, err := s.gates.hold(ctx, name)
 	if err != nil {
 		return err
@@ -66,20 +68,22 @@ func (s Service) notifyInstance(ctx context.Context, name string, deliver func(s
 		return err
 	}
 	notices, notifyErr := s.connector.Notify(ctx, config, secrets)
-	var refused error
+	var faults error
 	for _, notice := range notices {
 		if notice.ID == "" {
-			refused = errors.Join(refused, ErrNoticeWithoutID)
+			faults = errors.Join(faults, ErrNoticeWithoutID)
 			continue
 		}
-		if s.posted.has(name, notice.ID) {
+		if s.posted.has(name, notice) {
 			continue
 		}
+		s.posted.settle(name, []string{notice.ID})
 		if deliver(name, notice) {
-			s.posted.add(name, notice.ID)
+			s.posted.add(name, notice)
+			faults = errors.Join(faults, s.posted.save())
 		}
 	}
-	return errors.Join(notifyErr, refused, s.acknowledge(ctx, config, secrets, name))
+	return errors.Join(notifyErr, faults, s.acknowledge(ctx, config, secrets, name), s.posted.save())
 }
 
 func (s Service) acknowledge(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets, name string) error {
@@ -90,54 +94,6 @@ func (s Service) acknowledge(ctx context.Context, config contracts.ConnectorConf
 	if err := s.connector.Acknowledge(ctx, config, secrets, ids); err != nil {
 		return err
 	}
-	s.posted.acknowledged(name, ids)
+	s.posted.settle(name, ids)
 	return nil
-}
-
-type postedNotices struct {
-	mu      sync.Mutex
-	pending map[string]map[string]bool
-}
-
-func newPostedNotices() *postedNotices {
-	return &postedNotices{pending: make(map[string]map[string]bool)}
-}
-
-func (p *postedNotices) add(instance, noticeID string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.pending[instance] == nil {
-		p.pending[instance] = make(map[string]bool)
-	}
-	p.pending[instance][noticeID] = true
-}
-
-func (p *postedNotices) has(instance, noticeID string) bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.pending[instance][noticeID]
-}
-
-func (p *postedNotices) pendingIDs(instance string) []string {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	ids := make([]string, 0, len(p.pending[instance]))
-	for id := range p.pending[instance] {
-		ids = append(ids, id)
-	}
-	return ids
-}
-
-func (p *postedNotices) acknowledged(instance string, ids []string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	for _, id := range ids {
-		delete(p.pending[instance], id)
-	}
-}
-
-func (p *postedNotices) forget(instance string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	delete(p.pending, instance)
 }

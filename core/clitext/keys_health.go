@@ -24,6 +24,7 @@ const (
 	HealthStateDegraded       = "cli.health.state.degraded"
 	HealthStateDown           = "cli.health.state.down"
 	HealthStateOff            = "cli.health.state.off"
+	HealthBackendDisabled     = "cli.health.backend_disabled"
 	HealthStateUnknown        = "cli.health.state.unknown"
 	HealthDaemonDown          = "cli.health.daemon_down"
 	HealthDaemonUnnamed       = "cli.health.daemon_unnamed"
@@ -79,6 +80,7 @@ func healthKeys() map[Key][]string {
 		HealthStateDegraded:                nil,
 		HealthStateDown:                    nil,
 		HealthStateOff:                     nil,
+		HealthBackendDisabled:              nil,
 		HealthStateUnknown:                 nil,
 		HealthDaemonDown:                   {ParamSocket},
 		HealthDaemonUnnamed:                nil,

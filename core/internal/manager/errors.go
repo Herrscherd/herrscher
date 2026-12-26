@@ -7,7 +7,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -21,6 +20,10 @@ var (
 	ErrWorkspaceTaken = localized.CauseError("the session folder is still the folder of another session")
 	// ErrWorkspaceShared is returned when the folder of a session to close is also the recorded folder of another session.
 	ErrWorkspaceShared = localized.CauseError("the session folder is also the folder of another session")
+	// ErrBranchShared is returned when a branch is requested for a shared session, which has no worktree of its own.
+	ErrBranchShared = localized.CauseError("a branch cannot be created for a shared session")
+	// ErrBranchNeedsProject is returned when a branch is requested for a session without a project, which runs in a scratch folder.
+	ErrBranchNeedsProject = localized.CauseError("a branch needs a project: a session without one runs in a scratch folder with no repository to branch from")
 	// ErrConflictingChannel is returned when channel-id and under are both given.
 	ErrConflictingChannel = localized.NewSentinel(clitext.HostErrConflictingChannel, "pass either channel-id or under, not both: one adopts a conversation that exists, the other creates one")
 	// ErrConflictingPlacement is returned when terminal-only and under are both given.
@@ -137,20 +140,6 @@ type UnknownAgentError struct {
 
 func (e *UnknownAgentError) Error() string {
 	return fmt.Sprintf("unknown agent %q: create it with `agent create %s`", e.Name, e.Name)
-}
-
-// UnknownApprovalModeError reports an approval mode name that is not one of approval.Modes().
-type UnknownApprovalModeError struct {
-	Mode string
-}
-
-func (e *UnknownApprovalModeError) Error() string {
-	return fmt.Sprintf("unknown approval mode %q: %s", e.Mode, clitext.Choices(approval.ModeNames()).Text(i18n.English))
-}
-
-// Notice returns the notice that renders UnknownApprovalModeError in the caller's language.
-func (e *UnknownApprovalModeError) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeUnknownApprovalMode, Args: []contracts.Arg{contracts.Text("Mode", e.Mode), contracts.List("Modes", approval.ModeNames())}}
 }
 
 // UnsupportedHomeTypeError reports a home channel kind the manager cannot open sessions in.

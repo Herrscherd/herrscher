@@ -11,11 +11,16 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
 const listingBranchBudget = 5 * time.Second
 
 type hangingWT struct{ *fakeWT }
+
+func (hangingWT) DropBranch(context.Context, string, worktree.BranchCreation) (bool, error) {
+	return false, nil
+}
 
 func (hangingWT) BranchAt(ctx context.Context, _ string) (string, error) {
 	<-ctx.Done()

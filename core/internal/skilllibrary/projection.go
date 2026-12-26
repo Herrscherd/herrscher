@@ -52,11 +52,25 @@ type Copy struct {
 	Pending *Copy  `json:"pending,omitempty"`
 }
 
+func (c Copy) same(other Copy) bool {
+	if c.Version != other.Version || c.Digest != other.Digest {
+		return false
+	}
+	if c.Pending == nil || other.Pending == nil {
+		return c.Pending == other.Pending
+	}
+	return c.Pending.same(*other.Pending)
+}
+
 type manifest map[string]Copy
 
 type projectionRecord struct {
 	Incarnation string   `json:"incarnation"`
 	Copies      manifest `json:"copies"`
+}
+
+func (r projectionRecord) same(other projectionRecord) bool {
+	return r.Incarnation == other.Incarnation && maps.EqualFunc(r.Copies, other.Copies, Copy.same)
 }
 
 // ProjectionReport lists the copies left in place because a person changed them by hand, or because herrscher does not manage them, and the copies set aside, moved out of the session's directory to the paths relative to Base, because their skill is no longer active for the session.

@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
@@ -78,7 +80,7 @@ func TestASingleMessageTurnRecordsItsOwnPrompt(t *testing.T) {
 	}
 }
 
-func startDriver(parent context.Context, t *testing.T, d *sessionDriver) func() {
+func startDriver(parent context.Context, t *testing.T, d *live.Session) func() {
 	t.Helper()
 	ctx, cancel := context.WithCancel(parent)
 	stopped := make(chan struct{})
@@ -89,7 +91,7 @@ func startDriver(parent context.Context, t *testing.T, d *sessionDriver) func() 
 	t.Cleanup(stop)
 	go func() {
 		defer close(stopped)
-		d.run(ctx)
+		d.Run(ctx)
 	}()
 	return stop
 }

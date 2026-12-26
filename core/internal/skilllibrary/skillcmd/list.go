@@ -31,6 +31,8 @@ const (
 )
 
 type row struct {
+	reasonFields
+
 	Name        string     `json:"name,omitempty"`
 	Label       string     `json:"label"`
 	Origin      string     `json:"origin"`
@@ -52,7 +54,6 @@ type row struct {
 	Copies      []copyView `json:"copies,omitempty"`
 	Edits       []editView `json:"edits,omitempty"`
 	Fault       string     `json:"fault,omitempty"`
-	reasonFields
 }
 
 func (c commands) list(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -79,11 +80,9 @@ func (c commands) list(ctx context.Context, input contracts.Input) (contracts.Re
 		kept := c.libraryRows(library)
 		c.placeRows(kept, library.Uses, copies, session)
 		kept = append(kept, rootRows(copies.Roots)...)
-		if session != nil {
-			kept = append(kept, keptRows(session.Edits)...)
-			if session.Fault != nil {
-				kept = append(kept, rootRows([]skilllibrary.RootFault{*session.Fault})...)
-			}
+		kept = append(kept, keptRows(session.Edits)...)
+		if session.Fault != nil {
+			kept = append(kept, rootRows([]skilllibrary.RootFault{*session.Fault})...)
 		}
 		damaged := damagedRows(library.Damaged, session)
 		rows := append(sessionRows(learned, settings, limit), kept...)
@@ -187,34 +186,22 @@ func (c commands) libraryRows(library skilllibrary.Listing) []row {
 	return rows
 }
 
-func (c commands) placeRows(rows []row, uses map[string][]skilllibrary.SkillUse, copies skilllibrary.Copies, session *skilllibrary.SessionSkills) {
-	var standings map[string]skilllibrary.Standing
-	if session != nil {
-		standings = standingsByName(session.Standings)
-	}
+func (c commands) placeRows(rows []row, uses map[string][]skilllibrary.SkillUse, copies skilllibrary.Copies, session skilllibrary.SessionSkills) {
+	reasons := reasonsByName(session.Standings)
 	for index := range rows {
 		name := rows[index].Name
 		rows[index].Uses = setViews(uses[name])
 		rows[index].Copies = copyViews(copies.Found, name)
-		if standing, held := standings[name]; held {
-			rows[index].reasonFields = standingFields(standing)
-		}
-		if session != nil {
-			rows[index].Edits = editViews(session.Edits, name)
-		}
+		rows[index].reasonFields = reasons[name]
+		rows[index].Edits = editViews(session.Edits, name)
 	}
 }
 
-func damagedRows(names []string, session *skilllibrary.SessionSkills) []row {
+func damagedRows(names []string, session skilllibrary.SessionSkills) []row {
+	reasons := reasonsByName(session.Standings)
 	rows := make([]row, 0, len(names))
 	for _, name := range names {
-		found := row{Name: name, Label: name, Origin: originLibrary, Unreadable: true}
-		if session != nil {
-			if standing, held := standingsByName(session.Standings)[name]; held {
-				found.reasonFields = standingFields(standing)
-			}
-		}
-		rows = append(rows, found)
+		rows = append(rows, row{Name: name, Label: name, Origin: originLibrary, Unreadable: true, reasonFields: reasons[name]})
 	}
 	return rows
 }
@@ -248,7 +235,7 @@ func scopeOf(owner skilllibrary.Owner) string {
 	return scopeProject
 }
 
-func (c commands) listText(lang i18n.Language, learned []contracts.Node, library []row, damaged []row) string {
+func (c commands) listText(lang i18n.Language, learned []contracts.Node, library, damaged []row) string {
 	texts := c.Messages.For(lang)
 	var lines []string
 	for _, node := range learned {
@@ -259,40 +246,45 @@ func (c commands) listText(lang i18n.Language, learned []contracts.Node, library
 		lines = append(lines, texts.Text(clitext.HostMemorySkillsNone, nil))
 	}
 	for index := range library {
-		found := &library[index]
-		if found.Origin == originRoot {
-			lines = append(lines, c.escapedText(lang, clitext.HostSkillLibRootUnreadable, clitext.Params{clitext.ParamRoot: found.Path, clitext.ParamReason: found.Fault}))
-			continue
-		}
-		if found.Origin == originKept {
-			lines = append(lines, c.keptText(lang, found.Path))
-			continue
-		}
-		key := clitext.Key(clitext.HostSkillLibListRow)
-		if found.Unreadable {
-			key = clitext.HostSkillLibContentUnreadable
-		}
-		lines = append(lines, texts.Text(key, clitext.Params{clitext.ParamName: found.Name, clitext.ParamOwner: found.Owner, clitext.ParamSource: found.Source, clitext.ParamVersion: found.Version}))
-		for _, use := range found.Uses {
-			lines = append(lines, "\t"+c.useText(lang, use))
-		}
-		for _, copied := range found.Copies {
-			lines = append(lines, "\t"+c.copyText(lang, copied))
-		}
-		if found.reason != 0 {
-			lines = append(lines, "\t"+c.reasonText(lang, found.reasonFields))
-		}
-		for _, edit := range found.Edits {
-			lines = append(lines, "\t"+c.editText(lang, edit))
-		}
+		lines = append(lines, c.rowLines(lang, &library[index])...)
 	}
 	for index := range damaged {
 		lines = append(lines, texts.Text(clitext.HostSkillLibUnreadable, clitext.Params{clitext.ParamName: damaged[index].Name}))
-		if damaged[index].reason != 0 {
-			lines = append(lines, "\t"+c.reasonText(lang, damaged[index].reasonFields))
-		}
+		lines = append(lines, c.reasonLines(lang, damaged[index].reasonFields)...)
 	}
 	return strings.Join(lines, "\n")
+}
+
+func (c commands) rowLines(lang i18n.Language, found *row) []string {
+	switch found.Origin {
+	case originRoot:
+		return []string{c.escapedText(lang, clitext.HostSkillLibRootUnreadable, clitext.Params{clitext.ParamRoot: found.Path, clitext.ParamReason: found.Fault})}
+	case originKept:
+		return []string{c.keptText(lang, found.Path)}
+	}
+	key := clitext.Key(clitext.HostSkillLibListRow)
+	if found.Unreadable {
+		key = clitext.HostSkillLibContentUnreadable
+	}
+	lines := []string{c.Messages.For(lang).Text(key, clitext.Params{clitext.ParamName: found.Name, clitext.ParamOwner: found.Owner, clitext.ParamSource: found.Source, clitext.ParamVersion: found.Version})}
+	for _, use := range found.Uses {
+		lines = append(lines, "\t"+c.useText(lang, use))
+	}
+	for _, copied := range found.Copies {
+		lines = append(lines, "\t"+c.copyText(lang, copied))
+	}
+	lines = append(lines, c.reasonLines(lang, found.reasonFields)...)
+	for _, edit := range found.Edits {
+		lines = append(lines, "\t"+c.editText(lang, edit))
+	}
+	return lines
+}
+
+func (c commands) reasonLines(lang i18n.Language, fields reasonFields) []string {
+	if fields.reason == 0 {
+		return nil
+	}
+	return []string{"\t" + c.reasonText(lang, fields)}
 }
 
 func isApproved(node contracts.Node) bool {

@@ -41,26 +41,13 @@ type BackendRequest struct {
 	LibraryRoot  string
 
 	mcpConfig sessionMCPConfig
-	resolver  remoteBackendResolver
 	holder    connectionHolder
 	held      *holdMemo
 }
 
-func (req BackendRequest) remoteResolver(messages *clitext.Messages) (remoteBackendResolver, error) {
-	if req.resolver != nil {
-		return req.resolver, nil
-	}
-	return newResolverWithTLS(messages, nil, os.Getenv("HERRSCHER_NATS"), RemoteTLSFromEnv())
-}
-
-type remoteBackendResolver interface {
-	Backend(context.Context, []contracts.Plugin, ...string) (contracts.Backend, bool, error)
-}
-
-// BuildBackendFor selects and constructs a backend. A remote resolver backend
-// wins when configured; otherwise the matching registered plugin is built
-// with the invocation, kind, working directory, and, if a ModelID is
-// supplied, the environment variables its route requires.
+// BuildBackendFor selects and constructs a backend: the matching registered
+// plugin, built with the invocation, kind, working directory, and, if a
+// ModelID is supplied, the environment variables its route requires.
 func BuildBackendFor(ctx context.Context, owner *clitext.Messages, req BackendRequest) (contracts.Backend, error) {
 	return buildBackendFor(ctx, owner, req)
 }
@@ -99,20 +86,6 @@ func buildBackend(ctx context.Context, messages *clitext.Messages, req BackendRe
 		route.lease()()
 		return nil, noRelease, errors.Join(err, req.refundHold())
 	}
-	remote, err := req.remoteResolver(messages)
-	if err != nil {
-		return failWith(err)
-	}
-	backend, fromRemote, err := remote.Backend(ctx, plugins, desired)
-	if err != nil {
-		return failWith(err)
-	}
-	if fromRemote {
-		if refusal := req.remoteRefusal(messages, route); refusal != nil {
-			return failWith(refusal)
-		}
-		return remoteBackend{Backend: backend}, noRelease, nil
-	}
 	plugin, err := selectBackend(desired, plugins)
 	if err != nil {
 		return failWith(err)
@@ -134,7 +107,7 @@ func buildBackend(ctx context.Context, messages *clitext.Messages, req BackendRe
 	route.env = env
 	req.Cmd = commandFor(plugin.Manifest.Kind, req.Cmd, plugins)
 	applyBackendRequest(cfg.Settings, req, route)
-	backend, err = plugin.Backend(ctx, cfg)
+	backend, err := plugin.Backend(ctx, cfg)
 	if err != nil {
 		release()
 		return nil, noRelease, errors.Join(err, req.refundHold())
@@ -185,25 +158,6 @@ func routeFor(messages *clitext.Messages, modelID string, entry modelcatalog.Ent
 		return modelRoute{}, err
 	}
 	return modelRoute{env: env, arg: entry.Arg, grant: release}, nil
-}
-
-func (req BackendRequest) remoteRefusal(messages *clitext.Messages, route modelRoute) error {
-	if len(route.env) > 0 {
-		return &gatewayEnvUnsupportedError{messages: messages, Model: req.ModelID}
-	}
-	return req.remoteAccountRefusal(messages)
-}
-
-// RemoteAccountRefusal refuses an account on a remote backend, which resolves accounts in its own store.
-func (req BackendRequest) RemoteAccountRefusal(owner *clitext.Messages) error {
-	return req.remoteAccountRefusal(owner)
-}
-
-func (req BackendRequest) remoteAccountRefusal(messages *clitext.Messages) error {
-	if req.Account != "" {
-		return &remoteAccountError{messages: messages, Account: req.Account}
-	}
-	return nil
 }
 
 func commandFor(vendor, cmd string, plugins []contracts.Plugin) string {

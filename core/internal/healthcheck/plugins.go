@@ -74,7 +74,9 @@ func memoryRun(plugin contracts.Plugin, live bool) probeRun {
 
 func identified(check health.Check, manifest contracts.Manifest) health.Check {
 	check.DisplayName = manifest.DisplayName
+	check.ShortName = manifest.ShortName
 	check.Logo = manifest.Logo
+	check.ThreadPerAgent = manifest.Capabilities.SessionThreads
 	return check
 }
 

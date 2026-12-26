@@ -16,6 +16,8 @@ const (
 	HostResourcesUnreadable       = "cli.host.resources.unreadable"
 	HostCheckNoProvision          = "cli.host.check.no_provision"
 	HostCheckUnanswered           = "cli.host.check.unanswered"
+	HostAccountsUnreadable        = "cli.host.accounts.unreadable"
+	HostAccountsNoHost            = "cli.host.accounts.no_host"
 	HostCheckDrift                = "cli.host.check.drift"
 	HostCheckNoWorkspace          = "cli.host.check.no_workspace"
 	HostCheckWorkspaceMissing     = "cli.host.check.workspace_missing"
@@ -118,6 +120,8 @@ func hostKeyKeys() map[Key][]string {
 		HostResourcesUnreadable:       {ParamHost},
 		HostCheckNoProvision:          {ParamHost},
 		HostCheckUnanswered:           nil,
+		HostAccountsUnreadable:        nil,
+		HostAccountsNoHost:            nil,
 		HostCheckDrift:                {ParamVersion, ParamSource, ParamHost},
 		HostCheckNoWorkspace:          nil,
 		HostCheckWorkspaceMissing:     {ParamPath},

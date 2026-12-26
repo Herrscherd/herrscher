@@ -48,8 +48,7 @@ type PlacedNote struct {
 type reviewTarget struct {
 	target
 
-	reviewer     contracts.ForgeReviewer
-	recordedHead string
+	reviewer contracts.ForgeReviewer
 }
 
 func (d *Desk) reviewTarget(ctx context.Context, name string, effect contracts.Effect, check func(ref contracts.PullRequestRef) error) (reviewTarget, error) {
@@ -83,10 +82,29 @@ func (d *Desk) reviewTarget(ctx context.Context, name string, effect contracts.E
 		return reviewTarget{}, ErrReviewUnsupported
 	}
 	return reviewTarget{
-		target:       target{name: name, forge: client, ref: ref},
-		reviewer:     reviewer,
-		recordedHead: sess.PullRequest.HeadSHA,
+		target:   target{name: name, forge: client, ref: ref},
+		reviewer: reviewer,
 	}, nil
+}
+
+func (t reviewTarget) confirmHead(ctx context.Context, head contracts.CommitSHA) (contracts.PullRequest, error) {
+	live, err := t.forge.PullRequest(ctx, t.ref, contracts.Revision(""))
+	if err != nil {
+		return contracts.PullRequest{}, err
+	}
+	if live.HeadSHA.String() != head.String() {
+		cause := fmt.Errorf("%w: %w", ErrHeadChanged, contracts.ErrHeadMoved)
+		return contracts.PullRequest{}, refuse(cause, Facts{Number: t.ref.Number(), Head: head.String(), Live: live.HeadSHA.String()})
+	}
+	return live, nil
+}
+
+func confirmedHead(name, confirmed string) (contracts.CommitSHA, error) {
+	head, err := contracts.ParseCommitSHA(strings.TrimSpace(confirmed))
+	if err != nil {
+		return contracts.CommitSHA{}, refuse(ErrMergeUnconfirmed, Facts{Session: name})
+	}
+	return head, nil
 }
 
 func (t reviewTarget) refused(head string, err error) error {
@@ -205,21 +223,23 @@ func lineRefusal(err error, path string, line int) error {
 	return err
 }
 
-// Submit gives the verdict of the caller on the pull request of the session name, at the head it
-// records, and returns the number of that pull request.
-func (d *Desk) Submit(ctx context.Context, name string, verdict contracts.ReviewVerdict, text string) (int, error) {
+// Submit gives the verdict on the pull request of the session name at the head confirmed.
+func (d *Desk) Submit(ctx context.Context, name string, verdict contracts.ReviewVerdict, text, confirmed string) (int, error) {
 	ctx, cancel := d.bounded(ctx)
 	defer cancel()
 	body := strings.TrimSpace(text)
 	if verdict == contracts.ReviewVerdictRequestChanges && body == "" {
 		return 0, d.blankReview(name)
 	}
+	head, err := confirmedHead(name, confirmed)
+	if err != nil {
+		return 0, err
+	}
 	subject, err := d.reviewTarget(ctx, name, contracts.EffectSend, nil)
 	if err != nil {
 		return 0, err
 	}
-	head, err := parseHead(subject.ref.Number(), subject.recordedHead)
-	if err != nil {
+	if _, err = subject.confirmHead(ctx, head); err != nil {
 		return 0, err
 	}
 	review, err := contracts.NewReviewSubmission(subject.ref, head, verdict, body)
@@ -243,9 +263,9 @@ func (d *Desk) blankReview(name string) error {
 // Merge merges the pull request of the session name at the commit confirmed, which must still be
 // its head, and returns the number of that pull request.
 func (d *Desk) Merge(ctx context.Context, name, confirmed string) (int, error) {
-	head, err := contracts.ParseCommitSHA(strings.TrimSpace(confirmed))
+	head, err := confirmedHead(name, confirmed)
 	if err != nil {
-		return 0, refuse(ErrMergeUnconfirmed, Facts{Session: name})
+		return 0, err
 	}
 	ctx, cancel := d.bounded(ctx)
 	defer cancel()
@@ -253,15 +273,11 @@ func (d *Desk) Merge(ctx context.Context, name, confirmed string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	live, err := subject.forge.PullRequest(ctx, subject.ref, contracts.Revision(""))
+	live, err := subject.confirmHead(ctx, head)
 	if err != nil {
 		return 0, err
 	}
 	number := subject.ref.Number()
-	if live.HeadSHA.String() != head.String() {
-		cause := fmt.Errorf("%w: %w", ErrHeadChanged, contracts.ErrHeadMoved)
-		return 0, refuse(cause, Facts{Number: number, Head: head.String(), Live: live.HeadSHA.String()})
-	}
 	merge, err := contracts.NewPullRequestMerge(subject.ref, contracts.MergeMethodMerge, head)
 	if err != nil {
 		return 0, subject.refused(head.String(), err)

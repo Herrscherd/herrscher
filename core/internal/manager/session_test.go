@@ -84,3 +84,12 @@ func TestCohortTotals_SubscriptionMembersCountOnlyWhenSwitched(t *testing.T) {
 		t.Fatalf("cohort with subscriptions on = %v/%v, want 8/80", on.cost, on.tokens)
 	}
 }
+
+func TestSessionJSONRow_TaskDoneFollowsTheSession(t *testing.T) {
+	if row := sessionRowOf(&state.State{}, state.Session{Name: "game", TaskDone: true}); !row.TaskDone {
+		t.Fatal("row lacks taskDone of a session that delivered its report")
+	}
+	if row := sessionRowOf(&state.State{}, state.Session{Name: "game"}); row.TaskDone {
+		t.Fatal("row reports taskDone for a session that delivered nothing")
+	}
+}

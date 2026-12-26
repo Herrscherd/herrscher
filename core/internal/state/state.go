@@ -101,6 +101,7 @@ type Session struct {
 	InterruptedTurn string             `json:"interruptedTurn,omitempty"`
 	ParkedTurns     []parkedturns.Turn `json:"parkedTurns,omitempty"`
 	FinishedTurn    string             `json:"finishedTurn,omitempty"`
+	TaskDone        bool               `json:"taskDone,omitempty"`
 
 	// Archived marks a session closed-but-kept (session archive): its row,
 	// transcript and ResumeToken are retained so /resume can revive it, but the

@@ -85,7 +85,7 @@ func sessionRowOf(store *state.State, session state.Session) protocol.SessionRow
 		ID: session.Name, Incarnation: session.Incarnation, Name: session.Name, Agent: session.Agent, Project: session.Project, Repo: session.RepoName(), Status: status,
 		Worktree: session.Worktree, Gateways: session.BoundGateways(), Parent: session.Parent,
 		Host: session.Host, Account: session.Account,
-		Title: session.Title, Resumable: session.ResumeToken != "",
+		Title: session.Title, Resumable: session.ResumeToken != "", TaskDone: session.TaskDone,
 	}
 	if len(session.ClosedAgents) > 0 {
 		row.PreviousAgents = previousAgentRows(session.ClosedAgents)

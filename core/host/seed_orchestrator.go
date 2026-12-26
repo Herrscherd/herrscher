@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -26,10 +27,10 @@ func provisionSeedScope(ctx context.Context, mem contracts.Memory, project, agen
 	}
 }
 
-func seedOrchestrator(ctx context.Context, memories memorySource, sess state.Session, explicitProject bool, learnedSkills string) (contracts.Orchestrator, io.Closer, error) {
+func seedOrchestrator(ctx context.Context, memories memorylink.Source, sess state.Session, explicitProject bool, learnedSkills string) (contracts.Orchestrator, io.Closer, error) {
 	memProject, memAgent := sess.MemoryRoots()
-	mem, release, err := memories.borrow(ctx)
-	if err != nil && !errors.Is(err, errNoMemoryPlugin) {
+	mem, release, err := memories.Borrow(ctx)
+	if err != nil && !errors.Is(err, memorylink.ErrNoPlugin) {
 		return nil, nil, err
 	}
 	provisionSeedScope(ctx, mem, memProject, memAgent)

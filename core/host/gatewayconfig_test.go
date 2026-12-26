@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/gateways"
 )
 
 func gatewayDeclaring(env ...string) contracts.Plugin {
@@ -115,7 +116,7 @@ func TestBuildHubStillBuildsAGatewayWhoseKeyTheCaptureEmptied(t *testing.T) {
 
 	CaptureGatewayConfig(plugins)
 
-	hub, err := BuildHub(context.Background(), plugins, os.Getenv)
+	hub, err := gateways.Build(context.Background(), plugins, os.Getenv)
 	if err != nil {
 		t.Fatalf("BuildHub failed on an environment its own capture emptied: %v", err)
 	}

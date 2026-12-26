@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 )
 
 const (
@@ -50,7 +51,7 @@ func skillTestSessionStore(t *testing.T) *state.State {
 
 func skillTestHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
-	node, err := skillFamily(clitext.NewMessages(), func() i18n.Language { return i18n.English }, st, localMemory{messages: clitext.NewMessages()})
+	node, err := skillFamily(clitext.NewMessages(), func() i18n.Language { return i18n.English }, st, memorylink.NewLocal(clitext.NewMessages()))
 	if err != nil {
 		t.Fatal(err)
 	}

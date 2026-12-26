@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlock"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/gateways"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/language"
@@ -179,7 +180,7 @@ func gatewayNotices(ctx context.Context, hub gatewayStatus, emit func(clitext.Ke
 	for _, kind := range hub.Refused() {
 		emit(clitext.ServeGatewayRefused, escapedParam(clitext.ParamKind, kind), "")
 	}
-	hub.AwaitPending(ctx, host.GatewayRetryWindow, func(failures []string, wait time.Duration) {
+	hub.AwaitPending(ctx, gateways.RetryWindow, func(failures []string, wait time.Duration) {
 		for _, f := range failures {
 			emit(clitext.ServeGatewayRetrying, clitext.Params{clitext.ParamWait: wait.String()}, f)
 		}
@@ -201,8 +202,8 @@ func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.La
 	return startGatewaysWith(ctx, messages, lang, os.Stderr, buildConfiguredHub)
 }
 
-func buildConfiguredHub(ctx context.Context) (*host.GatewayHub, error) {
-	return host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
+func buildConfiguredHub(ctx context.Context) (*gateways.Hub, error) {
+	return gateways.Build(ctx, contracts.Default.Gateways(), os.Getenv)
 }
 
 func reportGatewayLine(stderr io.Writer, line string) {
@@ -211,7 +212,7 @@ func reportGatewayLine(stderr io.Writer, line string) {
 	}
 }
 
-func startGatewaysWith(ctx context.Context, messages *clitext.Messages, lang i18n.Language, stderr io.Writer, buildHub func(context.Context) (*host.GatewayHub, error)) (startedGateways, error) {
+func startGatewaysWith(ctx context.Context, messages *clitext.Messages, lang i18n.Language, stderr io.Writer, buildHub func(context.Context) (*gateways.Hub, error)) (startedGateways, error) {
 	hub, err := buildHub(ctx)
 	if err != nil {
 		reportGatewayLine(stderr, gatewayUnavailableLine(messages, lang, err))
@@ -223,7 +224,7 @@ func startGatewaysWith(ctx context.Context, messages *clitext.Messages, lang i18
 	return startedFrom(hub)
 }
 
-func startedFrom(hub *host.GatewayHub) (startedGateways, error) {
+func startedFrom(hub *gateways.Hub) (startedGateways, error) {
 	raw := hubGateways(hub)
 	gws, closers, families, refusals := bindGateways(raw)
 	return startedGateways{gws: gws, closers: closers, families: families, refusals: refusals, live: liveGateways(hub)}, nil
@@ -236,7 +237,7 @@ func (started startedGateways) hubOptions(opts host.Options) host.Options {
 	return opts
 }
 
-func liveGateways(hub *host.GatewayHub) func() []host.Deps {
+func liveGateways(hub *gateways.Hub) func() []host.Deps {
 	return func() []host.Deps {
 		sets := hubGateways(hub)
 		for idx := range sets {
@@ -246,7 +247,7 @@ func liveGateways(hub *host.GatewayHub) func() []host.Deps {
 	}
 }
 
-func hubGateways(hub *host.GatewayHub) []host.Deps {
+func hubGateways(hub *gateways.Hub) []host.Deps {
 	var sets []host.Deps
 	for _, kind := range hub.Kinds() {
 		if set, ok := hub.Get(kind); ok {
@@ -449,7 +450,7 @@ type builtGateways struct {
 }
 
 func buildGateways(ctx context.Context) builtGateways {
-	hub, err := host.BuildHub(ctx, contracts.Default.Gateways(), os.Getenv)
+	hub, err := gateways.Build(ctx, contracts.Default.Gateways(), os.Getenv)
 	if err != nil {
 		return builtGateways{}
 	}
@@ -582,7 +583,7 @@ func adoptEnvFile(ctx context.Context, messages *clitext.Messages, path string, 
 }
 
 func gatewayUnavailableLine(messages *clitext.Messages, lang i18n.Language, err error) string {
-	if host.IsNoGateway(err) {
+	if gateways.IsNone(err) {
 		return render(messages, lang, clitext.ServeGatewayNone, clitext.Params{clitext.ParamCommand: setupCommand()})
 	}
 	return renderCausedLine(messages, lang, clitext.ServeGatewayUnavailable, nil, err.Error())

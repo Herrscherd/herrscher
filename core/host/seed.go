@@ -25,6 +25,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -58,7 +59,7 @@ type oneShotSeedRuntime struct {
 	asked           *consent.Broker
 	localRun        bool
 	persists        *inflight.Writes
-	memories        memorySource
+	memories        memorylink.Source
 	joinGrace       time.Duration
 	holder          launchenv.Holder
 	turnWaits       *signInWaits

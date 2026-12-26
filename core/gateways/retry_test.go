@@ -1,4 +1,4 @@
-package host
+package gateways
 
 import (
 	"context"
@@ -23,21 +23,21 @@ func flaky(kind string, n int, calls *int) contracts.Plugin {
 	}
 }
 
-func fastRetries(hub *GatewayHub) {
+func fastRetries(hub *Hub) {
 	hub.retryBase, hub.retryMax = time.Millisecond, 2*time.Millisecond
 }
 
-func parkRetries(hub *GatewayHub) {
+func parkRetries(hub *Hub) {
 	hub.retryBase, hub.retryMax = time.Hour, time.Hour
 }
 
 func TestAGatewayThatLosesTheRaceWithTheNetworkStillJoins(t *testing.T) {
 	calls := 0
-	hub, err := BuildHub(context.Background(), []contracts.Plugin{
+	hub, err := Build(context.Background(), []contracts.Plugin{
 		gw("terminal", false), flaky("remote", 2, &calls),
 	}, func(string) string { return "" })
 	if err != nil {
-		t.Fatalf("BuildHub: %v", err)
+		t.Fatalf("Build: %v", err)
 	}
 	fastRetries(hub)
 	if _, ok := hub.Get("remote"); ok {
@@ -59,11 +59,11 @@ func TestAGatewayThatLosesTheRaceWithTheNetworkStillJoins(t *testing.T) {
 }
 
 func TestAGatewayThatKeepsFailingStopsBeingWaitedFor(t *testing.T) {
-	hub, err := BuildHub(context.Background(), []contracts.Plugin{
+	hub, err := Build(context.Background(), []contracts.Plugin{
 		gw("terminal", false), gw("remote", true),
 	}, func(string) string { return "" })
 	if err != nil {
-		t.Fatalf("BuildHub: %v", err)
+		t.Fatalf("Build: %v", err)
 	}
 	fastRetries(hub)
 	start := time.Now()
@@ -85,11 +85,11 @@ func TestAGatewayThatKeepsFailingStopsBeingWaitedFor(t *testing.T) {
 }
 
 func TestWaitingStopsWhenTheDaemonIsCancelled(t *testing.T) {
-	hub, err := BuildHub(context.Background(), []contracts.Plugin{
+	hub, err := Build(context.Background(), []contracts.Plugin{
 		gw("terminal", false), gw("remote", true),
 	}, func(string) string { return "" })
 	if err != nil {
-		t.Fatalf("BuildHub: %v", err)
+		t.Fatalf("Build: %v", err)
 	}
 	parkRetries(hub)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -109,10 +109,10 @@ func TestWaitingStopsWhenTheDaemonIsCancelled(t *testing.T) {
 }
 
 func TestAWholeHubIsNotWaitedFor(t *testing.T) {
-	hub, err := BuildHub(context.Background(), []contracts.Plugin{gw("terminal", false)},
+	hub, err := Build(context.Background(), []contracts.Plugin{gw("terminal", false)},
 		func(string) string { return "" })
 	if err != nil {
-		t.Fatalf("BuildHub: %v", err)
+		t.Fatalf("Build: %v", err)
 	}
 	parkRetries(hub)
 	start := time.Now()
@@ -125,11 +125,11 @@ func TestAWholeHubIsNotWaitedFor(t *testing.T) {
 }
 
 func TestEachWaitReportsWhatItIsWaitingOn(t *testing.T) {
-	hub, err := BuildHub(context.Background(), []contracts.Plugin{
+	hub, err := Build(context.Background(), []contracts.Plugin{
 		gw("terminal", false), gw("remote", true),
 	}, func(string) string { return "" })
 	if err != nil {
-		t.Fatalf("BuildHub: %v", err)
+		t.Fatalf("Build: %v", err)
 	}
 	fastRetries(hub)
 	var seen []string
@@ -165,11 +165,11 @@ func unconfigured(kind, env string) contracts.Plugin {
 }
 
 func TestAnUnconfiguredGatewayIsNotWaitedFor(t *testing.T) {
-	hub, err := BuildHub(context.Background(), []contracts.Plugin{
+	hub, err := Build(context.Background(), []contracts.Plugin{
 		gw("terminal", false), unconfigured("chat", "CHAT_BOT_TOKEN"),
 	}, func(string) string { return "" })
 	if err != nil {
-		t.Fatalf("BuildHub: %v", err)
+		t.Fatalf("Build: %v", err)
 	}
 	parkRetries(hub)
 	if hub.Pending() {
@@ -195,7 +195,7 @@ func TestAnUnconfiguredGatewayIsNotWaitedFor(t *testing.T) {
 }
 
 func TestAStackWithNothingConfiguredSaysWhatToSet(t *testing.T) {
-	_, err := BuildHub(context.Background(), []contracts.Plugin{
+	_, err := Build(context.Background(), []contracts.Plugin{
 		unconfigured("chat", "CHAT_BOT_TOKEN"),
 	}, func(string) string { return "" })
 	if err == nil {

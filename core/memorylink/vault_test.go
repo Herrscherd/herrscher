@@ -1,4 +1,4 @@
-package host
+package memorylink
 
 import (
 	"context"
@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -48,8 +47,8 @@ func (m *vaultMemory) Delete(_ context.Context, key string) error {
 func resolveRemoteMemory(t *testing.T, mem contracts.Memory) contracts.Memory {
 	t.Helper()
 	natsURL, key := startRemoteMemory(t, mem)
-	resolver := newResolver(clitext.NewMessages(), true, natsURL)
-	resolver.SetAnnounceKey(key)
+	resolver := testResolver(t, true, natsURL)
+	resolver.announceKey = key
 	resolver.settle = quickSettle
 	remote, _, err := resolver.Memory(t.Context(), remotePlugin(), func(string) string { return "" })
 	if err != nil {
@@ -65,7 +64,16 @@ func resolveRemoteMemory(t *testing.T, mem contracts.Memory) contracts.Memory {
 
 func TestARemoteMemoryIsProvisionedWithTheProjectAndAgentRoots(t *testing.T) {
 	vault := &vaultMemory{fakeMemory: &fakeMemory{nodes: make(map[string]contracts.Node)}}
-	provisionSeedScope(t.Context(), resolveRemoteMemory(t, vault), "game", "scripter")
+	remote, provisions := resolveRemoteMemory(t, vault).(contracts.Provisioner)
+	if !provisions {
+		t.Fatal("a memory that provisions its scopes does not resolve as a Provisioner")
+	}
+	if err := remote.EnsureProject(t.Context(), contracts.ProjectKey("game"), "game"); err != nil {
+		t.Fatal(err)
+	}
+	if err := remote.EnsureAgent(t.Context(), contracts.AgentKey("scripter"), "scripter"); err != nil {
+		t.Fatal(err)
+	}
 	if want := []string{contracts.ProjectKey("game"), contracts.AgentKey("scripter")}; !slices.Equal(vault.roots, want) {
 		t.Fatalf("roots ensured over remote = %v, want %v", vault.roots, want)
 	}

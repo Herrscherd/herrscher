@@ -1,25 +1,26 @@
-package host
+// Package ctxlock is a lock whose wait ends with a context.
+package ctxlock
 
 import (
 	"context"
 	"sync"
 )
 
-type ctxMutex struct {
+type Mutex struct {
 	once sync.Once
 	slot chan struct{}
 }
 
-func (m *ctxMutex) ch() chan struct{} {
+func (m *Mutex) ch() chan struct{} {
 	m.once.Do(func() { m.slot = make(chan struct{}, 1) })
 	return m.slot
 }
 
-func (m *ctxMutex) Lock() {
+func (m *Mutex) Lock() {
 	m.ch() <- struct{}{}
 }
 
-func (m *ctxMutex) TryLock() bool {
+func (m *Mutex) TryLock() bool {
 	select {
 	case m.ch() <- struct{}{}:
 		return true
@@ -28,7 +29,7 @@ func (m *ctxMutex) TryLock() bool {
 	}
 }
 
-func (m *ctxMutex) LockContext(ctx context.Context) error {
+func (m *Mutex) LockContext(ctx context.Context) error {
 	if m.TryLock() {
 		return nil
 	}
@@ -40,7 +41,7 @@ func (m *ctxMutex) LockContext(ctx context.Context) error {
 	}
 }
 
-func (m *ctxMutex) Unlock() {
+func (m *Mutex) Unlock() {
 	select {
 	case <-m.ch():
 	default:

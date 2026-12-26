@@ -1,4 +1,4 @@
-package host
+package memorylink
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"log/slog"
 	"math/big"
 	"net"
 	"os"
@@ -34,17 +35,16 @@ import (
 func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 	dir := genTestCerts(t)
 	setTLSEnv(t, dir)
-	serverCreds, err := RemoteTLSFromEnv().ServerCredentials()
+	serverCreds, err := TLSFromEnv().ServerCredentials()
 	if err != nil {
 		t.Fatalf("server creds: %v", err)
 	}
 	natsURL, key := startRemoteMemory(t, recordingMem{}, grpc.Creds(serverCreds))
 
-	r, err := NewResolverWithTLS(clitext.NewMessages(), true, natsURL, RemoteTLSFromEnv())
+	r, err := NewResolver(Settings{Messages: clitext.NewMessages(), Log: slog.New(slog.DiscardHandler), Remote: true, Servers: natsURL, TLS: TLSFromEnv(), Announce: key})
 	if err != nil {
 		t.Fatalf("resolver over mTLS: %v", err)
 	}
-	r.SetAnnounceKey(key)
 	r.settle = quickSettle
 	mem, _, err := r.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
 	if err != nil {
@@ -56,8 +56,8 @@ func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 		t.Fatalf("Record over mTLS: %v", recordErr)
 	}
 
-	plain := newResolver(clitext.NewMessages(), true, natsURL)
-	plain.SetAnnounceKey(key)
+	plain := testResolver(t, true, natsURL)
+	plain.announceKey = key
 	plain.settle = quickSettle
 	memPlain, _, err := plain.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
 	if err != nil {
@@ -75,11 +75,10 @@ func TestResolverRemoteMemoryRefusesX25519OnlyServer(t *testing.T) {
 	setTLSEnv(t, dir)
 	natsURL, key := startRemoteMemory(t, recordingMem{}, grpc.Creds(x25519OnlyServerCreds(t, dir)))
 
-	r, err := NewResolverWithTLS(clitext.NewMessages(), true, natsURL, RemoteTLSFromEnv())
+	r, err := NewResolver(Settings{Messages: clitext.NewMessages(), Log: slog.New(slog.DiscardHandler), Remote: true, Servers: natsURL, TLS: TLSFromEnv(), Announce: key})
 	if err != nil {
 		t.Fatalf("resolver over mTLS: %v", err)
 	}
-	r.SetAnnounceKey(key)
 	r.settle = quickSettle
 	mem, _, err := r.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
 	if err != nil {

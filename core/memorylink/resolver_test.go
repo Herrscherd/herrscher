@@ -1,18 +1,17 @@
-package host
+package memorylink
 
 import (
 	"context"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 type stubMem struct{ contracts.Memory }
 
 func TestResolverLocalReturnsFactoryObject(t *testing.T) {
 	want := &stubMem{}
-	r := newResolver(clitext.NewMessages(), false, "")
+	r := testResolver(t, false, "")
 	got, _, err := r.Memory(context.Background(),
 		[]contracts.Plugin{{
 			Manifest: contracts.Manifest{Kind: "notebook", Category: contracts.CategoryMemory},

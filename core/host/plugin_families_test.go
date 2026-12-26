@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 )
 
 func mustName(t *testing.T, text string) contracts.Name {
@@ -41,7 +42,7 @@ func memoryPluginOf(nodes ...contracts.FamilyNode) contracts.Plugin {
 func memoryRegistry(t *testing.T) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountMemoryFamily(reg, clitext.NewMessages(), func() i18n.Language { return i18n.English }, nil, localMemory{messages: clitext.NewMessages()}); err != nil {
+	if err := mountMemoryFamily(reg, clitext.NewMessages(), func() i18n.Language { return i18n.English }, nil, memorylink.NewLocal(clitext.NewMessages())); err != nil {
 		t.Fatalf("mountMemoryFamily: %v", err)
 	}
 	return reg
@@ -50,7 +51,7 @@ func memoryRegistry(t *testing.T) *cli.Registry {
 func TestAPluginFamilyOutsideTheOpenFamiliesIsRefusedWithATypedError(t *testing.T) {
 	reg := memoryRegistry(t)
 	acme := contracts.Family(mustName(t, "acme"), contracts.RoleOperator, contracts.Leaf(mustName(t, "keyed"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))
-	err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{memoryPluginOf(acme)}, localMemory{messages: clitext.NewMessages()})
+	err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{memoryPluginOf(acme)}, memorylink.NewLocal(clitext.NewMessages()))
 	if _, typed := errors.AsType[*pluginMemoryFamilyError](err); !typed {
 		t.Fatalf("err = %v, want a pluginMemoryFamilyError", err)
 	}
@@ -62,7 +63,7 @@ func TestAPluginFamilyOutsideTheOpenFamiliesIsRefusedWithATypedError(t *testing.
 func TestAPluginLeafInAnOpenFamilyIsAdmittedAndMounted(t *testing.T) {
 	reg := memoryRegistry(t)
 	probe := contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))
-	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{memoryPluginOf(probe)}, localMemory{messages: clitext.NewMessages()}); err != nil {
+	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{memoryPluginOf(probe)}, memorylink.NewLocal(clitext.NewMessages())); err != nil {
 		t.Fatalf("a leaf in the open memory family was refused: %v", err)
 	}
 	if !reg.Contributed([]string{"memory", "probe"}) {
@@ -92,7 +93,7 @@ func TestAPluginWhoseFactoryFailsIsDroppedAloneWithARefusal(t *testing.T) {
 		return nil, errors.New("factory failed")
 	})
 	healthy := memoryPluginOf(contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection)))
-	err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{broken, healthy}, localMemory{messages: clitext.NewMessages()})
+	err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{broken, healthy}, memorylink.NewLocal(clitext.NewMessages()))
 	if _, typed := errors.AsType[*pluginRefusedError](err); !typed {
 		t.Fatalf("err = %v, want a pluginRefusedError", err)
 	}
@@ -109,7 +110,7 @@ func TestTheMemoryLenderIsHandedToEveryFactory(t *testing.T) {
 		}
 		return []contracts.FamilyNode{contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))}, nil
 	})
-	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{plugin}, localMemory{messages: clitext.NewMessages()}); err != nil {
+	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{plugin}, memorylink.NewLocal(clitext.NewMessages())); err != nil {
 		t.Fatalf("the factory did not mount its family: %v", err)
 	}
 }
@@ -117,7 +118,7 @@ func TestTheMemoryLenderIsHandedToEveryFactory(t *testing.T) {
 func skillApproveHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	skills, err := skillFamily(clitext.NewMessages(), func() i18n.Language { return i18n.English }, st, localMemory{messages: clitext.NewMessages()})
+	skills, err := skillFamily(clitext.NewMessages(), func() i18n.Language { return i18n.English }, st, memorylink.NewLocal(clitext.NewMessages()))
 	if err != nil {
 		t.Fatalf("skillFamily: %v", err)
 	}
@@ -125,7 +126,7 @@ func skillApproveHub(t *testing.T, st *state.State) *hub {
 		t.Fatalf("mount skill family: %v", err)
 	}
 	approve := contracts.Family(mustName(t, "skill"), contracts.RoleOperator, contracts.Leaf(mustName(t, "approve"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection))
-	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{memoryPluginOf(approve)}, localMemory{messages: clitext.NewMessages()}); err != nil {
+	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{memoryPluginOf(approve)}, memorylink.NewLocal(clitext.NewMessages())); err != nil {
 		t.Fatalf("mount plugin skill approve: %v", err)
 	}
 	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
@@ -303,7 +304,7 @@ func TestPluginMemoryVerbsRunAgainstTheFirstMemory(t *testing.T) {
 		return []contracts.FamilyNode{contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, run).Access(contracts.ResourceConnection))}, nil
 	})
 	reg := memoryRegistry(t)
-	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{plugin}, localMemory{messages: clitext.NewMessages()}); err != nil {
+	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{plugin}, memorylink.NewLocal(clitext.NewMessages())); err != nil {
 		t.Fatalf("mountPluginMemoryCommands: %v", err)
 	}
 	if _, err := reg.Dispatch(context.Background(), []string{"memory", "probe"}); err != nil {
@@ -333,7 +334,7 @@ func TestAPluginMemoryVerbFailureReachesTheFrenchNotice(t *testing.T) {
 		return []contracts.FamilyNode{contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, failing).Access(contracts.ResourceConnection))}, nil
 	})
 	reg := memoryRegistry(t)
-	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{plugin}, localMemory{messages: clitext.NewMessages()}); err != nil {
+	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{plugin}, memorylink.NewLocal(clitext.NewMessages())); err != nil {
 		t.Fatalf("mountPluginMemoryCommands: %v", err)
 	}
 	_, err := reg.Dispatch(context.Background(), []string{"memory", "probe"})

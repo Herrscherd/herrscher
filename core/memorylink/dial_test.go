@@ -1,4 +1,4 @@
-package host
+package memorylink
 
 import (
 	"context"
@@ -6,14 +6,13 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
-	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestResolverRemoteMemoryDials(t *testing.T) {
 	natsURL, key := startRemoteMemory(t, recordingMem{})
 
-	r := newResolver(clitext.NewMessages(), true, natsURL)
-	r.SetAnnounceKey(key)
+	r := testResolver(t, true, natsURL)
+	r.announceKey = key
 	r.settle = quickSettle
 	mem, _, err := r.Memory(context.Background(),
 		[]contracts.Plugin{{

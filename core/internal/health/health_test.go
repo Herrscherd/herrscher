@@ -41,15 +41,13 @@ func TestHealthSnapshotReportsMetrics(t *testing.T) {
 	m.TurnStarted()
 	m.TurnCompleted()
 	m.BridgeRestart()
-	m.RemoteAttempt()
-	m.RemoteFailure()
 
 	snap := h.Snapshot(time.Unix(1001, 0), 30*time.Second)
 	got := snap.Metrics
 	if got.TurnsStarted != 1 || got.TurnsCompleted != 1 {
 		t.Fatalf("turn metrics not surfaced: %+v", got)
 	}
-	if got.BridgeRestarts != 1 || got.RemoteAttempts != 1 || got.RemoteFailures != 1 {
+	if got.BridgeRestarts != 1 {
 		t.Fatalf("metrics not surfaced on the health snapshot: %+v", got)
 	}
 }

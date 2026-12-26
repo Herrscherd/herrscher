@@ -1,4 +1,4 @@
-package host
+package memorylink
 
 import (
 	"context"
@@ -82,7 +82,7 @@ type servedMemory struct {
 
 func (m heardMemory) found() bool { return !m.since.IsZero() }
 
-type remoteWatch struct {
+type announcedMemories struct {
 	admit      func(addr string) bool
 	onRejected func(error)
 	instance   string
@@ -94,8 +94,8 @@ type remoteWatch struct {
 	served   *servedMemory
 }
 
-func newRemoteWatch(instance string, admit func(addr string) bool, onRejected func(error)) *remoteWatch {
-	return &remoteWatch{
+func newAnnouncedMemories(instance string, admit func(addr string) bool, onRejected func(error)) *announcedMemories {
+	return &announcedMemories{
 		admit:      admit,
 		onRejected: onRejected,
 		instance:   instance,
@@ -104,7 +104,7 @@ func newRemoteWatch(instance string, admit func(addr string) bool, onRejected fu
 	}
 }
 
-func (w *remoteWatch) record(announcement transport.Announcement) {
+func (w *announcedMemories) record(announcement transport.Announcement) {
 	if err := w.check(announcement); err != nil {
 		w.onRejected(err)
 		return
@@ -119,11 +119,11 @@ func (w *remoteWatch) record(announcement transport.Announcement) {
 	}
 }
 
-func (w *remoteWatch) awaits(announcement transport.Announcement) bool {
+func (w *announcedMemories) awaits(announcement transport.Announcement) bool {
 	return announcement.Category == contracts.CategoryMemory && (w.instance == "" || w.instance == announcement.InstanceID)
 }
 
-func (w *remoteWatch) follow(announcement transport.Announcement) {
+func (w *announcedMemories) follow(announcement transport.Announcement) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	now, speaker := time.Now(), announcerOf(announcement)
@@ -148,18 +148,18 @@ func (w *remoteWatch) follow(announcement transport.Announcement) {
 	}
 }
 
-func (w *remoteWatch) forgetGone(now time.Time) {
+func (w *announcedMemories) forgetGone(now time.Time) {
 	maps.DeleteFunc(w.hearings, func(_ announcer, heard hearing) bool { return heard.goneBy(now) })
 }
 
-func (w *remoteWatch) rivalsNow(speaker announcer) *rivals {
+func (w *announcedMemories) rivalsNow(speaker announcer) *rivals {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.forgetGone(time.Now())
 	return w.rivalsOf(speaker)
 }
 
-func (w *remoteWatch) reportSecondMemories() {
+func (w *announcedMemories) reportSecondMemories() {
 	served, alive := w.hearings[w.served.speaker]
 	if !alive {
 		return
@@ -174,19 +174,19 @@ func (w *remoteWatch) reportSecondMemories() {
 	}
 }
 
-func (w *remoteWatch) serve(speaker announcer, onSecond func(second announcer)) {
+func (w *announcedMemories) serve(speaker announcer, onSecond func(second announcer)) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.served = &servedMemory{speaker: speaker, onSecond: onSecond}
 }
 
-func (w *remoteWatch) release() {
+func (w *announcedMemories) release() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.served = nil
 }
 
-func (w *remoteWatch) rivalsOf(speaker announcer) *rivals {
+func (w *announcedMemories) rivalsOf(speaker announcer) *rivals {
 	spoken := w.hearings[speaker]
 	for other, heard := range w.hearings {
 		if other == speaker || !spoken.outlives(heard) || !heard.outlives(spoken) {
@@ -200,7 +200,7 @@ func (w *remoteWatch) rivalsOf(speaker announcer) *rivals {
 	return nil
 }
 
-func (w *remoteWatch) check(announcement transport.Announcement) error {
+func (w *announcedMemories) check(announcement transport.Announcement) error {
 	if announcement.InstanceID == "" || announcement.Category == "" {
 		return errUnusableAnnouncement
 	}
@@ -214,13 +214,13 @@ func (w *remoteWatch) check(announcement transport.Announcement) error {
 	return nil
 }
 
-func (w *remoteWatch) memory() heardMemory {
+func (w *announcedMemories) memory() heardMemory {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.current
 }
 
-func (r *Resolver) awaitMemory(ctx context.Context, watch *remoteWatch) (transport.Announcement, error) {
+func (r *Resolver) awaitMemory(ctx context.Context, watch *announcedMemories) (transport.Announcement, error) {
 	for {
 		heard := watch.memory()
 		if heard.clash != nil {
@@ -260,7 +260,7 @@ func (r *Resolver) noMemory(cause error) error {
 	return r.messages.CausedFailure(i18n.English, cause, clitext.RemoteNoInstance, clitext.Params{clitext.ParamInstance: r.instance})
 }
 
-func (r *Resolver) listenWhileServing(speaker announcer, watch *remoteWatch, stop func()) {
+func (r *Resolver) listenWhileServing(speaker announcer, watch *announcedMemories, stop func()) {
 	if r.keepListening == nil {
 		stop()
 		return
@@ -291,12 +291,12 @@ func (r *Resolver) warnSecondMemory(served, second announcer) {
 		"serving", served.String(), "second", second.String())
 }
 
-func (r *Resolver) watchAnnouncements() (*remoteWatch, func(), error) {
+func (r *Resolver) watchAnnouncements() (*announcedMemories, func(), error) {
 	conn, err := ConnectNATS(r.natsURL())
 	if err != nil {
 		return nil, nil, err
 	}
-	watch := newRemoteWatch(r.instance, r.addrAllowed, r.warnRejectedAnnouncement)
+	watch := newAnnouncedMemories(r.instance, r.addrAllowed, r.warnRejectedAnnouncement)
 	if _, err := transport.WatchAnnouncements(conn, r.announceKey, watch.record, r.warnRejectedAnnouncement); err != nil {
 		conn.Close()
 		return nil, nil, err

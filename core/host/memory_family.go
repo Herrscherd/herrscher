@@ -17,14 +17,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/memory/recallfile"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 )
 
-func mountMemoryFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, source memorySource) error {
+func mountMemoryFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, source memorylink.Source) error {
 	ledger := recallfile.Beside(statePathOf(store))
 	return memorycmd.Mount(reg, memorycmd.Needs{
 		Messages:   messages,
 		Language:   lang,
-		Lend:       lendMemory(source),
+		Lend:       memorylink.Lend(source),
 		MayRead:    sessionMemoryGate(store, projects.RoleRead),
 		MayWrite:   sessionMemoryGate(store, projects.RoleWrite),
 		Shelf:      memory.NewShelf(recallNeeds(ledger, slog.Default())),
@@ -52,10 +53,10 @@ func requireSessionMemoryRole(store *state.State, principal authz.Principal, req
 	return projectRoleFault(store.RequireSessionMemoryRole(principal.Session, actor, required))
 }
 
-func mountPluginMemoryCommands(reg *cli.Registry, messages *clitext.Messages, plugins []contracts.Plugin, source memorySource) error {
+func mountPluginMemoryCommands(reg *cli.Registry, messages *clitext.Messages, plugins []contracts.Plugin, source memorylink.Source) error {
 	open := reg.Index().OpenFamilies()
 	families := strings.Join(slices.Sorted(maps.Keys(open)), ", ")
-	lend := lendMemory(source)
+	lend := memorylink.Lend(source)
 	admit := func(path []string) error {
 		if open[path[0]] {
 			return nil

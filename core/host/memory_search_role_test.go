@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 )
 
 func governedProjectWithStrayViewer(t *testing.T) *state.State {
@@ -43,7 +44,7 @@ func governedProjectWithStrayViewer(t *testing.T) *state.State {
 func dispatchMemoryAs(t *testing.T, st *state.State, session string, args []string) error {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountMemoryFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, localMemory{messages: clitext.NewMessages()}); err != nil {
+	if err := mountMemoryFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, memorylink.NewLocal(clitext.NewMessages())); err != nil {
 		t.Fatal(err)
 	}
 	h := authzHubOver(t, st, reg)

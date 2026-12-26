@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -182,7 +183,7 @@ func TestOneShotSeedClosesMemoryOnlyWhenTheBridgeEnds(t *testing.T) {
 		asked:     seedDesk(t),
 		persists:  newPersistWrites(),
 		messages:  clitext.NewMessages(),
-		memories:  localMemory{messages: clitext.NewMessages()},
+		memories:  memorylink.NewLocal(clitext.NewMessages()),
 		backend:   backend,
 		joinGrace: oneShotTestGrace,
 	}
@@ -236,7 +237,7 @@ func TestOneShotSeedWithoutDeskOpensNothing(t *testing.T) {
 	runtime := oneShotSeedRuntime{
 		persists: newPersistWrites(),
 		messages: clitext.NewMessages(),
-		memories: localMemory{messages: clitext.NewMessages()},
+		memories: memorylink.NewLocal(clitext.NewMessages()),
 	}
 	_, err := runOneShotSeedIDWithRuntime(t.Context(), store, "solo", "tâche", newTurnID(), runtime)
 	if !errors.Is(err, errSeedWithoutApprovalDesk) {

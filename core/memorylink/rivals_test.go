@@ -1,4 +1,4 @@
-package host
+package memorylink
 
 import (
 	"bytes"
@@ -14,7 +14,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	transport "github.com/Herrscherd/herrscher-transport"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -26,9 +25,8 @@ const (
 
 func quickResolver(t *testing.T, natsURL string) *Resolver {
 	t.Helper()
-	resolver := newResolver(clitext.NewMessages(), true, natsURL)
-	resolver.SetAnnounceKey(testAnnounceKey(t))
-	resolver.SetLogger(slog.New(slog.DiscardHandler))
+	resolver := testResolver(t, true, natsURL)
+	resolver.announceKey = testAnnounceKey(t)
 	resolver.settle = quickSettle
 	return resolver
 }
@@ -55,7 +53,7 @@ func awaitHearing(t *testing.T, beats []beat) (transport.Announcement, error) {
 	synctest.Test(t, func(t *testing.T) {
 		resolver := quickResolver(t, "")
 		resolver.settle = AnnounceInterval + announceMargin
-		watch := newRemoteWatch("", func(string) bool { return true }, func(error) {})
+		watch := newAnnouncedMemories("", func(string) bool { return true }, func(error) {})
 		var speaking sync.WaitGroup
 		speaking.Go(func() {
 			started := time.Now()
@@ -73,10 +71,10 @@ func awaitHearing(t *testing.T, beats []beat) (transport.Announcement, error) {
 func assertToldInBothLanguages(t *testing.T, refusal error, instances ...string) {
 	t.Helper()
 	for lang, want := range map[i18n.Language]string{i18n.English: "two memories announce themselves", i18n.French: "deux mémoires s'annoncent"} {
-		told := LocalizeError(clitext.NewMessages(), lang, refusal).Error()
+		text := told(lang, refusal)
 		for _, part := range append([]string{want, "HERRSCHER_MEMORY_INSTANCE"}, instances...) {
-			if !strings.Contains(told, part) {
-				t.Errorf("told %q in %v, want it to name %q", told, lang, part)
+			if !strings.Contains(text, part) {
+				t.Errorf("told %q in %v, want it to name %q", text, lang, part)
 			}
 		}
 	}
@@ -112,7 +110,7 @@ func TestTwoAnnouncedMemoriesAreRefused(t *testing.T) {
 func TestTheLogNamesTheTwoMemoriesRefused(t *testing.T) {
 	resolver := quickResolver(t, "")
 	var logged bytes.Buffer
-	resolver.SetLogger(obs.NewLogger(&logged, slog.LevelInfo))
+	resolver.log = obs.NewLogger(&logged, slog.LevelInfo)
 	resolver.dialMemory = func(context.Context) (contracts.Memory, error) {
 		return nil, resolver.rivalMemories(rivals{first: announcer{instance: localInstance}, second: announcer{instance: farInstance}})
 	}
@@ -171,7 +169,7 @@ func TestTheNamedPluginHostIsTheOnlyMemory(t *testing.T) {
 	t.Cleanup(announceMemoryAs(t, natsURL, localInstance, vaultHolding("skill/local")))
 	t.Cleanup(announceMemoryAs(t, natsURL, farInstance, vaultHolding("skill/far")))
 	resolver := quickResolver(t, natsURL)
-	resolver.SetMemoryInstance(farInstance)
+	resolver.instance = farInstance
 	mem, _, err := resolver.Memory(t.Context(), remotePlugin(), func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)
@@ -184,34 +182,14 @@ func TestTheNamedPluginHostIsTheOnlyMemory(t *testing.T) {
 
 func TestAnAbsentNamedPluginHostIsToldByItsName(t *testing.T) {
 	resolver := quickResolver(t, "")
-	resolver.SetMemoryInstance(farInstance)
+	resolver.instance = farInstance
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	_, err := resolver.awaitMemory(ctx, newRemoteWatch(farInstance, func(string) bool { return true }, func(error) {}))
+	_, err := resolver.awaitMemory(ctx, newAnnouncedMemories(farInstance, func(string) bool { return true }, func(error) {}))
 	for lang, want := range map[i18n.Language]string{i18n.English: "has not announced itself", i18n.French: "n'a pas annoncé son adresse"} {
-		told := LocalizeError(clitext.NewMessages(), lang, err).Error()
-		if !strings.Contains(told, want) || !strings.Contains(told, farInstance) {
-			t.Errorf("told %q in %v, want it to say %q of %s", told, lang, want, farInstance)
+		text := told(lang, err)
+		if !strings.Contains(text, want) || !strings.Contains(text, farInstance) {
+			t.Errorf("told %q in %v, want it to say %q of %s", text, lang, want, farInstance)
 		}
-	}
-}
-
-func TestTheDaemonStartsAPluginHostUnlessAnotherOneIsNamed(t *testing.T) {
-	remote := unreachableRemoteMemory(errors.New("unused"))
-	cases := map[string]struct {
-		options Options
-		want    bool
-	}{
-		"local memory":        {Options{}, false},
-		"remote by default":   {Options{RemoteMemory: remote}, true},
-		"named plugin-host":   {Options{RemoteMemory: remote, MemoryInstance: farInstance}, false},
-		"name without remote": {Options{MemoryInstance: farInstance}, false},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			if got := tc.options.startsPluginHost(); got != tc.want {
-				t.Fatalf("startsPluginHost = %v, want %v", got, tc.want)
-			}
-		})
 	}
 }

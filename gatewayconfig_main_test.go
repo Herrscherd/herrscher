@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/gateways"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/scope"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -16,9 +17,9 @@ import (
 func declaredGatewayKeys(t *testing.T) []string {
 	t.Helper()
 	var keys []string
-	gateways := contracts.Default.Gateways()
-	for i := range gateways {
-		p := &gateways[i]
+	declared := contracts.Default.Gateways()
+	for i := range declared {
+		p := &declared[i]
 		for index := range p.Manifest.Config {
 			if env := p.Manifest.Config[index].Env; env != "" {
 				keys = append(keys, env)
@@ -116,7 +117,7 @@ func TestTheProductionSequenceStillResolvesEveryDeclaredGatewaySetting(t *testin
 		t.Fatal(err)
 	}
 
-	hub, err := host.BuildHub(context.Background(), stubs, os.Getenv)
+	hub, err := gateways.Build(context.Background(), stubs, os.Getenv)
 	if err != nil {
 		t.Fatalf("no gateway resolved its config after the capture: %v", err)
 	}

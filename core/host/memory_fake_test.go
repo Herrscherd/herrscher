@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"sync/atomic"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -70,4 +71,20 @@ func useFakeMemory(t *testing.T, m *fakeMemory) *fakeMemory {
 		},
 	})
 	return m
+}
+
+func registerLocalMemoryTrap(t *testing.T) *atomic.Int32 {
+	t.Helper()
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	var opened atomic.Int32
+	contracts.Default.Register(contracts.Plugin{
+		Manifest: contracts.Manifest{Kind: "local-memory", Category: contracts.CategoryMemory},
+		Memory: func(context.Context, contracts.PluginConfig) (contracts.Memory, error) {
+			opened.Add(1)
+			return &fakeMemory{nodes: make(map[string]contracts.Node)}, nil
+		},
+	})
+	return &opened
 }

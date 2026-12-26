@@ -1,4 +1,4 @@
-package host
+package ctxlock
 
 import (
 	"context"
@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-func TestCtxMutexLockContextGivesUpWhenHeld(t *testing.T) {
-	var m ctxMutex
+func TestMutexLockContextGivesUpWhenHeld(t *testing.T) {
+	var m Mutex
 	m.Lock()
 	defer m.Unlock()
 
@@ -18,8 +18,8 @@ func TestCtxMutexLockContextGivesUpWhenHeld(t *testing.T) {
 	}
 }
 
-func TestCtxMutexLockContextAcquiresWhenFree(t *testing.T) {
-	var m ctxMutex
+func TestMutexLockContextAcquiresWhenFree(t *testing.T) {
+	var m Mutex
 	if err := m.LockContext(context.Background()); err != nil {
 		t.Fatalf("LockContext on a free mutex = %v", err)
 	}

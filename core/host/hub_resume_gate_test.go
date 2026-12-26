@@ -10,7 +10,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -21,8 +20,6 @@ var (
 )
 
 type resumeHosts struct {
-	manager.Hosts
-
 	allowed string
 	ready   bool
 }
@@ -43,9 +40,7 @@ func (f *resumeHosts) ReadyForSession(ctx context.Context, name, _, _ string) (*
 	return f.Ready(ctx, name)
 }
 
-type stallHosts struct {
-	manager.Hosts
-}
+type stallHosts struct{}
 
 func (stallHosts) CheckProject(string, string) error { return nil }
 

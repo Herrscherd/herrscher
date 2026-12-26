@@ -44,7 +44,8 @@ type Needs struct {
 	Prices        PriceList
 	Targets       func() []Target
 	Homes         func() []TranscriptSource
-	ProjectCounts func() map[AccountKey]int
+	ProjectCounts func() map[AccountKey][]string
+	AccountLabels func() map[AccountKey]string
 	DefaultVendor func() string
 	LinkedPerson  func() string
 	Log           *slog.Logger
@@ -58,7 +59,10 @@ func (n Needs) orNothing() Needs {
 		n.Homes = func() []TranscriptSource { return nil }
 	}
 	if n.ProjectCounts == nil {
-		n.ProjectCounts = func() map[AccountKey]int { return nil }
+		n.ProjectCounts = func() map[AccountKey][]string { return nil }
+	}
+	if n.AccountLabels == nil {
+		n.AccountLabels = func() map[AccountKey]string { return nil }
 	}
 	if n.DefaultVendor == nil {
 		n.DefaultVendor = func() string { return "" }
@@ -97,7 +101,7 @@ func (r *Reporter) Report(ctx context.Context, query Query) Snapshot {
 		spend.PreviousCost = &previous
 	}
 	limits := <-read
-	r.countProjects(limits)
+	r.attachAccountFacts(limits)
 	tallied := AttachTallies(limits, views.week)
 	if tallied && views.weekErr != nil {
 		r.needs.Log.Warn("usage ledger of the week not read whole, the local tallies are short", "err", views.weekErr)
@@ -271,10 +275,13 @@ func (r *Reporter) withTranscripts(kept []Record, query Query, since time.Time) 
 	}
 }
 
-func (r *Reporter) countProjects(limits []AccountLimits) {
+func (r *Reporter) attachAccountFacts(limits []AccountLimits) {
 	counts := r.needs.ProjectCounts()
+	labels := r.needs.AccountLabels()
 	for index := range limits {
-		limits[index].ProjectCount = counts[AccountKey{Vendor: limits[index].Vendor, Account: limits[index].Account}]
+		key := AccountKey{Vendor: limits[index].Vendor, Account: limits[index].Account}
+		limits[index].Projects = counts[key]
+		limits[index].Label = labels[key]
 	}
 }
 

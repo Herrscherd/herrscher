@@ -6656,11 +6656,6 @@
     "other": "ne renvoyer que la liste des fichiers et les totaux, sans aucun texte de patch"
   },
   {
-    "id": "cli.session.create.base_ignored_shared",
-    "description": "Avis : la base demandée pour une session partagée est ignorée",
-    "other": "la base demandée {{.Ref}} est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle"
-  },
-  {
     "id": "cli.session.create.branch_shared",
     "description": "Erreur : une branche a été demandée pour une session partagée, qui n'a pas de worktree propre",
     "other": "la branche {{.Branch}} ne peut pas être créée : la session est partagée et n'a pas de worktree propre"
@@ -6676,9 +6671,29 @@
     "other": "la branche {{.Branch}} est conservée : son worktree n'a pas pu être retiré, la branche n'a donc pas été supprimée"
   },
   {
-    "id": "cli.session.create.base_ignored",
-    "description": "Avis : la base demandée pour la session n'a pas été appliquée",
-    "other": "la base demandée {{.Ref}} n'a pas été appliquée : la branche ou le worktree de la session existe déjà, ou le dossier n'est pas un dépôt git, donc aucune base n'est enregistrée pour la session"
+    "id": "cli.session.hint.name",
+    "description": "Indication d'un nom de session invalide",
+    "other": "utilisez des lettres, des chiffres, - ou _ (64 au plus, ni /, ni espace, ni ..)"
+  },
+  {
+    "id": "cli.session.hint.consolidate",
+    "description": "Indication d'un nombre de tours entre deux consolidations invalide",
+    "other": "utilisez un entier positif ou nul"
+  },
+  {
+    "id": "cli.session.hint.choice",
+    "description": "Indication d'une valeur hors d'une liste fermée",
+    "other": "utilisez {{.Choices}}"
+  },
+  {
+    "id": "cli.session.hint.parent",
+    "description": "Indication d'un parent qui descend de la session",
+    "other": "{{.Name}} deviendrait son propre ancêtre"
+  },
+  {
+    "id": "cli.session.hint.gateways",
+    "description": "Indication de passerelles demandées pour un accueil sans discussion",
+    "other": "cet accueil n'a pas de passerelle de discussion, une session n'y en prend donc aucune"
   },
   {
     "id": "cli.help.param.session.comment.path",
@@ -9963,6 +9978,31 @@
     "other": "faire d'un compte le compte par défaut de son fournisseur"
   },
   {
+    "id": "cli.account.removed",
+    "description": "Confirmation : un compte enregistré a été supprimé",
+    "other": "{{.Vendor}}/{{.Name}} supprimé"
+  },
+  {
+    "id": "cli.account.labeled",
+    "description": "Confirmation : le nom affiché d'un compte a été défini",
+    "other": "{{.Vendor}}/{{.Name}} nommé {{.Label}}"
+  },
+  {
+    "id": "cli.account.unlabeled",
+    "description": "Confirmation : le nom affiché d'un compte a été effacé",
+    "other": "{{.Vendor}}/{{.Name}} n'a plus de nom"
+  },
+  {
+    "id": "cli.account.label_invalid",
+    "description": "Erreur : un nom affiché est trop long ou contient un caractère de contrôle (Max est la longueur maximale)",
+    "other": "le nom du compte fait au plus {{.Max}} caractères et ne contient aucun caractère de contrôle ni caractère invisible"
+  },
+  {
+    "id": "cli.help.cmd.account.label",
+    "description": "Aide de la commande account label",
+    "other": "donner un nom affiché à un compte, ou l'effacer quand aucun texte n'est donné"
+  },
+  {
     "id": "cli.host.fault.terminal_only",
     "description": "Refusal of a command the daemon does not run, because it runs in a terminal",
     "other": "cette commande se lance dans un terminal : {{.Path}}"
@@ -12566,7 +12606,7 @@
   {
     "id": "cli.usage.account.verbs",
     "description": "Ligne d'usage : les verbes de compte",
-    "other": "comptes de chaque fournisseur, avec leur état de connexion"
+    "other": "comptes de chaque fournisseur, avec leur état de connexion et leur nom affiché"
   },
   {
     "id": "cli.usage.config.verbs",

@@ -72,18 +72,19 @@ type exemption struct {
 }
 
 const (
-	cliDirectory       = "core/cli"
-	managerDirectory   = "core/internal/manager"
-	cliRegistry        = "registry.go"
-	membenchDirectory  = "tools/membench"
-	contextabDirectory = "tools/contextab"
-	catalogFile        = "catalog.go"
-	runnerFile         = "runner.go"
-	configFile         = "config.go"
-	aliveFile          = "alive_unix.go"
-	reportFile         = "report.go"
-	mainFile           = "main.go"
-	handoffFile        = "handoff.go"
+	cliDirectory             = "core/cli"
+	lifecycleDirectory       = "core/internal/session/lifecycle"
+	sessionCommandsDirectory = "core/internal/session/sessioncmd"
+	cliRegistry              = "registry.go"
+	membenchDirectory        = "tools/membench"
+	contextabDirectory       = "tools/contextab"
+	catalogFile              = "catalog.go"
+	runnerFile               = "runner.go"
+	configFile               = "config.go"
+	aliveFile                = "alive_unix.go"
+	reportFile               = "report.go"
+	mainFile                 = "main.go"
+	handoffFile              = "handoff.go"
 )
 
 func exemptions() []exemption {
@@ -92,8 +93,8 @@ func exemptions() []exemption {
 		{directory: cliDirectory, file: cliRegistry, text: "cli: duplicate command", why: programmerError},
 		{directory: cliDirectory, file: cliRegistry, text: "command %q: %w", why: programmerError},
 		{directory: cliDirectory, file: cliRegistry, text: "param %q: %w", why: programmerError},
-		{directory: managerDirectory, file: handoffFile, text: "[Conversation resumed after a model change. Context of the earlier thread below; continue it.]\n", why: modelContext},
-		{directory: managerDirectory, file: handoffFile, text: "(%d earlier turns elided)\n", why: modelContext},
+		{directory: lifecycleDirectory, file: handoffFile, text: "[Conversation resumed after a model change. Context of the earlier thread below; continue it.]\n", why: modelContext},
+		{directory: lifecycleDirectory, file: handoffFile, text: "(%d earlier turns elided)\n", why: modelContext},
 		{directory: membenchDirectory, file: catalogFile, text: "membench: message key not declared", why: internalSentinel},
 		{directory: membenchDirectory, file: catalogFile, text: "membench: message params do not match the key", why: internalSentinel},
 		{directory: membenchDirectory, file: catalogFile, text: "membench locales", why: internalSentinel},

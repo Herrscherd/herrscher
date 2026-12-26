@@ -203,7 +203,7 @@ runs_without_skip() {
 	fi
 }
 
-test_shards=(./core/internal/manager/:3 ./manage/:3 ./:3)
+test_shards=(./core/internal/session/sessioncmd/:3 ./manage/:3 ./:3)
 hash_shards=(./core/host/:12:3)
 
 race_batch() {

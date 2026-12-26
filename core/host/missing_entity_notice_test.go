@@ -9,7 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
 
@@ -41,7 +41,7 @@ func TestSessionNotFoundCrossesTheSocketInTheCallerLanguage(t *testing.T) {
 }
 
 func TestSessionLimitCrossesTheSocketInTheCallerLanguage(t *testing.T) {
-	limit := manager.NewSessionLimitError(clitext.NewMessages(), 3)
+	limit := &lifecycle.LimitError{Max: 3}
 	if got, want := renderAcrossSocket(t, limit, i18n.French), "limite de sessions atteinte : 3 sessions autorisées ; fermez-en une avant d'en créer une autre"; got != want {
 		t.Fatalf("fr = %q, want %q", got, want)
 	}

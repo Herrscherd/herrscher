@@ -12,7 +12,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -27,8 +26,6 @@ type Needs struct {
 	Projects Projects
 	Sessions Sessions
 	Forge    Forge
-	Messages *clitext.Messages
-	Language Language
 	Log      *slog.Logger
 }
 
@@ -156,7 +153,7 @@ func (d *Desk) project(ctx context.Context, root string, wanted Wanted) (string,
 		project = cloned
 	}
 	if project != "" && !d.Projects.Named(project) {
-		return "", &cli.InvalidValueError{Field: "project", Value: project, Hint: d.text(clitext.ProjectHintName)}
+		return "", &ProjectNameError{Name: project}
 	}
 	return project, nil
 }
@@ -184,13 +181,9 @@ func (d *Desk) repository(project, asked string) (string, error) {
 	case project != "":
 		return d.Projects.Repository(project, asked)
 	case asked != "":
-		return "", &cli.InvalidValueError{Field: "repo", Value: asked, Hint: d.text(clitext.ProjectHintRepoProject)}
+		return "", &RepositoryAloneError{Repository: asked}
 	}
 	return "", nil
-}
-
-func (d *Desk) text(key clitext.Key) string {
-	return d.Messages.For(d.Language()).Text(key, nil)
 }
 
 func (d *Desk) placeScratch(placed Placed, wanted Wanted, explain func(error) error) (Placed, error) {

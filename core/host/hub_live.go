@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 
@@ -55,13 +56,19 @@ type liveMarks struct {
 }
 
 func (m liveMarks) Opened(ctx context.Context, turnID, text string) {
+	m.hub.sessions.turnWaits.clear(m.session.Name)
 	m.hub.openTurnMark(m.session.Name, turnID)
 	m.hub.takeCheckpoint(ctx, m.session, turnID, text)
 }
 
 func (m liveMarks) Finished(turnID, token string) {
+	m.hub.sessions.turnWaits.clear(m.session.Name)
 	m.hub.markTurnFinishedOf(m.session, turnID, token)
 	m.hub.pushAtTurnEnd(m.session.Name)
+}
+
+func (m liveMarks) Failed(string) {
+	m.hub.sessions.turnWaits.fail(m.session.Name, time.Now())
 }
 
 func (m liveMarks) Interrupted(_, token string) {

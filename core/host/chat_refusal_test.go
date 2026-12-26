@@ -9,8 +9,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -31,7 +31,7 @@ func assertNamesAbsent(t *testing.T, got string, names ...string) {
 func takenNameHub(t *testing.T, sessions ...state.Session) *hub {
 	t.Helper()
 	h := hubRunning(t, []string{"session", "create"}, func(context.Context, contracts.Input) (contracts.Result, error) {
-		return contracts.Result{}, &manager.SessionExistsError{Name: "revue"}
+		return contracts.Result{}, &lifecycle.ExistsError{Name: "revue"}
 	})
 	for idx := range sessions {
 		if err := h.st.AddSessionInSlot(sessions[idx], nil); err != nil {
@@ -128,7 +128,7 @@ func TestCreateFromAChatIdentityOnANameHeldByAnotherPersonGivesTheNameTakenReaso
 		t.Fatalf("reason = %q, want %q", got, accessNameTakenEN)
 	}
 	assertNamesAbsent(t, err.Error(), "revue", "sam", "alex", linkedChatIdentity)
-	if _, kept := errors.AsType[*manager.SessionExistsError](err); !kept {
+	if _, kept := errors.AsType[*lifecycle.ExistsError](err); !kept {
 		t.Fatalf("the refusal lost its cause: %v", err)
 	}
 }
@@ -258,7 +258,7 @@ func TestAccessRefusedConvertsOnlyForAChatPrincipal(t *testing.T) {
 func TestRefusedTakenNameReturnsAnAlreadyConvertedRefusalUnchanged(t *testing.T) {
 	h := takenNameHub(t, state.Session{Name: "revue", Person: "sam"})
 	ctx := contracts.WithPrincipal(context.Background(), linkedChatIdentity)
-	taken := &manager.SessionExistsError{Name: "revue"}
+	taken := &lifecycle.ExistsError{Name: "revue"}
 	once := &cli.AccessRefusedError{Reason: accessNameTakenEN, Cause: taken}
 	got := h.refusedTakenName(ctx, once)
 	converted, ok := errors.AsType[*cli.AccessRefusedError](got)

@@ -9,7 +9,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 )
@@ -77,22 +76,19 @@ func TestAClonedRepositoryBecomesTheProjectOfTheSession(t *testing.T) {
 	}
 }
 
-func TestAnInvalidProjectOrRepositoryIsRefusedWithAHintOfTheCatalogue(t *testing.T) {
-	for _, tc := range []struct {
-		field  string
-		wanted workplace.Wanted
-		hint   clitext.Key
-	}{
-		{field: "project", wanted: workplace.Wanted{Session: "demo", Project: "not a project"}, hint: clitext.ProjectHintName},
-		{field: "repo", wanted: workplace.Wanted{Session: "demo", Repository: "alpha"}, hint: clitext.ProjectHintRepoProject},
-	} {
-		world := newWorld()
-		world.lang = i18n.French
-		_, err := world.desk().Place(t.Context(), tc.wanted)
-		invalid, ok := errors.AsType[*cli.InvalidValueError](err)
-		if want := textOf(t, i18n.French, tc.hint, nil); !ok || invalid.Field != tc.field || invalid.Hint != want {
-			t.Fatalf("refusal of the %s = %v, want the French hint %q", tc.field, err, want)
-		}
+func TestAWordThatCannotNameAProjectIsRefused(t *testing.T) {
+	world := newWorld()
+	_, err := world.desk().Place(t.Context(), workplace.Wanted{Session: "demo", Project: "not a project"})
+	if unnamed, found := errors.AsType[*workplace.ProjectNameError](err); !found || unnamed.Name != "not a project" {
+		t.Fatalf("Place = %v, want the project name refused", err)
+	}
+}
+
+func TestARepositoryAskedWithoutItsProjectIsRefused(t *testing.T) {
+	world := newWorld()
+	_, err := world.desk().Place(t.Context(), workplace.Wanted{Session: "demo", Repository: "alpha"})
+	if alone, found := errors.AsType[*workplace.RepositoryAloneError](err); !found || alone.Repository != "alpha" {
+		t.Fatalf("Place = %v, want the repository refused without its project", err)
 	}
 }
 

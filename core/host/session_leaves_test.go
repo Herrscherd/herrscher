@@ -9,7 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -42,10 +42,10 @@ func runSessionLeaf(t *testing.T, reg *cli.Registry, verb string, input contract
 	}
 }
 
-func mountSessionSettingsForTest(t *testing.T, reg *cli.Registry, st *state.State, handler *manager.Handler) {
+func mountSessionSettingsForTest(t *testing.T, reg *cli.Registry, st *state.State, living sessioncmd.LifecycleNeeds) {
 	t.Helper()
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	commands, err := sessionSettingsCommands(sessions, fixedLanguage(i18n.English), st, handler, nil, newSessionBudget(st, sessions, transcriptLedger{store: st, folds: transcripts.NewCache(discardLogger()), partDir: handler.PartDir()}, discardLogger()))
+	commands, err := sessionSettingsCommands(sessions, fixedLanguage(i18n.English), st, living, nil, newSessionBudget(st, sessions, transcriptLedger{store: st, folds: transcripts.NewCache(discardLogger()), partDir: t.TempDir()}, discardLogger()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,9 +54,9 @@ func mountSessionSettingsForTest(t *testing.T, reg *cli.Registry, st *state.Stat
 	}
 }
 
-func handlerSessionRegistry(t *testing.T, hdl *manager.Handler) *cli.Registry {
+func lifecycleRegistry(t *testing.T, living sessioncmd.LifecycleNeeds) *cli.Registry {
 	t.Helper()
-	leaves, err := hdl.SessionLifecycleCommands()
+	leaves, err := sessioncmd.LifecycleCommands(living)
 	if err != nil {
 		t.Fatal(err)
 	}

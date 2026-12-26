@@ -36,8 +36,8 @@ blocking prerequisite is settled.
 
 The mechanism, as read in the host code:
 
-- A new session takes its gateway list from `ParseGateways`
-  (`core/internal/manager/gateways.go`). When the request names no gateway, the
+- A new session takes its gateway list from the session life cycle
+  (`core/internal/session/lifecycle/gateways.go`). When the request names no gateway, the
   list is the `DefaultGateways` of the host, which `kindsOf`
   (`core/host/serve.go`) derives from every built gateway. A home without a chat
   gateway takes none, and refuses a list. The list is stored in the session as

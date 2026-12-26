@@ -6,7 +6,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
-func projectCountsByAccount(sessions []state.Session, profiles []accounts.Profile) map[usage.AccountKey]int {
+func projectCountsByAccount(sessions []state.Session, profiles []accounts.Profile) map[usage.AccountKey][]string {
 	defaults := make(map[string]string)
 	for _, profile := range profiles {
 		if profile.Default {

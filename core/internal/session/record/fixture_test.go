@@ -84,6 +84,10 @@ func (fx *fixture) Finished(turnID, token string) {
 	fx.step("finished " + turnID + " " + token)
 }
 
+func (fx *fixture) Failed(turnID string) {
+	fx.step("failed " + turnID)
+}
+
 func (fx *fixture) Interrupted(turnID, token string) {
 	fx.step("interrupted " + turnID + " " + token)
 }

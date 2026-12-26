@@ -686,6 +686,7 @@ func (s *State) RenameSession(oldName, newName string) error {
 	if oldName == newName {
 		return nil
 	}
+	schedules := slices.Clone(s.Schedules)
 	s.Sessions[found].Name = newName
 	if run, ok := s.checks[oldName]; ok {
 		delete(s.checks, oldName)
@@ -696,10 +697,17 @@ func (s *State) RenameSession(oldName, newName string) error {
 			s.Schedules[idx].Session = newName
 		}
 	}
+	err := s.saveOrRevertLocked(func() {
+		s.Sessions[found].Name = oldName
+		s.Schedules = schedules
+	})
+	if err != nil {
+		return err
+	}
 	for _, observe := range s.sessionRenamed {
 		observe(oldName, newName)
 	}
-	return s.saveLocked()
+	return nil
 }
 
 // SetHome records the home ref and persists.

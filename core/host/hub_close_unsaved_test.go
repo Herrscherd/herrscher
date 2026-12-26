@@ -14,7 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -23,7 +23,7 @@ func closeTestRegistry(t *testing.T, closeFn func(name string) error) *cli.Regis
 	reg := cli.NewRegistry(clitext.NewMessages())
 	closeLeaf := contracts.Leaf(mustName(t, "close"), contracts.EffectWrite, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		name, _ := in.Lookup(paramName)
-		return contracts.Result{}, manager.GuardClose(ctx, name, func() error { return closeFn(name) })
+		return contracts.Result{}, lifecycle.GuardClose(ctx, name, func() error { return closeFn(name) })
 	}).Param(paramName, clitext.CmdParamSessionName, true).Param("force", clitext.CmdParamSessionCloseForce, false).Help(clitext.CmdParamHealthDeep)
 	mountTestFamily(t, reg, nsSession, closeLeaf)
 	return reg
@@ -81,10 +81,10 @@ func TestAClosePersistFailureKeepsTheBridgeDownThroughReconcile(t *testing.T) {
 		if removeErr == nil {
 			return errors.New("the removal was saved although the state directory is unwritable")
 		}
-		return fmt.Errorf("%w: %w", manager.ErrSessionCloseUnsaved, removeErr)
+		return fmt.Errorf("%w: %w", lifecycle.ErrCloseUnsaved, removeErr)
 	}, &starts)
 
-	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, manager.ErrSessionCloseUnsaved) {
+	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, lifecycle.ErrCloseUnsaved) {
 		t.Fatalf("Close = %v, want ErrSessionCloseUnsaved", err)
 	}
 	h.reconcile(t.Context())
@@ -119,9 +119,9 @@ func TestAfterARestartAnUnsavedCloseSessionIsStartedAgain(t *testing.T) {
 	var firstStarts []string
 	first := closeTestHub(t, st, func(name string) error {
 		_, removeErr := st.RemoveSession(name)
-		return fmt.Errorf("%w: %w", manager.ErrSessionCloseUnsaved, removeErr)
+		return fmt.Errorf("%w: %w", lifecycle.ErrCloseUnsaved, removeErr)
 	}, &firstStarts)
-	if _, err := first.Close(t.Context(), "kept", false); !errors.Is(err, manager.ErrSessionCloseUnsaved) {
+	if _, err := first.Close(t.Context(), "kept", false); !errors.Is(err, lifecycle.ErrCloseUnsaved) {
 		t.Fatalf("Close = %v, want ErrSessionCloseUnsaved", err)
 	}
 

@@ -11,8 +11,8 @@ func TestBuilderStringReachingDisplayIsReported(t *testing.T) {
 	if got := textsOf(shown["manage"]); !slices.Equal(got, []string{"The run failed"}) {
 		t.Fatalf("the text of a builder printed through String() was not reported: got %q", got)
 	}
-	modelText := collectMutant(t, "core/internal/manager", "handoff.go", "package manager\n\nfunc show() {\n\tvar text strings.Builder\n\tfmt.Fprintf(&text, \"(%d earlier turns elided)\\n\", 3)\n\tos.Stderr.WriteString(text.String())\n}\n")
-	if got := textsOf(modelText["core/internal/manager"]); !slices.Equal(got, []string{"(%d earlier turns elided)\n"}) {
+	modelText := collectMutant(t, "core/internal/session/lifecycle", "handoff.go", "package lifecycle\n\nfunc show() {\n\tvar text strings.Builder\n\tfmt.Fprintf(&text, \"(%d earlier turns elided)\\n\", 3)\n\tos.Stderr.WriteString(text.String())\n}\n")
+	if got := textsOf(modelText["core/internal/session/lifecycle"]); !slices.Equal(got, []string{"(%d earlier turns elided)\n"}) {
 		t.Fatalf("model context printed through String() was exempt: got %q", got)
 	}
 }

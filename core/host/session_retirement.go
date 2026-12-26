@@ -6,25 +6,24 @@ import (
 	"log/slog"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
 )
 
-func sessionRetirement(desk *sessionforge.Desk, store *state.State, messages *clitext.Messages, lang languageSource) manager.RetirementPlanner {
+func sessionRetirement(desk *sessionforge.Desk, store *state.State, messages *clitext.Messages, lang languageSource) func(ctx context.Context, session string) func(context.Context) string {
 	return func(ctx context.Context, session string) func(context.Context) string {
 		if store.SessionWorktreeRules(session).AfterMergeRule() != worktreerules.AfterMergeDelete {
-			return nil
+			return nothingRetired
 		}
 		sess, ok := store.FindSession(session)
 		if !ok || sess.Host != "" || sess.Worktree == "" || sess.Scratch {
-			return nil
+			return nothingRetired
 		}
 		retirement, err := desk.PlanRetirement(ctx, session)
 		if errors.Is(err, sessionforge.ErrNothingToRetire) {
-			return nil
+			return nothingRetired
 		}
 		if err != nil {
 			return func(ctx context.Context) string {
@@ -37,6 +36,10 @@ func sessionRetirement(desk *sessionforge.Desk, store *state.State, messages *cl
 			return retirementText(text, textErr)
 		}
 	}
+}
+
+func nothingRetired(context.Context) string {
+	return ""
 }
 
 func retirementText(text string, err error) string {

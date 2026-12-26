@@ -61,6 +61,7 @@ type oneShotSeedRuntime struct {
 	memories        memorySource
 	joinGrace       time.Duration
 	holder          connectionHolder
+	turnWaits       *signInWaits
 }
 
 func (r oneShotSeedRuntime) grace() time.Duration {
@@ -88,7 +89,7 @@ func withOneShotSeedRuntime(ctx context.Context, provide func() oneShotSeedRunti
 func oneShotSeedRuntimeFrom(ctx context.Context, sessions *sessionTable) oneShotSeedRuntime {
 	provide, ok := ctx.Value(oneShotSeedRuntimeKey{}).(func() oneShotSeedRuntime)
 	if !ok {
-		return oneShotSeedRuntime{messages: sessions.messages, persists: sessions.oneShotPersists(), memories: sessions.memories, localRun: true}
+		return oneShotSeedRuntime{messages: sessions.messages, persists: sessions.oneShotPersists(), memories: sessions.memories, localRun: true, turnWaits: sessions.turnWaits}
 	}
 	return provide()
 }
@@ -318,22 +319,32 @@ func (r oneShotSeedRuntime) marksThrough(gate *seedGate, session string) seedMar
 	if r.clearTaskDone != nil {
 		marks.opened = func() { r.clearTaskDone(session) }
 	}
+	marks.waits = r.turnWaits
+	marks.session = session
 	return marks
 }
 
 type seedMarks struct {
-	opened func()
-	resume func(token string)
+	opened  func()
+	resume  func(token string)
+	waits   *signInWaits
+	session string
 }
 
 func (m seedMarks) Opened(context.Context, string, string) {
+	m.waits.clear(m.session)
 	if m.opened != nil {
 		m.opened()
 	}
 }
 
 func (m seedMarks) Finished(_, token string) {
+	m.waits.clear(m.session)
 	m.keep(token)
+}
+
+func (m seedMarks) Failed(string) {
+	m.waits.fail(m.session, time.Now())
 }
 
 func (m seedMarks) Interrupted(_, token string) {

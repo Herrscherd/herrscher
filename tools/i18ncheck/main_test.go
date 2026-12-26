@@ -139,10 +139,10 @@ func completeScope(t *testing.T, root string) {
 	}
 }
 
-func TestScopeCoversLocalizedTools(t *testing.T) {
+func TestScopeCoversTheSessionCommandsAndTheLocalizedTools(t *testing.T) {
 	t.Parallel()
 	scope := presentationScope()
-	for _, want := range []string{"tools/contextab", "tools/membench"} {
+	for _, want := range []string{sessionCommandsDirectory, "tools/contextab", "tools/membench"} {
 		if !slices.Contains(scope, want) {
 			t.Errorf("presentation scope misses %s: %v", want, scope)
 		}

@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -153,11 +154,13 @@ func TestAPostponedMoveThatFailedIsToldToItsSession(t *testing.T) {
 		messages: clitext.NewMessages(),
 		language: func(string) i18n.Language { return i18n.French },
 		store:    moveState(t),
-		seed: func(name, task string) bool {
-			told = append(told, name+": "+task)
-			return true
+		courier: lifecycle.Courier{
+			Seed: func(name, task string) bool {
+				told = append(told, name+": "+task)
+				return true
+			},
+			Refuse: func(string, string) {},
 		},
-		refuse: func(string, string) {},
 	}
 	seat.reportPostponed(t.Context(), relocation.Request{Session: "alpha", Host: "spare"}, relocation.ErrBusy)
 	reason := LocalizeError(seat.messages, i18n.French, relocation.ErrBusy).Error()

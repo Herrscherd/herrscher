@@ -70,7 +70,7 @@ func (stoppingHosts) Worktrees(string) (workplaceview.Worktrees, error) {
 	return stoppingWorktrees{}, nil
 }
 
-func TestWiredManagerRefusesAnUnknownAccount(t *testing.T) {
+func TestWiredLifeCycleRefusesAnUnknownAccount(t *testing.T) {
 	userHome := t.TempDir()
 	t.Setenv("HOME", userHome)
 	name, err := contracts.ParseProfileName("perso")
@@ -84,15 +84,15 @@ func TestWiredManagerRefusesAnUnknownAccount(t *testing.T) {
 	if err := st.SetHome(home.Ref{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := handlerOver(t, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
-	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
+	living := livingOver(t, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
+	create := mountedLeaf(t, lifecycleRegistry(t, living), []string{nsSession, "create"})
 	if _, runErr := create.Run(WithLocalOperator(t.Context()), sessionCreateInput("ghost-session", "ghost")); !errors.Is(runErr, accounts.ErrNotFound) {
 		t.Fatalf("session create with an unknown account: err %v, want accounts.ErrNotFound", runErr)
 	}
 	registerBackendKinds(t, backendfixture.Kind, "otherkind")
 	t.Setenv("HERRSCHER_BACKEND", "")
-	bare := handlerOver(t, Options{}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
-	bareCreate := mountedLeaf(t, handlerSessionRegistry(t, bare), []string{nsSession, "create"})
+	bare := livingOver(t, Options{}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
+	bareCreate := mountedLeaf(t, lifecycleRegistry(t, bare), []string{nsSession, "create"})
 	noVendor := contracts.Input{Args: map[string]string{"name": "ghost-novendor", "account": "ghost"}}
 	if _, runErr := bareCreate.Run(WithLocalOperator(t.Context()), noVendor); !errors.Is(runErr, launch.ErrAccountVendor) {
 		t.Fatalf("session create with an account and no resolvable vendor: err %v, want launch.ErrAccountVendor", runErr)
@@ -137,7 +137,7 @@ func sessionCreateInput(name, account string) contracts.Input {
 	return contracts.Input{Args: map[string]string{"name": name, "vendor": backendfixture.Kind, "account": account}}
 }
 
-func TestWiredManagerResolvesTheVendorFromTheBackendEnvironment(t *testing.T) {
+func TestWiredLifeCycleResolvesTheVendorFromTheBackendEnvironment(t *testing.T) {
 	userHome := t.TempDir()
 	t.Setenv("HOME", userHome)
 	registerBackendKinds(t, backendfixture.Kind, "otherkind")
@@ -153,15 +153,15 @@ func TestWiredManagerResolvesTheVendorFromTheBackendEnvironment(t *testing.T) {
 	if err := st.SetHome(home.Ref{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := handlerOver(t, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
-	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
+	living := livingOver(t, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
+	create := mountedLeaf(t, lifecycleRegistry(t, living), []string{nsSession, "create"})
 	noVendor := contracts.Input{Args: map[string]string{"name": "pro-session", "account": "pro"}}
 	if _, runErr := create.Run(WithLocalOperator(t.Context()), noVendor); !errors.Is(runErr, errStopAfterGuard) {
 		t.Fatalf("session create with account pro and vendor from HERRSCHER_BACKEND=%s: err %v, want the placement to be reached", backendfixture.Kind, runErr)
 	}
 }
 
-func TestWiredManagerChecksTheAccountOfAnAgent(t *testing.T) {
+func TestWiredLifeCycleChecksTheAccountOfAnAgent(t *testing.T) {
 	userHome := t.TempDir()
 	t.Setenv("HOME", userHome)
 	name, err := contracts.ParseProfileName("pro")
@@ -184,8 +184,8 @@ func TestWiredManagerChecksTheAccountOfAnAgent(t *testing.T) {
 	if err := st.SetHome(home.Ref{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := handlerOver(t, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, agents)
-	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
+	living := livingOver(t, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, agents)
+	create := mountedLeaf(t, lifecycleRegistry(t, living), []string{nsSession, "create"})
 	agentInput := contracts.Input{Args: map[string]string{"name": "bot-session", "agent": "bot", "vendor": backendfixture.Kind}}
 
 	setAgentAccount("ghost")
@@ -203,15 +203,15 @@ func TestWiredManagerChecksTheAccountOfAnAgent(t *testing.T) {
 	}
 }
 
-func TestWiredManagerValidatesMemoryProjectBeforeTheAccount(t *testing.T) {
+func TestWiredLifeCycleValidatesMemoryProjectBeforeTheAccount(t *testing.T) {
 	userHome := t.TempDir()
 	t.Setenv("HOME", userHome)
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.SetHome(home.Ref{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := handlerOver(t, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
-	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
+	living := livingOver(t, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
+	create := mountedLeaf(t, lifecycleRegistry(t, living), []string{nsSession, "create"})
 	input := contracts.Input{Args: map[string]string{"name": "mp-session", "vendor": backendfixture.Kind, "account": "ghost", "memory-project": "a/b"}}
 	_, runErr := create.Run(WithLocalOperator(t.Context()), input)
 	var invalid *cli.InvalidValueError
@@ -220,7 +220,7 @@ func TestWiredManagerValidatesMemoryProjectBeforeTheAccount(t *testing.T) {
 	}
 }
 
-func TestWiredManagerRefusesAnAgentOnAnUnregisteredHost(t *testing.T) {
+func TestWiredLifeCycleRefusesAnAgentOnAnUnregisteredHost(t *testing.T) {
 	userHome := t.TempDir()
 	t.Setenv("HOME", userHome)
 	name, err := contracts.ParseProfileName("pro")
@@ -241,8 +241,8 @@ func TestWiredManagerRefusesAnAgentOnAnUnregisteredHost(t *testing.T) {
 	if err := st.SetHome(home.Ref{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := handlerOver(t, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, agents)
-	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
+	living := livingOver(t, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, agents)
+	create := mountedLeaf(t, lifecycleRegistry(t, living), []string{nsSession, "create"})
 	_, runErr := create.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"name": "far-session", "agent": "far", "vendor": backendfixture.Kind}})
 	if runErr == nil {
 		t.Fatal("session create for an agent on a host that is not registered must be refused")

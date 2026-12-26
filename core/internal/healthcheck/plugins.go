@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/health"
 )
@@ -111,6 +112,9 @@ func memoryRun(plugin contracts.Plugin, live bool) probeRun {
 }
 
 func identified(check health.Check, manifest contracts.Manifest) health.Check {
+	if facts, err := declaration.ReadManifestFacts(manifest); err == nil {
+		check.Maker, check.Access = facts.Maker, facts.Access
+	}
 	check.DisplayName = manifest.DisplayName
 	check.ShortName = manifest.ShortName
 	check.Logo = manifest.Logo

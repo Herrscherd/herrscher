@@ -670,7 +670,7 @@ and an exact text, and it binds to the shape of the code that writes the text:
   not a sentence. The field names are a closed list (`statusFields` in
   `sinks.go`, frozen by a test), so `rep.bannerstatus = ...` is reported. The
   same word written to a stream is reported too.
-- `modelContext`: a text that `core/internal/manager/handoff.go` builds in a
+- `modelContext`: a text that `core/internal/session/lifecycle/handoff.go` builds in a
   `strings.Builder` local declared with `var text strings.Builder`, by
   `text.WriteString` or `fmt.Fprintf(&text, ...)`. That builder is the only
   place that produces the shape this reason admits, so the same text written to

@@ -1,6 +1,11 @@
 package usage
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	"maps"
+	"slices"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
 
 // Attachment is what a session says of the project it works on, if any, and of the account it was started on: empty for the default account of the vendor.
 type Attachment struct {
@@ -11,32 +16,38 @@ type Attachment struct {
 	Archived  bool
 }
 
-// CountProjects counts the distinct projects each account works on, archived sessions left out. defaults names the default account of the vendors that have one.
-func CountProjects(attachments []Attachment, defaults map[string]string) map[AccountKey]int {
-	projects := make(map[AccountKey]map[string]struct{})
+// CountProjects lists, sorted and by name, the projects each account works on, archived sessions left out. A project is counted once however many sessions attach it, and under the name its sessions share first. defaults names the default account of the vendors that have one.
+func CountProjects(attachments []Attachment, defaults map[string]string) map[AccountKey][]string {
+	named := make(map[AccountKey]map[string]string)
 	for _, attached := range attachments {
-		project := attached.projectIdentity()
-		if attached.Archived || project == "" {
+		if attached.Archived || attached.Project == "" {
 			continue
 		}
 		key := attached.account(defaults)
-		if projects[key] == nil {
-			projects[key] = make(map[string]struct{})
+		if named[key] == nil {
+			named[key] = make(map[string]string)
 		}
-		projects[key][project] = struct{}{}
+		identity := attached.identity()
+		if current, seen := named[key][identity]; !seen || attached.Project < current {
+			named[key][identity] = attached.Project
+		}
 	}
-	counts := make(map[AccountKey]int, len(projects))
-	for key, distinct := range projects {
-		counts[key] = len(distinct)
+	listed := make(map[AccountKey][]string, len(named))
+	for key, byIdentity := range named {
+		distinct := make(map[string]struct{}, len(byIdentity))
+		for _, name := range byIdentity {
+			distinct[name] = struct{}{}
+		}
+		listed[key] = slices.Sorted(maps.Keys(distinct))
 	}
-	return counts
+	return listed
 }
 
-func (a Attachment) projectIdentity() string {
-	if a.Project == "" || a.ProjectID == "" {
-		return a.Project
+func (a Attachment) identity() string {
+	if a.ProjectID != "" {
+		return a.ProjectID
 	}
-	return a.ProjectID
+	return a.Project
 }
 
 func (a Attachment) account(defaults map[string]string) AccountKey {

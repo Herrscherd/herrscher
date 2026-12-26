@@ -31,7 +31,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -39,9 +38,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
-	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
-	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
@@ -69,7 +66,8 @@ type hostDeps struct {
 	agents     *agent.Store
 	voices     *agent.Directory
 	asked      *consent.Broker
-	handler    *manager.Handler
+	lifecycle  sessioncmd.LifecycleNeeds
+	announced  gatewayNotices
 	folders    *provision.Desk
 	homes      *home.Desk
 	seedCoord  *coordinatorSlot
@@ -209,15 +207,11 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		Log:        operatorLogger(options.Warnings),
 	})
 	places := newWorkplaces(workplaceAssembly{
-		messages: sessions.messages,
 		store:    hostState,
 		hosts:    placer,
 		forge:    forgeCloner{forges: func() *connectorHost { return hosted }, store: hostState},
-		lang:     options.live.Get,
 		warnings: options.Warnings,
 	})
-	hdl := newManagerHandler(sessions.messages, homes, options, partDir, hostState, sup, places, placer, agents, chooser, sessionFolders{desk: folders}, folds)
-	wireManagerHandler(hdl, sessions)
 	warnMCPPending(options.Warnings, sessions.messages, options.live.Get, hostState)
 	wireSupervisor(sup, options.Runtime, hostState, instID, sessions)
 	access := newConnectionAccess(sessions.messages, hostState, directory, sessions, time.Now)
@@ -229,7 +223,24 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	})
 	desk := newForgeDesk(sessions, options, hostState, seedCoord)
 	sessions.mentionReads = desk
-	hdl.SetRetirement(sessionRetirement(desk, hostState, sessions.messages, options.languageSource()))
+	announced := newGatewayNotices(sessions.gateways, sessions.notices).withQuiet(sessions.quiet)
+	living := newLifecycleNeeds(sessions.messages, options.live.Get, newLifecycleDesk(ctx, lifecycleAssembly{
+		messages:   sessions.messages,
+		options:    options,
+		store:      hostState,
+		sessions:   sessions,
+		supervisor: sup,
+		hosts:      placer,
+		agents:     agents,
+		folders:    folders,
+		folds:      folds,
+		forge:      desk,
+		homes:      homes,
+		places:     places,
+		launches:   chooser,
+		notices:    announced,
+		warnings:   options.Warnings,
+	}))
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}
 
@@ -254,7 +265,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	lot = append(lot, reads...)
 	projectService := newProjects(projectHost{messages: sessions.messages, lang: options.live.Get, store: hostState, writes: persistTracker{persists: sessions.persists}})
 	err = errors.Join(
-		mountTerminalFamilies(reg, daemonTerminalRuns()),
+		mountTerminalFamilies(reg, daemonTerminalRuns(AccountNeeds(sessions.messages, options.live.Get))),
 		mountStateFamilies(reg, sessions.messages, options, hostState, inventory, desk, daemon, projectService),
 		mountAgents(ctx, reg, agentHost{messages: sessions.messages, lang: options.languageSource(), warnings: options.Warnings, store: hostState, agents: agents, voices: voices, models: models, gateways: options.gatewayKinds}),
 	)
@@ -268,7 +279,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		store:        hostState,
 		sessions:     sessions,
 		ask:          oneShotAsk(hostState, sessions, options.Runtime, instID, seedCoord, models, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings))),
-		checkAccount: hdl.PreflightAccount,
+		checkAccount: living.CheckPayment,
 	})
 	err = errors.Join(handoffFailures...)
 	if err != nil {
@@ -287,8 +298,8 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		return hostDeps{}, err
 	}
 	budgets := newSessionBudget(hostState, sessions, transcriptLedger{store: hostState, folds: folds, partDir: partDir, day: options.usage.DaySpend}, operatorLogger(options.Warnings))
-	lifecycle, lifecycleErr := sessionLifecycleCommands(hdl, sessions.messages, options.live.Get, hostState, asked, sessions, moves)
-	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, asked, access, schedSlot, desk, hostDesk, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle), placer.accountEndFor, budgets))
+	lifecycle, lifecycleErr := sessionLifecycleCommands(living, sessions.messages, options.live.Get, hostState, asked, sessions, moves)
+	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, asked, access, schedSlot, desk, hostDesk, living, slices.Concat(lot, lifecycle), placer.accountEndFor, budgets))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -322,18 +333,19 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		return hostDeps{}, err
 	}
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
-	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, handler: hdl, folders: folders, homes: homes, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, folds: folds, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
+	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, lifecycle: living, announced: announced, folders: folders, homes: homes, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, folds: folds, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
 }
 
-func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, asked *consent.Broker, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hosts *fleet.Desk, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf, budgets *budget.Budget) error {
-	leaves, err := sessionSettingsCommands(sessions, options.live.Get, hostState, handler, ends, budgets)
+func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, asked *consent.Broker, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hosts *fleet.Desk, living sessioncmd.LifecycleNeeds, commands []contracts.Command, ends accountEndOf, budgets *budget.Budget) error {
+	leaves, err := sessionSettingsCommands(sessions, options.live.Get, hostState, living, ends, budgets)
 	if err != nil {
 		return err
 	}
 	leaves = append(leaves, commands...)
-	openProject, err := handler.SessionOpenProjectLeaf()
-	if err != nil {
-		return err
+	var failures []error
+	openProject := sessioncmd.OpenProject(func(verb string) contracts.Name { return cli.TreeName(verb, &failures) }, living)
+	if nameErr := errors.Join(failures...); nameErr != nil {
+		return nameErr
 	}
 	leaves = append(leaves, openProject)
 	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState, desk, leaves); err != nil {
@@ -348,7 +360,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := mountHosts(reg, sessions.messages, options, hosts); err != nil {
 		return err
 	}
-	if err := mountApproveFamily(reg, sessions.messages, options.live.Get, hostState, approvals, asked, sessions, access, hook); err != nil {
+	if err := mountApproveFamily(reg, sessions.messages, options.live.Get, hostState, approvals, asked, sessions, access, living.HookApprovals); err != nil {
 		return err
 	}
 	if err := mountDevices(reg, sessions.messages, options, hostState); err != nil {
@@ -398,21 +410,6 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg := cli.NewRegistry(messages)
 	addListHelp(reg)
 	return reg
-}
-
-func newManagerHandler(messages *clitext.Messages, homes *home.Desk, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, places *workplace.Desk, hosts manager.Hosts, agents *agent.Store, chooser *launch.Chooser, folders manager.Folders, folds *transcripts.Cache) *manager.Handler {
-	hdl := manager.NewHandler(messages, homes, sup, places, hosts, agents, hostState, chooser, approval.Gates(ungatedBackend), partDir, options.DefaultGateways, folders, folds)
-	hdl.SetLanguageSource(withOperatorLanguage(options).live.Get)
-	hdl.SetProjectionRetire(skillProjectionRetirer(options.StatePath))
-	return hdl
-}
-
-func wireManagerHandler(hdl *manager.Handler, sessions *sessionTable) {
-	hdl.SetSeeder(sessions.attemptSeeder())
-	hdl.SetSeedRefusal(sessions.refuser())
-	hdl.SetSessionClaim(sessions.ClaimTurnSlot)
-	hdl.SetSessionStart(sessions.BeginStart)
-	hdl.SetWriteTracker(persistTracker{persists: sessions.persists})
 }
 
 func warnMCPPending(warn io.Writer, messages *clitext.Messages, lang languageSource, hostState *state.State) {

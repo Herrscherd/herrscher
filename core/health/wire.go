@@ -35,6 +35,8 @@ type wireCheck struct {
 	Default        bool                  `json:"default,omitempty"`
 	DisplayName    string                `json:"display_name,omitempty"`
 	ShortName      string                `json:"short_name,omitempty"`
+	Maker          string                `json:"maker,omitempty"`
+	Access         string                `json:"access,omitempty"`
 	Logo           string                `json:"logo,omitempty"`
 	ThreadPerAgent bool                  `json:"thread_per_agent,omitempty"`
 	State          contracts.HealthState `json:"state"`
@@ -73,15 +75,22 @@ type wireRTK struct {
 }
 
 type wireBackend struct {
-	CLI     *wireCLI `json:"cli,omitempty"`
-	Enabled *bool    `json:"enabled,omitempty"`
-	Login   string   `json:"login,omitempty"`
+	CLI            *wireCLI            `json:"cli,omitempty"`
+	Enabled        *bool               `json:"enabled,omitempty"`
+	Login          string              `json:"login,omitempty"`
+	WaitingSession *wireWaitingSession `json:"waiting_session,omitempty"`
+}
+
+type wireWaitingSession struct {
+	Session string `json:"session"`
+	Account string `json:"account,omitempty"`
 }
 
 type wireCLI struct {
 	Command string   `json:"command"`
 	Path    string   `json:"path,omitempty"`
 	Origin  string   `json:"origin"`
+	Channel string   `json:"channel,omitempty"`
 	Version string   `json:"version,omitempty"`
 	Install []string `json:"install,omitempty"`
 }
@@ -189,6 +198,8 @@ func encodeCheck(check Check) (wireCheck, error) {
 		Default:        check.Default,
 		DisplayName:    check.DisplayName,
 		ShortName:      check.ShortName,
+		Maker:          check.Maker,
+		Access:         check.Access,
 		Logo:           check.Logo,
 		ThreadPerAgent: check.ThreadPerAgent,
 		State:          report.State,
@@ -268,6 +279,8 @@ func decodeCheck(wire wireCheck) (Check, error) {
 		Default:        wire.Default,
 		DisplayName:    wire.DisplayName,
 		ShortName:      wire.ShortName,
+		Maker:          wire.Maker,
+		Access:         wire.Access,
 		Logo:           wire.Logo,
 		ThreadPerAgent: wire.ThreadPerAgent,
 		Report:         contracts.ProbeReport{State: wire.State, Latency: time.Duration(wire.Latency), Detail: detail, Remedy: remedy},
@@ -345,9 +358,9 @@ func wireBackendOf(backend *Backend) *wireBackend {
 	if backend == nil {
 		return nil
 	}
-	wire := &wireBackend{Enabled: backend.Enabled, Login: string(backend.Login)}
+	wire := &wireBackend{Enabled: backend.Enabled, Login: string(backend.Login), WaitingSession: waitingSessionOf(backend.WaitingSession)}
 	if cli := backend.CLI; cli != nil {
-		wire.CLI = &wireCLI{Command: cli.Command, Path: cli.Path, Origin: string(cli.Origin), Version: cli.Version, Install: slices.Clone(cli.Install)}
+		wire.CLI = &wireCLI{Command: cli.Command, Path: cli.Path, Origin: string(cli.Origin), Channel: cli.Channel, Version: cli.Version, Install: slices.Clone(cli.Install)}
 	}
 	return wire
 }
@@ -356,9 +369,23 @@ func backendOf(wire *wireBackend) *Backend {
 	if wire == nil {
 		return nil
 	}
-	backend := &Backend{Enabled: wire.Enabled, Login: Login(wire.Login)}
+	backend := &Backend{Enabled: wire.Enabled, Login: Login(wire.Login), WaitingSession: waitingSessionFrom(wire.WaitingSession)}
 	if cli := wire.CLI; cli != nil {
-		backend.CLI = &CLI{Command: cli.Command, Path: cli.Path, Origin: CLIOrigin(cli.Origin), Version: cli.Version, Install: slices.Clone(cli.Install)}
+		backend.CLI = &CLI{Command: cli.Command, Path: cli.Path, Origin: CLIOrigin(cli.Origin), Channel: cli.Channel, Version: cli.Version, Install: slices.Clone(cli.Install)}
 	}
 	return backend
+}
+
+func waitingSessionOf(waiting *WaitingSession) *wireWaitingSession {
+	if waiting == nil {
+		return nil
+	}
+	return &wireWaitingSession{Session: waiting.Session, Account: waiting.Account}
+}
+
+func waitingSessionFrom(wire *wireWaitingSession) *WaitingSession {
+	if wire == nil {
+		return nil
+	}
+	return &WaitingSession{Session: wire.Session, Account: wire.Account}
 }

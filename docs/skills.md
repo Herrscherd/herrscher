@@ -542,12 +542,14 @@ old or more is checked again, shortly after the daemon starts and then every ten
 repository at a time. The period is fixed, and a restart keeps it, since it is counted from the
 last check recorded for the follow. A check that fails counts as a check: the reason is kept, and
 the repository is not read again before the next 24 hours. A `skill repo check` by hand counts too.
+If the check ran but its record cannot be written, the daemon does not try that follow again before
+24 hours have passed, and it logs the warning once; a restart forgets this and tries again.
 The review does exactly what `skill repo check` does without `--yes`: changed skills become
 proposals, and new skills are only announced in the output of a check, never created and never
 sent anywhere. No current version moves, and nothing notifies anyone. A review that finds the lock
-held by a command ends that pass without recording anything, and tries again on its next pass. When the daemon stops, a
-clone in progress is cut at once: that cut is not recorded as a failure, and the repository is read
-again on the next start.
+held by a command ends that pass without recording anything, and tries again on its next pass.
+When the daemon stops, a clone in progress is cut at once: that cut is not recorded as a failure,
+and the repository is read again on the next start.
 
 A followed skill that no longer exists upstream is reported as missing. It is neither deleted nor
 modified.

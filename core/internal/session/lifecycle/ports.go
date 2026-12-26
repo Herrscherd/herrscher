@@ -235,8 +235,8 @@ func (d *Desk) languageOf(recorded string) i18n.Language {
 	return lang
 }
 
-func (d *Desk) warnIfFailed(err error, action, session string) {
-	if err != nil {
-		d.Log.Warn("best effort step failed", "action", action, "session", session, "err", err)
+func (d *Desk) startOrWarn(session string) {
+	if err := d.Processes.Start(session); err != nil {
+		d.Log.Warn("best effort step failed", "action", "start", "session", session, "err", err)
 	}
 }

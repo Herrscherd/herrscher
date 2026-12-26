@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
@@ -48,10 +47,8 @@ func livingWith(t *testing.T, sessions *sessionTable, options Options, partDir s
 	})
 	placer := placerOver(st, newPlacement(st, fleet.Dialer{}, unknownVersion))
 	places := newWorkplaces(workplaceAssembly{
-		messages: clitext.NewMessages(),
 		store:    st,
 		hosts:    stoppingHosts{placer},
-		lang:     fixedLanguage(i18n.English),
 		warnings: io.Discard,
 	})
 	desk := newLifecycleDesk(t.Context(), lifecycleAssembly{

@@ -207,11 +207,9 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		Log:        operatorLogger(options.Warnings),
 	})
 	places := newWorkplaces(workplaceAssembly{
-		messages: sessions.messages,
 		store:    hostState,
 		hosts:    placer,
 		forge:    forgeCloner{forges: func() *connectorHost { return hosted }, store: hostState},
-		lang:     options.live.Get,
 		warnings: options.Warnings,
 	})
 	warnMCPPending(options.Warnings, sessions.messages, options.live.Get, hostState)

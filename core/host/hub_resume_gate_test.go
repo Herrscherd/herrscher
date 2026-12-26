@@ -20,8 +20,6 @@ var (
 )
 
 type resumeHosts struct {
-	resumedHosts
-
 	allowed string
 	ready   bool
 }
@@ -42,9 +40,7 @@ func (f *resumeHosts) ReadyForSession(ctx context.Context, name, _, _ string) (*
 	return f.Ready(ctx, name)
 }
 
-type stallHosts struct {
-	resumedHosts
-}
+type stallHosts struct{}
 
 func (stallHosts) CheckProject(string, string) error { return nil }
 

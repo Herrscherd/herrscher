@@ -5,7 +5,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
 
@@ -47,9 +46,8 @@ func TestGateways(t *testing.T) {
 func TestGatewaysRefusesAListForAChatlessHome(t *testing.T) {
 	for _, list := range []string{"terminal", "chat", " , "} {
 		_, err := New(Needs{DefaultGateways: []string{"chat"}}).gatewaysOf(list, false)
-		var invalid *cli.InvalidValueError
-		if !errors.As(err, &invalid) || invalid.Field != "gateways" {
-			t.Fatalf("gatewaysOf(%q) error = %v, want an invalid gateways value", list, err)
+		if refused, found := errors.AsType[*NoChatError](err); !found || refused.Gateways != list {
+			t.Fatalf("gatewaysOf(%q) error = %v, want the list refused in a home without a chat gateway", list, err)
 		}
 	}
 }

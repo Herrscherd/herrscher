@@ -174,8 +174,6 @@ func placesOver(h *stage, hosts workplaceview.Hosts, forge workplace.Forge) *wor
 		Projects: workplaceview.Projects{Store: h.st, Log: quietLog()},
 		Sessions: workplaceview.Sessions{Store: h.st},
 		Forge:    forge,
-		Messages: h.messages,
-		Language: h.language,
 		Log:      quietLog(),
 	})
 }

@@ -3,18 +3,15 @@ package host
 import (
 	"io"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 )
 
 type workplaceAssembly struct {
-	messages *clitext.Messages
 	store    *state.State
 	hosts    workplaceview.Hosts
 	forge    workplace.Forge
-	lang     languageSource
 	warnings io.Writer
 }
 
@@ -25,8 +22,6 @@ func newWorkplaces(assembly workplaceAssembly) *workplace.Desk {
 		Projects: workplaceview.Projects{Store: assembly.store, Log: log},
 		Sessions: workplaceview.Sessions{Store: assembly.store},
 		Forge:    assembly.forge,
-		Messages: assembly.messages,
-		Language: workplace.Language(assembly.lang),
 		Log:      log,
 	})
 }

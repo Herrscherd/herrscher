@@ -4,8 +4,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/Herrscherd/herrscher/core/cli"
 )
 
 const maxGateways = 16
@@ -16,7 +14,7 @@ func (d *Desk) gatewaysOf(list string, chatServesHome bool) ([]string, error) {
 	named := strings.TrimSpace(list) != ""
 	switch {
 	case !chatServesHome && named:
-		return nil, &cli.InvalidValueError{Field: "gateways", Value: list, Hint: "this home has no chat gateway, so a session in it takes none"}
+		return nil, &NoChatError{Gateways: list}
 	case !chatServesHome:
 		return nil, nil
 	}

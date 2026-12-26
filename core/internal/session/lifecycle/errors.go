@@ -80,13 +80,32 @@ func (e *HasProjectError) Unwrap() error {
 	return ErrHasProject
 }
 
-// ProjectNameError reports a word that cannot name a project.
-type ProjectNameError struct {
+// MemoryProjectError reports a word that cannot name the project of a memory.
+type MemoryProjectError struct {
 	Name string
 }
 
-func (e *ProjectNameError) Error() string {
-	return fmt.Sprintf("%q cannot name a project", e.Name)
+func (e *MemoryProjectError) Error() string {
+	return fmt.Sprintf("%q cannot name the project of a memory", e.Name)
+}
+
+// AncestryError reports a session asked under Parent, which already descends from it.
+type AncestryError struct {
+	Session string
+	Parent  string
+}
+
+func (e *AncestryError) Error() string {
+	return fmt.Sprintf("session %q cannot descend from itself through %q", e.Session, e.Parent)
+}
+
+// NoChatError reports Gateways asked for a session whose home has no chat gateway.
+type NoChatError struct {
+	Gateways string
+}
+
+func (e *NoChatError) Error() string {
+	return fmt.Sprintf("no chat gateway serves the home of the session, so it cannot take %q", e.Gateways)
 }
 
 type refusalError struct {

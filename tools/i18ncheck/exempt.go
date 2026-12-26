@@ -72,18 +72,19 @@ type exemption struct {
 }
 
 const (
-	cliDirectory       = "core/cli"
-	lifecycleDirectory = "core/internal/session/lifecycle"
-	cliRegistry        = "registry.go"
-	membenchDirectory  = "tools/membench"
-	contextabDirectory = "tools/contextab"
-	catalogFile        = "catalog.go"
-	runnerFile         = "runner.go"
-	configFile         = "config.go"
-	aliveFile          = "alive_unix.go"
-	reportFile         = "report.go"
-	mainFile           = "main.go"
-	handoffFile        = "handoff.go"
+	cliDirectory             = "core/cli"
+	lifecycleDirectory       = "core/internal/session/lifecycle"
+	sessionCommandsDirectory = "core/internal/session/sessioncmd"
+	cliRegistry              = "registry.go"
+	membenchDirectory        = "tools/membench"
+	contextabDirectory       = "tools/contextab"
+	catalogFile              = "catalog.go"
+	runnerFile               = "runner.go"
+	configFile               = "config.go"
+	aliveFile                = "alive_unix.go"
+	reportFile               = "report.go"
+	mainFile                 = "main.go"
+	handoffFile              = "handoff.go"
 )
 
 func exemptions() []exemption {

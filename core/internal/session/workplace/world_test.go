@@ -5,8 +5,6 @@ import (
 	"log/slog"
 	"path"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 )
 
@@ -23,7 +21,6 @@ type world struct {
 	dropErr    error
 	cloneErr   error
 	holder     *workplace.Holder
-	lang       i18n.Language
 
 	steps   []string
 	asked   workplace.Asked
@@ -33,7 +30,7 @@ type world struct {
 const testForge = "forge"
 
 func newWorld() *world {
-	return &world{root: "/ws", copyPath: "/wt/demo", lang: i18n.English}
+	return &world{root: "/ws", copyPath: "/wt/demo"}
 }
 
 func (w *world) desk() *workplace.Desk {
@@ -42,8 +39,6 @@ func (w *world) desk() *workplace.Desk {
 		Projects: w,
 		Sessions: w,
 		Forge:    w,
-		Messages: clitext.NewMessages(),
-		Language: func() i18n.Language { return w.lang },
 		Log:      slog.New(slog.DiscardHandler),
 	})
 }

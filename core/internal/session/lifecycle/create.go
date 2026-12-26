@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
@@ -86,7 +85,7 @@ func (d *Desk) Create(ctx context.Context, wanted Wanted) (Created, error) {
 	if err := d.record(ctx, planned, placed, room); err != nil {
 		return Created{}, err
 	}
-	d.warnIfFailed(d.Processes.Start(wanted.Name), "start", wanted.Name)
+	d.startOrWarn(wanted.Name)
 	created := Created{
 		Session:  planned.session,
 		Shown:    planned.talks.Shown(planned.session.Channel),
@@ -176,7 +175,7 @@ func (d *Desk) checkName(name string) error {
 func (d *Desk) optionsOf(wanted Wanted, agent string, talks home.Place) (Options, error) {
 	options := wanted.Options
 	if options.MemoryProject != "" && !d.Projects.Named(options.MemoryProject) {
-		return Options{}, &cli.InvalidValueError{Field: "memory-project", Value: options.MemoryProject, Hint: "use a single name (no /, spaces, or ..)"}
+		return Options{}, &MemoryProjectError{Name: options.MemoryProject}
 	}
 	gateways, err := d.gatewaysOf(wanted.Gateways, talks.ServedByChat())
 	if err != nil {
@@ -184,24 +183,26 @@ func (d *Desk) optionsOf(wanted Wanted, agent string, talks home.Place) (Options
 	}
 	options.Gateways = gateways
 	if !wanted.CostGiven {
-		profile, _ := d.profileOf(agent)
-		options.Caps.Cost = cmp.Or(profile.SessionCost, d.Sessions.Defaults().SessionCost)
+		options.Caps.Cost = cmp.Or(d.profileOf(agent).SessionCost, d.Sessions.Defaults().SessionCost)
 	}
 	return options, nil
 }
 
-func (d *Desk) profileOf(agent string) (Profile, bool) {
+func (d *Desk) profileOf(agent string) Profile {
 	if agent == "" {
-		return Profile{}, false
+		return Profile{}
 	}
-	return d.Agents.Profile(agent)
+	profile, known := d.Agents.Profile(agent)
+	if !known {
+		return Profile{}
+	}
+	return profile
 }
 
 func (d *Desk) planPayment(ctx context.Context, wanted Wanted, runtime launch.Runtime) (launch.Payment, error) {
 	requested := wanted.Host
 	if requested == "" {
-		profile, _ := d.profileOf(runtime.Agent)
-		requested = profile.Host
+		requested = d.profileOf(runtime.Agent).Host
 	}
 	host, err := d.Projects.HostFor(wanted.Project, requested)
 	if err != nil {
@@ -217,7 +218,7 @@ func (d *Desk) planPayment(ctx context.Context, wanted Wanted, runtime launch.Ru
 func (d *Desk) checkChoices(wanted Wanted) (string, error) {
 	parent := wanted.Options.Parent
 	if parent != "" && slices.Contains(d.Sessions.Ancestry(parent), wanted.Name) {
-		return "", &cli.InvalidValueError{Field: "parent", Value: parent, Hint: "it would make " + wanted.Name + " its own ancestor"}
+		return "", &AncestryError{Session: wanted.Name, Parent: parent}
 	}
 	approvals := cmp.Or(wanted.Approvals, d.Sessions.Defaults().Approvals)
 	if approvals != "" {

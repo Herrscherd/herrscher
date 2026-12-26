@@ -3,8 +3,6 @@ package workplace
 import (
 	"context"
 	"errors"
-
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
 var (
@@ -101,6 +99,3 @@ type Forge interface {
 	ForgeName() string
 	Clone(ctx context.Context, spec, root string) (directory string, err error)
 }
-
-// Language is the language of the operator.
-type Language func() i18n.Language

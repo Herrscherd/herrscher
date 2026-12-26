@@ -31,8 +31,6 @@ const (
 	paramTo      = "to"
 	paramHandoff = "handoff"
 	paramMode    = "mode"
-
-	hintName = "use letters, digits, - or _ (max 64, no /, spaces or ..)"
 )
 
 var errMissingTo = localized.NewSentinel(clitext.HostErrMissingTo, "missing to")
@@ -213,7 +211,7 @@ func (n LifecycleNeeds) rename(ctx context.Context, input contracts.Input) (cont
 	}
 	target := slug.Of(raw)
 	if target == "" {
-		return contracts.Result{}, &cli.InvalidValueError{Field: paramName, Value: raw, Hint: hintName}
+		return contracts.Result{}, n.invalid(paramName, raw, clitext.SessionHintName, nil)
 	}
 	renamed, err := n.Desk.Rename(ctx, name, target)
 	if err != nil {

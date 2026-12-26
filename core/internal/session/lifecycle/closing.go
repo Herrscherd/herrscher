@@ -51,7 +51,7 @@ func (d *Desk) close(ctx context.Context, name string, force bool) (Closed, erro
 	retire := d.planRetirement(ctx, name)
 	if removeErr := leaving.Remove(ctx, force); removeErr != nil {
 		if !closeRecordedUnsaved(ctx, name) {
-			d.warnIfFailed(d.Processes.Start(name), "start", name)
+			d.startOrWarn(name)
 		}
 		return Closed{}, removeErr
 	}

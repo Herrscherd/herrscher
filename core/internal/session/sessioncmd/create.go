@@ -89,13 +89,13 @@ func createLeaf(name contracts.Name, needs LifecycleNeeds) contracts.LeafNode {
 }
 
 func (n LifecycleNeeds) create(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	wanted, err := wantedSession(input)
+	wanted, err := n.wantedSession(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	created, err := n.Desk.Create(ctx, wanted)
 	if err != nil {
-		return contracts.Result{}, err
+		return contracts.Result{}, n.onOption(err)
 	}
 	return contracts.DataResult(n.text(clitext.SessionRunning, clitext.Params{
 		clitext.ParamChannel:   created.Shown,
@@ -114,20 +114,20 @@ func (n LifecycleNeeds) CheckPayment(ctx context.Context, input contracts.Input)
 	})
 }
 
-func wantedSession(input contracts.Input) (lifecycle.Wanted, error) {
+func (n LifecycleNeeds) wantedSession(input contracts.Input) (lifecycle.Wanted, error) {
 	raw, given := input.Lookup(paramName)
 	if !given {
 		return lifecycle.Wanted{}, errMissingName
 	}
 	name := slug.Of(raw)
 	if name == "" {
-		return lifecycle.Wanted{}, &cli.InvalidValueError{Field: paramName, Value: raw, Hint: hintName}
+		return lifecycle.Wanted{}, n.invalid(paramName, raw, clitext.SessionHintName, nil)
 	}
-	options, err := wantedOptions(input)
+	options, err := n.wantedOptions(input)
 	if err != nil {
 		return lifecycle.Wanted{}, err
 	}
-	lang, err := wantedLanguage(input)
+	lang, err := n.wantedLanguage(input)
 	if err != nil {
 		return lifecycle.Wanted{}, err
 	}
@@ -164,8 +164,8 @@ func wantedLaunch(input contracts.Input) launch.Wish {
 	}
 }
 
-func wantedOptions(input contracts.Input) (lifecycle.Options, error) {
-	every, err := turnsBetweenConsolidations(input.Get(paramConsolidate))
+func (n LifecycleNeeds) wantedOptions(input contracts.Input) (lifecycle.Options, error) {
+	every, err := n.turnsBetweenConsolidations(input.Get(paramConsolidate))
 	if err != nil {
 		return lifecycle.Options{}, err
 	}
@@ -197,25 +197,25 @@ func valueOrZero[N float64 | uint64](asked *N) N {
 	return *asked
 }
 
-func turnsBetweenConsolidations(raw string) (int, error) {
+func (n LifecycleNeeds) turnsBetweenConsolidations(raw string) (int, error) {
 	if raw == "" {
 		return 0, nil
 	}
 	turns, err := strconv.Atoi(raw)
 	if err != nil || turns < 0 {
-		return 0, &cli.InvalidValueError{Field: paramConsolidate, Value: raw, Hint: "use a non-negative integer"}
+		return 0, n.invalid(paramConsolidate, raw, clitext.SessionHintConsolidate, nil)
 	}
 	return turns, nil
 }
 
-func wantedLanguage(input contracts.Input) (string, error) {
+func (n LifecycleNeeds) wantedLanguage(input contracts.Input) (string, error) {
 	raw := strings.TrimSpace(input.Get(paramLanguage))
 	if raw == "" {
 		return "", nil
 	}
 	lang, err := i18n.ParseLanguage(raw)
 	if err != nil {
-		return "", &cli.InvalidValueError{Field: paramLanguage, Value: raw, Hint: "use " + clitext.Choices(language.Tags()).Text(i18n.English)}
+		return "", n.invalid(paramLanguage, raw, clitext.SessionHintChoice, clitext.Params{clitext.ParamChoices: clitext.Choices(language.Tags()).Text(n.Language())})
 	}
 	return lang.String(), nil
 }

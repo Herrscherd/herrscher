@@ -2,13 +2,10 @@ package sessioncmd
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 )
@@ -18,7 +15,7 @@ func (n LifecycleNeeds) switchBackend(ctx context.Context, input contracts.Input
 	if !given {
 		return contracts.Result{}, errMissingName
 	}
-	handoff, err := wantedHandoff(input.Get(paramHandoff))
+	handoff, err := n.wantedHandoff(input.Get(paramHandoff))
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -31,13 +28,13 @@ func (n LifecycleNeeds) switchBackend(ctx context.Context, input contracts.Input
 	return contracts.DataResult(n.switchedText(wanted, switched)), nil
 }
 
-func wantedHandoff(word string) (lifecycle.HandoffMode, error) {
+func (n LifecycleNeeds) wantedHandoff(word string) (lifecycle.HandoffMode, error) {
 	if word == "" {
 		return lifecycle.HandoffNone, nil
 	}
 	mode, known := lifecycle.ParseHandoffMode(word)
 	if !known {
-		return "", &cli.InvalidValueError{Field: paramHandoff, Value: word, Hint: "use " + clitext.Choices(lifecycle.HandoffModeNames()).Text(i18n.English)}
+		return "", n.invalid(paramHandoff, word, clitext.SessionHintChoice, clitext.Params{clitext.ParamChoices: clitext.Choices(lifecycle.HandoffModeNames()).Text(n.Language())})
 	}
 	return mode, nil
 }
@@ -126,11 +123,8 @@ func (n LifecycleNeeds) openProject(ctx context.Context, input contracts.Input) 
 		Repository: input.Get(paramRepo),
 		Base:       input.Get(paramBase),
 	})
-	if unnamed, found := errors.AsType[*lifecycle.ProjectNameError](err); found {
-		return contracts.Result{}, &cli.InvalidValueError{Field: paramProject, Value: unnamed.Name, Hint: n.text(clitext.ProjectHintName, nil)}
-	}
 	if err != nil {
-		return contracts.Result{}, err
+		return contracts.Result{}, n.onOption(err)
 	}
 	return n.joined(session, clitext.SessionProjectOpened), nil
 }

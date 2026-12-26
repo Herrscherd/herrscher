@@ -6646,6 +6646,31 @@
     "other": "la branche {{.Branch}} est conservée : son worktree n'a pas pu être retiré, la branche n'a donc pas été supprimée"
   },
   {
+    "id": "cli.session.hint.name",
+    "description": "Indication d'un nom de session invalide",
+    "other": "utilisez des lettres, des chiffres, - ou _ (64 au plus, ni /, ni espace, ni ..)"
+  },
+  {
+    "id": "cli.session.hint.consolidate",
+    "description": "Indication d'un nombre de tours entre deux consolidations invalide",
+    "other": "utilisez un entier positif ou nul"
+  },
+  {
+    "id": "cli.session.hint.choice",
+    "description": "Indication d'une valeur hors d'une liste fermée",
+    "other": "utilisez {{.Choices}}"
+  },
+  {
+    "id": "cli.session.hint.parent",
+    "description": "Indication d'un parent qui descend de la session",
+    "other": "{{.Name}} deviendrait son propre ancêtre"
+  },
+  {
+    "id": "cli.session.hint.gateways",
+    "description": "Indication de passerelles demandées pour un accueil sans discussion",
+    "other": "cet accueil n'a pas de passerelle de discussion, une session n'y en prend donc aucune"
+  },
+  {
     "id": "cli.session.changes.no_base",
     "description": "Erreur : aucune branche de base trouvée pour le dépôt de la session",
     "other": "la session {{.Name}} n'a pas de branche de base : le dépôt n'a ni origin/HEAD ni de main ou master local"

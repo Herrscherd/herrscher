@@ -72,7 +72,7 @@ func (d *Desk) checkOpening(ctx context.Context, wanted Opening) (Session, error
 		return Session{}, &HasProjectError{Session: session.Name, Project: session.Project}
 	}
 	if !d.Projects.Named(wanted.Project) {
-		return Session{}, &ProjectNameError{Name: wanted.Project}
+		return Session{}, &workplace.ProjectNameError{Name: wanted.Project}
 	}
 	if refusal := d.Projects.CheckJoin(ctx, wanted.Project); refusal != nil {
 		return Session{}, refusal

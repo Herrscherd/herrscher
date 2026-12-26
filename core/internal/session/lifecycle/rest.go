@@ -65,7 +65,7 @@ func (d *Desk) Rename(ctx context.Context, name, target string) (Renamed, error)
 	unrecorded := closeRecordedUnsaved(ctx, name)
 	if unsaved := d.Register.Rename(name, target); unsaved != nil {
 		if !unrecorded {
-			d.warnIfFailed(d.Processes.Start(name), "start", name)
+			d.startOrWarn(name)
 		}
 		return Renamed{}, notSaved(unsaved)
 	}
@@ -77,7 +77,7 @@ func (d *Desk) Rename(ctx context.Context, name, target string) (Renamed, error)
 		Schedule: scheduleOwning(d.Sessions.Schedules(), name),
 	}
 	if !unrecorded {
-		d.warnIfFailed(d.Processes.Start(target), "start", target)
+		d.startOrWarn(target)
 	}
 	return renamed, nil
 }
@@ -129,7 +129,7 @@ func (d *Desk) Resume(ctx context.Context, name string) error {
 	if unsaved := room.Resume(name); unsaved != nil {
 		return notSaved(unsaved)
 	}
-	d.warnIfFailed(d.Processes.Start(name), "start", name)
+	d.startOrWarn(name)
 	return nil
 }
 

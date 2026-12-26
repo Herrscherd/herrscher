@@ -167,7 +167,7 @@ func TestARefusedInheritedAccountGivesTheCommandToRetry(t *testing.T) {
 			refused := handover.Order{Source: "alpha", Target: tc.named, Destination: tc.to}
 			desk := &askedDesk{err: &handover.InheritedAccountError{Order: refused, Account: "work", Cause: errRefused}}
 			_, err := handoff(t, desk, i18n.English, "", "--name", "alpha", "--to", "beta")
-			want := fmt.Sprintf("the account %q inherited from session %q is refused for the new session, so retry with `%s`", "work", "alpha", tc.want)
+			want := fmt.Sprintf("the account %q inherited from session %q is refused for the new session, so retry with %#q", "work", "alpha", tc.want)
 			if err == nil || !strings.Contains(err.Error(), want) || !errors.Is(err, errRefused) {
 				t.Fatalf("err = %v, want %q with its cause", err, want)
 			}

@@ -2,8 +2,6 @@ package clitext
 
 // Keys of the messages of attached sessions and of the session verbs.
 const (
-	AttachNotAvailable            = "cli.attach.not_available"
-	AttachNoSession               = "cli.attach.no_session"
 	SessionListEmpty              = "cli.session.list.empty"
 	SessionListHeader             = "cli.session.list.header"
 	SessionListPullRequest        = "cli.session.list.pull_request"
@@ -75,14 +73,6 @@ const (
 	SessionApprovalsShared        = "cli.session.approvals.shared"
 	SessionApprovalsRemoteNoAgent = "cli.session.approvals.remote_no_agent"
 	SessionApprovalsHookFailed    = "cli.session.approvals.hook_failed"
-	SessionBannerReady            = "cli.session.banner.ready"
-	SessionBannerProjectCwd       = "cli.session.banner.project_cwd"
-	SessionBannerProject          = "cli.session.banner.project"
-	SessionBannerWorktree         = "cli.session.banner.worktree"
-	SessionBannerShared           = "cli.session.banner.shared"
-	SessionBannerNotGit           = "cli.session.banner.not_git"
-	SessionBannerCommand          = "cli.session.banner.command"
-	SessionBannerModel            = "cli.session.banner.model"
 	SessionRunning                = "cli.session.running"
 	SessionResumed                = "cli.session.resumed"
 	SessionModeSet                = "cli.session.mode.set"
@@ -109,8 +99,6 @@ const (
 
 func sessionKeys() map[Key][]string {
 	return map[Key][]string{
-		AttachNotAvailable:            {ParamVerb},
-		AttachNoSession:               nil,
 		SessionListEmpty:              nil,
 		SessionListHeader:             nil,
 		SessionListPullRequest:        {ParamNumber, ParamState},
@@ -182,14 +170,6 @@ func sessionKeys() map[Key][]string {
 		SessionApprovalsShared:        {ParamName},
 		SessionApprovalsRemoteNoAgent: {ParamName},
 		SessionApprovalsHookFailed:    {ParamName},
-		SessionBannerReady:            {ParamName},
-		SessionBannerProjectCwd:       nil,
-		SessionBannerProject:          {ParamName, ParamRepo},
-		SessionBannerWorktree:         {ParamPath, ParamBranch},
-		SessionBannerShared:           nil,
-		SessionBannerNotGit:           nil,
-		SessionBannerCommand:          {ParamCommand},
-		SessionBannerModel:            {ParamModel},
 		SessionRunning:                {ParamChannel, ParamBanner, ParamApprovals},
 		SessionResumed:                {ParamName},
 		SessionModeSet:                {ParamName, ParamMode},

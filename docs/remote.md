@@ -538,6 +538,25 @@ the root of a project or an agent, locating a note, deleting one. A session sees
 remote memory with exactly those, as it would in-process. Host and plugin-host run
 the same build: an announcement with a field the reader does not know is refused.
 
+Everything that reads or writes the memory goes through that one: the sessions, the
+`memory` commands, `skill list`, `skill promote`, the skill watch and a one-shot
+turn. The daemon keeps one connection for them and opens it again when it drops.
+A remote memory that cannot be reached is an error that names it, never a silent
+return to a memory of this machine. A command cut while the memory was running it
+may have been applied: the error says so, and the command is not run again.
+
+While a daemon runs, the commands above run in the daemon, so the vault is the one
+that the environment of the daemon names, not the one of the shell. This holds for a
+memory of this machine too. Without a daemon, the command opens the memory itself,
+from its own environment. Inside a session there is no such second way: when the
+command socket of the session no longer answers, the command is refused.
+
+An agent on an [ssh host](#sessions-that-run-on-another-machine) dials the socket of its session, forwarded back
+to the daemon, so it reaches the same vault as an agent on this machine. The daemon
+applies the rights and the language of that session in both cases: the project
+rights of the session decide what it may read and write, and `memory forget` keeps
+the approval rule it has for every agent.
+
 ## Discovery
 
 `herrscher host discover` lists the machines a session could run on. It reads

@@ -21,7 +21,6 @@ const (
 	CmdParamSettingsKey                   = "cli.help.param.settings.key"
 	CmdParamSettingsValue                 = "cli.help.param.settings.value"
 	CmdParamPersonID                      = "cli.help.param.person.id"
-	CmdParamPersonIdentity                = "cli.help.param.person.identity"
 	CmdParamSessionFollowGateway          = "cli.help.param.session.follow.gateway"
 	CmdParamSessionFollowMode             = "cli.help.param.session.follow.mode"
 	CmdParamSessionFollowLevel            = "cli.help.param.session.follow.level"
@@ -185,7 +184,6 @@ func helpKeys() map[Key][]string {
 		CmdParamSettingsKey:                                  nil,
 		CmdParamSettingsValue:                                nil,
 		CmdParamPersonID:                                     nil,
-		CmdParamPersonIdentity:                               nil,
 		CommandHelpKey([]string{sessionWord, "rename"}):      nil,
 		CmdParamSessionFollowGateway:                         nil,
 		CmdParamSessionFollowMode:                            nil,

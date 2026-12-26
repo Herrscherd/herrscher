@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/inflight"
 )
 
 func TestOneShotDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
@@ -53,18 +52,10 @@ func TestOneShotPersistsIsAChildOfTheDaemonTracker(t *testing.T) {
 func TestContextRuntimeNeverCreatesAOneShotChild(t *testing.T) {
 	daemon := newPersistWrites()
 	fromContext := daemon.Child()
-	created := 0
-	newOneShot := func() *inflight.Writes {
-		created++
-		return daemon.Child()
-	}
 	ctx := withOneShotSeedRuntime(t.Context(), func() oneShotSeedRuntime {
 		return oneShotSeedRuntime{asked: seedDesk(t), persists: fromContext, messages: clitext.NewMessages()}
 	})
-	runtime := oneShotSeedRuntimeFrom(ctx, clitext.NewMessages(), newOneShot)
-	if created != 0 {
-		t.Fatalf("a call carrying a runtime in its context created %d one-shot children, want none", created)
-	}
+	runtime := oneShotSeedRuntimeFrom(ctx, nil)
 	if runtime.persists != fromContext {
 		t.Fatal("a call carrying a runtime in its context must keep the runtime's own tracker")
 	}

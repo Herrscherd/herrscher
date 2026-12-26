@@ -57,6 +57,7 @@ type oneShotSeedRuntime struct {
 	asked           *consent.Broker
 	localRun        bool
 	persists        *inflight.Writes
+	memories        memorySource
 	joinGrace       time.Duration
 	holder          connectionHolder
 }
@@ -83,10 +84,10 @@ func withOneShotSeedRuntime(ctx context.Context, provide func() oneShotSeedRunti
 	return context.WithValue(ctx, oneShotSeedRuntimeKey{}, provide)
 }
 
-func oneShotSeedRuntimeFrom(ctx context.Context, messages *clitext.Messages, newOneShot func() *inflight.Writes) oneShotSeedRuntime {
+func oneShotSeedRuntimeFrom(ctx context.Context, sessions *sessionTable) oneShotSeedRuntime {
 	provide, ok := ctx.Value(oneShotSeedRuntimeKey{}).(func() oneShotSeedRuntime)
 	if !ok {
-		return oneShotSeedRuntime{messages: messages, persists: newOneShot(), localRun: true}
+		return oneShotSeedRuntime{messages: sessions.messages, persists: sessions.oneShotPersists(), memories: sessions.memories, localRun: true}
 	}
 	return provide()
 }
@@ -125,11 +126,11 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 		runtime.clearTaskDone = clearTaskDoneIn(store)
 	}
 	memProject, _ := sess.MemoryRoots()
-	orch, mem, err := seedOrchestrator(ctx, runtime.messages, sess, store.ProjectGoverned(memProject), store.ExecutionDefaults().LearnedSkills)
+	orch, release, err := seedOrchestrator(ctx, runtime.memories, sess, store.ProjectGoverned(memProject), store.ExecutionDefaults().LearnedSkills)
 	if err != nil {
 		return "", LocalizeError(runtime.messages, runtime.languageOf(sess)(), err)
 	}
-	return runOneShotSeedWithIDRuntime(ctx, sess, task, turnID, orch, runtime, mem)
+	return runOneShotSeedWithIDRuntime(ctx, sess, task, turnID, orch, runtime, release)
 }
 
 func clearTaskDoneIn(store *state.State) func(session string) {

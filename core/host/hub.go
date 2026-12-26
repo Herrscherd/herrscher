@@ -354,6 +354,7 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 		sessions:        h.sessions,
 		asked:           h.asked,
 		persists:        oneShot,
+		memories:        h.sessions.memories,
 		recordUsage: func(ctx context.Context, sess state.Session, records []usage.Record) {
 			h.recordUsageWith(ctx, oneShot, sess, records)
 		},

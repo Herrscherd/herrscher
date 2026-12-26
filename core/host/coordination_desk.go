@@ -197,9 +197,9 @@ func (w coordinatedWorktrees) Merge(ctx context.Context, leadPath, branch string
 		return coordination.Merge{Outcome: coordination.MergeConflict, Conflicts: conflicts}, nil
 	case worktree.MergeUpToDate:
 		return coordination.Merge{Outcome: coordination.MergeUpToDate}, nil
-	default:
-		return coordination.Merge{Outcome: coordination.MergeApplied}, nil
+	case worktree.MergeApplied:
 	}
+	return coordination.Merge{Outcome: coordination.MergeApplied}, nil
 }
 
 type workerPostures struct {

@@ -100,6 +100,16 @@ func TestSessionCoordinationWithoutAWiredCoordinatorIsRefused(t *testing.T) {
 	}
 }
 
+func requireOrphanNotice(t *testing.T, status, want string) {
+	t.Helper()
+	if !strings.Contains(status, want) || !strings.HasSuffix(status, "herrscher session close lead-scripter") {
+		t.Fatalf("status %q does not carry the whole orphan notice", status)
+	}
+	if strings.Contains(status, "/secret") {
+		t.Fatalf("status %q shows a raw cause", status)
+	}
+}
+
 func TestDelegateStatusCarriesTheWholeOrphanNoticeAndTheLogItsCause(t *testing.T) {
 	tests := []struct{ language, want string }{
 		{language: "en", want: `session "lead-scripter" is still running`},
@@ -117,13 +127,7 @@ func TestDelegateStatusCarriesTheWholeOrphanNoticeAndTheLogItsCause(t *testing.T
 			if len(commanded.statuses) != 1 {
 				t.Fatalf("statuses = %q, want one", commanded.statuses)
 			}
-			status := commanded.statuses[0]
-			if !strings.Contains(status, tt.want) || !strings.HasSuffix(status, "herrscher session close lead-scripter") {
-				t.Fatalf("status %q does not carry the whole orphan notice", status)
-			}
-			if strings.Contains(status, "/secret") {
-				t.Fatalf("status %q shows a raw cause", status)
-			}
+			requireOrphanNotice(t, commanded.statuses[0], tt.want)
 			if !strings.Contains(commanded.warnings.String(), "close /secret/path") {
 				t.Fatalf("warnings %q lost why the session was not closed", commanded.warnings)
 			}

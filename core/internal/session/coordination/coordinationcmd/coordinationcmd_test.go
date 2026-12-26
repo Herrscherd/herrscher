@@ -156,6 +156,30 @@ func TestTheSessionThatCallsSeesHowEachVerbEnded(t *testing.T) {
 	}
 }
 
+func requireLabelled(t *testing.T, lang i18n.Language, asked verbCall, label string) {
+	t.Helper()
+	d := deskOf(t, lang, &askedCoordinator{launched: []string{"w1"}, refusal: errRaw})
+	if _, err := d.run(fromLead(t), asked); !errors.Is(err, errRaw) {
+		t.Fatalf("err = %v, want the cause kept", err)
+	}
+	if got := d.firstStatus(); got != label {
+		t.Fatalf("status = %q, want only the label %q", got, label)
+	}
+	if want := (warned{"lead", label, errRaw}); len(d.warnings) != 1 || d.warnings[0] != want {
+		t.Fatalf("warnings = %+v, want one %+v", d.warnings, want)
+	}
+}
+
+func requireCloseCommand(t *testing.T, status, want string) {
+	t.Helper()
+	if !strings.Contains(status, want) || !strings.HasSuffix(status, "herrscher session close lead-scripter") {
+		t.Fatalf("status = %q, want %q then the close command", status, want)
+	}
+	if strings.Contains(status, leakedPath) || strings.Contains(status, leakedSecret) {
+		t.Fatalf("status %q carries the raw cause", status)
+	}
+}
+
 func TestARefusalShowsALabelAndLogsItsCause(t *testing.T) {
 	for _, tc := range []struct {
 		asked   verbCall
@@ -172,16 +196,7 @@ func TestARefusalShowsALabelAndLogsItsCause(t *testing.T) {
 	} {
 		for lang, label := range map[i18n.Language]string{i18n.English: tc.english, i18n.French: tc.french} {
 			t.Run(tc.asked.verb+" "+lang.String(), func(t *testing.T) {
-				d := deskOf(t, lang, &askedCoordinator{launched: []string{"w1"}, refusal: errRaw})
-				if _, err := d.run(fromLead(t), tc.asked); !errors.Is(err, errRaw) {
-					t.Fatalf("err = %v, want the cause kept", err)
-				}
-				if got := d.firstStatus(); got != label {
-					t.Fatalf("status = %q, want only the label %q", got, label)
-				}
-				if want := (warned{"lead", label, errRaw}); len(d.warnings) != 1 || d.warnings[0] != want {
-					t.Fatalf("warnings = %+v, want one %+v", d.warnings, want)
-				}
+				requireLabelled(t, lang, tc.asked, label)
 			})
 		}
 	}
@@ -198,13 +213,7 @@ func TestAPartialFanOutKeepsTheLaunchedCountNextToTheSessionLeftBehind(t *testin
 			if _, err := d.run(fromLead(t), fanOut()); !errors.Is(err, errRaw) {
 				t.Fatalf("err = %v, want the cause kept", err)
 			}
-			got := d.firstStatus()
-			if !strings.HasPrefix(got, want) || !strings.HasSuffix(got, "herrscher session close lead-scripter") {
-				t.Fatalf("status = %q, want %q then the close command", got, want)
-			}
-			if strings.Contains(got, leakedPath) || strings.Contains(got, leakedSecret) {
-				t.Fatalf("status %q carries the raw cause", got)
-			}
+			requireCloseCommand(t, d.firstStatus(), want)
 		})
 	}
 }
@@ -221,13 +230,7 @@ func TestEveryVerbNamesTheSessionLeftBehindWithoutItsCause(t *testing.T) {
 				if _, err := d.run(fromLead(t), asked); err == nil {
 					t.Fatal("the verb succeeded, want a refusal")
 				}
-				got := d.firstStatus()
-				if !strings.Contains(got, want) || !strings.HasSuffix(got, "herrscher session close lead-scripter") {
-					t.Fatalf("status %q does not name the session and its close command", got)
-				}
-				if strings.Contains(got, leakedPath) || strings.Contains(got, leakedSecret) {
-					t.Fatalf("status %q carries the raw cause", got)
-				}
+				requireCloseCommand(t, d.firstStatus(), want)
 			})
 		}
 	}

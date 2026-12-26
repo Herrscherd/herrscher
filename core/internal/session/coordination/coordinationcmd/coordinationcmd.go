@@ -126,53 +126,53 @@ func (n Needs) delegate(ctx context.Context, input contracts.Input) (string, err
 			return "", err
 		}
 	}
-	c, err := n.caller(ctx)
+	caller, err := n.caller(ctx)
 	if err != nil {
 		return "", err
 	}
 	agent := input.Get(paramAgent)
-	worker, err := c.coordinator.DelegateWithPosture(ctx, contracts.DelegateRequest{
-		FromSession: c.from, ToAgent: agent, Task: input.Get(paramTask), Role: input.Get(paramRole),
+	worker, err := caller.coordinator.DelegateWithPosture(ctx, contracts.DelegateRequest{
+		FromSession: caller.from, ToAgent: agent, Task: input.Get(paramTask), Role: input.Get(paramRole),
 	}, approvals)
 	if err != nil {
-		refusal := c.refuse(clitext.CoordinationDelegateRefused, err)
-		c.record(contracts.CoordinationEvent{Kind: "delegate_failed", SourceSession: c.from, Agent: agent, Summary: refusal})
+		refusal := caller.refuse(clitext.CoordinationDelegateRefused, err)
+		caller.record(contracts.CoordinationEvent{Kind: "delegate_failed", SourceSession: caller.from, Agent: agent, Summary: refusal})
 		return "", n.Messages.CausedFailure(i18n.English, err, clitext.CoordinationDelegateRefused, nil)
 	}
-	c.record(contracts.CoordinationEvent{Kind: "delegated", SourceSession: c.from, TargetSession: worker, Agent: agent})
-	return c.routed(agent, worker), nil
+	caller.record(contracts.CoordinationEvent{Kind: "delegated", SourceSession: caller.from, TargetSession: worker, Agent: agent})
+	return caller.routed(agent, worker), nil
 }
 
 func (n Needs) fanOut(ctx context.Context, input contracts.Input) (string, error) {
-	c, err := n.caller(ctx)
+	caller, err := n.caller(ctx)
 	if err != nil {
 		return "", err
 	}
-	workers, err := c.coordinator.FanOut(ctx, contracts.FanOutRequest{
-		FromSession: c.from, ToAgent: input.Get(paramAgent), Tasks: input.Rest, Role: input.Get(paramRole),
+	workers, err := caller.coordinator.FanOut(ctx, contracts.FanOutRequest{
+		FromSession: caller.from, ToAgent: input.Get(paramAgent), Tasks: input.Rest, Role: input.Get(paramRole),
 	})
 	if err != nil {
-		c.refusePartly(len(workers), err)
+		caller.refusePartly(len(workers), err)
 		return "", n.Messages.CausedFailure(i18n.English, err, clitext.CoordinationFanoutPartial, clitext.Params{clitext.ParamCount: len(workers)})
 	}
-	return c.tell(n.Messages.Line(c.lang, clitext.CoordinationLaunched, clitext.Params{
+	return caller.tell(n.Messages.Line(caller.lang, clitext.CoordinationLaunched, clitext.Params{
 		clitext.ParamCount: len(workers), clitext.ParamWorkers: strings.Join(workers, ", "),
 	})), nil
 }
 
 func (n Needs) route(ctx context.Context, input contracts.Input) (string, error) {
-	c, err := n.caller(ctx)
+	caller, err := n.caller(ctx)
 	if err != nil {
 		return "", err
 	}
-	agent, worker, err := c.coordinator.Route(ctx, contracts.RouteRequest{
-		FromSession: c.from, Task: input.Get(paramTask), Role: input.Get(paramRole),
+	agent, worker, err := caller.coordinator.Route(ctx, contracts.RouteRequest{
+		FromSession: caller.from, Task: input.Get(paramTask), Role: input.Get(paramRole),
 	})
 	if err != nil {
-		c.refuse(clitext.CoordinationRouteRefused, err)
+		caller.refuse(clitext.CoordinationRouteRefused, err)
 		return "", n.Messages.CausedFailure(i18n.English, err, clitext.CoordinationRouteRefused, nil)
 	}
-	return c.tell(c.routed(agent, worker)), nil
+	return caller.tell(caller.routed(agent, worker)), nil
 }
 
 func (n Needs) seal(ctx context.Context, input contracts.Input) (string, error) {
@@ -180,57 +180,57 @@ func (n Needs) seal(ctx context.Context, input contracts.Input) (string, error) 
 	if err != nil {
 		return "", errExpectedNumber
 	}
-	c, err := n.caller(ctx)
+	caller, err := n.caller(ctx)
 	if err != nil {
 		return "", err
 	}
-	if _, err := c.coordinator.Seal(ctx, contracts.SealRequest{FromSession: c.from, Expected: expected}); err != nil {
-		c.refuse(clitext.SealRefused, err)
+	if _, err := caller.coordinator.Seal(ctx, contracts.SealRequest{FromSession: caller.from, Expected: expected}); err != nil {
+		caller.refuse(clitext.SealRefused, err)
 		return "", n.Messages.CausedFailure(i18n.English, err, clitext.SealRefused, nil)
 	}
-	return c.tell(n.Messages.Line(c.lang, clitext.CoordinationSealed, clitext.Params{clitext.ParamNode: expected})), nil
+	return caller.tell(n.Messages.Line(caller.lang, clitext.CoordinationSealed, clitext.Params{clitext.ParamNode: expected})), nil
 }
 
 func (n Needs) merge(ctx context.Context, input contracts.Input) (string, error) {
-	c, err := n.caller(ctx)
+	caller, err := n.caller(ctx)
 	if err != nil {
 		return "", err
 	}
-	lead, err := c.coordinator.Merge(ctx, contracts.MergeRequest{FromSession: c.from, Worker: input.Get(paramWorker)})
+	lead, err := caller.coordinator.Merge(ctx, contracts.MergeRequest{FromSession: caller.from, Worker: input.Get(paramWorker)})
 	if err != nil {
-		c.refuse(clitext.MergeRefused, err)
+		caller.refuse(clitext.MergeRefused, err)
 		return "", n.Messages.CausedFailure(i18n.English, err, clitext.MergeRefused, nil)
 	}
-	return c.tell(n.Messages.Line(c.lang, clitext.CoordinationMerged, clitext.Params{clitext.ParamLead: lead})), nil
+	return caller.tell(n.Messages.Line(caller.lang, clitext.CoordinationMerged, clitext.Params{clitext.ParamLead: lead})), nil
 }
 
 func (n Needs) done(ctx context.Context, input contracts.Input) (string, error) {
-	c, err := n.caller(ctx)
+	caller, err := n.caller(ctx)
 	if err != nil {
 		return "", err
 	}
 	summary := input.Get(paramSummary)
-	lead, err := c.coordinator.Report(ctx, contracts.ReportRequest{FromSession: c.from, Summary: summary})
+	lead, err := caller.coordinator.Report(ctx, contracts.ReportRequest{FromSession: caller.from, Summary: summary})
 	if err != nil {
-		refusal := c.refuse(clitext.ReportRefused, err)
-		c.record(contracts.CoordinationEvent{Kind: "report_failed", SourceSession: c.from, Summary: refusal})
+		refusal := caller.refuse(clitext.ReportRefused, err)
+		caller.record(contracts.CoordinationEvent{Kind: "report_failed", SourceSession: caller.from, Summary: refusal})
 		return "", n.Messages.CausedFailure(i18n.English, err, clitext.ReportRefused, nil)
 	}
-	delivered := c.tell(n.Messages.Line(c.lang, clitext.CoordinationReportDelivered, clitext.Params{clitext.ParamParent: lead}))
-	c.record(contracts.CoordinationEvent{Kind: "reported", SourceSession: c.from, ParentSession: lead, Summary: summary})
+	delivered := caller.tell(n.Messages.Line(caller.lang, clitext.CoordinationReportDelivered, clitext.Params{clitext.ParamParent: lead}))
+	caller.record(contracts.CoordinationEvent{Kind: "reported", SourceSession: caller.from, ParentSession: lead, Summary: summary})
 	return delivered, nil
 }
 
 func (n Needs) relay(ctx context.Context, input contracts.Input) (string, error) {
-	c, err := n.caller(ctx)
+	caller, err := n.caller(ctx)
 	if err != nil {
 		return "", err
 	}
 	agent := input.Get(paramAgent)
-	session, err := c.coordinator.Handoff(ctx, contracts.HandoffRequest{FromSession: c.from, ToAgent: agent, Task: input.Get(paramTask)})
+	session, err := caller.coordinator.Handoff(ctx, contracts.HandoffRequest{FromSession: caller.from, ToAgent: agent, Task: input.Get(paramTask)})
 	if err != nil {
-		c.refuse(clitext.CoordinationHandoffRefused, err)
+		caller.refuse(clitext.CoordinationHandoffRefused, err)
 		return "", n.Messages.CausedFailure(i18n.English, err, clitext.CoordinationHandoffRefused, nil)
 	}
-	return c.routed(agent, session), nil
+	return caller.routed(agent, session), nil
 }

@@ -34,7 +34,7 @@ func (c *Coordinator) spawn(ctx context.Context, work assignment) (string, error
 	if err != nil {
 		return "", c.failure(err, clitext.CoordinationWrap)
 	}
-	if err := c.checkPosture(worker, work); err != nil {
+	if err = c.checkPosture(worker, work); err != nil {
 		return "", c.failure(err, clitext.CoordinationWrap)
 	}
 	base, err := c.branchOf(ctx, work.from)

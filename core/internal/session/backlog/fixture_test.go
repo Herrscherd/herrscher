@@ -93,8 +93,9 @@ func (s *memoryStore) position(id string) int {
 
 func (s *memoryStore) texts() []string {
 	var texts []string
-	for _, turn := range s.ParkedTurns(testSession) {
-		texts = append(texts, turn.Event.Text)
+	kept := s.ParkedTurns(testSession)
+	for index := range kept {
+		texts = append(texts, kept[index].Event.Text)
 	}
 	return texts
 }
@@ -202,9 +203,9 @@ func input(text string) Item {
 
 func mustSend(t *testing.T, fx *fixture, items ...Item) {
 	t.Helper()
-	for _, item := range items {
-		if err := fx.Send(item); err != nil {
-			t.Fatalf("%q is refused: %v", item.Event.Text, err)
+	for index := range items {
+		if err := fx.Send(items[index]); err != nil {
+			t.Fatalf("%q is refused: %v", items[index].Event.Text, err)
 		}
 	}
 }

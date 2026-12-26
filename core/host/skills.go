@@ -69,7 +69,7 @@ func skillFamily(messages *clitext.Messages, lang languageSource, store *state.S
 		Repos:    skillRepoService(store),
 		Openings: SkillOpeningsReader(statePathOf(store)),
 		Budgets: func(agent string) (skills.Budget, error) {
-			return bridge.AgentSkillBudget(DefaultAgentsRoot(), agent)
+			return storedSkillBudget(DefaultAgentsRoot(), agent)
 		},
 		Clock: time.Now,
 	})

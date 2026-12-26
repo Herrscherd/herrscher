@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
@@ -220,7 +221,7 @@ func TestE2EStoppingTheLocalSSHEndsTheRemoteBridge(t *testing.T) {
 	sup := e2eSupervisor(ctx, t, layout, instID, host)
 	sess := e2eSession(work, backend)
 	sess.Vendor = e2eBackend(t)
-	sup.Start(sess)
+	sup.Start(sessionstore.Supervised(sess))
 	t.Cleanup(func() { obs.LogCleanup(sup.Stop(e2eSessionName)) })
 
 	var pid string

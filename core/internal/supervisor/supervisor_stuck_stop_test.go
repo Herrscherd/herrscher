@@ -6,8 +6,6 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestStopWithinReturnsStillStoppingAfterTheGrace(t *testing.T) {
@@ -17,13 +15,13 @@ func TestStopWithinReturnsStillStoppingAfterTheGrace(t *testing.T) {
 		defer close(release)
 		started := make(chan struct{})
 		s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
-		s.run = func(ctx context.Context, _ state.Session) {
+		s.run = func(ctx context.Context, _ Session) {
 			close(started)
 			<-ctx.Done()
 			<-release
 		}
 
-		s.Start(state.Session{Name: "demo"})
+		s.Start(Session{Name: "demo"})
 		<-started
 
 		result := make(chan error, 1)

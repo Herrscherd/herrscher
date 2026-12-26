@@ -25,6 +25,15 @@ func ProjectionRoots(dir string) []string {
 	return under(dir, declaration.SkillsDirs())
 }
 
+// SessionRoots is the search path of a session working in dir: the library projected for it under projected, when there is one, then Roots.
+func SessionRoots(dir string, extra []string, projected string) []string {
+	roots := Roots(dir, extra)
+	if projected == "" {
+		return roots
+	}
+	return append(ProjectionRoots(projected), roots...)
+}
+
 // Installed returns the skills installed under the user's home directory, the
 // ones a backend loads outside any repository.
 func Installed() []Skill {

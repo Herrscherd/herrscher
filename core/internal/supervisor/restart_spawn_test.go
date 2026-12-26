@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestRestartWithinSpawnsTheBridgeWithTheNewAccountAndToken(t *testing.T) {
@@ -27,7 +25,7 @@ func TestRestartWithinSpawnsTheBridgeWithTheNewAccountAndToken(t *testing.T) {
 		}
 	})
 
-	first := state.Session{Name: "alpha", ChannelID: "c", Cmd: "run", Vendor: "testbackend", Account: "perso", ResumeToken: "tok"}
+	first := Session{Name: "alpha", ChannelID: "c", Command: "run", Vendor: "testbackend", Account: "perso", ResumeToken: "tok"}
 	if err := sup.StartWithin(first, time.Second); err != nil {
 		t.Fatal(err)
 	}

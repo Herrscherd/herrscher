@@ -82,7 +82,7 @@ func (r Records) FolderGone(name string) bool {
 	if !found {
 		return false
 	}
-	_, gone := supervisor.MissingDir(recorded)
+	_, gone := supervisor.MissingDir(Supervised(recorded))
 	return gone
 }
 

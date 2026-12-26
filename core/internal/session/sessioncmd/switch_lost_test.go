@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/statesavestest"
 )
 
@@ -22,14 +23,14 @@ type jammedRestartSup struct {
 	t          *testing.T
 	statePath  string
 	restartErr error
-	restarted  []state.Session
+	restarted  []supervisor.Session
 }
 
-func (s *jammedRestartSup) StartWithin(state.Session, time.Duration) error { return nil }
+func (s *jammedRestartSup) StartWithin(supervisor.Session, time.Duration) error { return nil }
 
 func (s *jammedRestartSup) StopWithin(string, time.Duration) error { return nil }
 
-func (s *jammedRestartSup) RestartWithin(sess state.Session, _ time.Duration) error {
+func (s *jammedRestartSup) RestartWithin(sess supervisor.Session, _ time.Duration) error {
 	s.restarted = append(s.restarted, sess)
 	if len(s.restarted) > 1 {
 		return nil

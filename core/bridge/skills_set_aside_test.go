@@ -9,7 +9,7 @@ import (
 
 func TestSetAsideCopiesLogTheNoticeThatTheSessionNoLongerLoadsThem(t *testing.T) {
 	var logged bytes.Buffer
-	session := newSkillSession(slog.New(slog.NewTextHandler(&logged, nil)), nil, t.TempDir(), nil)
+	session := testSkillSession(slog.New(slog.NewTextHandler(&logged, nil)), nil, t.TempDir())
 	session.reportSetAside([]string{"web"})
 	const notice = "skill copies set aside: moved out of the session folder and kept, the session no longer loads them"
 	if !strings.Contains(logged.String(), notice) {

@@ -1,4 +1,4 @@
-package bridge
+package skills
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/skills"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -16,29 +15,25 @@ type skillSource interface {
 	LearnedSkills(ctx context.Context) ([]contracts.Node, error)
 }
 
-type skillUser interface {
-	SkillUsed(ctx context.Context, names []string)
-}
-
-// ProjectLearnedSkills writes the active learned skills under the learned roots of cwd.
-func ProjectLearnedSkills(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator, cwd string) {
+// ProjectLearned writes the active learned skills under the learned roots of cwd.
+func ProjectLearned(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator, cwd string) {
 	src, ok := orch.(skillSource)
 	if !ok {
 		return
 	}
-	if linked := skills.LinkedLearnedDir(cwd); linked != "" {
+	if linked := LinkedLearnedDir(cwd); linked != "" {
 		log.Warn("learned skills not projected: a directory of the projection is a symbolic link", "path", linked)
 		return
 	}
 	nodes, err := src.LearnedSkills(ctx)
 	if err != nil {
 		log.Warn("learned skills unavailable; this session runs on the skills already on disk", "err", err)
-		for _, root := range skills.LearnedRoots(cwd) {
+		for _, root := range LearnedRoots(cwd) {
 			pruneProjection(log, root, keepCurrent)
 		}
 		return
 	}
-	for _, root := range skills.LearnedRoots(cwd) {
+	for _, root := range LearnedRoots(cwd) {
 		projectSkills(log, root, nodes)
 	}
 }
@@ -48,17 +43,17 @@ func projectSkills(log *slog.Logger, root string, nodes []contracts.Node) {
 		pruneProjection(log, root, keepNothing)
 		return
 	}
-	if err := os.MkdirAll(root, dirShared); err != nil {
+	if err := os.MkdirAll(root, privateDirMode); err != nil {
 		log.Warn("cannot create the learned-skill root", "root", root, "err", err)
 		return
 	}
 	kept := make(map[string]bool, len(nodes))
 	for _, node := range nodes {
-		body, ok := skills.RenderLearned(skills.LearnedName(node.Key), node)
+		body, ok := RenderLearned(LearnedName(node.Key), node)
 		if !ok {
 			continue
 		}
-		folder := skills.LearnedDirName(node.Key)
+		folder := LearnedDirName(node.Key)
 		dir := filepath.Join(root, folder)
 		if err := writeSkillFile(dir, body); err != nil {
 			log.Warn("cannot write a learned skill", "dir", dir, "err", err)
@@ -75,16 +70,16 @@ func writeSkillFile(dir, body string) error {
 	if info, err := os.Lstat(dir); err == nil && info.Mode()&os.ModeSymlink != 0 {
 		return errLinkedSkillDir
 	}
-	if err := os.MkdirAll(dir, dirShared); err != nil {
+	if err := os.MkdirAll(dir, privateDirMode); err != nil {
 		return err
 	}
 	skillPath := filepath.Join(dir, "SKILL.md")
-	return atomicfile.Write(skillPath, []byte(body), fileSecret)
+	return atomicfile.Write(skillPath, []byte(body), privateFileMode)
 }
 
 func keepNothing(string) bool { return false }
 
-func keepCurrent(name string) bool { return !skills.IsLegacyLearnedDir(name) }
+func keepCurrent(name string) bool { return !IsLegacyLearnedDir(name) }
 
 func pruneProjection(log *slog.Logger, root string, keep func(name string) bool) {
 	entries, err := os.ReadDir(root)
@@ -98,14 +93,5 @@ func pruneProjection(log *slog.Logger, root string, keep func(name string) bool)
 		if err := os.RemoveAll(filepath.Join(root, entry.Name())); err != nil {
 			log.Warn("cannot remove a learned skill that is no longer active", "name", entry.Name(), "err", err)
 		}
-	}
-}
-
-func reportSkillUse(ctx context.Context, orch contracts.Orchestrator, names []string) {
-	if len(names) == 0 {
-		return
-	}
-	if u, ok := orch.(skillUser); ok {
-		u.SkillUsed(ctx, names)
 	}
 }

@@ -129,7 +129,7 @@ func TestRunOneTurnCountsTheMemoryItemsOfThePrompt(t *testing.T) {
 	cases := []struct {
 		name   string
 		orch   contracts.Orchestrator
-		budget MemoryBudgetReader
+		budget func() (int, error)
 		want   int
 	}{
 		{name: "an orchestrator that counts its nodes", orch: countingRecallOrch{recall: "## one\nfirst", count: 3}, want: 3},

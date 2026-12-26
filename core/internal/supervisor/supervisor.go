@@ -22,7 +22,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 var (
@@ -49,13 +48,13 @@ type Supervisor struct {
 	log              *slog.Logger
 	sleep            func(time.Duration) <-chan time.Time
 	now              func() time.Time
-	run              func(context.Context, state.Session)
+	run              func(context.Context, Session)
 	metrics          *metrics.Registry
 	agentsRoot       string
 	statePath        string
 	bridgeEnv        []string
 	remoteEnv        []string
-	runBridge        func(context.Context, state.Session)
+	runBridge        func(context.Context, Session)
 	hosts            func(name string) (Placement, bool)
 	instanceID       string
 	runtime          runtimedir.Layout
@@ -65,9 +64,9 @@ type Supervisor struct {
 	remoteDirOf      func(ctx context.Context, transport runner.SSH) (string, error)
 	verifyBinary     func(ctx context.Context, transport runner.SSH, bin, digest string) error
 	controlPathOf    func(target string) (string, error)
-	failureSink      func(sess state.Session, stage Stage, err error)
+	failureSink      func(sess Session, stage Stage, err error)
 	controlWarn      sync.Once
-	localPrepare     func(ctx context.Context, sess state.Session)
+	localPrepare     func(ctx context.Context, sess Session)
 	sshVersion       *runner.SSHVersion
 	memory           memoryWatch
 }
@@ -111,19 +110,15 @@ type supervisedRun struct {
 	stopping bool
 }
 
-func (s *Supervisor) bridgeArgs(sess state.Session) []string {
+func (s *Supervisor) bridgeArgs(sess Session) []string {
 	args := []string{
-		"bridge", "-c", sess.ChannelID, "--cmd", sess.Cmd, "--session", sess.Name,
+		"bridge", "-c", sess.ChannelID, "--cmd", sess.Command, "--session", sess.Name,
 		"--hub-socket", control.SocketPath(s.runtime, s.instanceID, sess.Name),
 	}
-	if p := sess.MemoryProject; p != "" {
-		args = append(args, "--project", p)
-	} else if sess.Project != "" {
+	if sess.Project != "" {
 		args = append(args, "--project", sess.Project)
 	}
-	if a := sess.MemoryAgent; a != "" {
-		args = append(args, "--agent", a)
-	} else if sess.Agent != "" {
+	if sess.Agent != "" {
 		args = append(args, "--agent", sess.Agent)
 	}
 	if sess.ProjectPinned {
@@ -138,8 +133,8 @@ func (s *Supervisor) bridgeArgs(sess state.Session) []string {
 	if sess.Account != "" {
 		args = append(args, "--account", sess.Account)
 	}
-	if sess.ModelID != "" {
-		args = append(args, "--model", sess.ModelID)
+	if sess.Model != "" {
+		args = append(args, "--model", sess.Model)
 	}
 	if sess.Extractor != "" {
 		args = append(args, "--extractor", sess.Extractor)
@@ -197,7 +192,7 @@ const (
 
 // SetFailureSink installs the callback told of a session whose bridge could not
 // start, so the operator sees the failure through the daemon's events.
-func (s *Supervisor) SetFailureSink(f func(sess state.Session, stage Stage, err error)) {
+func (s *Supervisor) SetFailureSink(f func(sess Session, stage Stage, err error)) {
 	s.failureSink = f
 }
 
@@ -240,7 +235,7 @@ func (s *Supervisor) SetRemoteBridgeEnv(names []string) {
 }
 
 // SetLocalPrepare wires what readies the worktree of a session on this machine before each launch of its bridge.
-func (s *Supervisor) SetLocalPrepare(prepare func(ctx context.Context, sess state.Session)) {
+func (s *Supervisor) SetLocalPrepare(prepare func(ctx context.Context, sess Session)) {
 	s.localPrepare = prepare
 }
 
@@ -254,7 +249,7 @@ func (s *Supervisor) SetLocalPrepare(prepare func(ctx context.Context, sess stat
 //
 // When a loop of the same name is still stopping, Start waits without bound for
 // it to return before launching; StartWithin bounds that wait.
-func (s *Supervisor) Start(sess state.Session) {
+func (s *Supervisor) Start(sess Session) {
 	s.startWithin(s.ctx, sess, nil)
 }
 
@@ -293,8 +288,8 @@ func (s *Supervisor) Running(name string) bool {
 }
 
 // Restart synchronously replaces only sess.Name. The old process loop is fully
-// stopped before the replacement is launched with sess's current Cmd/Vendor.
-func (s *Supervisor) Restart(sess state.Session) error {
+// stopped before the replacement is launched with sess's current Command and Vendor.
+func (s *Supervisor) Restart(sess Session) error {
 	if err := s.Stop(sess.Name); err != nil {
 		return err
 	}
@@ -302,7 +297,7 @@ func (s *Supervisor) Restart(sess state.Session) error {
 	return nil
 }
 
-func (s *Supervisor) runLoop(ctx context.Context, sess state.Session) {
+func (s *Supervisor) runLoop(ctx context.Context, sess Session) {
 	backoff := obs.RestartBackoff()
 	for {
 		if ctx.Err() != nil {
@@ -328,7 +323,7 @@ func (s *Supervisor) runLoop(ctx context.Context, sess state.Session) {
 	}
 }
 
-func (s *Supervisor) runBridgeCommand(ctx context.Context, sess state.Session) {
+func (s *Supervisor) runBridgeCommand(ctx context.Context, sess Session) {
 	runCtx, endRun := context.WithCancel(ctx)
 	defer endRun()
 	cmd, err := s.bridgeCommand(runCtx, sess)
@@ -356,14 +351,14 @@ func (s *Supervisor) runBridgeCommand(ctx context.Context, sess state.Session) {
 	}
 }
 
-func (s *Supervisor) reportExit(sess state.Session, err error) {
+func (s *Supervisor) reportExit(sess Session, err error) {
 	s.log.Error("session bridge ended unexpectedly", "session", sess.Name, "host", sess.Host, "err", err)
 	if s.failureSink != nil {
 		s.failureSink(sess, StageExited, err)
 	}
 }
 
-func (s *Supervisor) cleanupRemote(ctx context.Context, sess state.Session) {
+func (s *Supervisor) cleanupRemote(ctx context.Context, sess Session) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), remoteCleanupTimeout)
 	defer cancel()
 	wipe, err := s.prepareRemote(ctx, sess)
@@ -376,7 +371,7 @@ func (s *Supervisor) cleanupRemote(ctx context.Context, sess state.Session) {
 	}
 }
 
-func (s *Supervisor) clearRemote(sess state.Session, wipe *exec.Cmd) []string {
+func (s *Supervisor) clearRemote(sess Session, wipe *exec.Cmd) []string {
 	out, err := wipe.Output()
 	if err != nil {
 		s.log.Warn("remote socket clearing failed", "session", sess.Name, "host", sess.Host, "err", err)
@@ -385,7 +380,7 @@ func (s *Supervisor) clearRemote(sess state.Session, wipe *exec.Cmd) []string {
 	return strings.Fields(string(out))
 }
 
-func (s *Supervisor) runRemotePrepare(ctx context.Context, sess state.Session) bool {
+func (s *Supervisor) runRemotePrepare(ctx context.Context, sess Session) bool {
 	prep, err := s.prepareRemote(ctx, sess)
 	if err != nil {
 		s.reportFailure(sess, StagePrepare, "cannot prepare the remote host", err)
@@ -398,7 +393,7 @@ func (s *Supervisor) runRemotePrepare(ctx context.Context, sess state.Session) b
 	return true
 }
 
-func (s *Supervisor) bridgeCommand(ctx context.Context, sess state.Session) (*exec.Cmd, error) {
+func (s *Supervisor) bridgeCommand(ctx context.Context, sess Session) (*exec.Cmd, error) {
 	if sess.Host != "" {
 		return s.remoteBridgeCommand(ctx, sess)
 	}
@@ -408,7 +403,7 @@ func (s *Supervisor) bridgeCommand(ctx context.Context, sess state.Session) (*ex
 	}
 	cmd := exec.CommandContext(ctx, s.selfBin, args...)
 	configureBridgeCommand(ctx, cmd)
-	cmd.Dir = sess.RunDir()
+	cmd.Dir = sess.Dir
 	cmd.Env = append(gitenv.Environ(), s.bridgeEnv...)
 	cmd.Env = append(cmd.Env, envx.SessionVar+"="+sess.Name)
 	if s.sessionToken != nil {
@@ -421,19 +416,19 @@ func (s *Supervisor) bridgeCommand(ctx context.Context, sess state.Session) (*ex
 	return cmd, nil
 }
 
-func (s *Supervisor) approvalsEnv(sess state.Session, bin string) map[string]string {
+func (s *Supervisor) approvalsEnv(sess Session, bin string) map[string]string {
 	if s.ungated == nil || s.ungated(sess.Vendor) != nil {
 		return nil
 	}
 	return contracts.ApprovalsEnv(sess.Name, sess.Approvals, bin)
 }
 
-func (s *Supervisor) remoteBridgeCommand(ctx context.Context, sess state.Session) (*exec.Cmd, error) {
+func (s *Supervisor) remoteBridgeCommand(ctx context.Context, sess Session) (*exec.Cmd, error) {
 	placement, err := s.placementFor(sess)
 	if err != nil {
 		return nil, err
 	}
-	if sess.RunDir() == "" {
+	if sess.Dir == "" {
 		return nil, ErrNoRemoteRunDir
 	}
 	dir, transport, err := s.remoteSite(ctx, placement)
@@ -455,7 +450,7 @@ func (s *Supervisor) remoteBridgeCommand(ctx context.Context, sess state.Session
 	if err != nil {
 		return nil, err
 	}
-	cmd := transport.OwnConnection().Command(ctx, sess.RunDir(), append([]string{placement.Bin}, args...)...)
+	cmd := transport.OwnConnection().Command(ctx, sess.Dir, append([]string{placement.Bin}, args...)...)
 	cmd.Stdin = stdin
 	tieRemoteToDaemon(cmd)
 	return cmd, nil
@@ -496,7 +491,7 @@ func closeRunStdin(cmd *exec.Cmd) {
 	}
 }
 
-func (s *Supervisor) forwardsFor(sess state.Session, remoteDir string) []runner.Forward {
+func (s *Supervisor) forwardsFor(sess Session, remoteDir string) []runner.Forward {
 	fwd := []runner.Forward{{
 		Remote: control.RemoteSocketPath(remoteDir, s.instanceID, sess.Name),
 		Local:  control.SocketPath(s.runtime, s.instanceID, sess.Name),
@@ -510,7 +505,7 @@ func (s *Supervisor) forwardsFor(sess state.Session, remoteDir string) []runner.
 	return fwd
 }
 
-func (s *Supervisor) prepareRemote(ctx context.Context, sess state.Session) (*exec.Cmd, error) {
+func (s *Supervisor) prepareRemote(ctx context.Context, sess Session) (*exec.Cmd, error) {
 	placement, err := s.placementFor(sess)
 	if err != nil {
 		return nil, err
@@ -523,7 +518,7 @@ func (s *Supervisor) prepareRemote(ctx context.Context, sess state.Session) (*ex
 	return transport.ClearForwards(ctx), nil
 }
 
-func (s *Supervisor) remoteEnvBlock(sess state.Session, remoteDir string) string {
+func (s *Supervisor) remoteEnvBlock(sess Session, remoteDir string) string {
 	env := make(map[string]string)
 	for _, kv := range s.bridgeEnv {
 		if k, v, ok := strings.Cut(kv, "="); ok && slices.Contains(s.remoteEnv, k) {
@@ -563,7 +558,7 @@ func (s *Supervisor) remoteSite(ctx context.Context, placement Placement) (strin
 	return dir, transport, err
 }
 
-func (s *Supervisor) reportFailure(sess state.Session, stage Stage, msg string, err error) {
+func (s *Supervisor) reportFailure(sess Session, stage Stage, msg string, err error) {
 	s.log.Error("session failed to start", "session", sess.Name, "host", sess.Host, "stage", stage, "detail", msg, "err", err)
 	if s.failureSink != nil {
 		s.failureSink(sess, stage, err)

@@ -1,4 +1,4 @@
-package bridge
+package skills
 
 import (
 	"bytes"

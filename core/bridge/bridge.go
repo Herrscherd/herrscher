@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -85,10 +84,8 @@ type Options struct {
 	OutboxRoot       string
 	OutboundMaxBytes int64
 	ApprovalWait     time.Duration
-	SkillsBudget     BudgetReader
-	SkillsHidden     HiddenReader
-	SkillsProjection Projection
-	MemoryBudget     MemoryBudgetReader
+	Budgets          Budgets
+	Skills           Skills
 	Log              *slog.Logger
 }
 
@@ -107,15 +104,6 @@ func Run(ctx context.Context, newBackend BackendFactory, orch contracts.Orchestr
 	return runHub(ctx, newBackend, orch, opts)
 }
 
-// RunUntilClosed serves compaction requests, history reads and prunes, and input turns until input closes or ctx ends.
-func RunUntilClosed(ctx context.Context, log *slog.Logger, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
-	cwd, err := os.Getwd()
-	if err != nil {
-		cwd = "."
-	}
-	return RunUntilClosedIn(ctx, log, cwd, nil, nil, nil, newBackend, orch, channel, input, out)
-}
-
 func orStderr(log *slog.Logger) *slog.Logger {
 	if log == nil {
 		return obs.Stderr(false).With("component", "bridge")
@@ -123,24 +111,27 @@ func orStderr(log *slog.Logger) *slog.Logger {
 	return log
 }
 
-// RunUntilClosedIn is RunUntilClosed for a session whose skills live in dir rather than in the working directory.
-func RunUntilClosedIn(ctx context.Context, log *slog.Logger, dir string, budget BudgetReader, hidden HiddenReader, recall MemoryBudgetReader, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
-	return RunUntilClosedInProjected(ctx, log, dir, budget, hidden, Projection{}, recall, newBackend, orch, channel, input, out)
+// Session is a session run in this process: the channel it answers, the directory it works in, and what its agent is offered there.
+type Session struct {
+	Channel string
+	Dir     string
+	Budgets Budgets
+	Skills  Skills
 }
 
-// RunUntilClosedInProjected runs the session like RunUntilClosedIn, with its library skills projected by projection on every turn.
-func RunUntilClosedInProjected(ctx context.Context, log *slog.Logger, dir string, budget BudgetReader, hidden HiddenReader, projection Projection, recall MemoryBudgetReader, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
+// RunUntilClosed serves the compaction requests, the history reads and prunes, and the input turns of session until input closes or ctx ends.
+func RunUntilClosed(ctx context.Context, log *slog.Logger, session Session, newBackend BackendFactory, orch contracts.Orchestrator, input <-chan contracts.Event, out chan<- contracts.Event) error {
 	log = orStderr(log)
-	resp, err := newBackend(channel)
+	session.Skills.projectLearned(ctx, log, orch, session.Dir)
+	resp, err := newBackend(session.Channel)
 	if err != nil {
 		return fmt.Errorf("backend: %w", err)
 	}
 	defer closeAndWarn(log, resp)
 
 	var lang i18n.Language
-	skill := newHiddenSkillSession(log, resp, dir, budget, hidden)
-	skill.projection = projection
-	aff := affordances{log: log, skillSess: skill, messages: skill.messages, memoryBudget: recall, lastTurn: &turnSizes{}}
+	skill := newSkillSession(log, resp, session.Dir, session.Budgets, session.Skills)
+	aff := affordances{log: log, skillSess: skill, messages: skill.messages, memoryBudget: session.Budgets.recallReader(skill.messages), lastTurn: &turnSizes{}}
 	for {
 		select {
 		case event, open := <-input:

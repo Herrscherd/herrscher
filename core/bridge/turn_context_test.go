@@ -90,8 +90,8 @@ func TestTurnContextKeepsEveryBlockInItsOrder(t *testing.T) {
 		user:     identity.Identity{Name: "Jane Doe"},
 	}
 	got := composeTurnContext("MEM", eng, aff, "", i18n.English).String()
-	want := strings.Join([]string{"MEM", eng.Menu("", newSkillNotices(i18n.English, aff.messages)), delegationBlock(newBridgeMessages(testLogger()), aff.roster, i18n.English), capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, aff.caps), identityBlock(aff.user)}, blockSeparator)
-	if eng.Menu("", newSkillNotices(i18n.English, aff.messages)) == "" || got != want {
+	want := strings.Join([]string{"MEM", eng.Menu("", newSkillNotices(i18n.English, aff.messages).MenuMore), delegationBlock(newBridgeMessages(testLogger()), aff.roster, i18n.English), capabilitiesBlock(newBridgeMessages(testLogger()), i18n.English, aff.caps), identityBlock(aff.user)}, blockSeparator)
+	if eng.Menu("", newSkillNotices(i18n.English, aff.messages).MenuMore) == "" || got != want {
 		t.Fatalf("turn context:\n got %q\nwant %q", got, want)
 	}
 }

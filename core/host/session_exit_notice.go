@@ -8,18 +8,17 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
-func (h *hub) failureNotice(sess state.Session, stage supervisor.Stage, cause error) (contracts.Notice, bool) {
+func (h *hub) failureNotice(sess supervisor.Session, stage supervisor.Stage, cause error) (contracts.Notice, bool) {
 	if stage == supervisor.StageExited {
 		return h.exitNotice(sess, cause)
 	}
 	return contracts.Notice{Code: sessionFailureCode(stage), Args: []contracts.Arg{contracts.Text(clitext.ParamName, sess.Name), contracts.Text(clitext.ParamDetail, cause.Error())}}, true
 }
 
-func (h *hub) exitNotice(sess state.Session, cause error) (contracts.Notice, bool) {
+func (h *hub) exitNotice(sess supervisor.Session, cause error) (contracts.Notice, bool) {
 	name := sess.Name
 	command := h.shells.take(name)
 	var ceiling *supervisor.MemoryCeilingError
@@ -35,7 +34,7 @@ func (h *hub) exitNotice(sess state.Session, cause error) (contracts.Notice, boo
 	return contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text(clitext.ParamDetail, detail)}}, true
 }
 
-func memoryCeilingNotice(sess state.Session, ceiling *supervisor.MemoryCeilingError, command string) contracts.Notice {
+func memoryCeilingNotice(sess supervisor.Session, ceiling *supervisor.MemoryCeilingError, command string) contracts.Notice {
 	args := []contracts.Arg{contracts.Text(clitext.ParamName, sess.Name)}
 	if sess.Host != "" {
 		args = append(args, contracts.Text(clitext.ParamHost, sess.Host))

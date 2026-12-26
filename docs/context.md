@@ -437,7 +437,7 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
   that the cut notice fits in, in every catalog language: the largest token count of the
   notice rendered at that cap, over `i18n.Languages()`, computed from the catalog and not
   a constant. It is 76 today, set by the French notice. The check runs in `core/bridge`
-  (`AgentMemoryBudget`), not in `core/internal/agent`, because the notice text lives in the
+  (`Budgets.recallReader`), not in `core/internal/agent`, because the notice text lives in the
   bridge catalog and `core/internal/agent` cannot import `core/bridge`. The refusal goes
   through the catalog keys `memory.budget.floor` (en and fr).
 - A recall framed by the orchestrator, whose first line is the opening tag and whose last
@@ -505,7 +505,7 @@ repository and fails when the behaviour it names is removed.
 | 4. Small models for worker roles | `<home>/worker-models` | off: no file, no role | not an output reduction; a malformed line refuses delegation to the agent's roles and names the line | `TestWorkerModelsAbsentYieldsNoRoles`, `TestWorkerModelsRefusesEachMalformedLineWithItsLine` |
 | 5. A stable prefix for the cache | `<home>/stable-prefix`, `HERRSCHER_STABLE_PREFIX`, `stablePrefix.enabled` | off | not applicable: it reorders blocks and drops none | `TestStablePrefixIsOffWhenNotConfiguredOn` (config), `TestStablePrefixIsOffWithoutFileVariableOrKey` (host: no file, no variable, no key), `TestReadAgentWithoutSwitchFilesInheritsBoth` |
 | 6. A token budget for the skills | `<home>/skills-budget` | off: no file, no budget | a cut body names its file to read in full; a cut menu names the directories that hold the other skills | `TestSkillsBudgetAbsentFileMeansOff`, `TestSkillExpansionCutIsLocalized`, `TestSkillMenuNoticeIsLocalized` (`core/bridge/skills_budget_test.go`) |
-| 7. A token budget for the memory recall | `<home>/memory-budget` | off: no file, no budget | the cut notice names `herrscher memory search --text <query>` (up to 10 hits, each a key, kind and title, no body), then `herrscher memory locate --key <key> --json`, whose `File` holds the body | `TestMemoryBudgetAbsentFileMeansOff`, `TestMemoryContextCapsAnOverlongRecallOfTheMessage` (the cut), `TestMemoryContextCutNoticeNamesTheRouteToTheRestInEachLanguage` (the text, en and fr), `TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore` (the route, end to end), `TestAgentMemoryBudgetBelowTheNoticeFloorIsRefused` and `TestAgentMemoryBudgetAtTheNoticeFloorFitsTheBlock` (the floor), `TestMemoryNoticeFloorIsTheLongestNoticeOfTheCatalog` (the floor is computed), `TestAgentMemoryBudgetReaderDoesNotRecomputeTheFloorPerTurn` (the floor is computed once per reader), `TestFramedRecallWhoseFirstLineOverflowsKeepsItsEnvelope` (the envelope is kept when the body is cut away) |
+| 7. A token budget for the memory recall | `<home>/memory-budget` | off: no file, no budget | the cut notice names `herrscher memory search --text <query>` (up to 10 hits, each a key, kind and title, no body), then `herrscher memory locate --key <key> --json`, whose `File` holds the body | `TestMemoryBudgetAbsentFileMeansOff`, `TestMemoryContextCapsAnOverlongRecallOfTheMessage` (the cut), `TestMemoryContextCutNoticeNamesTheRouteToTheRestInEachLanguage` (the text, en and fr), `TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore` (the route, end to end), `TestMemoryBudgetBelowTheNoticeFloorIsRefused` and `TestMemoryBudgetAtTheNoticeFloorFitsTheBlock` (the floor), `TestMemoryNoticeFloorIsTheLongestNoticeOfTheCatalog` (the floor is computed), `TestMemoryBudgetReaderDoesNotRecomputeTheFloorPerTurn` (the floor is computed once per reader), `TestFramedRecallWhoseFirstLineOverflowsKeepsItsEnvelope` (the envelope is kept when the body is cut away) |
 
 Gaps found and fixed:
 
@@ -520,12 +520,12 @@ Gaps found and fixed:
   resolved through `buildFirstMemory`).
 - A cap smaller than the cut notice gave a block larger than the cap, and the notice
   announced a cap the block did not keep. Such a cap is now refused at read time, with the
-  floor of 76 tokens computed from the catalog. Tests: `TestAgentMemoryBudgetBelowTheNoticeFloorIsRefused`,
-  `TestAgentMemoryBudgetAtTheNoticeFloorFitsTheBlock`, `TestMemoryContextNoticeStaysWithinTheCap`
+  floor of 76 tokens computed from the catalog. Tests: `TestMemoryBudgetBelowTheNoticeFloorIsRefused`,
+  `TestMemoryBudgetAtTheNoticeFloorFitsTheBlock`, `TestMemoryContextNoticeStaysWithinTheCap`
   (en and fr, at 100 and at the floor).
 - The memory floor was recomputed on every turn, about 89 ms each time, because each
   render loaded the catalog again. The reader now computes it once, from one catalog
-  instance, when it is built. Test: `TestAgentMemoryBudgetReaderDoesNotRecomputeTheFloorPerTurn`.
+  instance, when it is built. Test: `TestMemoryBudgetReaderDoesNotRecomputeTheFloorPerTurn`.
 - A framed recall whose first body line was larger than the cap lost its `<memory>` and
   `</memory>` envelope. The envelope is now kept when it fits with the notice.
   Test: `TestFramedRecallWhoseFirstLineOverflowsKeepsItsEnvelope` (en and fr). Mutant

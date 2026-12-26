@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
@@ -28,7 +29,7 @@ func TestReconcileStopsTheBridgeOfARemovedSession(t *testing.T) {
 	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
-	sup.Start(sess)
+	sup.Start(sessionstore.Supervised(sess))
 	h.reconcile(t.Context())
 	if !sup.Running("orphan") {
 		t.Fatal("a persisted session must keep its bridge")
@@ -58,7 +59,7 @@ func TestReconcileStopsTheBridgeOfAnArchivedSession(t *testing.T) {
 	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
-	sup.Start(sess)
+	sup.Start(sessionstore.Supervised(sess))
 	h.reconcile(t.Context())
 
 	obs.LogCleanup(st.SetArchived("shelved", true))

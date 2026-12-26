@@ -18,14 +18,14 @@ func TestSkillSessionHidesTheSkillsItIsGiven(t *testing.T) {
 	repo := t.TempDir()
 	writeBridgeSkill(t, repo, "pdf-fill", "FILL")
 	writeBridgeSkill(t, repo, "web", "BROWSE")
-	session := newHiddenSkillSession(testLogger(), nil, repo, nil, func() (map[string]bool, error) {
+	session := newSkillSession(testLogger(), nil, repo, Budgets{}, Skills{Hidden: func() (map[string]bool, error) {
 		return map[string]bool{"pdf-fill": true}, nil
-	})
+	}})
 	session.engine = skills.NewEngine([]string{repo})
 
 	session.applyHidden()
 
-	menu := session.engine.Menu("", newSkillNotices(i18n.English, newBridgeMessages(testLogger())))
+	menu := session.engine.Menu("", newSkillNotices(i18n.English, newBridgeMessages(testLogger())).MenuMore)
 	if containsText(menu, "pdf-fill") || !containsText(menu, "web") {
 		t.Fatalf("menu = %s, want pdf-fill hidden and web shown", menu)
 	}
@@ -35,19 +35,19 @@ func TestSkillSessionKeepsTheSetInForceWhenTheStateCannotBeRead(t *testing.T) {
 	repo := t.TempDir()
 	writeBridgeSkill(t, repo, "pdf-fill", "FILL")
 	reads := 0
-	session := newHiddenSkillSession(testLogger(), nil, repo, nil, func() (map[string]bool, error) {
+	session := newSkillSession(testLogger(), nil, repo, Budgets{}, Skills{Hidden: func() (map[string]bool, error) {
 		reads++
 		if reads == 1 {
 			return map[string]bool{"pdf-fill": true}, nil
 		}
 		return nil, errors.New("state unreadable")
-	})
+	}})
 	session.engine = skills.NewEngine([]string{repo})
 	session.applyHidden()
 
 	session.applyHidden()
 
-	if containsText(session.engine.Menu("", newSkillNotices(i18n.English, newBridgeMessages(testLogger()))), "pdf-fill") {
+	if containsText(session.engine.Menu("", newSkillNotices(i18n.English, newBridgeMessages(testLogger())).MenuMore), "pdf-fill") {
 		t.Fatal("an unreadable state must keep the previous hidden set, not show the skill again")
 	}
 }
@@ -55,14 +55,14 @@ func TestSkillSessionKeepsTheSetInForceWhenTheStateCannotBeRead(t *testing.T) {
 func TestSkillSessionAppliesTheSetEvenWhenALibraryRecordIsCorrupt(t *testing.T) {
 	repo := t.TempDir()
 	writeBridgeSkill(t, repo, "web", "BROWSE")
-	session := newHiddenSkillSession(testLogger(), nil, repo, nil, func() (map[string]bool, error) {
+	session := newSkillSession(testLogger(), nil, repo, Budgets{}, Skills{Hidden: func() (map[string]bool, error) {
 		return map[string]bool{"web": true}, errors.New("record unreadable")
-	})
+	}})
 	session.engine = skills.NewEngine([]string{repo})
 
 	session.applyHidden()
 
-	if containsText(session.engine.Menu("", newSkillNotices(i18n.English, newBridgeMessages(testLogger()))), "web") {
+	if containsText(session.engine.Menu("", newSkillNotices(i18n.English, newBridgeMessages(testLogger())).MenuMore), "web") {
 		t.Fatal("a corrupt record is hidden and reported, the other skills keep working")
 	}
 }
@@ -72,13 +72,13 @@ func TestSkillSessionLogsPreviousSkillsKeptOnlyWhenASetWasInForce(t *testing.T) 
 	writeBridgeSkill(t, repo, "web", "BROWSE")
 	var logs bytes.Buffer
 	reads := 0
-	session := newHiddenSkillSession(obs.NewLogger(&logs, slog.LevelDebug), nil, repo, nil, func() (map[string]bool, error) {
+	session := newSkillSession(obs.NewLogger(&logs, slog.LevelDebug), nil, repo, Budgets{}, Skills{Hidden: func() (map[string]bool, error) {
 		reads++
 		if reads == 2 {
 			return map[string]bool{"web": true}, nil
 		}
 		return nil, errors.New("state unreadable")
-	})
+	}})
 	session.engine = skills.NewEngine([]string{repo})
 
 	session.applyHidden()
@@ -113,15 +113,15 @@ func TestHubSkillSessionHidesTheSkillsItsOptionsGive(t *testing.T) {
 	repo := t.TempDir()
 	writeBridgeSkill(t, repo, "pdf-fill", "FILL")
 	writeBridgeSkill(t, repo, "web", "BROWSE")
-	opts := Options{Log: testLogger(), SkillsHidden: func() (map[string]bool, error) {
+	opts := Options{Log: testLogger(), Skills: Skills{Hidden: func() (map[string]bool, error) {
 		return map[string]bool{"pdf-fill": true}, nil
-	}}
-	session := hubSkillSession(opts, nil, repo)
+	}}}
+	session := newSkillSession(opts.Log, nil, repo, opts.Budgets, opts.Skills)
 	session.engine = skills.NewEngine([]string{repo})
 
 	session.applyHidden()
 
-	menu := session.engine.Menu("", newSkillNotices(i18n.English, newBridgeMessages(testLogger())))
+	menu := session.engine.Menu("", newSkillNotices(i18n.English, newBridgeMessages(testLogger())).MenuMore)
 	if containsText(menu, "pdf-fill") || !containsText(menu, "web") {
 		t.Fatalf("menu = %s, want pdf-fill hidden and web shown", menu)
 	}

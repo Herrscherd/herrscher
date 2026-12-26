@@ -2,7 +2,6 @@ package bridge
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -10,42 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
-
-// MemoryBudgetReader returns the memory recall budget of a session, in estimated tokens, read on every turn.
-type MemoryBudgetReader func() (int, error)
-
-// AgentMemoryBudgetReader reads the memory recall budget of the named agent on every call, with a notice floor computed once.
-func AgentMemoryBudgetReader(log *slog.Logger, agentsRoot, name string) MemoryBudgetReader {
-	return agentMemoryBudgetReader(agentsRoot, name, newBridgeMessages(log))
-}
-
-func agentMemoryBudgetReader(agentsRoot, name string, messages *bridgeMessages) MemoryBudgetReader {
-	floor := memoryNoticeFloor(messages)
-	return func() (int, error) {
-		return readAgentMemoryBudget(agentsRoot, name, floor)
-	}
-}
-
-// AgentMemoryBudget returns the memory recall budget stored for the named agent, or zero, which leaves the recall unbounded, when no agent is named.
-func AgentMemoryBudget(log *slog.Logger, agentsRoot, name string) (int, error) {
-	return agentMemoryBudgetReader(agentsRoot, name, newBridgeMessages(log))()
-}
-
-func readAgentMemoryBudget(agentsRoot, name string, floor int) (int, error) {
-	if name == "" {
-		return 0, nil
-	}
-	stored, err := agent.NewStore(agentsRoot).MemoryBudget(name)
-	if err != nil {
-		return 0, asBudgetReadError(agent.BudgetMemory, err)
-	}
-	if stored.RecallTokens > 0 && stored.RecallTokens < floor {
-		return 0, &memoryBudgetFloorError{Agent: name, Cap: stored.RecallTokens, Minimum: floor}
-	}
-	return stored.RecallTokens, nil
-}
 
 type memoryBudgetFloorError struct {
 	Agent   string
@@ -81,39 +45,6 @@ func longestNotice(render func(i18n.Language, int) string, tokens int) int {
 		longest = max(longest, contextwindow.EstimateTokens(render(lang, tokens)))
 	}
 	return longest
-}
-
-func isMemoryBudgetRefusal(err error) bool {
-	_, isFloor := errors.AsType[*memoryBudgetFloorError](err)
-	return isFloor || isBudgetError(err, agent.BudgetMemory) || isBudgetReadError(err, agent.BudgetMemory)
-}
-
-func budgetRefusal(skillErr, memoryErr error) error {
-	if isSkillBudgetRefusal(skillErr) {
-		return skillErr
-	}
-	if isMemoryBudgetRefusal(memoryErr) {
-		return memoryErr
-	}
-	return nil
-}
-
-func budgetRefusalText(err error, messages *bridgeMessages, lang i18n.Language) string {
-	if floor, ok := errors.AsType[*memoryBudgetFloorError](err); ok {
-		return messages.render(lang, "memory.budget.floor", map[string]any{agentParam: floor.Agent, "Cap": floor.Cap, "Minimum": floor.Minimum})
-	}
-	if read, ok := errors.AsType[*budgetReadError](err); ok {
-		return messages.renderCaused(lang, read.key(), nil, budgetCause(read.err))
-	}
-	broken, ok := budgetErrorOf(err, agent.BudgetMemory)
-	if !ok {
-		return skillBudgetText(err, messages, lang)
-	}
-	key := "memory.budget.malformed"
-	if broken.Directory {
-		key = "memory.budget.directory"
-	}
-	return messages.renderCaused(lang, key, map[string]any{agentParam: broken.Name}, budgetCause(broken.Err))
 }
 
 type recallItems struct {

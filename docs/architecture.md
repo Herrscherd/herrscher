@@ -33,10 +33,10 @@ own commands either: what a command refuses or renders is decided in the domain,
 and only put into words by the command.
 
 `internal/layering` reads the imports of the production files and fails when a
-package breaks its row, has no place, or is placed but no longer exists. The
-dependencies that still break a rule are listed in `exemptions_test.go`, each with
-the change that removes it. An exemption that matches nothing fails too, so the
-list only shrinks. The test does not read `tools/`, `e2e/`, `testdata`, hidden
+package breaks its row, has no place, or is placed but no longer exists. No
+dependency breaks a rule today: the list in `exemptions_test.go` is empty. An entry
+added there names the change that removes it, and one that matches nothing fails
+too. The test does not read `tools/`, `e2e/`, `testdata`, hidden
 directories and nested modules, and production code that imports one of them is refused.
 
 ## A plugin brings all of its own code

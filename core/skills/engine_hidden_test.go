@@ -13,7 +13,7 @@ func TestEngineHiddenSkillIsNotOfferedEvenWithACopyInARoot(t *testing.T) {
 
 	e.SetHidden(map[string]bool{"pdf-fill": true})
 
-	menu := e.Menu("", testNotices{})
+	menu := e.Menu("", testNotices{}.MenuMore)
 	if strings.Contains(menu, "pdf-fill") {
 		t.Fatalf("hidden skill must leave the menu:\n%s", menu)
 	}
@@ -21,7 +21,7 @@ func TestEngineHiddenSkillIsNotOfferedEvenWithACopyInARoot(t *testing.T) {
 		t.Fatalf("unhidden skill must stay in the menu:\n%s", menu)
 	}
 	e.Detect("<use-skill>pdf-fill</use-skill>")
-	if strings.Contains(e.Expansions(testNotices{}), "FILL THE PDF") {
+	if strings.Contains(e.Expansions(testNotices{}.ExpansionCut), "FILL THE PDF") {
 		t.Fatalf("hidden skill must not expand")
 	}
 }
@@ -34,8 +34,8 @@ func TestEngineHiddenSkillReturnsWhenUnhidden(t *testing.T) {
 
 	e.SetHidden(nil)
 
-	if !strings.Contains(e.Menu("", testNotices{}), "pdf-fill: fill PDFs") {
-		t.Fatalf("unhiding must restore the skill:\n%s", e.Menu("", testNotices{}))
+	if !strings.Contains(e.Menu("", testNotices{}.MenuMore), "pdf-fill: fill PDFs") {
+		t.Fatalf("unhiding must restore the skill:\n%s", e.Menu("", testNotices{}.MenuMore))
 	}
 }
 
@@ -47,7 +47,7 @@ func TestEngineHiddenSkillIsCutFromAnActiveSet(t *testing.T) {
 
 	e.SetHidden(map[string]bool{"pdf-fill": true})
 
-	if strings.Contains(e.Expansions(testNotices{}), "FILL THE PDF") {
+	if strings.Contains(e.Expansions(testNotices{}.ExpansionCut), "FILL THE PDF") {
 		t.Fatalf("a skill hidden after activation must stop expanding")
 	}
 }

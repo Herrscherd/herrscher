@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/selftools"
 )
@@ -118,8 +119,8 @@ func handEditedPaths(err error) []string {
 	return []string{hand.Path}
 }
 
-func selfToolsPreparer(provision selfToolsProvision, log *slog.Logger, drift *selfToolsDrift, warn func(session, path string)) func(context.Context, state.Session) {
-	return func(ctx context.Context, sess state.Session) {
+func selfToolsPreparer(provision selfToolsProvision, log *slog.Logger, drift *selfToolsDrift, warn func(session, path string)) func(context.Context, supervisor.Session) {
+	return func(ctx context.Context, sess supervisor.Session) {
 		if provision == nil || sess.Worktree == "" {
 			return
 		}

@@ -31,6 +31,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 	"github.com/Herrscherd/herrscher/core/service"
@@ -599,7 +600,7 @@ func TestE2EEphemeralRunnerLeavesNoSocketBehind(t *testing.T) {
 	removeRemoteFileOnExit(t, target, orphan)
 
 	sup := e2eSupervisor(ctx, t, layout, instID, fleet.Host{Name: e2eHostName, SSH: target, Bin: bin, BinSHA256: digest})
-	sup.Start(e2eSession(work, "true"))
+	sup.Start(sessionstore.Supervised(e2eSession(work, "true")))
 	t.Cleanup(func() { obs.LogCleanup(sup.Stop(e2eSessionName)) })
 	awaitRemote(t, "the run to end", func() bool { return remotePathPresent(ctx, t, bare, marker) })
 	awaitRemote(t, "the supervisor's post-run cleanup to remove the orphan socket", func() bool {

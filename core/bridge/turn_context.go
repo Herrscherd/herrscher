@@ -9,7 +9,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
-	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 const blockSeparator = "\n\n"
@@ -34,7 +33,7 @@ type turnContext struct {
 	selfToolsBytes int
 }
 
-func composeTurnContext(memCtx string, eng *skills.Engine, aff affordances, message string, lang i18n.Language) turnContext {
+func composeTurnContext(memCtx string, eng SkillEngine, aff affordances, message string, lang i18n.Language) turnContext {
 	memoryBlock := injectedBlock{part: contracts.ContextMemory, text: memCtx}
 	skillBlock := injectedBlock{part: contracts.ContextSkills, text: skillsBlock(eng, message, lang, aff.messages)}
 	stable := []injectedBlock{
@@ -289,16 +288,16 @@ func (c turnContext) partSizes(withKeys bool) []contracts.InjectedPart {
 	return parts
 }
 
-func skillsBlock(eng *skills.Engine, message string, lang i18n.Language, messages *bridgeMessages) string {
+func skillsBlock(eng SkillEngine, message string, lang i18n.Language, messages *bridgeMessages) string {
 	if eng == nil {
 		return ""
 	}
 	notes := newSkillNotices(lang, messages)
 	parts := make([]string, 0, skillPartsCap)
-	if menu := eng.Menu(message, notes); menu != "" {
+	if menu := eng.Menu(message, notes.MenuMore); menu != "" {
 		parts = append(parts, menu)
 	}
-	if exp := eng.Expansions(notes); exp != "" {
+	if exp := eng.Expansions(notes.ExpansionCut); exp != "" {
 		parts = append(parts, exp)
 	}
 	return strings.Join(parts, blockSeparator)

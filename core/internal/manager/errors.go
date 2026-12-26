@@ -178,8 +178,8 @@ func (h *Handler) failure(key clitext.Key, params clitext.Params, causes ...erro
 	return wrapFailure(h.messages, h.currentLanguage(), key, params, causes...)
 }
 
-func (h *Handler) causedBy(key clitext.Key, params clitext.Params, cause error, causes ...error) error {
-	return causedFailure("", h.messages, h.currentLanguage(), key, params, cause, causes...)
+func (h *Handler) causedBy(key clitext.Key, params clitext.Params, cause error) error {
+	return causedFailure("", h.messages, h.currentLanguage(), key, params, cause)
 }
 
 func (h *Handler) noHostRegistered(host string) error {

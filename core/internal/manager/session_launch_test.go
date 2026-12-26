@@ -192,14 +192,19 @@ func TestARefusedSwitchLeavesTheSessionAsItWas(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.refusal) {
 				t.Fatalf("switch = %v, want a refusal saying %q", err, tc.refusal)
 			}
-			after, _ := st.FindSession("alpha")
-			if after.Vendor != before.Vendor || after.Cmd != before.Cmd || after.ModelID != before.ModelID || after.ResumeToken != before.ResumeToken {
-				t.Fatalf("the refused switch left %+v, want %+v", after, before)
-			}
+			requireTheRuntimeOf(t, st, before)
 			if len(sup.restarted) != 0 || len(sup.started) != 0 || len(sup.stopped) != 0 {
 				t.Fatalf("the refused switch restarted %v, started %v, stopped %v", sup.restarted, sup.started, sup.stopped)
 			}
 		})
+	}
+}
+
+func requireTheRuntimeOf(t *testing.T, st *state.State, want state.Session) {
+	t.Helper()
+	got, _ := st.FindSession(want.Name)
+	if got.Vendor != want.Vendor || got.Cmd != want.Cmd || got.ModelID != want.ModelID || got.ResumeToken != want.ResumeToken {
+		t.Fatalf("session %s is left at %+v, want %+v", want.Name, got, want)
 	}
 }
 

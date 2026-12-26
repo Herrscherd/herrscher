@@ -134,7 +134,7 @@ func TestTheOwnKeyOfALinkedCallerIsLookedUpForTheVendor(t *testing.T) {
 
 func TestAnAccountIsLookedUpOnTheMachineThatRunsTheSession(t *testing.T) {
 	registerBackendKinds(t, backendfixture.Kind)
-	homeWithProfile(t, "perso")
+	homeWithProfile(t)
 	placer := placerWith(t, provisioned("build1"), "")
 	accounts := launchAccounts{messages: clitext.NewMessages(), store: placer.st, placer: placer}
 

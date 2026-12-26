@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
@@ -17,11 +16,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func homeWithProfile(t *testing.T, name contracts.ProfileName) string {
+func homeWithProfile(t *testing.T) string {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	dir, err := accounts.Store{Root: accounts.DefaultRoot(home)}.Create(backendfixture.Kind, name)
+	dir, err := accounts.Store{Root: accounts.DefaultRoot(home)}.Create(backendfixture.Kind, "perso")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +28,7 @@ func homeWithProfile(t *testing.T, name contracts.ProfileName) string {
 }
 
 func TestAHostRefusesOnlyTheProfileItKnowsIsDisconnected(t *testing.T) {
-	dir := homeWithProfile(t, "perso")
+	dir := homeWithProfile(t)
 	for _, tc := range []struct {
 		name   string
 		answer string
@@ -67,7 +66,7 @@ func environmentNames(env map[string]string, dir string) bool {
 }
 
 func TestAHostRefusesAProfileItDoesNotHave(t *testing.T) {
-	homeWithProfile(t, "perso")
+	homeWithProfile(t)
 	run := func(context.Context, string, map[string]string) ([]byte, error) {
 		t.Fatal("a profile that is absent has no state to ask")
 		return nil, nil
@@ -133,7 +132,7 @@ func TestAnImpossibleAccountNameIsRefusedWithoutAskingTheHost(t *testing.T) {
 }
 
 func TestASessionMovedBackIsCheckedAgainstTheAccountsOfThisMachine(t *testing.T) {
-	homeWithProfile(t, "perso")
+	homeWithProfile(t)
 	hosts := moveHosts{hostPlacer: hostPlacer{messages: clitext.NewMessages()}}
 	for _, tc := range []struct {
 		account string

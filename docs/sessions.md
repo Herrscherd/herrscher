@@ -197,14 +197,23 @@ Git runs without optional locks and without terminal prompts, and every diff
 ignores the user's colour, external diff and textconv settings, so the output
 does not depend on the caller's git configuration.
 
+`head` is the full SHA of `HEAD` read before anything else. `headSha` repeats it and is
+present only when the worktree is clean, no tracked file modified and no untracked
+file. Then the diff is read between the merge base and that commit alone, without
+reading any file of the worktree, so a change made after `HEAD` was read does not
+appear in it. With uncommitted changes the diff is read from the worktree, and
+`headSha` is absent.
+
 `herrscher session changes --name <session> --json --summary` is the same
-answer without the patch text. It keeps `base`, `head`, `totals` and `files`, and
+answer without the patch text. It keeps `base`, `head`, `headSha`, `totals` and `files`, and
 lists each file by `path`, `status`, `added` and `removed` only. The answer is
-`{"session", "baseSource", "base", "head", "files", "totals"}`: no `truncated`,
+`{"session", "baseSource", "base", "head", "files", "totals"}`, with `headSha` when
+the worktree is clean: no `truncated`,
 `patch`, `oldPath`, `mergeBase` or `fingerprint`. The summary runs no patch diff
 and hashes no file, so a caller that only counts changed files, such as a status
-line refreshed often, pays for the line counts alone. The files and totals are the
-ones the full answer gives on the same repository, file by file, including an
+line refreshed often, pays for the line counts and one status of the worktree.
+The files and totals are the ones the full answer gives on the same repository,
+file by file, including an
 untracked file larger than 64 KiB, which is listed with `added: 0`. A renamed file
 is listed under its new path with status `renamed`, and a deleted one with status
 `deleted`; its old path is in the full answer only. The file list is capped at 1000

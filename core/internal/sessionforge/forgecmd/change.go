@@ -82,17 +82,19 @@ func (c commands) commentLine(name naming) contracts.LeafNode {
 
 func (c commands) approve(name naming) contracts.LeafNode {
 	return c.decidePull(name(verbApprove), contracts.EffectSend, c.submit(contracts.ReviewVerdictApprove, clitext.SessionPRApproved)).
-		ValueParam(paramBody, clitext.CmdParamSessionPRVerdictBody, false)
+		ValueParam(paramBody, clitext.CmdParamSessionPRVerdictBody, false).
+		ValueParam(paramConfirm, clitext.CmdParamSessionPRConfirm, true)
 }
 
 func (c commands) requestChanges(name naming) contracts.LeafNode {
 	return c.decidePull(name(verbRequestChanges), contracts.EffectSend, c.submit(contracts.ReviewVerdictRequestChanges, clitext.SessionPRChangesRequested)).
-		ValueParam(paramBody, clitext.CmdParamSessionPRVerdictBody, true)
+		ValueParam(paramBody, clitext.CmdParamSessionPRVerdictBody, true).
+		ValueParam(paramConfirm, clitext.CmdParamSessionPRConfirm, true)
 }
 
 func (c commands) submit(verdict contracts.ReviewVerdict, done clitext.Key) runner {
 	return func(ctx context.Context, asked request) (contracts.Result, error) {
-		number, err := c.Desk.Submit(ctx, asked.session, verdict, asked.Get(paramBody))
+		number, err := c.Desk.Submit(ctx, asked.session, verdict, asked.Get(paramBody), asked.Get(paramConfirm))
 		if err != nil {
 			return contracts.Result{}, err
 		}

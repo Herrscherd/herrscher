@@ -7,33 +7,38 @@ type reviewerRun struct {
 	incarnation string
 }
 
+type openPullRequest struct {
+	project string
+	number  int
+}
+
 // SessionRoles is the review and pull request picture of every session, read in one pass.
 type SessionRoles struct {
 	reviewers map[reviewerRun]bool
-	open      map[string]map[int]bool
+	open      map[string]map[openPullRequest]bool
 }
 
 // ReadSessionRoles reads the review and pull request picture of every session under one lock.
 func (s *State) ReadSessionRoles() SessionRoles {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	roles := SessionRoles{reviewers: make(map[reviewerRun]bool), open: make(map[string]map[int]bool)}
+	roles := SessionRoles{reviewers: make(map[reviewerRun]bool), open: make(map[string]map[openPullRequest]bool)}
 	for idx := range s.Sessions {
 		session := s.Sessions[idx]
 		if session.AgentReview.Running() {
 			roles.reviewers[reviewerRun{name: session.AgentReview.Session, incarnation: session.AgentReview.Incarnation}] = true
 		}
 		if session.PullRequest != 0 && session.PullRequestState == contracts.PullRequestOpen {
-			s.markOpenLocked(roles.open, session.Name, session.PullRequest)
+			s.markOpenLocked(roles.open, session.Name, openPullRequest{project: session.Project, number: session.PullRequest})
 		}
 	}
 	return roles
 }
 
-func (s *State) markOpenLocked(open map[string]map[int]bool, name string, pullRequest int) {
+func (s *State) markOpenLocked(open map[string]map[openPullRequest]bool, name string, pullRequest openPullRequest) {
 	for range len(s.Sessions) {
 		if open[name] == nil {
-			open[name] = make(map[int]bool)
+			open[name] = make(map[openPullRequest]bool)
 		}
 		open[name][pullRequest] = true
 		idx, found := s.sessionIndexLocked(name)

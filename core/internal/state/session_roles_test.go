@@ -40,3 +40,13 @@ func TestOpenPullRequestsCountTheSessionAndItsDescendantsOnce(t *testing.T) {
 		t.Fatalf("open pull requests of w1 = %d, want 1", got)
 	}
 }
+
+func TestOpenPullRequestsOfTwoProjectsWithTheSameNumberCountTwice(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	must(t, s.AddSessionInSlot(Session{Name: "lead", Project: "alpha", PullRequest: 7, PullRequestState: contracts.PullRequestOpen}, nil))
+	must(t, s.AddSessionInSlot(Session{Name: "w1", Parent: "lead", Project: "beta", PullRequest: 7, PullRequestState: contracts.PullRequestOpen}, nil))
+	must(t, s.AddSessionInSlot(Session{Name: "w2", Parent: "lead", Project: "beta", PullRequest: 7, PullRequestState: contracts.PullRequestOpen}, nil))
+	if got := s.ReadSessionRoles().OpenPullRequests("lead"); got != 2 {
+		t.Fatalf("open pull requests of lead = %d, want 2: number 7 of alpha and number 7 of beta", got)
+	}
+}

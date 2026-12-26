@@ -21,6 +21,7 @@ const (
 	WorktreeScratchCreate            = "cli.worktree.scratch_create"
 	WorktreeScratchRemove            = "cli.worktree.scratch_remove"
 	WorktreeFlagBase                 = "cli.worktree.flag_base"
+	WorktreeBaseUnknown              = "cli.worktree.base_unknown"
 	WorktreeFlagBranch               = "cli.worktree.flag_branch"
 	WorktreeBranchInvalid            = "cli.worktree.branch_invalid"
 	WorktreeBranchExists             = "cli.worktree.branch_exists"
@@ -64,6 +65,7 @@ func worktreeKeys() map[Key][]string {
 		WorktreeScratchCreate:            {ParamPath},
 		WorktreeScratchRemove:            {ParamPath},
 		WorktreeFlagBase:                 {ParamRef},
+		WorktreeBaseUnknown:              {ParamRef},
 		WorktreeFlagBranch:               {ParamBranch},
 		WorktreeBranchInvalid:            {ParamBranch},
 		WorktreeBranchExists:             {ParamBranch},

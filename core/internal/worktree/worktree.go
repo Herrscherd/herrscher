@@ -147,9 +147,9 @@ func (w *Worktreer) CheckoutBranch(ctx context.Context, repo, name, branch, base
 	if base == "" {
 		applied = w.headBase(ctx, repo)
 	}
-	start, startOut, err := w.startCommit(ctx, repo, base)
+	start, err := w.startCommit(ctx, repo, base)
 	if err != nil {
-		return Checkout{}, NewFailure(w.messages, clitext.WorktreeAddFailed, clitext.Params{clitext.ParamOutput: redact.Output(startOut)}, err)
+		return Checkout{}, NewFailure(w.messages, clitext.WorktreeBaseUnknown, clitext.Params{clitext.ParamRef: strconv.Quote(startRef(base))}, err)
 	}
 	if w.beforeBranch != nil {
 		w.beforeBranch(repo, branch)
@@ -175,16 +175,19 @@ func (w *Worktreer) branchCreateFailure(ctx context.Context, repo, branch string
 	return NewFailure(w.messages, clitext.WorktreeAddFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)}, err)
 }
 
-func (w *Worktreer) startCommit(ctx context.Context, repo, base string) (string, []byte, error) {
-	ref := base
-	if ref == "" {
-		ref = "HEAD"
-	}
-	out, err := gitenv.Command(ctx, "-C", repo, "rev-parse", "--verify", "--quiet", ref+"^{commit}").CombinedOutput()
+func (w *Worktreer) startCommit(ctx context.Context, repo, base string) (string, error) {
+	out, err := gitenv.Command(ctx, "-C", repo, "rev-parse", "--verify", "--quiet", startRef(base)+"^{commit}").Output()
 	if err != nil {
-		return "", out, err
+		return "", err
 	}
-	return strings.TrimSpace(string(out)), nil, nil
+	return strings.TrimSpace(string(out)), nil
+}
+
+func startRef(base string) string {
+	if base == "" {
+		return "HEAD"
+	}
+	return base
 }
 
 // DropBranch deletes the branch of created when it still points at the commit it started from, and reports whether it did: a branch that moved, or that is gone, is kept.

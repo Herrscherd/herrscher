@@ -4452,6 +4452,11 @@
     "other": "suppression du répertoire de travail {{.Path}}"
   },
   {
+    "id": "cli.worktree.base_unknown",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.base_unknown)",
+    "other": "référence de base introuvable : {{.Ref}}"
+  },
+  {
     "id": "cli.worktree.flag_base",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.flag_base)",
     "other": "référence de base refusée, elle ressemble à une option : {{.Ref}}"

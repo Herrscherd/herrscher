@@ -139,3 +139,19 @@ func TestDropBranchRefusesAnInvalidNameBeforeGit(t *testing.T) {
 		t.Fatalf("error %q does not name the refused branch", err)
 	}
 }
+
+func TestCheckoutBranchNamesAnUnknownBaseAndCreatesNothing(t *testing.T) {
+	w := NewWorktreer(clitext.NewMessages(), "inst")
+	repo := initRepo(t)
+
+	_, err := w.CheckoutBranch(t.Context(), repo, "x", "feature/nobase", "nope/missing")
+	if err == nil || !strings.Contains(err.Error(), "nope/missing") {
+		t.Fatalf("err = %v, want the unknown base named", err)
+	}
+	if branchExistsOrFail(t, w, repo, "feature/nobase") {
+		t.Fatal("branch created on an unknown base")
+	}
+	if _, statErr := os.Stat(w.Path(repo, "x")); !os.IsNotExist(statErr) {
+		t.Fatalf("worktree added on an unknown base: %v", statErr)
+	}
+}

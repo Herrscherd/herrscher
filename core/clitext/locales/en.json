@@ -4452,6 +4452,11 @@
     "other": "remove scratch {{.Path}}"
   },
   {
+    "id": "cli.worktree.base_unknown",
+    "description": "Worktree package error shown to the operator (cli.worktree.base_unknown)",
+    "other": "base ref not found: {{.Ref}}"
+  },
+  {
     "id": "cli.worktree.flag_base",
     "description": "Worktree package error shown to the operator (cli.worktree.flag_base)",
     "other": "refusing a base ref that looks like a flag: {{.Ref}}"

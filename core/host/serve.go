@@ -86,7 +86,6 @@ type Options struct {
 	// that RunHub spawns and supervises. Nil opens the memory in this process.
 	RemoteMemory *RemoteMemory
 
-	// MemoryInstance names the plugin-host that serves the remote memory from elsewhere. RunHub then spawns none.
 	MemoryInstance string
 
 	// DefaultGateways is the primary gateway set a new session binds to when it

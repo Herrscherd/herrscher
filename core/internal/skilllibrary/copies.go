@@ -53,7 +53,7 @@ func (d *Desk) CopiesIn(actor authz.Actor, roots []string) (Copies, error) {
 	return copies, nil
 }
 
-func (c *Copies) add(d *Desk, actor authz.Actor, root string, held map[string]bool) {
+func (c *Copies) add(desk *Desk, actor authz.Actor, root string, held map[string]bool) {
 	candidates, err := ImportablesIn(root)
 	if errors.Is(err, fs.ErrNotExist) {
 		return
@@ -66,7 +66,7 @@ func (c *Copies) add(d *Desk, actor authz.Actor, root string, held map[string]bo
 		if !held[candidate.Name] {
 			continue
 		}
-		state, compareErr := d.Compare(actor, candidate)
+		state, compareErr := desk.Compare(actor, candidate)
 		c.Found = append(c.Found, FoundCopy{Name: candidate.Name, Root: root, Dir: candidate.Dir, State: state, Err: compareErr})
 	}
 }

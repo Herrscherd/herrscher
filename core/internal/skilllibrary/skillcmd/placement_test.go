@@ -1,6 +1,7 @@
 package skillcmd
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,7 @@ import (
 )
 
 func shareWithOperator(t *testing.T, b *bench) {
+	t.Helper()
 	b.org(t, acme, circle{writers: []string{aliceOwner, authz.LocalPersonID}, readers: []string{aliceOwner, authz.LocalPersonID}})
 }
 
@@ -41,7 +43,7 @@ func TestACopyOutsideTheLibraryIsShownToTheOperatorAndNotToAnyoneElse(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(after) != string(before) {
+	if !bytes.Equal(after, before) {
 		t.Fatalf("the copy changed to %q", after)
 	}
 }

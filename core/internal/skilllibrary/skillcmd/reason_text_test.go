@@ -11,7 +11,7 @@ import (
 func TestEveryReasonHasItsTextInBothLanguages(t *testing.T) {
 	messages := clitext.NewMessages()
 	for _, reason := range skilllibrary.Reasons() {
-		key, ok := reasonKeys[reason]
+		key, ok := reasonKey(reason)
 		if !ok {
 			t.Fatalf("reason %d has no key", reason)
 		}

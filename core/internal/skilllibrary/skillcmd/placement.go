@@ -15,11 +15,6 @@ type copyView struct {
 	cause string
 }
 
-type rootView struct {
-	Root   string `json:"root"`
-	Reason string `json:"reason"`
-}
-
 type setView struct {
 	Agent     string `json:"agent,omitempty"`
 	Condition string `json:"condition,omitempty"`
@@ -74,11 +69,20 @@ func (c commands) useText(lang i18n.Language, use setView) string {
 	return who + ", " + when
 }
 
-var reasonKeys = map[skilllibrary.Reason]clitext.Key{
-	skilllibrary.ReasonActive:           clitext.HostSkillReasonActive,
-	skilllibrary.ReasonNotActivated:     clitext.HostSkillReasonNotActivated,
-	skilllibrary.ReasonConditionUnmet:   clitext.HostSkillReasonConditionUnmet,
-	skilllibrary.ReasonUnreadable:       clitext.HostSkillReasonUnreadable,
-	skilllibrary.ReasonNotVisible:       clitext.HostSkillReasonNotVisible,
-	skilllibrary.ReasonConditionUnknown: clitext.HostSkillReasonConditionUnknown,
+func reasonKey(reason skilllibrary.Reason) (clitext.Key, bool) {
+	switch reason {
+	case skilllibrary.ReasonActive:
+		return clitext.HostSkillReasonActive, true
+	case skilllibrary.ReasonNotActivated:
+		return clitext.HostSkillReasonNotActivated, true
+	case skilllibrary.ReasonConditionUnmet:
+		return clitext.HostSkillReasonConditionUnmet, true
+	case skilllibrary.ReasonUnreadable:
+		return clitext.HostSkillReasonUnreadable, true
+	case skilllibrary.ReasonNotVisible:
+		return clitext.HostSkillReasonNotVisible, true
+	case skilllibrary.ReasonConditionUnknown:
+		return clitext.HostSkillReasonConditionUnknown, true
+	}
+	return "", false
 }

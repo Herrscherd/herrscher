@@ -203,6 +203,9 @@ func (s *Service) apply(ctx context.Context, follow skilllibrary.Follow, checkou
 	if err != nil {
 		return s.fail(ctx, follow, err)
 	}
+	if err := ctx.Err(); err != nil {
+		return s.fail(ctx, follow, err)
+	}
 	next.Checked, next.Error = s.now(), ""
 	if err := s.lib.SaveFollow(ctx, next); err != nil {
 		return s.fail(ctx, follow, err)
@@ -211,6 +214,9 @@ func (s *Service) apply(ctx context.Context, follow skilllibrary.Follow, checkou
 }
 
 func (s *Service) fail(ctx context.Context, follow skilllibrary.Follow, cause error) Outcome {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return Outcome{Follow: follow, Err: cause}
+	}
 	current, err := s.lib.Follow(follow.ID)
 	if err != nil {
 		return Outcome{Follow: follow, Err: cause}

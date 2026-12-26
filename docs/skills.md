@@ -549,7 +549,7 @@ contain `:` or `/`; otherwise the address is refused.
 `--ref` picks the branch or tag, `--path` the folder of the repository to read, and `--owner` the
 owner of the skills created.
 
-`follow`, `list`, `unfollow` and `check` need the owner role (the operator) and never run for a session.
+`follow`, `list`, `unfollow` and `check` need the owner role and never run for a session.
 
 The address, the branch or tag and the folder are checked before anything is cloned or recorded, so
 a refused address leaves no trace, and its secret is never written or shown. Without `--yes`,
@@ -573,12 +573,27 @@ while the upstream content stays the same. A local skill that is not followed an
 name is reported as a collision, and nothing is written for it.
 
 - `skill repo list` shows the follows, with their identifier, origin, ref, folder, owner, the
-  instant of the last check, and the commit seen then.
+  instant of the last check, the commit seen then, and the reason of the last check that failed.
 - `skill repo check [identifier] [--yes]` re-reads one follow, or all of them. Changed skills
   become proposals with or without `--yes`. New skills are only announced, and are created only
   with `--yes`.
 - `skill repo unfollow <identifier>` stops the follow. The skills already created stay in the
   library, unlinked from the repository.
+
+The daemon also reviews the followed repositories on its own. A follow whose last check is 24 hours
+old or more is checked again, shortly after the daemon starts and then every ten minutes, one
+repository at a time. The period is fixed, and a restart keeps it, since it is counted from the
+last check recorded for the follow. A check that fails counts as a check: the reason is kept, and
+the repository is not read again before the next 24 hours. A `skill repo check` by hand counts too.
+If the check ran but its record cannot be written, the daemon does not try that follow again before
+24 hours have passed, so the warning is logged at most once per follow in that time; a restart
+forgets this and tries again.
+The review does exactly what `skill repo check` does without `--yes`: changed skills become
+proposals, and new skills are only announced in the output of a check, never created and never
+sent anywhere. No current version moves, and nothing notifies anyone. A review that finds the lock
+held by a command ends that pass without recording anything, and tries again on its next pass.
+When the daemon stops, a clone in progress is cut at once: that cut is not recorded as a failure,
+and the repository is read again on the next start.
 
 A followed skill that no longer exists upstream is reported as missing. It is neither deleted nor
 modified.

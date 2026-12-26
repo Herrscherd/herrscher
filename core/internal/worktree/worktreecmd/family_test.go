@@ -2,7 +2,6 @@ package worktreecmd_test
 
 import (
 	"encoding/json"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,21 +56,7 @@ func (s singleRepository) sessionPath(name string) string {
 
 func registryOver(t *testing.T, workspaces worktree.Workspaces) *cli.Registry {
 	t.Helper()
-	messages := clitext.NewMessages()
-	inventory := worktree.NewInventory(worktree.InventoryNeeds{
-		Workspaces: workspaces,
-		Checkouts:  worktree.NewWorktreer(messages, fixtureInstance),
-		Log:        slog.New(slog.DiscardHandler),
-	})
-	node, err := worktreecmd.Family(inventory, messages, func() i18n.Language { return i18n.English })
-	if err != nil {
-		t.Fatal(err)
-	}
-	registry := cli.NewRegistry(messages)
-	if err := registry.MountNative(node); err != nil {
-		t.Fatal(err)
-	}
-	return registry
+	return registryWithRules(t, workspaces, &fakeRules{})
 }
 
 func run(t *testing.T, registry *cli.Registry, line string) (string, error) {
@@ -102,9 +87,22 @@ func requireAnswer(t *testing.T, got any, want string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(encoded) != want {
+	if canonicalJSON(t, encoded) != canonicalJSON(t, []byte(want)) {
 		t.Fatalf("answered\n%s\nwant\n%s", encoded, want)
 	}
+}
+
+func canonicalJSON(t *testing.T, raw []byte) string {
+	t.Helper()
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(encoded)
 }
 
 func TestListAnswersEveryFieldOfAWorktree(t *testing.T) {

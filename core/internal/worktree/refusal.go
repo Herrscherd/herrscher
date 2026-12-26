@@ -26,6 +26,7 @@ const (
 	RefusedBrokenWorktree  Refusal = "the folder is not a worktree git reads"
 	RefusedOrphanCommit    Refusal = "HEAD is a commit that no branch or tag reaches"
 	RefusedReserved        Refusal = "a session is being placed on the worktree right now"
+	RefusedForbidden       Refusal = "the branch is forbidden to agents by the worktree rules of the project"
 )
 
 // RefusedError is a [Refusal] and what it is about: a project, a repository, a branch or a path, the session holding a

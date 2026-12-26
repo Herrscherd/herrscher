@@ -33,6 +33,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
@@ -138,13 +139,8 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	return reg.MountNative(vaultNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
 }
 
-func mountStateFamilies(reg *cli.Registry, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer, desk *sessionforge.Desk, daemon service.Daemon) error {
-	inventory := worktree.NewInventory(worktree.InventoryNeeds{
-		Workspaces: recordedWorkspaces{store: hostState},
-		Checkouts:  worktrees,
-		Log:        operatorLogger(options.Warnings),
-	})
-	worktreeNode, err := worktreecmd.Family(inventory, messages, options.languageSource())
+func mountStateFamilies(reg *cli.Registry, messages *clitext.Messages, options Options, hostState *state.State, inventory *worktree.Inventory, desk *sessionforge.Desk, daemon service.Daemon, projectService *projects.Projects) error {
+	worktreeNode, err := worktreecmd.Family(inventory, worktreeRules{projects: projectService}, messages, options.languageSource())
 	if err != nil {
 		return err
 	}
@@ -186,7 +182,13 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	directory := connectionSources{configPath: options.ConfigPath, partDir: partDir, families: func() []string { return hosted.familyNames() }}.directory(sessions.messages, hostState)
 	access := newConnectionAccess(sessions.messages, hostState, directory, sessions, time.Now)
 	seedCoord := &coordinatorSlot{}
+	inventory := worktree.NewInventory(worktree.InventoryNeeds{
+		Workspaces: recordedWorkspaces{store: hostState},
+		Checkouts:  worktrees,
+		Log:        operatorLogger(options.Warnings),
+	})
 	desk := newForgeDesk(sessions, options, hostState, seedCoord)
+	hdl.SetRetirement(sessionRetirement(desk, hostState, sessions.messages, options.languageSource()))
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}
 
@@ -209,9 +211,10 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return hostDeps{}, err
 	}
 	lot = append(lot, reads...)
+	projectService := newProjects(projectHost{messages: sessions.messages, lang: options.live.Get, store: hostState, writes: persistTracker{persists: sessions.persists}})
 	err = errors.Join(
 		mountTerminalFamilies(reg, daemonTerminalRuns()),
-		mountStateFamilies(reg, sessions.messages, options, hostState, worktrees, desk, daemon),
+		mountStateFamilies(reg, sessions.messages, options, hostState, inventory, desk, daemon, projectService),
 		mountAgents(ctx, reg, agentHost{messages: sessions.messages, lang: options.languageSource(), warnings: options.Warnings, store: hostState, agents: agents, voices: voices, models: models, gateways: options.gatewayKinds}),
 	)
 	if err != nil {

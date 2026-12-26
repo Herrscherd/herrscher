@@ -47,44 +47,66 @@ func (c commands) endedText(asked request, ended sessionforge.Ended) (string, er
 	if err != nil {
 		return "", err
 	}
-	remote, err := c.remoteText(asked.language, ended)
+	remote, err := remoteText(c.Messages, asked.language, ended)
 	if err != nil {
 		return "", err
 	}
-	local, err := c.localText(asked.language, ended)
+	local, err := localText(c.Messages, asked.language, ended)
 	if err != nil {
 		return "", err
 	}
 	return strings.Join([]string{closed, remote, local}, "\n"), nil
 }
 
-func (c commands) remoteText(language i18n.Language, ended sessionforge.Ended) (string, error) {
+func remoteText(messages *clitext.Messages, language i18n.Language, ended sessionforge.Ended) (string, error) {
 	branch := clitext.Params{clitext.ParamBranch: ended.Branch}
 	switch ended.Remote {
 	case sessionforge.BranchDeleted:
-		return c.say(language, clitext.SessionEndRemoteDeleted, branch)
+		return say(messages, language, clitext.SessionEndRemoteDeleted, branch)
 	case sessionforge.BranchNotDeleted:
-		text, err := c.say(language, clitext.SessionEndRemoteFailed, branch)
+		text, err := say(messages, language, clitext.SessionEndRemoteFailed, branch)
 		if err != nil {
 			return "", err
 		}
-		return text + c.Messages.CauseDetail(language, lineError{cmp.Or(checkout.Reason(ended.RemoteCause), ended.RemoteCause)}), nil
+		return text + messages.CauseDetail(language, lineError{cmp.Or(checkout.Reason(ended.RemoteCause), ended.RemoteCause)}), nil
 	case sessionforge.BranchKept, sessionforge.BranchUnverified, sessionforge.BranchCheckedOut:
 	}
-	return c.say(language, clitext.SessionEndRemoteKept, branch)
+	return say(messages, language, clitext.SessionEndRemoteKept, branch)
 }
 
-func (c commands) localText(language i18n.Language, ended sessionforge.Ended) (string, error) {
+func localText(messages *clitext.Messages, language i18n.Language, ended sessionforge.Ended) (string, error) {
 	branch := clitext.Params{clitext.ParamBranch: ended.Branch}
 	switch ended.Local {
 	case sessionforge.BranchDeleted:
-		return c.say(language, clitext.SessionEndLocalDeleted, branch)
+		return say(messages, language, clitext.SessionEndLocalDeleted, branch)
 	case sessionforge.BranchCheckedOut:
 		branch[clitext.ParamPath] = ended.CheckedOutAt
-		return c.say(language, clitext.SessionEndLocalCheckedOut, branch)
+		return say(messages, language, clitext.SessionEndLocalCheckedOut, branch)
 	case sessionforge.BranchUnverified, sessionforge.BranchNotDeleted:
-		return c.say(language, clitext.SessionEndLocalUnverified, branch)
+		return say(messages, language, clitext.SessionEndLocalUnverified, branch)
 	case sessionforge.BranchKept:
 	}
-	return c.say(language, clitext.SessionEndLocalKept, branch)
+	return say(messages, language, clitext.SessionEndLocalKept, branch)
+}
+
+// RetiredText tells what became of the branches of a session that closed after its pull request merged.
+func RetiredText(messages *clitext.Messages, language i18n.Language, ended sessionforge.Ended) (string, error) {
+	remote, err := remoteText(messages, language, ended)
+	if err != nil {
+		return "", err
+	}
+	local, err := localText(messages, language, ended)
+	if err != nil {
+		return "", err
+	}
+	return strings.Join([]string{remote, local}, "\n"), nil
+}
+
+// RetirementRefused tells that the branches of a session that closed are kept, with the reason they could not be deleted.
+func RetirementRefused(messages *clitext.Messages, language i18n.Language, session string, cause error) (string, error) {
+	kept, err := say(messages, language, clitext.SessionCloseRetireRefused, clitext.Params{clitext.ParamName: session})
+	if err != nil {
+		return "", err
+	}
+	return kept + messages.CauseDetail(language, lineError{cmp.Or(checkout.Reason(cause), cause)}), nil
 }

@@ -233,6 +233,7 @@ func (h *hub) relaunchLocked(ctx context.Context, name string) (retiredBatch, er
 }
 
 func (h *hub) BeginClose(name string) func(error) {
+	releasePushes := h.turnPushes.hold(name)
 	h.lifecycle.Lock()
 	defer h.lifecycle.Unlock()
 	h.closes.begin(name, h.incarnationOf(name))
@@ -242,6 +243,7 @@ func (h *hub) BeginClose(name string) func(error) {
 		reopen = driver.Backlog.CloseForGood()
 	}
 	return func(err error) {
+		defer releasePushes()
 		h.lifecycle.Lock()
 		defer h.lifecycle.Unlock()
 		h.closes.finish(name, err)

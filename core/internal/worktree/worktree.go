@@ -567,7 +567,7 @@ func attachWorktreeArgs(wtPath, branch string) []string {
 }
 
 func createWorktreeArgs(wtPath, branch, base string) []string {
-	args := []string{"add", "-b", branch, gitenv.EndOfOptions, wtPath}
+	args := []string{"add", "--no-track", "-b", branch, gitenv.EndOfOptions, wtPath}
 	if base != "" {
 		args = append(args, base)
 	}

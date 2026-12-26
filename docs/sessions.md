@@ -436,6 +436,91 @@ with no directory or whose folder no longer exists, a detached HEAD, and a
 repository with no base branch. The push also refuses a repository with no
 `origin` remote.
 
+Both verbs also refuse a session whose branch the worktree rules of its project
+forbid to agents: the commit refuses with `cli.session.commit.forbidden`, the
+push with `cli.session.push.forbidden`. The forbidden list defaults to `master`,
+`release/*`, and the repository's default branch (with `main` and the base of
+the session). The push never sends the repository's default branch either.
+
+## Worktree rules of a project
+
+`herrscher worktree rules --project=<name> [--json]` answers the five rules of a
+project, each with its value and whether it is the default: `base` (`origin`,
+the default branch fetched before the worktree is created, or `head`),
+`template` (`{type}/{issue}-{titre}` by default, the branch name of an issue),
+`after-merge` (`keep` by default, or `delete`), `push` (`manual` by default, or
+`turn-end`), and `forbidden` (`master` and `release/*` by default). A rule
+that was never set answers its default.
+
+With `--json`, the answer is an object with the project name and one entry per
+rule, in this order:
+
+```json
+{
+  "project": "app",
+  "rules": [
+    {"rule": "base", "value": "origin", "default": true},
+    {"rule": "template", "value": "{type}/{issue}-{titre}", "default": true},
+    {"rule": "after-merge", "value": "keep", "default": true},
+    {"rule": "push", "value": "manual", "default": true},
+    {"rule": "forbidden", "value": ["master", "release/*"], "default": true}
+  ]
+}
+```
+
+`value` is a string, except `forbidden` which is a list of patterns. `default`
+is `true` while the rule has never been set (or was restored with `default`).
+
+`herrscher worktree set-rules --project=<name> [--base=<v>] [--template=<v>]
+[--after-merge=<v>] [--push=<v>] [--forbidden=<p1,p2>]` changes only the rules
+it names, needs the right to manage the project, and writes a single journal
+entry. Each value is `default` to restore that rule's default. A value that is
+invalid (an unknown placeholder or a template that is no git branch name, or a
+malformed pattern) refuses the whole update, and nothing is changed. A template
+must contain `{issue}` or `{titre}`, and an update is refused when the rendered
+sample of the template or the forbidden list would land in a forbidden branch.
+
+The rules are stored with the project. What they cover, and what they do not:
+
+- `forbidden` is enforced by `worktree attach` (the branch is refused before the
+  attach), by `session commit` and by `session push`. The commit and the push
+  refuse the branch named by the session's checkout. The patterns are matched
+  with `path.Match`; no shell command is parsed, so a command run by an agent
+  that pushes or commits outside these verbs is not covered, and the approval
+  policy does not yet recognise `git push` or `git commit`.
+- `template` is the branch name proposed for an issue (`sessionforge`). It
+  changes the proposal only; the branch itself is still created by the verb.
+- `base=origin` fetches the default branch of the project from `origin` (within
+  30 seconds) only when a session creates a new worktree without `--base`, and
+  starts the worktree from `origin/<default>`. An existing worktree is never
+  fetched. When the fetch fails, the worktree starts from the last known
+  `origin/<default>`, and the failure is logged as a warning. `--base` always
+  wins, and `base=head` fetches nothing and keeps the behaviour from before the
+  rule. The new local branch does not track the remote branch (`--no-track`), so
+  a later push always names its remote branch explicitly.
+- `push=turn-end` pushes the session's branch when a turn ends, through the same
+  path as `session push`, with the same refusals: a forbidden branch and the
+  default branch are never pushed. A turn that ends while a push of the session
+  is running is not dropped: one follow-up push runs after the current one, and
+  it sends every commit made in the meantime. Before any network access, the
+  push counts the commits that no remote branch holds; when there are none, it
+  does nothing, silently. A push that fails is logged as a warning and not
+  retried. A session on another host, or with no directory, is never pushed. The
+  hub starts no push at shutdown and gives the running one the same few seconds as
+  its other tasks, and closing a session waits for
+  its running push before the worktree is removed, with no push after that.
+- `after-merge=delete` runs when a session is closed, and only then: a merged
+  pull request alone deletes nothing, and a pull request closed without merge
+  deletes nothing either. Closing the session takes the same path as
+  `session end`: it removes the worktree with the rules of `worktree delete`,
+  and deletes the local and remote branch only when the branch is merged into
+  the default branch and holds no commit that is not on a remote. Every commit of
+  a merged branch is on `origin/<default>`, so no commit is lost. `--force` is
+  never used. When a refusal keeps the branches, the session still closes, and
+  the close answer says so with `cli.session.close.retire_refused`. A worktree
+  that has uncommitted changes, or that is not checked out on the session's
+  branch, is kept too.
+
 ## Listing worktrees
 
 `herrscher worktree list --json` lists the worktrees herrscher manages for this

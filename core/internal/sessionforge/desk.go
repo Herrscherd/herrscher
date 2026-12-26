@@ -45,7 +45,7 @@ type Store interface {
 
 	SessionIncarnation(name string) string
 	SetAgentReview(name string, review *forge.AgentReview) error
-	FinishAgentReview(name, reviewer, incarnation, commit string, verdict forge.AgentReviewState, summary string, decidedAt time.Time) (bool, error)
+	FinishAgentReview(name, reviewer, incarnation, commit string, verdict forge.AgentReviewState, summary string, axes []forge.AxisRemarks, decidedAt time.Time) (bool, error)
 	FailAgentReviewOf(name string, started forge.AgentReview) (bool, error)
 
 	ClaimIssue(repo string, number int, session string) (bool, error)
@@ -63,22 +63,24 @@ type Announcer interface {
 // calls beforeSeed with that name before the task is given.
 type Delegate func(ctx context.Context, request contracts.DelegateRequest, beforeSeed func(reviewer string) error) (string, error)
 
-// Needs is what a desk works with. Limit bounds one exchange with the forge, SpawnLimit the start
-// of a reviewer. Reviews may be nil: replies are then published without being expected, and nobody
-// reads the review comments.
+// Needs is what a desk works with. Limit bounds one exchange with the forge, AccountLimit all the
+// reads of the connected account of one command together, SpawnLimit the start of a reviewer.
+// Reviews may be nil: replies are then published without being expected, and nobody reads the
+// review comments.
 type Needs struct {
-	Messages    *clitext.Messages
-	Language    func(session string) i18n.Language
-	Store       Store
-	Credentials func(ctx context.Context, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error)
-	Open        func(ctx context.Context, host contracts.ForgeHost, credentials contracts.ForgeCredentials) (contracts.Forge, error)
-	Git         checkout.Runner
-	Clock       prwatch.Clock
-	Limit       time.Duration
-	SpawnLimit  time.Duration
-	Reviews     *reviewloop.Loop
-	Announcer   Announcer
-	Delegate    Delegate
+	Messages     *clitext.Messages
+	Language     func(session string) i18n.Language
+	Store        Store
+	Credentials  func(ctx context.Context, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error)
+	Open         func(ctx context.Context, host contracts.ForgeHost, credentials contracts.ForgeCredentials) (contracts.Forge, error)
+	Git          checkout.Runner
+	Clock        prwatch.Clock
+	Limit        time.Duration
+	AccountLimit time.Duration
+	SpawnLimit   time.Duration
+	Reviews      *reviewloop.Loop
+	Announcer    Announcer
+	Delegate     Delegate
 }
 
 // Desk serves the work of the sessions at the forge.

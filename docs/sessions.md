@@ -1038,6 +1038,9 @@ takes `--json`.
   and every value is checked before anything is written.
 - `agent set-default [<name>]` makes an agent the default, which a session
   created without `--agent` uses. With no name it clears the default.
+- `agent set-default-reviewer [<name>]` makes an agent the default reviewer, the
+  one that gives the review of a pull request. Only one agent holds it at a
+  time: setting another replaces it. With no name it clears it.
 
 `agent show <name> --json` returns the profile with the fields above: `name`,
 `description`, `color`, `avatar`, `language`, `tags`, `model`, `host`,
@@ -1047,7 +1050,8 @@ when none is set), `fallbackVendor` (empty when none is set), `sessionCostBudget
 `expansionTokens`), and the reply, channels, soul and token state described
 above. `agent list --json` returns one row per agent with `name`, `home`,
 `tags`, `backend`, `soul`, `description`, `color`, `avatar`, `language`,
-`model`, `host`, `account`, `accountFallback` and `default`.
+`model`, `host`, `account`, `accountFallback`, `default` and `defaultReviewer`
+(true for the one agent that is the default reviewer, false for the others).
 
 A value the daemon refuses, such as a color that is not `#rrggbb` or a budget
 that is negative, names its field and value and changes nothing.

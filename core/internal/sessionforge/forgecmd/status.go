@@ -39,6 +39,7 @@ type unrecordedView struct {
 type recordedView struct {
 	Recorded     bool        `json:"recorded"`
 	Number       int         `json:"number"`
+	Title        string      `json:"title"`
 	URL          string      `json:"url"`
 	State        string      `json:"state"`
 	Draft        bool        `json:"draft"`
@@ -152,6 +153,7 @@ func viewOfRecord(record forge.PullRequestRecord) recordedView {
 	return recordedView{
 		Recorded:     true,
 		Number:       record.Number,
+		Title:        record.Title,
 		URL:          record.URL,
 		State:        clitext.PullRequestStateID(record.State),
 		Draft:        record.Draft,

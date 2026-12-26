@@ -76,17 +76,14 @@ func (s *Store) Delete(name string) error {
 	if err != nil {
 		return err
 	}
-	released, err := ownedAvatars(home)
+	released, err := storedAvatars(home)
 	if err != nil {
 		return err
 	}
 	if err = os.RemoveAll(home); err != nil {
 		return fmt.Errorf("delete agent %s: %w", name, err)
 	}
-	if releaseErr := s.releaseAvatars(released); releaseErr != nil {
-		return releaseErr
-	}
-	return s.retargetDefaultsLocked(name, "")
+	return errors.Join(s.retargetDefaultsLocked(name, ""), s.releaseAvatars(released))
 }
 
 // SetDescription writes the one-line description of an existing agent.
@@ -338,19 +335,19 @@ func writeProfileFile(home, file, value string) error {
 	return atomicfile.Write(path, []byte(value), fileMode)
 }
 
-func ownedAvatars(home string) ([]string, error) {
+func storedAvatars(home string) ([]string, error) {
 	history, err := readAvatarHistory(home)
 	if err != nil {
 		return nil, err
 	}
-	var owned []string
-	if current := readTrimmed(home, avatarFile); current != "" {
-		owned = append(owned, current)
+	var stored []string
+	if current := readTrimmed(home, avatarFile); isStoredValue(current) {
+		stored = append(stored, current)
 	}
 	for _, version := range history {
-		owned = append(owned, version.Value)
+		stored = append(stored, version.Value)
 	}
-	return owned, nil
+	return stored, nil
 }
 
 func (s *Store) setJSONFile(name, file string, value any) error {

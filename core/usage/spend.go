@@ -71,6 +71,10 @@ type Spend struct {
 	PreviousCost *float64       `json:"previousCost,omitempty"`
 }
 
+func (s *Spend) empty() bool {
+	return s.Sessions == 0 && len(s.Models) == 0
+}
+
 // Tokens counts the tokens of a period by type.
 type Tokens struct {
 	In          int64 `json:"in"`

@@ -192,6 +192,24 @@ func TestReadAvatarRefusesAValueThatIsNotStored(t *testing.T) {
 	}
 }
 
+func TestDeleteAnAgentWhoseAvatarIsNotAStoredPicture(t *testing.T) {
+	for _, avatar := range []string{"../escape", "bank:pictures:abc", "🙂"} {
+		s := newProfileStore(t, "rin")
+		if err := s.SetAvatar("rin", avatar); err != nil {
+			t.Fatalf("set avatar %q: %v", avatar, err)
+		}
+		if err := s.SetDefault("rin"); err != nil {
+			t.Fatalf("set default: %v", err)
+		}
+		if err := s.Delete("rin"); err != nil {
+			t.Fatalf("delete with avatar %q: %v", avatar, err)
+		}
+		if name, err := s.Default(); err != nil || name != "" {
+			t.Fatalf("default after the delete with avatar %q = %q, %v", avatar, name, err)
+		}
+	}
+}
+
 func TestAvatarsFolderIsNotAnAgent(t *testing.T) {
 	s := newProfileStore(t, "rin")
 	if _, err := s.StoreAvatar("rin", avatarPNG(t, 1, 1, 9)); err != nil {

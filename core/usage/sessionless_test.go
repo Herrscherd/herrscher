@@ -1,8 +1,14 @@
 package usage
 
 import (
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
 type sessionlessJournal struct {
@@ -41,5 +47,24 @@ func TestDaySpendCountsSessionlessRecords(t *testing.T) {
 	}
 	if got != 5 {
 		t.Fatalf("DaySpend = %v, want 5", got)
+	}
+}
+
+func TestAPeriodOfSessionlessSpendShowsItsCost(t *testing.T) {
+	spend := Summarize([]Record{sessionlessRecord(3)}, Range24h, testNow(), AccountKey{})
+	snapshot := Snapshot{Range: Range24h, Spend: spend}
+	messages := clitext.NewMessages()
+	panel, err := CostPanel(snapshot, messages, i18n.English, time.UTC, termpaint.Palette{}, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := CostLines(snapshot, messages, i18n.English, time.UTC, termpaint.Palette{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, lines := range map[string][]string{"panel": panel, "report": report} {
+		if joined := strings.Join(lines, "\n"); !strings.Contains(joined, "$3.00") {
+			t.Errorf("%s hides the cost of a period without session:\n%s", name, joined)
+		}
 	}
 }

@@ -31,17 +31,32 @@ func skillRepoService(store *state.State) *skillrepo.Service {
 	return skillrepo.NewService(skillLibraryOf(store), filepath.Join(filepath.Dir(statePathOf(store)), skillRepoDir), skillrepo.DefaultLimits(), nil)
 }
 
+func skillDeskOf(store *state.State) *skilllibrary.Desk {
+	return skilllibrary.NewDesk(skilllibrary.Needs{
+		Library: skillLibraryOf(store),
+		Circles: skillCircles{store: store},
+		Uses:    store,
+		Agents:  agentHomes{},
+	})
+}
+
+func skillReviewRights(store *state.State) func() (skilllibrary.Permit, error) {
+	return func() (skilllibrary.Permit, error) {
+		actor, err := store.ActorOfPrincipal(authz.LocalPrincipal)
+		if err != nil {
+			return nil, err
+		}
+		_, change := skillDeskOf(store).Permits(actor)
+		return change, nil
+	}
+}
+
 func skillFamily(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.FamilyNode, error) {
 	circles := skillCircles{store: store}
 	return skillcmd.Family(skillcmd.Needs{
 		Messages: messages,
 		Language: lang,
-		Desk: skilllibrary.NewDesk(skilllibrary.Needs{
-			Library: skillLibraryOf(store),
-			Circles: circles,
-			Uses:    store,
-			Agents:  agentHomes{},
-		}),
+		Desk:     skillDeskOf(store),
 		Acting: func(ctx context.Context) (authz.Actor, error) {
 			return actorOfPrincipal(store, authz.PrincipalFrom(ctx))
 		},

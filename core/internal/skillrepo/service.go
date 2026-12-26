@@ -211,6 +211,9 @@ func (s *Service) apply(ctx context.Context, follow skilllibrary.Follow, checkou
 }
 
 func (s *Service) fail(ctx context.Context, follow skilllibrary.Follow, cause error) Outcome {
+	if errors.Is(cause, context.Canceled) {
+		return Outcome{Follow: follow, Err: cause}
+	}
 	current, err := s.lib.Follow(follow.ID)
 	if err != nil {
 		return Outcome{Follow: follow, Err: cause}

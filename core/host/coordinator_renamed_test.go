@@ -79,7 +79,7 @@ func TestAReportFromARenamedWorkerNamesItsRealBranch(t *testing.T) {
 	if _, err := world.coordinator().Report(t.Context(), contracts.ReportRequest{FromSession: "w2", Summary: "done"}); err != nil {
 		t.Fatal(err)
 	}
-	if told := world.journal.events; len(told) != 1 || !strings.Contains(told[0], "session/inst/w1") {
-		t.Fatalf("report %q, want it to name session/inst/w1", told)
+	if told := world.journal.events; len(told) != 2 || !strings.Contains(told[0], "session/inst/w1") || told[1] != "done:w2:true" {
+		t.Fatalf("report %q, want it to name session/inst/w1, then the worker marked done", told)
 	}
 }

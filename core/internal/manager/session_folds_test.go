@@ -46,7 +46,7 @@ func TestSessionCloseForgetsTheTranscriptFold(t *testing.T) {
 	}
 	path := transcripts.Path(h.PartDir(), "demo")
 	writeFoldTranscript(t, path, foldEarlierCost+foldClosingTurn)
-	if got := h.Transcripts().Tally(path).Cost; got != 1 {
+	if got := h.folds.Tally(path).Cost; got != 1 {
 		t.Fatalf("first fold cost = %v, want 1", got)
 	}
 	alias := linkFoldAlias(t, path)
@@ -58,7 +58,7 @@ func TestSessionCloseForgetsTheTranscriptFold(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFoldTranscript(t, alias, foldRewrittenCost+foldClosingTurn)
-	if got := h.Transcripts().Tally(path).Cost; got != 6 {
+	if got := h.folds.Tally(path).Cost; got != 6 {
 		t.Fatalf("after a close and a same-inode rewrite, Tally cost = %v, want 6 (a stale fold was served)", got)
 	}
 }
@@ -75,7 +75,7 @@ func TestSessionRenameForgetsTheOldTranscriptFold(t *testing.T) {
 	seedTranscriptAndJournal(t, h, old)
 	writeFoldTranscript(t, old, foldEarlierCost+foldClosingTurn)
 	sup.started, sup.stopped = nil, nil
-	if got := h.Transcripts().Tally(old).Cost; got != 1 {
+	if got := h.folds.Tally(old).Cost; got != 1 {
 		t.Fatalf("first fold cost = %v, want 1", got)
 	}
 	alias := linkFoldAlias(t, old)
@@ -87,7 +87,7 @@ func TestSessionRenameForgetsTheOldTranscriptFold(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFoldTranscript(t, alias, foldRewrittenCost+foldClosingTurn)
-	if got := h.Transcripts().Tally(old).Cost; got != 6 {
+	if got := h.folds.Tally(old).Cost; got != 6 {
 		t.Fatalf("after a rename and a same-inode rewrite at the old path, Tally cost = %v, want 6 (a stale fold was served)", got)
 	}
 }

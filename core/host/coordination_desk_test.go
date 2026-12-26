@@ -195,7 +195,7 @@ func TestForgettingASessionEmptiesItsCohort(t *testing.T) {
 	}
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, coordinator: coord, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace})
 	h.goDead("lead")
-	if view, _ := (coordinationReader{coord}).CoordinationView("lead"); view.Expected != 0 {
+	if view, _ := (&coordinatorSlot{coord: coord}).view("lead"); view.Expected != 0 {
 		t.Fatalf("the ended session still expects %d reports", view.Expected)
 	}
 }

@@ -215,6 +215,7 @@ func table() []shelf {
 		{placement{layer: storage}, []string{
 			"core/internal/memory/recallfile",
 			"core/internal/state",
+			"core/internal/state/sessionview",
 		}},
 		{placement{layer: assembly}, []string{
 			"core/host",

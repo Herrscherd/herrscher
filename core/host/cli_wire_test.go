@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
@@ -73,14 +74,14 @@ func TestWiredManagerRefusesAnUnknownAccount(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
+	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil, transcripts.NewCache(discardLogger()))
 	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
 	if _, runErr := create.Run(WithLocalOperator(t.Context()), sessionCreateInput("ghost-session", "ghost")); !errors.Is(runErr, accounts.ErrNotFound) {
 		t.Fatalf("session create with an unknown account: err %v, want accounts.ErrNotFound", runErr)
 	}
 	registerBackendKinds(t, backendfixture.Kind, "otherkind")
 	t.Setenv("HERRSCHER_BACKEND", "")
-	bare := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{}, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
+	bare := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{}, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil, transcripts.NewCache(discardLogger()))
 	bareCreate := mountedLeaf(t, handlerSessionRegistry(t, bare), []string{nsSession, "create"})
 	noVendor := contracts.Input{Args: map[string]string{"name": "ghost-novendor", "account": "ghost"}}
 	if _, runErr := bareCreate.Run(WithLocalOperator(t.Context()), noVendor); !errors.Is(runErr, manager.ErrAccountVendor) {
@@ -99,7 +100,7 @@ func TestWiredSessionVerbsRenderInTheOperatorLanguage(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "budget-fr", Vendor: backendfixture.Kind}, nil); err != nil {
 		t.Fatal(err)
 	}
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind, Language: i18n.French}, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
+	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind, Language: i18n.French}, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil, transcripts.NewCache(discardLogger()))
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountSessionSettingsForTest(t, reg, st, hdl)
 	result, err := reg.Run(principalCtx(t, authz.LocalPrincipal), []string{nsSession, "set-budget"}, contracts.Input{Args: map[string]string{"name": "budget-fr", "cost-cap": "5"}})
@@ -132,7 +133,7 @@ func TestWiredManagerResolvesTheVendorFromTheBackendEnvironment(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
+	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil, transcripts.NewCache(discardLogger()))
 	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
 	noVendor := contracts.Input{Args: map[string]string{"name": "pro-session", "account": "pro"}}
 	if _, runErr := create.Run(WithLocalOperator(t.Context()), noVendor); !errors.Is(runErr, errStopAfterGuard) {
@@ -163,7 +164,7 @@ func TestWiredManagerChecksTheAccountOfAnAgent(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, agents, nil, nil)
+	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, agents, nil, nil, transcripts.NewCache(discardLogger()))
 	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
 	agentInput := contracts.Input{Args: map[string]string{"name": "bot-session", "agent": "bot", "vendor": backendfixture.Kind}}
 
@@ -189,7 +190,7 @@ func TestWiredManagerValidatesMemoryProjectBeforeTheAccount(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
+	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil, transcripts.NewCache(discardLogger()))
 	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
 	input := contracts.Input{Args: map[string]string{"name": "mp-session", "vendor": backendfixture.Kind, "account": "ghost", "memory-project": "a/b"}}
 	_, runErr := create.Run(WithLocalOperator(t.Context()), input)
@@ -220,7 +221,7 @@ func TestWiredManagerRefusesAnAgentOnAnUnregisteredHost(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
 		t.Fatal(err)
 	}
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, agents, nil, nil)
+	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, agents, nil, nil, transcripts.NewCache(discardLogger()))
 	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
 	_, runErr := create.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"name": "far-session", "agent": "far", "vendor": backendfixture.Kind}})
 	if runErr == nil {

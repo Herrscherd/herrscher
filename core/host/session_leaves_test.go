@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func testLeafNames(t *testing.T) func(string) contracts.Name {
@@ -44,7 +45,7 @@ func runSessionLeaf(t *testing.T, reg *cli.Registry, verb string, input contract
 func mountSessionSettingsForTest(t *testing.T, reg *cli.Registry, st *state.State, handler *manager.Handler) {
 	t.Helper()
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	commands, err := sessionSettingsCommands(sessions, fixedLanguage(i18n.English), st, handler, nil, newSessionBudget(st, sessions, transcriptLedger{store: st, folds: handler.Transcripts(), partDir: handler.PartDir()}, discardLogger()))
+	commands, err := sessionSettingsCommands(sessions, fixedLanguage(i18n.English), st, handler, nil, newSessionBudget(st, sessions, transcriptLedger{store: st, folds: transcripts.NewCache(discardLogger()), partDir: handler.PartDir()}, discardLogger()))
 	if err != nil {
 		t.Fatal(err)
 	}

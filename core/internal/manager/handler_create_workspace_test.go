@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestSessionCreateUsesQualifiedTitle(t *testing.T) {
@@ -260,7 +261,7 @@ func TestASessionAdoptingAConversationOfItsGatewayIsAnnouncedThere(t *testing.T)
 
 func TestASessionAdoptingAConversationWithNoAdminAtAllStillStarts(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
-	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st))
+	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st), transcripts.NewCache(quietLog()))
 
 	if _, err := plain(h.sessionCreateRun(localCtx(), args("name", "tg-42", "channel-id", "42", "gateways", "wireless", "shared", "true"))); err != nil {
 		t.Fatalf("create: %v", err)
@@ -291,7 +292,7 @@ func TestCreatingASessionWithoutAnyChannelAdminIsRefusedNotAPanic(t *testing.T) 
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st))
+	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st), transcripts.NewCache(quietLog()))
 
 	for _, input := range []contracts.Input{args("name", "a1"), args("name", "a2", "under", "c1")} {
 		if _, err := h.sessionCreateRun(localCtx(), input); !errors.Is(err, ErrNoChannelAdmin) {
@@ -302,7 +303,7 @@ func TestCreatingASessionWithoutAnyChannelAdminIsRefusedNotAPanic(t *testing.T) 
 
 func TestArchivingWithoutAnyChannelAdminSaysTheChannelStaysOpen(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
-	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st))
+	h := NewHandler(clitext.NewMessages(), nil, &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st), transcripts.NewCache(quietLog()))
 
 	if note := h.tidyChannel(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1", Owned: true}); note == "" {
 		t.Fatal("the channel stayed open without a word")

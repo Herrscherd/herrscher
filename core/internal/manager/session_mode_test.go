@@ -90,25 +90,3 @@ func TestSetModeNeedsAKnownSession(t *testing.T) {
 		t.Fatal("a missing session must be refused")
 	}
 }
-
-func TestGetModeReadsTheStoredStance(t *testing.T) {
-	h, _, _, _, _, st := newTestHandler(t, "")
-	seedModeSession(t, st, "s1", "banyan", "")
-	seedModeSession(t, st, "s2", "banyan", "plan")
-
-	got, err := plain(h.sessionGetModeRun(context.Background(), args("name", "s1")))
-	if err != nil || got != "ask" {
-		t.Fatalf("a session with no stored mode reads %q (%v), want ask", got, err)
-	}
-	got, err = plain(h.sessionGetModeRun(context.Background(), args("name", "s2")))
-	if err != nil || got != "plan" {
-		t.Fatalf("a planning session reads %q (%v), want plan", got, err)
-	}
-}
-
-func TestGetModeRefusesAMissingSession(t *testing.T) {
-	h, _, _, _, _, _ := newTestHandler(t, "")
-	if _, err := h.sessionGetModeRun(context.Background(), args("name", "ghost")); err == nil {
-		t.Fatal("reading the mode of a missing session must fail")
-	}
-}

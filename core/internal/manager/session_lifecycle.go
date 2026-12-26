@@ -135,7 +135,7 @@ func (h *Handler) sessionRenameRun(ctx context.Context, input contracts.Input) (
 		return contracts.Result{}, h.failure(clitext.HostErrMissingTo, nil, ErrMissingTo)
 	}
 	target := slug.Of(raw)
-	if target == "" || !sessionNameRe.MatchString(target) {
+	if target == "" {
 		return contracts.Result{}, &cli.InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64, no /, spaces or ..)"}
 	}
 	sess, exists := h.st.FindSession(name)

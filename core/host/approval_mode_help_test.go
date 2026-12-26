@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 type approvalModeHelpTarget struct {
@@ -52,14 +53,14 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 func mountApprovalModeHelp(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	reg := newRegistry(clitext.NewMessages())
-	handler := manager.NewHandler(clitext.NewMessages(), nil, nil, nil, nil, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), nil, nil, nil, nil)
+	handler := manager.NewHandler(clitext.NewMessages(), nil, nil, nil, nil, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), nil, nil, nil, nil, transcripts.NewCache(discardLogger()))
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	lifecycle, err := sessionLifecycleCommands(handler, clitext.NewMessages(), fixedLanguage(i18n.English), st, consentOver(st, approvalTab), sessionTab, nil)
 	if err != nil {
 		t.Fatalf("sessionLifecycleCommands: %v", err)
 	}
-	settings, err := sessionSettingsCommands(sessionTab, fixedLanguage(i18n.English), st, handler, nil, newSessionBudget(st, sessionTab, transcriptLedger{store: st, folds: handler.Transcripts(), partDir: handler.PartDir()}, discardLogger()))
+	settings, err := sessionSettingsCommands(sessionTab, fixedLanguage(i18n.English), st, handler, nil, newSessionBudget(st, sessionTab, transcriptLedger{store: st, folds: transcripts.NewCache(discardLogger()), partDir: handler.PartDir()}, discardLogger()))
 	if err != nil {
 		t.Fatalf("sessionSettingsCommands: %v", err)
 	}

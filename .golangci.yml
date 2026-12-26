@@ -205,9 +205,6 @@ linters:
       - path: ^connector_browser\.go$
         linters: [gosec]
         text: "^G204:"
-      - path: ^core/internal/manager/session\.go$
-        linters: [misspell]
-        text: "marrage"
       - path: ^core/internal/agent/(agent|store|selftools)\.go$
         linters: [gosec]
         text: "^G(304|204|703):"

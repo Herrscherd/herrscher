@@ -8,26 +8,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
-
-func TestSessionJSONRowStatus(t *testing.T) {
-	if r := sessionRowOf(&state.State{}, state.SessionRoles{}, state.Session{Person: authz.LocalPersonID, Name: "a"}); r.Status != "running" {
-		t.Fatalf("live row status = %q, want running", r.Status)
-	}
-	if r := sessionRowOf(&state.State{}, state.SessionRoles{}, state.Session{Person: authz.LocalPersonID, Name: "a", Archived: true}); r.Status != "archived" {
-		t.Fatalf("archived row status = %q, want archived", r.Status)
-	}
-	if got := sessionRowOf(&state.State{}, state.SessionRoles{}, state.Session{Person: authz.LocalPersonID, Name: "a", ResumeToken: "tok"}); !got.Resumable {
-		t.Fatalf("ResumeToken set → Resumable must be true")
-	}
-	if got := sessionRowOf(&state.State{}, state.SessionRoles{}, state.Session{Person: authz.LocalPersonID, Name: "b"}); got.Resumable {
-		t.Fatalf("no ResumeToken → Resumable must be false")
-	}
-}
 
 func TestArchiveKeepsCloseRemovesTranscript(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")

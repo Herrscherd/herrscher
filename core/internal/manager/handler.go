@@ -43,8 +43,6 @@ type Handler struct {
 	partDir               string
 	folds                 *transcripts.Cache
 	resolveVendor         func(vendor, modelID, cmd string) (string, error)
-	coord                 coordinationReader
-	turns                 turnReader
 	seed                  func(name, task string) bool
 	refuseSeed            func(name, task string)
 	validateModel         func(vendor, modelID string) error
@@ -453,34 +451,14 @@ func (h *Handler) launchVendor(runtime runtimeChoice) (string, error) {
 	return h.resolveVendor(desired, runtime.model, runtime.cmd)
 }
 
-// CoordView mirrors host.CoordinationView so the manager stays decoupled from
-// the host package (no import cycle). The host wires an adapter implementing
-// coordinationReader.
-type CoordView struct {
-	Role     string
-	Lead     string
-	Reported int
-	Expected int
-	Complete bool
-}
-
-type coordinationReader interface {
-	CoordinationView(name string) (CoordView, bool)
-}
-
-type turnReader interface {
-	TurnStartedAt(name string) (time.Time, bool)
-	ActivityOf(name string) (string, bool)
-}
-
 // NewHandler builds a Handler. defaultCmd is the bridge command used when a
 // session is created without an explicit cmd. partDir is the directory under
 // which per-session participant journals live (participants/<name>.log). agents
 // owns the durable agent homes used to provision sessions. mcpSource gives the
-// MCP servers of each session it provisions.
-func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, agents agentStore, st *state.State, defaultCmd, partDir string, defaultGateways []string, validateAccount func(vendor, profile string) error, resolveVendor func(vendor, modelID, cmd string) (string, error), mcpSource MCPSourceOf) *Handler {
-	handler := &Handler{clock: time.Now, projectionRetireBound: SkillProjectionRetireBound, log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, d: d, sup: sup, wt: wt, fg: fg, agents: agents, st: st, mcpSource: mcpSource, defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor}
-	handler.folds = transcripts.NewCache(handler.log)
+// MCP servers of each session it provisions. folds is the transcript reader it
+// shares with every other view of the sessions.
+func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, agents agentStore, st *state.State, defaultCmd, partDir string, defaultGateways []string, validateAccount func(vendor, profile string) error, resolveVendor func(vendor, modelID, cmd string) (string, error), mcpSource MCPSourceOf, folds *transcripts.Cache) *Handler {
+	handler := &Handler{clock: time.Now, projectionRetireBound: SkillProjectionRetireBound, log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, d: d, sup: sup, wt: wt, fg: fg, agents: agents, st: st, mcpSource: mcpSource, defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor, folds: folds}
 	handler.accountCheckBound = AccountCheckTimeout
 	return handler
 }
@@ -502,18 +480,8 @@ func (h *Handler) SetProjectChanges(changes projectChanges) { h.projects = chang
 // SetForges gives the handler the forge connections that serve the forge commands.
 func (h *Handler) SetForges(fg forges) { h.fg = fg }
 
-// Transcripts returns the transcript reader shared by every session view and the budget gate of this handler.
-func (h *Handler) Transcripts() *transcripts.Cache { return h.folds }
-
 // PartDir returns the participants journal directory (used by tests/wiring).
 func (h *Handler) PartDir() string { return h.partDir }
-
-// SetCoordinationReader wires the join-state source used to enrich session list.
-// nil-safe: until set, session list omits the coordination field.
-func (h *Handler) SetCoordinationReader(r coordinationReader) { h.coord = r }
-
-// SetTurnReader wires the running turn start and the parked-turn resume.
-func (h *Handler) SetTurnReader(r turnReader) { h.turns = r }
 
 // SetSeeder wires the live-session seed injector (host.Seed). The daemon calls
 // this; the operator CLI leaves it nil (switch --handoff none still works).

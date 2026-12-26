@@ -342,7 +342,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		connectors: deps.connectors,
 		compaction: settings.compaction,
 	})))
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()), withResumeClaims(deps.handler.ClaimResumedWorkdir), withModels(options.Models))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.folds), withResumeClaims(deps.handler.ClaimResumedWorkdir), withModels(options.Models))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
@@ -375,10 +375,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	runningHub.runtime = options.Runtime
 	runningHub.budget = deps.budget
 	runningHub.voices = deps.voices
-	coord := wireCoordination(runningHub, deps, store, sessions)
-
-	deps.handler.SetCoordinationReader(coordinationReader{coordinator: coord})
-	deps.handler.SetTurnReader(sessions)
+	wireCoordination(runningHub, deps, store, sessions)
 
 	var background sync.WaitGroup
 	defer background.Wait()

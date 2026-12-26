@@ -114,21 +114,6 @@ func (h *Handler) hookAfterMode(ctx context.Context, sess state.Session, gate ap
 	return ""
 }
 
-func (h *Handler) sessionGetModeRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	name, ok := input.Lookup(nameParam)
-	if !ok {
-		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
-	}
-	sess, ok := h.st.FindSession(name)
-	if !ok {
-		return contracts.Result{}, &roster.NotFoundError{Name: name}
-	}
-	if sess.Approvals == "" {
-		return contracts.DataResult(approval.ModeAsk.String()), nil
-	}
-	return contracts.DataResult(sess.Approvals), nil
-}
-
 func (h *Handler) setModeReply(sess state.Session, mode string, gate approvalGate) string {
 	reply := h.text(clitext.SessionModeSet, clitext.Params{clitext.ParamName: sess.Name, clitext.ParamMode: mode})
 	if !gate.enforced {

@@ -47,6 +47,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
+	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 	"github.com/Herrscherd/herrscher/core/service"
@@ -114,7 +115,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	skillNode, err := skillFamily(sessions.messages, options.live.Get, hostState)
+	skillNode, err := skillFamily(sessions.messages, options.live.Get, hostState, sessions.memories)
 	if err != nil {
 		return err
 	}
@@ -172,6 +173,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	voices := agent.NewDirectory(agents, os.Environ(), operatorLogger(options.Warnings))
 	keeper := mcpregistry.NewKeeper(vault.DefaultDir())
 	sessions.keeper = keeper
+	sessions.memories = options.memorySource(sessions.messages)
 	folds := transcripts.NewCache(operatorLogger(options.Warnings))
 	hdl := newManagerHandler(ctx, sessions.messages, deps, options, partDir, hostState, sup, worktrees, agents, models, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)), folds)
 	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, options.sshVersion, instID, worktrees, sessions, models, options.workspaces, options.backendEnabled())
@@ -230,7 +232,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	lot = append(lot, handoff)
 	placer := newHostPlacer(sessions.messages, hostState, newPlacement(hostState, hostDialer(sessions.messages, options.live.Get, options.Warnings, options.Runtime, options.sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, options.workspaces)
-	moves := newSessionMover(ctx, moveAssembly{messages: sessions.messages, lang: options.live.Get, store: hostState, sessions: sessions, supervisor: sup, placer: placer, partDir: partDir})
+	moves := newSessionMover(ctx, moveAssembly{messages: sessions.messages, lang: options.live.Get, store: hostState, sessions: sessions, supervisor: sup, placer: placer, partDir: partDir, approvals: approvals})
 	mcpServers := newMCPRegistry(
 		mcpAgents{messages: sessions.messages, lang: options.live.Get, agents: agents},
 		mcpSessions{messages: sessions.messages, lang: options.live.Get, store: hostState, table: sessions, refresher: hdl},
@@ -262,7 +264,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	err = admitPluginVerbs(mountPluginMemoryCommands(reg, sessions.messages, contracts.Default.Plugins()), options, sessions)
+	err = admitPluginVerbs(mountPluginMemoryCommands(reg, sessions.messages, contracts.Default.Plugins(), sessions.memories), options, sessions)
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -294,7 +296,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState, desk, leaves); err != nil {
 		return err
 	}
-	if err := mountMemoryFamily(reg, sessions.messages, options.live.Get, hostState); err != nil {
+	if err := mountMemoryFamily(reg, sessions.messages, options.live.Get, hostState, sessions.memories); err != nil {
 		return err
 	}
 	if err := mountScheduleFamily(reg, sessions.messages, options.live.Get, hostState, agents, schedSlot); err != nil {
@@ -463,6 +465,7 @@ func wireSupervisor(sup *supervisor.Supervisor, layout RuntimeLayout, store *sta
 // terminal-only one. One set can only ever answer the first.
 func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, options Options) (*cli.Registry, error) {
 	options.sshVersion = runner.NewSSHVersion()
+	options.sessionSocket = daemonlink.NamedSocket()
 	lang := options.operatorLanguage()
 	hostState, err := loadOperatorState(options)
 	if err != nil {
@@ -630,6 +633,17 @@ func splitPluginRefusals(err error) ([]error, error) {
 		hard = append(hard, branchHard)
 	}
 	return refusals, errors.Join(hard...)
+}
+
+func (options Options) configuredLanguage() func() (string, error) {
+	path := configPathOr(options.ConfigPath)
+	return func() (string, error) {
+		cfg, err := config.Load(path)
+		if err != nil {
+			return "", err
+		}
+		return language.Setting(cfg.Language), nil
+	}
 }
 
 func (options Options) backendEnabled() func(vendor string) (bool, error) {

@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"io"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -156,6 +157,16 @@ func (m *skillsInMemory) Search(context.Context, contracts.Query) ([]contracts.N
 	return append([]contracts.Node(nil), m.nodes...), nil
 }
 
+type heldMemory struct {
+	mem contracts.Memory
+}
+
+func (h heldMemory) borrow(context.Context) (contracts.Memory, io.Closer, error) {
+	return h.mem, io.NopCloser(nil), nil
+}
+
+func (heldMemory) explain(cause error) error { return cause }
+
 func TestSkillPendingAnnouncesASkillCreatedBeforeTheFirstInterval(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		notices, got := recordedNotices()
@@ -164,7 +175,7 @@ func TestSkillPendingAnnouncesASkillCreatedBeforeTheFirstInterval(t *testing.T) 
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			newSkillWatch(nil, notices).watch(ctx, mem)
+			newSkillWatch(heldMemory{mem}, notices).run(ctx)
 		}()
 
 		time.Sleep(time.Minute)

@@ -19,9 +19,16 @@ const thisMachine = "here"
 var errDisk = errors.New("the disk is read only")
 
 type askedMover struct {
-	receipt relocation.Receipt
-	err     error
-	asked   []relocation.Request
+	receipt  relocation.Receipt
+	forecast relocation.Forecast
+	err      error
+	asked    []relocation.Request
+	checked  []relocation.Request
+}
+
+func (m *askedMover) Check(_ context.Context, request relocation.Request) relocation.Forecast {
+	m.checked = append(m.checked, request)
+	return m.forecast
 }
 
 func (m *askedMover) Move(_ context.Context, request relocation.Request) (relocation.Receipt, error) {
@@ -31,6 +38,11 @@ func (m *askedMover) Move(_ context.Context, request relocation.Request) (reloca
 
 func dispatch(t *testing.T, mover Mover, lang i18n.Language, principal authz.Principal, args ...string) (string, error) {
 	t.Helper()
+	return dispatchAs(t, mover, lang, principal, false, args...)
+}
+
+func dispatchAs(t *testing.T, mover Mover, lang i18n.Language, principal authz.Principal, asJSON bool, args ...string) (string, error) {
+	t.Helper()
 	messages := clitext.NewMessages()
 	var failures []error
 	name := func(verb string) contracts.Name { return cli.TreeName(verb, &failures) }
@@ -39,6 +51,10 @@ func dispatch(t *testing.T, mover Mover, lang i18n.Language, principal authz.Pri
 		Mover:     mover,
 		Language:  func(string) i18n.Language { return lang },
 		LocalHost: thisMachine,
+		Explain: func(lang i18n.Language, refusal error) error {
+			text, _ := messages.ErrorText(lang, refusal)
+			return cli.Phrase(text, refusal)
+		},
 	})
 	reg := cli.NewRegistry(messages)
 	family := contracts.Family(name("session"), contracts.RoleOperator, leaf)
@@ -47,7 +63,7 @@ func dispatch(t *testing.T, mover Mover, lang i18n.Language, principal authz.Pri
 	}
 	argv := append([]string{"session", "move"}, args...)
 	result, err := reg.Dispatch(authz.WithPrincipal(t.Context(), principal), argv)
-	return cli.Render(messages, result, err, false, lang)
+	return cli.Render(messages, result, err, asJSON, lang)
 }
 
 func local() authz.Principal {

@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
@@ -155,5 +156,28 @@ func TestAPostponedMoveThatFailedIsToldToItsSession(t *testing.T) {
 	want := "alpha: le déplacement de alpha vers spare n'a pas eu lieu, la session reste sur son hôte d'origine : " + reason
 	if len(told) != 1 || !strings.Contains(told[0], want) {
 		t.Fatalf("told = %q, want one notice with %q", told, want)
+	}
+}
+
+func TestTheMoveCheckPhrasesTheRefusalOfTheHost(t *testing.T) {
+	closed := provisioned("spare")
+	closed.AllProjects, closed.Projects = false, []string{"other"}
+	reg := moveRegistry(t, moveState(t, closed))
+	text, err := dispatchText(WithLocalOperator(t.Context()), reg, []string{"session", "move", "--name", "alpha", "--host", "spare", "--check"})
+	want := `the project is not on the allowed list of the host: "demo" on host "spare"`
+	if err != nil || text != want {
+		t.Fatalf("text = %q, %v, want %q", text, err, want)
+	}
+}
+
+func TestASessionAwaitsAnApprovalOnlyForItsOwnQuestion(t *testing.T) {
+	approvals := testApprovals(t)
+	askAndWait(t, approvals, "alpha", approval.Request{Tool: "Bash", Subject: "make"})
+	awaiting := awaitingApproval(approvals)
+	if !awaiting("alpha") || awaiting("beta") {
+		t.Fatalf("alpha awaits %v, beta awaits %v, want only alpha", awaiting("alpha"), awaiting("beta"))
+	}
+	if awaitingApproval(nil)("alpha") {
+		t.Fatal("a daemon without approvals reported one waiting")
 	}
 }

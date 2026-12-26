@@ -50,7 +50,7 @@ func skillTestSessionStore(t *testing.T) *state.State {
 
 func skillTestHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
-	node, err := skillFamily(clitext.NewMessages(), func() i18n.Language { return i18n.English }, st)
+	node, err := skillFamily(clitext.NewMessages(), func() i18n.Language { return i18n.English }, st, localMemory{messages: clitext.NewMessages()})
 	if err != nil {
 		t.Fatal(err)
 	}

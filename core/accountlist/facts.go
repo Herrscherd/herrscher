@@ -28,11 +28,6 @@ const (
 	AuthKey          AuthMode = "key"
 )
 
-var (
-	limitsStatuses = []LimitsStatus{LimitsReady, LimitsUnavailable, LimitsFailed}
-	authModes      = []AuthMode{AuthSubscription, AuthKey}
-)
-
 const maxLimitRows = 8
 
 // LimitRow is one limit of an account: its window, what share of it is used and when it resets.
@@ -55,10 +50,10 @@ type Facts struct {
 }
 
 func (f Facts) trusted() Facts {
-	if !slices.Contains(limitsStatuses, f.Status) {
+	if !slices.Contains([]LimitsStatus{LimitsReady, LimitsUnavailable, LimitsFailed}, f.Status) {
 		f.Status = ""
 	}
-	if !slices.Contains(authModes, f.AuthMode) {
+	if !slices.Contains([]AuthMode{AuthSubscription, AuthKey}, f.AuthMode) {
 		f.AuthMode = ""
 	}
 	if !ValidLabel(f.Plan) {
@@ -109,8 +104,6 @@ const (
 	keyHintTail      = 4
 )
 
-var keyPrefixes = []string{"sk-proj", "sk-ant", "sk"}
-
 // KeyHint is the public start and the last characters of an API key, as a listing shows it. It is empty when the key is too short to be recognised.
 func KeyHint(key string) string {
 	if len(key) < keyHintMinLength {
@@ -120,7 +113,7 @@ func KeyHint(key string) string {
 }
 
 func publicPrefix(key string) string {
-	for _, prefix := range keyPrefixes {
+	for _, prefix := range []string{"sk-proj", "sk-ant", "sk"} {
 		if strings.HasPrefix(key, prefix+"-") {
 			return prefix
 		}

@@ -39,14 +39,14 @@ func (s State) Text(text *clitext.Translator) string {
 
 // Account is one account of a machine. Name is contracts.NativeProfile for the login the vendor CLI keeps outside the profiles.
 type Account struct {
+	Facts
+
 	Vendor  string `json:"vendor"`
 	Name    string `json:"name"`
 	Default bool   `json:"default,omitempty"`
 	State   State  `json:"state"`
 	Login   string `json:"login,omitempty"`
 	Label   string `json:"label,omitempty"`
-
-	Facts
 }
 
 const maxLoginLength = 254
@@ -103,7 +103,7 @@ func Parse(answer []byte) (List, error) {
 		if !ValidLabel(listed[idx].Label) {
 			listed[idx].Label = ""
 		}
-		listed[idx].Facts = listed[idx].Facts.trusted()
+		listed[idx].Facts = listed[idx].trusted()
 	}
 	return listed, nil
 }
@@ -118,8 +118,8 @@ func (l List) RenderText(messages *clitext.Messages, lang i18n.Language) (string
 // Lines returns the line of each account.
 func (l List) Lines(text *clitext.Translator) []string {
 	lines := make([]string, 0, len(l))
-	for _, account := range l {
-		lines = append(lines, account.line(text))
+	for index := range l {
+		lines = append(lines, l[index].line(text))
 	}
 	return lines
 }

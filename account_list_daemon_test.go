@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"reflect"
+	"slices"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -29,7 +29,7 @@ func localListing(vendor string, called *bool) func(context.Context) (contracts.
 
 func forwarding(out string, handled bool, err error) func(context.Context, []string) (string, bool, error) {
 	return func(_ context.Context, argv []string) (string, bool, error) {
-		if !reflect.DeepEqual(argv, []string{"account", "list", "--json"}) {
+		if !slices.Equal(argv, []string{"account", "list", "--json"}) {
 			return "", false, errors.New("unexpected argv")
 		}
 		return out, handled, err

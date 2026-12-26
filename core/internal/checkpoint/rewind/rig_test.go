@@ -50,10 +50,10 @@ func newRig(t *testing.T) *rig {
 	t.Helper()
 	repo := t.TempDir()
 	r := &rig{t: t, repo: repo, store: &checkpoint.Store{}, daemon: true, talks: conversation.Store{Backend: backendfixture.Kind, Home: t.TempDir()}}
-	r.git("init", "-q")
+	r.git(r.t.Context(), "init", "-q")
 	r.write(repo, "v1\n")
-	r.git("add", "-A")
-	r.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init")
+	r.git(r.t.Context(), "add", "-A")
+	r.git(r.t.Context(), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init")
 	r.sessions = map[string]rewind.Session{source: {Name: source, Key: "inc-alpha", Worktree: repo, Dir: repo, ResumeToken: sourceToken}}
 	r.desk = rewind.NewDesk(rewind.Needs{
 		Messages:      clitext.NewMessages(),
@@ -82,7 +82,7 @@ func (r *rig) claimIdle(string) (func(), bool) {
 	return func() { r.held-- }, true
 }
 
-func (r *rig) Fork(_ context.Context, _, name, base string) error {
+func (r *rig) Fork(ctx context.Context, _, name, base string) error {
 	if r.forkErr != nil {
 		return r.forkErr
 	}
@@ -90,7 +90,7 @@ func (r *rig) Fork(_ context.Context, _, name, base string) error {
 	if !r.bare {
 		fork.Worktree = filepath.Join(r.t.TempDir(), name)
 		fork.Dir = fork.Worktree
-		r.git("worktree", "add", "-q", fork.Worktree, "-b", name, base)
+		r.git(ctx, "worktree", "add", "-q", fork.Worktree, "-b", name, base)
 	}
 	r.sessions[name] = fork
 	return nil
@@ -107,9 +107,9 @@ func (r *rig) Resume(name, token string) error {
 	return r.resumeErr
 }
 
-func (r *rig) git(args ...string) {
+func (r *rig) git(ctx context.Context, args ...string) {
 	r.t.Helper()
-	cmd := gitenv.Command(r.t.Context(), args...)
+	cmd := gitenv.Command(ctx, args...)
 	cmd.Dir = r.repo
 	if out, err := cmd.CombinedOutput(); err != nil {
 		r.t.Fatalf("git %v: %s: %v", args, out, err)

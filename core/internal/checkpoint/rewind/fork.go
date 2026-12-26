@@ -53,7 +53,7 @@ func (d *Desk) bringTo(ctx context.Context, daemon Daemon, name string, source S
 	if err != nil || fork.Worktree == "" {
 		return d.needs.Messages.CausedFailure(i18n.English, ErrForkNoWorktree, clitext.ForkFailed, clitext.Params{clitext.ParamName: name})
 	}
-	if err := d.needs.Store.Materialize(ctx, fork.Worktree, entry.Commit); err != nil {
+	if err = d.needs.Store.Materialize(ctx, fork.Worktree, entry.Commit); err != nil {
 		return d.needs.Messages.CausedFailure(i18n.English, err, clitext.ForkCheckpointNotApplied, clitext.Params{clitext.ParamName: name, clitext.ParamPosition: entry.Index})
 	}
 	token, err := d.carry(source, entry, fork.Dir)

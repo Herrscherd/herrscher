@@ -109,55 +109,55 @@ type Session struct {
 
 // New puts the parts of a session together. Nothing runs until Run is called.
 func New(needs Needs) *Session {
-	s := &Session{
+	session := &Session{
 		Name:      needs.Name,
 		Audience:  audience.New(needs.Channel, needs.Following),
 		Tongue:    voice.NewTongue(needs.Messages, needs.Language, needs.Operator),
 		Signature: voice.NewSignature(needs.Incarnation, needs.Agent),
 		needs:     needs,
 	}
-	s.Bridge = bridgecall.New(bridgecall.Needs{Link: needs.Link, GiveUp: func() { s.Engine.Interrupt() }})
-	s.Salons = s.listener()
-	s.Delivery = delivery.New(delivery.Needs{
+	session.Bridge = bridgecall.New(bridgecall.Needs{Link: needs.Link, GiveUp: func() { session.Engine.Interrupt() }})
+	session.Salons = session.listener()
+	session.Delivery = delivery.New(delivery.Needs{
 		Session:  needs.Name,
-		Audience: s.Audience,
+		Audience: session.Audience,
 		Quiet:    needs.Quiet,
-		Stamp:    s.Signature.Stamp,
-		Language: s.Tongue.Language,
-		Spoken:   s.Tongue.Spoken,
+		Stamp:    session.Signature.Stamp,
+		Language: session.Tongue.Language,
+		Spoken:   session.Tongue.Spoken,
 		After:    needs.After,
 		Log:      needs.Log,
 	})
-	s.Voice = voice.New(voice.Needs{
+	session.Voice = voice.New(voice.Needs{
 		Session:   needs.Name,
-		Audience:  s.Audience,
-		Delivery:  s.Delivery,
+		Audience:  session.Audience,
+		Delivery:  session.Delivery,
 		Quiet:     needs.Quiet,
-		Signature: s.Signature,
-		Tongue:    s.Tongue,
+		Signature: session.Signature,
+		Tongue:    session.Tongue,
 		Files:     needs.Files,
 		Senders:   needs.Senders,
 		Publish:   needs.Publish,
 		Log:       needs.Log,
 	})
-	s.Backlog = backlog.New(backlog.Needs{
+	session.Backlog = backlog.New(backlog.Needs{
 		Session:  needs.Name,
 		Capacity: needs.Capacity,
 		Patience: needs.Patience,
 		Store:    needs.Kept,
 		Refusal:  func() pause.Reason { return needs.Allowance().Reason },
 		DayCap:   needs.DayCap,
-		Voice:    s.Voice,
-		Announce: func(event contracts.Event) { needs.Publish(s.Signature.Own(event)) },
-		Text:     s.Tongue.Text,
+		Voice:    session.Voice,
+		Announce: func(event contracts.Event) { needs.Publish(session.Signature.Own(event)) },
+		Text:     session.Tongue.Text,
 		Now:      needs.Now,
 		After:    needs.After,
 		Log:      needs.Log,
 	})
-	s.Compaction = s.compactor()
-	s.SignIns = s.gate()
-	s.Engine = s.engine()
-	return s
+	session.Compaction = session.compactor()
+	session.SignIns = session.gate()
+	session.Engine = session.engine()
+	return session
 }
 
 func (s *Session) compactor() *compaction.Runner {

@@ -2,6 +2,7 @@ package state
 
 import contracts "github.com/Herrscherd/herrscher-contracts"
 
+// ReviewingAs reports whether a review of a pull request runs under the name and incarnation given.
 func (s *State) ReviewingAs(name, incarnation string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -13,6 +14,7 @@ func (s *State) ReviewingAs(name, incarnation string) bool {
 	return false
 }
 
+// OpenPullRequestsOf counts the open pull requests of a session and of its descendants.
 func (s *State) OpenPullRequestsOf(name string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()

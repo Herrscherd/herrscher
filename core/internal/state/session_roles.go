@@ -2,45 +2,54 @@ package state
 
 import contracts "github.com/Herrscherd/herrscher-contracts"
 
-// ReviewingAs reports whether a review of a pull request runs under the name and incarnation given.
-func (s *State) ReviewingAs(name, incarnation string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for idx := range s.Sessions {
-		if s.Sessions[idx].AgentReview.RunningBy(name, incarnation) {
-			return true
-		}
-	}
-	return false
+type reviewerRun struct {
+	name        string
+	incarnation string
 }
 
-// OpenPullRequestsOf counts the open pull requests of a session and of its descendants.
-func (s *State) OpenPullRequestsOf(name string) int {
+// SessionRoles is the review and pull request picture of every session, read in one pass.
+type SessionRoles struct {
+	reviewers map[reviewerRun]bool
+	open      map[string]map[int]bool
+}
+
+// ReadSessionRoles reads the review and pull request picture of every session under one lock.
+func (s *State) ReadSessionRoles() SessionRoles {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	open := make(map[int]bool)
+	roles := SessionRoles{reviewers: make(map[reviewerRun]bool), open: make(map[string]map[int]bool)}
 	for idx := range s.Sessions {
 		session := s.Sessions[idx]
-		if session.PullRequest == 0 || session.PullRequestState != contracts.PullRequestOpen {
-			continue
+		if session.AgentReview.Running() {
+			roles.reviewers[reviewerRun{name: session.AgentReview.Session, incarnation: session.AgentReview.Incarnation}] = true
 		}
-		if s.descendsFromLocked(session.Name, name) {
-			open[session.PullRequest] = true
+		if session.PullRequest != 0 && session.PullRequestState == contracts.PullRequestOpen {
+			s.markOpenLocked(roles.open, session.Name, session.PullRequest)
 		}
 	}
-	return len(open)
+	return roles
 }
 
-func (s *State) descendsFromLocked(session, ancestor string) bool {
+func (s *State) markOpenLocked(open map[string]map[int]bool, name string, pullRequest int) {
 	for range len(s.Sessions) {
-		if session == ancestor {
-			return true
+		if open[name] == nil {
+			open[name] = make(map[int]bool)
 		}
-		idx, found := s.sessionIndexLocked(session)
+		open[name][pullRequest] = true
+		idx, found := s.sessionIndexLocked(name)
 		if !found || s.Sessions[idx].Parent == "" {
-			return false
+			return
 		}
-		session = s.Sessions[idx].Parent
+		name = s.Sessions[idx].Parent
 	}
-	return false
+}
+
+// Reviewing reports whether a review of a pull request runs under the name and incarnation given.
+func (r SessionRoles) Reviewing(name, incarnation string) bool {
+	return r.reviewers[reviewerRun{name: name, incarnation: incarnation}]
+}
+
+// OpenPullRequests counts the open pull requests of a session and of its descendants.
+func (r SessionRoles) OpenPullRequests(name string) int {
+	return len(r.open[name])
 }

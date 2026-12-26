@@ -14,6 +14,9 @@ func TestAForwardedSeedLeavesTheTaskDoneMarkToTheDaemon(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "w1"}, nil); err != nil {
 		t.Fatal(err)
 	}
+	if err := st.SetTaskDone("w1", true); err != nil {
+		t.Fatal(err)
+	}
 	var forwarded []string
 	forward := func(_ context.Context, _ string, argv []string) (string, bool, error) {
 		forwarded = argv
@@ -34,7 +37,7 @@ func TestAForwardedSeedLeavesTheTaskDoneMarkToTheDaemon(t *testing.T) {
 	if !ok {
 		t.Fatal("session w1 vanished")
 	}
-	if sess.TaskDone {
-		t.Fatal("a forwarded seed marked the task done in this process, want the daemon to own that mark")
+	if !sess.TaskDone {
+		t.Fatal("a forwarded seed touched the task done mark in this process, want the daemon to own that mark")
 	}
 }

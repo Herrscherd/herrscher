@@ -3,6 +3,7 @@ package host
 import (
 	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -32,5 +33,14 @@ func TestTheActivityLineIsBounded(t *testing.T) {
 	line.note(contracts.Event{T: eventwire.EventThinking, Text: strings.Repeat("a", timeline.MaxFieldBytes*3)})
 	if got := line.current(); len(got) > timeline.MaxFieldBytes {
 		t.Fatalf("activity holds %d bytes, want at most %d", len(got), timeline.MaxFieldBytes)
+	}
+}
+
+func TestOpeningATurnClearsThePreviousActivity(t *testing.T) {
+	d, _, _ := newParkingDriver(t, &switchGate{})
+	d.activity.note(contracts.Event{T: eventwire.EventThinking, Text: "lecture du tour précédent"})
+	d.openTurn(time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC))
+	if got := d.activity.current(); got != "" {
+		t.Fatalf("activity = %q before any frame of the new turn, want nothing", got)
 	}
 }

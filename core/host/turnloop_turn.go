@@ -227,7 +227,6 @@ func (d *sessionDriver) settleTurn() {
 
 func (d *sessionDriver) awaitTurn(ctx context.Context, guard tokenGuard) bool {
 	d.metrics.TurnStarted()
-	d.activity.reset()
 	turnStart := time.Now()
 	live := 0
 	var files outbox.Frame

@@ -14,14 +14,14 @@ import (
 )
 
 func TestSessionJSONRow_PausedStatusFromReason(t *testing.T) {
-	row := sessionRowOf(&state.State{}, state.Session{Name: "game", PausedReason: pause.Cost})
+	row := sessionRowOf(&state.State{}, state.SessionRoles{}, state.Session{Name: "game", PausedReason: pause.Cost})
 	if row.Status != "paused" {
 		t.Fatalf("status = %q, want paused", row.Status)
 	}
 }
 
 func TestSessionJSONRow_ArchivedBeatsPaused(t *testing.T) {
-	row := sessionRowOf(&state.State{}, state.Session{Name: "game", PausedReason: pause.Cost, Archived: true})
+	row := sessionRowOf(&state.State{}, state.SessionRoles{}, state.Session{Name: "game", PausedReason: pause.Cost, Archived: true})
 	if row.Status != "archived" {
 		t.Fatalf("status = %q, want archived", row.Status)
 	}
@@ -91,10 +91,10 @@ func TestCohortTotals_SubscriptionMembersCountOnlyWhenSwitched(t *testing.T) {
 }
 
 func TestSessionJSONRow_TaskDoneFollowsTheSession(t *testing.T) {
-	if row := sessionRowOf(&state.State{}, state.Session{Name: "game", TaskDone: true}); !row.TaskDone {
+	if row := sessionRowOf(&state.State{}, state.SessionRoles{}, state.Session{Name: "game", TaskDone: true}); !row.TaskDone {
 		t.Fatal("row lacks taskDone of a session that delivered its report")
 	}
-	if row := sessionRowOf(&state.State{}, state.Session{Name: "game"}); row.TaskDone {
+	if row := sessionRowOf(&state.State{}, state.SessionRoles{}, state.Session{Name: "game"}); row.TaskDone {
 		t.Fatal("row reports taskDone for a session that delivered nothing")
 	}
 }
@@ -106,16 +106,16 @@ func TestSessionJSONRow_ReviewRoleAndOpenPullRequestsFollowTheState(t *testing.T
 		t.Fatal(err)
 	}
 	reviewer := state.Session{Name: "rev", Incarnation: "i1"}
-	if row := sessionRowOf(store, reviewer); row.Role != protocol.SessionPurposeReview {
+	if row := sessionRowOf(store, store.ReadSessionRoles(), reviewer); row.Role != protocol.SessionPurposeReview {
 		t.Fatalf("role = %q, want review for the reviewer of a running review", row.Role)
 	}
-	if row := sessionRowOf(store, state.Session{Name: "pr"}); row.OpenPullRequests != 1 || row.Role != "" {
+	if row := sessionRowOf(store, store.ReadSessionRoles(), state.Session{Name: "pr"}); row.OpenPullRequests != 1 || row.Role != "" {
 		t.Fatalf("row of the pull request session = open %d role %q, want open 1 and no role", row.OpenPullRequests, row.Role)
 	}
 }
 
 func TestSessionJSONRow_PreviousAgentsTotalIsTheCountNotTheKeptList(t *testing.T) {
-	if row := sessionRowOf(&state.State{}, state.Session{Name: "lead", PreviousAgentsTotal: 23}); row.PreviousAgentsTotal != 23 {
+	if row := sessionRowOf(&state.State{}, state.SessionRoles{}, state.Session{Name: "lead", PreviousAgentsTotal: 23}); row.PreviousAgentsTotal != 23 {
 		t.Fatalf("previousAgentsTotal = %d, want 23", row.PreviousAgentsTotal)
 	}
 }

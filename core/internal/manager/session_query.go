@@ -73,7 +73,7 @@ func pauseReasonOf(reason pause.Reason) protocol.SessionPauseReason {
 	return protocol.SessionPauseReason(reason.String())
 }
 
-func sessionRowOf(store *state.State, session state.Session) protocol.SessionRow {
+func sessionRowOf(store *state.State, roles state.SessionRoles, session state.Session) protocol.SessionRow {
 	status := protocol.SessionRunning
 	if session.PausedReason != 0 {
 		status = protocol.SessionPaused
@@ -87,8 +87,8 @@ func sessionRowOf(store *state.State, session state.Session) protocol.SessionRow
 		Host: session.Host, Account: session.Account,
 		Title: session.Title, Resumable: session.ResumeToken != "", TaskDone: session.TaskDone,
 	}
-	row.OpenPullRequests = store.OpenPullRequestsOf(session.Name)
-	if store.ReviewingAs(session.Name, session.Incarnation) {
+	row.OpenPullRequests = roles.OpenPullRequests(session.Name)
+	if roles.Reviewing(session.Name, session.Incarnation) {
 		row.Role = protocol.SessionPurposeReview
 	}
 	row.Follows = followsOf(session)
@@ -110,17 +110,21 @@ func sessionRowOf(store *state.State, session state.Session) protocol.SessionRow
 
 func (h *Handler) sessionListRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	sessions := h.st.SnapshotSessions()
-	rows := h.sessionBaseRows(sessions)
+	var roles state.SessionRoles
+	if input.JSON {
+		roles = h.st.ReadSessionRoles()
+	}
+	rows := h.sessionBaseRows(sessions, roles)
 	if input.JSON {
 		h.enrichSessionRows(ctx, sessions, rows)
 	}
 	return cli.Rendered(cli.Rows(rows), staticText(h.sessionListText(sessions))), nil
 }
 
-func (h *Handler) sessionBaseRows(sessions []state.Session) []protocol.SessionRow {
+func (h *Handler) sessionBaseRows(sessions []state.Session, roles state.SessionRoles) []protocol.SessionRow {
 	rows := make([]protocol.SessionRow, 0, len(sessions))
 	for i := range sessions {
-		rows = append(rows, sessionRowOf(h.st, sessions[i]))
+		rows = append(rows, sessionRowOf(h.st, roles, sessions[i]))
 	}
 	return rows
 }
@@ -207,7 +211,11 @@ func (h *Handler) sessionWhoRun(ctx context.Context, input contracts.Input) (con
 	if !exists {
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
-	row := sessionRowOf(h.st, sess)
+	var roles state.SessionRoles
+	if input.JSON {
+		roles = h.st.ReadSessionRoles()
+	}
+	row := sessionRowOf(h.st, roles, sess)
 	var ids []string
 	if input.JSON {
 		h.attachUsage(ctx, &row)

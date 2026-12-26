@@ -79,7 +79,9 @@ a gateway to fill it in.
 
 - `taskDone` is `true` once the session's report reached its parent. The mark is set
   only when the delivery succeeds: a report the parent never received leaves it unset.
-  The next turn of the session clears it, and so does an announced interrupted turn.
+  The turn that opens after the delivery clears it. When the session announces an
+  interrupted turn before it, the mark stays if that notice cannot be written to the
+  transcript.
   It is omitted while false.
 - `role` is `review` while the session is reviewing a pull request: its review is
   running, under the name and incarnation of this session. It is omitted for any other

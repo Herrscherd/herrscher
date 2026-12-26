@@ -7,13 +7,13 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/foldertest"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
@@ -35,7 +35,7 @@ func (localHosts) EnsureProject(context.Context, string, string, string) error {
 func machineOver(t *testing.T) (workplace.Machine, string) {
 	t.Helper()
 	root := t.TempDir()
-	machine, err := workplaceview.Machines{Hosts: localHosts{worktree.NewWorktreer(clitext.NewMessages(), "inst"), root}}.On("")
+	machine, err := workplaceview.Machines{Hosts: localHosts{foldertest.Worktrees(), root}}.On("")
 	if err != nil {
 		t.Fatal(err)
 	}

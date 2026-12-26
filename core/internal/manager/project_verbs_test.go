@@ -143,6 +143,7 @@ func TestSessionCreateRegistersAnUnknownProjectOnlyOnceTheSessionIsSaved(t *test
 		t.Fatal(err)
 	}
 	h.st = st
+	h.places = placesOver(h, hostsOf(t, h), &fakeForge{})
 
 	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "fresh"))
 	if !errors.Is(err, errSessionWrite) {

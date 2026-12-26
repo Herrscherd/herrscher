@@ -48,7 +48,7 @@ func recordOpenings(ctx context.Context, aff affordances, event contracts.Event,
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), openingTimeout)
 	defer cancel()
 	if err := sink.Record(recordCtx, openings); err != nil {
-		aff.log.Warn("skill openings not recorded; the turn goes on", "err", err)
+		aff.log.Warn("recording the skill openings reported an error; the turn goes on", "err", err)
 	}
 }
 

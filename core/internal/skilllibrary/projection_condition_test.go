@@ -1,6 +1,7 @@
 package skilllibrary
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -122,5 +123,21 @@ func TestProjectionReportsNoVersionForACopyItCouldNotPlace(t *testing.T) {
 	}
 	if version, ok := report.Placed["web"]; ok {
 		t.Fatalf("Placed[web] = %d, want no version for a copy that is not there", version)
+	}
+}
+
+func TestProjectionReportsTheVersionInPlaceWhenTheNextOneCannotBeStaged(t *testing.T) {
+	lib, _ := libraryWithSkills(t, "web")
+	base := projectionBase(t)
+	projectSession(t, lib, base, "alpha", "web")
+	standings := activeWeb(t, lib)
+	standings[0].Current.Number = 2
+	standings[0].Current.Digest = "missing"
+	report, err := projectRaw(lib, base, standings)
+	if !errors.Is(err, ErrUnknownVersion) {
+		t.Fatalf("err = %v, want ErrUnknownVersion", err)
+	}
+	if version := report.Placed["web"]; version != 1 {
+		t.Fatalf("Placed[web] = %d, want the version 1 still in place", version)
 	}
 }

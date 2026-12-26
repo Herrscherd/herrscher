@@ -2,6 +2,7 @@ package skillopening
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -191,5 +192,23 @@ func TestRecordKeepsTheOpeningWhenTheDayBeforeCannotBeRead(t *testing.T) {
 	}
 	if len(got) != 1 {
 		t.Fatalf("Openings = %+v, want the opening of the day kept", got)
+	}
+}
+
+func TestRecordStillPrunesWhenTheDayBeforeCannotBeRead(t *testing.T) {
+	store := storeIn(t)
+	yesterday := filepath.Join(store.Dir, dayfiles.FileName(openingNow().AddDate(0, 0, -1)))
+	if err := os.MkdirAll(yesterday, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	expired := filepath.Join(store.Dir, dayfiles.FileName(openingNow().Add(-Retention).AddDate(0, 0, -2)))
+	if err := os.WriteFile(expired, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Record(context.Background(), []Opening{openingAt(openingNow(), "deploy", "s1", "t1")}); err == nil {
+		t.Fatal("Record = nil, want the unreadable day reported")
+	}
+	if _, err := os.Stat(expired); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("Stat(expired day) = %v, want the day past retention pruned", err)
 	}
 }

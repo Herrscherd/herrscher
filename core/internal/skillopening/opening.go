@@ -52,12 +52,12 @@ func (s Store) Record(ctx context.Context, openings []Opening) error {
 		name := dayfiles.FileName(openings[index].Time)
 		byDay[name] = append(byDay[name], openings[index])
 	}
+	errs := make([]error, 0, len(byDay)+1)
 	for _, name := range slices.Sorted(maps.Keys(byDay)) {
-		if err := s.recordDay(ctx, name, byDay[name]); err != nil {
-			return err
-		}
+		errs = append(errs, s.recordDay(ctx, name, byDay[name]))
 	}
-	return dayfiles.Prune(s.Dir, dayfiles.TruncDay(s.now().Add(-Retention)))
+	errs = append(errs, dayfiles.Prune(s.Dir, dayfiles.TruncDay(s.now().Add(-Retention))))
+	return errors.Join(errs...)
 }
 
 func (s Store) recordDay(ctx context.Context, name string, openings []Opening) error {

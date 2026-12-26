@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/service"
@@ -57,7 +58,7 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 
 	want := map[string]time.Duration{
 		"session shell":    approval.MaxWait + shellTimeout,
-		"session move":     moveWaitLimit + moveRunLimit,
+		"session move":     relocation.WaitLimit + relocation.RunLimit,
 		"session pr open":  forgeLimit,
 		"host check":       fleet.CheckLimit,
 		"host accounts":    fleet.AccountsLimit,
@@ -100,7 +101,7 @@ func TestDeclaredBoundsAreTheSumOfTheirNamedTerms(t *testing.T) {
 		"host check":       {rounds.Version, rounds.Reach, rounds.Probe},
 		"host add":         {contracts.DefaultBound, service.BuildTimeout, 5 * time.Minute},
 		"session shell":    {approval.MaxWait, shellTimeout},
-		"session move":     {moveWaitLimit, moveRunLimit},
+		"session move":     {relocation.WaitLimit, relocation.RunLimit},
 		"session create":   {manager.HostRoomWait, manager.CloneTimeout, 5 * time.Second},
 		"session resume":   {manager.HostRoomWait, 5 * time.Second},
 		"host provision":   {service.BuildTimeout, 5 * time.Minute},

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
 
 func noEnv(string) string { return "" }
@@ -94,8 +95,8 @@ func TestResolveSeedTimeoutAcceptsTheCap(t *testing.T) {
 
 func TestResolveSeedTimeoutAboveCapNamesTheCap(t *testing.T) {
 	_, err := resolveSeedTimeout("31m", noEnv, clitext.NewMessages())
-	if !errors.Is(err, errSeedTimeout) {
-		t.Fatalf("err = %v, want errSeedTimeout", err)
+	if !errors.Is(err, backlog.ErrTimeout) {
+		t.Fatalf("err = %v, want backlog.ErrTimeout", err)
 	}
 	if !strings.Contains(err.Error(), seedMaxTurnTimeout.String()) {
 		t.Fatalf("err = %q, want it to name the cap %s", err, seedMaxTurnTimeout)

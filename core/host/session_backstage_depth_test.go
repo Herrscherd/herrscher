@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -45,7 +46,7 @@ func descendantState(t *testing.T) (*state.State, string) {
 
 func TestBackstageReachesGrandchildrenAndKeepsReadableOnesWhenAParentIsHidden(t *testing.T) {
 	st, partDir := descendantState(t)
-	appendBackstage(t, st, partDir, "w1a", state.TranscriptEntry{Ts: "2026-01-01T10:05:00Z", Role: "user", Text: "brief w1a", From: "w1", Genre: state.GenreConsigne})
+	appendBackstage(t, st, partDir, "w1a", state.TranscriptEntry{Ts: "2026-01-01T10:05:00Z", Role: "user", Text: "brief w1a", From: "w1", Genre: exchange.Brief})
 
 	all := &sessionTable{readAdmission: openAllBackstage}
 	view, err := backstageFor(context.Background(), st, partDir, all, "lead", 10)
@@ -93,8 +94,8 @@ func TestBackstageDoesNotReadALiveSessionThatReusesAClosedName(t *testing.T) {
 		state.Session{Person: authz.LocalPersonID, Name: "autre", ChannelID: "c-autre"},
 		state.Session{Person: authz.LocalPersonID, Name: "w2", ChannelID: "c-w2", Parent: "autre"},
 	)
-	appendBackstage(t, st, partDir, "w2.closed-1", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "ancien", From: "lead", Genre: state.GenreConsigne})
-	appendBackstage(t, st, partDir, "w2", state.TranscriptEntry{Ts: "2026-01-01T10:01:00Z", Role: "user", Text: "nouveau", From: "autre", Genre: state.GenreConsigne})
+	appendBackstage(t, st, partDir, "w2.closed-1", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "ancien", From: "lead", Genre: exchange.Brief})
+	appendBackstage(t, st, partDir, "w2", state.TranscriptEntry{Ts: "2026-01-01T10:01:00Z", Role: "user", Text: "nouveau", From: "autre", Genre: exchange.Brief})
 
 	sessions := &sessionTable{readAdmission: openAllBackstage}
 	view, err := backstageFor(context.Background(), st, partDir, sessions, "lead", 10)
@@ -108,8 +109,8 @@ func TestBackstageDoesNotReadALiveSessionThatReusesAClosedName(t *testing.T) {
 
 func TestBackstageOrdersSubSecondStampsByParsedTime(t *testing.T) {
 	st, partDir := descendantState(t)
-	appendBackstage(t, st, partDir, "w1", state.TranscriptEntry{Ts: "2026-01-01T10:00:00.50001Z", Role: "user", Text: "second", From: "lead", Genre: state.GenreConsigne})
-	appendBackstage(t, st, partDir, "w1a", state.TranscriptEntry{Ts: "2026-01-01T10:00:00.5Z", Role: "user", Text: "premier", From: "w1", Genre: state.GenreCompteRendu})
+	appendBackstage(t, st, partDir, "w1", state.TranscriptEntry{Ts: "2026-01-01T10:00:00.50001Z", Role: "user", Text: "second", From: "lead", Genre: exchange.Brief})
+	appendBackstage(t, st, partDir, "w1a", state.TranscriptEntry{Ts: "2026-01-01T10:00:00.5Z", Role: "user", Text: "premier", From: "w1", Genre: exchange.Report})
 
 	sessions := &sessionTable{readAdmission: openAllBackstage}
 	view, err := backstageFor(context.Background(), st, partDir, sessions, "lead", 10)
@@ -125,8 +126,8 @@ func TestBackstageReportsUnreadableLinesOfTheScannedTail(t *testing.T) {
 	st := newBackstageStore(t)
 	partDir := t.TempDir()
 	mustAddSessions(t, st, state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c-lead"})
-	appendBackstage(t, st, partDir, "lead", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "un", From: "w1", Genre: state.GenreConsigne})
-	appendBackstage(t, st, partDir, "lead", state.TranscriptEntry{Ts: "2026-01-01T10:01:00Z", Role: "user", Text: "deux", From: "w1", Genre: state.GenreConsigne})
+	appendBackstage(t, st, partDir, "lead", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "un", From: "w1", Genre: exchange.Brief})
+	appendBackstage(t, st, partDir, "lead", state.TranscriptEntry{Ts: "2026-01-01T10:01:00Z", Role: "user", Text: "deux", From: "w1", Genre: exchange.Brief})
 	appendRawLine(t, state.TranscriptPath(partDir, "lead"), "pas du json")
 
 	sessions := &sessionTable{readAdmission: openAllBackstage}

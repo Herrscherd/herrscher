@@ -31,14 +31,14 @@ func TestHubPickRefusesAnotherSessionsApprovalEvenWhenItsDriverAccepts(t *testin
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	beta := testDriver(driverNeeds{name: "beta", queueCapacity: 1, enqueueTimeout: time.Second})
-	sessionTab.register("beta", beta)
+	sessionTab.register(beta)
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
 	h := &hub{approvals: approvalTab, sessions: sessionTab}
 	if h.Pick("beta", approvalview.Pick(p.id, approvaldesk.Once)) {
 		t.Fatal("hub.Pick accepted another session's approval")
 	}
-	if beta.queue.Len() != 0 {
+	if beta.Backlog.Len() != 0 {
 		t.Fatal("another session's approval reached that session's driver")
 	}
 	assertSettlement(t, p, false)

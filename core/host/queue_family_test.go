@@ -8,12 +8,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -23,20 +26,20 @@ type queueFixture struct {
 	reg *cli.Registry
 }
 
-func newQueueFixture(t *testing.T) (*queueFixture, *turnqueue.Queue[queued]) {
+func newQueueFixture(t *testing.T) (*queueFixture, *backlog.Backlog) {
 	t.Helper()
 	driver := testDriver(driverNeeds{name: "api", queueCapacity: 8, enqueueTimeout: time.Second})
-	return newQueueFixtureFor(t, driver), driver.queue
+	return newQueueFixtureFor(t, driver), driver.Backlog
 }
 
-func newQueueFixtureFor(t *testing.T, driver *sessionDriver) *queueFixture {
+func newQueueFixtureFor(t *testing.T, driver *live.Session) *queueFixture {
 	t.Helper()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "api"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.register("api", driver)
+	sessions.register(driver)
 	reg := newRegistry(clitext.NewMessages())
 	family := queueFamily{store: store, sessions: sessions, messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}
 	if err := mountQueueFamily(reg, family); err != nil {
@@ -52,8 +55,8 @@ func (f *queueFixture) run(args ...string) (string, error) {
 
 func TestQueueListShowsEachWaitingMessageWithItsIdentifier(t *testing.T) {
 	fx, queue := newQueueFixture(t)
-	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Origin: "terminal", Text: "reprends ici", Attachments: []string{"a.png"}}})
-	id := queue.Messages()[0].ID
+	mustPush(t, queue, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "leo", Origin: "terminal", Text: "reprends ici", Attachments: []string{"a.png"}}})
+	id := queue.Waiting()[0].ID
 	out, err := fx.run("queue", "list", "--name", "api")
 	if err != nil {
 		t.Fatalf("queue list: %v", err)
@@ -78,18 +81,18 @@ func TestQueueListShowsEachWaitingMessageWithItsIdentifier(t *testing.T) {
 
 func TestQueueDropAndEditActOnTheMessageNamedByItsIdentifier(t *testing.T) {
 	fx, queue := newQueueFixture(t)
-	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "avant"}})
-	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "à retirer"}})
-	ids := []string{queue.Messages()[0].ID, queue.Messages()[1].ID}
+	mustPush(t, queue, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "avant"}})
+	mustPush(t, queue, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "à retirer"}})
+	ids := []string{queue.Waiting()[0].ID, queue.Waiting()[1].ID}
 	if out, err := fx.run("queue", "edit", "--name", "api", "--id", ids[0], "--text", "après"); err != nil || out == "" {
 		t.Fatalf("queue edit: %v", err)
 	}
 	if out, err := fx.run("queue", "drop", "--name", "api", "--id", ids[1]); err != nil || out == "" {
 		t.Fatalf("queue drop: %v", err)
 	}
-	got, ok := queue.Take()
-	if !ok || got.ev.Text != "après" {
-		t.Fatalf("the turn takes %q ok=%t, want the edited message", got.ev.Text, ok)
+	got, ok := queue.Next()
+	if !ok || got.Event.Text != "après" {
+		t.Fatalf("the turn takes %q ok=%t, want the edited message", got.Event.Text, ok)
 	}
 	if queue.Len() != 0 {
 		t.Fatal("the dropped message is still in the queue")
@@ -98,8 +101,8 @@ func TestQueueDropAndEditActOnTheMessageNamedByItsIdentifier(t *testing.T) {
 
 func TestQueueRefusesAnIdentifierTheTurnAlreadyTookWithATypedError(t *testing.T) {
 	fx, queue := newQueueFixture(t)
-	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "pris"}})
-	id := queue.Messages()[0].ID
+	mustPush(t, queue, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "pris"}})
+	id := queue.Waiting()[0].ID
 	mustTake(t, queue)
 	out, err := fx.run("queue", "drop", "--name", "api", "--id", id)
 	if out != "" {
@@ -126,8 +129,8 @@ func TestQueueListOnAnUnknownSessionIsNotFound(t *testing.T) {
 
 func TestQueueDropOfAGuaranteedMessageIsRefusedWithItsCatalogText(t *testing.T) {
 	fx, queue := newQueueFixture(t)
-	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: "tâche"}, guaranteed: true})
-	id := queue.Messages()[0].ID
+	mustPush(t, queue, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "seed", Text: "tâche"}, MustRun: true})
+	id := queue.Waiting()[0].ID
 	out, err := fx.run("queue", "drop", "--name", "api", "--id", id)
 	if out != "" {
 		t.Fatalf("a refused command answered %q", out)

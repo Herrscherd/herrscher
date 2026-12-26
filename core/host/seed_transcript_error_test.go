@@ -15,9 +15,9 @@ func TestSeedTranscriptWriteErrorReachesTheTurn(t *testing.T) {
 		messages: clitext.NewMessages(),
 		record:   func(string, state.TranscriptEntry) error { return errTraceRefused },
 	}
-	driver, _ := seedDriver(state.Session{Person: authz.LocalPersonID, Name: "main"}, runtime)
+	sink, _ := seedSink(state.Session{Person: authz.LocalPersonID, Name: "main"}, runtime)
 
-	if err := driver.sink.Transcript(state.TranscriptEntry{Role: "user", Text: "question"}); !errors.Is(err, errTraceRefused) {
+	if err := sink.Transcript(state.TranscriptEntry{Role: "user", Text: "question"}); !errors.Is(err, errTraceRefused) {
 		t.Fatalf("Transcript returned %v, want the refused write to reach the turn", err)
 	}
 }

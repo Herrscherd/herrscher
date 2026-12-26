@@ -36,6 +36,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
+	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
@@ -63,7 +64,7 @@ type hostDeps struct {
 	connectors *connectorHost
 	directory  *connection.Directory
 	access     *connection.Access
-	moves      *moveRuns
+	moves      *relocation.Mover
 	uiRejected func() []healthcheck.RejectedInterface
 }
 
@@ -213,7 +214,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	lot = append(lot, handoff)
 	placer := newHostPlacer(sessions.messages, hostState, newPlacement(hostState, hostDialer(sessions.messages, options.live.Get, options.Warnings, options.Runtime, options.sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, options.workspaces)
-	moves := newMoveRuns(ctx)
+	moves := newSessionMover(ctx, moveAssembly{messages: sessions.messages, lang: options.live.Get, store: hostState, sessions: sessions, supervisor: sup, placer: placer, partDir: partDir})
 	mcpServers := newMCPRegistry(
 		mcpAgents{messages: sessions.messages, lang: options.live.Get, agents: agents},
 		mcpSessions{messages: sessions.messages, lang: options.live.Get, store: hostState, table: sessions, refresher: hdl},
@@ -223,7 +224,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	lifecycle, lifecycleErr := sessionLifecycleCommands(hdl, sessions.messages, options.live.Get, hostState, asked, sessions, placer, sup, partDir, moves)
+	lifecycle, lifecycleErr := sessionLifecycleCommands(hdl, sessions.messages, options.live.Get, hostState, asked, sessions, moves)
 	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, asked, access, schedSlot, desk, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle), placer.accountEndFor))
 	if err != nil {
 		return hostDeps{}, err
@@ -367,8 +368,8 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 		}
 		return vendor
 	})
-	hdl.SetSessionClaim(sessions.claimTurnSlot)
-	hdl.SetSessionStart(sessions.beginStart)
+	hdl.SetSessionClaim(sessions.ClaimTurnSlot)
+	hdl.SetSessionStart(sessions.BeginStart)
 	hdl.SetGatewayOnly(func() bool { return modelcatalog.ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly })
 	hdl.SetDefaultModel(envx.Getenv(modelcatalog.EnvDefaultModel))
 	hdl.SetVendorDefaultModel(func(vendor string) string { return envx.Getenv(modelcatalog.VendorDefaultModelEnv(vendor)) })

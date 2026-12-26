@@ -176,16 +176,9 @@ func (p hostPlacer) CheckAccount(ctx context.Context, name, vendor, profile stri
 	return checkAccountChoice(ctx, newRemoteAccounts(name, remote), profile)
 }
 
-func (p hostPlacer) checkMovedAccount(ctx context.Context, sess state.Session, destination string) error {
-	if destination == "" {
-		return checkAccountChoice(ctx, localAccounts{messages: p.messages, vendor: sess.Vendor}, sess.Account)
-	}
-	return p.CheckAccount(ctx, destination, sess.Vendor, sess.Account)
-}
-
 func (p hostPlacer) accountEndFor(sess state.Session) (accountEnd, error) {
 	if sess.Host == "" {
-		return localAccounts{messages: p.messages, vendor: sess.Vendor, dir: backendDir(sess)}, nil
+		return localAccounts{messages: p.messages, vendor: sess.Vendor, dir: seedBackendDir(sess)}, nil
 	}
 	remote, err := p.remoteWorktreeOn(sess.Host, sess.RepoName(), sess.RemoteDir(), sess.Vendor)
 	if err != nil {

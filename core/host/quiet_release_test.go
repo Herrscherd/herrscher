@@ -17,7 +17,7 @@ func TestQuietWindowPassesCompactionStateAndReleasesItsTextAtTheEnd(t *testing.T
 	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway}), quiet: gate})
 
 	const note = "plugin note held by the window"
-	driver.voice.Say(context.Background(), compactionDoneEvent(t, note, 3))
+	driver.Voice.Say(context.Background(), compactionDoneEvent(t, note, 3))
 
 	if len(gateway.events) != 1 || gateway.events[0].T != eventwire.EventCompactionDone || gateway.events[0].Text != "" {
 		t.Fatalf("during the quiet window the gateway got %+v, want the compaction state without its text", gateway.events)
@@ -27,8 +27,8 @@ func TestQuietWindowPassesCompactionStateAndReleasesItsTextAtTheEnd(t *testing.T
 	}
 	release()
 	select {
-	case relay := <-driver.delivery.Relays():
-		driver.delivery.Show(context.Background(), relay, false)
+	case relay := <-driver.Delivery.Relays():
+		driver.Delivery.Show(context.Background(), relay, false)
 	case <-time.After(5 * time.Second):
 		t.Fatal("the held text was not released at the end of the quiet window")
 	}
@@ -40,11 +40,11 @@ func TestQuietWindowPassesCompactionStateAndReleasesItsTextAtTheEnd(t *testing.T
 func TestASessionThatEndsInTheQuietWindowSaysWhatItNeverShowed(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	driver.voice.ShowNotice(t.Context(), accountNotice())
+	driver.Voice.ShowNotice(t.Context(), accountNotice())
 	ended, end := context.WithCancel(t.Context())
 	end()
 
-	driver.run(ended)
+	driver.Run(ended)
 
 	if !slices.ContainsFunc(gateway.events, func(event contracts.Event) bool {
 		return event.Notice != nil && event.Notice.Code == contracts.CodeHeldNoticesLost

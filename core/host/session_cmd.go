@@ -23,7 +23,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -220,7 +222,7 @@ func (t *sessionTable) sendFromSession(ctx context.Context, target, from, text s
 		Author:   "session " + from,
 		AuthorID: authz.LocalPersonID,
 		Text:     text,
-	}, exchange{from: from, genre: state.GenreMessage})
+	}, exchange.Exchange{From: from, Genre: exchange.Message})
 }
 
 func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.Input) error {
@@ -234,11 +236,11 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 	}
 	from := authz.PrincipalFrom(ctx).Session
 	author := input.Get("author")
-	sent := exchange{}
+	sent := exchange.Exchange{}
 	switch {
 	case from != "":
 		author = from
-		sent = exchange{from: from, genre: state.GenreMessage}
+		sent = exchange.Exchange{From: from, Genre: exchange.Message}
 	case author == "":
 		author = "you"
 	}
@@ -274,7 +276,7 @@ func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messag
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		if handled || sessions.pick(name, value) {
+		if handled || sessions.Pick(name, value) {
 			return contracts.DataResult(messages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 		}
 		return contracts.Result{}, &choiceRefusedError{Name: name}
@@ -311,19 +313,19 @@ func compactSession(ctx context.Context, messages *clitext.Messages, lang i18n.L
 	if _, ok := store.FindSession(name); !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
-	driver := sessions.lookup(name)
+	driver := sessions.Lookup(name)
 	if driver == nil {
 		return "", &NotFoundError{Kind: liveSessionKind, Name: name}
 	}
-	if err := driver.compaction.Supported(); err != nil {
+	if err := driver.Compaction.Supported(); err != nil {
 		return "", err
 	}
 	origin, err := messageOrigin(ctx, sessions, input.Get("origin"))
 	if err != nil {
 		return "", err
 	}
-	merged, err := driver.compaction.Request(input.Get("instruction"), func() bool {
-		return driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventCompactNow}, origin: origin}) == nil
+	merged, err := driver.Compaction.Request(input.Get("instruction"), func() bool {
+		return driver.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventCompactNow}, Origin: origin}) == nil
 	})
 	if err != nil {
 		return "", err
@@ -338,11 +340,11 @@ func sizeSessionContext(ctx context.Context, store *state.State, sessions *sessi
 	if _, ok := store.FindSession(name); !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
-	driver := sessions.lookup(name)
+	driver := sessions.Lookup(name)
 	if driver == nil {
 		return "", &NotFoundError{Kind: liveSessionKind, Name: name}
 	}
-	sizes, err := driver.bridge.Sizes(ctx)
+	sizes, err := driver.Bridge.Sizes(ctx)
 	if err != nil {
 		return "", err
 	}

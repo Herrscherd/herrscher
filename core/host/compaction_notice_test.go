@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
@@ -16,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
@@ -70,26 +73,26 @@ func awaitNotice(t *testing.T, gateway *noticeGateway) noticeRecord {
 
 const barrierPlace = 9
 
-func drainNotices(t *testing.T, d *sessionDriver) {
+func drainNotices(t *testing.T, d *live.Session) {
 	t.Helper()
 	barrier := newNoticeGateway()
-	if !d.delivery.Offer(t.Context(), roomAt(barrierPlace, barrier), contracts.Notice{Code: contracts.CodeCompacted}, nil) {
+	if !d.Delivery.Offer(t.Context(), roomAt(barrierPlace, barrier), contracts.Notice{Code: contracts.CodeCompacted}, nil) {
 		t.Fatal("the delivery refused the notice that closes the queue")
 	}
 	awaitNotice(t, barrier)
 }
 
-func fillNotices(t *testing.T, d *sessionDriver, gateway contracts.Gateway) {
+func fillNotices(t *testing.T, d *live.Session, gateway contracts.Gateway) {
 	t.Helper()
 	taken := true
 	for taken {
-		taken = d.delivery.Offer(t.Context(), roomAt(barrierPlace, gateway), contracts.Notice{Code: contracts.CodeCompacted}, nil)
+		taken = d.Delivery.Offer(t.Context(), roomAt(barrierPlace, gateway), contracts.Notice{Code: contracts.CodeCompacted}, nil)
 	}
 }
 
-func blockNotices(t *testing.T, d *sessionDriver, gateway *noticeGateway) {
+func blockNotices(t *testing.T, d *live.Session, gateway *noticeGateway) {
 	t.Helper()
-	if !d.delivery.Offer(t.Context(), roomAt(barrierPlace, gateway), contracts.Notice{Code: contracts.CodeCompacted}, nil) {
+	if !d.Delivery.Offer(t.Context(), roomAt(barrierPlace, gateway), contracts.Notice{Code: contracts.CodeCompacted}, nil) {
 		t.Fatal("the delivery refused the notice meant to block it")
 	}
 	select {
@@ -100,7 +103,7 @@ func blockNotices(t *testing.T, d *sessionDriver, gateway *noticeGateway) {
 	fillNotices(t, d, gateway)
 }
 
-func expectNoNotice(t *testing.T, gateway *noticeGateway, d *sessionDriver) {
+func expectNoNotice(t *testing.T, gateway *noticeGateway, d *live.Session) {
 	t.Helper()
 	drainNotices(t, d)
 	select {
@@ -261,14 +264,14 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 		t.Fatal(err)
 	}
 	awaitRegisteredIncarnation(t, sessions, name, "incarnation")
-	if got := sessions.lookup(name).tongue.Language(); got != i18n.English {
+	if got := sessions.Lookup(name).Tongue.Language(); got != i18n.English {
 		t.Fatalf("driver language = %v, want the session language English over the operator French", got)
 	}
 }
 
 func openTurnFromElsewhere(t *testing.T, f *compactFixture, tokensIn int) {
 	t.Helper()
-	mustPush(t, f.driver.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}, origin: contracts.Conversation{Gateway: "elsewhere"}})
+	mustPush(t, f.driver.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}, Origin: contracts.Conversation{Gateway: "elsewhere"}})
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}

@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -119,7 +121,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 		eventSockets.Publish(session, event)
 	}
 	gateway := &operatorGateway{}
-	sessionTab.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}))
+	sessionTab.register(startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}))
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, asked: desk, partDir: partDir, writes: policy, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, connectors: hosted, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	notices.bindOperator(h.operatorChannel())
@@ -718,9 +720,9 @@ func TestAListingCutShortSaysSoAndItsJSONStaysTheEntries(t *testing.T) {
 	}
 }
 
-func startedSessionDriver(t *testing.T, name string, gateways []contracts.GatewaySet) *sessionDriver {
+func startedSessionDriver(t *testing.T, name string, gateways []contracts.GatewaySet) *live.Session {
 	t.Helper()
 	driver := testDriver(driverNeeds{name: name, following: followedBy(gateways...)})
-	driver.delivery.Start(t.Context())
+	driver.Delivery.Start(t.Context())
 	return driver
 }

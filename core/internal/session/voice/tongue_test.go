@@ -51,3 +51,22 @@ func TestTheAgentIsToldTheChoiceOfTheSessionNotOfTheOperator(t *testing.T) {
 		})
 	}
 }
+
+func TestALineOfTheHostIsWrittenInTheLanguageOfTheSession(t *testing.T) {
+	messages := clitext.NewMessages()
+	for name, test := range map[string]struct {
+		chosen, operator func() i18n.Language
+		want             i18n.Language
+	}{
+		"chosen":            {speaking(i18n.French), nil, i18n.French},
+		"from the operator": {nil, speaking(i18n.French), i18n.French},
+		"nobody chose":      {nil, nil, i18n.English},
+	} {
+		t.Run(name, func(t *testing.T) {
+			want := messages.For(test.want).Text(clitext.TurnParkStoreFailed, nil)
+			if got := NewTongue(messages, test.chosen, test.operator).Text(clitext.TurnParkStoreFailed, nil); got != want {
+				t.Fatalf("line is %q, want %q", got, want)
+			}
+		})
+	}
+}

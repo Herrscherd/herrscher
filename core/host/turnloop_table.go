@@ -7,7 +7,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
@@ -17,21 +16,23 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
 
 type sessionTable struct {
+	live.Table
+
 	mu           sync.Mutex
 	rebindMu     sync.Mutex
 	transcriptTs func(name string) string
 	onRegister   func(name string)
-	m            map[string]*sessionDriver
-	watchers     map[string]*sessionDriver
-	claimed      map[string]bool
-	starting     map[string]bool
+	agreements   agreementBook
 	messages     *clitext.Messages
 	clock        func() time.Time
 
@@ -79,7 +80,7 @@ func (t *sessionTable) percentOfSession(name string) int {
 }
 
 func newSessionTable(messages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
-	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, clock: time.Now, persists: newPersistWrites(), journal: eventjournal.New(time.Now()), notices: &sessionNotices{}, arrivals: signinwait.NewArrivals(), compaction: &compaction.Policy{}}
+	table := &sessionTable{messages: messages, persists: newPersistWrites(), clock: time.Now, journal: eventjournal.New(time.Now()), notices: &sessionNotices{}, arrivals: signinwait.NewArrivals(), compaction: &compaction.Policy{}}
 	table.reviews = newReviewLoop(messages, lang, store, table.Seed)
 	table.relief = newDayRelief()
 	return table
@@ -90,7 +91,7 @@ func sessionTableAfterRestart(messages *clitext.Messages, lang languageSource, s
 		return nil, err
 	}
 	sessions := newSessionTable(messages, lang, store)
-	store.SetSessionLiveness(sessions.runLoopHeld)
+	store.SetSessionLiveness(sessions.Live)
 	return sessions, nil
 }
 
@@ -98,69 +99,63 @@ func (t *sessionTable) oneShotPersists() *inflight.Writes {
 	return t.persists.Child()
 }
 
-func (t *sessionTable) register(name string, driver *sessionDriver) {
+func (t *sessionTable) register(driver *live.Session) {
+	t.agreements.open(driver)
 	t.mu.Lock()
-	t.m[name] = driver
+	t.Register(driver)
 	onRegister := t.onRegister
 	t.mu.Unlock()
 	if onRegister != nil {
-		onRegister(name)
+		onRegister(driver.Name)
 	}
 }
 
 func (t *sessionTable) Rebind(store sessionFinder, name string) bool {
 	t.rebindMu.Lock()
 	defer t.rebindMu.Unlock()
-	t.mu.Lock()
-	driver, live := t.m[name]
-	gateways := t.gateways
-	t.mu.Unlock()
-	if !live {
+	driver := t.Lookup(name)
+	if driver == nil {
 		return false
 	}
+	t.mu.Lock()
+	gateways := t.gateways
+	t.mu.Unlock()
 	sess, ok := store.FindSession(name)
 	if !ok {
 		return false
 	}
-	driver.bind(audience.Following{Gateways: boundGateways(gateways, sess.BoundGateways()), Levels: sess.NotifyLevels, Salons: sess.Salons})
+	driver.Bind(audience.Following{Gateways: boundGateways(gateways, sess.BoundGateways()), Levels: sess.NotifyLevels, Salons: sess.Salons})
 	return true
 }
 
-func (t *sessionTable) unregister(name string, driver *sessionDriver) {
+func (t *sessionTable) unregister(driver *live.Session) {
 	t.mu.Lock()
-	if t.m[name] == driver {
-		delete(t.m, name)
-		delete(t.tokens, name)
+	defer t.mu.Unlock()
+	if t.Unregister(driver) {
+		delete(t.tokens, driver.Name)
 	}
-	t.mu.Unlock()
+	t.agreements.drop(driver)
 }
 
-func (t *sessionTable) retire(name string, driver *sessionDriver, stop context.CancelFunc, done <-chan struct{}) {
+func (t *sessionTable) retire(driver *live.Session, stop context.CancelFunc, done <-chan struct{}) {
 	stop()
 	<-done
-	t.unregister(name, driver)
+	t.unregister(driver)
 }
 
-func (t *sessionTable) lookup(name string) *sessionDriver {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.m[name]
-}
-
-func (t *sessionTable) runLoopHeld(name string) bool {
-	return t.lookup(name) != nil
-}
-
-func (t *sessionTable) observe(name string, driver *sessionDriver) {
+func (t *sessionTable) watched(driver *live.Session) func() {
 	if t == nil {
-		return
+		return func() {}
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.watchers == nil {
-		t.watchers = make(map[string]*sessionDriver)
+	t.Observe(driver)
+	return func() { t.Forget(driver) }
+}
+
+func (t *sessionTable) telemetryExporter() otelexport.Exporter {
+	if t == nil {
+		return otelexport.Exporter{}
 	}
-	t.watchers[name] = driver
+	return t.telemetry
 }
 
 func (t *sessionTable) renewLease(session string) {
@@ -177,192 +172,40 @@ func (t *sessionTable) recallLedger() *memory.Recalls {
 	return t.recalls
 }
 
-func (t *sessionTable) forget(name string, driver *sessionDriver) {
-	if t == nil {
-		return
-	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.watchers[name] == driver {
-		delete(t.watchers, name)
-	}
-}
-
-func (t *sessionTable) approvalDriver(name string) *sessionDriver {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if driver := t.m[name]; driver != nil {
-		return driver
-	}
-	return t.watchers[name]
-}
-
-func (t *sessionTable) claimIdle(session string) (func(), bool) {
-	driver := t.lookup(session)
-	if driver == nil {
-		return func() {}, true
-	}
-	if driver.queue.Len() > 0 || !driver.claimTurn() {
-		return nil, false
-	}
-	return driver.releaseClaim, true
-}
-
-func (t *sessionTable) pick(session, value string) bool {
-	driver := t.lookup(session)
-	if driver == nil {
-		return false
-	}
-	return driver.Pick(value)
-}
-
-func (t *sessionTable) claimTurnSlot(session string) (func(), bool) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.claimed[session] || t.starting[session] {
-		return nil, false
-	}
-	driver := t.m[session]
-	if driver != nil && !driver.claimTurn() {
-		return nil, false
-	}
-	t.claimed = setFlag(t.claimed, session, true)
-	return func() {
-		if driver != nil {
-			driver.releaseClaim()
-		}
-		t.clearClaim(session)
-	}, true
-}
-
-func (t *sessionTable) beginStart(session string) (func(), bool) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.claimed[session] || t.starting[session] {
-		return nil, false
-	}
-	t.starting = setFlag(t.starting, session, true)
-	return func() { t.clearStart(session) }, true
-}
-
-func (t *sessionTable) clearClaim(session string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.claimed = setFlag(t.claimed, session, false)
-}
-
-func (t *sessionTable) clearStart(session string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.starting = setFlag(t.starting, session, false)
-}
-
-func setFlag(flags map[string]bool, session string, held bool) map[string]bool {
-	if !held {
-		delete(flags, session)
-		return flags
-	}
-	if flags == nil {
-		flags = make(map[string]bool)
-	}
-	flags[session] = true
-	return flags
-}
-
-func (t *sessionTable) Interrupt(session string) bool {
-	driver := t.lookup(session)
-	if driver == nil {
-		return false
-	}
-	driver.Interrupt()
-	return true
-}
-
-func (t *sessionTable) Seed(session, task string) bool {
-	return t.SeedFrom(session, task, handoffSender{})
-}
-
-func (t *sessionTable) SeedFrom(session, task string, sender handoffSender) bool {
-	driver := t.lookup(session)
-	if driver == nil {
-		return false
-	}
-	return driver.SeedFrom(task, sender)
-}
-
-func (t *sessionTable) SeedAttempt(session, task string, sender handoffSender) bool {
-	driver := t.lookup(session)
-	if driver == nil {
-		return false
-	}
-	return driver.SeedAttempt(task, sender)
-}
-
-func (t *sessionTable) RefuseSeed(session, task string, sender handoffSender) {
-	if driver := t.lookup(session); driver != nil {
-		driver.RefuseSeed(task, sender)
-	}
-}
-
-func (t *sessionTable) postponeResume(session string) {
-	driver := t.lookup(session)
-	if driver == nil {
-		return
-	}
-	driver.voice.Publish(contracts.Event{T: eventwire.EventStatus, Text: driver.tongue.Text(clitext.ResumePostponed, map[string]any{clitext.ParamName: session})})
-}
-
 func (t *sessionTable) attemptSeeder() func(name, task string) bool {
-	return func(name, task string) bool { return t.SeedAttempt(name, task, handoffSender{}) }
+	return func(name, task string) bool { return t.SeedAttempt(name, task, backlog.Handoff{}) }
 }
 
 func (t *sessionTable) refuser() func(name, task string) {
-	return func(name, task string) { t.RefuseSeed(name, task, handoffSender{}) }
+	return func(name, task string) { t.RefuseSeed(name, task, backlog.Handoff{}) }
 }
 
 func (t *sessionTable) Notify(ctx context.Context, session string, notice contracts.Notice) bool {
 	t.notices.Announce(session, notice)
-	driver := t.lookup(session)
-	if driver == nil {
-		return false
-	}
-	driver.delivery.Tell(ctx, notice)
-	return true
+	return t.Tell(ctx, session, notice)
 }
 
 func (t *sessionTable) reachesOperator(session string) bool {
-	driver := t.lookup(session)
-	return driver != nil && driver.postsForOperator()
+	driver := t.Lookup(session)
+	return driver != nil && postsForOperator(driver)
 }
 
 func (t *sessionTable) remindApproval(ctx context.Context, session, approvalID string) {
-	if driver := t.approvalDriver(session); driver != nil {
-		driver.remindApproval(ctx, approvalID)
-	}
-}
-
-func (t *sessionTable) tellGateways(ctx context.Context, session string, notice contracts.Notice) {
-	if driver := t.lookup(session); driver != nil {
-		driver.delivery.Tell(ctx, notice)
-	}
-}
-
-func (t *sessionTable) relayToGateways(ctx context.Context, session string, event contracts.Event) {
-	if driver := t.lookup(session); driver != nil {
-		driver.delivery.Relay(ctx, event)
+	if driver := t.Asking(session); driver != nil {
+		remindApproval(ctx, driver, approvalID)
 	}
 }
 
 func (t *sessionTable) Submit(ctx context.Context, session string, inbound contracts.Inbound) error {
-	return t.SubmitFrom(ctx, session, inbound, exchange{})
+	return t.SubmitFrom(ctx, session, inbound, exchange.Exchange{})
 }
 
-func (t *sessionTable) SubmitFrom(ctx context.Context, session string, inbound contracts.Inbound, sent exchange) error {
-	driver := t.lookup(session)
+func (t *sessionTable) SubmitFrom(ctx context.Context, session string, inbound contracts.Inbound, sent exchange.Exchange) error {
+	driver := t.Lookup(session)
 	if driver == nil {
 		return &NotFoundError{Kind: liveSessionKind, Name: session}
 	}
-	return driver.submit(ctx, inbound, sent)
+	return driver.Engine.Submit(ctx, inbound, sent, nil)
 }
 
 func (t *sessionTable) admitRead(ctx context.Context, session string) error {

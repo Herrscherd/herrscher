@@ -5,6 +5,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -28,7 +29,7 @@ func resolveSeedTimeout(raw string, getenv func(string) string, messages *clitex
 		return 0, &nonPositiveDurationError{Source: source, Duration: duration}
 	}
 	if duration > seedMaxTurnTimeout {
-		return 0, messages.CausedFailure(i18n.English, errSeedTimeout, clitext.SeedTimeoutAboveCap, localized.Params{clitext.ParamSource: source, clitext.ParamValue: value, "Max": seedMaxTurnTimeout.String()})
+		return 0, messages.CausedFailure(i18n.English, backlog.ErrTimeout, clitext.SeedTimeoutAboveCap, localized.Params{clitext.ParamSource: source, clitext.ParamValue: value, "Max": seedMaxTurnTimeout.String()})
 	}
 	return duration, nil
 }

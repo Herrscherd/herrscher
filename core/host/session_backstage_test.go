@@ -11,7 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -28,23 +29,20 @@ func (g *backstageGateway) Emit(e contracts.Event) {
 
 func TestSessionExchangeReachesTapButNoGateway(t *testing.T) {
 	gateway := &backstageGateway{}
-	fromBridge := make(chan contracts.Event, 1)
+	agent := newStandInAgent()
 	var entries []state.TranscriptEntry
 	var tapped []contracts.Event
 	d := testDriver(driverNeeds{
 		name:      "w1",
 		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
-		link:      bridgelink.New(make(chan contracts.Event, 8), fromBridge),
+		link:      agent.link(),
 		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
 		sink:      sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
 	})
-	mustStartLink(t.Context(), t, d)
 
-	sender := handoffSender{delegated: true, exchange: exchange{from: "lead", genre: state.GenreConsigne}}
-	if _, _, ok := d.prepareTurn(context.Background(), queued{ev: handoffEvent("cherche le bug", sender), exchange: sender.exchange}); !ok {
-		t.Fatal("prepareTurn refused the brief")
-	}
+	sender := backlog.Handoff{Delegated: true, Exchange: exchange.Exchange{From: "lead", Genre: exchange.Brief}}
+	agent.isLeftWithoutAnswer(t, d, backlog.HandedOver("cherche le bug", "turn-1", sender))
 
 	for _, e := range gateway.events {
 		if e.T == eventwire.EventHuman {
@@ -54,26 +52,23 @@ func TestSessionExchangeReachesTapButNoGateway(t *testing.T) {
 	if !hasHumanText(tapped, "cherche le bug") {
 		t.Fatalf("tap did not receive the brief: %+v", tapped)
 	}
-	if len(entries) != 1 || entries[0].From != "lead" || entries[0].Genre != state.GenreConsigne {
+	if len(entries) != 1 || entries[0].From != "lead" || entries[0].Genre != exchange.Brief {
 		t.Fatalf("transcript entry = %+v, want from lead, genre consigne", entries)
 	}
 }
 
 func TestOperatorMessageStillReachesGateways(t *testing.T) {
 	gateway := &backstageGateway{}
-	fromBridge := make(chan contracts.Event, 1)
+	agent := newStandInAgent()
 	d := testDriver(driverNeeds{
 		name:      "w1",
 		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
-		link:      bridgelink.New(make(chan contracts.Event, 8), fromBridge),
+		link:      agent.link(),
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
 		sink:      sessionSink{Transcript: func(state.TranscriptEntry) error { return nil }},
 	})
-	mustStartLink(t.Context(), t, d)
 
-	if _, _, ok := d.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "bonjour"}}); !ok {
-		t.Fatal("prepareTurn refused the message")
-	}
+	agent.isLeftWithoutAnswer(t, d, inputFrame("bonjour"))
 	if !hasHumanText(gateway.events, "bonjour") {
 		t.Fatalf("gateway did not receive the operator message: %+v", gateway.events)
 	}
@@ -102,9 +97,9 @@ func TestBackstageListsExchangesOfLiveAndClosedSubAgents(t *testing.T) {
 		t.Fatalf("backstageFor: %v", err)
 	}
 	want := []backstageLine{
-		{Date: "2026-01-01T10:00:00Z", From: "lead", To: "w1", Kind: state.GenreConsigne, Text: "brief w1"},
-		{Date: "2026-01-01T10:01:00Z", From: "lead", To: "w2", Kind: state.GenreConsigne, Text: "brief w2"},
-		{Date: "2026-01-01T10:02:00Z", From: "w1", To: "lead", Kind: state.GenreCompteRendu, Text: "rapport w1"},
+		{Date: "2026-01-01T10:00:00Z", From: "lead", To: "w1", Kind: exchange.Brief, Text: "brief w1"},
+		{Date: "2026-01-01T10:01:00Z", From: "lead", To: "w2", Kind: exchange.Brief, Text: "brief w2"},
+		{Date: "2026-01-01T10:02:00Z", From: "w1", To: "lead", Kind: exchange.Report, Text: "rapport w1"},
 	}
 	if len(view.Entries) != len(want) {
 		t.Fatalf("entries = %+v, want %+v", view.Entries, want)
@@ -156,11 +151,11 @@ func backstageState(t *testing.T) (*state.State, string) {
 	mustAdd(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2", Transcript: "w2.closed-1"}}})
 	mustAdd(state.Session{Person: authz.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"})
 	mustAdd(state.Session{Person: authz.LocalPersonID, Name: "w3", ChannelID: "c-w3", Parent: "lead"})
-	appendBackstage(t, st, partDir, "lead", state.TranscriptEntry{Ts: "2026-01-01T10:02:00Z", Role: "user", Text: "rapport w1", From: "w1", Genre: state.GenreCompteRendu})
+	appendBackstage(t, st, partDir, "lead", state.TranscriptEntry{Ts: "2026-01-01T10:02:00Z", Role: "user", Text: "rapport w1", From: "w1", Genre: exchange.Report})
 	appendBackstage(t, st, partDir, "lead", state.TranscriptEntry{Ts: "2026-01-01T10:03:00Z", Role: "user", Text: "question libre"})
-	appendBackstage(t, st, partDir, "w1", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "brief w1", From: "lead", Genre: state.GenreConsigne})
-	appendBackstage(t, st, partDir, "w2.closed-1", state.TranscriptEntry{Ts: "2026-01-01T10:01:00Z", Role: "user", Text: "brief w2", From: "lead", Genre: state.GenreConsigne})
-	appendBackstage(t, st, partDir, "w3", state.TranscriptEntry{Ts: "2026-01-01T10:04:00Z", Role: "user", Text: "secret", From: "lead", Genre: state.GenreConsigne})
+	appendBackstage(t, st, partDir, "w1", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "brief w1", From: "lead", Genre: exchange.Brief})
+	appendBackstage(t, st, partDir, "w2.closed-1", state.TranscriptEntry{Ts: "2026-01-01T10:01:00Z", Role: "user", Text: "brief w2", From: "lead", Genre: exchange.Brief})
+	appendBackstage(t, st, partDir, "w3", state.TranscriptEntry{Ts: "2026-01-01T10:04:00Z", Role: "user", Text: "secret", From: "lead", Genre: exchange.Brief})
 	return st, partDir
 }
 
@@ -172,22 +167,22 @@ func appendBackstage(t *testing.T, st *state.State, partDir, session string, ent
 }
 
 func TestSpawnSenderNamesTheDelegatingParent(t *testing.T) {
-	if got, want := spawnSender(spawnPlan{parent: "lead"}), (handoffSender{delegated: true, exchange: exchange{from: "lead", genre: state.GenreConsigne}}); got != want {
+	if got, want := spawnSender(spawnPlan{parent: "lead"}), (backlog.Handoff{Delegated: true, Exchange: exchange.Exchange{From: "lead", Genre: exchange.Brief}}); got != want {
 		t.Fatalf("delegated spawn sender = %+v, want %+v", got, want)
 	}
-	if got := spawnSender(spawnPlan{}); got != (handoffSender{}) {
+	if got := spawnSender(spawnPlan{}); got != (backlog.Handoff{}) {
 		t.Fatalf("plain spawn sender = %+v, want none", got)
 	}
 }
 
 func TestReportAndDelegateSeedTheExchangeGenre(t *testing.T) {
-	var senders []handoffSender
+	var senders []backlog.Handoff
 	sessions := []state.Session{
 		{Name: "lead", Worktree: "/wt/lead"},
 		{Name: "worker", Worktree: "/wt/worker", Parent: "lead"},
 	}
 	known := map[string]bool{"scripter": true}
-	seed := func(_, _ string, sender handoffSender) bool { senders = append(senders, sender); return true }
+	seed := func(_, _ string, sender backlog.Handoff) bool { senders = append(senders, sender); return true }
 	c := newCoordinator(clitext.NewMessages(), &fakeCreator{}, fakeAgents{known: known}, &fakeWTC{clean: true}, fakeSessions{list: sessions}, &fakeCloser{}, seed)
 
 	if _, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: "worker", Summary: "ok"}); err != nil {
@@ -196,9 +191,9 @@ func TestReportAndDelegateSeedTheExchangeGenre(t *testing.T) {
 	if _, err := c.Delegate(context.Background(), contracts.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Task: "écris"}); err != nil {
 		t.Fatalf("delegate: %v", err)
 	}
-	want := []handoffSender{
-		{exchange: exchange{from: "worker", genre: state.GenreCompteRendu}},
-		{delegated: true, exchange: exchange{from: "lead", genre: state.GenreConsigne}},
+	want := []backlog.Handoff{
+		{Exchange: exchange.Exchange{From: "worker", Genre: exchange.Report}},
+		{Delegated: true, Exchange: exchange.Exchange{From: "lead", Genre: exchange.Brief}},
 	}
 	if len(senders) != len(want) {
 		t.Fatalf("senders = %+v, want %+v", senders, want)
@@ -283,7 +278,7 @@ func exchangesOfOneSubagent(t *testing.T, exchanges int) (*state.State, string) 
 		t.Fatal(err)
 	}
 	for idx := range exchanges {
-		appendBackstage(t, st, partDir, "w1", state.TranscriptEntry{Ts: fmt.Sprintf("2026-01-01T10:%02d:00Z", idx), Role: "user", Text: fmt.Sprintf("brief %d", idx), From: "lead", Genre: state.GenreConsigne})
+		appendBackstage(t, st, partDir, "w1", state.TranscriptEntry{Ts: fmt.Sprintf("2026-01-01T10:%02d:00Z", idx), Role: "user", Text: fmt.Sprintf("brief %d", idx), From: "lead", Genre: exchange.Brief})
 	}
 	return st, partDir
 }
@@ -326,6 +321,6 @@ func closedSubagentOfPerson(t *testing.T, person string) (*state.State, string) 
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2", Transcript: "w2.closed-1", Person: person}}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	appendBackstage(t, st, partDir, "w2.closed-1", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "brief w2", From: "lead", Genre: state.GenreConsigne})
+	appendBackstage(t, st, partDir, "w2.closed-1", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "brief w2", From: "lead", Genre: exchange.Brief})
 	return st, partDir
 }

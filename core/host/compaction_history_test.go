@@ -36,7 +36,7 @@ func TestHangupDuringAHistoryReadReleasesTheStage(t *testing.T) {
 	if frame := nextFrame(t, f); frame.T != historywire.EventRead {
 		t.Fatalf("frame = %+v, want %s", frame, historywire.EventRead)
 	}
-	f.driver.link.HangUp()
+	f.link.HangUp()
 	select {
 	case err := <-stage.read:
 		if !errors.Is(err, bridgelink.ErrGone) {

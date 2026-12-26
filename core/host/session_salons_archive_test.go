@@ -78,10 +78,10 @@ func TestASalonIsArchivedOnceTheSessionNoLongerWritesToIt(t *testing.T) {
 			if _, err := follow.Run(context.Background(), followArgs(nil)); err != nil {
 				t.Fatal(err)
 			}
-			driver := table.lookup("alpha")
+			driver := table.Lookup("alpha")
 			var releasedAtArchive []bool
 			salonsOf(t, table).beforeDiscard = func() {
-				releasedAtArchive = append(releasedAtArchive, driver.audience.Released(followProbeKind))
+				releasedAtArchive = append(releasedAtArchive, driver.Audience.Released(followProbeKind))
 			}
 			leaf, input := follow, followArgs(map[string]string{paramGateway: followTargetKind, paramFollowMode: followTransfer})
 			if verb == "unfollow" {

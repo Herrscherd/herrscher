@@ -134,13 +134,26 @@ func TestAnImpossibleAccountNameIsRefusedWithoutAskingTheHost(t *testing.T) {
 
 func TestASessionMovedBackIsCheckedAgainstTheAccountsOfThisMachine(t *testing.T) {
 	homeWithProfile(t, "perso")
-	placer := hostPlacer{messages: clitext.NewMessages()}
-	sess := state.Session{Name: "alpha", Host: "build1", Vendor: backendfixture.Kind, Account: "perso"}
-	if err := placer.checkMovedAccount(t.Context(), sess, ""); err != nil {
-		t.Fatalf("an account of this machine is refused: %v", err)
-	}
-	sess.Account = "ghost"
-	if err := placer.checkMovedAccount(t.Context(), sess, ""); !errors.Is(err, accounts.ErrNotFound) {
-		t.Fatalf("err = %v, want accounts.ErrNotFound", err)
+	hosts := moveHosts{hostPlacer: hostPlacer{messages: clitext.NewMessages()}}
+	for _, tc := range []struct {
+		account string
+		want    error
+	}{
+		{"perso", nil},
+		{"ghost", accounts.ErrNotFound},
+	} {
+		st := state.NewState(t.TempDir() + "/s.json")
+		recorded := banyanOnBox()
+		recorded.Host, recorded.Account = "build1", tc.account
+		if err := st.AddSessionInSlot(recorded, nil); err != nil {
+			t.Fatal(err)
+		}
+		session, err := movingSessions{store: st}.Find(recorded.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = hosts.AllowAccount(t.Context(), session, ""); !errors.Is(err, tc.want) {
+			t.Fatalf("account %q: err = %v, want %v", tc.account, err, tc.want)
+		}
 	}
 }

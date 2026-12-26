@@ -5,19 +5,23 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 type relayFixture struct {
 	table  *sessionTable
-	lead   *sessionDriver
-	worker *sessionDriver
+	lead   *live.Session
+	worker *live.Session
 	sent   []recordedSend
 	events []contracts.Event
 }
@@ -38,57 +42,83 @@ func newConfiguredRelayFixture(t *testing.T, st *state.State, configure func(lea
 	h := mentionHub(t, st, &fx.sent)
 	fx.table = newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
 	fx.table.routes = h.routeMention
-	lead := driverNeeds{name: "lead", publish: func(event contracts.Event) { fx.events = append(fx.events, event) }, sessions: fx.table, cursors: st}
-	worker := driverNeeds{name: "worker", sessions: fx.table}
+	lead := driverNeeds{name: "lead", publish: func(event contracts.Event) { fx.events = append(fx.events, event) }, relay: fx.table.relayFrom("lead"), cursors: st}
+	worker := driverNeeds{name: "worker", relay: fx.table.relayFrom("worker")}
 	configure(&lead, &worker)
 	fx.lead, fx.worker = testDriver(lead), testDriver(worker)
-	fx.table.register("lead", fx.lead)
-	fx.table.register("worker", fx.worker)
+	fx.table.register(fx.lead)
+	fx.table.register(fx.worker)
 	return fx
+}
+
+func (fx *relayFixture) fromLead(t *testing.T, inbound contracts.Inbound) (string, bool, error) {
+	t.Helper()
+	return fx.table.relayFrom("lead")(t.Context(), inbound)
+}
+
+func (fx *relayFixture) staysWithLead(t *testing.T, inbound contracts.Inbound) {
+	t.Helper()
+	child, relayed, err := fx.fromLead(t, inbound)
+	if err != nil || relayed {
+		t.Fatalf("the message went to %q (relayed %t, err %v), want it left to the parent", child, relayed, err)
+	}
+	if got := queuedTexts(fx.worker); len(got) != 0 {
+		t.Fatalf("the child received %v, want nothing", got)
+	}
 }
 
 func polledMessage(kind, author, content string) contracts.Inbound {
 	return contracts.Inbound{MessageID: "m1", AuthorID: author, Author: "shan", Text: content, Conversation: contracts.Conversation{Gateway: kind}}
 }
 
-func queuedTexts(d *sessionDriver) []string {
+func queuedTexts(d *live.Session) []string {
 	var texts []string
-	entries := d.queue.Messages()
+	entries := d.Backlog.Waiting()
 	for index := range entries {
-		texts = append(texts, entries[index].Item.ev.Text)
+		texts = append(texts, entries[index].Text)
 	}
 	return texts
 }
 
 func TestAPolledHumanMessageAddressedToAChildReachesThatChild(t *testing.T) {
 	fx := newRelayFixture(t)
-	if err := fx.lead.takeRead(t.Context(), polledMessage("chat", "1", "@reviewer relis le diff"), nil); err != nil {
-		t.Fatalf("a routed polled message must not stop the reader: %v", err)
+	child, relayed, err := fx.fromLead(t, polledMessage("chat", "1", "@reviewer relis le diff"))
+	if err != nil || !relayed || child != "worker" {
+		t.Fatalf("the message went to %q (relayed %t, err %v), want worker", child, relayed, err)
 	}
 	if got := queuedTexts(fx.worker); len(got) != 1 || got[0] != "relis le diff" {
 		t.Fatalf("worker queue = %v, want the text after the name", got)
 	}
-	if got := queuedTexts(fx.lead); len(got) != 0 {
-		t.Fatalf("the parent received a routed message: %v", got)
-	}
-	if !hasStatusMentioning(fx.events, "worker") {
-		t.Fatalf("the origin channel got no acknowledgement naming worker: %v", fx.events)
-	}
+}
+
+func TestTheChannelOfAPolledMessageLearnsWhichChildTookIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		room := &sinkRecorder{}
+		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead", Agent: "reviewer"}}, map[string]string{"rec:1": "operator"})
+		fx := newConfiguredRelayFixture(t, st, func(lead, _ *driverNeeds) {
+			lead.channel, lead.following = "room", followedBy(contracts.GatewaySet{Gateway: room, Reader: room})
+			lead.link = newStandInAgent().link()
+		})
+		startDriver(t.Context(), t, fx.lead)
+		synctest.Wait()
+		room.feedFrom("@reviewer relis le diff", "1")
+		time.Sleep(time.Minute)
+		requireSettled(t, func() bool { return len(queuedTexts(fx.worker)) == 1 }, "the child gets the message")
+		requireSettled(t, func() bool { return room.toldAbout("worker") }, "the channel learns which child took it")
+	})
 }
 
 func TestAnAmbiguousPolledAtNameIsRefusedWithoutFallback(t *testing.T) {
 	fx := newRelayFixture(t, state.Session{Name: "other", Parent: "lead", Agent: "reviewer"})
-	if err := fx.lead.takeRead(t.Context(), polledMessage("chat", "1", "@reviewer relis"), nil); err != nil {
-		t.Fatalf("a refused polled message must not stop the reader: %v", err)
+	_, relayed, err := fx.fromLead(t, polledMessage("chat", "1", "@reviewer relis"))
+	if err == nil || relayed {
+		t.Fatalf("relayed %t, err %v, want the ambiguous name refused", relayed, err)
 	}
-	if len(queuedTexts(fx.worker)) != 0 || len(queuedTexts(fx.lead)) != 0 {
-		t.Fatalf("an ambiguous polled @name queued messages: worker=%v lead=%v", queuedTexts(fx.worker), queuedTexts(fx.lead))
+	if said := LocalizeError(clitext.NewMessages(), i18n.English, err).Error(); !strings.Contains(said, "worker") || !strings.Contains(said, "other") {
+		t.Fatalf("the refusal must name both children: %s", said)
 	}
-	if len(fx.sent) != 0 {
-		t.Fatalf("an ambiguous polled @name reached a session: %v", fx.sent)
-	}
-	if !hasStatusMentioning(fx.events, "worker") || !hasStatusMentioning(fx.events, "other") {
-		t.Fatalf("the refusal must name both children: %v", fx.events)
+	if len(queuedTexts(fx.worker)) != 0 || len(fx.sent) != 0 {
+		t.Fatalf("an ambiguous polled @name reached a session: worker=%v sent=%v", queuedTexts(fx.worker), fx.sent)
 	}
 }
 
@@ -98,49 +128,31 @@ func TestAPolledSenderWhoSeesTheChildButMayNotWriteToItIsRefusedWithoutFallback(
 		{Name: "worker", Parent: "lead", Agent: "reviewer"},
 	}, map[string]string{"chat:2": "viewer"})
 	fx := newRelayFixtureOver(t, st)
-	if err := fx.lead.takeRead(t.Context(), polledMessage("chat", "2", "@reviewer relis"), nil); err != nil {
-		t.Fatalf("a refused polled message must not stop the reader: %v", err)
+	_, relayed, err := fx.fromLead(t, polledMessage("chat", "2", "@reviewer relis"))
+	if err == nil || relayed {
+		t.Fatalf("relayed %t, err %v, want a sender who may not write refused", relayed, err)
 	}
-	if len(queuedTexts(fx.worker)) != 0 || len(queuedTexts(fx.lead)) != 0 {
-		t.Fatalf("a refused polled message was delivered: worker=%v lead=%v", queuedTexts(fx.worker), queuedTexts(fx.lead))
-	}
-	if len(fx.events) == 0 {
-		t.Fatal("the origin channel was not told why the message was refused")
+	if len(queuedTexts(fx.worker)) != 0 {
+		t.Fatalf("a refused polled message was delivered: %v", queuedTexts(fx.worker))
 	}
 }
 
 func TestAPolledSenderWhoCannotSeeTheChildKeepsTheMessageWithTheParent(t *testing.T) {
 	fx := newRelayFixture(t)
-	if err := fx.lead.takeRead(t.Context(), polledMessage("chat", "9", "@reviewer relis"), nil); err != nil {
-		t.Fatalf("an unknown name must be forwarded: %v", err)
-	}
-	if len(queuedTexts(fx.worker)) != 0 {
-		t.Fatalf("a sender who cannot see the child reached it: %v", queuedTexts(fx.worker))
-	}
-	if got := queuedTexts(fx.lead); len(got) != 1 || got[0] != "@reviewer relis" {
-		t.Fatalf("parent queue = %v, want the message unchanged", got)
-	}
+	fx.staysWithLead(t, polledMessage("chat", "9", "@reviewer relis"))
 }
 
 func TestAnAgentMessageOnAPolledChannelIsNeverRoutedByAnAtName(t *testing.T) {
 	fx := newRelayFixture(t)
-	if err := fx.lead.takeRead(t.Context(), polledMessage("", "1", "@reviewer relis"), nil); err != nil {
-		t.Fatalf("an unrouted polled message must be forwarded: %v", err)
-	}
-	if len(queuedTexts(fx.worker)) != 0 {
-		t.Fatalf("an agent message was routed to the child: %v", queuedTexts(fx.worker))
-	}
-	if got := queuedTexts(fx.lead); len(got) != 1 || got[0] != "@reviewer relis" {
-		t.Fatalf("parent queue = %v, want the message kept whole", got)
-	}
+	fx.staysWithLead(t, polledMessage("", "1", "@reviewer relis"))
 }
 
 func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 	fx := newRelayFixture(t)
-	if err := fx.lead.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: "brouillon"}}); err != nil {
+	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon"}}); err != nil {
 		t.Fatal(err)
 	}
-	id := fx.lead.queue.Messages()[0].ID
+	id := fx.lead.Backlog.Waiting()[0].ID
 	family := queueFamily{sessions: fx.table}
 	if err := family.moveToChild(context.Background(), fx.lead, id, "worker", "relis le diff"); err != nil {
 		t.Fatal(err)
@@ -161,17 +173,17 @@ func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 func TestAQueuedMessageWithAFileMovesToTheChildNamedAlone(t *testing.T) {
 	st := mentionState(t)
 	fx := newRelayFixtureOver(t, st)
-	if err := fx.lead.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: "brouillon", Attachments: []string{"plan.png"}}}); err != nil {
+	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon", Attachments: []string{"plan.png"}}}); err != nil {
 		t.Fatal(err)
 	}
-	id := fx.lead.queue.Messages()[0].ID
+	id := fx.lead.Backlog.Waiting()[0].ID
 	family := queueFamily{store: st, sessions: fx.table, messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}
 	input := contracts.Input{Args: map[string]string{paramName: "lead", paramQueueID: id, paramQueueText: "@reviewer"}}
 	if _, err := family.editRun(contracts.WithPrincipal(context.Background(), "chat:1"), input); err != nil {
 		t.Fatal(err)
 	}
-	moved := fx.worker.queue.Messages()
-	if len(moved) != 1 || moved[0].Item.ev.Text != "" || !slices.Equal(moved[0].Item.ev.Attachments, []string{"plan.png"}) {
+	moved := fx.worker.Backlog.Waiting()
+	if len(moved) != 1 || moved[0].Text != "" || moved[0].Attachments != 1 {
 		t.Fatalf("worker queue = %+v, want the file moved with an empty text", moved)
 	}
 }
@@ -181,34 +193,33 @@ func TestAQueuedMessageRefusedByItsChildStaysAtItsPlaceInTheParent(t *testing.T)
 		worker.queueCapacity, worker.enqueueTimeout = 1, time.Millisecond
 	})
 	for _, text := range []string{"premier", "second", "troisième"} {
-		if err := fx.lead.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: text}}); err != nil {
+		if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: text}}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := fx.worker.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: "occupé"}}); err != nil {
+	if err := fx.worker.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "occupé"}}); err != nil {
 		t.Fatal(err)
 	}
-	before := fx.lead.queue.Messages()
+	before := fx.lead.Backlog.Waiting()
 	family := queueFamily{sessions: fx.table}
 	if err := family.moveToChild(context.Background(), fx.lead, before[1].ID, "worker", "relis"); err == nil {
 		t.Fatal("a full child accepted the moved message")
 	}
-	after := fx.lead.queue.Messages()
+	after := fx.lead.Backlog.Waiting()
 	if len(after) != len(before) {
 		t.Fatalf("parent queue = %v, want the three messages kept", queuedTexts(fx.lead))
 	}
 	for idx := range before {
-		if after[idx].ID != before[idx].ID || after[idx].Item.ev.Text != before[idx].Item.ev.Text {
+		if after[idx].ID != before[idx].ID || after[idx].Text != before[idx].Text {
 			t.Fatalf("parent queue = %v, want the messages in their order with their ids", queuedTexts(fx.lead))
 		}
 	}
 }
 
-func hasStatusMentioning(events []contracts.Event, word string) bool {
-	for index := range events {
-		if events[index].T == eventwire.EventStatus && strings.Contains(events[index].Text, word) {
-			return true
-		}
-	}
-	return false
+func (s *sinkRecorder) toldAbout(word string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.ContainsFunc(s.emitted, func(event contracts.Event) bool {
+		return event.T == eventwire.EventStatus && strings.Contains(event.Text, word)
+	})
 }

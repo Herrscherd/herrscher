@@ -21,7 +21,7 @@ func TestOneShotSeedForgetsItsApprovalDriverOnReturn(t *testing.T) {
 	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), nil, runtime); err != nil {
 		t.Fatalf("runOneShotSeedWithIDRuntime: %v", err)
 	}
-	if driver := sessions.approvalDriver(sess.Name); driver != nil {
+	if driver := sessions.Asking(sess.Name); driver != nil {
 		t.Fatal("the one-shot left its approval driver observed after it returned")
 	}
 }

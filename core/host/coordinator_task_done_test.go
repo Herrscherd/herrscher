@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -36,7 +37,7 @@ func TestAReportNotDeliveredLeavesTaskDoneUnset(t *testing.T) {
 	worker := sessionWorktree(t, repo, "w1")
 	var seeded []string
 	c := renamedCoordinator(t, []state.Session{{Name: "lead", Worktree: lead}, {Name: "w2", Worktree: worker, Parent: "lead"}}, &fakeCreator{}, &seeded)
-	c.seed = func(string, string, handoffSender) bool { return false }
+	c.seed = func(string, string, backlog.Handoff) bool { return false }
 	var marked []string
 	c.markDone = func(name string, _ bool) error {
 		marked = append(marked, name)

@@ -20,9 +20,9 @@ func TestASeedTurnOpeningClearsTheTaskDoneMark(t *testing.T) {
 		t.Fatal(err)
 	}
 	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), warnings: io.Discard, clearTaskDone: clearTaskDoneIn(st)}
-	driver, _ := seedDriver(sess, runtime)
+	_, gate := seedDriver(sess, runtime)
 
-	driver.sink.TurnOpened("turn-1")
+	runtime.sinkThrough(gate, sess).Marks.Opened(t.Context(), "turn-1", "relis")
 
 	got, ok := st.FindSession("seed")
 	if !ok {

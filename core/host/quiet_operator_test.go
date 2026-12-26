@@ -15,8 +15,9 @@ import (
 
 func operatorTableIn(t *testing.T, window approval.QuietHours, gateway contracts.Gateway) *sessionTable {
 	t.Helper()
-	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway}), quiet: quietAtNoon(t, window)})
-	return &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
+	table := tableOf(testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway})}))
+	table.quiet = quietAtNoon(t, window)
+	return table
 }
 
 func TestQuietWindowKeepsConnectorNoticesFromReachingTheOperator(t *testing.T) {

@@ -40,7 +40,7 @@ func TestAgreementsLevelStillAnnouncesApprovals(t *testing.T) {
 	var quiet, loud []contracts.Event
 	d := testDriver(driverNeeds{name: "alpha", following: chatHeldToAgreements(levelRecordingDep("chat", &quiet), levelRecordingDep("relay", &loud))})
 
-	d.prompter().AskApproval(context.Background(), approvalview.Asked{ID: "ap-level", Request: approval.Request{Tool: approval.VerbTool, Subject: "session send alpha", Shown: "session send alpha"}, Deadline: time.Now().Add(time.Minute)})
+	prompterOf(d).AskApproval(context.Background(), approvalview.Asked{ID: "ap-level", Request: approval.Request{Tool: approval.VerbTool, Subject: "session send alpha", Shown: "session send alpha"}, Deadline: time.Now().Add(time.Minute)})
 
 	if !slices.Contains(levelEventTypes(quiet), eventwire.EventApproval) {
 		t.Fatalf("agreements gateway received %v, want the approval announced to it", levelEventTypes(quiet))

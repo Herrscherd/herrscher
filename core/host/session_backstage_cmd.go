@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -24,11 +25,11 @@ const (
 var errBackstageLimit = localized.NewSentinel(clitext.HostFaultBackstageLimit, "the --limit of session backstage must be a non-negative integer, 0 for every entry")
 
 type backstageLine struct {
-	Date string              `json:"date"`
-	From string              `json:"from"`
-	To   string              `json:"to"`
-	Kind state.ExchangeGenre `json:"kind"`
-	Text string              `json:"text"`
+	Date string         `json:"date"`
+	From string         `json:"from"`
+	To   string         `json:"to"`
+	Kind exchange.Genre `json:"kind"`
+	Text string         `json:"text"`
 }
 
 type backstageView struct {

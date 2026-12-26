@@ -50,7 +50,7 @@ func TestApprovalMenuAndHelpFollowTheSessionLanguage(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			gw := &frenchMenuGateway{eventGateway: eventGateway{menuGatewayFake: &menuGatewayFake{}}}
 			d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw}), operator: fixedLanguageSource(tt.lang)})
-			d.prompter().AskApproval(context.Background(), approvalview.Asked{ID: "id1", Request: approval.Request{Tool: "Bash", Subject: "ls"}, Deadline: time.Now().Add(time.Minute)})
+			prompterOf(d).AskApproval(context.Background(), approvalview.Asked{ID: "id1", Request: approval.Request{Tool: "Bash", Subject: "ls"}, Deadline: time.Now().Add(time.Minute)})
 			gw.mu.Lock()
 			defer gw.mu.Unlock()
 			if len(gw.menus) != 1 || gw.menus[0] != tt.want {

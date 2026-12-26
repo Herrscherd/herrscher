@@ -78,9 +78,9 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	if publish != nil {
-		sessionTab.register("s1", newApprovalStreamDriver(publish))
+		sessionTab.register(newApprovalStreamDriver(publish))
 	} else {
-		sessionTab.register("s1", testDriver(driverNeeds{name: "s1"}))
+		sessionTab.register(testDriver(driverNeeds{name: "s1"}))
 	}
 	if approveErr := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, approvalTab, consentOver(st, approvalTab), sessionTab, accessOver(t, st, sessionTab), nil); approveErr != nil {
 		t.Fatalf("mountApproveFamily: %v", approveErr)

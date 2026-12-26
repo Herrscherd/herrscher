@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -34,7 +35,7 @@ func TestEachTurnStartsItsToolTimelineFresh(t *testing.T) {
 	d := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.pump(ctx)
+	go d.Engine.Run(ctx)
 	go func() {
 		<-toBridge
 		fromBridge <- timelineToolStart("a", "read", "env.go", 4)
@@ -46,10 +47,10 @@ func TestEachTurnStartsItsToolTimelineFresh(t *testing.T) {
 		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "second", Done: true, Tokens: 20}
 	}()
 
-	if reply, err := d.SeedAndWaitWithTurnID(ctx, "first task", "turn-1", exchange{}); err != nil || reply != "first" {
+	if reply, err := d.Backlog.Ask(ctx, backlog.Seed{Task: "first task", TurnID: "turn-1"}); err != nil || reply != "first" {
 		t.Fatalf("first turn = %q, %v, want first, nil", reply, err)
 	}
-	if reply, err := d.SeedAndWaitWithTurnID(ctx, "second task", "turn-2", exchange{}); err != nil || reply != "second" {
+	if reply, err := d.Backlog.Ask(ctx, backlog.Seed{Task: "second task", TurnID: "turn-2"}); err != nil || reply != "second" {
 		t.Fatalf("second turn = %q, %v, want second, nil", reply, err)
 	}
 	if len(replies) != 2 {

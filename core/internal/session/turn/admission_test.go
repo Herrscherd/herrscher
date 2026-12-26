@@ -1,0 +1,118 @@
+package turn
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
+)
+
+func TestASessionThatLostItsAccessTakesNoMessage(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fx := newFixture()
+		fx.left = true
+		fx.start(t)
+		fx.send(t, message("refused"))
+		fx.hearsNothing(t)
+		if got := fx.abandoned(); !slices.Equal(got, []string{"refused"}) {
+			t.Fatalf("abandoned %q, want the refused message", got)
+		}
+		if shown := fx.shown(eventwire.EventStatus); len(shown) != 1 || !strings.Contains(shown[0].Text, testSession) {
+			t.Fatalf("status shown = %+v, want one that names the session", shown)
+		}
+	})
+}
+
+func TestASessionOutOfAllowanceSaysWhyAndTakesNoMessage(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fx := newFixture()
+		fx.allowance = Allowance{Reason: pause.Cost}
+		fx.start(t)
+		fx.send(t, message("refused"))
+		fx.hearsNothing(t)
+		if shown := fx.shown(eventwire.EventPaused); len(shown) != 1 || shown[0].Text != pause.Cost.String() {
+			t.Fatalf("pauses shown = %+v, want one for %s", shown, pause.Cost)
+		}
+		if _, open := fx.StartedAt(); open {
+			t.Fatal("a refused message opened a turn")
+		}
+	})
+}
+
+func TestAMessageWaitsForTheSignInsAndIsGivenUpAtTheirLimit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fx := newFixture()
+		fx.unsigned = true
+		fx.start(t)
+		fx.send(t, message("held"))
+		if got := fx.abandoned(); len(got) != 0 {
+			t.Fatalf("abandoned %q before the limit", got)
+		}
+		time.Sleep(2 * time.Minute)
+		synctest.Wait()
+		fx.hearsNothing(t)
+		if got := fx.abandoned(); !slices.Equal(got, []string{"held"}) {
+			t.Fatalf("abandoned %q, want the message held too long", got)
+		}
+		if _, open := fx.StartedAt(); open {
+			t.Fatal("a turn was opened behind the sign in")
+		}
+	})
+}
+
+func TestAnInterruptionGivesUpTheMessageHeldByASignIn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fx := newFixture()
+		fx.unsigned = true
+		fx.start(t)
+		fx.send(t, message("held"))
+		fx.Interrupt()
+		synctest.Wait()
+		if got := fx.abandoned(); !slices.Equal(got, []string{"held"}) {
+			t.Fatalf("abandoned %q, want the message the sign in held", got)
+		}
+	})
+}
+
+func TestAPickGoesOutAsAFreshTurnWithoutTheMarksItCameWith(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fx := newFixture()
+		fx.start(t)
+		fx.send(t, backlog.Item{Event: contracts.Event{T: eventwire.EventPick, Value: "yes", TurnID: "turn-of-another", SessionIncarnation: "other", Agent: "other"}})
+		pick := fx.hearing(t)
+		if pick.Value != "yes" || pick.TurnID != "turn-1" || pick.SessionIncarnation != "" || pick.Agent != "" {
+			t.Fatalf("the agent heard %+v, want the pick as turn-1 and no other mark", pick)
+		}
+	})
+}
+
+func TestTheMessageOfAnotherSessionIsKeptFromTheGateways(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fx := newFixture()
+		fx.start(t)
+		brief := backlog.Handoff{Delegated: true, Exchange: exchange.Exchange{From: "lead", Genre: exchange.Brief}}
+		if err := fx.Seed("find the bug", brief); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if shown := fx.shown(eventwire.EventHuman); len(shown) != 1 || shown[0].Text != "find the bug" || !shown[0].Delegated || shown[0].From != "lead" {
+			t.Fatalf("messages published = %+v, want the brief of lead", shown)
+		}
+		if shown := fx.screen.of(eventwire.EventHuman); len(shown) != 0 {
+			t.Fatalf("the gateway received %+v, want nothing of an exchange between sessions", shown)
+		}
+		fx.say(reply("found"))
+		fx.send(t, message("thanks"))
+		if shown := fx.screen.of(eventwire.EventHuman); len(shown) != 1 || shown[0].Text != "thanks" {
+			t.Fatalf("the gateway received %+v, want the message of a person", shown)
+		}
+	})
+}

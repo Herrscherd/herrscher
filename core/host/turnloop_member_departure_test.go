@@ -1,7 +1,7 @@
 package host
 
 import (
-	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
-	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -47,25 +46,33 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 		t.Fatal(err)
 	}
 
-	toBridge := make(chan contracts.Event, 4)
-	fromBridge := make(chan contracts.Event, 4)
-	var tapped []contracts.Event
+	tap, agent := &socketTap{}, newStandInAgent()
 	d := testDriver(driverNeeds{
 		name:        choiceSession,
-		link:        bridgelink.New(toBridge, fromBridge),
-		publish:     func(e contracts.Event) { tapped = append(tapped, e) },
+		link:        agent.link(),
+		publish:     tap.record,
 		keepsAccess: sessionKeepsAccess(st, choiceSession),
 	})
-	ctx := context.Background()
+	stop := startDriver(t.Context(), t, d)
 
-	if _, _, started := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "premier", TurnID: newTurnID()}}); !started {
-		t.Fatal("the first turn was refused while the person was still a member")
-	}
+	mustPush(t, d.Backlog, inputFrame("premier"))
+	agent.awaitMessage(t)
 	if err := st.LeaveOrg(departureOrgName, choiceAlice, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, started := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "second", TurnID: newTurnID()}}); started {
-		t.Fatal("a turn started after the person left the organisation that owns the connection")
+	mustPush(t, d.Backlog, inputFrame("second"))
+	agent.says <- contracts.Event{T: eventwire.EventReply, Text: "fini", Done: true}
+	awaitSignal(t, pollEvery(t, time.Millisecond), "the message sent after the departure is refused", func() bool {
+		return hasAbandonedEvent(tap.snapshot(), "second")
+	})
+	stop()
+
+	if heard := len(agent.heard); heard != 0 {
+		t.Fatalf("the agent heard %d events after the person left the organisation that owns the connection", heard)
+	}
+	tapped := tap.snapshot()
+	if !slices.ContainsFunc(tapped, func(event contracts.Event) bool { return event.T == eventwire.EventReply && event.Text == "fini" }) {
+		t.Fatalf("the turn open at the departure did not reach its reply: %+v", tapped)
 	}
 	if !hasStoppedStatus(tapped, choiceSession) {
 		t.Fatalf("no status naming session %q was emitted after the refusal: %+v", choiceSession, tapped)

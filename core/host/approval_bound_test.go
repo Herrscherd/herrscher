@@ -22,7 +22,7 @@ func newLongWaitDesk(t *testing.T) (testDesk, *approvaldesk.Desk) {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	st.ApprovalTimeout = "20m"
-	sessionTab.register("s1", testDriver(driverNeeds{name: "s1"}))
+	sessionTab.register(testDriver(driverNeeds{name: "s1"}))
 	return testDesk{Broker: consentOver(st, approvalTab), store: st, sessions: sessionTab}, approvalTab
 }
 

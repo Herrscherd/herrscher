@@ -24,7 +24,7 @@ func remoteFollowFixture(t *testing.T) (*state.State, *sessionTable) {
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.gateways = []Deps{{Gateway: kindedGateway{kind: followProbeKind}}, kindedDep("chat")}
 	table.salons = &fakeSalons{}
-	table.register("alpha", testDriver(driverNeeds{name: "alpha"}))
+	table.register(testDriver(driverNeeds{name: "alpha"}))
 	return st, table
 }
 

@@ -14,11 +14,7 @@ import (
 func checkWriterAs(t *testing.T, st *state.State, principal authz.Principal, session string) error {
 	t.Helper()
 	ctx := authz.WithPrincipal(context.Background(), principal)
-	sess, ok := st.FindSession(session)
-	if !ok {
-		t.Fatalf("session %q missing", session)
-	}
-	return moveDeps{store: st}.checkWriter(ctx, sess)
+	return movingSessions{store: st}.checkWriter(ctx, session)
 }
 
 func TestAReadOnlySessionCannotBeMovedInAGovernedProject(t *testing.T) {

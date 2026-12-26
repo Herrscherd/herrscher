@@ -1,41 +1,27 @@
 package host
 
 import (
-	"context"
+	"errors"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func abandonDriver(h *hub, toBridge, from chan contracts.Event) *sessionDriver {
-	return testDriver(abandonNeeds(h, toBridge, from))
-}
+var errTraceRefused = errors.New("transcript write refused")
 
-func abandonNeeds(h *hub, toBridge, from chan contracts.Event) driverNeeds {
+func abandonNeeds(h *hub, agent standInAgent) driverNeeds {
 	return driverNeeds{
 		name: "main",
-		link: bridgelink.New(toBridge, from),
+		link: agent.link(),
 		sink: sessionSink{
-			Transcript:  func(e state.TranscriptEntry) error { return h.appendTranscript("main", e) },
-			TurnOpened:  func(turnID string) { h.openTurnMark("main", turnID) },
-			TurnSettled: func(turnID string) { h.clearTurnMark("main", turnID) },
+			Transcript: func(e state.TranscriptEntry) error { return h.appendTranscript("main", e) },
+			Marks:      liveMarks{hub: h, session: state.Session{Person: authz.LocalPersonID, Name: "main"}},
 		},
 	}
-}
-
-func startTurn(t *testing.T, d *sessionDriver) (contracts.Event, tokenGuard) {
-	t.Helper()
-	mustStartLink(t.Context(), t, d)
-	event, guard, ok := d.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "question"}})
-	if !ok {
-		t.Fatal("prepareTurn refused the turn")
-	}
-	return event, guard
 }
 
 func refusingNotices(needs driverNeeds) driverNeeds {
@@ -52,11 +38,8 @@ func refusingNotices(needs driverNeeds) driverNeeds {
 func TestTurnAbandonedWhileAwaitingWritesItsNoticeBeforeSettling(t *testing.T) {
 	partDir := t.TempDir()
 	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main"})
-	from := make(chan contracts.Event)
-	close(from)
-	d := abandonDriver(h, make(chan contracts.Event, 8), from)
-	event, guard := startTurn(t, d)
-	d.runTurn(context.Background(), event, guard)
+	agent := newStandInAgent()
+	event := agent.hangsUp(t, testDriver(abandonNeeds(h, agent)), inputFrame("question"))
 
 	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
 	if len(entries) != 2 || entries[0].Role != "user" || entries[1].Kind != turnInterruptedKind || entries[1].TurnID != event.TurnID {
@@ -70,11 +53,8 @@ func TestTurnAbandonedWhileAwaitingWritesItsNoticeBeforeSettling(t *testing.T) {
 func TestTurnAbandonedKeepsItsMarkWhenTheNoticeIsRefused(t *testing.T) {
 	partDir := t.TempDir()
 	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main"})
-	from := make(chan contracts.Event)
-	close(from)
-	d := testDriver(refusingNotices(abandonNeeds(h, make(chan contracts.Event, 8), from)))
-	event, guard := startTurn(t, d)
-	d.runTurn(context.Background(), event, guard)
+	agent := newStandInAgent()
+	event := agent.hangsUp(t, testDriver(refusingNotices(abandonNeeds(h, agent))), inputFrame("question"))
 
 	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
 	if len(entries) != 1 || entries[0].Role != "user" {
@@ -88,14 +68,18 @@ func TestTurnAbandonedKeepsItsMarkWhenTheNoticeIsRefused(t *testing.T) {
 func TestTurnAbandonedWhenTheBridgeCannotBeReachedWritesItsNotice(t *testing.T) {
 	partDir := t.TempDir()
 	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main"})
-	needs := abandonNeeds(h, make(chan contracts.Event), make(chan contracts.Event))
+	tap := &socketTap{}
+	needs := abandonNeeds(h, standInAgent{heard: make(chan contracts.Event), says: make(chan contracts.Event)})
+	needs.publish = tap.record
 	needs.language = func() i18n.Language {
 		needs.link.HangUp()
 		return i18n.English
 	}
 	d := testDriver(needs)
-	event, guard := startTurn(t, d)
-	d.runTurn(context.Background(), event, guard)
+	stop := startDriver(t.Context(), t, d)
+	mustPush(t, d.Backlog, inputFrame("question"))
+	awaitSignal(t, pollEvery(t, time.Millisecond), "the turn is abandoned", func() bool { return len(abandonedTexts(tap.snapshot())) == 1 })
+	stop()
 
 	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
 	if len(entries) != 2 || entries[1].Kind != turnInterruptedKind {
@@ -109,14 +93,8 @@ func TestTurnAbandonedWhenTheBridgeCannotBeReachedWritesItsNotice(t *testing.T) 
 func TestTurnAbandonedByHostStopLeavesItsMarkForTheNextStart(t *testing.T) {
 	partDir := t.TempDir()
 	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main"})
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	d := abandonDriver(h, make(chan contracts.Event), make(chan contracts.Event))
-	event, guard, ok := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "question"}})
-	if !ok {
-		t.Fatal("prepareTurn refused the turn")
-	}
-	d.runTurn(ctx, event, guard)
+	agent := newStandInAgent()
+	event := agent.isLeftWithoutAnswer(t, testDriver(abandonNeeds(h, agent)), inputFrame("question"))
 
 	if entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10); len(entries) != 1 {
 		t.Fatalf("transcript = %+v, want the question alone while the host stops", entries)

@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
+	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
@@ -56,7 +56,7 @@ func unblockTranscript(path string) {
 
 func startBlockedTranscriptWrite(t *testing.T, h *hub, name string) <-chan struct{} {
 	t.Helper()
-	sink := h.liveSink(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"})
+	sink := h.liveSink(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"})
 	written := make(chan struct{})
 	go func() {
 		defer close(written)
@@ -174,10 +174,10 @@ func newBlockingCheckpoints() *blockingCheckpoints {
 	return &blockingCheckpoints{entered: make(chan struct{}), release: make(chan struct{})}
 }
 
-func (b *blockingCheckpoints) Take(context.Context, string, string, checkpoint.Meta) (checkpoint.Entry, error) {
+func (b *blockingCheckpoints) Take(context.Context, rewind.Session, string, string) error {
 	b.enterOnce.Do(func() { close(b.entered) })
 	<-b.release
-	return checkpoint.Entry{}, nil
+	return nil
 }
 
 func (b *blockingCheckpoints) unblock() {

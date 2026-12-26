@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -19,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -51,7 +51,7 @@ type accessDesk struct {
 func (d accessDesk) SessionOf(approvers []string) string {
 	var chosen string
 	var chosenAt time.Time
-	for _, name := range d.sessions.openNames() {
+	for _, name := range d.sessions.Names() {
 		if !slices.Contains(approvers, d.store.PersonOfSession(name)) {
 			continue
 		}
@@ -64,21 +64,15 @@ func (d accessDesk) SessionOf(approvers []string) string {
 }
 
 func (d accessDesk) Show(ctx context.Context, question *connection.Question) {
-	if driver := d.sessions.lookup(question.Session); driver != nil {
-		go driver.askAccess(context.WithoutCancel(ctx), question)
+	if driver := d.sessions.Lookup(question.Session); driver != nil {
+		go askAccess(context.WithoutCancel(ctx), driver, question)
 	}
 }
 
 func (d accessDesk) Close(question *connection.Question, answer connection.Answer) {
-	if driver := d.sessions.approvalDriver(question.Session); driver != nil {
-		driver.prompter().Publish(contracts.Event{T: eventwire.EventApprovalAnswered, Value: question.ID, Text: answer.String()})
+	if driver := d.sessions.Asking(question.Session); driver != nil {
+		prompterOf(driver).Publish(contracts.Event{T: eventwire.EventApprovalAnswered, Value: question.ID, Text: answer.String()})
 	}
-}
-
-func (s *sessionTable) openNames() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return slices.Sorted(maps.Keys(s.m))
 }
 
 func (s *sessionTable) lastActivity(name string) time.Time {
@@ -92,10 +86,10 @@ func (s *sessionTable) lastActivity(name string) time.Time {
 	return parsed
 }
 
-func (d *sessionDriver) askAccess(ctx context.Context, question *connection.Question) {
-	prompt := d.tongue.Text(clitext.AccessPrompt, map[string]any{clitext.ParamPerson: question.Person, clitext.ParamConnection: question.Connection})
-	hint := d.tongue.Text(clitext.ApprovalHint, map[string]any{clitext.ParamCommand: "approve allow|deny " + question.ID, "Help": "approve --help"})
-	prompter := d.prompter()
+func askAccess(ctx context.Context, session *live.Session, question *connection.Question) {
+	prompt := session.Tongue.Text(clitext.AccessPrompt, map[string]any{clitext.ParamPerson: question.Person, clitext.ParamConnection: question.Connection})
+	hint := session.Tongue.Text(clitext.ApprovalHint, map[string]any{clitext.ParamCommand: "approve allow|deny " + question.ID, "Help": "approve --help"})
+	prompter := prompterOf(session)
 	prompter.Publish(
 		contracts.Event{T: eventwire.EventApproval, Value: question.ID, Text: approvalview.DeadlineText(question.Expires)},
 		contracts.Event{T: eventwire.EventApprovalSubject, Value: question.ID, Text: accessSubject(question)},

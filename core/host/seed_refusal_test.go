@@ -4,12 +4,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
 
-func refusingDriver(t *testing.T, tap *socketTap) *sessionDriver {
+func refusingDriver(t *testing.T, tap *socketTap) *live.Session {
 	t.Helper()
 	needs := driverNeeds{
 		name:           "alpha",
@@ -21,9 +24,9 @@ func refusingDriver(t *testing.T, tap *socketTap) *sessionDriver {
 		needs.publish = tap.record
 	}
 	driver := testDriver(needs)
-	driver.signature.Pick("turn-of-pick")
-	driver.signature.Open("turn-of-active")
-	mustPush(t, driver.queue, inputFrame("occupant"))
+	driver.Signature.Pick("turn-of-pick")
+	driver.Signature.Open("turn-of-active")
+	mustPush(t, driver.Backlog, inputFrame("occupant"))
 	return driver
 }
 
@@ -40,8 +43,8 @@ func refusedAnnouncements(events []contracts.Event) []contracts.Event {
 func TestRefusedSeedIsAnnouncedWithItsIncarnationAndTurn(t *testing.T) {
 	tap := &socketTap{}
 	driver := refusingDriver(t, tap)
-	seed := queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorHandoff, Text: "le seed", TurnID: "turn-seed"}, guaranteed: true}
-	if err := driver.enqueue(seed); err == nil {
+	seed := backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "handoff", Text: "le seed", TurnID: "turn-seed"}, MustRun: true}
+	if err := driver.Backlog.Send(seed); err == nil {
 		t.Fatal("a seed into a full queue is accepted")
 	}
 	announced := refusedAnnouncements(tap.snapshot())
@@ -56,7 +59,7 @@ func TestRefusedSeedIsAnnouncedWithItsIncarnationAndTurn(t *testing.T) {
 
 func TestRefusedSeedWithoutATapIsRefusedQuietly(t *testing.T) {
 	driver := refusingDriver(t, nil)
-	if driver.SeedFrom("le seed", handoffSender{}) {
+	if driver.Engine.Seed("le seed", backlog.Handoff{}) == nil {
 		t.Fatal("a seed into a full queue is accepted")
 	}
 }

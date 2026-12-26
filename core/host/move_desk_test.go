@@ -159,12 +159,12 @@ func TestAPostponedMoveThatFailedIsToldToItsSession(t *testing.T) {
 	}
 }
 
-func TestTheMoveCheckPhrasesARefusalInTheLanguageOfTheSession(t *testing.T) {
+func TestTheMoveCheckPhrasesTheRefusalOfTheHost(t *testing.T) {
 	closed := provisioned("spare")
 	closed.AllProjects, closed.Projects = false, []string{"other"}
 	reg := moveRegistry(t, moveState(t, closed))
 	text, err := dispatchText(WithLocalOperator(t.Context()), reg, []string{"session", "move", "--name", "alpha", "--host", "spare", "--check"})
-	want := LocalizeError(clitext.NewMessages(), i18n.English, fleet.ErrProjectNotAllowed).Error()
+	want := `the project is not on the allowed list of the host: "demo" on host "spare"`
 	if err != nil || text != want {
 		t.Fatalf("text = %q, %v, want %q", text, err, want)
 	}

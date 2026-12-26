@@ -33,7 +33,8 @@ func TestACheckTellsWhatTheMoveWouldDo(t *testing.T) {
 		view     map[string]any
 	}{
 		{
-			"possible now", thisMachine, relocation.Forecast{},
+			"possible now", thisMachine,
+			relocation.Forecast{},
 			"session alpha can move to here",
 			map[string]any{"session": "alpha", "host": "here", "possible": true, "afterTurn": false},
 		},
@@ -44,8 +45,13 @@ func TestACheckTellsWhatTheMoveWouldDo(t *testing.T) {
 			map[string]any{"session": "alpha", "host": "spare", "possible": true, "afterTurn": true, "pendingApproval": true},
 		},
 		{
-			"refused", "spare", relocation.Forecast{Refusal: relocation.ErrBusy}, refusal,
-			map[string]any{"session": "alpha", "host": "spare", "possible": false, "afterTurn": false, "reason": string(clitext.HostFaultMoveBusy), "message": refusal},
+			"refused", "spare",
+			relocation.Forecast{Refusal: relocation.ErrBusy},
+			refusal,
+			map[string]any{
+				"session": "alpha", "host": "spare", "possible": false, "afterTurn": false,
+				"reason": string(clitext.HostFaultMoveBusy), "message": refusal,
+			},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

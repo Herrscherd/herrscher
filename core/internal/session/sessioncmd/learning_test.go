@@ -1,0 +1,64 @@
+package sessioncmd
+
+import (
+	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
+)
+
+func TestSessionCreatePersistsLearningConfig(t *testing.T) {
+	h, _, _, _, _, st := newStage(t, "")
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := h.needs().create(localCtx(), args(
+		"name", "demo",
+		"extractor", "roblox",
+		"journal", ".neublox/calls.log",
+		"consolidate-every", "5",
+	)); err != nil {
+		t.Fatal(err)
+	}
+
+	sess, ok := st.FindSession("demo")
+	if !ok {
+		t.Fatalf("session not persisted; sessions=%+v", st.SnapshotSessions())
+	}
+	if sess.Extractor != "roblox" || sess.Journal != ".neublox/calls.log" || sess.ConsolidateEvery != 5 {
+		t.Fatalf("learning config not persisted: %+v", sess)
+	}
+}
+
+func TestSessionCreatePersistsVendor(t *testing.T) {
+	h, _, _, _, _, st := newStage(t, "")
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := h.needs().create(localCtx(), args("name", "demo", "vendor", "cypress")); err != nil {
+		t.Fatal(err)
+	}
+	sess, ok := st.FindSession("demo")
+	if !ok || sess.Vendor != "cypress" {
+		t.Fatalf("session Vendor = %q, ok=%v; want cursor", sess.Vendor, ok)
+	}
+}
+
+func TestSessionCreateRejectsBadConsolidateEvery(t *testing.T) {
+	h, _, _, _, _, st := newStage(t, "")
+	if err := st.SetHome(home.Ref{ID: "cat1", Type: "category"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := h.needs().create(localCtx(), args(
+		"name", "demo", "consolidate-every", "-1",
+	)); err == nil {
+		t.Fatal("expected error on negative consolidate-every")
+	}
+	if _, err := h.needs().create(localCtx(), args(
+		"name", "demo2", "consolidate-every", "abc",
+	)); err == nil {
+		t.Fatal("expected error on non-integer consolidate-every")
+	}
+}

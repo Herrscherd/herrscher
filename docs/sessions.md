@@ -108,7 +108,8 @@ a gateway to fill it in.
   records a new one. The whole list is omitted when no gateway is bound.
 - `usage.last_reply_at` is the date of the last complete final reply of the session,
   read from its transcript. It is omitted when the session has no complete reply yet,
-  or when the date of that reply is not known. It is never replaced by another date.
+  or when that last reply has no date in its transcript entry: an older date is never
+  kept for a newer reply.
 
 ## Reading a session's changes
 

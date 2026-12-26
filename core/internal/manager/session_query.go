@@ -91,6 +91,7 @@ func sessionRowOf(store *state.State, session state.Session) protocol.SessionRow
 	if store.ReviewingAs(session.Name, session.Incarnation) {
 		row.Role = protocol.SessionPurposeReview
 	}
+	row.Follows = followsOf(session)
 	row.PreviousAgentsTotal = session.PreviousAgentsTotal
 	if len(session.ClosedAgents) > 0 {
 		row.PreviousAgents = previousAgentRows(session.ClosedAgents)

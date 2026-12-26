@@ -77,6 +77,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		return contracts.Result{}, err
 	}
 	sess.ChannelID, sess.Owned, sess.Type = slot.id, slot.owned, slot.typ
+	sess.GatewayOpenedAt = h.channelOpenedAt(sess, slot)
 	sess.Approvals = req.mode
 	if err := h.persisted(func() error { return h.st.AddSessionInSlot(sess, placeSlot) }); err != nil {
 		h.rollbackPlacement(ctx, place, req.name)

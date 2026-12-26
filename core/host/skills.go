@@ -18,10 +18,18 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary/skillcmd"
+	"github.com/Herrscherd/herrscher/core/internal/skillrepo"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const skillLibraryDir = "skill-library"
+const (
+	skillLibraryDir = "skill-library"
+	skillRepoDir    = "skill-repos"
+)
+
+func skillRepoService(store *state.State) *skillrepo.Service {
+	return skillrepo.NewService(skillLibraryOf(store), filepath.Join(filepath.Dir(statePathOf(store)), skillRepoDir), skillrepo.DefaultLimits(), nil)
+}
 
 func skillFamily(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.FamilyNode, error) {
 	circles := skillCircles{store: store}
@@ -40,6 +48,7 @@ func skillFamily(messages *clitext.Messages, lang languageSource, store *state.S
 		Lend:     lendFirstMemory(messages),
 		Settings: skillSettings,
 		Projects: circles,
+		Repos:    skillRepoService(store),
 	})
 }
 

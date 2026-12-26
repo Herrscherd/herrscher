@@ -63,6 +63,12 @@ func veiled(actor authz.Actor, err error) error {
 	return err
 }
 
+// Permits returns the permit for creating a skill the actor may write, and the permit for changing a skill the actor may read and write.
+func (d *Desk) Permits(actor authz.Actor) (Permit, Permit) {
+	r := d.rightsOf(actor)
+	return r.create, r.change
+}
+
 // Reads reports whether the actor can read the skills of owner.
 func (d *Desk) Reads(actor authz.Actor, owner Owner) bool {
 	return d.rightsOf(actor).reads(owner)

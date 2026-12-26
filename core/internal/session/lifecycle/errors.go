@@ -15,6 +15,18 @@ var (
 	ErrBranchShared = localized.CauseError("a branch cannot be created for a shared session")
 	// ErrSessionLimit is returned when creating a session would exceed the maximum number of sessions.
 	ErrSessionLimit = localized.CauseError("session limit reached: close a session before creating another")
+	// ErrInTurn is returned when a change would restart a session in the middle of a turn.
+	ErrInTurn = localized.NewSentinel(clitext.HostFaultSessionTurn, "the session is in a turn: wait for it to finish, then retry")
+	// ErrCloseUnsaved is returned when a closed session is stopped and still listed.
+	ErrCloseUnsaved = localized.CauseError("the session is stopped and still listed, because its removal was not saved")
+	// ErrFolderGone is returned when a session is resumed and its folder no longer exists.
+	ErrFolderGone = localized.CauseError("the session folder no longer exists")
+	// ErrHasProject is returned when a project is opened for a session that already belongs to one.
+	ErrHasProject = localized.CauseError("the session already belongs to a project")
+	// ErrFileRefused is returned when a file the person wrote kept the folder of a session from being written.
+	ErrFileRefused = localized.CauseError("a file of the person kept the session folder from being written")
+	// ErrBackendUndeclared is returned when the backend of a session is not declared by any plugin.
+	ErrBackendUndeclared = localized.CauseError("the backend of the session is not declared")
 )
 
 // ExistsError reports a session asked under a name that is already taken.
@@ -49,8 +61,36 @@ func (e *LimitError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeSessionLimit, Args: []contracts.Arg{contracts.Count(e.Max)}}
 }
 
+// HasProjectError reports a project opened for a session that already belongs to one.
+type HasProjectError struct {
+	Session string
+	Project string
+}
+
+func (e *HasProjectError) Error() string {
+	return e.Phrase(clitext.NewMessages(), i18n.English)
+}
+
+// Phrase names the session and its project in the language of the caller.
+func (e *HasProjectError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.SessionHasProject, clitext.Params{clitext.ParamName: e.Session, clitext.ParamProject: e.Project})
+}
+
+func (e *HasProjectError) Unwrap() error {
+	return ErrHasProject
+}
+
+// ProjectNameError reports a word that cannot name a project.
+type ProjectNameError struct {
+	Name string
+}
+
+func (e *ProjectNameError) Error() string {
+	return fmt.Sprintf("%q cannot name a project", e.Name)
+}
+
 type refusalError struct {
-	cause  error
+	causes []error
 	shown  error
 	key    clitext.Key
 	params clitext.Params
@@ -64,16 +104,16 @@ func (e *refusalError) Phrase(messages *clitext.Messages, lang i18n.Language) st
 	return messages.CausedText(lang, e.shown, e.key, e.params)
 }
 
-func (e *refusalError) Unwrap() error {
-	return e.cause
+func (e *refusalError) Unwrap() []error {
+	return e.causes
 }
 
 func refused(reason error, key clitext.Key, params clitext.Params) error {
-	return &refusalError{cause: reason, key: key, params: params}
+	return &refusalError{causes: []error{reason}, key: key, params: params}
 }
 
 func failed(cause error, key clitext.Key, params clitext.Params) error {
-	return &refusalError{cause: cause, shown: cause, key: key, params: params}
+	return &refusalError{causes: []error{cause}, shown: cause, key: key, params: params}
 }
 
 func notSaved(cause error) error {

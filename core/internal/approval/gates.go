@@ -66,6 +66,11 @@ func (g Gates) Ungated(vendor string) error {
 	return g(vendor)
 }
 
+// Gated reports whether the host sees every tool call of vendor.
+func (g Gates) Gated(vendor string) bool {
+	return g(vendor) == nil
+}
+
 // CheckMode refuses the name of a mode that is not one of Modes().
 func (Gates) CheckMode(mode string) error {
 	return CheckMode(mode)

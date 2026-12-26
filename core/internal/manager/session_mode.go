@@ -45,7 +45,7 @@ func (h *Handler) HookApprovals(ctx context.Context, name string) string {
 }
 
 func (h *Handler) hookAfterMode(ctx context.Context, sess state.Session) string {
-	if h.approvals.Ungated(sess.Vendor) != nil {
+	if !h.approvals.Gated(sess.Vendor) {
 		return h.text(clitext.SessionModeUnenforced, clitext.Params{clitext.ParamVendor: h.messages.BackendName(h.currentLanguage(), sess.Vendor), clitext.ParamName: sess.Name})
 	}
 	if sess.Agent != "" {

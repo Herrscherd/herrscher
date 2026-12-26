@@ -30,6 +30,7 @@ type Approvals interface {
 	CheckMode(mode string) error
 	CheckSession(session, vendor, mode string) error
 	Ungated(vendor string) error
+	Gated(vendor string) bool
 }
 
 const supervisorGrace = 5 * time.Second

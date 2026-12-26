@@ -2,6 +2,7 @@ package healthcheck
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -43,7 +44,19 @@ func New(needs Needs) *Suite {
 func (s *Suite) Run(ctx context.Context, request Request) health.Snapshot {
 	probedAt := s.needs.Now()
 	checks, elapsed := health.Runner{Now: s.needs.Now}.Run(ctx, s.probes(request), request.Deep)
-	return health.Snapshot{Daemon: s.needs.Daemon, ProbedAt: probedAt, Elapsed: elapsed, Checks: checks, CompactStack: slices.Clone(s.needs.Compactors)}
+	return health.Snapshot{Daemon: s.needs.Daemon, ProbedAt: probedAt, Elapsed: elapsed, Checks: checks, CompactStack: slices.Clone(s.needs.Compactors), Language: s.configuredLanguage()}
+}
+
+func (s *Suite) configuredLanguage() string {
+	if s.needs.Language == nil {
+		return ""
+	}
+	setting, err := s.needs.Language()
+	if err != nil {
+		slog.Warn("health: language configuration unreadable", "err", err)
+		return ""
+	}
+	return setting
 }
 
 func (s *Suite) probes(request Request) []health.Probe {

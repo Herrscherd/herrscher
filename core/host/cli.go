@@ -42,6 +42,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
+	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 	"github.com/Herrscherd/herrscher/core/service"
@@ -216,7 +217,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	lot = append(lot, handoff)
 	placer := newHostPlacer(sessions.messages, hostState, newPlacement(hostState, hostDialer(sessions.messages, options.live.Get, options.Warnings, options.Runtime, options.sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, options.workspaces)
-	moves := newSessionMover(ctx, moveAssembly{messages: sessions.messages, lang: options.live.Get, store: hostState, sessions: sessions, supervisor: sup, placer: placer, partDir: partDir})
+	moves := newSessionMover(ctx, moveAssembly{messages: sessions.messages, lang: options.live.Get, store: hostState, sessions: sessions, supervisor: sup, placer: placer, partDir: partDir, approvals: approvals})
 	mcpServers := newMCPRegistry(
 		mcpAgents{messages: sessions.messages, lang: options.live.Get, agents: agents},
 		mcpSessions{messages: sessions.messages, lang: options.live.Get, store: hostState, table: sessions, refresher: hdl},
@@ -617,6 +618,17 @@ func splitPluginRefusals(err error) ([]error, error) {
 		hard = append(hard, branchHard)
 	}
 	return refusals, errors.Join(hard...)
+}
+
+func (options Options) configuredLanguage() func() (string, error) {
+	path := configPathOr(options.ConfigPath)
+	return func() (string, error) {
+		cfg, err := config.Load(path)
+		if err != nil {
+			return "", err
+		}
+		return language.Setting(cfg.Language), nil
+	}
 }
 
 func (options Options) backendEnabled() func(vendor string) (bool, error) {

@@ -104,6 +104,8 @@ type CLI struct {
 	Command string
 	Path    string
 	Origin  CLIOrigin
+	Version string
+	Install []string
 }
 
 // CLIOrigin says where the command of a provider comes from.
@@ -220,6 +222,7 @@ type Snapshot struct {
 	Elapsed      time.Duration
 	Checks       []Check
 	CompactStack []string
+	Language     string
 }
 
 // Service returns the name a client selects the check by: the plugin name, and

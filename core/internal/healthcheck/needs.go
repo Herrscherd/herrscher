@@ -20,6 +20,7 @@ type Needs struct {
 	Accounts       Accounts
 	Models         func(vendor string, access contracts.ProbeAccess) contracts.ProbeAccess
 	BackendEnabled func(vendor string) (bool, error)
+	Language       func() (string, error)
 	Forges         []Forge
 	SelfTools      func() health.SelfTools
 	AskSelfTools   func(ctx context.Context) (int, error)

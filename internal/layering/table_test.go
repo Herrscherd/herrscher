@@ -140,11 +140,12 @@ func table() []shelf {
 			"core/internal/forge",
 			"core/internal/issuetrigger",
 			"core/internal/issuewebhook",
+			"core/internal/localreview",
 			"core/internal/prwatch",
 			"core/internal/reviewloop",
 			"core/internal/sessionforge",
 		}},
-		{placement{layer: commands, context: "forge"}, []string{"core/internal/sessionforge/forgecmd"}},
+		{placement{layer: commands, context: "forge"}, []string{"core/internal/localreview/localreviewcmd", "core/internal/sessionforge/forgecmd"}},
 		{placement{layer: domain, context: "mcp"}, []string{
 			"core/internal/mcp",
 			"core/internal/mcp/mcpauth",

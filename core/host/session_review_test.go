@@ -2,16 +2,13 @@ package host
 
 import (
 	"encoding/json"
-	"errors"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/localreview"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit/sessiongittest"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func runSessionVerb(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
@@ -89,24 +86,6 @@ func TestSessionChangesOmitsReviewFieldsWhenEmpty(t *testing.T) {
 	}
 }
 
-func TestSessionChangesShowsOpenAgentNotesAndPersonThreads(t *testing.T) {
-	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
-	if _, err := st.AddLineComment("alpha", state.LineAuthor{Name: "worker", Agent: true}, "frame.go", 1, "agent note", time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := st.AddLineComment("alpha", state.LineAuthor{Name: "bob"}, "frame.go", 2, "person thread", time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	fields := changesJSON(t, checkoutsRegistry(t, st))
-
-	if notes := string(fields["notes"]); !strings.Contains(notes, `"agent":"worker"`) || !strings.Contains(notes, "agent note") {
-		t.Fatalf("notes = %s", notes)
-	}
-	if threads := string(fields["threads"]); !strings.Contains(threads, "person thread") || strings.Contains(threads, "agent note") {
-		t.Fatalf("threads = %s", threads)
-	}
-}
-
 func TestPreReviewShowsOnlyWhileTheRecordedCommitIsHead(t *testing.T) {
 	dir := sessiongittest.Edited(t)
 	st := sessionforgetest.State(t, dir, "")
@@ -125,42 +104,10 @@ func TestPreReviewShowsOnlyWhileTheRecordedCommitIsHead(t *testing.T) {
 	}
 }
 
-func TestSessionCommentListIsAnEmptyArrayWhenNothingWasWritten(t *testing.T) {
-	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
-	out, err := runSessionVerb(t, checkoutsRegistry(t, st), "comment", "list", "--name=alpha", "--json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out, `"comments":[]`) {
-		t.Fatalf("comments on an empty session = %s, want an empty array", out)
-	}
-}
-
-func TestAgentCommentIsSignedWithItsAgentAndOnlyItsOwnSession(t *testing.T) {
-	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
-	sess, ok := st.FindSession("alpha")
-	if !ok {
-		t.Fatal("fixture session alpha is missing")
-	}
-
-	own, err := lineAuthorFor(authz.WithPrincipal(t.Context(), authz.SessionPrincipal("alpha")), sess)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !own.Agent || own.Name != sess.Name {
-		t.Fatalf("agent author = %+v, want the agent of alpha", own)
-	}
-
-	_, err = lineAuthorFor(authz.WithPrincipal(t.Context(), authz.SessionPrincipal("beta")), sess)
-	if !errors.Is(err, errSessionCommentOther) {
-		t.Fatalf("another session wrote on alpha: got %v, want errSessionCommentOther", err)
-	}
-}
-
 func TestPreReviewCarriesTheLastCheckUntilItIsCleared(t *testing.T) {
 	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
 	reg := checkoutsRegistry(t, st)
-	st.SetCheckRun("alpha", state.CheckRun{Command: "make check", State: "running"})
+	st.SetCheckRun("alpha", localreview.Check{Command: "make check", State: "running"})
 
 	got := string(changesJSON(t, reg)["preReview"])
 	if !strings.Contains(got, `"check":{"command":"make check","state":"running"}`) {

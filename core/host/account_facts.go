@@ -36,6 +36,8 @@ func factsOf(entry *usage.AccountLimits) accountlist.Facts {
 		AuthMode:     accountlist.AuthMode(entry.Auth.String()),
 		ProjectCount: &count,
 		KeyHint:      entry.KeyHint,
+		Issuer:       entry.Issuer,
+		RenewedAt:    entry.RenewedAt,
 	}
 	for _, limit := range entry.Limits {
 		facts.Limits = append(facts.Limits, accountlist.LimitRow(limit))

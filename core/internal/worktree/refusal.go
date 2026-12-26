@@ -1,6 +1,9 @@
 package worktree
 
-import "strconv"
+import (
+	"slices"
+	"strconv"
+)
 
 // Refusal says why an [Inventory] will not do what it was asked.
 type Refusal string
@@ -25,6 +28,7 @@ const (
 	RefusedOccupied        Refusal = "the worktree is held by a session"
 	RefusedBrokenWorktree  Refusal = "the folder is not a worktree git reads"
 	RefusedOrphanCommit    Refusal = "HEAD is a commit that no branch or tag reaches"
+	RefusedUncommitted     Refusal = "the worktree has uncommitted changes"
 	RefusedReserved        Refusal = "a session is being placed on the worktree right now"
 	RefusedForbidden       Refusal = "the branch is forbidden to agents by the worktree rules of the project"
 )
@@ -42,4 +46,9 @@ func (e *RefusedError) Error() string {
 
 func refuse(refusal Refusal, subject string) error {
 	return &RefusedError{Refusal: refusal, Subject: subject}
+}
+
+func refusalNamed(value string) (Refusal, bool) {
+	refusal := Refusal(value)
+	return refusal, slices.Contains([]Refusal{RefusedOccupied, RefusedWorktreePath, RefusedBrokenWorktree, RefusedOrphanCommit, RefusedUncommitted, RefusedReserved}, refusal)
 }

@@ -18,6 +18,7 @@ func (a *Audience) Emit(ctx context.Context, room Room, event contracts.Event) b
 		return false
 	}
 	conversation := a.Conversation(room)
+	event = shownTo(room, event)
 	switch sink := room.Gateway.(type) {
 	case nil:
 	case contracts.RoutedEventSink:
@@ -28,6 +29,13 @@ func (a *Audience) Emit(ctx context.Context, room Room, event contracts.Event) b
 		postReply(ctx, room.Gateway, conversation, event)
 	}
 	return true
+}
+
+func shownTo(room Room, event contracts.Event) contracts.Event {
+	if room.Kind() != event.Origin {
+		event.AuthorID = ""
+	}
+	return event
 }
 
 func postReply(ctx context.Context, gateway contracts.Gateway, conversation contracts.Conversation, event contracts.Event) {

@@ -17,21 +17,21 @@ import (
 )
 
 type createRequest struct {
-	name, base string
-	home       state.HomeRef
-	admin      channelAdmin
-	adopted    string
-	runtime    runtimeChoice
-	options    sessionOptions
-	hostName   string
-	account    string
-	connection string
-	repo       string
-	notice     *contracts.Notice
-	outage     *contracts.Notice
-	mode       string
-	shared     bool
-	lang       string
+	name, base, branch string
+	home               state.HomeRef
+	admin              channelAdmin
+	adopted            string
+	runtime            runtimeChoice
+	options            sessionOptions
+	hostName           string
+	account            string
+	connection         string
+	repo               string
+	notice             *contracts.Notice
+	outage             *contracts.Notice
+	mode               string
+	shared             bool
+	lang               string
 }
 
 func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -73,18 +73,17 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		if _, unsupported := errors.AsType[*UnsupportedHomeTypeError](err); unsupported {
 			return contracts.Result{}, err
 		}
-		h.rollbackPlacement(ctx, place, req.name)
-		return contracts.Result{}, err
+		return contracts.Result{}, errors.Join(err, h.rollbackPlacement(ctx, place, req.name))
 	}
 	sess.ChannelID, sess.Owned, sess.Type = slot.id, slot.owned, slot.typ
 	sess.GatewayOpenedAt = h.channelOpenedAt(sess, slot)
 	sess.Approvals = req.mode
 	if err := h.persisted(func() error { return h.st.AddSessionInSlot(sess, placeSlot) }); err != nil {
-		h.rollbackPlacement(ctx, place, req.name)
+		rollbackErr := h.rollbackPlacement(ctx, place, req.name)
 		if note := h.tidyChannel(ctx, sess); note != "" {
 			h.log.Warn("channel rollback", "session", req.name, "note", note)
 		}
-		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
+		return contracts.Result{}, errors.Join(h.causedBy(clitext.HostErrPersist, clitext.Params{}, err), rollbackErr)
 	}
 	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+req.name)
 	notices := sessionCreateNotices(place, req)
@@ -127,7 +126,7 @@ func (h *Handler) sendSessionBanner(ctx context.Context, req createRequest, chan
 func sessionCreateNotices(place placement, req createRequest) []contracts.Notice {
 	var notices []contracts.Notice
 	if !place.home {
-		notices = append(notices, sessionBannerNotice(place.repo, req.name, place.space.path, place.wt.Branch(req.name), req.runtime.cmd, req.runtime.model, req.shared))
+		notices = append(notices, sessionBannerNotice(place.repo, req.name, place.space.path, req.branchName(place.wt), req.runtime.cmd, req.runtime.model, req.shared))
 	}
 	if notice, ok := mcpProfileNotice(place.mcp); ok {
 		notices = append(notices, notice)
@@ -159,7 +158,14 @@ func (h *Handler) checkProjectOn(hostName, project string) error {
 }
 
 type createChoices struct {
-	mode, base, lang string
+	mode, base, branch, lang string
+}
+
+func (req createRequest) branchName(worktrees Worktrees) string {
+	if req.branch != "" {
+		return req.branch
+	}
+	return worktrees.Branch(req.name)
 }
 
 func (h *Handler) parseCreateName(input contracts.Input) (string, error) {
@@ -192,11 +198,15 @@ func (h *Handler) parseCreateChoices(input contracts.Input) (createChoices, erro
 	if baseErr := h.checkCreateBase(base); baseErr != nil {
 		return createChoices{}, baseErr
 	}
+	branch, _ := input.Lookup("branch")
+	if branchErr := h.checkCreateBranch(branch); branchErr != nil {
+		return createChoices{}, branchErr
+	}
 	lang, err := parseSessionLanguage(input)
 	if err != nil {
 		return createChoices{}, err
 	}
-	return createChoices{mode: mode, base: base, lang: lang}, nil
+	return createChoices{mode: mode, base: base, branch: branch, lang: lang}, nil
 }
 
 func (h *Handler) settleCreateAccount(ctx context.Context, runtime runtimeChoice, hostName, planned, explicitAccount string) (runtimeChoice, string, *contracts.Notice, *contracts.Notice) {
@@ -246,12 +256,17 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		return createRequest{}, connErr
 	}
 	repo, _ := input.Lookup(repoParam)
+	shared := input.Bool("shared")
+	if choices.branch != "" && shared {
+		return createRequest{}, h.failure(clitext.SessionCreateBranchShared, clitext.Params{clitext.ParamBranch: strconv.Quote(choices.branch)}, ErrBranchShared)
+	}
 	return createRequest{
 		connection: connection,
 		repo:       repo,
 		lang:       choices.lang,
 		name:       name,
 		base:       choices.base,
+		branch:     choices.branch,
 		home:       home,
 		admin:      admin,
 		adopted:    adopted,
@@ -262,7 +277,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		notice:     accountNotice,
 		outage:     outageNotice,
 		mode:       choices.mode,
-		shared:     input.Bool("shared"),
+		shared:     shared,
 	}, nil
 }
 
@@ -317,6 +332,16 @@ func newSessionRecord(req createRequest, space workspace, project, repo, runDir 
 		CohortCostCap: options.caps.cohortCost, CohortTokenCap: options.caps.cohortTokens, Host: req.hostName,
 		Account: req.account, Connection: req.connection, Language: req.lang,
 	}
+}
+
+func (h *Handler) checkCreateBranch(branch string) error {
+	if branch == "" {
+		return nil
+	}
+	if err := gitref.CheckBranch(branch); err != nil {
+		return h.failure(clitext.WorktreeBranchInvalid, clitext.Params{clitext.ParamBranch: strconv.Quote(branch)}, err)
+	}
+	return nil
 }
 
 func (h *Handler) checkCreateBase(base string) error {

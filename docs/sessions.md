@@ -70,6 +70,12 @@ whole. Closing a session leaves its refs where they are, under an incarnation no
 other session gets. Only local sessions take checkpoints: a
 session on another [host](remote.md), or in a scratch directory, has none.
 
+`session create --branch <name>` makes the session's worktree on a new local
+branch of that name instead of `session/<name>`, starting at `--base` or at `HEAD`.
+The name must be a valid git branch name and must not start with `-`; the create
+is refused when the branch already exists, when the name is invalid, or with
+`--shared`, since a shared session has no worktree of its own.
+
 ## What the session list says about each session
 
 `herrscher session list --json` gives one row per session. Beside the fields that

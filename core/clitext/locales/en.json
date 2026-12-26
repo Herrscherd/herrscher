@@ -2851,6 +2851,11 @@
     "other": "existing ref the new worktree branches off (e.g. session/<A>); empty = fresh branch"
   },
   {
+    "id": "cli.help.param.session.create.branch",
+    "description": "Help of the --branch param of the command session create",
+    "other": "name of the new local branch the session's worktree is created on; empty = the session/<name> branch"
+  },
+  {
     "id": "cli.help.param.session.create.parent",
     "description": "Help of the --parent param of the command session create",
     "other": "lead session that delegated this one (result-back P3); empty = none"
@@ -4468,6 +4473,11 @@
     "other": "remove scratch {{.Path}}"
   },
   {
+    "id": "cli.worktree.base_unknown",
+    "description": "Worktree package error shown to the operator (cli.worktree.base_unknown)",
+    "other": "base ref not found: {{.Ref}}"
+  },
+  {
     "id": "cli.worktree.flag_base",
     "description": "Worktree package error shown to the operator (cli.worktree.flag_base)",
     "other": "refusing a base ref that looks like a flag: {{.Ref}}"
@@ -4476,6 +4486,26 @@
     "id": "cli.worktree.flag_branch",
     "description": "Worktree package error shown to the operator (cli.worktree.flag_branch)",
     "other": "refusing a branch name that looks like a flag: {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_invalid",
+    "description": "Worktree package error shown to the operator (cli.worktree.branch_invalid)",
+    "other": "not a valid branch name: {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_exists",
+    "description": "Worktree package error shown to the operator (cli.worktree.branch_exists)",
+    "other": "the branch already exists: {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_drop_failed",
+    "description": "Worktree package error shown to the operator (cli.worktree.branch_drop_failed)",
+    "other": "the branch {{.Branch}} could not be removed: {{.Output}}"
+  },
+  {
+    "id": "cli.worktree.branch_not_repo",
+    "description": "Worktree package error shown to the operator (cli.worktree.branch_not_repo)",
+    "other": "the folder is not a git repository, so no branch can be created in it: {{.Path}}"
   },
   {
     "id": "cli.worktree.not_a_worktree",
@@ -6629,6 +6659,21 @@
     "id": "cli.session.create.base_ignored_shared",
     "description": "Notice: the base requested for a shared session is ignored",
     "other": "the requested base {{.Ref}} is ignored: the session is shared and has no worktree of its own, so no base is recorded for it"
+  },
+  {
+    "id": "cli.session.create.branch_shared",
+    "description": "Error: a branch was requested for a shared session, which has no worktree of its own",
+    "other": "the branch {{.Branch}} cannot be created: the session is shared and has no worktree of its own"
+  },
+  {
+    "id": "cli.session.create.branch_needs_project",
+    "description": "Error: a branch was requested for a session without a project, which runs in a scratch folder",
+    "other": "a branch needs a project: a session without one runs in a scratch folder with no repository to branch from"
+  },
+  {
+    "id": "cli.session.create.branch_kept",
+    "description": "Error: the session's worktree could not be removed, so its branch was kept on disk",
+    "other": "the branch {{.Branch}} is kept: its worktree could not be removed, so the branch was not deleted"
   },
   {
     "id": "cli.session.create.base_ignored",

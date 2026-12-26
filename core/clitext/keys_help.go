@@ -90,6 +90,7 @@ const (
 	CmdParamSessionCreateApprovals        = "cli.help.param.session.create.approvals"
 	CmdParamSessionCreateBackend          = "cli.help.param.session.create.backend"
 	CmdParamSessionCreateBase             = "cli.help.param.session.create.base"
+	CmdParamSessionCreateBranch           = "cli.help.param.session.create.branch"
 	CmdParamSessionCreateChannelID        = "cli.help.param.session.create.channel-id"
 	CmdParamSessionCreateClone            = "cli.help.param.session.create.clone"
 	CmdParamSessionCreateCmd              = "cli.help.param.session.create.cmd"
@@ -263,6 +264,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionCreateApprovals:                       {ParamModes},
 		CmdParamSessionCreateBackend:                         nil,
 		CmdParamSessionCreateBase:                            nil,
+		CmdParamSessionCreateBranch:                          nil,
 		CmdParamSessionCreateChannelID:                       nil,
 		CmdParamSessionCreateClone:                           nil,
 		CmdParamSessionCreateCmd:                             nil,

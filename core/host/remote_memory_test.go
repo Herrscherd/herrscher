@@ -29,6 +29,15 @@ func (m *vaultMemory) EnsureAgent(_ context.Context, key, _ string) error {
 	return nil
 }
 
+func (m *vaultMemory) Locate(_ context.Context, key string) (contracts.Location, error) {
+	return contracts.Location{Link: "vault://" + key, File: key + ".md"}, nil
+}
+
+func (m *vaultMemory) Delete(_ context.Context, key string) error {
+	delete(m.nodes, key)
+	return nil
+}
+
 func resolveRemoteMemory(t *testing.T, mem contracts.Memory) contracts.Memory {
 	t.Helper()
 	natsURL, key := startRemoteMemory(t, mem)
@@ -41,11 +50,38 @@ func resolveRemoteMemory(t *testing.T, mem contracts.Memory) contracts.Memory {
 	return remote
 }
 
-func TestARemoteMemoryIsProvisionedLikeALocalOne(t *testing.T) {
+func TestARemoteMemoryIsProvisionedWithTheProjectAndAgentRoots(t *testing.T) {
 	vault := &vaultMemory{fakeMemory: &fakeMemory{nodes: map[string]contracts.Node{}}}
 	provisionSeedScope(t.Context(), resolveRemoteMemory(t, vault), "game", "scripter")
 	if want := []string{contracts.ProjectKey("game"), contracts.AgentKey("scripter")}; !slices.Equal(vault.roots, want) {
 		t.Fatalf("roots ensured over remote = %v, want %v", vault.roots, want)
+	}
+}
+
+func TestANoteOfARemoteMemoryIsLocatedThenDeleted(t *testing.T) {
+	const key = "notes/present"
+	vault := &vaultMemory{fakeMemory: &fakeMemory{nodes: map[string]contracts.Node{key: {Key: key}}}}
+	remote := resolveRemoteMemory(t, vault)
+	locator, ok := remote.(contracts.Locator)
+	if !ok {
+		t.Fatal("a memory that locates its notes does not resolve as a Locator")
+	}
+	location, err := locator.Locate(t.Context(), key)
+	if err != nil {
+		t.Fatalf("locate over remote: %v", err)
+	}
+	if want := (contracts.Location{Link: "vault://notes/present", File: "notes/present.md"}); location != want {
+		t.Errorf("location = %+v, want %+v", location, want)
+	}
+	deleter, ok := remote.(contracts.Deleter)
+	if !ok {
+		t.Fatal("a memory that deletes its notes does not resolve as a Deleter")
+	}
+	if err := deleter.Delete(t.Context(), key); err != nil {
+		t.Fatalf("delete over remote: %v", err)
+	}
+	if _, kept := vault.nodes[key]; kept {
+		t.Error("the note deleted over remote is still in the vault")
 	}
 }
 

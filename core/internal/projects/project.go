@@ -127,6 +127,22 @@ func (p *Project) RequireRepo(repo string) error {
 	return nil
 }
 
+// Repository returns the repository of the project to work on: asked when the project holds it, its only one when none is asked for.
+func (p *Project) Repository(asked string) (string, error) {
+	switch {
+	case len(p.Repos) == 0:
+		return "", &NoRepoError{Name: p.Name}
+	case asked != "":
+		if err := p.RequireRepo(asked); err != nil {
+			return "", err
+		}
+		return asked, nil
+	case len(p.Repos) == 1:
+		return p.Repos[0], nil
+	}
+	return "", &RepoAmbiguousError{Project: p.Name, Repos: p.Repos}
+}
+
 // AddHost declares a host the project lives on.
 func (p *Project) AddHost(host string, actor authz.Actor, now time.Time) error {
 	if slices.Contains(p.Hosts, host) {

@@ -9,7 +9,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
 type agentStore interface {
@@ -33,57 +32,14 @@ type supervisor interface {
 	RestartWithin(s state.Session, grace time.Duration) error
 }
 
-// Worktrees owns per-session git worktree lifecycle and reports the base applied.
-type Worktrees interface {
-	Checkout(ctx context.Context, repo, name, base string) (worktree.Checkout, error)
-	CheckoutBranch(ctx context.Context, repo, name, branch, base string) (worktree.Checkout, error)
-	DropBranch(ctx context.Context, repo string, created worktree.BranchCreation) (bool, error)
-	PreExisting(ctx context.Context, repo, name string) bool
-	Claim(path string) (worktree.Claim, error)
-	Path(repo, name string) string
-	Branch(name string) string
-	BranchAt(ctx context.Context, path string) (string, error)
-	RemoveAt(ctx context.Context, repo, path string, force bool) error
-	Scratch(root, name string) (path string, err error)
-	ScratchPath(root, name string) string
-	RemoveScratchAt(root, path string) error
-}
+// HostRoomWait bounds the wait for a free room on a host before a session is placed or resumed there.
+const HostRoomWait = 10 * time.Minute
 
-// Hosts resolves where a session's process runs. The manager needs four things
-// from a host: whether it can carry a new session, whether it takes a project,
-// the worktree lifecycle over there and the repository root over there. All of them are ports, so a local session keeps
-// calling the local Worktreer directly and pays no process spawn for a path it
-// shares with nothing.
-//
-// Exported, unlike its neighbours, because the composition root implements it:
-// it is the only piece that needs both the host records and a runner, and
-// neither belongs in this package.
+// Hosts says what the machines take, by the name of their host, empty for this one. Ready and ReadyForSession hold a place on the host, which the caller releases unless it records the session with it. CheckProject refuses a project without contacting the host.
 type Hosts interface {
-	// Ready refuses a host that cannot carry a NEW session, version drift
-	// included, and on success holds a place on it. The caller releases that
-	// place unless it records the session with it. It is asked at create and at
-	// resume time only: an existing session must stay closable on a host this daemon would
-	// no longer start one on, and removing a worktree over there needs no
-	// agreement on versions.
 	Ready(ctx context.Context, name string) (*state.HostSlot, error)
 	ReadyForSession(ctx context.Context, name, session, project string) (*state.HostSlot, error)
-	// Worktrees returns the worktree implementation for a host name. An empty
-	// name is this machine.
-	Worktrees(name string) (Worktrees, error)
-	// Workspace returns the workspace root on a host. An empty name gives the
-	// daemon's own.
-	Workspace(name string) (string, error)
-	// EnsureProject makes sure repo exists on the host, cloning it from origin
-	// when it does not. An empty host name is a no-op: the daemon's own
-	// workspace is already where it is.
-	EnsureProject(ctx context.Context, name, project, repo string) error
-	// CheckProject refuses a project the host does not take, without contacting it. It runs before Ready, so a session
-	// that the host would refuse never waits for a place.
 	CheckProject(name, project string) error
-}
-
-type forges interface {
-	Clone(ctx context.Context, spec, workspace string) (projectDir string, err error)
 }
 
 type noticeRouter interface {

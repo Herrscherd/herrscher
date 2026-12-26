@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -163,7 +164,7 @@ func TestAttachSessionRefusesASessionThatJoinedAProjectMeanwhile(t *testing.T) {
 	if _, err := f.h.sessionOpenProjectRun(localCtx(), args("name", "demo", "project", "lib")); err != nil {
 		t.Fatal(err)
 	}
-	_, err := f.h.attachSession("demo", "lib", "api", workspace{path: "/ws/api/other", base: "main"}, authz.Actor{})
+	_, err := f.h.attachSession(openProjectRequest{name: "demo", project: "lib"}, workplace.Placed{Project: "lib", Repository: "api", Folder: "/ws/api/other", Base: "main"})
 	if !errors.Is(err, ErrSessionHasProject) {
 		t.Fatalf("err = %v, want ErrSessionHasProject", err)
 	}

@@ -2,9 +2,7 @@ package manager
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"strconv"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/participants"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
@@ -18,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
 func (h *Handler) sessionCloseRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -40,19 +37,15 @@ func (h *Handler) closeNamed(ctx context.Context, name string, force bool) (cont
 	if !exists {
 		return contracts.Result{}, &roster.NotFoundError{Name: name}
 	}
-	if sharedErr := h.refuseSharedFolder(sess); sharedErr != nil {
-		return contracts.Result{}, sharedErr
-	}
-	wtRoot, repoRoot, err := h.worktreesOn(sess.Host)
+	leaving, err := h.places.Leave(heldFolder(sess))
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	if err := h.sup.StopWithin(name, supervisorGrace); err != nil {
 		return contracts.Result{}, err
 	}
-	repo := projects.RepoDirectory(repoRoot, sess.RepoName())
 	retire := h.planRetirement(ctx, name)
-	if err := h.removeWorkspace(ctx, wtRoot, repo, sess, force); err != nil {
+	if err := leaving.Remove(ctx, force); err != nil {
 		if !closeRecordedUnsaved(ctx, name) {
 			h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)
 		}
@@ -76,37 +69,6 @@ func (h *Handler) closeNamed(ctx context.Context, name string, force bool) (cont
 		return contracts.DataResult(h.text(clitext.SessionClosed, clitext.Params{clitext.ParamName: name}) + note), nil
 	}
 	return contracts.NoticeResult(sessionNotice(contracts.CodeSessionClosed, name)), nil
-}
-
-func (h *Handler) refuseSharedFolder(sess state.Session) error {
-	holder, shared := h.folderHolder(sess.Name, worktree.Placement{Host: sess.Host, Path: sess.Worktree})
-	if !shared {
-		return nil
-	}
-	params := clitext.Params{clitext.ParamName: strconv.Quote(sess.Name), clitext.ParamOwner: strconv.Quote(holder.Name), clitext.ParamPath: strconv.Quote(sess.Worktree), clitext.ParamFrom: strconv.Quote(holder.Worktree), clitext.ParamFile: h.st.Path()}
-	return h.failure(clitext.HostErrWorkspaceShared, params, ErrWorkspaceShared)
-}
-
-func (h *Handler) removeWorkspace(ctx context.Context, worktrees Worktrees, repo string, sess state.Session, force bool) error {
-	switch {
-	case sess.Worktree == "":
-		return nil
-	case sess.Scratch:
-		return worktrees.RemoveScratchAt(repo, sess.Worktree)
-	}
-	err := worktrees.RemoveAt(ctx, repo, sess.Worktree, force)
-	if err == nil || errors.Is(err, worktree.ErrOutsideRoot) {
-		return err
-	}
-	return newDirtyWorktreeError(sess.Name, h.keptBranch(ctx, worktrees, sess.Worktree), err)
-}
-
-func (h *Handler) keptBranch(ctx context.Context, worktrees Worktrees, path string) string {
-	branch, err := worktree.SessionBranch(ctx, worktrees, path)
-	if err != nil {
-		h.log.Warn("worktree branch unreadable", "path", path, "err", err)
-	}
-	return branch
 }
 
 func (h *Handler) sessionArchiveRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -200,7 +162,7 @@ func (h *Handler) resumeSlot(ctx context.Context, sess state.Session) (*state.Ho
 	if err := h.checkProjectOn(sess.Host, sess.Project); err != nil {
 		return nil, err
 	}
-	return h.checkHostReady(ctx, sess.Host)
+	return h.hs.Ready(ctx, sess.Host)
 }
 
 func quoted(value string) string {
@@ -217,17 +179,13 @@ func scheduleOwning(schedules []schedule.Schedule, session string) string {
 	return ""
 }
 
-// ClaimResumedWorkdir reserves the local worktree of an archived session before it is resumed, and gives the zero claim
-// when there is nothing local to reserve.
-func (h *Handler) ClaimResumedWorkdir(sess state.Session) (worktree.Claim, error) {
-	if !sess.Archived || sess.Host != "" || sess.Scratch || sess.Worktree == "" {
-		return worktree.Claim{}, nil
+// ClaimResumedWorkdir reserves the local worktree of an archived session before it is resumed, until the function
+// it returns is called.
+func (h *Handler) ClaimResumedWorkdir(sess state.Session) (func(), error) {
+	if !sess.Archived {
+		return func() {}, nil
 	}
-	worktrees, _, err := h.worktreesOn(sess.Host)
-	if err != nil {
-		return worktree.Claim{}, err
-	}
-	return h.reserveWorktree(worktrees, sess.Name, sess.Worktree)
+	return h.places.Reserve(heldFolder(sess))
 }
 
 func (h *Handler) sessionResumeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -247,11 +205,11 @@ func (h *Handler) sessionResumeRun(ctx context.Context, input contracts.Input) (
 		return contracts.Result{}, startErr
 	}
 	defer release()
-	claim, claimErr := h.ClaimResumedWorkdir(sess)
+	releaseFolder, claimErr := h.ClaimResumedWorkdir(sess)
 	if claimErr != nil {
 		return contracts.Result{}, claimErr
 	}
-	defer claim.Release()
+	defer releaseFolder()
 	if err := h.admitWorkdir(sess); err != nil {
 		return contracts.Result{}, err
 	}

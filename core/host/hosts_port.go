@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
@@ -95,7 +96,7 @@ func (p hostPlacer) ReadyForSession(ctx context.Context, name, session, project 
 	return p.takeSlot(func(reserve fleet.Reserve) error { return p.placement.AdmitOrOffer(ctx, request, reserve) })
 }
 
-func (p hostPlacer) Worktrees(name string) (manager.Worktrees, error) {
+func (p hostPlacer) Worktrees(name string) (workplaceview.Worktrees, error) {
 	if name == "" {
 		return p.local, nil
 	}

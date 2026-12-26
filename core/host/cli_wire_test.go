@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -61,6 +62,12 @@ func (stoppingWorktrees) Scratch(string, string) (string, error) { return "", er
 func (stoppingWorktrees) ScratchPath(string, string) string { return "" }
 
 func (stoppingWorktrees) RemoveScratchAt(string, string) error { return errStopAfterGuard }
+
+type stoppingHosts struct{ hostPlacer }
+
+func (stoppingHosts) Worktrees(string) (workplaceview.Worktrees, error) {
+	return stoppingWorktrees{}, nil
+}
 
 func TestWiredManagerRefusesAnUnknownAccount(t *testing.T) {
 	userHome := t.TempDir()

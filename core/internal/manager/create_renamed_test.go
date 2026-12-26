@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -36,8 +37,8 @@ func TestANewSessionDoesNotTakeTheWorktreeARenamedSessionKept(t *testing.T) {
 	renameSession(t, h, "alpha", "beta")
 
 	_, err := h.sessionCreateRun(localCtx(), args("name", "alpha"))
-	if !errors.Is(err, ErrWorkspaceTaken) {
-		t.Fatalf("err = %v, want %v", err, ErrWorkspaceTaken)
+	if !errors.Is(err, workplace.ErrTaken) {
+		t.Fatalf("err = %v, want %v", err, workplace.ErrTaken)
 	}
 	if _, found := h.st.FindSession("alpha"); found {
 		t.Fatal("the refused create recorded a session alpha")
@@ -70,8 +71,8 @@ func TestANewSessionDoesNotTakeTheScratchARenamedSessionKept(t *testing.T) {
 	renameSession(t, h, "notes", "journal")
 
 	_, err := h.sessionCreateRun(localCtx(), args("name", "notes", "agent", "coder"))
-	if !errors.Is(err, ErrWorkspaceTaken) {
-		t.Fatalf("err = %v, want %v", err, ErrWorkspaceTaken)
+	if !errors.Is(err, workplace.ErrTaken) {
+		t.Fatalf("err = %v, want %v", err, workplace.ErrTaken)
 	}
 	if _, statErr := os.Stat(notes.Worktree); statErr != nil {
 		t.Fatalf("the refused create touched the scratch of journal: %v", statErr)
@@ -91,7 +92,7 @@ func TestClosingASessionRecordedOutsideTheRootKeepsItsOwnRefusal(t *testing.T) {
 	if !errors.Is(err, worktree.ErrOutsideRoot) {
 		t.Fatalf("err = %v, want %v", err, worktree.ErrOutsideRoot)
 	}
-	if _, dirty := errors.AsType[*dirtyWorktreeError](err); dirty {
+	if _, dirty := errors.AsType[*workplace.DirtyError](err); dirty {
 		t.Fatalf("err = %v, want the outside-root refusal, not the dirty worktree one", err)
 	}
 	if _, statErr := os.Stat(outside); statErr != nil {

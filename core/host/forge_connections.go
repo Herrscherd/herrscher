@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -50,13 +52,13 @@ func issueTriggerOpener(forges *connectorHost) issuetrigger.Opener {
 }
 
 type forgeCloner struct {
-	forges *connectorHost
+	forges func() *connectorHost
 	store  *state.State
 	clone  func(context.Context, contracts.ForgeCredentials, string, string) (string, error)
 }
 
 func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string, error) {
-	service, ok := c.forges.forgeService()
+	service, ok := c.forges().forgeService()
 	if !ok {
 		return "", contracts.ErrForgeNotConnected
 	}
@@ -76,7 +78,11 @@ func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string,
 	if err != nil {
 		return "", err
 	}
-	return c.cloneWith(ctx, creds, forgeHost, spec, workspace)
+	directory, err := c.cloneWith(ctx, creds, forgeHost, spec, workspace)
+	if errors.Is(err, forge.ErrRepoSpec) {
+		return "", workplace.ErrRepositorySpec
+	}
+	return directory, err
 }
 
 func (c forgeCloner) cloneWith(ctx context.Context, creds contracts.ForgeCredentials, forgeHost contracts.ForgeHost, spec, workspace string) (string, error) {

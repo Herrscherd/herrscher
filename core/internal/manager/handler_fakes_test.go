@@ -228,7 +228,7 @@ func newTestHandler(t *testing.T, channelKind string) (*Handler, *fakeChannelAdm
 	st.ApplyDefaults(nil, "", "")
 	st.InstanceID = testInstance
 	h := handlerOver(t, homesOf(home.Needs{Home: d}), sup, wt, st)
-	h.fg = fg
+	h.places = placesOver(h, hostsOf(t, h), fg)
 	return h, d, sup, wt, fg, st
 }
 

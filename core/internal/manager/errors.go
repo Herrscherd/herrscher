@@ -11,16 +11,8 @@ import (
 )
 
 var (
-	// ErrCloneUnsupported is returned when a clone is requested on a host that cannot clone.
-	ErrCloneUnsupported = localized.CauseError("clone is not supported on this host: create the project locally first, then create the session with --host")
-	// ErrWorkspaceTaken is returned when a new session's folder is still the recorded folder of another session.
-	ErrWorkspaceTaken = localized.CauseError("the session folder is still the folder of another session")
-	// ErrWorkspaceShared is returned when the folder of a session to close is also the recorded folder of another session.
-	ErrWorkspaceShared = localized.CauseError("the session folder is also the folder of another session")
 	// ErrBranchShared is returned when a branch is requested for a shared session, which has no worktree of its own.
 	ErrBranchShared = localized.CauseError("a branch cannot be created for a shared session")
-	// ErrBranchNeedsProject is returned when a branch is requested for a session without a project, which runs in a scratch folder.
-	ErrBranchNeedsProject = localized.CauseError("a branch needs a project: a session without one runs in a scratch folder with no repository to branch from")
 	// ErrMissingName is returned when a command omits the session name.
 	ErrMissingName = localized.NewSentinel(clitext.HostErrMissingName, "missing name")
 	// ErrSessionInTurn is returned when a session must change runtime while one of its turns is running.
@@ -31,8 +23,6 @@ var (
 	ErrSessionWorkdirGone = localized.CauseError("the session folder no longer exists")
 	// ErrMissingTo is returned when a rename omits the new name.
 	ErrMissingTo = localized.NewSentinel(clitext.HostErrMissingTo, "missing to")
-	// ErrNoHostRegistered is returned when a remote host is requested but none is registered.
-	ErrNoHostRegistered = &sentinelError{text: "no host is registered", code: contracts.CodeNoHostRegistered, key: clitext.HostErrNoHostRegistered}
 	// ErrSessionLimit is returned when creating a session would exceed the maximum number of sessions.
 	ErrSessionLimit = localized.CauseError("session limit reached: close a session before creating another")
 )
@@ -44,20 +34,6 @@ type SessionExistsError struct {
 
 func (e *SessionExistsError) Error() string {
 	return fmt.Sprintf("session %q already exists", e.Name)
-}
-
-// SharedAgentError reports an agent requested for a session that runs in the main checkout.
-type SharedAgentError struct {
-	Agent string
-}
-
-func (e *SharedAgentError) Error() string {
-	return fmt.Sprintf("session create with agent %q cannot be shared: an agent needs a place of its own, and shared:true runs in the main checkout", e.Agent)
-}
-
-// Notice returns the notice that renders SharedAgentError in the caller's language.
-func (e *SharedAgentError) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeSharedAgent, Args: []contracts.Arg{contracts.Text("Agent", e.Agent)}}
 }
 
 // SessionLimitError reports that creating a session would exceed the maximum number of sessions.
@@ -133,10 +109,6 @@ func (h *Handler) causedBy(key clitext.Key, params clitext.Params, cause error) 
 	return causedFailure("", h.messages, h.currentLanguage(), key, params, cause)
 }
 
-func (h *Handler) noHostRegistered(host string) error {
-	return h.failure(ErrNoHostRegistered.key, clitext.Params{clitext.ParamHost: host}, ErrNoHostRegistered)
-}
-
 func (h *Handler) causeDetail(cause error) string {
 	return h.messages.CauseDetail(h.currentLanguage(), cause)
 }
@@ -162,46 +134,6 @@ func sessionCloseUnsavedError(messages *clitext.Messages, lang i18n.Language, na
 
 func sessionWorkdirGoneError(messages *clitext.Messages, lang i18n.Language, name string) error {
 	return wrapFailure(messages, lang, clitext.SessionWorkdirGone, clitext.Params{clitext.ParamName: name}, ErrSessionWorkdirGone)
-}
-
-func newDirtyWorktreeError(name, branch string, cause error) error {
-	return &dirtyWorktreeError{name: name, branch: branch, cause: cause}
-}
-
-type dirtyWorktreeError struct {
-	name   string
-	branch string
-	cause  error
-}
-
-func (e *dirtyWorktreeError) Error() string {
-	return fmt.Sprintf("%v; commit, or close with force:true to discard (branch %s is kept)", e.cause, e.branch)
-}
-
-func (e *dirtyWorktreeError) KeptBranch() string {
-	return e.branch
-}
-
-func (e *dirtyWorktreeError) Unwrap() error {
-	return e.cause
-}
-
-func (e *dirtyWorktreeError) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeSessionCloseDirty, Args: []contracts.Arg{contracts.Text("Name", e.name)}}
-}
-
-type sentinelError struct {
-	text string
-	code contracts.Code
-	key  clitext.Key
-}
-
-func (e *sentinelError) Error() string {
-	return e.text
-}
-
-func (e *sentinelError) Notice() contracts.Notice {
-	return contracts.Notice{Code: e.code}
 }
 
 // Notice returns the shared notice naming the existing session.

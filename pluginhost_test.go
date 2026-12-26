@@ -21,6 +21,7 @@ import (
 
 	natsserver "github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/status"
@@ -332,4 +333,16 @@ func watchAnnouncements(t *testing.T, broker string, key transport.AnnounceKey) 
 		t.Fatal(err)
 	}
 	return announced
+}
+
+func TestAPluginHostStoppedBeforeItServesStopsCleanly(t *testing.T) {
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := grpc.NewServer()
+	server.GracefulStop()
+	if err := serveUntilDone(t.Context(), server, listener); err != nil {
+		t.Fatalf("serveUntilDone = %v, want a clean stop", err)
+	}
 }

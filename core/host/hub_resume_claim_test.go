@@ -30,7 +30,10 @@ func archivedReservedHub(t *testing.T, startErr error) (*hub, *state.State, stri
 	var starts atomic.Int32
 	var reserver worktree.Worktreer
 	h := newHub(st, nil, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow,
-		withResumeClaims(func(sess state.Session) (worktree.Claim, error) { return reserver.Claim(sess.Worktree) }))
+		withResumeClaims(func(sess state.Session) (func(), error) {
+			claim, err := reserver.Claim(sess.Worktree)
+			return claim.Release, err
+		}))
 	h.runtime = isolatedRuntimeDir(t)
 	h.startBridge = func(state.Session, time.Duration) error {
 		starts.Add(1)

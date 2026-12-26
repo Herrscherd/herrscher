@@ -75,7 +75,7 @@ type hub struct {
 	sink        *warnsink.Sink
 	hosts       manager.Hosts
 	stopped     <-chan struct{}
-	resumeClaim func(state.Session) (worktree.Claim, error)
+	resumeClaim func(state.Session) (func(), error)
 
 	coordinator    *coordination.Coordinator
 	eventPublisher func(session string, event contracts.Event)
@@ -151,7 +151,7 @@ func withTranscripts(folds *transcripts.Cache) hubOption {
 	return func(h *hub) { h.folds = folds }
 }
 
-func withResumeClaims(claim func(state.Session) (worktree.Claim, error)) hubOption {
+func withResumeClaims(claim func(state.Session) (func(), error)) hubOption {
 	return func(h *hub) { h.resumeClaim = claim }
 }
 
@@ -159,8 +159,8 @@ func withModels(models *modelcatalog.Discovery) hubOption {
 	return func(h *hub) { h.models = models }
 }
 
-func noResumeClaim(state.Session) (worktree.Claim, error) {
-	return worktree.Claim{}, nil
+func noResumeClaim(state.Session) (func(), error) {
+	return func() {}, nil
 }
 
 func (h *hub) bindSessionState() {
@@ -630,11 +630,11 @@ func (h *hub) Resume(name string) error {
 	if err := h.refuseClosingSession(sess); err != nil {
 		return err
 	}
-	claim, err := h.resumeClaim(sess)
+	release, err := h.resumeClaim(sess)
 	if err != nil {
 		return err
 	}
-	defer claim.Release()
+	defer release()
 	err = h.admitWorkdir(sess)
 	if err != nil {
 		return err

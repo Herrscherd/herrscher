@@ -1820,6 +1820,11 @@
     "other": "(this session)"
   },
   {
+    "id": "cli.session.account.of_host",
+    "description": "List: the session runs on a host, the accounts of this machine do not concern it",
+    "other": "this session runs on the host {{.Host}}, with an account of that host: {{.Account}}; the accounts of this machine do not concern it"
+  },
+  {
     "id": "cli.help.cmd.session.set_account",
     "description": "Help of the command session set-account",
     "other": "set a session's account profile: a profile name, native for the machine's own login, or empty for the vendor default; a session with a conversation under another account needs fresh"
@@ -15729,6 +15734,11 @@
     "other": "note: {{.Note}}"
   },
   {
+    "id": "cli.host.skill_lib.proposal_from_repo",
+    "description": "cli.host.skill_lib.proposal_from_repo",
+    "other": "from a followed repository, at commit {{.Commit}}"
+  },
+  {
     "id": "cli.host.skill_lib.proposal_file",
     "description": "cli.host.skill_lib.proposal_file",
     "other": "file {{.File}}"
@@ -15872,5 +15882,215 @@
     "id": "cli.skill.error.condition",
     "description": "Refusal of a --when value that is not a relative path",
     "other": "{{.When}} is not a relative path inside the session directory, with optional glob wildcards"
+  },
+  {
+    "id": "cli.help.param.skill.repo_path",
+    "description": "cli.help.param.skill.repo_path",
+    "other": "the folder of the repository that holds the skills"
+  },
+  {
+    "id": "cli.help.param.skill.repo_ref",
+    "description": "cli.help.param.skill.repo_ref",
+    "other": "the branch or tag of the repository to follow"
+  },
+  {
+    "id": "cli.help.param.skill.repo_yes",
+    "description": "cli.help.param.skill.repo_yes",
+    "other": "write: without it nothing is written; with it the new skills of the repository are created"
+  },
+  {
+    "id": "cli.host.skill_repo.followed",
+    "description": "cli.host.skill_repo.followed",
+    "other": "repository {{.ID}} followed at commit {{.Commit}}"
+  },
+  {
+    "id": "cli.host.skill_repo.unfollowed",
+    "description": "cli.host.skill_repo.unfollowed",
+    "other": "repository {{.ID}} is no longer followed; its skills stay in the library"
+  },
+  {
+    "id": "cli.host.skill_repo.checked",
+    "description": "cli.host.skill_repo.checked",
+    "other": "repository {{.ID}} checked at commit {{.Commit}}"
+  },
+  {
+    "id": "cli.host.skill_repo.none",
+    "description": "cli.host.skill_repo.none",
+    "other": "no repository is followed"
+  },
+  {
+    "id": "cli.host.skill_repo.row",
+    "description": "cli.host.skill_repo.row",
+    "other": "{{.ID}} {{.Origin}}, {{.Ref}}, folder {{.Path}}, owner {{.Owner}}, last check {{.When}}, commit {{.Commit}}"
+  },
+  {
+    "id": "cli.host.skill_repo.dry_run",
+    "description": "cli.host.skill_repo.dry_run",
+    "other": "nothing was written: repeat with --yes to follow this repository"
+  },
+  {
+    "id": "cli.host.skill_repo.created",
+    "description": "cli.host.skill_repo.created",
+    "other": "created from the repository: {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.announced",
+    "description": "cli.host.skill_repo.announced",
+    "other": "new in the repository and not created (--yes creates them): {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.proposed",
+    "description": "cli.host.skill_repo.proposed",
+    "other": "proposal written, the current version is unchanged: {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.unchanged",
+    "description": "cli.host.skill_repo.unchanged",
+    "other": "unchanged since the last check: {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.collision",
+    "description": "cli.host.skill_repo.collision",
+    "other": "a skill with this name exists and is not followed, so it is left alone: {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.warned",
+    "description": "cli.host.skill_repo.warned",
+    "other": "warning on {{.Name}}: {{.Reason}}"
+  },
+  {
+    "id": "cli.host.skill_repo.refused",
+    "description": "cli.host.skill_repo.refused",
+    "other": "refused {{.Name}}: {{.Reason}}"
+  },
+  {
+    "id": "cli.host.skill_repo.missing",
+    "description": "cli.host.skill_repo.missing",
+    "other": "gone from the repository, kept in the library: {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.adopted",
+    "description": "cli.host.skill_repo.adopted",
+    "other": "taken over from the repository, nothing was rewritten: {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.default_ref",
+    "description": "cli.host.skill_repo.default_ref",
+    "other": "the default branch"
+  },
+  {
+    "id": "cli.host.skill_repo.whole_repo",
+    "description": "cli.host.skill_repo.whole_repo",
+    "other": "the whole repository"
+  },
+  {
+    "id": "cli.host.skill_repo.never",
+    "description": "cli.host.skill_repo.never",
+    "other": "never"
+  },
+  {
+    "id": "cli.host.skill_repo.not_read",
+    "description": "cli.host.skill_repo.not_read",
+    "other": "not read yet"
+  },
+  {
+    "id": "cli.host.skill_repo.failed",
+    "description": "cli.host.skill_repo.failed",
+    "other": "{{.Row}}, last check failed: {{.Error}}"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_origin",
+    "description": "cli.host.fault.skill_repo_origin",
+    "other": "the repository address is refused: no credentials, no option, no unsupported transport"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_ref",
+    "description": "cli.host.fault.skill_repo_ref",
+    "other": "the branch or tag is refused"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_path",
+    "description": "cli.host.fault.skill_repo_path",
+    "other": "the folder inside the repository is refused or missing"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_checkout",
+    "description": "cli.host.fault.skill_repo_checkout",
+    "other": "the repository could not be read: nothing was written"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_large",
+    "description": "cli.host.fault.skill_repo_large",
+    "other": "the repository is larger than a followed repository may be"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_unknown",
+    "description": "cli.host.fault.skill_repo_unknown",
+    "other": "no followed repository {{.ID}}"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_local",
+    "description": "cli.host.fault.skill_repo_local",
+    "other": "following a repository is for the local operator only"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_limit",
+    "description": "cli.host.fault.skill_repo_limit",
+    "other": "too many followed repositories, or too many skills in one repository"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_duplicate",
+    "description": "cli.host.fault.skill_repo_duplicate",
+    "other": "this repository is already followed with this branch or tag and this folder"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_id",
+    "description": "cli.host.fault.skill_repo_id",
+    "other": "the repository number must be a whole number"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_relative",
+    "description": "cli.host.fault.skill_repo_relative",
+    "other": "a local repository must be given by its absolute path"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_busy",
+    "description": "cli.host.fault.skill_repo_busy",
+    "other": "a review of the followed repositories is in progress: nothing was changed, try again shortly"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_origin_missing",
+    "description": "cli.host.fault.skill_repo_origin_missing",
+    "other": "give the address of the repository to follow"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_id_missing",
+    "description": "cli.host.fault.skill_repo_id_missing",
+    "other": "give the number of the followed repository, as shown by skill repo list"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_skipped",
+    "description": "cli.host.fault.skill_repo_skipped",
+    "other": "the check stopped before this repository: it was not read again, check it on its own"
+  },
+  {
+    "id": "cli.help.cmd.skill.repo.follow",
+    "description": "cli.help.cmd.skill.repo.follow",
+    "other": "follow the git repository whose address is given (read-only checkout): new skills are created, changes become proposals"
+  },
+  {
+    "id": "cli.help.cmd.skill.repo.list",
+    "description": "cli.help.cmd.skill.repo.list",
+    "other": "list the followed git repositories of skills"
+  },
+  {
+    "id": "cli.help.cmd.skill.repo.unfollow",
+    "description": "cli.help.cmd.skill.repo.unfollow",
+    "other": "stop following the repository whose number is given: its skills stay in the library"
+  },
+  {
+    "id": "cli.help.cmd.skill.repo.check",
+    "description": "cli.help.cmd.skill.repo.check",
+    "other": "check the repository whose number is given, or every followed repository without a number: changes become proposals, new skills are announced (created with --yes)"
   }
 ]

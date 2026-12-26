@@ -72,12 +72,13 @@ func stampUsage(records []usage.Record, current *state.State, sess state.Session
 	owner := usage.Owner{
 		Vendor:       sess.Vendor,
 		Account:      sess.Account,
+		Host:         sess.Host,
 		Person:       sess.Person,
 		Connection:   sess.Connection,
 		Project:      sess.Project,
 		Subscription: current.ConnectionSubscription(sess.Connection),
 	}
-	owner.PaidByToken(holdsToken).Own(records)
+	owner.NamePayer(holdsToken).Own(records)
 	return records
 }
 

@@ -17,16 +17,19 @@ func projectCountsByAccount(sessions []state.Session, profiles []accounts.Profil
 }
 
 func projectAttachments(sessions []state.Session) []usage.Attachment {
-	attachments := make([]usage.Attachment, len(sessions))
+	attachments := make([]usage.Attachment, 0, len(sessions))
 	for index := range sessions {
 		sess := &sessions[index]
-		attachments[index] = usage.Attachment{
+		if !usesLocalAccounts(sess) {
+			continue
+		}
+		attachments = append(attachments, usage.Attachment{
 			Vendor:    sess.Vendor,
 			Account:   sess.Account,
 			ProjectID: sess.MemoryProjectID,
 			Project:   sess.MemoryProject,
 			Archived:  sess.Archived,
-		}
+		})
 	}
 	return attachments
 }

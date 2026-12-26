@@ -32,6 +32,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/health/healthcmd"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/manage"
@@ -47,6 +48,9 @@ func main() {
 }
 
 func run() int {
+	if err := envx.ReachUserCommands(); err != nil {
+		slog.Debug("user commands not on the PATH", "err", err)
+	}
 	return runWith(host.ProductionRuntime())
 }
 

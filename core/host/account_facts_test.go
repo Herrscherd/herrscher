@@ -1,23 +1,25 @@
 package host
 
 import (
+	"encoding/json"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accountlist"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 func TestTheNativeLoginIsKeyedByItsProfileName(t *testing.T) {
-	key := accountKeyOf(&usage.AccountLimits{Vendor: "claude"})
-	if key != (accountlist.Key{Vendor: "claude", Name: contracts.NativeProfile}) {
+	key := accountKeyOf(&usage.AccountLimits{Vendor: backendfixture.Kind})
+	if key != (accountlist.Key{Vendor: backendfixture.Kind, Name: contracts.NativeProfile}) {
 		t.Fatalf("native key = %+v", key)
 	}
 }
 
 func TestANamedAccountIsKeyedByItsName(t *testing.T) {
-	key := accountKeyOf(&usage.AccountLimits{Vendor: "claude", Account: "work"})
-	if key != (accountlist.Key{Vendor: "claude", Name: "work"}) {
+	key := accountKeyOf(&usage.AccountLimits{Vendor: backendfixture.Kind, Account: "work"})
+	if key != (accountlist.Key{Vendor: backendfixture.Kind, Name: "work"}) {
 		t.Fatalf("named key = %+v", key)
 	}
 }
@@ -58,5 +60,30 @@ func TestFactsOfAnUnreadAccountLeaveStatusAndModeEmpty(t *testing.T) {
 func TestKnownAccountFactsAreNilWithoutAReporter(t *testing.T) {
 	if knownAccountFacts(nil) != nil {
 		t.Fatal("knownAccountFacts(nil) is not nil")
+	}
+}
+
+func TestEveryUsageStatusAndAuthModeNameIsKeptByTheListing(t *testing.T) {
+	for status := usage.LimitsStatus(1); status.String() != ""; status++ {
+		assertKept(t, "status", status.String(), accountlist.Facts{Status: accountlist.LimitsStatus(status.String())})
+	}
+	for mode := usage.AuthMode(1); mode.String() != ""; mode++ {
+		assertKept(t, "authMode", mode.String(), accountlist.Facts{AuthMode: accountlist.AuthMode(mode.String())})
+	}
+}
+
+func assertKept(t *testing.T, field, name string, facts accountlist.Facts) {
+	t.Helper()
+	printed, err := json.Marshal(accountlist.List{{Vendor: backendfixture.Kind, Name: "work", Facts: facts}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := accountlist.Parse(printed)
+	if err != nil || len(read) != 1 {
+		t.Fatalf("Parse = %+v, %v", read, err)
+	}
+	kept := read[0].Facts
+	if field == "status" && string(kept.Status) != name || field == "authMode" && string(kept.AuthMode) != name {
+		t.Fatalf("%s %q dropped by the listing: %+v", field, name, kept)
 	}
 }

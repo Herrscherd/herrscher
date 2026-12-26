@@ -1,6 +1,7 @@
 package accountlist
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -31,6 +32,8 @@ var (
 	limitsStatuses = []LimitsStatus{LimitsReady, LimitsUnavailable, LimitsFailed}
 	authModes      = []AuthMode{AuthSubscription, AuthKey}
 )
+
+const maxLimitRows = 8
 
 // LimitRow is one limit of an account: its window, what share of it is used and when it resets.
 type LimitRow struct {
@@ -67,7 +70,25 @@ func (f Facts) trusted() Facts {
 	if f.ProjectCount != nil && *f.ProjectCount < 0 {
 		f.ProjectCount = nil
 	}
+	f.Limits = trustedLimits(f.Limits)
 	return f
+}
+
+func trustedLimits(rows []LimitRow) []LimitRow {
+	kept := slices.DeleteFunc(slices.Clone(rows), func(row LimitRow) bool {
+		return !row.trusted()
+	})
+	if len(kept) > maxLimitRows {
+		kept = kept[:maxLimitRows]
+	}
+	if len(kept) == 0 {
+		return nil
+	}
+	return kept
+}
+
+func (r LimitRow) trusted() bool {
+	return slices.Contains(contracts.LimitWindows(), r.Window) && ValidLabel(r.Scope) && r.UsedPercent >= 0 && !math.IsInf(r.UsedPercent, 1)
 }
 
 // Key names an account of a machine by its vendor and its name.

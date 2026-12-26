@@ -32,6 +32,7 @@ type workspace struct {
 	scratch bool
 	hookErr error
 	claim   worktree.Claim
+	created worktree.BranchCreation
 }
 
 type placement struct {
@@ -59,6 +60,9 @@ func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *
 	}
 	repo := projects.RepoDirectory(wtRoot, repoName)
 	home := project == "" && wtRoot != "" && !req.shared
+	if home && req.branch != "" {
+		return placement{}, h.failure(clitext.SessionCreateBranchNeedsProject, nil, ErrBranchNeedsProject)
+	}
 	if h.hs != nil && !home {
 		if projectErr := h.hs.EnsureProject(ctx, req.hostName, project, repo); projectErr != nil {
 			return placement{}, projectErr
@@ -87,8 +91,7 @@ func (h *Handler) finishPlacement(ctx context.Context, req *createRequest, place
 	}
 	selection, err := h.provisionSessionMCP(ctx, req, &place.space)
 	if err != nil {
-		h.rollbackWorkspace(ctx, place.wt, place.repo, req.name, place.space)
-		return err
+		return errors.Join(err, h.rollbackWorkspace(ctx, place.wt, place.repo, req.name, place.space))
 	}
 	place.mcp = selection
 	return nil
@@ -114,8 +117,8 @@ func (h *Handler) ensureHomeWorkspace(worktrees Worktrees, root string, req crea
 	return workspace{path: created, reused: statErr == nil, scratch: true}, nil
 }
 
-func (h *Handler) rollbackPlacement(ctx context.Context, place placement, name string) {
-	h.rollbackWorkspace(ctx, place.wt, place.repo, name, place.space)
+func (h *Handler) rollbackPlacement(ctx context.Context, place placement, name string) error {
+	return h.rollbackWorkspace(ctx, place.wt, place.repo, name, place.space)
 }
 
 func (h *Handler) resolveProject(ctx context.Context, input contracts.Input, hostName, wtRoot string) (string, error) {
@@ -158,7 +161,7 @@ func (h *Handler) ensureWorkspace(ctx context.Context, worktrees Worktrees, repo
 	if err := h.claimWorkspace(req, worktrees.Path(repo, req.name)); err != nil {
 		return workspace{}, err
 	}
-	return h.checkoutWorkspace(ctx, worktrees, repo, req.name, req.base)
+	return h.checkoutWorkspace(ctx, worktrees, repo, req.name, req.branch, req.base)
 }
 
 func (h *Handler) reserveWorktree(worktrees Worktrees, name, path string) (worktree.Claim, error) {
@@ -172,18 +175,41 @@ func (h *Handler) reserveWorktree(worktrees Worktrees, name, path string) (workt
 	return claim, nil
 }
 
-func (h *Handler) checkoutWorkspace(ctx context.Context, worktrees Worktrees, repo, name, base string) (workspace, error) {
+func (h *Handler) checkoutWorkspace(ctx context.Context, worktrees Worktrees, repo, name, branch, base string) (workspace, error) {
 	claim, err := h.reserveWorktree(worktrees, name, worktrees.Path(repo, name))
 	if err != nil {
 		return workspace{}, err
 	}
 	reused := worktrees.PreExisting(ctx, repo, name)
-	checkout, err := worktrees.Checkout(ctx, repo, name, base)
+	checkout, err := h.checkoutRequested(ctx, worktrees, repo, name, branch, base)
 	if err != nil {
 		claim.Release()
-		return workspace{}, h.causedBy(clitext.HostErrWorktree, clitext.Params{}, err)
+		return workspace{}, err
 	}
-	return workspace{path: checkout.Path, base: checkout.Base, reused: reused, claim: claim}, nil
+	return workspace{path: checkout.Path, base: checkout.Base, reused: reused, claim: claim, created: checkout.Created}, nil
+}
+
+func (h *Handler) checkoutRequested(ctx context.Context, worktrees Worktrees, repo, name, branch, base string) (worktree.Checkout, error) {
+	if branch == "" {
+		checkout, err := worktrees.Checkout(ctx, repo, name, base)
+		if err != nil {
+			return worktree.Checkout{}, h.causedBy(clitext.HostErrWorktree, clitext.Params{}, err)
+		}
+		return checkout, nil
+	}
+	checkout, err := worktrees.CheckoutBranch(ctx, repo, name, branch, base)
+	if err != nil {
+		return worktree.Checkout{}, h.branchCheckoutError(branch, err)
+	}
+	return checkout, nil
+}
+
+func (h *Handler) branchCheckoutError(branch string, err error) error {
+	var refused *worktree.RefusedError
+	if errors.As(err, &refused) && refused.Refusal == worktree.RefusedBranchExists {
+		return h.failure(clitext.WorktreeBranchExists, clitext.Params{clitext.ParamBranch: strconv.Quote(branch)}, err)
+	}
+	return h.causedBy(clitext.HostErrWorktree, clitext.Params{}, err)
 }
 
 func (h *Handler) claimWorkspace(req createRequest, path string) error {
@@ -234,25 +260,21 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 	}
 	agentSpec, found := h.agents.Get(agentName)
 	if !found {
-		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
-		return agent.MCPSelection{}, &UnknownAgentError{Name: agentName}
+		return agent.MCPSelection{}, errors.Join(&UnknownAgentError{Name: agentName}, h.rollbackProvision(ctx, worktrees, repo, req.name, *space))
 	}
 	if err := h.adoptAgentRuntime(req, &agentSpec); err != nil {
-		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
-		return agent.MCPSelection{}, h.provisionFailure(agentName, err)
+		return agent.MCPSelection{}, errors.Join(h.provisionFailure(agentName, err), h.rollbackProvision(ctx, worktrees, repo, req.name, *space))
 	}
 	agentSpec.Role = agent.DelegationRole(req.options.parent)
 	agentSpec.MCPSource = h.mcpSource(ctx, MCPScope{Agent: agentName, Parent: req.options.parent}).Once()
 	selection, err := agentSpec.SelectMCP(agentSpec.Role)
 	if err != nil {
-		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
-		return agent.MCPSelection{}, h.provisionFailure(agentName, err)
+		return agent.MCPSelection{}, errors.Join(h.provisionFailure(agentName, err), h.rollbackProvision(ctx, worktrees, repo, req.name, *space))
 	}
 	h.logMCPSelection(req.name, selection)
 	agentSpec.MCPNotice = h.mcpDropNotice(h.noticeLanguage(req.lang), selection)
 	if err := h.materializeOn(h.withTrackedConsent(ctx, req.name), req.hostName, agentSpec, space.path); err != nil {
-		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
-		return agent.MCPSelection{}, h.provisionFailure(agentName, err)
+		return agent.MCPSelection{}, errors.Join(h.provisionFailure(agentName, err), h.rollbackProvision(ctx, worktrees, repo, req.name, *space))
 	}
 	return selection, nil
 }
@@ -326,10 +348,10 @@ func (h *Handler) keepHookFailure(session string, space *workspace, err error) {
 	}
 }
 
-func (h *Handler) rollbackProvision(ctx context.Context, worktrees Worktrees, repo, name string, space workspace) {
+func (h *Handler) rollbackProvision(ctx context.Context, worktrees Worktrees, repo, name string, space workspace) error {
 	rollback, cancel := mcpRollbackContext(ctx)
 	defer cancel()
-	h.rollbackWorkspace(rollback, worktrees, repo, name, space)
+	return h.rollbackWorkspace(rollback, worktrees, repo, name, space)
 }
 
 func (h *Handler) provisionSessionFailure(session string, err error) error {
@@ -353,17 +375,30 @@ func (h *Handler) logMCPSelection(session string, selection agent.MCPSelection) 
 	h.log.Info("mcp profile applied", "session", session, "role", selection.Role, "kept", selection.Kept, "dropped", selection.Dropped)
 }
 
-func (h *Handler) rollbackWorkspace(ctx context.Context, worktrees Worktrees, repo, name string, space workspace) {
+func (h *Handler) rollbackWorkspace(ctx context.Context, worktrees Worktrees, repo, name string, space workspace) error {
 	if space.reused {
-		return
+		return nil
 	}
 	if space.scratch {
 		if rmErr := worktrees.RemoveScratchAt(repo, space.path); rmErr != nil {
 			h.log.Warn("scratch rollback failed", "session", name, "err", rmErr)
+			return rmErr
 		}
-		return
+		return nil
 	}
 	if rmErr := worktrees.RemoveAt(context.WithoutCancel(ctx), repo, space.path, true); rmErr != nil {
 		h.log.Warn("worktree rollback failed", "session", name, "err", rmErr)
+		if space.created.Branch != "" {
+			return h.failure(clitext.SessionCreateBranchKept, clitext.Params{clitext.ParamBranch: space.created.Branch}, rmErr)
+		}
+		return rmErr
 	}
+	if space.created.Branch == "" {
+		return nil
+	}
+	if _, dropErr := worktrees.DropBranch(context.WithoutCancel(ctx), repo, space.created); dropErr != nil {
+		h.log.Warn("branch rollback failed", "session", name, "branch", space.created.Branch, "err", dropErr)
+		return dropErr
+	}
+	return nil
 }

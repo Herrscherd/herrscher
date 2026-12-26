@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -193,4 +194,50 @@ func TestSessionChangesFingerprintIsTheHashRevertAccepts(t *testing.T) {
 	if _, err := runSessionRevert(t, st, "frame.go", fingerprint); err != nil {
 		t.Fatalf("revert refused the reported fingerprint: %v", err)
 	}
+}
+
+func TestSessionChangesGivesTheHeadSHAOnlyWhenTheWorktreeIsClean(t *testing.T) {
+	dir := changesFixtureRepo(t)
+	st := sessionforgetest.State(t, dir, "")
+	reg := changesRegistry(t, st)
+
+	dirtyOut, err := runChanges(t, reg, "--name=alpha", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if headSHAIn(t, dirtyOut) != "" {
+		t.Fatalf("headSha with an uncommitted change = %q, want none", headSHAIn(t, dirtyOut))
+	}
+
+	sessionforgetest.Commit(t, dir, "v4\n")
+	cleanOut, err := runChanges(t, reg, "--name=alpha", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	head := strings.TrimSpace(gitOutputIn(t, dir, "rev-parse", "HEAD"))
+	if got := headSHAIn(t, cleanOut); got != head {
+		t.Fatalf("headSha = %q, want the HEAD the diff was read at %q", got, head)
+	}
+}
+
+func headSHAIn(t *testing.T, out string) string {
+	t.Helper()
+	var view struct {
+		HeadSHA string `json:"headSha"`
+	}
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	return view.HeadSHA
+}
+
+func gitOutputIn(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := gitenv.Command(t.Context(), args...)
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git %v: %v", args, err)
+	}
+	return string(out)
 }

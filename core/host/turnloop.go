@@ -94,6 +94,7 @@ type sessionDriver struct {
 
 	calls    timeline.Recorder
 	turnSpan turnSpan
+	activity activityLine
 }
 
 type queued struct {

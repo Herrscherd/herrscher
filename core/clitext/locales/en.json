@@ -2871,6 +2871,11 @@
     "other": "existing ref the new worktree branches off (e.g. session/<A>); empty = fresh branch"
   },
   {
+    "id": "cli.help.param.session.create.branch",
+    "description": "Help of the --branch param of the command session create",
+    "other": "name of the new local branch the session's worktree is created on; empty = the session/<name> branch"
+  },
+  {
     "id": "cli.help.param.session.create.parent",
     "description": "Help of the --parent param of the command session create",
     "other": "lead session that delegated this one (result-back P3); empty = none"
@@ -4498,6 +4503,11 @@
     "other": "remove scratch {{.Path}}"
   },
   {
+    "id": "cli.worktree.base_unknown",
+    "description": "Worktree package error shown to the operator (cli.worktree.base_unknown)",
+    "other": "base ref not found: {{.Ref}}"
+  },
+  {
     "id": "cli.worktree.flag_base",
     "description": "Worktree package error shown to the operator (cli.worktree.flag_base)",
     "other": "refusing a base ref that looks like a flag: {{.Ref}}"
@@ -4506,6 +4516,26 @@
     "id": "cli.worktree.flag_branch",
     "description": "Worktree package error shown to the operator (cli.worktree.flag_branch)",
     "other": "refusing a branch name that looks like a flag: {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_invalid",
+    "description": "Worktree package error shown to the operator (cli.worktree.branch_invalid)",
+    "other": "not a valid branch name: {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_exists",
+    "description": "Worktree package error shown to the operator (cli.worktree.branch_exists)",
+    "other": "the branch already exists: {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_drop_failed",
+    "description": "Worktree package error shown to the operator (cli.worktree.branch_drop_failed)",
+    "other": "the branch {{.Branch}} could not be removed: {{.Output}}"
+  },
+  {
+    "id": "cli.worktree.branch_not_repo",
+    "description": "Worktree package error shown to the operator (cli.worktree.branch_not_repo)",
+    "other": "the folder is not a git repository, so no branch can be created in it: {{.Path}}"
   },
   {
     "id": "cli.worktree.not_a_worktree",
@@ -4865,6 +4895,11 @@
     "id": "cli.health.state.down",
     "description": "State down in health",
     "other": "down"
+  },
+  {
+    "id": "cli.health.backend_disabled",
+    "description": "Label after a provider the configuration disables, in health",
+    "other": "disabled"
   },
   {
     "id": "cli.health.state.off",
@@ -6656,6 +6691,21 @@
     "other": "the requested base {{.Ref}} is ignored: the session is shared and has no worktree of its own, so no base is recorded for it"
   },
   {
+    "id": "cli.session.create.branch_shared",
+    "description": "Error: a branch was requested for a shared session, which has no worktree of its own",
+    "other": "the branch {{.Branch}} cannot be created: the session is shared and has no worktree of its own"
+  },
+  {
+    "id": "cli.session.create.branch_needs_project",
+    "description": "Error: a branch was requested for a session without a project, which runs in a scratch folder",
+    "other": "a branch needs a project: a session without one runs in a scratch folder with no repository to branch from"
+  },
+  {
+    "id": "cli.session.create.branch_kept",
+    "description": "Error: the session's worktree could not be removed, so its branch was kept on disk",
+    "other": "the branch {{.Branch}} is kept: its worktree could not be removed, so the branch was not deleted"
+  },
+  {
     "id": "cli.session.create.base_ignored",
     "description": "Notice: the base requested for the session was not applied",
     "other": "the requested base {{.Ref}} was not applied: the session's branch or worktree already exists, or the directory is not a git repository, so no base is recorded for the session"
@@ -8027,8 +8077,8 @@
   },
   {
     "id": "cli.help.param.session.pr.confirm",
-    "description": "Help of the parameter confirm of session pr merge",
-    "other": "the head of the pull request, as session pr show gives it: the merge runs only on that head"
+    "description": "Help of the parameter confirm of session pr merge, approve and request-changes",
+    "other": "the head of the pull request, as session pr show gives it: the action runs only on that head"
   },
   {
     "id": "cli.session.pr.approved",
@@ -8052,7 +8102,7 @@
   },
   {
     "id": "cli.session.pr.head_changed",
-    "description": "Error: the merge found the head of the pull request moved since the action named it, and the forge now reads another",
+    "description": "Error: the head of the pull request moved since the action named it, and the forge now reads another",
     "other": "the head of pull request #{{.Number}} is {{.Live}}, not {{.Head}}: nothing was sent. Read it again with session pr show, then ask again on the new head"
   },
   {
@@ -8062,8 +8112,8 @@
   },
   {
     "id": "cli.session.pr.merge_unconfirmed",
-    "description": "Error: session pr merge ran without a valid --confirm head",
-    "other": "merge of session {{.Name}} refused: give the head with --confirm, as session pr show gives it. Nothing was sent"
+    "description": "Error: a session pr verdict or merge ran without a valid --confirm head",
+    "other": "action on session {{.Name}} refused: give the head with --confirm, as session pr show gives it. Nothing was sent"
   },
   {
     "id": "cli.session.pr.merge_refused",
@@ -13845,6 +13895,11 @@
     "id": "cli.worker_models.duplicate_role",
     "description": "A worker-models role is set twice, Name is the agent, Line the line number",
     "other": "worker-models of agent {{.Name}}, line {{.Line}}: this role is already set above"
+  },
+  {
+    "id": "cli.model.backend_disabled",
+    "description": "A new session on a backend the configuration disables, Vendor is the backend, Command the config set command that enables it",
+    "other": "backend \"{{.Vendor}}\" is disabled in the configuration, so no new session can start on it. To enable it, run: {{.Command}}"
   },
   {
     "id": "cli.model.unknown",

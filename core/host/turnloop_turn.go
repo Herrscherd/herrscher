@@ -272,6 +272,7 @@ func (d *sessionDriver) relayTurnEvent(ctx context.Context, guard *tokenGuard, e
 		return live
 	}
 	d.observeCalls(event)
+	d.activity.note(event)
 	d.voice.Show(ctx, event)
 	if n := promptSize(event); n > 0 {
 		live = n

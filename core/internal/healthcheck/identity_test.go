@@ -92,3 +92,21 @@ func TestBackendChecksCarryTheDeclaredIdentity(t *testing.T) {
 		})
 	}
 }
+
+func TestGatewayCheckCarriesShortNameAndThreadPerAgentFromTheManifest(t *testing.T) {
+	registerOnly(t, contracts.Plugin{Manifest: contracts.Manifest{
+		Kind:         "gateway-one",
+		DisplayName:  "Gateway One",
+		ShortName:    "one",
+		Logo:         "gateway-one",
+		Category:     contracts.CategoryGateway,
+		Capabilities: contracts.Capabilities{SessionThreads: true},
+	}})
+	probes := gatewayProbes(nil)
+	if len(probes) != 1 {
+		t.Fatalf("probes = %d, want 1", len(probes))
+	}
+	if got := probes[0].Check; got.ShortName != "one" || !got.ThreadPerAgent {
+		t.Fatalf("short name and threads = %q/%t, want one/true", got.ShortName, got.ThreadPerAgent)
+	}
+}

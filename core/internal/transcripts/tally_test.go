@@ -161,3 +161,24 @@ func TestTallyRereadsAFileRewrittenInPlaceThenAppended(t *testing.T) {
 		})
 	}
 }
+
+func TestTallyReplyDateIsTheDateOfTheLastShownReply(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.jsonl")
+	writeFile(t, path, `{"ts":"2026-12-26T10:00:00Z","role":"assistant","text":"premier"}`+"\n"+`{"ts":"2026-12-26T11:00:00Z","role":"assistant","text":"","cost":1}`+"\n")
+	got := NewCache(quietLog()).Tally(path)
+	if got.LastReplyAt != "2026-12-26T10:00:00Z" {
+		t.Fatalf("LastReplyAt = %q, want the date of the last entry that shows a reply", got.LastReplyAt)
+	}
+}
+
+func TestTallyReplyDateIsAbsentWhenTheLastReplyIsUndated(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "s.jsonl")
+	writeFile(t, path, `{"ts":"2026-12-26T10:00:00Z","role":"assistant","text":"premier"}`+"\n"+`{"role":"assistant","text":"second"}`+"\n")
+	got := NewCache(quietLog()).Tally(path)
+	if got.LastReplyAt != "" {
+		t.Fatalf("LastReplyAt = %q, want none: the last reply has no date, the first one must not be attached to it", got.LastReplyAt)
+	}
+	if got.LastReply != "second" {
+		t.Fatalf("LastReply = %q, want the undated reply", got.LastReply)
+	}
+}

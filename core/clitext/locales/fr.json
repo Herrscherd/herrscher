@@ -2871,6 +2871,11 @@
     "other": "référence existante dont part la branche du nouveau worktree (ex. session/<A>) ; vide = branche neuve"
   },
   {
+    "id": "cli.help.param.session.create.branch",
+    "description": "Aide du paramètre --branch de la commande session create",
+    "other": "nom de la nouvelle branche locale sur laquelle le worktree de la session est créé ; vide = la branche session/<nom>"
+  },
+  {
     "id": "cli.help.param.session.create.parent",
     "description": "Help of the --parent param of the command session create",
     "other": "session pilote qui a délégué celle-ci (retour de résultat P3) ; vide = aucune"
@@ -4498,6 +4503,11 @@
     "other": "suppression du répertoire de travail {{.Path}}"
   },
   {
+    "id": "cli.worktree.base_unknown",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.base_unknown)",
+    "other": "référence de base introuvable : {{.Ref}}"
+  },
+  {
     "id": "cli.worktree.flag_base",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.flag_base)",
     "other": "référence de base refusée, elle ressemble à une option : {{.Ref}}"
@@ -4506,6 +4516,26 @@
     "id": "cli.worktree.flag_branch",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.flag_branch)",
     "other": "nom de branche refusé, il ressemble à une option : {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_invalid",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_invalid)",
+    "other": "nom de branche invalide : {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_exists",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_exists)",
+    "other": "la branche existe déjà : {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_drop_failed",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_drop_failed)",
+    "other": "la branche {{.Branch}} n'a pas pu être supprimée : {{.Output}}"
+  },
+  {
+    "id": "cli.worktree.branch_not_repo",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_not_repo)",
+    "other": "le dossier n'est pas un dépôt git, aucune branche ne peut y être créée : {{.Path}}"
   },
   {
     "id": "cli.worktree.not_a_worktree",
@@ -4865,6 +4895,11 @@
     "id": "cli.health.state.down",
     "description": "State down in health",
     "other": "panne"
+  },
+  {
+    "id": "cli.health.backend_disabled",
+    "description": "Label after a provider the configuration disables, in health",
+    "other": "désactivé"
   },
   {
     "id": "cli.health.state.off",
@@ -6641,6 +6676,21 @@
     "other": "la base demandée {{.Ref}} est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle"
   },
   {
+    "id": "cli.session.create.branch_shared",
+    "description": "Erreur : une branche a été demandée pour une session partagée, qui n'a pas de worktree propre",
+    "other": "la branche {{.Branch}} ne peut pas être créée : la session est partagée et n'a pas de worktree propre"
+  },
+  {
+    "id": "cli.session.create.branch_needs_project",
+    "description": "Erreur : une branche a été demandée pour une session sans projet, qui tourne dans un dossier de travail temporaire",
+    "other": "une branche demande un projet : une session sans projet tourne dans un dossier temporaire, sans dépôt d'où partir"
+  },
+  {
+    "id": "cli.session.create.branch_kept",
+    "description": "Erreur : le worktree de la session n'a pas pu être retiré, sa branche a donc été conservée sur le disque",
+    "other": "la branche {{.Branch}} est conservée : son worktree n'a pas pu être retiré, la branche n'a donc pas été supprimée"
+  },
+  {
     "id": "cli.session.create.base_ignored",
     "description": "Avis : la base demandée pour la session n'a pas été appliquée",
     "other": "la base demandée {{.Ref}} n'a pas été appliquée : la branche ou le worktree de la session existe déjà, ou le dossier n'est pas un dépôt git, donc aucune base n'est enregistrée pour la session"
@@ -8012,8 +8062,8 @@
   },
   {
     "id": "cli.help.param.session.pr.confirm",
-    "description": "Help of the parameter confirm of session pr merge",
-    "other": "la tête de la pull request, telle que session pr show la donne : la fusion ne se fait que sur cette tête"
+    "description": "Help of the parameter confirm of session pr merge, approve and request-changes",
+    "other": "la tête de la pull request, telle que session pr show la donne : l'action ne se fait que sur cette tête"
   },
   {
     "id": "cli.session.pr.approved",
@@ -8037,7 +8087,7 @@
   },
   {
     "id": "cli.session.pr.head_changed",
-    "description": "Erreur : la fusion a constaté que la tête de la pull request a bougé depuis que l'action l'a nommée, et la forge en lit une autre",
+    "description": "Erreur : la tête de la pull request a bougé depuis que l'action l'a nommée, et la forge en lit une autre",
     "other": "la tête de la pull request #{{.Number}} est {{.Live}}, pas {{.Head}} : rien n'a été envoyé. Relis-la avec session pr show, puis redemande sur la nouvelle tête"
   },
   {
@@ -8047,8 +8097,8 @@
   },
   {
     "id": "cli.session.pr.merge_unconfirmed",
-    "description": "Error: session pr merge ran without a valid --confirm head",
-    "other": "fusion de la session {{.Name}} refusée : donne la tête avec --confirm, telle que session pr show la donne. Rien n'a été envoyé"
+    "description": "Error: a session pr verdict or merge ran without a valid --confirm head",
+    "other": "action sur la session {{.Name}} refusée : donne la tête avec --confirm, telle que session pr show la donne. Rien n'a été envoyé"
   },
   {
     "id": "cli.session.pr.merge_refused",
@@ -13845,6 +13895,11 @@
     "id": "cli.worker_models.duplicate_role",
     "description": "Un rôle worker-models est défini deux fois, Name est l'agent, Line le numéro de ligne",
     "other": "worker-models de l'agent {{.Name}}, ligne {{.Line}} : ce rôle est déjà défini plus haut"
+  },
+  {
+    "id": "cli.model.backend_disabled",
+    "description": "Une session neuve sur un fournisseur que la configuration désactive, Vendor est le fournisseur, Command la commande config set qui le réactive",
+    "other": "le fournisseur « {{.Vendor}} » est désactivé dans la configuration : aucune session neuve ne peut démarrer dessus. Pour le réactiver, lance : {{.Command}}"
   },
   {
     "id": "cli.model.unknown",

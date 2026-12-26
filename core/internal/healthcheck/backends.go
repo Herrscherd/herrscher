@@ -112,19 +112,19 @@ func cliFacts(settings []contracts.Setting, getenv func(string) string) *health.
 }
 
 func commandSetting(settings []contracts.Setting) (contracts.Setting, bool) {
-	for _, setting := range settings {
-		if setting.Key == commandKey {
-			return setting, true
+	for idx := range settings {
+		if settings[idx].Key == commandKey {
+			return settings[idx], true
 		}
 	}
 	return contracts.Setting{}, false
 }
 
 func loginOf(report contracts.ProbeReport) health.Login {
-	switch report.Detail.Code {
-	case contracts.CodeHealthConnected:
+	if report.Detail.Code == contracts.CodeHealthConnected {
 		return health.LoginConnected
-	case contracts.CodeHealthNotLoggedIn:
+	}
+	if report.Detail.Code == contracts.CodeHealthNotLoggedIn {
 		return health.LoginSignedOut
 	}
 	return ""

@@ -28,7 +28,7 @@ func (f *fakeTurns) ResumeParkedTurn(name string) {
 	f.resumed = append(f.resumed, name)
 }
 
-func (f *fakeTurns) ActivityOf(name string) (string, bool) {
+func (f *fakeTurns) ActivityOf(string) (string, bool) {
 	return f.activity, f.activity != ""
 }
 

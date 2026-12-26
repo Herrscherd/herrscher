@@ -6,11 +6,13 @@ import (
 	"time"
 )
 
-var openedClock = time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
+func openedClock() time.Time {
+	return time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
+}
 
 func TestFollowDatesTheSalonItOpensWithTheInjectedClock(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
-	table.clock = func() time.Time { return openedClock }
+	table.clock = openedClock
 	cmd := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage))
 	if _, err := cmd.Run(context.Background(), followArgs(nil)); err != nil {
 		t.Fatal(err)
@@ -23,7 +25,7 @@ func TestFollowDatesTheSalonItOpensWithTheInjectedClock(t *testing.T) {
 
 func TestAdoptedSalonCarriesNoOpeningInstantInTheHost(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
-	table.clock = func() time.Time { return openedClock }
+	table.clock = openedClock
 	if _, err := adoptSalonRun(st, table)(context.Background(), followArgs(map[string]string{paramSalon: "ADOPTED-1"})); err != nil {
 		t.Fatal(err)
 	}

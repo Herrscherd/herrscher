@@ -11234,6 +11234,16 @@
     "other": "the waiting proposals cannot be written to their ledger"
   },
   {
+    "id": "cli.host.fault.connector_posted_notices_read",
+    "description": "Error reported when the notices posted and not yet acknowledged cannot be read",
+    "other": "the posted notices waiting for their acknowledgement cannot be read from their ledger"
+  },
+  {
+    "id": "cli.host.fault.connector_posted_notices_write",
+    "description": "Error reported when the notices posted and not yet acknowledged cannot be written",
+    "other": "the posted notices waiting for their acknowledgement cannot be written to their ledger"
+  },
+  {
     "id": "cli.host.fault.connector_proposals_full",
     "description": "Refusal shown to a session that proposes while the family already holds the maximum of waiting proposals",
     "one": "the family already holds {{.Count}} waiting proposal: keep or ignore it before proposing another",

@@ -7,10 +7,13 @@ import (
 	"time"
 )
 
-var (
-	personAuthor = LineAuthor{Name: "alice"}
-	agentAuthor  = LineAuthor{Name: "claude", Agent: true}
-)
+func personAuthor() LineAuthor {
+	return LineAuthor{Name: "alice"}
+}
+
+func agentAuthor() LineAuthor {
+	return LineAuthor{Name: "worker", Agent: true}
+}
 
 func newLineCommentSession(t *testing.T) *State {
 	t.Helper()
@@ -29,7 +32,7 @@ func addLineNote(t *testing.T, st *State, author LineAuthor) LineComment {
 func TestLineCommentRefusesPathsLeavingTheRepository(t *testing.T) {
 	st := newLineCommentSession(t)
 	for _, path := range []string{"", "../secret", "/etc/passwd", "a/../../b"} {
-		_, err := st.AddLineComment("main", agentAuthor, path, 1, "note", time.Now())
+		_, err := st.AddLineComment("main", agentAuthor(), path, 1, "note", time.Now())
 		if !errors.Is(err, ErrLineCommentPath) {
 			t.Errorf("path %q: got %v, want ErrLineCommentPath", path, err)
 		}
@@ -39,53 +42,52 @@ func TestLineCommentRefusesPathsLeavingTheRepository(t *testing.T) {
 func TestLineCommentRefusesANonPositiveLine(t *testing.T) {
 	st := newLineCommentSession(t)
 	for _, line := range []int{0, -4} {
-		_, err := st.AddLineComment("main", agentAuthor, "x.go", line, "note", time.Now())
+		_, err := st.AddLineComment("main", agentAuthor(), "x.go", line, "note", time.Now())
 		if !errors.Is(err, ErrLineCommentLine) {
 			t.Errorf("line %d: got %v, want ErrLineCommentLine", line, err)
 		}
 	}
 }
 
-func TestLineCommentRefusesEmptyAndOversizedBodies(t *testing.T) {
+func TestLineCommentRefusesAnEmptyBody(t *testing.T) {
 	st := newLineCommentSession(t)
-	for _, body := range []string{"   ", strings.Repeat("x", maxLineCommentBytes+1)} {
-		_, err := st.AddLineComment("main", agentAuthor, "x.go", 1, body, time.Now())
-		if !errors.Is(err, ErrLineCommentBody) {
-			t.Errorf("body of %d bytes: got %v, want ErrLineCommentBody", len(body), err)
-		}
+	_, err := st.AddLineComment("main", agentAuthor(), "x.go", 1, "   ", time.Now())
+	if !errors.Is(err, ErrLineCommentEmpty) {
+		t.Fatalf("got %v, want ErrLineCommentEmpty", err)
 	}
 }
 
-func TestLineCommentCountIsBounded(t *testing.T) {
+func TestLineCommentRefusesAnOversizedBody(t *testing.T) {
 	st := newLineCommentSession(t)
-	for range maxLineComments {
-		addLineNote(t, st, agentAuthor)
-	}
-	_, err := st.AddLineComment("main", agentAuthor, "x.go", 1, "one more", time.Now())
-	if !errors.Is(err, ErrLineCommentLimit) {
-		t.Fatalf("got %v, want ErrLineCommentLimit", err)
+	_, err := st.AddLineComment("main", agentAuthor(), "x.go", 1, strings.Repeat("x", MaxLineCommentBytes+1), time.Now())
+	if !errors.Is(err, ErrLineCommentBody) {
+		t.Fatalf("got %v, want ErrLineCommentBody", err)
 	}
 }
 
-func TestLineReplyCountIsBounded(t *testing.T) {
+func TestCommentsAndRepliesShareOneBound(t *testing.T) {
 	st := newLineCommentSession(t)
-	comment := addLineNote(t, st, personAuthor)
-	for range maxLineReplies {
-		_, err := st.ReplyLineComment("main", comment.ID, agentAuthor, "reply", time.Now())
+	comment := addLineNote(t, st, personAuthor())
+	for range MaxLineMessages - 1 {
+		_, err := st.ReplyLineComment("main", comment.ID, agentAuthor(), "reply", time.Now())
 		must(t, err)
 	}
-	_, err := st.ReplyLineComment("main", comment.ID, agentAuthor, "reply", time.Now())
-	if !errors.Is(err, ErrLineCommentReplies) {
-		t.Fatalf("got %v, want ErrLineCommentReplies", err)
+	_, err := st.ReplyLineComment("main", comment.ID, agentAuthor(), "one reply too many", time.Now())
+	if !errors.Is(err, ErrLineCommentLimit) {
+		t.Fatalf("reply: got %v, want ErrLineCommentLimit", err)
+	}
+	_, err = st.AddLineComment("main", agentAuthor(), "x.go", 1, "one comment too many", time.Now())
+	if !errors.Is(err, ErrLineCommentLimit) {
+		t.Fatalf("comment: got %v, want ErrLineCommentLimit", err)
 	}
 }
 
 func TestAgentCannotResolveAPersonThreadButCanReply(t *testing.T) {
 	st := newLineCommentSession(t)
-	comment := addLineNote(t, st, personAuthor)
-	_, err := st.ReplyLineComment("main", comment.ID, agentAuthor, "answer", time.Now())
+	comment := addLineNote(t, st, personAuthor())
+	_, err := st.ReplyLineComment("main", comment.ID, agentAuthor(), "answer", time.Now())
 	must(t, err)
-	_, err = st.ResolveLineComment("main", comment.ID, agentAuthor)
+	_, err = st.ResolveLineComment("main", comment.ID, agentAuthor())
 	if !errors.Is(err, ErrLineCommentPerson) {
 		t.Fatalf("got %v, want ErrLineCommentPerson", err)
 	}
@@ -93,7 +95,7 @@ func TestAgentCannotResolveAPersonThreadButCanReply(t *testing.T) {
 
 func TestResolvingAnUnknownCommentIsRefused(t *testing.T) {
 	st := newLineCommentSession(t)
-	_, err := st.ResolveLineComment("main", "c999", personAuthor)
+	_, err := st.ResolveLineComment("main", "c999", personAuthor())
 	if !errors.Is(err, ErrLineCommentMissing) {
 		t.Fatalf("got %v, want ErrLineCommentMissing", err)
 	}
@@ -101,8 +103,8 @@ func TestResolvingAnUnknownCommentIsRefused(t *testing.T) {
 
 func TestResolvedCommentIsKept(t *testing.T) {
 	st := newLineCommentSession(t)
-	comment := addLineNote(t, st, agentAuthor)
-	resolved, err := st.ResolveLineComment("main", comment.ID, personAuthor)
+	comment := addLineNote(t, st, agentAuthor())
+	resolved, err := st.ResolveLineComment("main", comment.ID, personAuthor())
 	must(t, err)
 	if !resolved.Resolved {
 		t.Fatal("comment not marked resolved")

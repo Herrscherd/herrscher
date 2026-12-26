@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the session comment and pre-review verbs, rendered at the operator boundary.
 const (
 	CmdParamSessionCommentPath   = "cli.help.param.session.comment.path"
 	CmdParamSessionCommentLine   = "cli.help.param.session.comment.line"
@@ -12,9 +13,9 @@ const (
 	SessionCommentResolved   = "cli.session.comment.resolved"
 	SessionCommentPath       = "cli.session.comment.path"
 	SessionCommentLine       = "cli.session.comment.line"
+	SessionCommentEmpty      = "cli.session.comment.empty"
 	SessionCommentBody       = "cli.session.comment.body"
 	SessionCommentLimit      = "cli.session.comment.limit"
-	SessionCommentReplies    = "cli.session.comment.replies"
 	SessionCommentMissing    = "cli.session.comment.missing"
 	SessionCommentPerson     = "cli.session.comment.person"
 	SessionCommentOtherAgent = "cli.session.comment.other_agent"
@@ -38,9 +39,9 @@ func sessionCommentKeys() map[Key][]string {
 		SessionCommentResolved:   {ParamID},
 		SessionCommentPath:       {ParamPath},
 		SessionCommentLine:       nil,
-		SessionCommentBody:       nil,
-		SessionCommentLimit:      {ParamName},
-		SessionCommentReplies:    {ParamID},
+		SessionCommentEmpty:      nil,
+		SessionCommentBody:       {ParamMax},
+		SessionCommentLimit:      {ParamName, ParamMax},
 		SessionCommentMissing:    {ParamID},
 		SessionCommentPerson:     nil,
 		SessionCommentOtherAgent: {ParamName},

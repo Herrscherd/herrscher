@@ -211,6 +211,7 @@ type State struct {
 	lastWrittenInfo os.FileInfo                                            `json:"-"`
 	flushedGen      uint64                                                 `json:"-"`
 	flushedErr      error                                                  `json:"-"`
+	checks          map[string]CheckRun                                    `json:"-"`
 	openingPR       map[string]bool                                        `json:"-"`
 	hostSlots       map[string]int                                         `json:"-"`
 	sessionGone     []func(name string)                                    `json:"-"`

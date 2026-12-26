@@ -12,24 +12,24 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
+// Bounds of the line comments a session keeps: MaxLineMessages counts comments and replies together.
 const (
-	maxLineComments     = 200
-	maxLineReplies      = 50
-	maxLineCommentBytes = 4000
+	MaxLineMessages     = 400
+	MaxLineCommentBytes = 4000
 	lineCommentPrefix   = "c"
 )
 
 var (
-	// ErrLineCommentLimit reports a session that already keeps the most line comments.
-	ErrLineCommentLimit = errors.New("the session has too many line comments")
-	// ErrLineCommentBody reports a comment or reply whose text is empty or too long.
-	ErrLineCommentBody = errors.New("the line comment text is empty or too long")
+	// ErrLineCommentLimit reports a session whose comments and replies already reach MaxLineMessages.
+	ErrLineCommentLimit = errors.New("the session has too many line comments and replies")
+	// ErrLineCommentEmpty reports a comment or reply whose text is empty.
+	ErrLineCommentEmpty = errors.New("the line comment text is empty")
+	// ErrLineCommentBody reports a comment or reply whose text is longer than MaxLineCommentBytes.
+	ErrLineCommentBody = errors.New("the line comment text is too long")
 	// ErrLineCommentPath reports a path that is empty or leaves the repository.
 	ErrLineCommentPath = errors.New("the line comment path is not inside the repository")
 	// ErrLineCommentLine reports a line that is not a positive number.
 	ErrLineCommentLine = errors.New("the line comment line is not a positive number")
-	// ErrLineCommentReplies reports a thread that already has the most replies.
-	ErrLineCommentReplies = errors.New("the line comment thread has too many replies")
 	// ErrLineCommentMissing reports an identifier that no comment of the session has.
 	ErrLineCommentMissing = errors.New("no line comment of the session has this identifier")
 	// ErrLineCommentPerson reports an agent that tries to resolve a thread a person opened.
@@ -70,7 +70,7 @@ type PreReview struct {
 }
 
 // AddLineComment keeps a new comment on a line of the session name and returns it with its identifier.
-func (s *State) AddLineComment(name string, author LineAuthor, path string, line int, body string, at time.Time) (LineComment, error) {
+func (s *State) AddLineComment(name string, author LineAuthor, path string, line int, body string, createdAt time.Time) (LineComment, error) {
 	cleanPath, err := checkLineComment(path, line, body)
 	if err != nil {
 		return LineComment{}, err
@@ -83,7 +83,7 @@ func (s *State) AddLineComment(name string, author LineAuthor, path string, line
 		return LineComment{}, fmt.Errorf("%w: %q", errNoSession, name)
 	}
 	sess := &s.Sessions[idx]
-	if len(sess.LineComments) >= maxLineComments {
+	if lineMessages(sess.LineComments)+1 > MaxLineMessages {
 		return LineComment{}, ErrLineCommentLimit
 	}
 	sess.LineCommentSeq++
@@ -94,11 +94,11 @@ func (s *State) AddLineComment(name string, author LineAuthor, path string, line
 		Author:    author.Name,
 		ByAgent:   author.Agent,
 		Body:      text,
-		CreatedAt: at,
+		CreatedAt: createdAt,
 	}
 	previous := sess.LineComments
 	sess.LineComments = append(slices.Clone(previous), comment)
-	if err := s.saveLocked(); err != nil {
+	if err = s.saveLocked(); err != nil {
 		sess.LineComments = previous
 		sess.LineCommentSeq--
 		return LineComment{}, err
@@ -107,23 +107,23 @@ func (s *State) AddLineComment(name string, author LineAuthor, path string, line
 }
 
 // ReplyLineComment adds an answer to the comment id of the session name.
-func (s *State) ReplyLineComment(name, id string, author LineAuthor, body string, at time.Time) (LineComment, error) {
+func (s *State) ReplyLineComment(name, commentID string, author LineAuthor, body string, createdAt time.Time) (LineComment, error) {
 	if err := checkLineBody(body); err != nil {
 		return LineComment{}, err
 	}
 	text := strings.TrimSpace(body)
-	return s.updateLineComment(name, id, func(comment LineComment) (LineComment, error) {
-		if len(comment.Replies) >= maxLineReplies {
-			return comment, ErrLineCommentReplies
+	return s.updateLineComment(name, commentID, func(comment LineComment, messages int) (LineComment, error) {
+		if messages+1 > MaxLineMessages {
+			return comment, ErrLineCommentLimit
 		}
-		comment.Replies = append(slices.Clone(comment.Replies), LineReply{Author: author.Name, ByAgent: author.Agent, Body: text, CreatedAt: at})
+		comment.Replies = append(slices.Clone(comment.Replies), LineReply{Author: author.Name, ByAgent: author.Agent, Body: text, CreatedAt: createdAt})
 		return comment, nil
 	})
 }
 
 // ResolveLineComment marks the comment id of the session name as resolved. An agent cannot resolve a thread a person opened.
-func (s *State) ResolveLineComment(name, id string, author LineAuthor) (LineComment, error) {
-	return s.updateLineComment(name, id, func(comment LineComment) (LineComment, error) {
+func (s *State) ResolveLineComment(name, commentID string, author LineAuthor) (LineComment, error) {
+	return s.updateLineComment(name, commentID, func(comment LineComment, _ int) (LineComment, error) {
 		if author.Agent && !comment.ByAgent {
 			return comment, ErrLineCommentPerson
 		}
@@ -132,7 +132,7 @@ func (s *State) ResolveLineComment(name, id string, author LineAuthor) (LineComm
 	})
 }
 
-func (s *State) updateLineComment(name, id string, change func(LineComment) (LineComment, error)) (LineComment, error) {
+func (s *State) updateLineComment(name, commentID string, change func(comment LineComment, messages int) (LineComment, error)) (LineComment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.sessionIndexLocked(name)
@@ -140,19 +140,19 @@ func (s *State) updateLineComment(name, id string, change func(LineComment) (Lin
 		return LineComment{}, fmt.Errorf("%w: %q", errNoSession, name)
 	}
 	sess := &s.Sessions[idx]
-	at := slices.IndexFunc(sess.LineComments, func(comment LineComment) bool { return comment.ID == id })
-	if at < 0 {
+	position := slices.IndexFunc(sess.LineComments, func(comment LineComment) bool { return comment.ID == commentID })
+	if position < 0 {
 		return LineComment{}, ErrLineCommentMissing
 	}
-	updated, err := change(sess.LineComments[at])
+	updated, err := change(sess.LineComments[position], lineMessages(sess.LineComments))
 	if err != nil {
 		return LineComment{}, err
 	}
 	previous := sess.LineComments
 	next := slices.Clone(previous)
-	next[at] = updated
+	next[position] = updated
 	sess.LineComments = next
-	if err := s.saveLocked(); err != nil {
+	if err = s.saveLocked(); err != nil {
 		sess.LineComments = previous
 		return LineComment{}, err
 	}
@@ -177,6 +177,14 @@ func (s *State) SetPreReview(name string, review PreReview) error {
 	return nil
 }
 
+func lineMessages(comments []LineComment) int {
+	total := 0
+	for i := range comments {
+		total += 1 + len(comments[i].Replies)
+	}
+	return total
+}
+
 func checkLineComment(path string, line int, body string) (string, error) {
 	cleanPath, err := LineCommentPath(path)
 	if err != nil {
@@ -185,7 +193,7 @@ func checkLineComment(path string, line int, body string) (string, error) {
 	if line <= 0 {
 		return "", ErrLineCommentLine
 	}
-	if err := checkLineBody(body); err != nil {
+	if err = checkLineBody(body); err != nil {
 		return "", err
 	}
 	return cleanPath, nil
@@ -202,7 +210,10 @@ func LineCommentPath(path string) (string, error) {
 
 func checkLineBody(body string) error {
 	trimmed := strings.TrimSpace(body)
-	if trimmed == "" || len(trimmed) > maxLineCommentBytes {
+	switch {
+	case trimmed == "":
+		return ErrLineCommentEmpty
+	case len(trimmed) > MaxLineCommentBytes:
 		return ErrLineCommentBody
 	}
 	return nil

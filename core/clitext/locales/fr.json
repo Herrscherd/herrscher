@@ -6732,18 +6732,18 @@
   },
   {
     "id": "cli.session.comment.body",
-    "description": "Erreur : le texte d'un commentaire ou d'une réponse est vide ou trop long",
-    "other": "le texte est vide ou dépasse la limite"
+    "description": "Erreur : le texte d'un commentaire ou d'une réponse est trop long",
+    "other": "le texte dépasse {{.Max}} octets"
+  },
+  {
+    "id": "cli.session.comment.empty",
+    "description": "Erreur : le texte d'un commentaire ou d'une réponse est vide",
+    "other": "le texte est vide"
   },
   {
     "id": "cli.session.comment.limit",
-    "description": "Erreur : la session a atteint le nombre maximal de commentaires de ligne",
-    "other": "la session {{.Name}} a déjà atteint le nombre maximal de commentaires de ligne"
-  },
-  {
-    "id": "cli.session.comment.replies",
-    "description": "Erreur : un commentaire de ligne a atteint le nombre maximal de réponses",
-    "other": "le commentaire {{.ID}} a déjà atteint le nombre maximal de réponses"
+    "description": "Erreur : la session a atteint le nombre maximal de commentaires et réponses de ligne",
+    "other": "la session {{.Name}} a déjà atteint le maximum de {{.Max}} commentaires et réponses de ligne"
   },
   {
     "id": "cli.session.comment.missing",
@@ -16653,5 +16653,40 @@
     "id": "cli.session.push.forbidden",
     "description": "Erreur : la session est sur une branche interdite aux agents par les règles de worktree",
     "other": "la session {{.Name}} est sur une branche interdite aux agents par les règles de worktree : elle n'est pas poussée"
+  },
+  {
+    "id": "cli.state.err.line_comment_limit",
+    "description": "Message de la défaillance d'état ErrLineCommentLimit, rendu à la frontière de l'opérateur",
+    "other": "la session a atteint le nombre maximal de commentaires et réponses de ligne"
+  },
+  {
+    "id": "cli.state.err.line_comment_empty",
+    "description": "Message de la défaillance d'état ErrLineCommentEmpty, rendu à la frontière de l'opérateur",
+    "other": "le texte du commentaire de ligne est vide"
+  },
+  {
+    "id": "cli.state.err.line_comment_body",
+    "description": "Message de la défaillance d'état ErrLineCommentBody, rendu à la frontière de l'opérateur",
+    "other": "le texte du commentaire de ligne est trop long"
+  },
+  {
+    "id": "cli.state.err.line_comment_path",
+    "description": "Message de la défaillance d'état ErrLineCommentPath, rendu à la frontière de l'opérateur",
+    "other": "le chemin du commentaire de ligne sort du dépôt"
+  },
+  {
+    "id": "cli.state.err.line_comment_line",
+    "description": "Message de la défaillance d'état ErrLineCommentLine, rendu à la frontière de l'opérateur",
+    "other": "la ligne du commentaire doit être un nombre positif"
+  },
+  {
+    "id": "cli.state.err.line_comment_missing",
+    "description": "Message de la défaillance d'état ErrLineCommentMissing, rendu à la frontière de l'opérateur",
+    "other": "aucun commentaire de la session n'a cet identifiant"
+  },
+  {
+    "id": "cli.state.err.line_comment_person",
+    "description": "Message de la défaillance d'état ErrLineCommentPerson, rendu à la frontière de l'opérateur",
+    "other": "un agent ne peut pas résoudre un fil ouvert par une personne"
   }
 ]

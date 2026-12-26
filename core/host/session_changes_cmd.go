@@ -37,7 +37,7 @@ func sessionChangesVerb(name func(string) contracts.Name, messages *clitext.Mess
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		extras := sessionReviewExtrasOf(ctx, dir, sess)
+		extras := sessionReviewExtrasOf(ctx, dir, sess, store)
 		if input.Bool(paramSummary) {
 			summary, summaryErr := sessiondiff.Summarize(ctx, dir, sess.Base)
 			if summaryErr != nil {

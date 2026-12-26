@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
@@ -41,7 +42,10 @@ func sessionCommentGroup(name func(string) contracts.Name, messages *clitext.Mes
 
 func sessionCommentAddVerb(name contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State) contracts.LeafNode {
 	return sessionCommentWriteVerb(name, messages, lang, store, func(ctx context.Context, input contracts.Input, sess state.Session, author state.LineAuthor) (contracts.Result, error) {
-		line, _ := strconv.Atoi(input.Get(paramLineNo))
+		line, err := strconv.Atoi(input.Get(paramLineNo))
+		if err != nil {
+			return contracts.Result{}, state.ErrLineCommentLine
+		}
 		comment, err := store.AddLineComment(sess.Name, author, input.Get(paramLinePath), line, input.Get(paramLineBody), time.Now())
 		if err != nil {
 			return contracts.Result{}, err
@@ -55,11 +59,11 @@ func sessionCommentAddVerb(name contracts.Name, messages *clitext.Messages, lang
 
 func sessionCommentReplyVerb(name contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State) contracts.LeafNode {
 	return sessionCommentWriteVerb(name, messages, lang, store, func(ctx context.Context, input contracts.Input, sess state.Session, author state.LineAuthor) (contracts.Result, error) {
-		id := input.Get(paramCommentID)
-		if _, err := store.ReplyLineComment(sess.Name, id, author, input.Get(paramLineBody), time.Now()); err != nil {
+		commentID := input.Get(paramCommentID)
+		if _, err := store.ReplyLineComment(sess.Name, commentID, author, input.Get(paramLineBody), time.Now()); err != nil {
 			return contracts.Result{}, err
 		}
-		return cli.Data(messages.Text(clitext.CallerLanguage(ctx, lang), clitext.SessionCommentReplied, clitext.Printable(clitext.Params{clitext.ParamID: id})))
+		return cli.Data(messages.Text(clitext.CallerLanguage(ctx, lang), clitext.SessionCommentReplied, clitext.Printable(clitext.Params{clitext.ParamID: commentID})))
 	}).
 		ValueParam(paramCommentID, clitext.CmdParamSessionCommentID, true).
 		ValueParam(paramLineBody, clitext.CmdParamSessionCommentBody, true)
@@ -67,11 +71,11 @@ func sessionCommentReplyVerb(name contracts.Name, messages *clitext.Messages, la
 
 func sessionCommentResolveVerb(name contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State) contracts.LeafNode {
 	return sessionCommentWriteVerb(name, messages, lang, store, func(ctx context.Context, input contracts.Input, sess state.Session, author state.LineAuthor) (contracts.Result, error) {
-		id := input.Get(paramCommentID)
-		if _, err := store.ResolveLineComment(sess.Name, id, author); err != nil {
+		commentID := input.Get(paramCommentID)
+		if _, err := store.ResolveLineComment(sess.Name, commentID, author); err != nil {
 			return contracts.Result{}, err
 		}
-		return cli.Data(messages.Text(clitext.CallerLanguage(ctx, lang), clitext.SessionCommentResolved, clitext.Printable(clitext.Params{clitext.ParamID: id})))
+		return cli.Data(messages.Text(clitext.CallerLanguage(ctx, lang), clitext.SessionCommentResolved, clitext.Printable(clitext.Params{clitext.ParamID: commentID})))
 	}).ValueParam(paramCommentID, clitext.CmdParamSessionCommentID, true)
 }
 
@@ -90,20 +94,24 @@ func sessionCommentWriteVerb(name contracts.Name, messages *clitext.Messages, la
 		}
 		result, err := write(ctx, input, sess, author)
 		if err != nil {
-			return contracts.Result{}, localizeFailure(messages, language, params, err, sessionCommentFailures())
+			return contracts.Result{}, localizeFailure(messages, language, withBound(params, err), err, sessionCommentFailures())
 		}
 		return result, nil
 	}).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Sessions(contracts.SessionAll).Access(authz.SessionResource)
 }
 
 func sessionCommentListVerb(name contracts.Name, store *state.State) contracts.LeafNode {
-	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return contracts.Leaf(name, contracts.EffectRead, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		target := input.Get(paramName)
 		sess, ok := store.FindSession(target)
 		if !ok {
 			return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: target}
 		}
-		return marshalChanges(sessionCommentsView{Session: target, Comments: sess.LineComments})
+		comments := sess.LineComments
+		if comments == nil {
+			comments = []state.LineComment{}
+		}
+		return marshalChanges(sessionCommentsView{Session: target, Comments: comments})
 	}).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
@@ -117,12 +125,22 @@ func sessionCommentFailures() []failureCause {
 		{errSessionCommentOther, clitext.SessionCommentOtherAgent},
 		{state.ErrLineCommentPath, clitext.SessionCommentPath},
 		{state.ErrLineCommentLine, clitext.SessionCommentLine},
+		{state.ErrLineCommentEmpty, clitext.SessionCommentEmpty},
 		{state.ErrLineCommentBody, clitext.SessionCommentBody},
 		{state.ErrLineCommentLimit, clitext.SessionCommentLimit},
-		{state.ErrLineCommentReplies, clitext.SessionCommentReplies},
 		{state.ErrLineCommentMissing, clitext.SessionCommentMissing},
 		{state.ErrLineCommentPerson, clitext.SessionCommentPerson},
 	}
+}
+
+func withBound(params clitext.Params, err error) clitext.Params {
+	switch {
+	case errors.Is(err, state.ErrLineCommentLimit):
+		params[clitext.ParamMax] = strconv.Itoa(state.MaxLineMessages)
+	case errors.Is(err, state.ErrLineCommentBody):
+		params[clitext.ParamMax] = strconv.Itoa(state.MaxLineCommentBytes)
+	}
+	return params
 }
 
 func lineAuthorFor(ctx context.Context, sess state.Session) (state.LineAuthor, error) {

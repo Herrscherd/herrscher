@@ -338,7 +338,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		Keys:           checkedKeys(keys),
 		LiveGateways:   kindsOf(gws),
 		Accounts:       accountsToCheck(messages),
-		BackendEnabled: backendEnabledNow,
+		BackendEnabled: options.backendEnabled(),
 		Models: func(vendor string, access contracts.ProbeAccess) contracts.ProbeAccess {
 			return options.Models.ProbeAccess(contracts.Default.Backends(), vendor, access)
 		},

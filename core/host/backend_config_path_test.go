@@ -1,0 +1,75 @@
+package host
+
+import (
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/instance"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
+)
+
+func TestTheConfigOfTheDaemonDecidesWhichBackendIsOff(t *testing.T) {
+	defaultDir := t.TempDir()
+	t.Setenv("HERRSCHER_STATE_DIR", defaultDir)
+	custom := filepath.Join(t.TempDir(), "custom.json")
+	statePath := filepath.Join(defaultDir, "state.json")
+	plugins := []contracts.Plugin{servingPlugin("cedar", nativeModel("gum-5-cedar"))}
+	registerPlugins(t, plugins)
+	listedModelsAt(t, statePath, plugins)
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), nil, Options{
+		Runtime:    testRuntime(t),
+		StatePath:  statePath,
+		DefaultCmd: "cedar",
+		Language:   i18n.English,
+		Warnings:   io.Discard,
+		ConfigPath: custom,
+		Instance:   instance.Request{Instance: instance.Setting{Value: "inst"}},
+	})
+	if err != nil {
+		t.Fatalf("the registry refused to start with a custom config: %v", err)
+	}
+	ctx := WithLocalOperator(t.Context())
+	list := mountedLeaf(t, reg, []string{"models", "list"})
+	listed := func() string {
+		t.Helper()
+		res, err := list.Run(ctx, contracts.Input{JSON: true, Args: map[string]string{"state": statePath}})
+		if err != nil {
+			t.Fatalf("models list --json: %v", err)
+		}
+		out, err := renderResult(res, true)
+		if err != nil {
+			t.Fatalf("models list --json: %v", err)
+		}
+		return out
+	}
+	if !strings.Contains(listed(), "gum-5-cedar") {
+		t.Fatalf("control: cedar is not listed before it is switched off")
+	}
+
+	if _, err := reg.Dispatch(ctx, []string{"config", "set", "--key", config.BackendEnabledKey("cedar"), "--value", "false"}); err != nil {
+		t.Fatalf("config set: %v", err)
+	}
+	if loaded, err := config.Load(custom); err != nil || loaded.BackendEnabled("cedar") {
+		t.Fatalf("config set did not write the daemon's config file %s: enabled = %v, err = %v", custom, loaded.BackendEnabled("cedar"), err)
+	}
+	if _, err := os.Stat(filepath.Join(defaultDir, "config.json")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("config set wrote the default path as well: stat err = %v", err)
+	}
+
+	if out := listed(); strings.Contains(out, "gum-5-cedar") {
+		t.Fatalf("models list still offers the model of a backend the daemon's config switches off: %s", out)
+	}
+	_, err = reg.Dispatch(ctx, []string{"session", "create", "--name", "demo", "--vendor", "cedar"})
+	if _, refused := errors.AsType[*manager.BackendDisabledError](err); !refused {
+		t.Fatalf("session create on the switched-off backend = %v, want a BackendDisabledError", err)
+	}
+}

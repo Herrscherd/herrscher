@@ -121,7 +121,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 			return BridgeModelDiscovery(sessions.messages, statePath)
 		},
 		RefreshLimit:   modelsRefreshLimit,
-		BackendEnabled: backendEnabledNow,
+		BackendEnabled: options.backendEnabled(),
 	})
 	if err != nil {
 		return err
@@ -173,7 +173,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	keeper := mcpregistry.NewKeeper(vault.DefaultDir())
 	sessions.keeper = keeper
 	hdl := newManagerHandler(ctx, sessions.messages, deps, options, partDir, hostState, sup, worktrees, agents, models, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)))
-	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, options.sshVersion, instID, worktrees, sessions, models, options.workspaces)
+	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, options.sshVersion, instID, worktrees, sessions, models, options.workspaces, options.backendEnabled())
 	hdl.SetConnectionValidator(connectionSources{configPath: options.ConfigPath, partDir: partDir}.directory(sessions.messages, hostState).Admit)
 	asked := newConsent(sessions.messages, options.languageSource(), options.Warnings, hostState, agents, approvals)
 	hdl.SetTrackedConsent(asked.AllowsTracked)
@@ -351,7 +351,7 @@ func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Dep
 	return hdl
 }
 
-func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer, hdl *manager.Handler, hostState *state.State, layout RuntimeLayout, sshVersion *runner.SSHVersion, instID string, worktrees *worktree.Worktreer, sessions *sessionTable, models *modelcatalog.Discovery, workspaces agent.Workspaces) {
+func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer, hdl *manager.Handler, hostState *state.State, layout RuntimeLayout, sshVersion *runner.SSHVersion, instID string, worktrees *worktree.Worktreer, sessions *sessionTable, models *modelcatalog.Discovery, workspaces agent.Workspaces, backendEnabled func(vendor string) bool) {
 	hdl.SetSeeder(sessions.attemptSeeder())
 	hdl.SetSeedRefusal(sessions.refuser())
 	hdl.SetWorkspaces(workspaces)
@@ -360,7 +360,7 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 		_, ok := declaration.Of(vendor)
 		return ok
 	})
-	hdl.SetBackendEnabled(backendEnabledNow)
+	hdl.SetBackendEnabled(backendEnabled)
 	hdl.SetSessionClaim(sessions.claimTurnSlot)
 	hdl.SetSessionStart(sessions.beginStart)
 	hdl.SetGatewayOnly(func() bool { return modelcatalog.ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly })
@@ -610,10 +610,13 @@ func splitPluginRefusals(err error) ([]error, error) {
 	return refusals, errors.Join(hard...)
 }
 
-func backendEnabledNow(vendor string) bool {
-	cfg, err := config.Load(config.DefaultPath())
-	if err != nil {
-		return true
+func (options Options) backendEnabled() func(vendor string) bool {
+	path := configPathOr(options.ConfigPath)
+	return func(vendor string) bool {
+		cfg, err := config.Load(path)
+		if err != nil {
+			return true
+		}
+		return cfg.BackendEnabled(vendor)
 	}
-	return cfg.BackendEnabled(vendor)
 }

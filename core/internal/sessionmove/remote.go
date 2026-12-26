@@ -149,7 +149,7 @@ func (r RemoteWorktree) Deposit(ctx context.Context, token string, stream io.Rea
 	return r.runCmd(cmd, OpDeposit)
 }
 
-// CheckProfile fails with [ErrProfileUnavailable] when the remote machine has no profile named profile under the backend.
+// CheckProfile fails with [ErrProfileUnavailable] when the remote machine has no connected profile named profile under the backend.
 func (r RemoteWorktree) CheckProfile(ctx context.Context, profile string) error {
 	args, err := flagArgs("backend", r.Backend, "profile", profile)
 	if err != nil {

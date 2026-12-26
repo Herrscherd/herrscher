@@ -11,63 +11,74 @@ var ErrSalonInUse = errors.New("the salon is already used by a session")
 
 // FollowSessionGateway binds kind to session at level in the salon it was given, which must not be in use elsewhere. openedAt is the RFC 3339 instant the host opened that salon, empty when it opened none.
 func (s *State) FollowSessionGateway(session, kind, level, salon, openedAt string, transfer bool) (bool, error) {
-	return s.bindGatewaySalon(session, kind, level, salon, openedAt, transfer, false)
+	return s.bindGatewaySalon(session, salonBinding{kind: kind, level: level, salon: salon, openedAt: openedAt, transfer: transfer})
 }
 
 // AdoptSessionGateway binds kind to session at level in a salon it did not open, failing with ErrSalonInUse when it is taken.
 func (s *State) AdoptSessionGateway(session, kind, level, salon string) (bool, error) {
-	return s.bindGatewaySalon(session, kind, level, salon, "", false, true)
+	return s.bindGatewaySalon(session, salonBinding{kind: kind, level: level, salon: salon, adopted: true})
 }
 
-func (s *State) bindGatewaySalon(session, kind, level, salon, openedAt string, transfer, adopted bool) (bool, error) {
+type salonBinding struct {
+	kind     string
+	level    string
+	salon    string
+	openedAt string
+	transfer bool
+	adopted  bool
+}
+
+func (s *State) bindGatewaySalon(session string, binding salonBinding) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.sessionIndexLocked(session)
 	if !ok {
 		return false, nil
 	}
-	if salon != "" && s.salonOccupiedLocked(salon, session, kind) {
+	if binding.salon != "" && s.salonOccupiedLocked(binding.salon, session, binding.kind) {
 		return false, ErrSalonInUse
 	}
-	return true, s.rebindGatewaysLocked(idx, func(sess *Session) {
-		levels := maps.Clone(sess.NotifyLevels)
-		if levels == nil {
-			levels = make(map[string]string)
-		}
-		salons := maps.Clone(sess.Salons)
-		if salons == nil {
-			salons = make(map[string]string)
-		}
-		adoptedSalons := slices.Clone(sess.AdoptedSalons)
-		openedAts := maps.Clone(sess.GatewayOpenedAt)
-		if openedAts == nil {
-			openedAts = make(map[string]string)
-		}
-		levels[kind] = level
-		if transfer {
-			sess.Gateways = []string{kind}
-			levels = map[string]string{kind: level}
-			salons = keepSalon(salons, kind)
-			openedAts = keepSalon(openedAts, kind)
-			adoptedSalons = slices.DeleteFunc(adoptedSalons, func(bound string) bool { return bound != kind })
-		} else if !slices.Contains(sess.Gateways, kind) {
-			sess.Gateways = append(slices.Clone(sess.Gateways), kind)
-		}
-		if salon != "" {
-			salons[kind] = salon
-			adoptedSalons = slices.DeleteFunc(adoptedSalons, func(bound string) bool { return bound == kind })
-			delete(openedAts, kind)
-			if adopted {
-				adoptedSalons = append(adoptedSalons, kind)
-			} else if openedAt != "" {
-				openedAts[kind] = openedAt
-			}
-		}
-		sess.NotifyLevels = levels
-		sess.Salons = salons
-		sess.AdoptedSalons = adoptedSalons
-		sess.GatewayOpenedAt = openedAts
-	})
+	return true, s.rebindGatewaysLocked(idx, binding.applyTo)
+}
+
+func (b salonBinding) applyTo(sess *Session) {
+	if b.transfer {
+		b.releaseOtherGateways(sess)
+	} else if !slices.Contains(sess.Gateways, b.kind) {
+		sess.Gateways = append(slices.Clone(sess.Gateways), b.kind)
+	}
+	sess.NotifyLevels = withKindValue(sess.NotifyLevels, b.kind, b.level)
+	if b.salon != "" {
+		b.occupySalon(sess)
+	}
+}
+
+func (b salonBinding) releaseOtherGateways(sess *Session) {
+	sess.Gateways = []string{b.kind}
+	sess.NotifyLevels = nil
+	sess.Salons = keepSalon(sess.Salons, b.kind)
+	sess.GatewayOpenedAt = keepSalon(sess.GatewayOpenedAt, b.kind)
+	sess.AdoptedSalons = slices.DeleteFunc(slices.Clone(sess.AdoptedSalons), func(bound string) bool { return bound != b.kind })
+}
+
+func (b salonBinding) occupySalon(sess *Session) {
+	sess.Salons = withKindValue(sess.Salons, b.kind, b.salon)
+	sess.AdoptedSalons = slices.DeleteFunc(slices.Clone(sess.AdoptedSalons), func(bound string) bool { return bound == b.kind })
+	openedAts := maps.Clone(sess.GatewayOpenedAt)
+	delete(openedAts, b.kind)
+	sess.GatewayOpenedAt = openedAts
+	if b.adopted {
+		sess.AdoptedSalons = append(sess.AdoptedSalons, b.kind)
+	} else if b.openedAt != "" {
+		sess.GatewayOpenedAt = withKindValue(openedAts, b.kind, b.openedAt)
+	}
+}
+
+func withKindValue(entries map[string]string, key, value string) map[string]string {
+	extended := make(map[string]string, len(entries)+1)
+	maps.Copy(extended, entries)
+	extended[key] = value
+	return extended
 }
 
 func keepSalon(salons map[string]string, kind string) map[string]string {

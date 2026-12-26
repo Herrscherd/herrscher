@@ -7,11 +7,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-var createdClock = time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
+func createdClock() time.Time {
+	return time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
+}
 
 func TestSessionCreateUnderACategoryDatesItsChannelForEachGateway(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	h.clock = func() time.Time { return createdClock }
+	h.clock = createdClock
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +31,7 @@ func TestSessionCreateUnderACategoryDatesItsChannelForEachGateway(t *testing.T) 
 
 func TestSessionCreateWithAdoptedChannelDatesNothing(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	h.clock = func() time.Time { return createdClock }
+	h.clock = createdClock
 	if _, err := plain(h.sessionCreateRun(localCtx(), args("name", "guest", "channel-id", "99"))); err != nil {
 		t.Fatalf("create: %v", err)
 	}

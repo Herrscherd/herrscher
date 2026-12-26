@@ -7,7 +7,7 @@ toolchain go1.27.5
 require (
 	filippo.io/age v1.4.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.6.0
-	github.com/Herrscherd/herrscher-calendar v0.11.0
+	github.com/Herrscherd/herrscher-calendar v0.12.0
 	github.com/Herrscherd/herrscher-claude-backend v0.30.0
 	github.com/Herrscherd/herrscher-codex-backend v0.19.0
 	github.com/Herrscherd/herrscher-contracts v0.132.0
@@ -25,7 +25,7 @@ require (
 	github.com/Herrscherd/herrscher-rclone-drive v0.4.1
 	github.com/Herrscherd/herrscher-superset-skills v0.5.0
 	github.com/Herrscherd/herrscher-telegram-gateway v0.11.0
-	github.com/Herrscherd/herrscher-transport v0.10.0
+	github.com/Herrscherd/herrscher-transport v0.11.0
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/charmbracelet/bubbles v1.0.1
 	github.com/charmbracelet/bubbletea v1.3.11

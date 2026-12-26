@@ -24,6 +24,7 @@ type Request struct {
 	Profile string
 	Target  string
 	Stores  func(profile string) (conversation.Store, error)
+	Usable  func(ctx context.Context, profile string) error
 }
 
 // Serve runs one step of a remote move on this machine. Its streams are the wire of [RemoteWorktree]: capture
@@ -67,8 +68,7 @@ func serve(ctx context.Context, req Request, stdin io.Reader, stdout, stderr io.
 	case OpDeposit:
 		return local.Deposit(ctx, req.Token, stdin)
 	case OpAccount:
-		_, err := req.store(req.Profile)
-		return err
+		return req.Usable(ctx, req.Profile)
 	case OpCarry:
 		return req.carry(stdout)
 	case OpUncarry:

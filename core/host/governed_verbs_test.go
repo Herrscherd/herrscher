@@ -45,6 +45,7 @@ func governedReads() []string {
 		"device list",
 		"env get",
 		"health",
+		"host accounts",
 		"host check",
 		"host discover",
 		"host list",

@@ -22,6 +22,7 @@ const (
 	hostResource = contracts.Resource(FamilyName)
 	keyScanLimit = contracts.DefaultBound
 
+	verbAccounts  = "accounts"
 	verbCheck     = "check"
 	verbForget    = "rm"
 	verbProvision = "provision"
@@ -83,6 +84,8 @@ func (c commands) node() (contracts.FamilyNode, error) {
 			ValueParam(paramStartAt, clitext.CmdParamHostAddStartAt, false).
 			ValueParam(paramStartCommand, clitext.CmdParamHostAddStartCommand, false).CommandLine(),
 		contracts.Leaf(name("list"), contracts.EffectRead, c.listRun).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
+		contracts.Leaf(name(verbAccounts), contracts.EffectRead, c.accountsRun).Bound(fleet.AccountsLimit).
+			ValueParam(paramName, clitext.CmdParamHostAccountsName, false),
 		contracts.Leaf(name(verbCheck), contracts.EffectRead, c.checkRun).Bound(fleet.CheckLimit).
 			ValueParam(paramName, clitext.CmdParamHostCheckName, false),
 		contracts.Leaf(name(verbProvision), contracts.EffectAdmin, c.provisionRun).Bound(c.ProvisionLimit).Access(hostResource).

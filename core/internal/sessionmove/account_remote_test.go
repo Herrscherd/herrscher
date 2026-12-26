@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -88,12 +89,32 @@ func TestRemoteAccountFaultsComeBackAsTheirSentinel(t *testing.T) {
 	}
 }
 
+func TestServeAccountKeepsAnotherFailureApartFromAnUnavailableProfile(t *testing.T) {
+	broken := io.ErrUnexpectedEOF
+	req := Request{
+		Op:      OpAccount,
+		Backend: backendfixture.Kind,
+		Profile: "pro",
+		Usable:  func(context.Context, string) error { return broken },
+	}
+	var stderr bytes.Buffer
+	err := Serve(context.Background(), req, nil, io.Discard, &stderr)
+	if !errors.Is(err, broken) || errors.Is(err, ErrProfileUnavailable) {
+		t.Fatalf("Serve err = %v, want only %v", err, broken)
+	}
+	if fault := faultIn(stderr.String()); fault != nil {
+		t.Fatalf("the caller reads %v, want no known fault", fault)
+	}
+}
+
 func TestServeAccountNamesAnUnknownProfileOnItsStderr(t *testing.T) {
 	req := Request{
 		Op:      OpAccount,
 		Backend: backendfixture.Kind,
 		Profile: "ghost",
-		Stores:  func(string) (conversation.Store, error) { return conversation.Store{}, accounts.ErrNotFound },
+		Usable: func(context.Context, string) error {
+			return fmt.Errorf("%w: %w", ErrProfileUnavailable, accounts.ErrNotFound)
+		},
 	}
 	var stderr bytes.Buffer
 	err := Serve(context.Background(), req, nil, io.Discard, &stderr)
@@ -102,6 +123,25 @@ func TestServeAccountNamesAnUnknownProfileOnItsStderr(t *testing.T) {
 	}
 	if !errors.Is(faultIn(stderr.String()), ErrProfileUnavailable) {
 		t.Fatalf("stderr %q must carry the fault for the caller", stderr.String())
+	}
+}
+
+func TestServeAccountAcceptsAUsableProfile(t *testing.T) {
+	var asked string
+	req := Request{
+		Op:      OpAccount,
+		Backend: backendfixture.Kind,
+		Profile: "pro",
+		Usable: func(_ context.Context, profile string) error {
+			asked = profile
+			return nil
+		},
+	}
+	if err := Serve(context.Background(), req, nil, io.Discard, io.Discard); err != nil {
+		t.Fatalf("Serve: %v", err)
+	}
+	if asked != "pro" {
+		t.Fatalf("the profile asked is %q, want pro", asked)
 	}
 }
 

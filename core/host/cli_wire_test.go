@@ -116,21 +116,6 @@ func sessionCreateInput(name, account string) contracts.Input {
 	return contracts.Input{Args: map[string]string{"name": name, "vendor": backendfixture.Kind, "account": account}}
 }
 
-func TestWiredManagerRefusesAccountWithRemoteBackend(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
-		t.Fatal(err)
-	}
-	remote := make(map[contracts.Category]bool)
-	remote[contracts.CategoryBackend] = true
-	options := Options{DefaultCmd: backendfixture.Kind, RemoteCategories: remote}
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
-	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
-	if _, runErr := create.Run(WithLocalOperator(t.Context()), sessionCreateInput("remote-session", "perso")); !errors.Is(runErr, manager.ErrAccountRemote) {
-		t.Fatalf("session create with an account and a remote backend: err %v, want manager.ErrAccountRemote before any placement", runErr)
-	}
-}
-
 func TestWiredManagerResolvesTheVendorFromTheBackendEnvironment(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

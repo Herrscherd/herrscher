@@ -310,16 +310,16 @@ reason is the one above: argv would be world-readable over there too.
 
 ## Distributed transport (opt-in)
 
-Distributed transport lets certain categories run as separate processes over NATS
+Distributed transport lets the memory run as a separate process over NATS
 (discovery) + gRPC (port calls). In-process stays the default. See
-[Plugins on another machine](remote.md#plugins-on-another-machine).
+[Memory on another machine](remote.md#memory-on-another-machine).
 
 | Variable | Default | Meaning | Read by |
 |----------|---------|---------|---------|
 | `HERRSCHER_BACKEND` | none (⇒ the installed backend shown first in the usage panels, Claude when it is compiled in) | Agent backend vendor when a session doesn't set one via `--vendor`: `claude\|codex\|cursor\|grok\|antigravity`. Precedence: `session.Vendor` → `HERRSCHER_BACKEND` → the installed backend shown first in the usage panels. When that backend is compiled in, the host puts it first in the plugin registry at startup, so the default and every lookup that takes the first backend (the `llm` extractor and the smart-approval judge included) do not depend on the import paths of the compiled plugins. A stack without it falls back to the first backend Go initialises. | Host |
-| `HERRSCHER_REMOTE` | none (⇒ all in-process) | Comma-separated categories to run out-of-process: `memory`, `orchestrator`, `backend`. Any other category listed stays in-process, and the daemon logs a warning: no remote plugin host exists for it yet, so `gateway`, `skills`, `compactor`, `forge` and `connector` cannot run remotely in this version. | Host |
+| `HERRSCHER_REMOTE` | none (⇒ all in-process) | `memory` runs the memory in a process of its own, the only plugin that can. The daemon refuses to start on any other value. | Host |
 | `HERRSCHER_NATS` | `nats://127.0.0.1:4222` | The NATS server URL (required in remote mode). | Host (transport) |
-| `HERRSCHER_ANNOUNCE_KEY` | none | Shared secret of at least 32 random bytes that signs the announcements a plugin-host publishes. Every host and plugin-host must hold the same one, and a host with a remote category refuses to start without a valid key. See [Plugins on another machine](remote.md#plugins-on-another-machine). | Host and plugin-host (transport) |
+| `HERRSCHER_ANNOUNCE_KEY` | none | Shared secret of at least 32 random bytes that signs the announcements a plugin-host publishes. Every host and plugin-host must hold the same one, and a host with a remote memory refuses to start without a valid key. See [Memory on another machine](remote.md#memory-on-another-machine). | Host and plugin-host (transport) |
 | `HERRSCHER_BIND` | `127.0.0.1:0` | The plugin-host bind, for multi-machine (take it off loopback). | Host (transport) |
 | `HERRSCHER_TLS_CA` | none | The mTLS CA. All three `HERRSCHER_TLS_*` together or none, and a partial set fails closed. | Host (transport) |
 | `HERRSCHER_TLS_CERT` | none | The mTLS certificate. | Host (transport) |

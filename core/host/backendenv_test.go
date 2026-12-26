@@ -354,55 +354,6 @@ func TestBuildBackendForAcceptsMatchingVendor(t *testing.T) {
 	}
 }
 
-type fakeRemoteResolver struct{ called bool }
-
-func (f *fakeRemoteResolver) Backend(context.Context, []contracts.Plugin, ...string) (contracts.Backend, bool, error) {
-	f.called = true
-	return seedBackend{}, true, nil
-}
-
-func TestBuildBackendForRefusesGatewayModelWithRemoteBackend(t *testing.T) {
-	var cfg contracts.PluginConfig
-	gatewayPlugin(t, &cfg)
-	fake := &fakeRemoteResolver{}
-
-	_, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{Cmd: backendfixture.Kind, ModelID: "gw-opal", Models: listedModels(t, contracts.Default.Backends()), resolver: fake})
-	if err == nil {
-		t.Fatal("a gateway model resolved through the remote backend resolver must be refused, not silently stripped of its credentials")
-	}
-	if !strings.Contains(err.Error(), "gw-opal") {
-		t.Fatalf("error does not name the model: %v", err)
-	}
-	if !fake.called {
-		t.Fatal("the remote resolver seam was never consulted; the test proves nothing")
-	}
-}
-
-func TestBuildBackendForKeepsRemoteBackendWithoutModel(t *testing.T) {
-	be, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, resolver: &fakeRemoteResolver{}})
-	if err != nil {
-		t.Fatalf("BuildBackendFor: %v", err)
-	}
-	if be == nil {
-		t.Fatal("remote backend not returned")
-	}
-}
-
-func TestBuildBackendForRefusesAccountWithRemoteBackend(t *testing.T) {
-	fake := &fakeRemoteResolver{}
-
-	_, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, Account: "perso", resolver: fake})
-	if err == nil {
-		t.Fatal("an account on a remote backend must be refused, not silently ignored")
-	}
-	if !strings.Contains(err.Error(), "perso") {
-		t.Fatalf("error does not name the account: %v", err)
-	}
-	if !fake.called {
-		t.Fatal("the remote resolver seam was never consulted; the test proves nothing")
-	}
-}
-
 func TestChooseVendorDerivesTheVendorFromTheModel(t *testing.T) {
 	t.Setenv("HERRSCHER_BACKEND", "")
 

@@ -2,17 +2,20 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -27,6 +30,8 @@ const (
 	meetingGuest    = "ana@example.test"
 	meetingAbsentee = "luc@example.test"
 	meetingWait     = 30 * time.Second
+	meetingRounds   = 3
+	meetingRefresh  = 11 * time.Minute
 )
 
 type fakeMail struct {
@@ -71,9 +76,10 @@ func (m fakeMail) found(criteria string) bool {
 }
 
 type fakeProvider struct {
-	routes *http.ServeMux
-	mails  []fakeMail
-	start  time.Time
+	routes    *http.ServeMux
+	mails     []fakeMail
+	start     time.Time
+	cancelled bool
 }
 
 func newFakeProvider(start time.Time, mails ...fakeMail) *fakeProvider {
@@ -105,6 +111,10 @@ func (p *fakeProvider) grant(out http.ResponseWriter, _ *http.Request) {
 }
 
 func (p *fakeProvider) events(out http.ResponseWriter, _ *http.Request) {
+	if p.cancelled {
+		answerJSON(out, map[string]any{"items": []any{}})
+		return
+	}
 	answerJSON(out, map[string]any{"items": []any{map[string]any{
 		"id": "budget", "status": "confirmed", "summary": meetingTitle,
 		"start": map[string]string{"dateTime": p.start.Format(time.RFC3339)},
@@ -220,4 +230,69 @@ func TestAMeetingIsAnnouncedWithTheMailsOfTheRealMailConnector(t *testing.T) {
 	if want := []string{"calendar.notice.meeting_prep " + meetingTitle + " 1"}; !slices.Equal(announced, want) {
 		t.Fatalf("announced = %q, want %q", announced, want)
 	}
+}
+
+type meetingHost struct {
+	posted []string
+	warned []error
+}
+
+func (h *meetingHost) run(tb testing.TB, service connectors.Service, rounds int, onPost func()) {
+	tb.Helper()
+	ctx, stop := context.WithCancel(tb.Context())
+	go service.RunNotifies(ctx,
+		func(_ string, notice contracts.OperatorNotice) bool {
+			h.posted = append(h.posted, fmt.Sprintf("%s withdraw=%t", notice.ID, notice.Withdraw))
+			onPost()
+			return true
+		},
+		func(_ string, err error) { h.warned = append(h.warned, err) })
+	time.Sleep(time.Duration(rounds)*service.Connector().NotifyEvery() - time.Second)
+	stop()
+	synctest.Wait()
+}
+
+func TestAMeetingCancelledAcrossARestartIsWithdrawnOnceItsRefusedAcknowledgementIsRepeated(t *testing.T) {
+	isolateConnectState(t)
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	provider := newFakeProvider(time.Time{})
+	neverCached := "work-" + strings.ToLower(rand.Text()[:8])
+	service := signedIn(t, statePath, "calendar", provider, connectors.Instance{Name: neverCached, Kind: "google", Settings: map[string]string{"client_id": "client"}})
+	throughProvider(t, provider)
+	instanceDir := filepath.Join(connectors.DirOf(filepath.Dir(statePath), "calendar"), neverCached)
+	if err := os.MkdirAll(instanceDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ledger := filepath.Join(instanceDir, "prep.json")
+
+	synctest.Test(t, func(t *testing.T) {
+		provider.start = time.Now().Add(25 * time.Minute)
+		meeting := "prep:primary|budget|" + provider.start.UTC().Format(time.RFC3339)
+		var recorded []byte
+		var before meetingHost
+		before.run(t, service, 1, func() {
+			var err error
+			if recorded, err = os.ReadFile(ledger); err != nil {
+				t.Errorf("read the ledger of the connector: %v", err)
+			}
+			if err := os.WriteFile(ledger, []byte("{"), 0o600); err != nil {
+				t.Errorf("break the ledger of the connector: %v", err)
+			}
+		})
+		if want := []string{meeting + " withdraw=false"}; !slices.Equal(before.posted, want) || len(before.warned) != 1 {
+			t.Fatalf("before the restart, posted %q and warned %v, want %q and one refused acknowledgement", before.posted, before.warned, want)
+		}
+
+		if err := os.WriteFile(ledger, recorded, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		provider.cancelled = true
+		time.Sleep(meetingRefresh)
+
+		var after meetingHost
+		after.run(t, host.ConnectorTerminalService(statePath, service.Connector()), meetingRounds, func() {})
+		if want := []string{meeting + " withdraw=true"}; !slices.Equal(after.posted, want) || len(after.warned) != 0 {
+			t.Fatalf("after the restart, posted %q and warned %v, want %q and no warning", after.posted, after.warned, want)
+		}
+	})
 }

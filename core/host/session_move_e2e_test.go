@@ -127,7 +127,8 @@ func (w *moveWorld) move(host string, wrap func(moveTarget) moveTarget) (string,
 			}
 			return wrap(target), nil
 		},
-		claim: func(string) (func(), bool) { return func() {}, true },
+		account: w.placer.checkMovedAccount,
+		claim:   func(string) (func(), bool) { return func() {}, true },
 		restart: func(sess state.Session) error {
 			w.restarts = append(w.restarts, sess.Host)
 			return nil

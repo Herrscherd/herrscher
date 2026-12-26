@@ -13,6 +13,7 @@ const (
 	AccountStateConnected    = "cli.account.state.connected"
 	AccountStateDisconnected = "cli.account.state.disconnected"
 	AccountLoginFailed       = "cli.account.login_failed"
+	AccountHostLoginFailed   = "cli.account.host_login_failed"
 	AccountAdded             = "cli.account.added"
 	AccountRemovePrompt      = "cli.account.remove_prompt"
 	AccountReadConfirmation  = "cli.account.read_confirmation"
@@ -44,6 +45,7 @@ func accountKeys() map[Key][]string {
 		AccountStateConnected:    nil,
 		AccountStateDisconnected: nil,
 		AccountLoginFailed:       {ParamVendor, ParamName},
+		AccountHostLoginFailed:   {ParamVendor, ParamName, ParamHost},
 		AccountAdded:             {ParamVendor, ParamName, ParamState},
 		AccountRemovePrompt:      {ParamVendor, ParamName},
 		AccountReadConfirmation:  nil,

@@ -67,6 +67,7 @@ type moveDeps struct {
 	reserve  func(ctx context.Context, host string) (*state.HostSlot, error)
 	claim    func(session string) (func(), bool)
 	sides    func(ctx context.Context, sess state.Session, destination string) (moveTarget, error)
+	account  func(ctx context.Context, sess state.Session, destination string) error
 	setMoved func(name, host, worktree, token string) error
 	restart  func(sess state.Session) error
 	handoff  func(ctx context.Context, name string) bool
@@ -80,6 +81,7 @@ type moveServices struct {
 	messages *clitext.Messages
 	reserve  func(ctx context.Context, host string) (*state.HostSlot, error)
 	sides    func(ctx context.Context, sess state.Session, destination string) (moveTarget, error)
+	account  func(ctx context.Context, sess state.Session, destination string) error
 	claim    func(session string) (func(), bool)
 	restart  func(sess state.Session) error
 	handoff  func(ctx context.Context, name string) bool
@@ -155,6 +157,7 @@ func newMoveDeps(messages *clitext.Messages, lang languageSource, store *state.S
 		reserve:  services.reserve,
 		claim:    services.claim,
 		sides:    services.sides,
+		account:  services.account,
 		setMoved: store.SetMovedSession,
 		restart:  services.restart,
 		handoff:  services.handoff,
@@ -181,6 +184,7 @@ func sessionMoveCmd(name func(string) contracts.Name, messages *clitext.Messages
 		messages: placer.messages,
 		reserve:  placer.reserveMoveSlot,
 		sides:    placer.moveSidesFor,
+		account:  placer.checkMovedAccount,
 		claim:    sessions.claimIdle,
 		restart: func(sess state.Session) error {
 			return sup.RestartWithin(sess, moveRestartGrace)
@@ -307,6 +311,9 @@ func (d moveDeps) execute(ctx context.Context, name, destination string, wait bo
 	target, err := d.sides(ctx, sess, destination)
 	if err != nil {
 		return "", err
+	}
+	if accountErr := d.account(ctx, sess, destination); accountErr != nil {
+		return "", accountErr
 	}
 	resume := declaration.Resumable(sess.Vendor) && sess.ResumeToken != ""
 	outcome, err := sessionmove.Run(ctx, sessionmove.Plan{

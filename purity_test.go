@@ -45,7 +45,7 @@ func exemptPaths() []exemption {
 		{path: "purity_test.go", reason: "it lists the forbidden words"},
 		{path: "manage/modules.json", reason: "it lists the modules a setup can install, which a binary without them cannot know"},
 		{path: "e2e/", reason: "it runs the real plugins against stand-ins for the command lines they call by name"},
-		{path: "meeting_mail_test.go", reason: "it runs two real plugins together, one reading the other through the host"},
+		{path: "meeting_mail_test.go", reason: "it runs real plugins through the host, one of them reading another"},
 	}
 }
 

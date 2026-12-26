@@ -101,7 +101,7 @@ The tailscale local API is reached over a unix socket, which carries no TLS.
   comes with the vault itself.
 - The ssh algorithm options cover herrscher's own connections. Other tools that run ssh, and `git` when it is pointed
   at ssh by the user, keep whatever their own configuration says.
-- The gRPC connections to remote plugins use mTLS, built from `HERRSCHER_TLS_CA`, `HERRSCHER_TLS_CERT` and
+- The gRPC connections to a remote memory use mTLS, built from `HERRSCHER_TLS_CA`, `HERRSCHER_TLS_CERT` and
   `HERRSCHER_TLS_KEY` when the host starts. The client presents the host's certificate, verifies the plugin against the
   CA, and accepts only the post-quantum hybrid key exchange `X25519MLKEM768` with TLS 1.3, so a plugin that offers only
   X25519 is refused. A partial setting stops the start with a typed error. Without those settings the connections stay

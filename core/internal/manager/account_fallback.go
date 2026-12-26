@@ -25,7 +25,7 @@ func (h *Handler) SetVendorOutage(outage vendorOutage) {
 }
 
 func (h *Handler) balanceAccount(ctx context.Context, runtime runtimeChoice, hostName, planned string, explicit bool) (string, *contracts.Notice) {
-	if h.fallback == nil || explicit || hostName != "" || h.remoteBackend {
+	if h.fallback == nil || explicit || hostName != "" {
 		return planned, nil
 	}
 	vendor, err := h.launchVendor(runtime)

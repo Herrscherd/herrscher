@@ -11,9 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -30,7 +29,7 @@ type Store struct {
 // NewStore returns a Store rooted at root (created lazily on first Create).
 func NewStore(root string) *Store { return &Store{root: root, userBudget: defaultUserBudget} }
 
-// SetUserBudget overrides the per-agent USER.md rune budget. A value <= 0
+// SetUserBudget overrides the rune budget of the USER.md every agent shares. A value <= 0
 // disables the check (see contracts.EnforceBudget).
 func (s *Store) SetUserBudget(runes int) { s.userBudget = runes }
 
@@ -59,7 +58,6 @@ func (s *Store) Root() string { return s.root }
 type CreateSpec struct {
 	Name    string
 	Soul    string
-	User    string
 	Backend string
 	Cmd     string
 	Host    string
@@ -87,7 +85,7 @@ func buildSettings() ([]byte, error) {
 }
 
 func validateName(name string) bool {
-	return name != "" && name != "." && !strings.ContainsAny(name, `/\`) && !strings.Contains(name, "..")
+	return name != "" && name != "." && name != userFile && !strings.ContainsAny(name, `/\`) && !strings.Contains(name, "..")
 }
 
 func readTags(home string) []string {
@@ -277,7 +275,7 @@ func readAgent(name, home string) Agent {
 	value := readTrimmed(home, ContextDeltaFile)
 	stable := readTrimmed(home, StablePrefixFile)
 	workerModels, workerModelsErr := readWorkerModels(home)
-	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: ParseSwitch(value), ContextDeltaValue: value, StablePrefix: ParseSwitch(stable), StablePrefixValue: stable, Description: readTrimmed(home, descriptionFile), Color: readTrimmed(home, colorFile), Avatar: readTrimmed(home, avatarFile), Language: readTrimmed(home, languageFile), AccountFallback: ParseSwitch(readTrimmed(home, accountFallbackFile)), FallbackVendor: readTrimmed(home, fallbackVendorFile), FallbackModel: readTrimmed(home, fallbackModelFile), SessionCostBudget: readCostBudget(home)}
+	return Agent{Name: name, Home: home, Tags: readTags(home), Backend: readBackend(home), Cmd: readCmd(home), Model: readModel(home), WorkerModels: workerModels, WorkerModelsErr: workerModelsErr, Host: readHost(home), Account: readAccount(home), RTK: readRTK(home), ContextDelta: ParseSwitch(value), ContextDeltaValue: value, StablePrefix: ParseSwitch(stable), StablePrefixValue: stable, Description: readTrimmed(home, descriptionFile), Color: readTrimmed(home, colorFile), Avatar: readTrimmed(home, avatarFile), Language: readTrimmed(home, languageFile), CreatedAt: readCreatedAt(home), AccountFallback: ParseSwitch(readTrimmed(home, accountFallbackFile)), FallbackVendor: readTrimmed(home, fallbackVendorFile), FallbackModel: readTrimmed(home, fallbackModelFile), SessionCostBudget: readCostBudget(home)}
 }
 
 func readCostBudget(home string) float64 {
@@ -332,7 +330,7 @@ func (s *Store) Create(spec CreateSpec) (Agent, error) {
 		}
 	}
 	created = true
-	return Agent{Name: name, Home: home, Backend: spec.Backend, Cmd: spec.Cmd, Host: spec.Host, Tags: readTags(home)}, nil
+	return Agent{Name: name, Home: home, Backend: spec.Backend, Cmd: spec.Cmd, Host: spec.Host, Tags: readTags(home), CreatedAt: readCreatedAt(home)}, nil
 }
 
 type seedFile struct {
@@ -353,8 +351,13 @@ func seedFiles(spec CreateSpec) ([]seedFile, error) {
 	if len(spec.Tags) > 0 {
 		tags = strings.Join(spec.Tags, " ") + "\n"
 	}
-	files := []seedFile{{soulFile, []byte(soul)}, {settingsFile, settingsBuf}}
-	files = append(files, optionalSeed(userFile, spec.User)...)
+	now := time.Now()
+	history, err := encodeSoulHistory(appendSoulVersion(nil, soul, now))
+	if err != nil {
+		return nil, err
+	}
+	createdAt := now.UTC().Format(time.RFC3339) + "\n"
+	files := []seedFile{{soulFile, []byte(soul)}, {settingsFile, settingsBuf}, {soulHistoryFile, history}, {createdAtFile, []byte(createdAt)}}
 	files = append(files, optionalSeed(backendFile, spec.Backend)...)
 	files = append(files, optionalSeed(cmdFile, spec.Cmd)...)
 	files = append(files, optionalSeed(hostFile, spec.Host)...)
@@ -376,9 +379,14 @@ func (s *Store) SetSoul(name, soul string) error {
 	if !validateName(name) {
 		return &InvalidNameError{Name: name}
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	home := filepath.Join(s.root, name)
 	if info, err := os.Stat(home); err != nil || !info.IsDir() {
 		return &NotFoundError{Name: name}
+	}
+	if err := recordSoul(home, soul, time.Now()); err != nil {
+		return err
 	}
 	return atomicfile.Write(filepath.Join(home, soulFile), []byte(soul), fileMode)
 }
@@ -393,6 +401,10 @@ func (s *Store) Soul(name string) (string, error) {
 	if info, err := os.Stat(home); err != nil || !info.IsDir() {
 		return "", &NotFoundError{Name: name}
 	}
+	return readSoul(home)
+}
+
+func readSoul(home string) (string, error) {
 	buf, err := os.ReadFile(filepath.Join(home, soulFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
@@ -401,23 +413,6 @@ func (s *Store) Soul(name string) (string, error) {
 		return "", fmt.Errorf("read %s: %w", soulFile, err)
 	}
 	return string(buf), nil
-}
-
-// SetUser overwrites <home>/USER.md for an existing agent, rejecting content
-// over the store's user budget (contracts.EnforceBudget) before touching disk.
-// It never creates a home. An absent agent is an error.
-func (s *Store) SetUser(name, text string) error {
-	if !validateName(name) {
-		return &InvalidNameError{Name: name}
-	}
-	home := filepath.Join(s.root, name)
-	if info, err := os.Stat(home); err != nil || !info.IsDir() {
-		return &NotFoundError{Name: name}
-	}
-	if err := contracts.EnforceBudget("user:"+name, text, s.userBudget); err != nil {
-		return err
-	}
-	return atomicfile.Write(filepath.Join(home, userFile), []byte(text), fileMode)
 }
 
 // Get returns the agent named name, or false if no such home directory exists.

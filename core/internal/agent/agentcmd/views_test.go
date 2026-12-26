@@ -1,6 +1,7 @@
 package agentcmd_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -54,6 +55,19 @@ func TestAgentListKeepsTheOtherAgentsWhenOnePersonaCannotBeRead(t *testing.T) {
 
 func TestAgentShowRefusesAnUnknownAgent(t *testing.T) {
 	requireCode(t, newDesk(t).refused(t, "agent", "show", "--name", "ghost"), contracts.CodeAgentNotFound)
+}
+
+func TestAgentShowListsNoStaleSessionsAsAnEmptyList(t *testing.T) {
+	opened := deskWithRin(t, stoppedGateway)
+	var shown struct {
+		SoulSessions []agent.SoulSession `json:"soulSessions"`
+	}
+	if err := json.Unmarshal([]byte(opened.must(t, "agent", "show", "--name", rin, "--json")), &shown); err != nil {
+		t.Fatal(err)
+	}
+	if shown.SoulSessions == nil || len(shown.SoulSessions) != 0 {
+		t.Fatalf("soulSessions = %#v, want an empty list", shown.SoulSessions)
+	}
 }
 
 func TestAgentShowReportsVoiceAndBots(t *testing.T) {

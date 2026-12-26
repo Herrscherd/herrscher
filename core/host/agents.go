@@ -3,6 +3,9 @@ package host
 import (
 	"context"
 	"io"
+	"maps"
+	"slices"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -10,9 +13,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/agentcmd"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/memory"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
+
+const memoryCountWait = 2 * time.Second
 
 type agentHost struct {
 	messages *clitext.Messages
@@ -23,20 +30,24 @@ type agentHost struct {
 	voices   *agent.Directory
 	models   *modelcatalog.Discovery
 	gateways []string
+	memory   memorySource
 }
 
 func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 	return agentcmd.Mount(reg, agentcmd.Needs{
 		Messages: host.messages,
 		Language: host.lang,
+		Memories: host.memoriesOf,
 		Agents: agent.NewRoster(agent.RosterNeeds{
-			Store:          host.agents,
-			Voices:         host.voices,
-			Gateways:       func() []string { return host.gateways },
-			KnowsHost:      host.knowsHost,
-			FallbackVendor: func(modelID string) (string, error) { return host.fallbackVendor(ctx, modelID) },
-			SessionsOf:     host.sessionsOf,
-			Log:            operatorLogger(host.warnings),
+			Store:               host.agents,
+			Voices:              host.voices,
+			Gateways:            func() []string { return host.gateways },
+			KnowsHost:           host.knowsHost,
+			FallbackVendor:      func(modelID string) (string, error) { return host.fallbackVendor(ctx, modelID) },
+			SessionsOf:          host.sessionsOf,
+			SoulSessionsOf:      host.soulSessionsOf,
+			PullRequestAgentsOf: host.pullRequestAgentsOf,
+			Log:                 operatorLogger(host.warnings),
 		}),
 	})
 }
@@ -57,6 +68,17 @@ func (h agentHost) fallbackVendor(ctx context.Context, modelID string) (string, 
 	return vendor, h.models.CheckChoice(ctx, contracts.Default.Backends(), vendor, modelID)
 }
 
+func (h agentHost) pullRequestAgentsOf() []string {
+	names := make(map[string]bool)
+	sessions := h.store.SnapshotSessions()
+	for index := range sessions {
+		if sessions[index].PullRequest > 0 && sessions[index].Agent != "" {
+			names[sessions[index].Agent] = true
+		}
+	}
+	return slices.Collect(maps.Keys(names))
+}
+
 func (h agentHost) sessionsOf(agentName string) []string {
 	var names []string
 	sessions := h.store.SnapshotSessions()
@@ -66,4 +88,46 @@ func (h agentHost) sessionsOf(agentName string) []string {
 		}
 	}
 	return names
+}
+
+func (h agentHost) memoriesOf(ctx context.Context, name string) (int, bool) {
+	if err := sessionMemoryGate(h.store, projects.RoleRead)(ctx); err != nil {
+		return 0, false
+	}
+	bounded, cancel := context.WithTimeout(ctx, memoryCountWait)
+	defer cancel()
+	count := 0
+	_, err := lendMemory(h.memory)(bounded, func(held contracts.Memory) (contracts.Result, error) {
+		counted, err := memory.CountOfAgent(bounded, held, name)
+		count = counted
+		return contracts.Result{}, err
+	})
+	if err != nil {
+		operatorLogger(h.warnings).Warn("memories of the agent not counted", "agent", name, "err", err)
+		return 0, false
+	}
+	return count, true
+}
+
+func (h agentHost) soulSessionsOf(ctx context.Context, agentName, fingerprint string) []agent.SoulSession {
+	var stale []agent.SoulSession
+	sessions := h.store.SnapshotSessions()
+	for index := range sessions {
+		session := &sessions[index]
+		if session.Agent != agentName || session.Archived || session.SoulFingerprint == "" || session.SoulFingerprint == fingerprint {
+			continue
+		}
+		if !listedForCaller(ctx, h.store, session.Name) {
+			continue
+		}
+		stale = append(stale, agent.SoulSession{Name: session.Name, Title: sessionTitleOrName(session)})
+	}
+	return stale
+}
+
+func sessionTitleOrName(session *state.Session) string {
+	if session.Title != "" {
+		return session.Title
+	}
+	return session.Name
 }

@@ -70,6 +70,12 @@ session resume	steward	true	0
 session resume	member	false	6
 session resume	viewer	false	6
 session resume	agent	false	5
+session relaunch	owner	true	0
+session relaunch	operator	true	0
+session relaunch	steward	true	0
+session relaunch	member	false	6
+session relaunch	viewer	false	6
+session relaunch	agent	false	5
 session switch	owner	true	0
 session switch	operator	true	0
 session switch	steward	true	0

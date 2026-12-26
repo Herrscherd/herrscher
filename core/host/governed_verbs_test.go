@@ -33,6 +33,7 @@ func governedReads() []string {
 	return []string{
 		"agent list",
 		"agent show",
+		"agent soul history",
 		"approve granted",
 		"approve list",
 		"approve rules",
@@ -70,6 +71,7 @@ func governedReads() []string {
 		"schedule list",
 		"settings describe",
 		"settings get",
+		"soul shared",
 		"setup check",
 		"setup screen",
 		"skill list",
@@ -115,6 +117,7 @@ func governedLevels() map[string]contracts.Level {
 	m["agent set-reply"] = contracts.LevelWrite
 	m["agent set-soul"] = contracts.LevelWrite
 	m["agent set-tags"] = contracts.LevelWrite
+	m["soul set-shared"] = contracts.LevelWrite
 	m["attach"] = contracts.LevelRead
 	m["approve allow"] = contracts.LevelAdmin
 	m["approve ask"] = contracts.LevelSend
@@ -310,6 +313,8 @@ func TestGovernedDecisionsOnTheRealRegistry(t *testing.T) {
 		{"agent set-soul", authz.Human(authz.RoleMember), false},
 		{"agent list", authz.Human(authz.RoleViewer), true},
 		{"agent show", authz.Human(authz.RoleViewer), true},
+		{"soul set-shared", authz.Human(authz.RoleOperator), true},
+		{"soul set-shared", authz.Human(authz.RoleMember), false},
 		{"agent create", authz.Human(authz.RoleMember), false},
 		{"agent create", authz.Human(authz.RoleOperator), true},
 		{"agent set-host", authz.Human(authz.RoleMember), false},

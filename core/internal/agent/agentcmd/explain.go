@@ -26,6 +26,9 @@ func (c commands) explain(err error) error {
 	if held, found := errors.AsType[*agent.HasBotError](err); found {
 		return c.failure(err, clitext.HostErrAgentHasBot, clitext.Params{clitext.ParamName: held.Name})
 	}
+	if shared, found := errors.AsType[*agent.SharedSoulNameError](err); found {
+		return c.failure(err, clitext.HostErrSharedSoulName, clitext.Params{clitext.ParamName: shared.Name})
+	}
 	if unknown, found := errors.AsType[*agent.UnknownHostError](err); found {
 		return c.failure(err, clitext.HostErrNoHostRegistered, clitext.Params{clitext.ParamHost: unknown.Host})
 	}

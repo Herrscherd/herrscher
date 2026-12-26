@@ -185,6 +185,11 @@
     "other": "{{.Command}}: flag --{{.Name}} needs a value"
   },
   {
+    "id": "cli.operand.unexpected",
+    "description": "Error for an argument given without a flag that the command has no use for",
+    "other": "{{.Command}}: unexpected argument {{.Name}}"
+  },
+  {
     "id": "cli.first_run.hint",
     "description": "Printed by a bare herrscher on a machine with no settings and no state",
     "other": "nothing is set up yet: run {{.Command}} in a terminal to choose the backends and sign in"
@@ -2616,6 +2621,11 @@
     "other": "dump a session's recorded transcript (scrollback); --json for the app"
   },
   {
+    "id": "cli.help.cmd.session.relaunch",
+    "description": "Help of the command session relaunch",
+    "other": "relaunch a session on the soul its agent holds now, in its own worktree, host and account (the conversation goes on when the engine can resume)"
+  },
+  {
     "id": "cli.help.cmd.session.resume",
     "description": "Help of the command session resume",
     "other": "resume an archived session: clear archived + restart the bridge (revives with its stored transcript + resume token)"
@@ -2629,6 +2639,41 @@
     "id": "cli.help.param.session.effort.level",
     "description": "Help of the level param of the command session effort",
     "other": "effort level the session model offers (see `herrscher models list`)"
+  },
+  {
+    "id": "cli.session.relaunch.kept",
+    "description": "Confirmation of session relaunch when the conversation is kept",
+    "other": "session {{.Name}} relaunched on its current soul (conversation kept)"
+  },
+  {
+    "id": "cli.session.relaunch.fresh",
+    "description": "Confirmation of session relaunch when the backend starts the conversation afresh",
+    "other": "session {{.Name}} relaunched on its current soul (no resume)"
+  },
+  {
+    "id": "cli.session.relaunch.prepare_kept",
+    "description": "Error of session relaunch when the folder of the session could not be prepared, so the session was left as it was",
+    "other": "folder not prepared (session {{.Name}} left running as it was)"
+  },
+  {
+    "id": "cli.session.relaunch.archived",
+    "description": "Refusal of session relaunch for an archived session",
+    "other": "session {{.Name}} is archived: resume it before relaunching it"
+  },
+  {
+    "id": "cli.session.relaunch.no_agent",
+    "description": "Refusal of session relaunch for a session that runs no agent",
+    "other": "session {{.Name}} runs no agent, so it has no soul to deliver"
+  },
+  {
+    "id": "cli.session.relaunch.no_folder",
+    "description": "Refusal of session relaunch for a session that works in the repository itself",
+    "other": "session {{.Name}} works in the repository itself, where no soul is written"
+  },
+  {
+    "id": "cli.session.relaunch.queued",
+    "description": "Refusal of session relaunch while turns wait in the queue of the session",
+    "other": "session {{.Name}} has turns waiting in its queue: wait for them to run, then retry"
   },
   {
     "id": "cli.session.effort.set",
@@ -16773,5 +16818,60 @@
     "id": "cli.state.err.line_comment_person",
     "description": "Message of the state failure ErrLineCommentPerson, rendered at the operator boundary",
     "other": "an agent cannot resolve a thread a person opened"
+  },
+  {
+    "id": "cli.help.param.soul.set_shared.name",
+    "description": "Help of the --name param of the command soul set-shared",
+    "other": "name of the shared file, only USER.md"
+  },
+  {
+    "id": "cli.help.param.soul.set_shared.soul",
+    "description": "Help of the --soul param of the command soul set-shared",
+    "other": "the shared text; an empty text removes it"
+  },
+  {
+    "id": "cli.host.agent.soul_history_empty",
+    "description": "Reply of a host command, no soul version recorded",
+    "other": "no soul version recorded"
+  },
+  {
+    "id": "cli.host.agent.shared_soul_empty",
+    "description": "Reply of a host command, no shared soul",
+    "other": "no shared soul"
+  },
+  {
+    "id": "cli.host.agent.shared_soul_set",
+    "description": "Reply of a host command, shared soul updated",
+    "other": "shared soul {{.Name}} updated (applies to new sessions)."
+  },
+  {
+    "id": "cli.host.agent.shared_soul_cleared",
+    "description": "Reply of a host command, shared soul removed",
+    "other": "shared soul {{.Name}} removed."
+  },
+  {
+    "id": "cli.host.err.shared_soul_name",
+    "description": "Reply of a host command, err shared soul name",
+    "other": "only the shared file USER.md can be set, not {{.Name}}"
+  },
+  {
+    "id": "cli.usage.soul.verbs",
+    "description": "Usage line: the soul verbs",
+    "other": "shared soul text delivered to every agent (USER.md)"
+  },
+  {
+    "id": "cli.help.cmd.agent.soul.history",
+    "description": "Help of the command agent soul history",
+    "other": "the versions of an agent's soul, newest first; --json for machine-readable output"
+  },
+  {
+    "id": "cli.help.cmd.soul.shared",
+    "description": "Help of the command soul shared",
+    "other": "the shared text every agent receives (USER.md); --json for machine-readable output"
+  },
+  {
+    "id": "cli.help.cmd.soul.set_shared",
+    "description": "Help of the command soul set-shared",
+    "other": "set the shared text every agent receives (only USER.md); an empty --soul removes it"
   }
 ]

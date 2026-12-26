@@ -80,7 +80,7 @@ Herrscher does not write the files a provider reads. Each backend declares the f
 - `Servers`: the servers the session keeps from the registry, with `{{WORKTREE}}` replaced by the host. An OAuth server becomes the relay command (`herrscher mcp relay <server> <url>`, see above), whose `EnvForward` names `HERRSCHER_SESSION` and `HERRSCHER_SESSION_TOKEN` so that the provider forwards those two variables without their values. The `herrscher` self-tools server is added unless the operator switches it off;
 - `RequireServers`: true for an agent of that backend, whose servers must all be reachable; otherwise the preparer leaves out a server its CLI cannot reach;
 - `Hooks`: the approval hook (`PreToolUse`, `FailClosed`, a `Timeout` of 900 s, above the longest wait an approval honours) when the daemon can name its own binary;
-- `Instructions`: the persona (the agent's `SOUL.md`, with the MCP notice) and the user notes (`USER.md`), or nil when the profile has none;
+- `Instructions`: the persona (the agent's `SOUL.md`, with the MCP notice) and the shared user notes (`USER.md` at the root of the agents folder, see `soul shared`), or nil when none is set;
 - `Settings`: the agent's settings model (`settings.json`), with `{{WORKTREE}}` replaced.
 
 The preparer writes into the scratch directory. The host then reads the files listed in the backend's `Owned.Worktree` and applies the mechanism common to every backend:

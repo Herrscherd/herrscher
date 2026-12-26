@@ -21,6 +21,13 @@ func workspaceAgent(t *testing.T, soul string) Agent {
 	return fixtureAgent(a)
 }
 
+func writeSharedUserFile(t *testing.T, a Agent, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(filepath.Dir(a.Home), userFile), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func serverNamed(t *testing.T, document backendfixture.Workspace, name string) backendfixture.WorkspaceServer {
 	t.Helper()
 	for idx := range document.Servers {
@@ -44,9 +51,9 @@ func TestWorkspacePersonaHasTheWorktreeSubstituted(t *testing.T) {
 	}
 }
 
-func TestWorkspaceUserIsTheUserNotesWithTheWorktreeSubstituted(t *testing.T) {
+func TestWorkspaceUserIsTheSharedUserNotesWithTheWorktreeSubstituted(t *testing.T) {
 	a := workspaceAgent(t, "PERSONA")
-	writeAgentFile(t, a, userFile, "user works at {{WORKTREE}}")
+	writeSharedUserFile(t, a, "user works at {{WORKTREE}}")
 	wt := t.TempDir()
 	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatal(err)

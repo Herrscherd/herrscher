@@ -28,7 +28,7 @@ func TestUsageErrorsAreRenderedInTheRequestedLanguage(t *testing.T) {
 func TestEveryUsageSentinelHasAKey(t *testing.T) {
 	t.Parallel()
 	messages := clitext.NewMessages()
-	for _, cause := range []error{errUnknownCommand, errMissingRequired, errUnknownFlag, errFlagNeedsValue} {
+	for _, cause := range []error{errUnknownCommand, errMissingRequired, errUnknownFlag, errFlagNeedsValue, errOperandUnknown} {
 		if usage, found := isUsage(usageFailure(messages, cause, nil)); !found || !errors.Is(usage.cause, cause) {
 			t.Fatalf("%v has no usage key and would be shown raw", cause)
 		}

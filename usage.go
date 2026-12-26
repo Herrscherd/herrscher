@@ -72,6 +72,7 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 			row("session  <create|close|list|who>", clitext.UsageSessionVerbs),
 			row("attach   <session>", clitext.UsageAttach),
 			row("agent    <create|list|show|set-soul|set-reply>", clitext.UsageAgentVerbs),
+			row("soul     <shared|set-shared>", clitext.UsageSoulVerbs),
 			row("person   <add|link|list>", clitext.UsagePersonVerbs),
 			row("project  <create|list|show|…>", clitext.UsageProjectVerbs),
 			row("schedule <add|list|run|…>", clitext.UsageScheduleVerbs),

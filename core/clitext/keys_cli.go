@@ -20,6 +20,7 @@ const (
 	ParamMissing                = "cli.param.missing"
 	FlagUnknown                 = "cli.flag.unknown"
 	FlagNeedsValue              = "cli.flag.needs_value"
+	OperandUnexpected           = "cli.operand.unexpected"
 	FirstRunHint                = "cli.first_run.hint"
 	PluginEnvPrefixRefused      = "cli.plugin.env_prefix_refused"
 	PluginEnvPrefixEmpty        = "cli.plugin.env_prefix.empty"
@@ -48,6 +49,7 @@ func cliKeys() map[Key][]string {
 		ParamMissing:                {ParamCommand, ParamName},
 		FlagUnknown:                 {ParamCommand, ParamName},
 		FlagNeedsValue:              {ParamCommand, ParamName},
+		OperandUnexpected:           {ParamCommand, ParamName},
 		FirstRunHint:                {ParamCommand},
 		PluginEnvPrefixRefused:      {ParamKind, ParamPrefix, ParamReason},
 		PluginEnvPrefixEmpty:        nil,

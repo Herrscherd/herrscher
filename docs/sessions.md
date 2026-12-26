@@ -1251,6 +1251,18 @@ resume token is kept. The change applies from the session's next turn, and the r
 so. A session that is in a turn refuses the change until that turn ends, and `session list
 --json` shows the new level as the session's `effort`.
 
+`herrscher session relaunch --name <session>` starts a live session again on the soul its
+agent holds now. The engine restarts in the same worktree, on the same host and account, and
+the reply says whether the conversation is kept: with `--json` it returns `name` and
+`resumesConversation`. The conversation is kept when the session has a resume token. The
+command refuses an unknown session, an archived one, one with no agent, one that
+works in the repository itself, one in a turn, and one with turns waiting in its queue. When
+the new start fails, the session is started once more with its conversation and the error
+says so: its folder already holds the new soul, but the session stays listed under
+`soulSessions` until a relaunch succeeds. `agent show <name> --json` lists, under `soulSessions`, the open sessions of the
+agent that still run an older soul, as `name` and `title`, so a session shows up there from
+the moment its agent's soul changes until it is relaunched.
+
 `session create --no-agent` starts a session without an agent. It takes precedence over the
 daemon's default agent, so the session gets none of that agent's model, account or
 persona. Combined with `--agent`, the command refuses both, before anything is created.
@@ -1324,6 +1336,19 @@ session, so an operator sees what a session will use. A file holding a rule that
 is not one of the three is an error: the directory logs it and the agent answers
 nowhere, so a bad file cannot make an agent talk everywhere.
 
+`herrscher agent soul history <name> --json` returns the versions of the persona
+as `[{"soul","createdAt"}]`, the newest first. Each `set-soul` that changes the
+persona keeps the version it replaces, up to 50 versions per agent (the oldest
+is dropped first). Rewriting the same text adds nothing. Anyone who can read
+`agent show` can read the history.
+
+The user notes are one shared text, `USER.md`, at the root of the agents folder,
+delivered to every agent in each session under the `AGENT_USER_BUDGET` cap.
+`herrscher soul shared --json` returns `[{"name":"USER.md","agents":N,"soul":"…"}]`,
+or `[]` when none is set. `herrscher soul set-shared --name USER.md --soul "…"`
+sets it (operator role); an empty `--soul` removes it, and any other name is
+refused. No agent can be named `USER.md`.
+
 The bot token of an agent on a gateway is a daemon secret, not a file of the
 agent's folder. Its name is the gateway kind and the agent name in capitals, with
 dashes turned into underscores, followed by `_BOT_TOKEN_`: `DISCORD_BOT_TOKEN_RIN`,
@@ -1347,6 +1372,11 @@ takes `--json`.
   and is cleared by a delete. A delete does not stop the sessions that carry
   the agent's name: its reply lists them, and they keep that name until they
   are closed.
+- Every `agent` command that takes a name also takes it without its flag
+  (`herrscher agent create pixel --tags art`, `herrscher agent set-soul rin --soul "…"`).
+  `agent rename` takes the new name after it, and the commands that set one field
+  take the value after it (`herrscher agent set-avatar pixel 🎨`). An argument
+  left over is refused. `commands --json` marks these parameters with `"operand": true`.
 - `agent set-description`, `set-color`, `set-avatar`, `set-language`,
   `set-tags`, `set-model`, `set-host` and `set-account` each take `<name>` and
   `--value`. An empty value clears the field. `set-color` takes `#rrggbb`.
@@ -1395,13 +1425,21 @@ takes `--json`.
   one that gives the review of a pull request. Only one agent holds it at a
   time: setting another replaces it. With no name it clears it.
 
-`agent show <name> --json` returns the profile with the fields above: `name`,
+`agent show <name> --json` returns the profile with the fields above, and `soulSessions`:
+the open sessions of the agent whose soul differs from the one it holds now, as `name` and
+`title`, sorted by name, an empty list when there are none. The profile fields are: `name`,
 `description`, `color`, `avatar`, `language`, `tags`, `model`, `host`,
 `account`, `accountFallback` (`on`, `off`, `inherit` or `invalid`), `fallbackModel` (empty
 when none is set), `fallbackVendor` (empty when none is set), `sessionCostBudget` (dollars, `0` when none is set),
 `default`, `memoryBudget` (`recallTokens`), `skillsBudget` (`menuTokens`,
 `expansionTokens`), and the reply, channels, soul and token state described
-above. `agent list --json` returns one row per agent with `name`, `home`,
+above. It also returns `createdAt` (RFC 3339, the moment the agent was made,
+absent when unknown), `sessionCount` (every session of the agent, archived ones
+included) and `reviews`: for the default reviewer only, the sorted names of the
+other agents that run a session holding a pull request, `[]` for any other agent.
+`memoryCount` is how many memories the agent holds, absent when they cannot be
+counted: no memory backend, a refused reader, or no answer within two seconds.
+`agent list --json` returns one row per agent with `name`, `home`,
 `tags`, `backend`, `soul`, `description`, `color`, `avatar`, `language`,
 `model`, `host`, `account`, `accountFallback`, `default` and `defaultReviewer`
 (true for the one agent that is the default reviewer, false for the others).

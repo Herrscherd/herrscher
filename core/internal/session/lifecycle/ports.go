@@ -56,6 +56,7 @@ type Settings interface {
 	RestoreRuntime(prior Session) error
 	SetCommand(session, cmd string) error
 	SetApprovals(session, mode string) error
+	SetSoulFingerprint(session, fingerprint string) error
 }
 
 // Memberships records the project of a session, for the caller of ctx. Move says whether the project changed. Attach returns the session as it was, and what puts it back.
@@ -86,6 +87,7 @@ type Defaults struct {
 // Agents reads what the agents set for the sessions they run.
 type Agents interface {
 	Profile(name string) (Profile, bool)
+	SoulFingerprint(name string) (string, error)
 }
 
 // Profile is what an agent sets for its sessions. The zero profile sets nothing.
@@ -155,10 +157,11 @@ type Launched struct {
 	Gated bool
 }
 
-// Provisioned is what a new session was given. HookErr is why its approvals hook could not be written, when the session starts all the same.
+// Provisioned is what a new session was given. HookErr is why its approvals hook could not be written, when the session starts all the same. SoulFingerprint is the persona it was given, empty when it has no agent.
 type Provisioned struct {
-	Servers ServerChoice
-	HookErr error
+	Servers         ServerChoice
+	HookErr         error
+	SoulFingerprint string
 }
 
 // ServerChoice is what the role of an agent kept of its MCP servers. Applied is false when no role filtered them.

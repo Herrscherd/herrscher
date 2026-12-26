@@ -16262,5 +16262,65 @@
     "id": "cli.help.cmd.skill.repo.check",
     "description": "cli.help.cmd.skill.repo.check",
     "other": "vérifier le dépôt dont le numéro est donné, ou tous les dépôts suivis sans numéro : les changements deviennent des propositions, les nouvelles skills sont annoncées (créées avec --yes)"
+  },
+  {
+    "id": "cli.help.cmd.worktree.rules",
+    "description": "Aide de la commande worktree rules",
+    "other": "lire les règles des worktrees d'un projet : base, modèle de branche, après fusion, push et branches interdites"
+  },
+  {
+    "id": "cli.help.cmd.worktree.set_rules",
+    "description": "Aide de la commande worktree set-rules",
+    "other": "modifier les règles des worktrees d'un projet ; la valeur default rétablit la valeur par défaut d'une règle"
+  },
+  {
+    "id": "cli.help.param.worktree.rules.project",
+    "description": "Aide du paramètre --project de la commande worktree rules",
+    "other": "nom du projet dont on lit les règles"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.base",
+    "description": "Aide du paramètre --base de la commande worktree set-rules",
+    "other": "base de départ d'un nouveau worktree : origin (par défaut, récupérée d'abord) ou head"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.template",
+    "description": "Aide du paramètre --template de la commande worktree set-rules",
+    "other": "nom de branche proposé pour une issue, avec les marqueurs {type}, {issue} et {titre}"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.after_merge",
+    "description": "Aide du paramètre --after-merge de la commande worktree set-rules",
+    "other": "sort du worktree une fois la demande de fusion faite : keep (par défaut) ou delete"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.push",
+    "description": "Aide du paramètre --push de la commande worktree set-rules",
+    "other": "pousse ou non la branche d'une session à la fin de chaque tour : manual (par défaut) ou turn-end"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.forbidden",
+    "description": "Aide du paramètre --forbidden de la commande worktree set-rules",
+    "other": "motifs de branches séparés par des virgules où aucun agent ne commite ni ne pousse, comme master,release/*"
+  },
+  {
+    "id": "cli.worktree.rules.invalid",
+    "description": "Erreur : une règle de worktree n'accepte pas la valeur donnée",
+    "other": "la règle {{.Name}} n'accepte pas {{.Value}}"
+  },
+  {
+    "id": "cli.worktree.branch.forbidden",
+    "description": "Erreur : la branche est interdite aux agents par les règles de worktree du projet",
+    "other": "{{.Name}} est interdite aux agents par les règles de worktree du projet"
+  },
+  {
+    "id": "cli.session.commit.forbidden",
+    "description": "Erreur : la session est sur une branche interdite aux agents par les règles de worktree",
+    "other": "la session {{.Name}} est sur une branche interdite aux agents par les règles de worktree : rien n'est committé"
+  },
+  {
+    "id": "cli.session.push.forbidden",
+    "description": "Erreur : la session est sur une branche interdite aux agents par les règles de worktree",
+    "other": "la session {{.Name}} est sur une branche interdite aux agents par les règles de worktree : elle n'est pas poussée"
   }
 ]

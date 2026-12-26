@@ -16262,5 +16262,65 @@
     "id": "cli.help.cmd.skill.repo.check",
     "description": "cli.help.cmd.skill.repo.check",
     "other": "check the repository whose number is given, or every followed repository without a number: changes become proposals, new skills are announced (created with --yes)"
+  },
+  {
+    "id": "cli.help.cmd.worktree.rules",
+    "description": "Help of the command worktree rules",
+    "other": "show the worktree rules of a project: base, branch template, after-merge, push and forbidden branches"
+  },
+  {
+    "id": "cli.help.cmd.worktree.set_rules",
+    "description": "Help of the command worktree set-rules",
+    "other": "change the worktree rules of a project; the value default restores a rule's default"
+  },
+  {
+    "id": "cli.help.param.worktree.rules.project",
+    "description": "Help of the --project param of the command worktree rules",
+    "other": "name of the project whose rules are read"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.base",
+    "description": "Help of the --base param of the command worktree set-rules",
+    "other": "base a new worktree starts from: origin (default, fetched first) or head"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.template",
+    "description": "Help of the --template param of the command worktree set-rules",
+    "other": "branch name proposed for an issue, with the placeholders {type}, {issue} and {titre}"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.after_merge",
+    "description": "Help of the --after-merge param of the command worktree set-rules",
+    "other": "what happens once a pull request is merged: keep (default) or delete"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.push",
+    "description": "Help of the --push param of the command worktree set-rules",
+    "other": "whether a session pushes its branch at the end of each turn: manual (default) or turn-end"
+  },
+  {
+    "id": "cli.help.param.worktree.set_rules.forbidden",
+    "description": "Help of the --forbidden param of the command worktree set-rules",
+    "other": "comma-separated branch patterns no agent may commit to or push, such as master,release/*"
+  },
+  {
+    "id": "cli.worktree.rules.invalid",
+    "description": "Error: a worktree rule does not accept the value given",
+    "other": "the rule {{.Name}} does not accept {{.Value}}"
+  },
+  {
+    "id": "cli.worktree.branch.forbidden",
+    "description": "Error: the branch is forbidden to agents by the worktree rules of the project",
+    "other": "{{.Name}} is forbidden to agents by the worktree rules of the project"
+  },
+  {
+    "id": "cli.session.commit.forbidden",
+    "description": "Error: the session is on a branch the worktree rules forbid to agents",
+    "other": "session {{.Name}} is on a branch forbidden to agents by the worktree rules: nothing is committed"
+  },
+  {
+    "id": "cli.session.push.forbidden",
+    "description": "Error: the session is on a branch the worktree rules forbid to agents",
+    "other": "session {{.Name}} is on a branch forbidden to agents by the worktree rules: it is not pushed"
   }
 ]

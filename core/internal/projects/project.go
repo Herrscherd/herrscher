@@ -9,20 +9,22 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
 )
 
 // Project is a named group of repository directories under the workspace root. A project with no member is open to everyone.
 type Project struct {
-	ID          string     `json:"id,omitempty"`
-	Name        string     `json:"name"`
-	Abbrev      Abbrev     `json:"abbrev,omitzero"`
-	Repos       []string   `json:"repos"`
-	Members     []Member   `json:"members,omitempty"`
-	Hosts       []string   `json:"hosts,omitempty"`
-	Visibility  Visibility `json:"visibility,omitempty"`
-	Connections []string   `json:"connections,omitempty"`
-	Elements    []Element  `json:"elements,omitempty"`
-	Journal     []Change   `json:"journal,omitempty"`
+	ID          string              `json:"id,omitempty"`
+	Name        string              `json:"name"`
+	Abbrev      Abbrev              `json:"abbrev,omitzero"`
+	Repos       []string            `json:"repos"`
+	Members     []Member            `json:"members,omitempty"`
+	Hosts       []string            `json:"hosts,omitempty"`
+	Visibility  Visibility          `json:"visibility,omitempty"`
+	Connections []string            `json:"connections,omitempty"`
+	Elements    []Element           `json:"elements,omitempty"`
+	Worktree    worktreerules.Rules `json:"worktree,omitzero"`
+	Journal     []Change            `json:"journal,omitempty"`
 }
 
 var nameForm = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
@@ -57,6 +59,7 @@ func (p *Project) Clone() Project {
 		Visibility:  p.Visibility,
 		Connections: append([]string(nil), p.Connections...),
 		Elements:    append([]Element(nil), p.Elements...),
+		Worktree:    p.Worktree.Clone(),
 		Journal:     append([]Change(nil), p.Journal...),
 	}
 }
@@ -71,6 +74,7 @@ const (
 	ActionConnection    = "connection.attached"
 	ActionElement       = "element.visibility"
 	ActionAbbrev        = "abbrev"
+	ActionWorktreeRules = "worktree.rules"
 )
 
 // Change is one entry of a project's journal: who changed what, and when.
@@ -84,6 +88,17 @@ type Change struct {
 
 func (p *Project) record(now time.Time, actor authz.Actor, action, subject string, role Role) {
 	p.Journal = append(p.Journal, Change{At: now, By: actor.Label(), Action: action, Subject: subject, Role: role})
+}
+
+// SetWorktreeRules applies the change of the worktree rules of the project, refusing it whole when one of its values is invalid.
+func (p *Project) SetWorktreeRules(update worktreerules.Update, actor authz.Actor, now time.Time) error {
+	rules, err := p.Worktree.Updated(update)
+	if err != nil {
+		return err
+	}
+	p.Worktree = rules
+	p.record(now, actor, ActionWorktreeRules, "", "")
+	return nil
 }
 
 // AddRepo adds a repository to the project.

@@ -40,9 +40,9 @@ type Rater struct {
 
 // New returns a rater.
 func New(needs Needs) *Rater {
-	r := &Rater{needs: needs}
-	r.turns = singleturn.New(singleturn.Needs{Backends: needs.Backends, Getenv: r.setting})
-	return r
+	rater := &Rater{needs: needs}
+	rater.turns = singleturn.New(singleturn.Needs{Backends: needs.Backends, Getenv: rater.setting})
+	return rater
 }
 
 // Configured reports whether a model can rate requests.

@@ -1,4 +1,4 @@
-// Package singleturn runs one turn of an installed backend with no session, no tool and no record of its own, and reports what the turn spent.
+// Package singleturn runs one turn of an installed backend outside every session and with no record of its own, and reports what the turn spent. It does not forbid the tools of the backend: Scratch gives the turn an empty directory to run in.
 package singleturn
 
 import (
@@ -9,11 +9,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 const (
-	kindUsage     = "usage"
-	kindResult    = "result"
 	settingDir    = "dir"
 	scratchPrefix = "herrscher-turn-"
 )
@@ -90,44 +89,13 @@ func (a *Asker) Ask(ctx context.Context, turn Turn) (Answer, error) {
 		return answer, err
 	}
 	defer func() { obs.LogCleanup(backend.Close()) }()
-	var spent contracts.Event
+	var spent timeline.Spend
 	text, err := backend.Respond(ctx, contracts.Prompt{Content: turn.Prompt}, func(event contracts.BackendEvent) {
-		absorb(&spent, event)
+		spent.Absorb(event)
 	})
 	answer.Text = text
-	answer.Spent = spent
+	answer.Spent = spent.Event()
 	return answer, err
-}
-
-func absorb(spent *contracts.Event, event contracts.BackendEvent) {
-	switch event.Kind {
-	case kindUsage:
-		spent.Tokens += event.OutTokens
-		setInputSide(spent, event)
-	case kindResult:
-		if event.OutTokens > 0 {
-			spent.Tokens = event.OutTokens
-		}
-		setInputSide(spent, event)
-		if event.Cost > 0 {
-			spent.Cost = event.Cost
-		}
-		if len(event.Models) > 0 {
-			spent.Models = event.Models
-		}
-	}
-}
-
-func setInputSide(spent *contracts.Event, event contracts.BackendEvent) {
-	if event.InTokens > 0 {
-		spent.TokensIn = event.InTokens
-	}
-	if event.CacheRead > 0 {
-		spent.CacheRead = event.CacheRead
-	}
-	if event.CacheCreate > 0 {
-		spent.CacheCreate = event.CacheCreate
-	}
 }
 
 func scratch(turn Turn, cfg *contracts.PluginConfig) (func(), error) {

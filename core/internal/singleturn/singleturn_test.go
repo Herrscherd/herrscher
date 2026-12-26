@@ -28,17 +28,17 @@ func (s scripted) Respond(ctx context.Context, prompt contracts.Prompt, onEvent 
 		<-ctx.Done()
 		return "", ctx.Err()
 	}
-	for _, event := range s.events {
-		onEvent(event)
+	for i := range s.events {
+		onEvent(s.events[i])
 	}
 	return s.text, nil
 }
 
 func (s scripted) Close() error { return nil }
 
-func plugin(kind string, build func(contracts.PluginConfig) contracts.Backend) contracts.Plugin {
+func plugin(build func(contracts.PluginConfig) contracts.Backend) contracts.Plugin {
 	return contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: kind},
+		Manifest: contracts.Manifest{Kind: "fake"},
 		Backend: func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
 			return build(cfg), nil
 		},
@@ -84,7 +84,7 @@ func TestAskKeepsTheResultAsTheSpendOfTheTurn(t *testing.T) {
 		{Kind: "usage", InTokens: 10, OutTokens: 4},
 		{Kind: "result", InTokens: 10, OutTokens: 6, Cost: 0.5, Models: []contracts.ModelUsage{{Model: "opal", In: 10, Out: 6, Cost: 0.5}}},
 	}
-	turns := asker(plugin("fake", func(contracts.PluginConfig) contracts.Backend {
+	turns := asker(plugin(func(contracts.PluginConfig) contracts.Backend {
 		return scripted{events: events, text: "soul"}
 	}))
 	answer, err := turns.Ask(t.Context(), singleturn.Turn{Prompt: "x", Timeout: time.Second})
@@ -101,7 +101,7 @@ func TestAskKeepsTheResultAsTheSpendOfTheTurn(t *testing.T) {
 
 func TestAskScratchDirectoryIsEmptyDuringTheTurnAndGoneAfter(t *testing.T) {
 	var dir string
-	turns := asker(plugin("fake", func(cfg contracts.PluginConfig) contracts.Backend {
+	turns := asker(plugin(func(cfg contracts.PluginConfig) contracts.Backend {
 		dir = cfg.Get("dir")
 		entries, err := os.ReadDir(dir)
 		if err != nil || len(entries) != 0 {
@@ -121,7 +121,7 @@ func TestAskScratchDirectoryIsEmptyDuringTheTurnAndGoneAfter(t *testing.T) {
 }
 
 func TestAskStopsWhenTheCallerCancels(t *testing.T) {
-	turns := asker(plugin("fake", func(contracts.PluginConfig) contracts.Backend {
+	turns := asker(plugin(func(contracts.PluginConfig) contracts.Backend {
 		return scripted{block: true}
 	}))
 	ctx, cancel := context.WithCancel(t.Context())
@@ -133,7 +133,7 @@ func TestAskStopsWhenTheCallerCancels(t *testing.T) {
 }
 
 func TestAskStopsAtItsTimeout(t *testing.T) {
-	turns := asker(plugin("fake", func(contracts.PluginConfig) contracts.Backend {
+	turns := asker(plugin(func(contracts.PluginConfig) contracts.Backend {
 		return scripted{block: true}
 	}))
 	_, err := turns.Ask(t.Context(), singleturn.Turn{Prompt: "x", Timeout: time.Millisecond})

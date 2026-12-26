@@ -77,12 +77,12 @@ func (c commands) setShared(_ context.Context, input contracts.Input) (contracts
 
 func (c commands) writeSoul(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	phrase, _ := input.Lookup(paramPrompt)
-	if err := agent.CheckSoulInput(phrase); err != nil {
+	if err := agent.CheckSoulPrompt(phrase); err != nil {
 		return contracts.Result{}, err
 	}
 	request := c.text(clitext.HostAgentSoulWritePrompt, clitext.Params{clitext.ParamRequest: phrase})
 	if current, _ := input.Lookup(paramSoul); strings.TrimSpace(current) != "" {
-		if err := agent.CheckSoulInput(current); err != nil {
+		if err := agent.CheckSoulLength(current); err != nil {
 			return contracts.Result{}, err
 		}
 		request = c.text(clitext.HostAgentSoulRewritePrompt, clitext.Params{clitext.ParamRequest: phrase, clitext.ParamSoul: current})
@@ -91,7 +91,7 @@ func (c commands) writeSoul(ctx context.Context, input contracts.Input) (contrac
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	soul, err := c.Agents.Draft(answer)
+	soul, err := agent.DraftedSoul(answer)
 	if err != nil {
 		return contracts.Result{}, err
 	}

@@ -7,21 +7,24 @@ import (
 	"unicode/utf8"
 )
 
-// MaxSoulPromptRunes is the longest phrase or soul a draft takes as input.
+// MaxSoulPromptRunes is the longest phrase a draft takes as input.
 const MaxSoulPromptRunes = 2000
+
+// MaxSoulRunes is the longest soul a draft rewrites or returns.
+const MaxSoulRunes = 8000
 
 // SoulDraftTimeout bounds the turn that writes a soul.
 const SoulDraftTimeout = 2 * time.Minute
 
 const codeFence = "```"
 
-// ErrSoulPromptEmpty reports a phrase or soul that is blank.
+// ErrSoulPromptEmpty reports a phrase that is blank.
 var ErrSoulPromptEmpty = errors.New("agent: soul prompt is empty")
 
 // ErrSoulDraftEmpty reports a draft that is blank once its fences are stripped.
 var ErrSoulDraftEmpty = errors.New("agent: soul draft is empty")
 
-// SoulPromptTooLongError reports a phrase or soul longer than the limit of a draft.
+// SoulPromptTooLongError reports a phrase longer than the limit of a draft.
 type SoulPromptTooLongError struct {
 	Runes int
 	Limit int
@@ -32,15 +35,15 @@ func (e *SoulPromptTooLongError) Error() string {
 	return "agent: soul prompt is too long"
 }
 
-// SoulDraftTooLongError reports a drafted soul longer than the soul budget of the agents.
-type SoulDraftTooLongError struct {
+// SoulTooLongError reports a soul longer than MaxSoulRunes, given to rewrite or drafted.
+type SoulTooLongError struct {
 	Runes int
 	Limit int
 }
 
 // Error describes the refusal.
-func (e *SoulDraftTooLongError) Error() string {
-	return "agent: soul draft is too long"
+func (e *SoulTooLongError) Error() string {
+	return "agent: soul is too long"
 }
 
 // SoulDayCapError reports that the spend of the day already reaches the day cap, so a draft is refused.
@@ -54,13 +57,21 @@ func (e *SoulDayCapError) Error() string {
 	return "agent: day cost cap reached"
 }
 
-// CheckSoulInput refuses a phrase or a soul that is empty or longer than MaxSoulPromptRunes.
-func CheckSoulInput(text string) error {
+// CheckSoulPrompt refuses a phrase that is blank or longer than MaxSoulPromptRunes.
+func CheckSoulPrompt(text string) error {
 	if strings.TrimSpace(text) == "" {
 		return ErrSoulPromptEmpty
 	}
 	if runes := utf8.RuneCountInString(text); runes > MaxSoulPromptRunes {
 		return &SoulPromptTooLongError{Runes: runes, Limit: MaxSoulPromptRunes}
+	}
+	return nil
+}
+
+// CheckSoulLength refuses a soul longer than MaxSoulRunes.
+func CheckSoulLength(soul string) error {
+	if runes := utf8.RuneCountInString(soul); runes > MaxSoulRunes {
+		return &SoulTooLongError{Runes: runes, Limit: MaxSoulRunes}
 	}
 	return nil
 }
@@ -73,15 +84,14 @@ func CheckSoulDay(dayCap, spent float64) error {
 	return nil
 }
 
-// Draft returns the soul a model wrote, its code fences stripped. It refuses an empty draft and one longer than the soul budget.
-func (r *Roster) Draft(answer string) (string, error) {
+// DraftedSoul returns the soul a model wrote, its code fences stripped. It refuses an empty draft and one longer than MaxSoulRunes.
+func DraftedSoul(answer string) (string, error) {
 	soul := stripCodeFence(answer)
 	if strings.TrimSpace(soul) == "" {
 		return "", ErrSoulDraftEmpty
 	}
-	limit := r.needs.Store.userBudget
-	if runes := utf8.RuneCountInString(soul); limit > 0 && runes > limit {
-		return "", &SoulDraftTooLongError{Runes: runes, Limit: limit}
+	if err := CheckSoulLength(soul); err != nil {
+		return "", err
 	}
 	return soul, nil
 }

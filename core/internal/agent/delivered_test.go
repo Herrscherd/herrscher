@@ -35,9 +35,9 @@ func deliveredRoster(t *testing.T) (*Roster, *Store) {
 	return NewRoster(RosterNeeds{Store: store, MCPServers: servers, Log: slog.New(slog.DiscardHandler)}), store
 }
 
-func createDelivered(t *testing.T, store *Store, name, kind string) {
+func createDelivered(t *testing.T, store *Store, kind string) {
 	t.Helper()
-	if _, err := store.Create(CreateSpec{Name: name, Soul: "P", Backend: kind}); err != nil {
+	if _, err := store.Create(CreateSpec{Name: "rin", Soul: "P", Backend: kind}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -55,7 +55,7 @@ func TestDeliveredListsTheWorktreePathsOfTheBackendSortedByPath(t *testing.T) {
 	const kind = "delivered-sorted"
 	declareDelivered(t, kind, contracts.OwnedPaths{Worktree: []string{"zeta.txt", "alpha.txt", "mid/beta.txt"}})
 	roster, store := deliveredRoster(t)
-	createDelivered(t, store, "rin", kind)
+	createDelivered(t, store, kind)
 	rows, err := roster.Delivered(t.Context(), "rin")
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestDeliveredSourcesTheSoulFileAndIncludesTheSharedTextOnlyWhenItExists(t *
 		Overwritten: []string{deliveredSoulName, userFile},
 	})
 	roster, store := deliveredRoster(t)
-	createDelivered(t, store, "rin", kind)
+	createDelivered(t, store, kind)
 	rows, err := roster.Delivered(t.Context(), "rin")
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +91,7 @@ func TestDeliveredSourcesTheSoulFileAndIncludesTheSharedTextOnlyWhenItExists(t *
 	if byPath[userFile].Source != "" || byPath["data.txt"].Source != "" {
 		t.Fatalf("only the soul file carries a source, got %+v", byPath)
 	}
-	if err := store.SetSharedSoul(userFile, deliveredSharedTxt); err != nil {
+	if err = store.SetSharedSoul(userFile, deliveredSharedTxt); err != nil {
 		t.Fatal(err)
 	}
 	rows, err = roster.Delivered(t.Context(), "rin")
@@ -107,7 +107,7 @@ func TestDeliveredOmitsTheSourceWhenNoMarkdownFileCarriesTheSoul(t *testing.T) {
 	const kind = "delivered-no-soul"
 	declareDelivered(t, kind, contracts.OwnedPaths{Worktree: []string{"config.toml", "hook.json"}})
 	roster, store := deliveredRoster(t)
-	createDelivered(t, store, "rin", kind)
+	createDelivered(t, store, kind)
 	rows, err := roster.Delivered(t.Context(), "rin")
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestDeliveredNamesTheReadersOfAPathOnlyWhenTwoBackendsReadIt(t *testing.T) 
 	declareDelivered(t, kindOne, shared)
 	declareDelivered(t, kindTwo, contracts.OwnedPaths{Worktree: []string{deliveredShared}, Overwritten: []string{deliveredShared}})
 	roster, store := deliveredRoster(t)
-	createDelivered(t, store, "rin", kindOne)
+	createDelivered(t, store, kindOne)
 	rows, err := roster.Delivered(t.Context(), "rin")
 	if err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestDeliveredGivesTheMCPServerCountOnlyOnTheMCPFile(t *testing.T) {
 	const kind = "delivered-mcp"
 	declareDelivered(t, kind, contracts.OwnedPaths{Worktree: []string{deliveredMCPFile, "plain.txt"}})
 	roster, store := deliveredRoster(t)
-	createDelivered(t, store, "rin", kind)
+	createDelivered(t, store, kind)
 	rows, err := roster.Delivered(t.Context(), "rin")
 	if err != nil {
 		t.Fatal(err)
@@ -167,7 +167,7 @@ func TestDeliveredGivesThePermissionModeOnlyOnTheSettingsFile(t *testing.T) {
 		},
 	})
 	roster, store := deliveredRoster(t)
-	createDelivered(t, store, "rin", kind)
+	createDelivered(t, store, kind)
 	rows, err := roster.Delivered(t.Context(), "rin")
 	if err != nil {
 		t.Fatal(err)
@@ -183,7 +183,7 @@ func TestDeliveredGivesThePermissionModeOnlyOnTheSettingsFile(t *testing.T) {
 
 func TestDeliveredOfAnAgentWithoutABackendIsEmpty(t *testing.T) {
 	roster, store := deliveredRoster(t)
-	createDelivered(t, store, "rin", "")
+	createDelivered(t, store, "")
 	rows, err := roster.Delivered(t.Context(), "rin")
 	if err != nil {
 		t.Fatal(err)

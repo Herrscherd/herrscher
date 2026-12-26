@@ -8,13 +8,15 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	_ "image/gif"
-	_ "image/jpeg"
-	_ "image/png"
+	"image/gif"
+	"image/jpeg"
+	"image/png"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -27,9 +29,13 @@ const (
 	avatarFrameFile   = "avatar-frame.json"
 	avatarHistoryFile = "avatar-history.json"
 	bankValueParts    = 3
-	picturePNG        = "png"
-	pictureJPEG       = "jpeg"
-	pictureGIF        = "gif"
+)
+
+// The formats of a picture an agent may store.
+const (
+	PicturePNG  = "png"
+	PictureJPEG = "jpeg"
+	PictureGIF  = "gif"
 )
 
 // MaxAvatarVersions is how many pictures an agent keeps in its history, the oldest going first but never the one in use.
@@ -41,6 +47,7 @@ const MaxAvatarBytes = 2 << 20
 // MaxAvatarSide is the largest side in pixels of a picture an agent may store.
 const MaxAvatarSide = 4096
 
+// The reasons a picture is refused for.
 const (
 	AvatarRefusedFormat  = "format"
 	AvatarRefusedBytes   = "bytes"
@@ -82,10 +89,10 @@ const (
 // Validate reports the first field of the framing outside its bounds, the zoom between 100 and 150, the turn a quarter turn, and each offset within what the zoom leaves visible.
 func (f AvatarFrame) Validate() error {
 	if f.Zoom < minFrameZoom || f.Zoom > maxFrameZoom {
-		return &ProfileValueError{Field: "zoom", Value: fmt.Sprint(f.Zoom)}
+		return &ProfileValueError{Field: "zoom", Value: strconv.Itoa(f.Zoom)}
 	}
 	if f.Turn < 0 || f.Turn >= fullTurn || f.Turn%quarterTurn != 0 {
-		return &ProfileValueError{Field: "turn", Value: fmt.Sprint(f.Turn)}
+		return &ProfileValueError{Field: "turn", Value: strconv.Itoa(f.Turn)}
 	}
 	limit := frameReach(f.Zoom)
 	if !withinReach(f.X, limit) {
@@ -98,66 +105,79 @@ func (f AvatarFrame) Validate() error {
 }
 
 func frameReach(zoom int) float64 {
-	return (100 - 10_000/float64(zoom)) / 2
+	return circleRadiusPercent - circleRadiusPercent*circleDiameterPercent/float64(zoom)
 }
 
 func withinReach(offset, limit float64) bool {
 	return offset >= -limit && offset <= limit
 }
 
-// AvatarFormat names the format of a picture from its bytes, png, jpeg or gif, and refuses any other.
-func AvatarFormat(content []byte) (string, error) {
-	_, format, err := image.DecodeConfig(bytes.NewReader(content))
-	if err != nil || extensionOf(format) == "" {
-		return "", &AvatarRefusedError{Reason: AvatarRefusedFormat}
-	}
-	return format, nil
+type pictureFormat struct {
+	name      string
+	extension string
+	config    func(io.Reader) (image.Config, error)
 }
 
-func extensionOf(format string) string {
-	switch format {
-	case picturePNG:
-		return "png"
-	case pictureJPEG:
-		return "jpg"
-	case pictureGIF:
-		return "gif"
+func pictureFormats() []pictureFormat {
+	return []pictureFormat{
+		{name: PicturePNG, extension: "png", config: png.DecodeConfig},
+		{name: PictureJPEG, extension: "jpg", config: jpeg.DecodeConfig},
+		{name: PictureGIF, extension: "gif", config: gif.DecodeConfig},
+	}
+}
+
+func extensionOf(name string) string {
+	for _, format := range pictureFormats() {
+		if format.name == name {
+			return format.extension
+		}
 	}
 	return ""
 }
 
-func checkPicture(content []byte) (string, error) {
+// CheckPicture returns the format of a picture an agent may show, and refuses one that is neither PNG, JPEG nor GIF, or over MaxAvatarBytes or MaxAvatarSide.
+func CheckPicture(content []byte) (string, error) {
 	if len(content) > MaxAvatarBytes {
 		return "", &AvatarRefusedError{Reason: AvatarRefusedBytes}
 	}
-	config, format, err := image.DecodeConfig(bytes.NewReader(content))
-	if err != nil || extensionOf(format) == "" {
-		return "", &AvatarRefusedError{Reason: AvatarRefusedFormat}
+	for _, format := range pictureFormats() {
+		config, err := format.config(bytes.NewReader(content))
+		if err != nil {
+			continue
+		}
+		if config.Width > MaxAvatarSide || config.Height > MaxAvatarSide {
+			return "", &AvatarRefusedError{Reason: AvatarRefusedSide}
+		}
+		return format.name, nil
 	}
-	if config.Width > MaxAvatarSide || config.Height > MaxAvatarSide {
-		return "", &AvatarRefusedError{Reason: AvatarRefusedSide}
-	}
-	return format, nil
+	return "", &AvatarRefusedError{Reason: AvatarRefusedFormat}
 }
 
-// BankValue splits an avatar that names a picture of a bank, written family:bank:hash.
-func BankValue(value string) (family, bank, hash string, found bool) {
+// BankPicture names a picture a connector keeps: the family of its commands, its bank, and the hash of the picture.
+type BankPicture struct {
+	Family string
+	Bank   string
+	Hash   string
+}
+
+// ParseBankPicture reads an avatar written family:bank:hash, and reports whether it is one.
+func ParseBankPicture(value string) (BankPicture, bool) {
 	parts := strings.Split(value, ":")
 	if len(parts) != bankValueParts || slices.ContainsFunc(parts, func(part string) bool { return part == "" }) {
-		return "", "", "", false
+		return BankPicture{}, false
 	}
-	return parts[0], parts[1], parts[2], true
+	return BankPicture{Family: parts[0], Bank: parts[1], Hash: parts[2]}, true
 }
 
 func isPictureValue(value string) bool {
-	if _, _, _, found := BankValue(value); found {
+	if _, found := ParseBankPicture(value); found {
 		return true
 	}
 	return hasPictureExtension(value)
 }
 
 func hasPictureExtension(value string) bool {
-	return strings.HasSuffix(value, ".png") || strings.HasSuffix(value, ".jpg") || strings.HasSuffix(value, ".gif")
+	return slices.ContainsFunc(pictureFormats(), func(format pictureFormat) bool { return strings.HasSuffix(value, "."+format.extension) })
 }
 
 func isStoredValue(value string) bool {
@@ -176,14 +196,15 @@ func (s *Store) StoreAvatar(name string, content []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	format, err := checkPicture(content)
+	format, err := CheckPicture(content)
 	if err != nil {
 		return "", err
 	}
 	sum := sha256.Sum256(content)
 	value := hex.EncodeToString(sum[:]) + "." + extensionOf(format)
-	if err := withHome(avatarsRoot(s.root), func(pictures homeFS) error { return pictures.write(value, content, fileMode) }); err != nil {
-		return "", err
+	store := func(pictures homeFS) error { return pictures.write(value, content, fileMode) }
+	if storeErr := withHome(avatarsRoot(s.root), store); storeErr != nil {
+		return "", storeErr
 	}
 	dropped, err := recordAvatar(home, value, time.Now())
 	if err != nil {
@@ -243,7 +264,7 @@ func (s *Store) SetAvatarFrame(name string, frame AvatarFrame) error {
 }
 
 func readAvatarFrame(home string) *AvatarFrame {
-	buf, err := os.ReadFile(filepath.Join(home, avatarFrameFile))
+	buf, err := os.ReadFile(filepath.Clean(filepath.Join(home, avatarFrameFile)))
 	if err != nil {
 		return nil
 	}
@@ -311,7 +332,7 @@ func (s *Store) releaseAvatars(values []string) error {
 		if kept {
 			continue
 		}
-		if err := withHome(avatarsRoot(s.root), func(pictures homeFS) error { return pictures.remove(value) }); err != nil {
+		if err = withHome(avatarsRoot(s.root), func(pictures homeFS) error { return pictures.remove(value) }); err != nil {
 			return fmt.Errorf("remove picture %s: %w", value, err)
 		}
 	}

@@ -2,9 +2,11 @@ package host
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/singleturn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -25,6 +27,9 @@ func (d soulDrafter) Draft(ctx context.Context, prompt string) (string, error) {
 	}
 	answer, err := d.turns.Ask(ctx, singleturn.Turn{Prompt: prompt, Timeout: agent.SoulDraftTimeout, Scratch: true})
 	d.record(ctx, answer)
+	if errors.Is(err, singleturn.ErrNoBackend) {
+		return "", backends.ErrNone
+	}
 	return answer.Text, err
 }
 

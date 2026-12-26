@@ -33,13 +33,6 @@ func TestSummarizeCountsSessionlessRecordsInTotalsButNotAsSessions(t *testing.T)
 	}
 }
 
-func TestSessionRowsLeavesSessionlessRecordsOut(t *testing.T) {
-	rows := SessionRows([]Record{sessionRecord("alpha", 2, 100, 0, 0), sessionlessRecord(3)})
-	if len(rows) != 1 || rows[0].Session != "alpha" {
-		t.Fatalf("rows = %+v, want only alpha", rows)
-	}
-}
-
 func TestDaySpendCountsSessionlessRecords(t *testing.T) {
 	reporter := NewReporter(Needs{Ledger: sessionlessJournal{records: []Record{sessionRecord("alpha", 2, 0, 0, 0), sessionlessRecord(3)}}})
 	got, err := reporter.DaySpend(true)

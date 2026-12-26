@@ -1344,11 +1344,11 @@ is dropped first). Rewriting the same text adds nothing. Anyone who can read
 
 `herrscher agent soul write --prompt "…" --json` drafts a persona from a phrase
 and renders `{"soul":"…"}`. With `--soul "…"` it rewrites the persona given
-instead. It runs one model turn with no tools, no project, no session, no
-worktree and no memory, and it saves nothing: `set-soul` saves the text. The
-phrase and the persona are each at most 2000 characters, and the turn stops
-after two minutes. The draft is refused when it is empty or longer than the
-persona budget. The command is operator only and a session cannot run it. Its
+instead. It runs one model turn outside every session, in an empty temporary
+folder removed after the turn, with no project, no worktree and no memory. The
+tools of the backend are not switched off. It saves nothing: `set-soul` saves the
+text. The phrase is at most 2000 characters and the persona 8000, given or
+drafted, and the turn stops after two minutes. An empty draft is refused. The command is operator only and a session cannot run it. Its
 spend is recorded in the usage ledger without a session, and it is refused when
 the day spend already reaches the day cost cap.
 
@@ -1359,7 +1359,7 @@ or `[]` when none is set. `herrscher soul set-shared --name USER.md --soul "…"
 sets it (operator role); an empty `--soul` removes it, and any other name is
 refused. No agent can be named `USER.md`.
 
-`herrscher soul templates --json` returns the templates an agent can start from, in this order: `[{"name","soul","description","icon","tags","starter"}]`. Eight are built in, in the operator's language: Companion (the herrscher default, with an empty soul), Reviewer, Artist (tagged `art`), Blank, then Reviewer in its feminine form, Writer, Tester and Architect. The first four are the starters (`starter` is true). `icon` and `tags` are absent when a template has none. Any role that can read `soul shared` can read the templates, which change nothing. The text output is one line per template.
+`herrscher soul templates --json` returns the templates an agent can start from, in this order: `[{"name","soul","description","icon","tags","starter"}]`. Eight are built in, in the operator's language: Companion (the herrscher default, with an empty soul), Reviewer, Artist (tagged `art`), Blank, then Auditor (looks for security flaws), Writer, Tester and Architect. The first four are the starters (`starter` is true). `icon` and `tags` are absent when a template has none. Any role that can read `soul shared` can read the templates, which change nothing. The text output is one line per template.
 
 The bot token of an agent on a gateway is a daemon secret, not a file of the
 agent's folder. Its name is the gateway kind and the agent name in capitals, with

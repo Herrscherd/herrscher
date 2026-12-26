@@ -6,21 +6,21 @@ import (
 	"testing"
 )
 
-func TestCheckSoulInputRefusesABlankText(t *testing.T) {
+func TestCheckSoulPromptRefusesABlankText(t *testing.T) {
 	for _, text := range []string{"", "   ", "\n\t"} {
-		if err := CheckSoulInput(text); !errors.Is(err, ErrSoulPromptEmpty) {
-			t.Fatalf("CheckSoulInput(%q) = %v, want ErrSoulPromptEmpty", text, err)
+		if err := CheckSoulPrompt(text); !errors.Is(err, ErrSoulPromptEmpty) {
+			t.Fatalf("CheckSoulPrompt(%q) = %v, want ErrSoulPromptEmpty", text, err)
 		}
 	}
 }
 
-func TestCheckSoulInputCountsRunesNotBytes(t *testing.T) {
+func TestCheckSoulPromptCountsRunesNotBytes(t *testing.T) {
 	atLimit := strings.Repeat("é", MaxSoulPromptRunes)
-	if err := CheckSoulInput(atLimit); err != nil {
+	if err := CheckSoulPrompt(atLimit); err != nil {
 		t.Fatalf("a text of %d runes is refused: %v", MaxSoulPromptRunes, err)
 	}
 	overLimit := atLimit + "é"
-	if _, found := errors.AsType[*SoulPromptTooLongError](CheckSoulInput(overLimit)); !found {
+	if _, found := errors.AsType[*SoulPromptTooLongError](CheckSoulPrompt(overLimit)); !found {
 		t.Fatalf("a text of %d runes is accepted, want SoulPromptTooLongError", MaxSoulPromptRunes+1)
 	}
 }
@@ -52,24 +52,21 @@ func TestStripCodeFenceKeepsTheSoulInside(t *testing.T) {
 }
 
 func TestDraftRefusesAnEmptyDraft(t *testing.T) {
-	roster := NewRoster(RosterNeeds{Store: NewStore(t.TempDir())})
 	for _, answer := range []string{"", "  ", "```\n```"} {
-		if _, err := roster.Draft(answer); !errors.Is(err, ErrSoulDraftEmpty) {
-			t.Fatalf("Draft(%q) = %v, want ErrSoulDraftEmpty", answer, err)
+		if _, err := DraftedSoul(answer); !errors.Is(err, ErrSoulDraftEmpty) {
+			t.Fatalf("DraftedSoul(%q) = %v, want ErrSoulDraftEmpty", answer, err)
 		}
 	}
 }
 
-func TestDraftRefusesADraftOverTheSoulBudget(t *testing.T) {
-	store := NewStore(t.TempDir())
-	store.SetUserBudget(3)
-	roster := NewRoster(RosterNeeds{Store: store})
-	_, err := roster.Draft("abcd")
-	if _, found := errors.AsType[*SoulDraftTooLongError](err); !found {
-		t.Fatal("a draft over the budget is accepted, want SoulDraftTooLongError")
+func TestDraftedSoulIsRefusedOnlyOverTheSoulLimit(t *testing.T) {
+	atLimit := strings.Repeat("é", MaxSoulRunes)
+	soul, err := DraftedSoul(atLimit)
+	if err != nil || soul != atLimit {
+		t.Fatalf("a soul of %d runes: %d runes back, err %v", MaxSoulRunes, len(soul), err)
 	}
-	soul, err := roster.Draft("abc")
-	if err != nil || soul != "abc" {
-		t.Fatalf("Draft at the budget = %q, %v", soul, err)
+	_, err = DraftedSoul(atLimit + "é")
+	if long, found := errors.AsType[*SoulTooLongError](err); !found || long.Limit != MaxSoulRunes || long.Runes != MaxSoulRunes+1 {
+		t.Fatalf("err = %v, want SoulTooLongError with its figures", err)
 	}
 }

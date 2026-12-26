@@ -27,13 +27,13 @@ type soulTemplateSpec struct {
 func soulTemplateSpecs() []soulTemplateSpec {
 	return []soulTemplateSpec{
 		{keys: soulTemplateKeys{name: clitext.HostSoulCompanionName, description: clitext.HostSoulCompanionDescription}, icon: "feather", starter: true},
-		{keys: soulTemplateKeys{name: clitext.HostSoulRelecteurName, description: clitext.HostSoulRelecteurDescription, soul: clitext.HostSoulRelecteurSoul}, icon: "git-pull-request", starter: true},
-		{keys: soulTemplateKeys{name: clitext.HostSoulArtisteName, description: clitext.HostSoulArtisteDescription, soul: clitext.HostSoulArtisteSoul}, icon: "image", tags: []string{"art"}, starter: true},
-		{keys: soulTemplateKeys{name: clitext.HostSoulVideName, description: clitext.HostSoulVideDescription, soul: clitext.HostSoulVideSoul}, icon: "circle-dashed", starter: true},
-		{keys: soulTemplateKeys{name: clitext.HostSoulRelectriceName, description: clitext.HostSoulRelectriceDescription, soul: clitext.HostSoulRelectriceSoul}},
-		{keys: soulTemplateKeys{name: clitext.HostSoulRedactriceName, description: clitext.HostSoulRedactriceDescription, soul: clitext.HostSoulRedactriceSoul}},
-		{keys: soulTemplateKeys{name: clitext.HostSoulTesteurName, description: clitext.HostSoulTesteurDescription, soul: clitext.HostSoulTesteurSoul}},
-		{keys: soulTemplateKeys{name: clitext.HostSoulArchitecteName, description: clitext.HostSoulArchitecteDescription, soul: clitext.HostSoulArchitecteSoul}},
+		{keys: soulTemplateKeys{name: clitext.HostSoulReviewerName, description: clitext.HostSoulReviewerDescription, soul: clitext.HostSoulReviewerSoul}, icon: "git-pull-request", starter: true},
+		{keys: soulTemplateKeys{name: clitext.HostSoulArtistName, description: clitext.HostSoulArtistDescription, soul: clitext.HostSoulArtistSoul}, icon: "image", tags: []string{"art"}, starter: true},
+		{keys: soulTemplateKeys{name: clitext.HostSoulBlankName, description: clitext.HostSoulBlankDescription, soul: clitext.HostSoulBlankSoul}, icon: "circle-dashed", starter: true},
+		{keys: soulTemplateKeys{name: clitext.HostSoulAuditorName, description: clitext.HostSoulAuditorDescription, soul: clitext.HostSoulAuditorSoul}},
+		{keys: soulTemplateKeys{name: clitext.HostSoulWriterName, description: clitext.HostSoulWriterDescription, soul: clitext.HostSoulWriterSoul}},
+		{keys: soulTemplateKeys{name: clitext.HostSoulTesterName, description: clitext.HostSoulTesterDescription, soul: clitext.HostSoulTesterSoul}},
+		{keys: soulTemplateKeys{name: clitext.HostSoulArchitectName, description: clitext.HostSoulArchitectDescription, soul: clitext.HostSoulArchitectSoul}},
 	}
 }
 

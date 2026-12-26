@@ -83,8 +83,8 @@ func (s *Store) Delete(name string) error {
 	if err = os.RemoveAll(home); err != nil {
 		return fmt.Errorf("delete agent %s: %w", name, err)
 	}
-	if err = s.releaseAvatars(released); err != nil {
-		return err
+	if releaseErr := s.releaseAvatars(released); releaseErr != nil {
+		return releaseErr
 	}
 	return s.retargetDefaultsLocked(name, "")
 }

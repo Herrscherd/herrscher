@@ -165,7 +165,7 @@ func readersOf(rel string) []string {
 }
 
 func permissionModeOf(home string) (string, error) {
-	raw, err := os.ReadFile(filepath.Join(home, settingsFile))
+	raw, err := os.ReadFile(filepath.Clean(filepath.Join(home, settingsFile)))
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}

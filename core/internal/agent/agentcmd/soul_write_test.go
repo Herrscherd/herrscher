@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
@@ -84,11 +85,23 @@ func TestSoulWriteRefusesAnEmptyDraft(t *testing.T) {
 	}
 }
 
-func TestSoulWriteRefusesADraftOverTheSoulBudget(t *testing.T) {
+func TestSoulWriteRefusesADraftOverTheSoulLimit(t *testing.T) {
 	opened := newDesk(t)
-	opened.drafter.answer = strings.Repeat("a", 1501)
-	if _, found := errors.AsType[*agent.SoulDraftTooLongError](opened.refused(t, "agent", "soul", "write", "--prompt", "rin")); !found {
-		t.Fatal("want SoulDraftTooLongError for a draft over the budget")
+	opened.drafter.answer = strings.Repeat("a", agent.MaxSoulRunes+1)
+	requireKey(t, opened.refused(t, "agent", "soul", "write", "--prompt", "rin"), clitext.HostErrSoulTooLong)
+}
+
+func TestSoulWriteRewritesASoulLongerThanAPhrase(t *testing.T) {
+	opened := newDesk(t)
+	opened.drafter.answer = "You are Rin."
+	opened.must(t, "agent", "soul", "write", "--prompt", "shorter", "--soul", strings.Repeat("a", agent.MaxSoulRunes))
+}
+
+func TestSoulWriteRefusesASoulOverTheSoulLimitBeforeTheTurn(t *testing.T) {
+	opened := newDesk(t)
+	requireKey(t, opened.refused(t, "agent", "soul", "write", "--prompt", "shorter", "--soul", strings.Repeat("a", agent.MaxSoulRunes+1)), clitext.HostErrSoulTooLong)
+	if len(opened.drafter.prompts) != 0 {
+		t.Fatal("a turn ran for a soul over the limit")
 	}
 }
 

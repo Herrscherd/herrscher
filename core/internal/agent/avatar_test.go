@@ -88,11 +88,11 @@ func TestAvatarVersionsKeepAtMostTwentyAndNeverTheCurrentOne(t *testing.T) {
 	if err != nil {
 		t.Fatalf("store current: %v", err)
 	}
-	if err := s.SetAvatar("rin", current); err != nil {
+	if err = s.SetAvatar("rin", current); err != nil {
 		t.Fatalf("set current: %v", err)
 	}
 	for shade := 1; shade <= MaxAvatarVersions+3; shade++ {
-		if _, err := s.StoreAvatar("rin", avatarPNG(t, 1, 1, uint8(shade))); err != nil {
+		if _, err = s.StoreAvatar("rin", avatarPNG(t, 1, 1, uint8(shade))); err != nil {
 			t.Fatalf("store %d: %v", shade, err)
 		}
 	}
@@ -256,5 +256,16 @@ func assertProfileValueField(t *testing.T, err error, field string) {
 	}
 	if valueErr.Field != field {
 		t.Fatalf("field = %q, want %q", valueErr.Field, field)
+	}
+}
+
+func TestRenderAvatarFrameKeepsOnePixelOfTheSmallestPicture(t *testing.T) {
+	rendered, err := RenderAvatarFrame(avatarPNG(t, 1, 1, 9), AvatarFrame{Zoom: maxFrameZoom})
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := png.DecodeConfig(bytes.NewReader(rendered))
+	if err != nil || config.Width != 1 || config.Height != 1 {
+		t.Fatalf("rendered = %dx%d, %v, want 1x1", config.Width, config.Height, err)
 	}
 }

@@ -258,6 +258,8 @@ func sessionPRKeys() map[Key][]string {
 }
 
 const (
+	agentWord   = "agent"
+	avatarWord  = "avatar"
 	sessionWord = "session"
 	prWord      = "pr"
 	issueWord   = "issue"

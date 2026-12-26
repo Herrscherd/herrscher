@@ -16,6 +16,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
 const (
@@ -122,6 +123,22 @@ func TestAvatarContentReadsABankAddressThroughTheConnector(t *testing.T) {
 	if got.Format != "png" || got.Data != base64.StdEncoding.EncodeToString(picture) {
 		t.Fatalf("content = %q %q, want the connector picture", got.Format, got.Data)
 	}
+}
+
+func TestAvatarContentRefusesABankPictureOverTheSideLimit(t *testing.T) {
+	d := deskWithRin(t)
+	d.plugin = func(context.Context, []string) (contracts.Result, error) {
+		return contracts.DataResult(map[string]any{"data": base64.StdEncoding.EncodeToString(pictureBytes(t, agent.MaxAvatarSide+1, 1))}), nil
+	}
+	requireKey(t, d.refused(t, "agent", "avatar", "content", "--value", bankAddress), clitext.HostErrAvatarSide)
+}
+
+func TestAvatarContentRefusesABankAnswerThatIsNotAPicture(t *testing.T) {
+	d := deskWithRin(t)
+	d.plugin = func(context.Context, []string) (contracts.Result, error) {
+		return contracts.DataResult(map[string]any{"data": base64.StdEncoding.EncodeToString([]byte("not a picture"))}), nil
+	}
+	requireKey(t, d.refused(t, "agent", "avatar", "content", "--value", bankAddress), clitext.HostErrAvatarFormat)
 }
 
 func TestAvatarContentRefusesAnEmojiValue(t *testing.T) {

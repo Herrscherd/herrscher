@@ -134,7 +134,7 @@ const (
 	HostErrSoulPromptEmpty          = "cli.host.err.soul_prompt_empty"
 	HostErrSoulPromptTooLong        = "cli.host.err.soul_prompt_too_long"
 	HostErrSoulDraftEmpty           = "cli.host.err.soul_draft_empty"
-	HostErrSoulDraftTooLong         = "cli.host.err.soul_draft_too_long"
+	HostErrSoulTooLong              = "cli.host.err.soul_too_long"
 	HostErrSoulDayCap               = "cli.host.err.soul_day_cap"
 	HostErrAgentValue               = "cli.host.err.agent_value"
 	HostErrAgentHasBot              = "cli.host.err.agent_has_bot"
@@ -232,29 +232,29 @@ const (
 	HostNotFound                    = "cli.host.not_found"
 	HostNotFoundNone                = "cli.host.not_found_none"
 
-	HostSoulCompanionName         = "cli.host.soul.template.companion.name"
-	HostSoulCompanionDescription  = "cli.host.soul.template.companion.description"
-	HostSoulRelecteurName         = "cli.host.soul.template.relecteur.name"
-	HostSoulRelecteurDescription  = "cli.host.soul.template.relecteur.description"
-	HostSoulRelecteurSoul         = "cli.host.soul.template.relecteur.soul"
-	HostSoulArtisteName           = "cli.host.soul.template.artiste.name"
-	HostSoulArtisteDescription    = "cli.host.soul.template.artiste.description"
-	HostSoulArtisteSoul           = "cli.host.soul.template.artiste.soul"
-	HostSoulVideName              = "cli.host.soul.template.vide.name"
-	HostSoulVideDescription       = "cli.host.soul.template.vide.description"
-	HostSoulVideSoul              = "cli.host.soul.template.vide.soul"
-	HostSoulRelectriceName        = "cli.host.soul.template.relectrice.name"
-	HostSoulRelectriceDescription = "cli.host.soul.template.relectrice.description"
-	HostSoulRelectriceSoul        = "cli.host.soul.template.relectrice.soul"
-	HostSoulRedactriceName        = "cli.host.soul.template.redactrice.name"
-	HostSoulRedactriceDescription = "cli.host.soul.template.redactrice.description"
-	HostSoulRedactriceSoul        = "cli.host.soul.template.redactrice.soul"
-	HostSoulTesteurName           = "cli.host.soul.template.testeur.name"
-	HostSoulTesteurDescription    = "cli.host.soul.template.testeur.description"
-	HostSoulTesteurSoul           = "cli.host.soul.template.testeur.soul"
-	HostSoulArchitecteName        = "cli.host.soul.template.architecte.name"
-	HostSoulArchitecteDescription = "cli.host.soul.template.architecte.description"
-	HostSoulArchitecteSoul        = "cli.host.soul.template.architecte.soul"
+	HostSoulCompanionName        = "cli.host.soul.template.companion.name"
+	HostSoulCompanionDescription = "cli.host.soul.template.companion.description"
+	HostSoulReviewerName         = "cli.host.soul.template.reviewer.name"
+	HostSoulReviewerDescription  = "cli.host.soul.template.reviewer.description"
+	HostSoulReviewerSoul         = "cli.host.soul.template.reviewer.soul"
+	HostSoulArtistName           = "cli.host.soul.template.artist.name"
+	HostSoulArtistDescription    = "cli.host.soul.template.artist.description"
+	HostSoulArtistSoul           = "cli.host.soul.template.artist.soul"
+	HostSoulBlankName            = "cli.host.soul.template.blank.name"
+	HostSoulBlankDescription     = "cli.host.soul.template.blank.description"
+	HostSoulBlankSoul            = "cli.host.soul.template.blank.soul"
+	HostSoulAuditorName          = "cli.host.soul.template.auditor.name"
+	HostSoulAuditorDescription   = "cli.host.soul.template.auditor.description"
+	HostSoulAuditorSoul          = "cli.host.soul.template.auditor.soul"
+	HostSoulWriterName           = "cli.host.soul.template.writer.name"
+	HostSoulWriterDescription    = "cli.host.soul.template.writer.description"
+	HostSoulWriterSoul           = "cli.host.soul.template.writer.soul"
+	HostSoulTesterName           = "cli.host.soul.template.tester.name"
+	HostSoulTesterDescription    = "cli.host.soul.template.tester.description"
+	HostSoulTesterSoul           = "cli.host.soul.template.tester.soul"
+	HostSoulArchitectName        = "cli.host.soul.template.architect.name"
+	HostSoulArchitectDescription = "cli.host.soul.template.architect.description"
+	HostSoulArchitectSoul        = "cli.host.soul.template.architect.soul"
 )
 
 func hostKeys() map[Key][]string {
@@ -407,7 +407,7 @@ func hostKeys() map[Key][]string {
 		HostErrSoulPromptEmpty:          nil,
 		HostErrSoulPromptTooLong:        {ParamCount, ParamLimit},
 		HostErrSoulDraftEmpty:           nil,
-		HostErrSoulDraftTooLong:         {ParamCount, ParamLimit},
+		HostErrSoulTooLong:              {ParamCount, ParamLimit},
 		HostErrSoulDayCap:               {ParamCap, ParamSpent},
 		HostErrAgentValue:               {ParamField, ParamValue},
 		HostErrAgentHasBot:              {ParamName},
@@ -485,26 +485,26 @@ func hostKeys() map[Key][]string {
 		HostNotFoundNone:                {ParamName},
 		HostSoulCompanionName:           nil,
 		HostSoulCompanionDescription:    nil,
-		HostSoulRelecteurName:           nil,
-		HostSoulRelecteurDescription:    nil,
-		HostSoulRelecteurSoul:           nil,
-		HostSoulArtisteName:             nil,
-		HostSoulArtisteDescription:      nil,
-		HostSoulArtisteSoul:             nil,
-		HostSoulVideName:                nil,
-		HostSoulVideDescription:         nil,
-		HostSoulVideSoul:                nil,
-		HostSoulRelectriceName:          nil,
-		HostSoulRelectriceDescription:   nil,
-		HostSoulRelectriceSoul:          nil,
-		HostSoulRedactriceName:          nil,
-		HostSoulRedactriceDescription:   nil,
-		HostSoulRedactriceSoul:          nil,
-		HostSoulTesteurName:             nil,
-		HostSoulTesteurDescription:      nil,
-		HostSoulTesteurSoul:             nil,
-		HostSoulArchitecteName:          nil,
-		HostSoulArchitecteDescription:   nil,
-		HostSoulArchitecteSoul:          nil,
+		HostSoulReviewerName:            nil,
+		HostSoulReviewerDescription:     nil,
+		HostSoulReviewerSoul:            nil,
+		HostSoulArtistName:              nil,
+		HostSoulArtistDescription:       nil,
+		HostSoulArtistSoul:              nil,
+		HostSoulBlankName:               nil,
+		HostSoulBlankDescription:        nil,
+		HostSoulBlankSoul:               nil,
+		HostSoulAuditorName:             nil,
+		HostSoulAuditorDescription:      nil,
+		HostSoulAuditorSoul:             nil,
+		HostSoulWriterName:              nil,
+		HostSoulWriterDescription:       nil,
+		HostSoulWriterSoul:              nil,
+		HostSoulTesterName:              nil,
+		HostSoulTesterDescription:       nil,
+		HostSoulTesterSoul:              nil,
+		HostSoulArchitectName:           nil,
+		HostSoulArchitectDescription:    nil,
+		HostSoulArchitectSoul:           nil,
 	}
 }

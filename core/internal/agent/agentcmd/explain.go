@@ -39,8 +39,8 @@ func (c commands) explain(err error) error {
 	if errors.Is(err, agent.ErrSoulDraftEmpty) {
 		return c.failure(err, clitext.HostErrSoulDraftEmpty, nil)
 	}
-	if long, found := errors.AsType[*agent.SoulDraftTooLongError](err); found {
-		return c.failure(err, clitext.HostErrSoulDraftTooLong, clitext.Params{clitext.ParamCount: long.Runes, clitext.ParamLimit: long.Limit})
+	if long, found := errors.AsType[*agent.SoulTooLongError](err); found {
+		return c.failure(err, clitext.HostErrSoulTooLong, clitext.Params{clitext.ParamCount: long.Runes, clitext.ParamLimit: long.Limit})
 	}
 	if capped, found := errors.AsType[*agent.SoulDayCapError](err); found {
 		return c.failure(err, clitext.HostErrSoulDayCap, clitext.Params{clitext.ParamCap: capped.Cap, clitext.ParamSpent: capped.Spent})

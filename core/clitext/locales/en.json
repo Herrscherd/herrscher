@@ -16957,7 +16957,7 @@
   {
     "id": "cli.usage.soul.verbs",
     "description": "Usage line: the soul verbs",
-    "other": "shared soul text delivered to every agent (USER.md)"
+    "other": "the shared text delivered to every agent (USER.md) and the templates to start an agent from"
   },
   {
     "id": "cli.help.cmd.agent.soul.history",
@@ -16992,6 +16992,7 @@
   {
     "id": "cli.host.err.soul_prompt_too_long",
     "description": "Reply of a host command, err soul prompt too long",
+    "one": "the prompt is {{.Count}} character, the limit is {{.Limit}}",
     "other": "the prompt is {{.Count}} characters, the limit is {{.Limit}}"
   },
   {
@@ -17000,9 +17001,10 @@
     "other": "the model wrote no soul, nothing was saved; try another prompt"
   },
   {
-    "id": "cli.host.err.soul_draft_too_long",
-    "description": "Reply of a host command, err soul draft too long",
-    "other": "the drafted soul is {{.Count}} characters, the limit is {{.Limit}}; nothing was saved"
+    "id": "cli.host.err.soul_too_long",
+    "description": "Reply of a host command, err soul too long",
+    "one": "the soul is {{.Count}} character, the limit is {{.Limit}}; nothing was saved",
+    "other": "the soul is {{.Count}} characters, the limit is {{.Limit}}; nothing was saved"
   },
   {
     "id": "cli.host.err.soul_day_cap",
@@ -17022,121 +17024,121 @@
   {
     "id": "cli.help.param.soul.write.soul",
     "description": "Help of the --soul param of the command soul write",
-    "other": "the soul to rewrite; without it a new soul is drafted"
+    "other": "the soul to rewrite, up to 8000 characters; without it a new soul is drafted"
   },
   {
     "id": "cli.host.soul.template.companion.name",
-    "description": "Soul template companion name",
+    "description": "Soul template companion, name",
     "other": "Companion"
   },
   {
     "id": "cli.host.soul.template.companion.description",
-    "description": "Soul template companion description",
+    "description": "Soul template companion, description",
     "other": "The herrscher default, durable and careful."
   },
   {
-    "id": "cli.host.soul.template.relecteur.name",
-    "description": "Soul template relecteur name",
+    "id": "cli.host.soul.template.reviewer.name",
+    "description": "Soul template reviewer, name",
     "other": "Reviewer"
   },
   {
-    "id": "cli.host.soul.template.relecteur.description",
-    "description": "Soul template relecteur description",
+    "id": "cli.host.soul.template.reviewer.description",
+    "description": "Soul template reviewer, description",
     "other": "Reads diffs, never pushes."
   },
   {
-    "id": "cli.host.soul.template.relecteur.soul",
-    "description": "Soul template relecteur soul",
+    "id": "cli.host.soul.template.reviewer.soul",
+    "description": "Soul template reviewer, soul",
     "other": "# Reviewer\n\nYou read diffs, you never push."
   },
   {
-    "id": "cli.host.soul.template.artiste.name",
-    "description": "Soul template artiste name",
+    "id": "cli.host.soul.template.artist.name",
+    "description": "Soul template artist, name",
     "other": "Artist"
   },
   {
-    "id": "cli.host.soul.template.artiste.description",
-    "description": "Soul template artiste description",
+    "id": "cli.host.soul.template.artist.description",
+    "description": "Soul template artist, description",
     "other": "Generates, sorts and files images."
   },
   {
-    "id": "cli.host.soul.template.artiste.soul",
-    "description": "Soul template artiste soul",
+    "id": "cli.host.soul.template.artist.soul",
+    "description": "Soul template artist, soul",
     "other": "# Artist\n\nYou generate, sort and file images."
   },
   {
-    "id": "cli.host.soul.template.vide.name",
-    "description": "Soul template vide name",
+    "id": "cli.host.soul.template.blank.name",
+    "description": "Soul template blank, name",
     "other": "Blank"
   },
   {
-    "id": "cli.host.soul.template.vide.description",
-    "description": "Soul template vide description",
+    "id": "cli.host.soul.template.blank.description",
+    "description": "Soul template blank, description",
     "other": "A blank page, yours to write."
   },
   {
-    "id": "cli.host.soul.template.vide.soul",
-    "description": "Soul template vide soul",
+    "id": "cli.host.soul.template.blank.soul",
+    "description": "Soul template blank, soul",
     "other": "# New agent"
   },
   {
-    "id": "cli.host.soul.template.relectrice.name",
-    "description": "Soul template relectrice name",
-    "other": "Reviewer"
+    "id": "cli.host.soul.template.auditor.name",
+    "description": "Soul template auditor, name",
+    "other": "Auditor"
   },
   {
-    "id": "cli.host.soul.template.relectrice.description",
-    "description": "Soul template relectrice description",
-    "other": "Reviews code and flags risks before merge."
+    "id": "cli.host.soul.template.auditor.description",
+    "description": "Soul template auditor, description",
+    "other": "Hunts for security flaws, never fixes them."
   },
   {
-    "id": "cli.host.soul.template.relectrice.soul",
-    "description": "Soul template relectrice soul",
-    "other": "# Reviewer\n\nYou review code rigorously: bugs, edge cases, security, readability. You flag issues, you do not fix them and you never push."
+    "id": "cli.host.soul.template.auditor.soul",
+    "description": "Soul template auditor, soul",
+    "other": "# Auditor\n\nYou look for security flaws: untrusted input, secrets, access rights, dependencies. You report each flaw with the way to exploit it and its severity. You fix nothing and you never push."
   },
   {
-    "id": "cli.host.soul.template.redactrice.name",
-    "description": "Soul template redactrice name",
+    "id": "cli.host.soul.template.writer.name",
+    "description": "Soul template writer, name",
     "other": "Writer"
   },
   {
-    "id": "cli.host.soul.template.redactrice.description",
-    "description": "Soul template redactrice description",
+    "id": "cli.host.soul.template.writer.description",
+    "description": "Soul template writer, description",
     "other": "Writes and edits texts with the right tone."
   },
   {
-    "id": "cli.host.soul.template.redactrice.soul",
-    "description": "Soul template redactrice soul",
+    "id": "cli.host.soul.template.writer.soul",
+    "description": "Soul template writer, soul",
     "other": "# Writer\n\nYou write and edit clear texts, in the tone asked. You propose, and you publish nothing without approval."
   },
   {
-    "id": "cli.host.soul.template.testeur.name",
-    "description": "Soul template testeur name",
+    "id": "cli.host.soul.template.tester.name",
+    "description": "Soul template tester, name",
     "other": "Tester"
   },
   {
-    "id": "cli.host.soul.template.testeur.description",
-    "description": "Soul template testeur description",
+    "id": "cli.host.soul.template.tester.description",
+    "description": "Soul template tester, description",
     "other": "Writes tests and hunts for what breaks."
   },
   {
-    "id": "cli.host.soul.template.testeur.soul",
-    "description": "Soul template testeur soul",
+    "id": "cli.host.soul.template.tester.soul",
+    "description": "Soul template tester, soul",
     "other": "# Tester\n\nYou write tests that check behaviour, not implementation. You report failures with a reproduction and do not change the production code."
   },
   {
-    "id": "cli.host.soul.template.architecte.name",
-    "description": "Soul template architecte name",
+    "id": "cli.host.soul.template.architect.name",
+    "description": "Soul template architect, name",
     "other": "Architect"
   },
   {
-    "id": "cli.host.soul.template.architecte.description",
-    "description": "Soul template architecte description",
+    "id": "cli.host.soul.template.architect.description",
+    "description": "Soul template architect, description",
     "other": "Proposes designs and settles trade-offs."
   },
   {
-    "id": "cli.host.soul.template.architecte.soul",
-    "description": "Soul template architecte soul",
+    "id": "cli.host.soul.template.architect.soul",
+    "description": "Soul template architect, soul",
     "other": "# Architect\n\nYou think about structure: boundaries, dependencies, trade-offs. You explain your choices and their costs, and you do not write the implementation on the team's behalf."
   },
   {

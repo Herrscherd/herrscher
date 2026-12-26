@@ -24,7 +24,7 @@ func TestSoulTemplatesAreTheEightStartingPointsInOrder(t *testing.T) {
 		{"Reviewer", "git-pull-request", true},
 		{"Artist", "image", true},
 		{"Blank", "circle-dashed", true},
-		{"Reviewer", "", false},
+		{"Auditor", "", false},
 		{"Writer", "", false},
 		{"Tester", "", false},
 		{"Architect", "", false},

@@ -14,6 +14,7 @@ const (
 	turnRight             = 90
 	turnHalf              = 180
 	turnLeft              = 270
+	centeredSides         = 2
 )
 
 // RenderAvatarFrame crops a picture to the square around the circle the framing shows, turns it clockwise by the framing's turn, and returns it as a PNG.
@@ -35,36 +36,37 @@ func RenderAvatarFrame(content []byte, frame AvatarFrame) ([]byte, error) {
 func renderFrame(source image.Image, frame AvatarFrame) *image.RGBA {
 	bounds := source.Bounds()
 	side := min(bounds.Dx(), bounds.Dy())
-	left, top, size := circleIn(frame, side)
-	originX := bounds.Min.X + (bounds.Dx()-side)/2 + left
-	originY := bounds.Min.Y + (bounds.Dy()-side)/2 + top
+	shown := squareAroundCircle(frame, side)
+	size := shown.Dx()
+	origin := bounds.Min.Add(image.Pt(bounds.Dx()-side, bounds.Dy()-side).Div(centeredSides)).Add(shown.Min)
 	out := image.NewRGBA(image.Rect(0, 0, size, size))
-	for dy := range size {
-		for dx := range size {
-			sx, sy := turnedPoint(frame.Turn, size, dx, dy)
-			out.Set(dx, dy, source.At(originX+sx, originY+sy))
+	for row := range size {
+		for column := range size {
+			from := origin.Add(turnedPoint(frame.Turn, size, image.Pt(column, row)))
+			out.Set(column, row, source.At(from.X, from.Y))
 		}
 	}
 	return out
 }
 
-func circleIn(frame AvatarFrame, side int) (int, int, int) {
+func squareAroundCircle(frame AvatarFrame, side int) image.Rectangle {
 	radius := side * circleRadiusPercent / frame.Zoom
-	start := float64(side)/2 - float64(radius)
+	start := float64(side)/centeredSides - float64(radius)
 	left := int(math.Floor(start + frame.X*float64(side)/circleDiameterPercent))
 	top := int(math.Floor(start + frame.Y*float64(side)/circleDiameterPercent))
-	return left, top, radius * 2
+	size := max(radius+radius, 1)
+	return image.Rect(left, top, left+size, top+size)
 }
 
-func turnedPoint(turn, size, dx, dy int) (int, int) {
+func turnedPoint(turn, size int, shown image.Point) image.Point {
 	last := size - 1
 	switch turn {
 	case turnRight:
-		return dy, last - dx
+		return image.Pt(shown.Y, last-shown.X)
 	case turnHalf:
-		return last - dx, last - dy
+		return image.Pt(last-shown.X, last-shown.Y)
 	case turnLeft:
-		return last - dy, dx
+		return image.Pt(last-shown.Y, shown.X)
 	}
-	return dx, dy
+	return shown
 }

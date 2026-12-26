@@ -51,7 +51,7 @@ type SoulDrafter interface {
 	Draft(ctx context.Context, prompt string) (string, error)
 }
 
-// Needs is everything the commands are built from. Language is the language of the operator. Memories counts what an agent remembers, and answers false when the count is not known or the caller may not have it. Soul writes drafts of souls.
+// Needs is everything the commands are built from. Language is the language of the operator. Memories counts what an agent remembers, and answers false when the count is not known or the caller may not have it. Plugin dispatches a command as the caller, which is how the picture of a connector is read. Soul writes drafts of souls.
 type Needs struct {
 	Messages *clitext.Messages
 	Language func() i18n.Language
@@ -111,7 +111,7 @@ func (c commands) family() (contracts.FamilyNode, error) {
 			cli.TreeName(verbSoul, &failures),
 			leaf(verbHistory, contracts.EffectRead, c.soulHistory).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
 				Param(paramName, clitext.CmdParamAgentShowName, true).Operand(),
-			contracts.Leaf(cli.TreeName(verbWrite, &failures), contracts.EffectRead, c.explained(c.writeSoul)).Role(contracts.RoleOperator).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Bound(agent.SoulDraftTimeout).
+			contracts.Leaf(cli.TreeName(verbWrite, &failures), contracts.EffectWrite, c.explained(c.writeSoul)).Access(agentResource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Bound(agent.SoulDraftTimeout).
 				Param(paramPrompt, clitext.CmdParamSoulWritePrompt, true).
 				Param(paramSoul, clitext.CmdParamSoulWriteSoul, false),
 		),

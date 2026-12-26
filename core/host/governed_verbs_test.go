@@ -121,6 +121,7 @@ func governedLevels() map[string]contracts.Level {
 	m["agent set-model"] = contracts.LevelWrite
 	m["agent set-reply"] = contracts.LevelWrite
 	m["agent set-soul"] = contracts.LevelWrite
+	m["agent soul write"] = contracts.LevelWrite
 	m["agent set-tags"] = contracts.LevelWrite
 	m["soul set-shared"] = contracts.LevelWrite
 	m["attach"] = contracts.LevelRead
@@ -316,6 +317,11 @@ func TestGovernedDecisionsOnTheRealRegistry(t *testing.T) {
 	}{
 		{"agent set-soul", authz.Human(authz.RoleOwner), true},
 		{"agent set-soul", authz.Human(authz.RoleMember), false},
+		{"agent soul write", authz.Human(authz.RoleOperator), true},
+		{"agent soul write", authz.Human(authz.RoleMember), false},
+		{"agent avatar store", authz.Human(authz.RoleOperator), true},
+		{"agent avatar store", authz.Human(authz.RoleMember), false},
+		{"agent avatar frame", authz.Human(authz.RoleMember), false},
 		{"agent list", authz.Human(authz.RoleViewer), true},
 		{"agent show", authz.Human(authz.RoleViewer), true},
 		{"soul set-shared", authz.Human(authz.RoleOperator), true},

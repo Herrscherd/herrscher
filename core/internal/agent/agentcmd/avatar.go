@@ -9,6 +9,8 @@ import (
 	"io"
 	"math"
 	"os"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -21,19 +23,18 @@ import (
 )
 
 const (
-	verbAvatar    = "avatar"
-	verbStore     = "store"
-	verbVersions  = "versions"
-	verbFrame     = "frame"
-	verbContent   = "content"
-	paramFile     = "file"
-	paramZoom     = "zoom"
-	paramTurn     = "turn"
-	paramX        = "x"
-	paramY        = "y"
-	paramBank     = "bank"
-	paramHash     = "hash"
-	operationRead = "content"
+	verbAvatar   = "avatar"
+	verbStore    = "store"
+	verbVersions = "versions"
+	verbFrame    = "frame"
+	verbContent  = "content"
+	paramFile    = "file"
+	paramZoom    = "zoom"
+	paramTurn    = "turn"
+	paramX       = "x"
+	paramY       = "y"
+	paramBank    = "bank"
+	paramHash    = "hash"
 )
 
 var (
@@ -50,7 +51,7 @@ type avatarContentView struct {
 	Data   string `json:"data"`
 }
 
-type bankPicture struct {
+type servedPicture struct {
 	Data string `json:"data"`
 }
 
@@ -102,7 +103,7 @@ func (c commands) avatarStore(_ context.Context, input contracts.Input) (contrac
 }
 
 func readPictureFile(path string) ([]byte, error) {
-	file, err := os.Open(path)
+	file, err := os.Open(filepath.Clean(path))
 	if err != nil {
 		return nil, fmt.Errorf("open picture: %w", err)
 	}
@@ -161,6 +162,10 @@ func (c commands) avatarContent(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	format, err := agent.CheckPicture(content)
+	if err != nil {
+		return contracts.Result{}, err
+	}
 	if framed(input) {
 		frame, frameErr := frameOf(input)
 		if frameErr != nil {
@@ -170,27 +175,25 @@ func (c commands) avatarContent(ctx context.Context, input contracts.Input) (con
 		if err != nil {
 			return contracts.Result{}, err
 		}
-	}
-	format, err := agent.AvatarFormat(content)
-	if err != nil {
-		return contracts.Result{}, err
+		format = agent.PicturePNG
 	}
 	view := avatarContentView{Format: format, Data: base64.StdEncoding.EncodeToString(content)}
 	return rendered(view, c.text(clitext.HostAgentAvatarContent, clitext.Params{clitext.ParamFormat: format})), nil
 }
 
 func (c commands) avatarPicture(ctx context.Context, value string) ([]byte, error) {
-	if family, bank, hash, found := agent.BankValue(value); found {
-		return c.bankPicture(ctx, family, bank, hash)
+	if picture, found := agent.ParseBankPicture(value); found {
+		return c.bankPicture(ctx, picture)
 	}
 	return c.Agents.ReadAvatar(value)
 }
 
-func (c commands) bankPicture(ctx context.Context, family, bank, hash string) ([]byte, error) {
+func (c commands) bankPicture(ctx context.Context, picture agent.BankPicture) ([]byte, error) {
 	if c.Plugin == nil {
 		return nil, &agent.AvatarRefusedError{Reason: agent.AvatarRefusedMissing}
 	}
-	result, err := c.Plugin(ctx, []string{family, operationRead, "--" + paramBank, bank, "--" + paramHash, hash})
+	args := slices.Concat([]string{picture.Family, verbContent}, cli.FlagArg(paramBank, picture.Bank), cli.FlagArg(paramHash, picture.Hash))
+	result, err := c.Plugin(ctx, args)
 	if err != nil {
 		return nil, err
 	}
@@ -198,11 +201,11 @@ func (c commands) bankPicture(ctx context.Context, family, bank, hash string) ([
 	if err != nil {
 		return nil, fmt.Errorf("encode bank picture: %w", err)
 	}
-	var picture bankPicture
-	if err := json.Unmarshal(encoded, &picture); err != nil {
+	var served servedPicture
+	if err = json.Unmarshal(encoded, &served); err != nil {
 		return nil, fmt.Errorf("decode bank picture: %w", err)
 	}
-	content, err := base64.StdEncoding.DecodeString(picture.Data)
+	content, err := base64.StdEncoding.DecodeString(served.Data)
 	if err != nil {
 		return nil, &agent.AvatarRefusedError{Reason: agent.AvatarRefusedFormat}
 	}
@@ -227,15 +230,15 @@ func frameOf(input contracts.Input) (agent.AvatarFrame, error) {
 	if err != nil {
 		return agent.AvatarFrame{}, err
 	}
-	x, err := floatParam(input, paramX)
+	offsetX, err := floatParam(input, paramX)
 	if err != nil {
 		return agent.AvatarFrame{}, err
 	}
-	y, err := floatParam(input, paramY)
+	offsetY, err := floatParam(input, paramY)
 	if err != nil {
 		return agent.AvatarFrame{}, err
 	}
-	return agent.AvatarFrame{Zoom: zoom, Turn: turn, X: x, Y: y}, nil
+	return agent.AvatarFrame{Zoom: zoom, Turn: turn, X: offsetX, Y: offsetY}, nil
 }
 
 func intParam(input contracts.Input, param string) (int, error) {

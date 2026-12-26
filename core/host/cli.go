@@ -224,7 +224,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	lifecycle, lifecycleErr := sessionLifecycleCommands(hdl, sessions.messages, options.live.Get, hostState, asked, sessions, placer, sup, partDir, moves)
+	lifecycle, lifecycleErr := sessionLifecycleCommands(hdl, sessions.messages, options.live.Get, hostState, asked, sessions, placer, sup, partDir, moves, approvals)
 	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, asked, access, schedSlot, desk, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle), placer.accountEndFor))
 	if err != nil {
 		return hostDeps{}, err

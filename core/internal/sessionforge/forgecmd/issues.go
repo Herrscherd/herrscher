@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -28,15 +29,16 @@ const (
 )
 
 type issueView struct {
-	Number int         `json:"number"`
-	Title  string      `json:"title"`
-	State  string      `json:"state"`
-	URL    string      `json:"url"`
-	Author string      `json:"author"`
-	Labels []string    `json:"labels"`
-	Body   string      `json:"body,omitempty"`
-	Tasks  *issueTasks `json:"tasks,omitempty"`
-	Branch string      `json:"branch"`
+	Number    int         `json:"number"`
+	Title     string      `json:"title"`
+	State     string      `json:"state"`
+	URL       string      `json:"url"`
+	Author    string      `json:"author"`
+	Labels    []string    `json:"labels"`
+	UpdatedAt string      `json:"updatedAt,omitempty"`
+	Body      string      `json:"body,omitempty"`
+	Tasks     *issueTasks `json:"tasks,omitempty"`
+	Branch    string      `json:"branch"`
 }
 
 type issueTasks struct {
@@ -186,6 +188,9 @@ func viewOfIssue(issue contracts.Issue) issueView {
 		Labels: labels,
 		Body:   issue.Body,
 		Branch: sessionforge.IssueBranch(issue),
+	}
+	if !issue.UpdatedAt.IsZero() {
+		view.UpdatedAt = issue.UpdatedAt.UTC().Format(time.RFC3339)
 	}
 	if tally := forge.CountTasks(issue.Body); tally.Total > 0 {
 		view.Tasks = &issueTasks{Done: tally.Checked, Total: tally.Total}

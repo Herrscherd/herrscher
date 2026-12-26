@@ -84,16 +84,17 @@ var (
 
 // Result is the weight of one server's tool definitions, or the reason it has none. Cause is set when the server was not measured, and also when it was measured but did not stop cleanly, in which case Measured stays true. Detail is the Go error text, a machine field for --json only, and Stderr is the raw tail of the server's own stderr, up to StderrTailBytes, which is data from a third party: the caller masks and cuts it before it is shown.
 type Result struct {
-	Name      string   `json:"name"`
-	Transport string   `json:"transport"`
-	Measured  bool     `json:"measured"`
-	Tools     int      `json:"tools"`
-	Bytes     int      `json:"bytes"`
-	Tokens    int      `json:"tokens"`
-	ToolNames []string `json:"tool_names,omitempty"`
-	Cause     Cause    `json:"cause,omitempty"`
-	Detail    string   `json:"detail,omitempty"`
-	Stderr    string   `json:"stderr,omitempty"`
+	Name        string   `json:"name"`
+	Transport   string   `json:"transport"`
+	Measured    bool     `json:"measured"`
+	Tools       int      `json:"tools"`
+	Bytes       int      `json:"bytes"`
+	Tokens      int      `json:"tokens"`
+	ToolNames   []string `json:"tool_names,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Cause       Cause    `json:"cause,omitempty"`
+	Detail      string   `json:"detail,omitempty"`
+	Stderr      string   `json:"stderr,omitempty"`
 }
 
 type failure struct {
@@ -173,6 +174,7 @@ func Measure(ctx context.Context, server mcp.Server, timeout time.Duration, opts
 		return result
 	}
 	fillWeight(&result, outcome.tools)
+	result.Description = outcome.description
 	if outcome.stop != nil {
 		result.Cause = CauseStop
 		result.Detail = outcome.stop.Error()
@@ -264,10 +266,11 @@ func causeOf(err error) Cause {
 }
 
 type outcome struct {
-	tools  []json.RawMessage
-	stderr string
-	err    error
-	stop   error
+	tools       []json.RawMessage
+	description string
+	stderr      string
+	err         error
+	stop        error
 }
 
 func serve(ctx context.Context, server mcp.Server, timeout time.Duration, cfg settings) outcome {
@@ -282,10 +285,10 @@ func serve(ctx context.Context, server mcp.Server, timeout time.Duration, cfg se
 	if err != nil {
 		return outcome{err: startFailure(runCtx, err)}
 	}
-	tools, listErr := listTools(runCtx, session)
+	served, listErr := listTools(runCtx, session)
 	cancel()
 	stopErr := session.stop()
-	return outcome{tools: tools, stderr: session.stderrTail(), err: listErr, stop: stopErr}
+	return outcome{tools: served.tools, description: served.description, stderr: session.stderrTail(), err: listErr, stop: stopErr}
 }
 
 func startFailure(ctx context.Context, err error) error {

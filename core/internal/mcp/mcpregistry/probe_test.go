@@ -26,3 +26,15 @@ func TestTheJournalMasksASecretStraddlingTheStderrWindow(t *testing.T) {
 		}
 	}
 }
+
+func TestRecordProbeStoresTheDescriptionOfAMeasuredServerOnly(t *testing.T) {
+	var stored mcp.Record
+	recordProbe(&stored, mcpweight.Result{Measured: true, Description: "Reads notes."}, nil)
+	if stored.Description != "Reads notes." {
+		t.Fatalf("Description = %q, want the measured description", stored.Description)
+	}
+	recordProbe(&stored, mcpweight.Result{Cause: mcpweight.CauseProtocol}, nil)
+	if stored.Description != "" {
+		t.Fatalf("Description = %q after a failed probe, want empty", stored.Description)
+	}
+}

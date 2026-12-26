@@ -75,6 +75,7 @@ const (
 	cliDirectory             = "core/cli"
 	lifecycleDirectory       = "core/internal/session/lifecycle"
 	sessionCommandsDirectory = "core/internal/session/sessioncmd"
+	sessionGitDirectory      = "core/internal/sessiongit/gitcmd"
 	cliRegistry              = "registry.go"
 	membenchDirectory        = "tools/membench"
 	contextabDirectory       = "tools/contextab"

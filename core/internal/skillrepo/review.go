@@ -46,11 +46,6 @@ func (s *Service) due(follow skilllibrary.Follow) bool {
 	return follow.Checked.After(now) || now.Sub(follow.Checked) >= reviewPeriod
 }
 
-// ReviewDue checks once each followed repository whose last check is at least a day old, under permit, and returns the outcomes of the checks it made.
-func (s *Service) ReviewDue(ctx context.Context, permit skilllibrary.Permit) ([]Outcome, error) {
-	return s.review(ctx, permit, attempts{})
-}
-
 func (s *Service) review(ctx context.Context, permit skilllibrary.Permit, tried attempts) ([]Outcome, error) {
 	follows, err := s.lib.Follows()
 	if err != nil {

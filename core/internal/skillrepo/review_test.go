@@ -74,9 +74,9 @@ func TestReviewLeavesARepositoryCheckedLessThanADayAgo(t *testing.T) {
 	changeNotes(t, repo, "changed within the day")
 	clock.advance(24*time.Hour - time.Minute)
 
-	outcomes, err := service.ReviewDue(context.Background(), allowAll)
+	outcomes, err := service.review(context.Background(), allowAll, attempts{})
 	if err != nil || len(outcomes) != 0 {
-		t.Fatalf("ReviewDue = %d outcomes, %v; want none before a day", len(outcomes), err)
+		t.Fatalf("review = %d outcomes, %v; want none before a day", len(outcomes), err)
 	}
 	if openedNotesProposals(t, lib) != 0 || !storedFollow(t, lib, follow.ID).Checked.Equal(fixedClock()) {
 		t.Fatal("a repository checked less than a day ago was read again")
@@ -91,9 +91,9 @@ func TestReviewProposesAChangedSkillOnceADayHasPassed(t *testing.T) {
 	changeNotes(t, repo, "changed after a day")
 	clock.advance(24 * time.Hour)
 
-	outcomes, err := service.ReviewDue(context.Background(), allowAll)
+	outcomes, err := service.review(context.Background(), allowAll, attempts{})
 	if err != nil || len(outcomes) != 1 || outcomes[0].Err != nil {
-		t.Fatalf("ReviewDue = %+v, %v; want one clean outcome", outcomes, err)
+		t.Fatalf("review = %+v, %v; want one clean outcome", outcomes, err)
 	}
 	if openedNotesProposals(t, lib) != 1 {
 		t.Fatal("the changed skill was not proposed")
@@ -119,9 +119,9 @@ func TestReviewCreatesNoSkillFromANewUpstreamSkill(t *testing.T) {
 	commitUpstream(t, repo, "add extra")
 	clock.advance(24 * time.Hour)
 
-	outcomes, err := service.ReviewDue(context.Background(), allowAll)
+	outcomes, err := service.review(context.Background(), allowAll, attempts{})
 	if err != nil || len(outcomes) != 1 {
-		t.Fatalf("ReviewDue = %d outcomes, %v", len(outcomes), err)
+		t.Fatalf("review = %d outcomes, %v", len(outcomes), err)
 	}
 	report := outcomes[0].Report
 	if len(report.Created) != 0 || len(report.Announced) != 1 || report.Announced[0] != "extra" {
@@ -149,9 +149,9 @@ func TestReviewKeepsAFailureAsTheCheckAndDoesNotRetryItBeforeADay(t *testing.T) 
 	commitUpstream(t, healthy, "change other")
 	clock.advance(24 * time.Hour)
 
-	outcomes, err := service.ReviewDue(context.Background(), allowAll)
+	outcomes, err := service.review(context.Background(), allowAll, attempts{})
 	if err != nil || len(outcomes) != 2 {
-		t.Fatalf("ReviewDue = %d outcomes, %v; want both repositories checked", len(outcomes), err)
+		t.Fatalf("review = %d outcomes, %v; want both repositories checked", len(outcomes), err)
 	}
 	if outcomes[0].Err == nil || outcomes[1].Err != nil {
 		t.Fatalf("outcomes = %v, %v; want the broken one to fail and the other to pass", outcomes[0].Err, outcomes[1].Err)
@@ -164,9 +164,9 @@ func TestReviewKeepsAFailureAsTheCheckAndDoesNotRetryItBeforeADay(t *testing.T) 
 	}
 
 	clock.advance(23 * time.Hour)
-	outcomes, err = service.ReviewDue(context.Background(), allowAll)
+	outcomes, err = service.review(context.Background(), allowAll, attempts{})
 	if err != nil || len(outcomes) != 0 {
-		t.Fatalf("ReviewDue after a failure = %d outcomes, %v; want none before a day", len(outcomes), err)
+		t.Fatalf("review after a failure = %d outcomes, %v; want none before a day", len(outcomes), err)
 	}
 }
 
@@ -179,9 +179,9 @@ func TestReviewKeepsItsCadenceAcrossARestart(t *testing.T) {
 	clock.advance(time.Hour)
 
 	restarted, _ := newMovingService(t, DefaultLimits(), libDir, clock)
-	outcomes, err := restarted.ReviewDue(context.Background(), allowAll)
+	outcomes, err := restarted.review(context.Background(), allowAll, attempts{})
 	if err != nil || len(outcomes) != 0 {
-		t.Fatalf("ReviewDue after a restart = %d outcomes, %v; want none within the day", len(outcomes), err)
+		t.Fatalf("review after a restart = %d outcomes, %v; want none within the day", len(outcomes), err)
 	}
 }
 
@@ -195,9 +195,9 @@ func TestReviewRunsAFollowDatedAfterNowAtOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	outcomes, err := service.ReviewDue(context.Background(), allowAll)
+	outcomes, err := service.review(context.Background(), allowAll, attempts{})
 	if err != nil || len(outcomes) != 1 {
-		t.Fatalf("ReviewDue with a future date = %d outcomes, %v; want the follow reviewed", len(outcomes), err)
+		t.Fatalf("review with a future date = %d outcomes, %v; want the follow reviewed", len(outcomes), err)
 	}
 	if !storedFollow(t, lib, follow.ID).Checked.Equal(clock.at) {
 		t.Fatal("the future date was kept instead of the instant of the review")
@@ -226,9 +226,9 @@ func TestReviewLeavesARepositoryBusyWhenTheLockIsHeld(t *testing.T) {
 	}
 	defer release()
 
-	outcomes, err := service.ReviewDue(context.Background(), allowAll)
+	outcomes, err := service.review(context.Background(), allowAll, attempts{})
 	if err != nil || len(outcomes) != 0 {
-		t.Fatalf("ReviewDue under a held lock = %d outcomes, %v; want none and no error", len(outcomes), err)
+		t.Fatalf("review under a held lock = %d outcomes, %v; want none and no error", len(outcomes), err)
 	}
 	if stored := storedFollow(t, lib, follow.ID); stored.Error != "" || !stored.Checked.Equal(fixedClock()) {
 		t.Fatalf("a busy review recorded something: %+v", stored)
@@ -267,12 +267,12 @@ func TestReviewStopsAtShutdownWithoutRecordingTheCut(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(100*time.Millisecond, cancel)
 	started := time.Now()
-	outcomes, err := service.ReviewDue(ctx, allowAll)
+	outcomes, err := service.review(ctx, allowAll, attempts{})
 	if elapsed := time.Since(started); elapsed > 20*time.Second {
-		t.Fatalf("ReviewDue took %v after the shutdown, want a quick return", elapsed)
+		t.Fatalf("review took %v after the shutdown, want a quick return", elapsed)
 	}
 	if err != nil || len(outcomes) != 1 || !errors.Is(outcomes[0].Err, context.Canceled) {
-		t.Fatalf("ReviewDue = %+v, %v; want the cut check reported as cancelled", outcomes, err)
+		t.Fatalf("review = %+v, %v; want the cut check reported as cancelled", outcomes, err)
 	}
 	stored := storedFollow(t, lib, follow.ID)
 	if stored.Error != "" || !stored.Checked.Equal(fixedClock()) {
@@ -288,9 +288,9 @@ func TestReviewWithNoFollowCreatesNoDirectory(t *testing.T) {
 	clock := &movingClock{at: fixedClock()}
 	service, _ := newMovingService(t, DefaultLimits(), t.TempDir(), clock)
 
-	outcomes, err := service.ReviewDue(context.Background(), allowAll)
+	outcomes, err := service.review(context.Background(), allowAll, attempts{})
 	if err != nil || len(outcomes) != 0 {
-		t.Fatalf("ReviewDue with no follow = %d outcomes, %v", len(outcomes), err)
+		t.Fatalf("review with no follow = %d outcomes, %v", len(outcomes), err)
 	}
 	if _, statErr := os.Stat(service.dir); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("work directory after a review with no follow: %v, want none", statErr)

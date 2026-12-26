@@ -8725,14 +8725,24 @@
     "other": "l'hôte répond déjà, rien n'a été démarré"
   },
   {
-    "id": "cli.host.fault.start_failed",
-    "description": "Réponse de host start, la commande de démarrage s'est terminée en erreur ; son code de sortie et sa sortie suivent",
-    "other": "la commande de démarrage a échoué"
-  },
-  {
     "id": "cli.host.fault.still_silent",
     "description": "Réponse de host start, l'hôte ne répond pas à temps après sa commande de démarrage",
     "other": "l'hôte ne répond toujours pas après la commande de démarrage"
+  },
+  {
+    "id": "cli.host.fault.start_exit",
+    "description": "Réponse de host start, la commande de démarrage s'est terminée avec un code d'erreur et a affiché une sortie, les deux suivent",
+    "other": "la commande de démarrage s'est terminée avec le code {{.Code}} : {{.Output}}"
+  },
+  {
+    "id": "cli.host.fault.start_exit_silent",
+    "description": "Réponse de host start, la commande de démarrage s'est terminée avec un code d'erreur sans rien afficher",
+    "other": "la commande de démarrage s'est terminée avec le code {{.Code}}"
+  },
+  {
+    "id": "cli.host.fault.start_missing",
+    "description": "Réponse de host start, le programme de la commande de démarrage ne peut pas être lancé",
+    "other": "le programme {{.Command}} ne se lance pas"
   },
   {
     "id": "cli.host.start.done",

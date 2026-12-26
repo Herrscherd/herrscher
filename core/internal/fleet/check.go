@@ -32,7 +32,7 @@ type Rounds struct {
 
 // DefaultRounds returns the bounds whose sum is CheckLimit.
 func DefaultRounds() Rounds {
-	return Rounds{Version: roundLimit, Reach: reachLimit, Probe: roundLimit, Launch: roundLimit, Wait: startWaitLimit, Poll: startPollInterval}
+	return Rounds{Version: roundLimit, Reach: reachLimit, Probe: roundLimit, Launch: startLaunchLimit, Wait: startWaitLimit, Poll: startPollInterval}
 }
 
 // Item is one thing a check looks at on a host.

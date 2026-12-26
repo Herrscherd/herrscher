@@ -113,9 +113,10 @@ func AnswerPick(messages *clitext.Messages, desk *approvaldesk.Desk, session, va
 	return true, nil
 }
 
-// RemoteOrigin reports whether the call arrived from a paired device, which is a remote origin for the grants count.
+// RemoteOrigin reports whether the call came from outside this machine's own local or session principals, which is a remote origin for the grants count.
 func RemoteOrigin(ctx context.Context) bool {
-	return strings.HasPrefix(authz.PrincipalFrom(ctx).ID, authz.DevicePrefix)
+	caller := authz.PrincipalFrom(ctx)
+	return caller.ID != "" && caller.ID != authz.LocalPrincipal && caller.Session == "" && !strings.HasPrefix(caller.ID, authz.SessionPrefix) && !caller.OnlyClaimed()
 }
 
 // NotWaiting refuses the answer to a request that waits no more.

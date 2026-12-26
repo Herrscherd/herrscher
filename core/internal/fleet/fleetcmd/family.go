@@ -246,7 +246,7 @@ func (c commands) start(ctx context.Context, input contracts.Input) (string, err
 		return "", err
 	}
 	if err := c.Desk.Start(ctx, name); err != nil {
-		return "", err
+		return "", startRefusal(c.Messages, err)
 	}
 	return c.Messages.Text(c.Lang(), clitext.HostStarted, clitext.Params{clitext.ParamHost: name})
 }

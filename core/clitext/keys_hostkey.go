@@ -61,7 +61,9 @@ const (
 	HostFaultStartNoCommand       = "cli.host.fault.start_no_command"
 	HostFaultStartInProgress      = "cli.host.fault.start_in_progress"
 	HostFaultAlreadyReachable     = "cli.host.fault.already_reachable"
-	HostFaultStartFailed          = "cli.host.fault.start_failed"
+	HostFaultStartExit            = "cli.host.fault.start_exit"
+	HostFaultStartExitSilent      = "cli.host.fault.start_exit_silent"
+	HostFaultStartMissing         = "cli.host.fault.start_missing"
 	HostFaultStillSilent          = "cli.host.fault.still_silent"
 	HostStarted                   = "cli.host.start.done"
 	HostFaultSSHTargetDash        = "cli.host.fault.ssh_target_dash"
@@ -208,7 +210,9 @@ func hostKeyKeys() map[Key][]string {
 		HostFaultStartNoCommand:       nil,
 		HostFaultStartInProgress:      nil,
 		HostFaultAlreadyReachable:     nil,
-		HostFaultStartFailed:          nil,
+		HostFaultStartExit:            {ParamCode, ParamOutput},
+		HostFaultStartExitSilent:      {ParamCode},
+		HostFaultStartMissing:         {ParamCommand},
 		HostFaultStillSilent:          nil,
 		HostStarted:                   {ParamHost},
 		CmdParamHostAddStartCommand:   nil,

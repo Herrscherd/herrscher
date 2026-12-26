@@ -124,3 +124,25 @@ func TestOnlyAPairedDeviceIsARemoteOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyAVerifiedCallerOutsideTheMachineIsRemote(t *testing.T) {
+	cases := []struct {
+		name string
+		ctx  context.Context
+		want bool
+	}{
+		{"no caller", context.Background(), false},
+		{"the local machine", authz.WithPrincipal(context.Background(), authz.Principal{ID: authz.LocalPrincipal}), false},
+		{"a session", authz.WithPrincipal(context.Background(), authz.SessionPrincipal("work")), false},
+		{"a paired device", authz.WithPrincipal(context.Background(), authz.DevicePrincipal("0123")), true},
+		{"a gateway", authz.WithPrincipal(context.Background(), authz.Principal{ID: "chat:1"}), true},
+		{"a claimed device only", contracts.WithPrincipal(context.Background(), authz.DevicePrefix+"0123"), false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := RemoteOrigin(tc.ctx); got != tc.want {
+				t.Fatalf("RemoteOrigin = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

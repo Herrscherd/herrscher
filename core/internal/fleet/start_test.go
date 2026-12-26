@@ -104,14 +104,70 @@ func TestStartReportsTheExitCodeAndTheRedactedOutput(t *testing.T) {
 	launch, _ := launchRecorder([]byte("TOKEN=canary-secret ./wake failed"), exitErr)
 	desk := startDesk(store, onSteps(refuses, reachStep), launch, startRounds(time.Second))
 	err := desk.Start(context.Background(), hostName)
-	if !errors.Is(err, fleet.ErrStartFailed) {
-		t.Fatalf("Start = %v, want %v", err, fleet.ErrStartFailed)
+	failure, ok := errors.AsType[*fleet.StartError](err)
+	if !ok || !failure.Exited || failure.Code != 3 {
+		t.Fatalf("Start = %v, want a StartError with exit code 3", err)
 	}
-	if !strings.Contains(err.Error(), "exit code 3") {
-		t.Fatalf("Start = %q, want the exit code", err)
+	if strings.Contains(failure.Output, "canary-secret") {
+		t.Fatalf("Start output %q leaks a secret", failure.Output)
 	}
-	if strings.Contains(err.Error(), "canary-secret") {
-		t.Fatalf("Start = %q, the output leaks a secret", err)
+}
+
+func TestStartReportsAProgramThatDoesNotStart(t *testing.T) {
+	store := newStore(t, ephemeralWithCommand(false))
+	missing := &exec.Error{Name: "wake", Err: exec.ErrNotFound}
+	launch, _ := launchRecorder(nil, missing)
+	desk := startDesk(store, onSteps(refuses, reachStep), launch, startRounds(time.Second))
+	err := desk.Start(context.Background(), hostName)
+	failure, ok := errors.AsType[*fleet.StartError](err)
+	if !ok || failure.Exited || failure.Program != "wake" {
+		t.Fatalf("Start = %v, want a StartError for the program wake that does not start", err)
+	}
+	if !errors.Is(err, exec.ErrNotFound) {
+		t.Fatalf("Start = %v, want the cause kept", err)
+	}
+}
+
+func TestAStartThatSucceedsMarksTheHostAnswering(t *testing.T) {
+	store := newStore(t, ephemeralWithCommand(false))
+	var launched atomic.Bool
+	launch := func(context.Context, []string) ([]byte, error) {
+		launched.Store(true)
+		return nil, nil
+	}
+	desk := startDesk(store, answeringAfter(&launched), launch, startRounds(2*time.Second))
+	if err := desk.Start(context.Background(), hostName); err != nil {
+		t.Fatalf("Start = %v", err)
+	}
+	host := registered(t, store)
+	if host.Reachable == nil || !*host.Reachable || host.ReachableAt == nil || !host.ReachableAt.Equal(startedAt.UTC()) {
+		t.Fatalf("after a successful start Reachable = %v at %v, want true at %v", host.Reachable, host.ReachableAt, startedAt.UTC())
+	}
+	if host.Startable() {
+		t.Fatal("a host that just started is still startable")
+	}
+}
+
+func TestAStartOfAHostThatAlreadyAnswersMarksItAnswering(t *testing.T) {
+	store := newStore(t, ephemeralWithCommand(false))
+	launch, _ := launchRecorder(nil, nil)
+	desk := startDesk(store, onSteps(succeeds, reachStep), launch, startRounds(time.Second))
+	if err := desk.Start(context.Background(), hostName); !errors.Is(err, fleet.ErrAlreadyReachable) {
+		t.Fatalf("Start = %v, want %v", err, fleet.ErrAlreadyReachable)
+	}
+	host := registered(t, store)
+	if host.Reachable == nil || !*host.Reachable || host.Startable() {
+		t.Fatalf("a host that answers is still startable: Reachable = %v", host.Reachable)
+	}
+}
+
+func TestTheStartLaunchIsBoundedToTwoMinutes(t *testing.T) {
+	if got := fleet.DefaultRounds().Launch; got != 2*time.Minute {
+		t.Fatalf("launch bound = %v, want 2m0s", got)
+	}
+	rounds := fleet.DefaultRounds()
+	if fleet.StartLimit < rounds.Launch+rounds.Wait {
+		t.Fatalf("StartLimit = %v does not cover the launch and the wait", fleet.StartLimit)
 	}
 }
 

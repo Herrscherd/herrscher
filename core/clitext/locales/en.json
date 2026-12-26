@@ -8740,14 +8740,24 @@
     "other": "the host already answers, nothing was started"
   },
   {
-    "id": "cli.host.fault.start_failed",
-    "description": "Reply of host start, the start command exited with an error; its exit code and output follow",
-    "other": "the start command failed"
-  },
-  {
     "id": "cli.host.fault.still_silent",
     "description": "Reply of host start, the host does not answer in time after its start command",
     "other": "the host still does not answer after the start command"
+  },
+  {
+    "id": "cli.host.fault.start_exit",
+    "description": "Reply of host start, the start command exited with an error code and printed output, both follow",
+    "other": "the start command exited with code {{.Code}}: {{.Output}}"
+  },
+  {
+    "id": "cli.host.fault.start_exit_silent",
+    "description": "Reply of host start, the start command exited with an error code and printed nothing",
+    "other": "the start command exited with code {{.Code}}"
+  },
+  {
+    "id": "cli.host.fault.start_missing",
+    "description": "Reply of host start, the start command program could not be run at all",
+    "other": "the program {{.Command}} does not start"
   },
   {
     "id": "cli.host.start.done",

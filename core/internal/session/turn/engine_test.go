@@ -2,6 +2,7 @@ package turn
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/record"
+	"github.com/Herrscherd/herrscher/core/timeline"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -47,6 +49,51 @@ func TestATurnShowsWhileItRuns(t *testing.T) {
 		fx.say(reply("done"))
 		if _, open := fx.StartedAt(); open || fx.Working() {
 			t.Fatal("a finished turn still shows")
+		}
+	})
+}
+
+func TestTheActivityIsTheLastThoughtOrStatusOfTheRunningTurn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fx := newFixture()
+		fx.start(t)
+		fx.send(t, message("first"))
+		fx.hearing(t)
+		for _, step := range []struct {
+			event contracts.Event
+			want  string
+		}{
+			{contracts.Event{T: eventwire.EventThinking, Text: " je lis le dépôt\n"}, "je lis le dépôt"},
+			{contracts.Event{T: eventwire.EventChunk, Text: "texte de la réponse"}, "je lis le dépôt"},
+			{contracts.Event{T: eventwire.EventStatus, Text: "  "}, "je lis le dépôt"},
+			{contracts.Event{T: eventwire.EventStatus, Text: "go test"}, "go test"},
+		} {
+			fx.say(step.event)
+			if got, busy := fx.Activity(); !busy || got != step.want {
+				t.Fatalf("activity = %q (%v) after %+v, want %q", got, busy, step.event, step.want)
+			}
+		}
+		fx.say(reply("done"))
+		if got, busy := fx.Activity(); busy {
+			t.Fatalf("activity = %q after the turn, want nothing", got)
+		}
+		fx.send(t, message("second"))
+		fx.hearing(t)
+		if got, busy := fx.Activity(); busy {
+			t.Fatalf("activity = %q before any event of the new turn, want nothing", got)
+		}
+	})
+}
+
+func TestTheActivityIsBounded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fx := newFixture()
+		fx.start(t)
+		fx.send(t, message("hello"))
+		fx.hearing(t)
+		fx.say(contracts.Event{T: eventwire.EventThinking, Text: strings.Repeat("a", timeline.MaxFieldBytes*3)})
+		if got, busy := fx.Activity(); !busy || len(got) > timeline.MaxFieldBytes {
+			t.Fatalf("activity holds %d bytes (%v), want at most %d", len(got), busy, timeline.MaxFieldBytes)
 		}
 	})
 }

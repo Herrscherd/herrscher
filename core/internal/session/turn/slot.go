@@ -2,17 +2,24 @@ package turn
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 type slot struct {
 	taken   chan struct{}
 	running atomic.Bool
 
-	mu     sync.Mutex
-	opened time.Time
+	mu       sync.Mutex
+	opened   time.Time
+	activity string
 }
 
 func newSlot() *slot {
@@ -59,6 +66,7 @@ func (s *slot) open(since time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.opened = since
+	s.activity = ""
 }
 
 func (s *slot) close() {
@@ -69,4 +77,23 @@ func (s *slot) openedAt() (time.Time, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.opened, !s.opened.IsZero()
+}
+
+func (s *slot) note(event contracts.Event) {
+	if event.T != eventwire.EventThinking && event.T != eventwire.EventStatus {
+		return
+	}
+	text := timeline.BoundField(strings.TrimSpace(event.Text))
+	if text == "" {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.activity = text
+}
+
+func (s *slot) lastActivity() (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.activity, s.activity != ""
 }

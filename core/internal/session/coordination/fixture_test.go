@@ -88,6 +88,7 @@ type fakeWorktrees struct {
 	mergedBranch string
 	merged       bool
 	branchErr    error
+	branchAt     map[string]string
 }
 
 func (f *fakeWorktrees) IsClean(_ context.Context, path string) (bool, error) {
@@ -102,6 +103,9 @@ func (f *fakeWorktrees) Branch(name string) string { return "session/" + name }
 func (f *fakeWorktrees) SessionBranch(_ context.Context, path string) (string, error) {
 	if f.branchErr != nil {
 		return "", f.branchErr
+	}
+	if branch, ok := f.branchAt[path]; ok {
+		return branch, nil
 	}
 	return "session/" + filepath.Base(path), nil
 }
@@ -158,7 +162,12 @@ func (g growingCreator) Create(_ context.Context, worker Worker) error {
 
 type fakeCloser struct {
 	closed []string
+	done   []string
 	err    error
+}
+
+func (f *fakeCloser) MarkDone(name string) {
+	f.done = append(f.done, name)
 }
 
 func (f *fakeCloser) Abandon(_ context.Context, name string) error {

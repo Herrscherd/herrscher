@@ -121,6 +121,12 @@ this section covers.
 Flags come after the id or before it: `approve allow --session <id>` works too.
 With no rule configured nothing is ever asked.
 
+Each pending tool approval in the `--json` answer carries `always_rule`: the rule that
+`allow --always` would write for it, rendered as the rule itself, for example
+`allow Bash(make)`. The field is omitted when `--always` would write no exact rule: a request
+the rule view hides, or one with no rule of its own. The rule shown is the one the
+daemon would write.
+
 `approve defaults` also sets the daily cap (`day_cost`), a rolling 24 hour
 window of spend that stops a session like the session cap does, the sub-agent
 switch (`subagents`, on by default: `Task` and `Agent` are refused when it is

@@ -152,6 +152,11 @@ func (e *Engine) StartedAt() (time.Time, bool) {
 	return e.slot.openedAt()
 }
 
+// Activity gives the last thought or status of the running turn, and whether it has one.
+func (e *Engine) Activity() (string, bool) {
+	return e.slot.lastActivity()
+}
+
 // AwaitRest returns once no turn runs, or when ctx ends.
 func (e *Engine) AwaitRest(ctx context.Context) {
 	e.slot.awaitFree(ctx)

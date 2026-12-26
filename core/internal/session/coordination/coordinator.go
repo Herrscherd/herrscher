@@ -49,11 +49,13 @@ type Agent struct {
 	RolesErr error
 }
 
-// Sessions lists the recorded sessions, creates the workers and drops the ones that could not start.
+// Sessions lists the recorded sessions, creates the workers, drops the ones that could not start and marks the ones whose task is
+// done.
 type Sessions interface {
 	All() []Session
 	Create(ctx context.Context, worker Worker) error
 	Abandon(ctx context.Context, name string) error
+	MarkDone(name string)
 }
 
 // Agents reads the agents a task can be given to.

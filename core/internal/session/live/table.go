@@ -168,6 +168,15 @@ func (t *Table) TurnStartedAt(name string) (time.Time, bool) {
 	return session.Engine.StartedAt()
 }
 
+// ActivityOf gives the last thought or status of the running turn of a session, and whether it has one.
+func (t *Table) ActivityOf(name string) (string, bool) {
+	session := t.Lookup(name)
+	if session == nil {
+		return "", false
+	}
+	return session.Engine.Activity()
+}
+
 // KeptTurnsAbandonment takes the turns a session keeps and returns what tells its audience that they are lost.
 func (t *Table) KeptTurnsAbandonment(name string) func(context.Context) {
 	session := t.Lookup(name)

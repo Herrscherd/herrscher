@@ -16201,6 +16201,7 @@
   {
     "id": "cli.host.skill_usage.row",
     "description": "cli.host.skill_usage.row",
+    "one": "{{.Name}} : menu {{.Menu}} tokens, ouverture {{.Open}} tokens, ouvertures {{.Count}} sur {{.Days}} jours, dernière {{.When}}",
     "other": "{{.Name}} : menu {{.Menu}} tokens, ouverture {{.Open}} tokens, ouvertures {{.Count}} sur {{.Days}} jours, dernière {{.When}}"
   },
   {
@@ -16216,6 +16217,7 @@
   {
     "id": "cli.host.skill_usage.agent",
     "description": "cli.host.skill_usage.agent",
+    "one": "agent {{.Name}} : {{.Count}}",
     "other": "agent {{.Name}} : {{.Count}}"
   },
   {
@@ -16226,11 +16228,13 @@
   {
     "id": "cli.host.skill_usage.session",
     "description": "cli.host.skill_usage.session",
+    "one": "session {{.Name}} : {{.Count}}",
     "other": "session {{.Name}} : {{.Count}}"
   },
   {
     "id": "cli.host.skill_usage.project",
     "description": "cli.host.skill_usage.project",
+    "one": "projet {{.Name}} : {{.Count}}",
     "other": "projet {{.Name}} : {{.Count}}"
   },
   {
@@ -16266,6 +16270,7 @@
   {
     "id": "cli.host.skill_usage.unreadable_row",
     "description": "cli.host.skill_usage.unreadable_row",
+    "one": "{{.Name}} : illisible, ouvertures {{.Count}} sur {{.Days}} jours, dernière {{.When}}",
     "other": "{{.Name}} : illisible, ouvertures {{.Count}} sur {{.Days}} jours, dernière {{.When}}"
   },
   {

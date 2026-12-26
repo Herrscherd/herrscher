@@ -57,6 +57,11 @@ func (a Account) valid() bool {
 // List is the accounts of one machine.
 type List []Account
 
+// MarshalJSON prints a list without any account as an empty array.
+func (l List) MarshalJSON() ([]byte, error) {
+	return json.Marshal(append([]Account{}, l...))
+}
+
 // Parse reads the list another machine printed. That machine is not trusted: an account that cannot exist here is dropped.
 func Parse(answer []byte) (List, error) {
 	var listed List

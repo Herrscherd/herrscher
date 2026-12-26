@@ -13,7 +13,7 @@ func TestTerminalOpensItsOwnConnectionOnATerminal(t *testing.T) {
 		t.Fatalf("argv ends with %q", tail)
 	}
 	said := strings.Join(args, " ")
-	for _, wanted := range []string{"ControlMaster=no", "ControlPath=none", "StrictHostKeyChecking=yes", "ForwardAgent=no"} {
+	for _, wanted := range []string{"ControlMaster=no", "ControlPath=none", "ServerAliveInterval=15", "ServerAliveCountMax=3", "StrictHostKeyChecking=yes", "ForwardAgent=no"} {
 		if !strings.Contains(said, wanted) {
 			t.Errorf("argv lacks %s: %s", wanted, said)
 		}

@@ -34,7 +34,7 @@ func (c commands) accountsRun(ctx context.Context, input contracts.Input) (contr
 func (c commands) accountsViewOf(read []fleet.HostAccounts) accountsView {
 	view := make(accountsView, 0, len(read))
 	for _, host := range read {
-		shown := hostAccountsView{Host: host.Host, Accounts: append(accountlist.List{}, host.Accounts...)}
+		shown := hostAccountsView{Host: host.Host, Accounts: host.Accounts}
 		if host.Fault != nil {
 			shown.Error = findingText(c.Messages, c.Lang(), *host.Fault)
 		}

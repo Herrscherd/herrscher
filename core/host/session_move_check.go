@@ -95,8 +95,8 @@ func (d moveDeps) probe(ctx context.Context, name, destination string, wait bool
 	if err != nil {
 		return false, err
 	}
-	unplace()
-	return false, nil
+	defer unplace()
+	return false, d.account(ctx, sess, destination)
 }
 
 func (r *moveRuns) accepts(name string) error {

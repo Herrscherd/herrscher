@@ -44,13 +44,13 @@ func TestTheConfigOfTheDaemonDecidesWhichBackendIsOff(t *testing.T) {
 	list := mountedLeaf(t, reg, []string{"models", "list"})
 	listed := func() string {
 		t.Helper()
-		res, err := list.Run(ctx, contracts.Input{JSON: true, Args: map[string]string{"state": statePath}})
-		if err != nil {
-			t.Fatalf("models list --json: %v", err)
+		res, runErr := list.Run(ctx, contracts.Input{JSON: true, Args: map[string]string{"state": statePath}})
+		if runErr != nil {
+			t.Fatalf("models list --json: %v", runErr)
 		}
-		out, err := renderResult(res, true)
-		if err != nil {
-			t.Fatalf("models list --json: %v", err)
+		out, renderErr := renderResult(res, true)
+		if renderErr != nil {
+			t.Fatalf("models list --json: %v", renderErr)
 		}
 		return out
 	}
@@ -58,14 +58,14 @@ func TestTheConfigOfTheDaemonDecidesWhichBackendIsOff(t *testing.T) {
 		t.Fatalf("control: cedar is not listed before it is switched off")
 	}
 
-	if _, err := reg.Dispatch(ctx, []string{"config", "set", "--key", config.BackendEnabledKey("cedar"), "--value", "false"}); err != nil {
-		t.Fatalf("config set: %v", err)
+	if _, setErr := reg.Dispatch(ctx, []string{"config", "set", "--key", config.BackendEnabledKey("cedar"), "--value", "false"}); setErr != nil {
+		t.Fatalf("config set: %v", setErr)
 	}
-	if loaded, err := config.Load(custom); err != nil || loaded.BackendEnabled("cedar") {
-		t.Fatalf("config set did not write the daemon's config file %s: enabled = %v, err = %v", custom, loaded.BackendEnabled("cedar"), err)
+	if loaded, loadErr := config.Load(custom); loadErr != nil || loaded.BackendEnabled("cedar") {
+		t.Fatalf("config set did not write the daemon's config file %s: enabled = %v, err = %v", custom, loaded.BackendEnabled("cedar"), loadErr)
 	}
-	if _, err := os.Stat(filepath.Join(defaultDir, "config.json")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("config set wrote the default path as well: stat err = %v", err)
+	if _, statErr := os.Stat(filepath.Join(defaultDir, "config.json")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("config set wrote the default path as well: stat err = %v", statErr)
 	}
 
 	if out := listed(); strings.Contains(out, "gum-5-cedar") {

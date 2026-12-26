@@ -65,11 +65,11 @@ func (r PullRequestRecord) withoutCounts() PullRequestRecord {
 	return r
 }
 
-func sameCount(a, b *int) bool {
-	if a == nil || b == nil {
-		return a == b
+func sameCount(left, right *int) bool {
+	if left == nil || right == nil {
+		return left == right
 	}
-	return *a == *b
+	return *left == *right
 }
 
 // Ended reports whether the pull request is merged or closed.

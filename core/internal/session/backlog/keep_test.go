@@ -4,7 +4,6 @@ import (
 	"slices"
 	"sync"
 	"testing"
-	"testing/synctest"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -139,19 +138,20 @@ func TestADayCapAsksForTheNextDay(t *testing.T) {
 }
 
 func TestABudgetRaisedWhileATurnIsBeingKeptRelaunchesItOnce(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		fx := newFixture()
-		fx.store.added = func() {
-			go fx.Resume()
-			synctest.Wait()
-		}
-		fx.keepRefusedTurns(t, pause.Cost, "hello")
-		synctest.Wait()
-		fx.Resume()
-		if waiting := fx.Len(); waiting != 1 {
-			t.Fatalf("the kept turn waits %d times, want once", waiting)
-		}
-	})
+	fx := newFixture()
+	resumed := make(chan struct{})
+	fx.store.added = func() {
+		go func() {
+			defer close(resumed)
+			fx.Resume()
+		}()
+	}
+	fx.keepRefusedTurns(t, pause.Cost, "hello")
+	<-resumed
+	fx.Resume()
+	if waiting := fx.Len(); waiting != 1 {
+		t.Fatalf("the kept turn waits %d times, want once", waiting)
+	}
 }
 
 func TestARefusedTurnReadsTheSentenceOfItsRefusal(t *testing.T) {

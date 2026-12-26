@@ -40,7 +40,7 @@ func TestApproveAskRefusesAnEmptyTokenForAKnownSession(t *testing.T) {
 
 func TestClosedSessionTokenIsRevoked(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	driver := testDriver(driverNeeds{})
+	driver := testDriver(driverNeeds{name: "s1"})
 	sessionTab.register(driver)
 	old := sessionTab.issueToken("s1")
 	sessionTab.unregister(driver)
@@ -122,7 +122,7 @@ func TestDriverStartedDuringASeedKeepsItsToken(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	seedCtx, endSeed := context.WithCancel(context.Background())
 	seedTok := sessionTab.seedToken(seedCtx, "s1", allowEverySession)
-	driver := testDriver(driverNeeds{})
+	driver := testDriver(driverNeeds{name: "s1"})
 	sessionTab.register(driver)
 	driverTok := sessionTab.issueToken("s1")
 	endSeed()

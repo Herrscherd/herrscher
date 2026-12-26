@@ -4,13 +4,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 )
 
 const (
@@ -54,9 +53,9 @@ func (a standInAgent) during(t *testing.T, d *live.Session, item backlog.Item, a
 	return heard
 }
 
-func (a standInAgent) answers(t *testing.T, d *live.Session, item backlog.Item, frames ...contracts.Event) contracts.Event {
+func (a standInAgent) answers(t *testing.T, d *live.Session, item backlog.Item, frames ...contracts.Event) {
 	t.Helper()
-	return a.during(t, d, item, func() {
+	a.during(t, d, item, func() {
 		for index := range frames {
 			a.says <- frames[index]
 		}

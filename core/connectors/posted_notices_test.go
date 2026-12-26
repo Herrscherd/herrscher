@@ -230,3 +230,27 @@ func TestARemovalIsRefusedBeforeTheConnectorForgetsWhenTheLedgerOfPostedNoticesC
 		t.Fatalf("Find = %v after %d forgets, want the instance removed once", err, forgotten)
 	}
 }
+
+func TestARemovalErasesOnlyThePostedNoticesOfItsInstance(t *testing.T) {
+	service, catalog := forgetService(t, func(context.Context, contracts.ConnectorConfig) error { return nil })
+	before := newPostedNotices(catalog.Dir())
+	if err := before.load(); err != nil {
+		t.Fatal(err)
+	}
+	notice := contracts.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"}
+	before.add("gdrive", notice)
+	before.add("other", notice)
+	if err := before.save(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Remove(t.Context(), "gdrive"); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	after := newPostedNotices(catalog.Dir())
+	if err := after.load(); err != nil {
+		t.Fatal(err)
+	}
+	if after.has("gdrive", notice) || !after.has("other", notice) {
+		t.Fatalf("the ledger holds %v after the removal, want only the notice of the other instance", after.pending)
+	}
+}

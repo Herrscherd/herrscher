@@ -89,11 +89,11 @@ Once the host has posted a notice, it writes its identifier to
 identifiers it has posted. While the acknowledgement fails, the host retries it
 at each period and does not post those notices again, even after a restart of
 the daemon. The identifier leaves the file once the connector has accepted the
-acknowledgement. A notice that cannot be posted, because no session reaches the operator
-or the post does not land, is not kept: the connector returns it at each period
-until it is posted. What is due lives in the connector, and the host keeps only
-the identifiers still to acknowledge: a reminder that came due while the daemon
-was down is announced once the operator can be reached.
+acknowledgement. A notice that cannot be posted, because no session reaches the
+operator or the post does not land, is not kept: the connector returns it at
+each period until it is posted. What is due lives in the connector, and the host
+keeps only the identifiers still to acknowledge: a reminder that came due while
+the daemon was down is announced once the operator can be reached.
 
 When `posted-notices.json` cannot be read, the host reports a warning at each
 period and posts no notice of the family, since it cannot tell which ones the
@@ -157,8 +157,8 @@ Removing an instance erases its identifiers from `posted-notices.json`. While
 that file cannot be read, the removal is refused before anything is revoked or
 forgotten. The removal also retries the pending withdrawals of the instance once
 and drops their identifiers from memory, and the operator is warned about those
-that reached the threshold. A withdrawal refused at that point is still recorded in the
-ledger as above, and is retried at the next start.
+that reached the threshold. A withdrawal refused at that point is still recorded
+in the ledger as above, and is retried at the next start.
 
 The one case that repeats a notice is a daemon killed between the post and the
 write of its identifier, or while that write fails: the connector returns the

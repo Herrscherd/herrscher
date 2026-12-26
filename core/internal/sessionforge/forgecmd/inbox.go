@@ -27,6 +27,9 @@ type inboxView struct {
 	LatestReview string      `json:"latestReview"`
 	AwaitsUser   bool        `json:"awaitsUser"`
 	Title        string      `json:"title"`
+	HeadSHA      string      `json:"headSha,omitempty"`
+	Added        *int        `json:"added,omitempty"`
+	Removed      *int        `json:"removed,omitempty"`
 	Mine         *bool       `json:"mine,omitempty"`
 	Review       *reviewView `json:"review,omitempty"`
 }
@@ -63,6 +66,9 @@ func viewOfWaiting(waiting sessionforge.Waiting) inboxView {
 		LatestReview: string(record.LatestReview),
 		AwaitsUser:   waiting.AwaitsUser,
 		Title:        record.Title,
+		HeadSHA:      record.HeadSHA,
+		Added:        record.Added,
+		Removed:      record.Removed,
 		Mine:         waiting.Mine,
 		Review:       viewOfReview(record.Review, record.HeadSHA),
 	}

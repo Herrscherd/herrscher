@@ -15,8 +15,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/sshpolicy"
 	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
@@ -143,7 +143,7 @@ func sshCommandSeenBy(t *testing.T, env []string) string {
 
 func TestGitRunsWithANonInteractiveSSHCommand(t *testing.T) {
 	seen := sshCommandSeenBy(t, []string{"PATH=" + os.Getenv("PATH")})
-	if seen != gitenv.SSHCommand || !strings.Contains(seen, "BatchMode=yes") {
+	if seen != sshpolicy.GitCommand() {
 		t.Fatalf("GIT_SSH_COMMAND = %q, want the non-interactive command", seen)
 	}
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/shellquote"
+	"github.com/Herrscherd/herrscher/core/internal/sshpolicy"
 )
 
 // Runner builds the command that runs argv with dir as its working directory,
@@ -83,7 +84,7 @@ func (s SSH) options(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	opts := []string{"-o", batchModeOption, "-o", "ExitOnForwardFailure=yes", "-o", "ConnectTimeout=10"}
+	opts := append(sshpolicy.Options(), "-o", "ExitOnForwardFailure=yes")
 	if !s.longLived {
 		opts = append(opts, "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3")
 	}
@@ -92,8 +93,6 @@ func (s SSH) options(ctx context.Context) ([]string, error) {
 	opts = append(opts, s.hostKeyPolicy(ctx)...)
 	return append(opts, s.multiplex()...), nil
 }
-
-const batchModeOption = "BatchMode=yes"
 
 func noAgentOrX11() []string {
 	return []string{"-o", "ForwardAgent=no", "-o", "ForwardX11=no"}
@@ -133,6 +132,16 @@ func (s SSH) Command(ctx context.Context, dir string, argv ...string) *exec.Cmd 
 		args = append(args, "-R", f.Remote+":"+f.Local)
 	}
 	return s.command(ctx, "ssh", append(args, "--", s.Target, script(dir, argv))...)
+}
+
+// Terminal builds the ssh command that runs argv on a terminal of the target, for a person to answer it. It opens its own connection and carries no forward.
+func (s SSH) Terminal(ctx context.Context, argv ...string) *exec.Cmd {
+	alone := SSH{Target: s.Target, KnownHosts: s.KnownHosts, Version: s.Version}
+	args, err := alone.options(ctx)
+	if err != nil {
+		return refused(ctx, err)
+	}
+	return alone.command(ctx, "ssh", append(args, "-t", "--", alone.Target, script("", argv))...)
 }
 
 func (s SSH) command(ctx context.Context, name string, args ...string) *exec.Cmd {
@@ -180,7 +189,7 @@ func (s SSH) Copy(ctx context.Context, src, dst string) *exec.Cmd {
 	if err != nil {
 		return refused(ctx, err)
 	}
-	args := append([]string{"-o", batchModeOption}, noAgentOrX11()...)
+	args := append(sshpolicy.Options(), noAgentOrX11()...)
 	args = append(args, algorithms...)
 	args = append(args, s.hostKeyPolicy(ctx)...)
 	args = append(args, s.multiplex()...)

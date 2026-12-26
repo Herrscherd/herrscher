@@ -72,6 +72,7 @@ type shelf struct {
 func table() []shelf {
 	return []shelf{
 		{placement{layer: common}, []string{
+			"core/accountlist",
 			"core/cli",
 			"core/clitext",
 			"core/compactwire",
@@ -100,6 +101,7 @@ func table() []shelf {
 			"core/internal/shellquote",
 			"core/internal/slug",
 			"core/internal/sockfile",
+			"core/internal/sshpolicy",
 			"core/internal/tlspolicy",
 			"core/internal/warnsink",
 			"core/language",

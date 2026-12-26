@@ -51,6 +51,8 @@ const (
 	CmdParamHostAddName                   = "cli.help.param.host.add.name"
 	CmdParamHostAddSSH                    = "cli.help.param.host.add.ssh"
 	CmdParamHostAddWorkspace              = "cli.help.param.host.add.workspace"
+	CmdParamAccountAddHost                = "cli.help.param.account.add.host"
+	CmdParamHostAccountsName              = "cli.help.param.host.accounts.name"
 	CmdParamHostCheckName                 = "cli.help.param.host.check.name"
 	CmdParamMemoryLocateKey               = "cli.help.param.memory.locate.key"
 	CmdParamMemoryListLimit               = "cli.help.param.memory.list.limit"
@@ -90,6 +92,7 @@ const (
 	CmdParamSessionCreateApprovals        = "cli.help.param.session.create.approvals"
 	CmdParamSessionCreateBackend          = "cli.help.param.session.create.backend"
 	CmdParamSessionCreateBase             = "cli.help.param.session.create.base"
+	CmdParamSessionCreateBranch           = "cli.help.param.session.create.branch"
 	CmdParamSessionCreateChannelID        = "cli.help.param.session.create.channel-id"
 	CmdParamSessionCreateClone            = "cli.help.param.session.create.clone"
 	CmdParamSessionCreateCmd              = "cli.help.param.session.create.cmd"
@@ -224,6 +227,8 @@ func helpKeys() map[Key][]string {
 		CmdParamHostAddName:                                  nil,
 		CmdParamHostAddSSH:                                   nil,
 		CmdParamHostAddWorkspace:                             nil,
+		CmdParamAccountAddHost:                               nil,
+		CmdParamHostAccountsName:                             nil,
 		CmdParamHostCheckName:                                nil,
 		CmdParamMemoryLocateKey:                              nil,
 		CmdParamMemoryListLimit:                              nil,
@@ -263,6 +268,7 @@ func helpKeys() map[Key][]string {
 		CmdParamSessionCreateApprovals:                       {ParamModes},
 		CmdParamSessionCreateBackend:                         nil,
 		CmdParamSessionCreateBase:                            nil,
+		CmdParamSessionCreateBranch:                          nil,
 		CmdParamSessionCreateChannelID:                       nil,
 		CmdParamSessionCreateClone:                           nil,
 		CmdParamSessionCreateCmd:                             nil,

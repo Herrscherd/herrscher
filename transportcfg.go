@@ -6,13 +6,18 @@ import (
 	"os"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
-var errAnnounceKeyUnset = errors.New("HERRSCHER_ANNOUNCE_KEY is unset: the remote transport needs it to authenticate announcements")
+const remoteMemory = "memory"
+
+var (
+	errAnnounceKeyUnset  = errors.New("HERRSCHER_ANNOUNCE_KEY is unset: the remote transport needs it to authenticate announcements")
+	errRemoteUnsupported = errors.New("HERRSCHER_REMOTE accepts only memory")
+)
 
 func announceKeyFromSecret(secret string, messages *clitext.Messages) (transport.AnnounceKey, error) {
 	secret = strings.TrimSpace(secret)
@@ -26,15 +31,15 @@ func announceKeyFromSecret(secret string, messages *clitext.Messages) (transport
 	return key, nil
 }
 
-func remoteCategories() map[contracts.Category]bool {
-	out := make(map[contracts.Category]bool)
-	for _, category := range strings.Split(os.Getenv("HERRSCHER_REMOTE"), ",") {
-		category = strings.TrimSpace(category)
-		if category != "" {
-			out[contracts.Category(category)] = true
-		}
+func memoryIsRemote(messages *clitext.Messages, lang i18n.Language) (bool, error) {
+	switch remote := strings.TrimSpace(os.Getenv("HERRSCHER_REMOTE")); remote {
+	case "":
+		return false, nil
+	case remoteMemory:
+		return true, nil
+	default:
+		return false, messages.Failure(lang, errRemoteUnsupported, clitext.TransportRemoteUnsupported, clitext.Params{clitext.ParamValue: remote})
 	}
-	return out
 }
 
 func bindAddr() string {
@@ -45,13 +50,16 @@ func bindAddr() string {
 }
 
 func newResolver(messages *clitext.Messages, log *slog.Logger, announceSecret string) (*host.Resolver, error) {
-	categories := remoteCategories()
-	resolver, err := host.NewResolverWithTLS(messages, categories, os.Getenv("HERRSCHER_NATS"), host.RemoteTLSFromEnv())
+	remote, err := memoryIsRemote(messages, clitext.ClientLanguage())
+	if err != nil {
+		return nil, err
+	}
+	resolver, err := host.NewResolverWithTLS(messages, remote, os.Getenv("HERRSCHER_NATS"), host.RemoteTLSFromEnv())
 	if err != nil {
 		return nil, err
 	}
 	resolver.SetLogger(log)
-	if len(categories) == 0 {
+	if !remote {
 		return resolver, nil
 	}
 	key, err := announceKeyFromSecret(announceSecret, messages)

@@ -70,6 +70,55 @@ whole. Closing a session leaves its refs where they are, under an incarnation no
 other session gets. Only local sessions take checkpoints: a
 session on another [host](remote.md), or in a scratch directory, has none.
 
+`session create --branch <name>` makes the session's worktree on a new local
+branch of that name instead of `session/<name>`, starting at `--base` or at `HEAD`.
+The name must be a valid git branch name and must not start with `-`; the create
+is refused when the branch already exists, when the name is invalid, or with
+`--shared`, since a shared session has no worktree of its own.
+
+## What the session list says about each session
+
+`herrscher session list --json` gives one row per session. Beside the fields that
+were there before, each row may carry the fields below. Every one of them is read
+from the state or the transcript the daemon already keeps: none calls the forge or
+a gateway to fill it in.
+
+- `taskDone` is `true` once the session's report reached its parent. The mark is set
+  only when the delivery succeeds: a report the parent never received leaves it unset.
+  The turn that opens after the delivery clears it. When the session announces an
+  interrupted turn before it, the mark stays if that notice cannot be written to the
+  transcript.
+  It is omitted while false.
+- `role` is `review` while the session is reviewing a pull request: its review is
+  running, under the name and incarnation of this session. It is omitted for any other
+  session, and after the review is decided.
+- `openPullRequests` counts the open pull requests of the session and of its
+  descendants. Only open ones count. It is omitted when the count is zero.
+- `activity` is the last thinking or status line of the turn in progress, cut to a
+  bounded length. It is shown only while a turn runs, and it is omitted between turns
+  and before the first such line of a turn.
+- `previousAgentsTotal` is the number of sub-agents the session has ever closed. The
+  `previousAgents` list keeps only the last 20 of them, so the total can be larger than
+  the list. The total is persisted and counts every closed agent, including the ones
+  past the list's limit. It is omitted when no sub-agent has closed.
+- `follows` lists each gateway bound to the session, in the order it was bound. Each
+  entry carries `gateway` (the kind of the gateway), `place` (the channel the gateway
+  shows the session in: the salon opened or adopted for that gateway, otherwise the
+  session's own channel, omitted when the session has none), `level` (`all`, or
+  `agreements` for final replies and approvals only) and `threadCreatedAt`. A session
+  in a terminal alone has no gateway, so its `follows` is omitted. The last field is
+  the instant, in RFC 3339 UTC, when the host opened the channel of that gateway: the
+  channel created by `session create` in a category or a forum, or the salon opened by
+  `session follow`. It is omitted when the channel was adopted (an existing channel
+  given by the operator, through `--channel-id` or an adopted salon), and for bindings
+  made before this field existed (there is no migration, so they stay without a date).
+  A binding removed with `session unfollow` takes its date with it, and following again
+  records a new one. The whole list is omitted when no gateway is bound.
+- `usage.last_reply_at` is the date of the last complete final reply of the session,
+  read from its transcript. It is omitted when the session has no complete reply yet,
+  or when that last reply has no date in its transcript entry: an older date is never
+  kept for a newer reply.
+
 ## Reading a session's changes
 
 `herrscher session changes --name <session> --json` returns the diff of the
@@ -154,14 +203,23 @@ Git runs without optional locks and without terminal prompts, and every diff
 ignores the user's colour, external diff and textconv settings, so the output
 does not depend on the caller's git configuration.
 
+`head` is the full SHA of `HEAD` read before anything else. `headSha` repeats it and is
+present only when the worktree is clean, no tracked file modified and no untracked
+file. Then the diff is read between the merge base and that commit alone, without
+reading any file of the worktree, so a change made after `HEAD` was read does not
+appear in it. With uncommitted changes the diff is read from the worktree, and
+`headSha` is absent.
+
 `herrscher session changes --name <session> --json --summary` is the same
-answer without the patch text. It keeps `base`, `head`, `totals` and `files`, and
+answer without the patch text. It keeps `base`, `head`, `headSha`, `totals` and `files`, and
 lists each file by `path`, `status`, `added` and `removed` only. The answer is
-`{"session", "baseSource", "base", "head", "files", "totals"}`: no `truncated`,
+`{"session", "baseSource", "base", "head", "files", "totals"}`, with `headSha` when
+the worktree is clean: no `truncated`,
 `patch`, `oldPath`, `mergeBase` or `fingerprint`. The summary runs no patch diff
 and hashes no file, so a caller that only counts changed files, such as a status
-line refreshed often, pays for the line counts alone. The files and totals are the
-ones the full answer gives on the same repository, file by file, including an
+line refreshed often, pays for the line counts and one status of the worktree.
+The files and totals are the ones the full answer gives on the same repository,
+file by file, including an
 untracked file larger than 64 KiB, which is listed with `added: 0`. A renamed file
 is listed under its new path with status `renamed`, and a deleted one with status
 `deleted`; its old path is in the full answer only. The file list is capped at 1000
@@ -758,9 +816,7 @@ skills, one row each:
     as many nodes, up to 512 nodes requested per call, and stops as soon as the limit is met or the memory returns
     fewer nodes than it was asked for. It can therefore return fewer than its limit when the memory runs out or
     the ceiling is reached. Without a limit (0 or less), the memory is asked once, with that same value, and every
-    visible node it returns is kept. The projection and this list apply that same rule. A remote orchestrator
-    receives no memory from herrscher, so its recall and search are not filtered here; its learned skills still
-    pass through the projection's check before they are written.
+    visible node it returns is kept. The projection and this list apply that same rule.
 
   A backend that loads its skills natively does not receive this menu: `offered` describes the menu herrscher
   builds, not what such a backend loads. The list does not see the skills of the working repository: one of

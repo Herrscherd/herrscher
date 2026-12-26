@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -42,7 +43,9 @@ func RunWorktree(ctx context.Context, messages *clitext.Messages, args []string)
 	if sub == worktreeSubMove {
 		return runWorktreeMove(ctx, messages, input)
 	}
-	if sub != worktreeSubMaterialize && (input.Get(worktreeParamRepo) == "" || input.Get(paramName) == "") {
+	needsRepo := sub != worktreeSubMaterialize
+	needsName := worktreeNamed(sub)
+	if (needsRepo && input.Get(worktreeParamRepo) == "") || (needsName && input.Get(paramName) == "") {
 		return &worktreeFlagsError{Sub: sub}
 	}
 	instID := input.Get(worktreeParamInstance)
@@ -59,12 +62,15 @@ const (
 	worktreeSubRemove      = "remove"
 	worktreeSubMove        = "move"
 	worktreeSubMaterialize = "materialize"
+	worktreeSubDropBranch  = "drop-branch"
 )
 
 const (
 	worktreeParamRepo     = "repo"
 	worktreeParamInstance = "instance"
 	worktreeParamBase     = "base"
+	worktreeParamBranch   = "branch"
+	worktreeParamStart    = "start"
 	worktreeParamForce    = "force"
 	worktreeParamWorktree = "worktree"
 	worktreeParamOp       = "op"
@@ -85,11 +91,13 @@ type worktreeDeclaration struct {
 func worktreeDeclarationOf(sub string) (worktreeDeclaration, bool) {
 	switch sub {
 	case worktreeSubCreate:
-		return worktreeDeclaration{values: []string{worktreeParamRepo, paramName, worktreeParamInstance, worktreeParamBase}}, true
+		return worktreeDeclaration{values: []string{worktreeParamRepo, paramName, worktreeParamInstance, worktreeParamBase, worktreeParamBranch}}, true
 	case worktreeSubPreExisting:
 		return worktreeDeclaration{values: []string{worktreeParamRepo, paramName, worktreeParamInstance}}, true
 	case worktreeSubRemove:
 		return worktreeDeclaration{values: []string{worktreeParamRepo, paramName, worktreeParamInstance}, flags: []string{worktreeParamForce}}, true
+	case worktreeSubDropBranch:
+		return worktreeDeclaration{values: []string{worktreeParamRepo, worktreeParamBranch, worktreeParamStart}}, true
 	case worktreeSubMove:
 		return worktreeDeclaration{values: []string{worktreeParamRepo, worktreeParamInstance, worktreeParamWorktree, worktreeParamOp, worktreeParamBackend, worktreeParamToken, worktreeParamManifest, worktreeParamProfile, worktreeParamTarget, worktreeParamCopy}}, true
 	case worktreeSubMaterialize:
@@ -105,6 +113,10 @@ func IsWorktreeFacade(args []string) bool {
 	}
 	_, declared := worktreeDeclarationOf(args[0])
 	return declared
+}
+
+func worktreeNamed(sub string) bool {
+	return sub != worktreeSubMaterialize && sub != worktreeSubDropBranch
 }
 
 func namespacedWorktreeSub(sub string) bool {
@@ -147,6 +159,13 @@ func runWorktreeSub(ctx context.Context, messages *clitext.Messages, sub string,
 		return emitJSON(map[string]bool{"preExisting": worktrees.PreExisting(ctx, input.Get(worktreeParamRepo), input.Get(paramName))})
 	case worktreeSubRemove:
 		return removeWorktree(ctx, worktrees, input)
+	case worktreeSubDropBranch:
+		created := worktree.BranchCreation{Branch: input.Get(worktreeParamBranch), Start: input.Get(worktreeParamStart)}
+		dropped, err := worktrees.DropBranch(ctx, input.Get(worktreeParamRepo), created)
+		if err != nil {
+			return err
+		}
+		return emitJSON(map[string]bool{"dropped": dropped})
 	case worktreeSubMaterialize:
 		if input.Bool(worktreeParamMCP) {
 			return provisionWorktreeMCP(ctx, messages, clitext.ClientLanguage(), input.Get(worktreeParamWorktree), os.Stdin)
@@ -157,12 +176,39 @@ func runWorktreeSub(ctx context.Context, messages *clitext.Messages, sub string,
 	}
 }
 
+type createdBranchJSON struct {
+	Branch string `json:"branch"`
+	Start  string `json:"start"`
+}
+
+type checkoutJSON struct {
+	Path    string             `json:"path"`
+	Base    string             `json:"base"`
+	Refused string             `json:"refused,omitempty"`
+	Created *createdBranchJSON `json:"created,omitempty"`
+}
+
 func createWorktree(ctx context.Context, wt *worktree.Worktreer, input contracts.Input) error {
-	checkout, err := wt.Checkout(ctx, input.Get(worktreeParamRepo), input.Get(paramName), input.Get(worktreeParamBase))
+	checkout, err := checkoutOf(ctx, wt, input)
+	if refused, ok := errors.AsType[*worktree.RefusedError](err); ok && refused.Refusal == worktree.RefusedBranchExists {
+		return emitJSON(checkoutJSON{Refused: worktree.BranchExistsRefusal})
+	}
 	if err != nil {
 		return err
 	}
-	return emitJSON(map[string]string{"path": checkout.Path, "base": checkout.Base})
+	reply := checkoutJSON{Path: checkout.Path, Base: checkout.Base}
+	if checkout.Created.Branch != "" {
+		reply.Created = &createdBranchJSON{Branch: checkout.Created.Branch, Start: checkout.Created.Start}
+	}
+	return emitJSON(reply)
+}
+
+func checkoutOf(ctx context.Context, worktrees *worktree.Worktreer, input contracts.Input) (worktree.Checkout, error) {
+	repo, name, base := input.Get(worktreeParamRepo), input.Get(paramName), input.Get(worktreeParamBase)
+	if branch := input.Get(worktreeParamBranch); branch != "" {
+		return worktrees.CheckoutBranch(ctx, repo, name, branch, base)
+	}
+	return worktrees.Checkout(ctx, repo, name, base)
 }
 
 func removeWorktree(ctx context.Context, wt *worktree.Worktreer, input contracts.Input) error {

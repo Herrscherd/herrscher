@@ -29,8 +29,9 @@ const sessionsDir = ".herrscher-sessions"
 // Worktrees live under <repo>/.herrscher-sessions/<instanceID>/<name> on branch
 // session/<instanceID>/<name>, so multiple daemons sharing a repo never collide.
 type Worktreer struct {
-	messages   *clitext.Messages
-	instanceID string
+	messages     *clitext.Messages
+	instanceID   string
+	beforeBranch func(repo, branch string)
 }
 
 // NewWorktreer builds a repo-stateless Worktreer, namespaced by instanceID.
@@ -64,8 +65,15 @@ const branchPrefix = "session/"
 
 // Checkout is a session's worktree and the ref its branch starts from, empty when none was applied.
 type Checkout struct {
-	Path string
-	Base string
+	Path    string
+	Base    string
+	Created BranchCreation
+}
+
+// BranchCreation is a branch a checkout made, with the commit it started from: a rollback drops it only while it still sits there.
+type BranchCreation struct {
+	Branch string
+	Start  string
 }
 
 // Create adds a worktree on branch session/<name> inside repo. When base is
@@ -111,6 +119,100 @@ func (w *Worktreer) Checkout(ctx context.Context, repo, name, base string) (Chec
 		return Checkout{}, NewFailure(w.messages, clitext.WorktreeAddFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)}, err)
 	}
 	return Checkout{Path: wtPath, Base: applied}, nil
+}
+
+// CheckoutBranch creates the session's worktree on a new local branch named branch, starting at base or at HEAD.
+func (w *Worktreer) CheckoutBranch(ctx context.Context, repo, name, branch, base string) (Checkout, error) {
+	if err := ctx.Err(); err != nil {
+		return Checkout{}, err
+	}
+	if !w.isGitRepo(ctx, repo) {
+		return Checkout{}, NewFailure(w.messages, clitext.WorktreeBranchNotRepo, clitext.Params{clitext.ParamPath: strconv.Quote(repo)}, nil)
+	}
+	if err := gitref.CheckBranch(branch); err != nil {
+		return Checkout{}, NewFailure(w.messages, clitext.WorktreeBranchInvalid, clitext.Params{clitext.ParamBranch: strconv.Quote(branch)}, err)
+	}
+	if err := gitref.CheckBase(base); err != nil {
+		return Checkout{}, NewFailure(w.messages, clitext.WorktreeFlagBase, clitext.Params{clitext.ParamRef: strconv.Quote(base)}, err)
+	}
+	exists, err := w.BranchExistsAt(ctx, repo, branch)
+	if err != nil {
+		return Checkout{}, err
+	}
+	if exists {
+		return Checkout{}, refuse(RefusedBranchExists, branch)
+	}
+	wtPath := w.Path(repo, name)
+	applied := base
+	if base == "" {
+		applied = w.headBase(ctx, repo)
+	}
+	start, err := w.startCommit(ctx, repo, base)
+	if err != nil {
+		return Checkout{}, NewFailure(w.messages, clitext.WorktreeBaseUnknown, clitext.Params{clitext.ParamRef: strconv.Quote(startRef(base))}, err)
+	}
+	if w.beforeBranch != nil {
+		w.beforeBranch(repo, branch)
+	}
+	if branchOut, branchErr := gitenv.Command(ctx, "-C", repo, "branch", "--no-track", "--", branch, start).CombinedOutput(); branchErr != nil {
+		return Checkout{}, w.branchCreateFailure(ctx, repo, branch, branchOut, branchErr)
+	}
+	created := BranchCreation{Branch: branch, Start: start}
+	addOut, err := gitenv.Command(ctx, subWorktreeArgs(repo, attachWorktreeArgs(wtPath, branch))...).CombinedOutput()
+	if err != nil {
+		if _, dropErr := w.DropBranch(ctx, repo, created); dropErr != nil {
+			err = errors.Join(err, dropErr)
+		}
+		return Checkout{}, NewFailure(w.messages, clitext.WorktreeAddFailed, clitext.Params{clitext.ParamOutput: redact.Output(addOut)}, err)
+	}
+	return Checkout{Path: wtPath, Base: applied, Created: created}, nil
+}
+
+func (w *Worktreer) branchCreateFailure(ctx context.Context, repo, branch string, out []byte, err error) error {
+	if exists, existsErr := w.BranchExistsAt(ctx, repo, branch); existsErr == nil && exists {
+		return refuse(RefusedBranchExists, branch)
+	}
+	return NewFailure(w.messages, clitext.WorktreeAddFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)}, err)
+}
+
+func (w *Worktreer) startCommit(ctx context.Context, repo, base string) (string, error) {
+	out, err := gitenv.Command(ctx, "-C", repo, "rev-parse", "--verify", "--quiet", startRef(base)+"^{commit}").Output()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+func startRef(base string) string {
+	if base == "" {
+		return "HEAD"
+	}
+	return base
+}
+
+// DropBranch deletes the branch of created when it still points at the commit it started from, and reports whether it did: a branch that moved, or that is gone, is kept.
+func (w *Worktreer) DropBranch(ctx context.Context, repo string, created BranchCreation) (bool, error) {
+	if created.Branch == "" || created.Start == "" {
+		return false, nil
+	}
+	if err := gitref.CheckBranch(created.Branch); err != nil {
+		return false, NewFailure(w.messages, clitext.WorktreeBranchInvalid, clitext.Params{clitext.ParamBranch: strconv.Quote(created.Branch)}, err)
+	}
+	if tip, ok := branchTip(ctx, repo, created.Branch); !ok || tip != created.Start {
+		return false, nil
+	}
+	if out, err := gitenv.Command(ctx, "-C", repo, "branch", "-D", "--", created.Branch).CombinedOutput(); err != nil {
+		return false, NewFailure(w.messages, clitext.WorktreeBranchDropFailed, clitext.Params{clitext.ParamBranch: strconv.Quote(created.Branch), clitext.ParamOutput: redact.Output(out)}, err)
+	}
+	return true, nil
+}
+
+func branchTip(ctx context.Context, repo, branch string) (string, bool) {
+	out, err := gitenv.Command(ctx, "-C", repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch).Output()
+	if err != nil {
+		return "", false
+	}
+	return strings.TrimSpace(string(out)), true
 }
 
 func (w *Worktreer) headBase(ctx context.Context, repo string) string {

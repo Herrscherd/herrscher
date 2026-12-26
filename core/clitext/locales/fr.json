@@ -245,11 +245,6 @@
     "other": "identifiant du canal (raccourci)"
   },
   {
-    "id": "cli.plugin_host.flag.category",
-    "description": "Aide de l'option --category de plugin-host",
-    "other": "catégorie de plugin à héberger (par exemple {{.Choices}})"
-  },
-  {
     "id": "cli.plugin_host.flag.nats",
     "description": "Aide de l'option --nats de plugin-host",
     "other": "URL du serveur NATS, HERRSCHER_NATS par défaut : gardez une URL qui porte des identifiants dans HERRSCHER_NATS, car la ligne de commande est lisible par les autres processus"
@@ -260,39 +255,9 @@
     "other": "identifiant d'instance du processus"
   },
   {
-    "id": "cli.plugin_host.unsupported_category",
-    "description": "Erreur pour une catégorie que plugin-host ne sait pas héberger",
-    "other": "plugin-host : catégorie non prise en charge {{.Category}}"
-  },
-  {
-    "id": "cli.plugin_host.no_skeleton",
-    "description": "Erreur pour une catégorie admise par le filtre mais sans squelette",
-    "other": "plugin-host : la catégorie {{.Category}} est prise en charge mais n'a pas de squelette"
-  },
-  {
     "id": "cli.plugin_host.failed",
     "description": "Erreur relayée par plugin-host",
     "other": "plugin-host"
-  },
-  {
-    "id": "cli.plugin_host.orchestrator",
-    "description": "Erreur du plugin orchestrateur",
-    "other": "plugin-host orchestrateur"
-  },
-  {
-    "id": "cli.plugin_host.backend",
-    "description": "Erreur du plugin backend",
-    "other": "plugin-host backend"
-  },
-  {
-    "id": "cli.plugin_host.no_orchestrator",
-    "description": "Erreur quand aucun plugin orchestrateur n'est enregistré",
-    "other": "plugin-host : aucun plugin orchestrateur enregistré"
-  },
-  {
-    "id": "cli.plugin_host.no_backend",
-    "description": "Erreur quand aucun plugin backend n'est enregistré",
-    "other": "plugin-host : aucun plugin backend enregistré"
   },
   {
     "id": "cli.skills.retire_failed",
@@ -545,11 +510,6 @@
     "other": "obsolète, ignoré (accepté pour la compatibilité)"
   },
   {
-    "id": "cli.bridge.model_not_routable",
-    "description": "Erreur quand --model est donné alors que le backend passe par le résolveur distant",
-    "other": "le modèle {{.Model}} ne peut pas passer par le résolveur de backend distant (HERRSCHER_REMOTE=backend) : le proxy ne transporte pas l'environnement de lancement du modèle"
-  },
-  {
     "id": "cli.bridge.env_stdin_failed",
     "description": "Erreur quand une ligne KEY=VALUE lue sur l'entrée standard ne peut pas être posée dans l'environnement",
     "other": "application de {{.Key}} depuis l'entrée standard"
@@ -717,7 +677,7 @@
   {
     "id": "cli.account.usage",
     "description": "Ligne d'usage de herrscher account, avec ses sous-commandes",
-    "other": "usage : herrscher account list | add <vendor> <nom> | remove <vendor> <nom> | default <vendor> <nom>"
+    "other": "usage : herrscher account list | add <vendor> <nom> [--host <hôte>] | remove <vendor> <nom> | default <vendor> <nom>"
   },
   {
     "id": "cli.account.resolve_home",
@@ -758,6 +718,11 @@
     "id": "cli.account.login_failed",
     "description": "Erreur : la connexion du fournisseur pour un nouveau profil a échoué, et son dossier est conservé",
     "other": "connexion {{.Vendor}} pour {{.Name}} échouée, le dossier du profil est conservé, relancez add ou supprimez-le"
+  },
+  {
+    "id": "cli.account.host_login_failed",
+    "description": "Erreur : la connexion d'un compte sur un hôte a échoué ou n'a pas pu s'ouvrir, le message de ssh ou de l'hôte s'est affiché juste avant",
+    "other": "la connexion de {{.Vendor}}/{{.Name}} sur l'hôte {{.Host}} a échoué ou n'a pas pu s'ouvrir"
   },
   {
     "id": "cli.account.added",
@@ -809,6 +774,11 @@
     "id": "cli.transport.announce_key_invalid",
     "description": "Erreur : la clé d'annonce est définie mais refusée par le transport",
     "other": "HERRSCHER_ANNOUNCE_KEY"
+  },
+  {
+    "id": "cli.transport.remote_unsupported",
+    "description": "Erreur : HERRSCHER_REMOTE nomme autre chose que la mémoire, Value est sa valeur",
+    "other": "HERRSCHER_REMOTE={{.Value}} : seule la mémoire peut tourner dans son propre processus ; mettez HERRSCHER_REMOTE=memory, ou retirez la variable"
   },
   {
     "id": "cli.manage.plugin.unknown",
@@ -2315,6 +2285,11 @@
     "other": "dire si un hôte peut porter une session : ssh, herrscher, workspace, git"
   },
   {
+    "id": "cli.help.cmd.host.accounts",
+    "description": "Help of the command host accounts",
+    "other": "lister les comptes de fournisseur connectés sur les hôtes, avec leur état"
+  },
+  {
     "id": "cli.help.cmd.host.provision",
     "description": "Help of the command host provision",
     "other": "reconstruire et réinstaller herrscher sur un hôte depuis la source configurée"
@@ -2449,6 +2424,16 @@
     "id": "cli.help.param.host.check.name",
     "description": "Help of the --name param of the command host check",
     "other": "nom de l'hôte ; accepte aussi un argument nu"
+  },
+  {
+    "id": "cli.help.param.host.accounts.name",
+    "description": "Help of the --name param of the command host accounts",
+    "other": "nom de l'hôte, tous les hôtes si absent ; accepte aussi un argument nu"
+  },
+  {
+    "id": "cli.help.param.account.add.host",
+    "description": "Help of the --host param of the command account add",
+    "other": "hôte enregistré sur lequel connecter le compte, cette machine si absent"
   },
   {
     "id": "cli.help.cmd.schedule.add",
@@ -2849,6 +2834,11 @@
     "id": "cli.help.param.session.create.base",
     "description": "Help of the --base param of the command session create",
     "other": "référence existante dont part la branche du nouveau worktree (ex. session/<A>) ; vide = branche neuve"
+  },
+  {
+    "id": "cli.help.param.session.create.branch",
+    "description": "Aide du paramètre --branch de la commande session create",
+    "other": "nom de la nouvelle branche locale sur laquelle le worktree de la session est créé ; vide = la branche session/<nom>"
   },
   {
     "id": "cli.help.param.session.create.parent",
@@ -3572,11 +3562,6 @@
     "other": "compte \"{{.Account}}\" : aucun fournisseur de backend n'est connu pour cette session : passez --vendor, ou réglez HERRSCHER_BACKEND"
   },
   {
-    "id": "cli.host.err.account_remote",
-    "description": "Reply of a host command, err account remote",
-    "other": "compte \"{{.Account}}\" : un compte ne peut pas servir pendant que le backend tourne sur un hôte distant, qui résout les comptes dans son propre stockage ; retirez HERRSCHER_REMOTE=backend pour utiliser les comptes de ce démon, ou retirez le compte"
-  },
-  {
     "id": "cli.host.err.account_on_host",
     "description": "Reply of a host command, err account on host",
     "other": "le compte \"{{.Account}}\" ne peut pas servir sur l'hôte \"{{.Host}}\""
@@ -3816,6 +3801,16 @@
     "id": "cli.host.fault.remote_profile_absent",
     "description": "Erreur d'un changement de compte de session vérifié sur une autre machine qui n'a pas le profil",
     "other": "le compte n'est pas configuré sur l'autre machine : créez-le là-bas et connectez-vous, puis réessayez"
+  },
+  {
+    "id": "cli.host.fault.account_disconnected",
+    "description": "Raison donnée par un hôte qui refuse un de ses comptes, écrite dans le journal du daemon",
+    "other": "la CLI du fournisseur sur cette machine dit que le compte n'est pas connecté"
+  },
+  {
+    "id": "cli.host.fault.host_account",
+    "description": "Refus d'un compte que son hôte n'a pas connecté, avec la commande qui le connecte",
+    "other": "le compte {{.Name}} de {{.Vendor}} n'est pas connecté sur {{.Host}} : lancez `herrscher account add {{.Vendor}} {{.Name}} --host {{.Host}}`, puis réessayez"
   },
   {
     "id": "cli.host.fault.remote_account",
@@ -4468,6 +4463,11 @@
     "other": "suppression du répertoire de travail {{.Path}}"
   },
   {
+    "id": "cli.worktree.base_unknown",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.base_unknown)",
+    "other": "référence de base introuvable : {{.Ref}}"
+  },
+  {
     "id": "cli.worktree.flag_base",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.flag_base)",
     "other": "référence de base refusée, elle ressemble à une option : {{.Ref}}"
@@ -4476,6 +4476,26 @@
     "id": "cli.worktree.flag_branch",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.flag_branch)",
     "other": "nom de branche refusé, il ressemble à une option : {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_invalid",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_invalid)",
+    "other": "nom de branche invalide : {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_exists",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_exists)",
+    "other": "la branche existe déjà : {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_drop_failed",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_drop_failed)",
+    "other": "la branche {{.Branch}} n'a pas pu être supprimée : {{.Output}}"
+  },
+  {
+    "id": "cli.worktree.branch_not_repo",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_not_repo)",
+    "other": "le dossier n'est pas un dépôt git, aucune branche ne peut y être créée : {{.Path}}"
   },
   {
     "id": "cli.worktree.not_a_worktree",
@@ -4835,6 +4855,11 @@
     "id": "cli.health.state.down",
     "description": "State down in health",
     "other": "panne"
+  },
+  {
+    "id": "cli.health.backend_disabled",
+    "description": "Label after a provider the configuration disables, in health",
+    "other": "désactivé"
   },
   {
     "id": "cli.health.state.off",
@@ -6611,6 +6636,21 @@
     "other": "la base demandée {{.Ref}} est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle"
   },
   {
+    "id": "cli.session.create.branch_shared",
+    "description": "Erreur : une branche a été demandée pour une session partagée, qui n'a pas de worktree propre",
+    "other": "la branche {{.Branch}} ne peut pas être créée : la session est partagée et n'a pas de worktree propre"
+  },
+  {
+    "id": "cli.session.create.branch_needs_project",
+    "description": "Erreur : une branche a été demandée pour une session sans projet, qui tourne dans un dossier de travail temporaire",
+    "other": "une branche demande un projet : une session sans projet tourne dans un dossier temporaire, sans dépôt d'où partir"
+  },
+  {
+    "id": "cli.session.create.branch_kept",
+    "description": "Erreur : le worktree de la session n'a pas pu être retiré, sa branche a donc été conservée sur le disque",
+    "other": "la branche {{.Branch}} est conservée : son worktree n'a pas pu être retiré, la branche n'a donc pas été supprimée"
+  },
+  {
     "id": "cli.session.create.base_ignored",
     "description": "Avis : la base demandée pour la session n'a pas été appliquée",
     "other": "la base demandée {{.Ref}} n'a pas été appliquée : la branche ou le worktree de la session existe déjà, ou le dossier n'est pas un dépôt git, donc aucune base n'est enregistrée pour la session"
@@ -7982,8 +8022,8 @@
   },
   {
     "id": "cli.help.param.session.pr.confirm",
-    "description": "Help of the parameter confirm of session pr merge",
-    "other": "la tête de la pull request, telle que session pr show la donne : la fusion ne se fait que sur cette tête"
+    "description": "Help of the parameter confirm of session pr merge, approve and request-changes",
+    "other": "la tête de la pull request, telle que session pr show la donne : l'action ne se fait que sur cette tête"
   },
   {
     "id": "cli.session.pr.approved",
@@ -8007,7 +8047,7 @@
   },
   {
     "id": "cli.session.pr.head_changed",
-    "description": "Erreur : la fusion a constaté que la tête de la pull request a bougé depuis que l'action l'a nommée, et la forge en lit une autre",
+    "description": "Erreur : la tête de la pull request a bougé depuis que l'action l'a nommée, et la forge en lit une autre",
     "other": "la tête de la pull request #{{.Number}} est {{.Live}}, pas {{.Head}} : rien n'a été envoyé. Relis-la avec session pr show, puis redemande sur la nouvelle tête"
   },
   {
@@ -8017,8 +8057,8 @@
   },
   {
     "id": "cli.session.pr.merge_unconfirmed",
-    "description": "Error: session pr merge ran without a valid --confirm head",
-    "other": "fusion de la session {{.Name}} refusée : donne la tête avec --confirm, telle que session pr show la donne. Rien n'a été envoyé"
+    "description": "Error: a session pr verdict or merge ran without a valid --confirm head",
+    "other": "action sur la session {{.Name}} refusée : donne la tête avec --confirm, telle que session pr show la donne. Rien n'a été envoyé"
   },
   {
     "id": "cli.session.pr.merge_refused",
@@ -8318,6 +8358,16 @@
     "id": "cli.host.check.unanswered",
     "description": "Note of host check, the provisioned herrscher binary does not answer --help, its technical cause follows",
     "other": "le herrscher installé ne répond pas à --help"
+  },
+  {
+    "id": "cli.host.accounts.unreadable",
+    "description": "Note of host accounts, the herrscher of the host did not give a list that can be read, its technical cause follows",
+    "other": "le herrscher de l'hôte n'a pas donné la liste de ses comptes"
+  },
+  {
+    "id": "cli.host.accounts.no_host",
+    "description": "Reply of host accounts when no host is registered",
+    "other": "aucun hôte enregistré"
   },
   {
     "id": "cli.host.check.drift",
@@ -11179,6 +11229,16 @@
     "other": "les propositions en attente ne peuvent pas être écrites dans leur registre"
   },
   {
+    "id": "cli.host.fault.connector_posted_notices_read",
+    "description": "Erreur signalée quand les notices publiées et pas encore acquittées ne peuvent pas être lues",
+    "other": "les notices publiées en attente d'acquittement ne peuvent pas être lues dans leur registre"
+  },
+  {
+    "id": "cli.host.fault.connector_posted_notices_write",
+    "description": "Erreur signalée quand les notices publiées et pas encore acquittées ne peuvent pas être écrites",
+    "other": "les notices publiées en attente d'acquittement ne peuvent pas être écrites dans leur registre"
+  },
+  {
     "id": "cli.host.fault.connector_proposals_full",
     "description": "Refus montré à une session qui propose alors que la famille tient déjà le maximum de propositions en attente",
     "one": "la famille tient déjà {{.Count}} proposition en attente : gardez-la ou ignorez-la avant d'en proposer une autre",
@@ -12032,6 +12092,11 @@
     "id": "cli.session.banner.no_project",
     "description": "Ligne annonçant une session créée sans projet, affichée avant la bannière de la session",
     "other": "aucun projet pour l'instant : la session travaille dans un dossier neutre, rattachez-la avec herrscher session open-project"
+  },
+  {
+    "id": "cli.session.banner.host",
+    "description": "Ligne annonçant une session créée sur un hôte, affichée avant la bannière de la session",
+    "other": "tourne sur l'hôte {{.Host}} : ses fichiers, ses commandes et son compte ({{.Account}}) sont ceux de cet hôte"
   },
   {
     "id": "cli.agent.self_bin_unnamed",
@@ -13792,6 +13857,11 @@
     "other": "worker-models de l'agent {{.Name}}, ligne {{.Line}} : ce rôle est déjà défini plus haut"
   },
   {
+    "id": "cli.model.backend_disabled",
+    "description": "Une session neuve sur un fournisseur que la configuration désactive, Vendor est le fournisseur, Command la commande config set qui le réactive",
+    "other": "le fournisseur « {{.Vendor}} » est désactivé dans la configuration : aucune session neuve ne peut démarrer dessus. Pour le réactiver, lance : {{.Command}}"
+  },
+  {
     "id": "cli.model.unknown",
     "description": "Un modèle que le catalogue n'offre pas sous la politique de route, Model est le modèle, Policy la politique de route",
     "other": "modèle inconnu « {{.Model}} » (non proposé sous la politique de route « {{.Policy}} »)"
@@ -14032,16 +14102,6 @@
     "other": "élément d'archive refusé : {{.Member}} sortirait de {{.Root}}"
   },
   {
-    "id": "cli.remote.gateway_env_unsupported",
-    "description": "Un modèle a besoin d'un environnement de lancement de passerelle que le résolveur du backend distant ne peut pas transporter, Model le nomme",
-    "other": "le modèle « {{.Model}} » a besoin d'un environnement de lancement de passerelle, que le résolveur du backend distant ne peut pas transporter ; désactiver HERRSCHER_REMOTE=backend ou choisir un modèle natif"
-  },
-  {
-    "id": "cli.remote.account_unsupported",
-    "description": "Un compte ne peut pas être appliqué sur un backend distant, Account le nomme",
-    "other": "le compte « {{.Account}} » ne peut pas être appliqué : le backend tourne sur un hôte distant, qui résout les comptes dans son propre magasin ; retirer le compte ou désactiver HERRSCHER_REMOTE=backend"
-  },
-  {
     "id": "cli.serve.instance_id_mismatch",
     "description": "L'identifiant d'instance de l'état diffère de celui demandé, Have est celui stocké et Want celui demandé, Source nomme le réglage qui a demandé Want",
     "other": "incohérence d'identifiant d'instance : l'état contient « {{.Have}} », l'identifiant écrit en premier dans l'état, mais « {{.Want}} » a été demandé par {{.Source}} ; les sessions de cet état vivent sous « {{.Have}} », en changer les rendrait orphelines. Demandez « {{.Have}} » à la place, ou retirez le réglage qui demande « {{.Want}} », puis relancez. {{.Remedy}}"
@@ -14118,13 +14178,13 @@
   },
   {
     "id": "cli.remote.unavailable",
-    "description": "A remote category stayed unreachable through the retry budget, Category names it, Attempts and Elapsed report the effort, Detail carries the last cause",
-    "other": "résolveur : ressource distante {{.Category}} indisponible après {{.Attempts}} tentative(s) en {{.Elapsed}}"
+    "description": "La mémoire distante est restée injoignable pendant tout le budget de tentatives, Attempts et Elapsed disent l'effort, Detail porte la dernière cause",
+    "other": "résolveur : mémoire distante indisponible après {{.Attempts}} tentative(s) en {{.Elapsed}}"
   },
   {
     "id": "cli.remote.no_remote",
-    "description": "No remote of this category has announced itself, Category names the category and Detail carries the cause",
-    "other": "résolveur : aucun distant {{.Category}} n'a annoncé son adresse"
+    "description": "Aucune mémoire distante ne s'est annoncée, Detail porte la cause",
+    "other": "résolveur : aucune mémoire distante n'a annoncé son adresse"
   },
   {
     "id": "cli.seed.timeout_above_cap",

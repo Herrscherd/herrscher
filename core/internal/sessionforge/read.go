@@ -92,28 +92,38 @@ func (d *Desk) refresh(ctx context.Context, subject target) (contracts.PullReque
 	return pull, false, nil
 }
 
-// Show returns what the session name records of its pull request, without reading the forge. A
-// record without a number tells that there is none.
-func (d *Desk) Show(ctx context.Context, name string) (forge.PullRequestRecord, error) {
-	ctx, cancel := d.bounded(ctx)
-	defer cancel()
-	record, err := d.readRecord(ctx, name)
-	return record, slowForge(ctx, err)
+// Shown is the record of a pull request with its reviewers and the connected account's login.
+type Shown struct {
+	Record    forge.PullRequestRecord
+	Reviewers forge.PullRequestReviewers
+	Viewer    string
 }
 
-func (d *Desk) readRecord(ctx context.Context, name string) (forge.PullRequestRecord, error) {
+// Show returns the recorded pull request of the session name, with its reviewers and viewer.
+func (d *Desk) Show(ctx context.Context, name string) (Shown, error) {
+	ctx, cancel := d.bounded(ctx)
+	defer cancel()
+	shown, err := d.readShown(ctx, name)
+	return shown, slowForge(ctx, err)
+}
+
+func (d *Desk) readShown(ctx context.Context, name string) (Shown, error) {
 	sess, err := d.session(name)
 	if err != nil || sess.PullRequest.Number == 0 {
-		return forge.PullRequestRecord{}, err
+		return Shown{}, err
 	}
 	tree, err := d.workTree(sess)
 	if err != nil {
-		return forge.PullRequestRecord{}, err
+		return Shown{}, err
 	}
 	if _, _, err := d.grantVerifiedOrigin(ctx, tree, contracts.EffectRead); err != nil {
-		return forge.PullRequestRecord{}, err
+		return Shown{}, err
 	}
-	return sess.PullRequest, nil
+	accountCtx, cancel := context.WithTimeout(ctx, d.needs.AccountLimit)
+	reads := accountReads{desk: d, logins: make(map[contracts.ForgeRepoRef]string)}
+	viewer := reads.connectedLogin(ctx, accountCtx, sess)
+	cancel()
+	return Shown{Record: sess.PullRequest, Reviewers: sess.Reviewers, Viewer: viewer}, nil
 }
 
 // Checks reads the checks of the pull request of the session name.

@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
@@ -66,6 +67,9 @@ func worktreeMoveRequest(messages *clitext.Messages, input contracts.Input, home
 		Copy:    input.Get(worktreeParamCopy),
 		Stores: func(profile string) (conversation.Store, error) {
 			return conversationStoreOf(messages, backend, profile)
+		},
+		Usable: func(ctx context.Context, profile string) error {
+			return requireConnectedProfile(ctx, accounts.OSRunner, messages, backend, profile)
 		},
 	}, nil
 }

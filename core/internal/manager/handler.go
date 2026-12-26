@@ -22,6 +22,7 @@ import (
 // Handler holds the dependencies the session/service/agent commands act on.
 type Handler struct {
 	log                   *slog.Logger
+	clock                 func() time.Time
 	accountCheckBound     time.Duration
 	d                     channelAdmin
 	td                    channelAdmin
@@ -50,6 +51,8 @@ type Handler struct {
 	validateEffort        func(cmd, modelID, effort string) error
 	validateAccount       func(vendor, profile string) error
 	vendorInstalled       func(vendor string) bool
+	backendEnabled        func(vendor string) (bool, error)
+	effectiveVendor       func(requested, cmd, modelID string) string
 	sessionClaim          func(name string) (release func(), ok bool)
 	sessionStart          func(name string) (release func(), ok bool)
 	retireProjection      func(ctx context.Context, session string) ([]string, error)
@@ -63,7 +66,6 @@ type Handler struct {
 	vendorDefault         func(vendor string) string
 	hs                    Hosts
 	workspaces            agent.Workspaces
-	remoteBackend         bool
 	langMu                sync.RWMutex
 	lang                  i18n.Language
 	defaultLang           i18n.Language
@@ -375,10 +377,6 @@ func (h *Handler) SetEffortValidator(fn func(cmd, modelID, effort string) error)
 // nothing to ask can give.
 func (h *Handler) SetGateResolver(fn func(vendor string) (grain, why string)) { h.gate = fn }
 
-// SetRemoteBackend records whether the backend runs on a remote host, which
-// refuses accounts at session creation.
-func (h *Handler) SetRemoteBackend(remote bool) { h.remoteBackend = remote }
-
 // ErrAccountVendor is returned when an account is requested for a session whose
 // backend vendor cannot be determined, so the account cannot be checked.
 var ErrAccountVendor = localized.CauseError("no backend vendor is known for this session: pass --vendor, or set HERRSCHER_BACKEND")
@@ -386,10 +384,6 @@ var ErrAccountVendor = localized.CauseError("no backend vendor is known for this
 // ErrAccountConnection is returned when a session names both an account and a connection, which would
 // leave the connection unused by the account the session spends on.
 var ErrAccountConnection = localized.CauseError("a session takes either an account (a subscription) or a connection (an API key), not both; drop one of them")
-
-// ErrAccountRemote is returned when an account is requested while the backend runs
-// on a remote host, which resolves accounts in its own store.
-var ErrAccountRemote = localized.CauseError("an account cannot be used while the backend runs on a remote host, which resolves accounts in its own store; unset HERRSCHER_REMOTE=backend to use accounts on this daemon, or drop the account")
 
 // ErrConnectionUnverified is returned when a session names a connection the daemon cannot check.
 var ErrConnectionUnverified = localized.CauseError("the daemon has no way to check this connection, so the session cannot use it")
@@ -453,9 +447,6 @@ func (h *Handler) checkAccountUsable(ctx context.Context, hostName string, runti
 	if account == "" {
 		return nil
 	}
-	if h.remoteBackend {
-		return h.failure(clitext.HostErrAccountRemote, clitext.Params{clitext.ParamAccount: account}, ErrAccountRemote)
-	}
 	if hostName == "" {
 		return h.checkAccount(runtime, account)
 	}
@@ -506,6 +497,7 @@ type coordinationReader interface {
 
 type turnReader interface {
 	TurnStartedAt(name string) (time.Time, bool)
+	ActivityOf(name string) (string, bool)
 	ResumeParkedTurn(name string)
 }
 
@@ -515,7 +507,7 @@ type turnReader interface {
 // owns the durable agent homes used to provision sessions. mcpSource gives the
 // MCP servers of each session it provisions.
 func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, agents agentStore, st *state.State, defaultCmd, partDir string, defaultGateways []string, validateAccount func(vendor, profile string) error, resolveVendor func(vendor, modelID, cmd string) (string, error), mcpSource MCPSourceOf) *Handler {
-	handler := &Handler{projectionRetireBound: SkillProjectionRetireBound, log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, lang: i18n.English, d: d, sup: sup, wt: wt, fg: fg, agents: agents, st: st, mcpSource: mcpSource, defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor}
+	handler := &Handler{clock: time.Now, projectionRetireBound: SkillProjectionRetireBound, log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, lang: i18n.English, d: d, sup: sup, wt: wt, fg: fg, agents: agents, st: st, mcpSource: mcpSource, defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor}
 	handler.folds = transcripts.NewCache(handler.log)
 	handler.accountCheckBound = AccountCheckTimeout
 	return handler

@@ -47,6 +47,7 @@ type oneShotSeedRuntime struct {
 	record          func(session string, entry state.TranscriptEntry) error
 	recordUsage     func(ctx context.Context, sess state.Session, records []usage.Record)
 	resume          func(session, token string)
+	clearTaskDone   func(session string)
 	timeout         time.Duration
 	backend         func(context.Context, state.Session) (contracts.Backend, error)
 	models          *modelcatalog.Discovery
@@ -118,12 +119,23 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 	if runtime.holder == nil {
 		runtime.holder = connection.NewStanding(store, time.Now)
 	}
+	if runtime.clearTaskDone == nil {
+		runtime.clearTaskDone = clearTaskDoneIn(store)
+	}
 	memProject, _ := sess.MemoryRoots()
 	orch, mem, err := seedOrchestrator(ctx, runtime.messages, sess, store.ProjectGoverned(memProject), store.ExecutionDefaults().LearnedSkills)
 	if err != nil {
 		return "", LocalizeError(runtime.messages, runtime.languageOf(sess)(), err)
 	}
 	return runOneShotSeedWithIDRuntime(ctx, sess, task, turnID, orch, runtime, mem)
+}
+
+func clearTaskDoneIn(store *state.State) func(session string) {
+	return func(session string) {
+		if err := store.SetTaskDone(session, false); err != nil {
+			slog.Warn("task done mark not cleared", "session", session, "err", err)
+		}
+	}
 }
 
 func requireApprovalDesk(runtime oneShotSeedRuntime) error {
@@ -292,6 +304,9 @@ func (r oneShotSeedRuntime) sinkThrough(gate *seedGate, sess state.Session) sess
 		sink.Resume = func(token string) {
 			gate.admit(clitext.SeedLateResume, func() { r.resume(sess.Name, token) })
 		}
+	}
+	if r.clearTaskDone != nil {
+		sink.TurnOpened = func(string) { r.clearTaskDone(sess.Name) }
 	}
 	return sink
 }

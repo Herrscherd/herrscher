@@ -127,3 +127,20 @@ func TestTheRoutesTextNamesEachRouteAndTheAuthorityPin(t *testing.T) {
 		}
 	}
 }
+
+func TestTheDeviceListCarriesThePairingLinkLifetime(t *testing.T) {
+	listing := listingOf(&devices.Registry{}, make(map[string]authz.Holder), time.Now())
+	wire, err := json.Marshal(listing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		LinkSeconds int64 `json:"linkSeconds"`
+	}
+	if err := json.Unmarshal(wire, &got); err != nil {
+		t.Fatal(err)
+	}
+	if want := int64(devices.PairingWindowLength / time.Second); got.LinkSeconds != want {
+		t.Fatalf("linkSeconds = %d, want the pairing window %d", got.LinkSeconds, want)
+	}
+}

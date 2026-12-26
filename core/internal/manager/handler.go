@@ -506,6 +506,7 @@ type coordinationReader interface {
 
 type turnReader interface {
 	TurnStartedAt(name string) (time.Time, bool)
+	ActivityOf(name string) (string, bool)
 	ResumeParkedTurn(name string)
 }
 

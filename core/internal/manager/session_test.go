@@ -126,3 +126,18 @@ func TestUsageViewCarriesTheDateOfTheLastReply(t *testing.T) {
 		t.Fatalf("usage view = %+v, want last_reply_at from the tally", view)
 	}
 }
+
+func TestSessionJSONRow_ActivityIsTheLiveFrameOfTheTurn(t *testing.T) {
+	h := &Handler{turns: &fakeTurns{activity: "je lis le dépôt"}}
+	row := protocol.SessionRow{Name: "game"}
+	h.stampActivity(&row, "game")
+	if row.Activity != "je lis le dépôt" {
+		t.Fatalf("activity = %q, want the live frame of the running turn", row.Activity)
+	}
+	empty := &Handler{turns: &fakeTurns{}}
+	idle := protocol.SessionRow{Name: "game"}
+	empty.stampActivity(&idle, "game")
+	if idle.Activity != "" {
+		t.Fatalf("activity = %q for a session with no frame, want none", idle.Activity)
+	}
+}

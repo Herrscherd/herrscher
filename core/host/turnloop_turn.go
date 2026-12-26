@@ -227,6 +227,7 @@ func (d *sessionDriver) settleTurn() {
 
 func (d *sessionDriver) awaitTurn(ctx context.Context, guard tokenGuard) bool {
 	d.metrics.TurnStarted()
+	d.activity.reset()
 	turnStart := time.Now()
 	live := 0
 	var files outbox.Frame
@@ -272,6 +273,7 @@ func (d *sessionDriver) relayTurnEvent(ctx context.Context, guard *tokenGuard, e
 		return live
 	}
 	d.observeCalls(event)
+	d.activity.note(event)
 	d.voice.Show(ctx, event)
 	if n := promptSize(event); n > 0 {
 		live = n

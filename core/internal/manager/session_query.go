@@ -135,6 +135,7 @@ func (h *Handler) enrichSessionRows(ctx context.Context, sessions []state.Sessio
 		h.stampBudget(&rows[idx], session)
 		h.stampBranch(branchCtx, &rows[idx], session)
 		h.stampTurn(&rows[idx], session.Name)
+		h.stampActivity(&rows[idx], session.Name)
 		h.stampCoordination(&rows[idx], session.Name)
 	}
 }
@@ -169,6 +170,15 @@ func (h *Handler) stampTurn(row *protocol.SessionRow, name string) {
 	}
 	if at, ok := h.turns.TurnStartedAt(name); ok {
 		row.TurnStartedAt = &at
+	}
+}
+
+func (h *Handler) stampActivity(row *protocol.SessionRow, name string) {
+	if h.turns == nil {
+		return
+	}
+	if text, ok := h.turns.ActivityOf(name); ok {
+		row.Activity = text
 	}
 }
 

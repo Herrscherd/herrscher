@@ -31,7 +31,7 @@ func (forgetfulSessions) Agree(string, approval.Request) bool                 { 
 func (forgetfulSessions) Risk(string, approval.Request) (approval.Risk, bool) { return 0, false }
 func (forgetfulSessions) RecordRisk(string, approval.Request, approval.Risk)  {}
 func (forgetfulSessions) Audience(string) approvaldesk.Audience               { return quietRoom{} }
-func (forgetfulSessions) RecordApproval(time.Time) error                      { return nil }
+func (forgetfulSessions) RecordApproval(time.Time, bool) error                { return nil }
 func (forgetfulSessions) HumanDecides([]string) (bool, bool)                  { return false, true }
 
 type counter struct {

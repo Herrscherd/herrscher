@@ -29,6 +29,7 @@ type memorySettings struct {
 	defaults      approval.ExecutionDefaults
 	notifications approval.Notifications
 	granted       int
+	remote        int
 	day           time.Time
 }
 
@@ -52,9 +53,9 @@ func (m *memorySettings) ChangeNotifications(change func(approval.Notifications)
 	return m.notifications, err
 }
 
-func (m *memorySettings) ApprovalsOn(day time.Time) int {
+func (m *memorySettings) ApprovalsOn(day time.Time) (granted, remote int) {
 	m.day = day
-	return m.granted
+	return m.granted, m.remote
 }
 
 type heldQuestions struct {
@@ -228,7 +229,7 @@ func (nobodyWatching) Close(string, approvaldesk.Outcome) {}
 
 type uncounted struct{}
 
-func (uncounted) RecordApproval(time.Time) error { return nil }
+func (uncounted) RecordApproval(time.Time, bool) error { return nil }
 
 func deskWithACallOf(t *testing.T, session string) *approvaldesk.Desk {
 	t.Helper()

@@ -34,7 +34,7 @@ type Rules interface {
 
 // Ledger counts the requests that a person allowed.
 type Ledger interface {
-	RecordApproval(now time.Time) error
+	RecordApproval(now time.Time, remote bool) error
 }
 
 // Needs is what a desk works with. Judge rates a request, or returns ErrNoJudge. Hides reports whether the subject of a request holds something that must not be shown. ReminderAfter is how long a request waits before a reminder, zero for none. Report receives what went wrong without changing the answer.

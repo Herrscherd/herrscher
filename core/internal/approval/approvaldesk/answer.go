@@ -27,6 +27,7 @@ func Scopes() []Scope {
 type Answer struct {
 	Scope  Scope
 	Reason string
+	Remote bool
 }
 
 // Decision returns the decision the answer stands for.

@@ -114,10 +114,12 @@ func riskKey(risk *approval.Risk) clitext.Key {
 
 type grantedToday struct {
 	Granted int `json:"granted"`
+	Remote  int `json:"remote"`
 }
 
 func (c commands) granted(context.Context, contracts.Input) (contracts.Result, error) {
-	return contracts.DataResult(grantedToday{Granted: c.Settings.ApprovalsOn(c.Now())}), nil
+	granted, remote := c.Settings.ApprovalsOn(c.Now())
+	return contracts.DataResult(grantedToday{Granted: granted, Remote: remote}), nil
 }
 
 func (today grantedToday) RenderText(*clitext.Messages, i18n.Language) (string, error) {

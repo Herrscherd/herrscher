@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -14,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -52,13 +52,17 @@ func newNamedParkingDriver(t *testing.T, name string, gate budgetGate) (*session
 	return parkingDriverOn(st, name, gate)
 }
 
-func parkingDriverOn(st *state.State, name string, gate budgetGate) (*sessionDriver, chan contracts.Event, chan contracts.Event) {
+func parkingDriverOn(kept parkedturns.Store, name string, gate budgetGate) (*sessionDriver, chan contracts.Event, chan contracts.Event) {
 	a := &fanRecorder{}
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(clitext.NewMessages(), name, []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-	d.gate = gate
-	d.parked = parkedturns.New(d.name, st)
+	d := testDriver(driverNeeds{
+		name:      name,
+		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		link:      bridgelink.New(toBridge, fromBridge),
+		gate:      gate,
+		kept:      kept,
+	})
 	return d, toBridge, fromBridge
 }
 
@@ -270,7 +274,6 @@ func TestTableResumesParkedTurnOnlyForLiveSessions(t *testing.T) {
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.store = st
 	d, _, _ := newParkingDriver(t, &switchGate{})
-	d.name = "s1"
 	table.register("s1", d)
 	d.park(inputItem("hello"), pause.Cost)
 

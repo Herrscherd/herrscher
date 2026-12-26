@@ -223,26 +223,52 @@ func TestProjectionRefusesToWriteThroughAnIntermediateSymlink(t *testing.T) {
 	}
 }
 
-func TestProjectionRefusesAManifestItCannotRead(t *testing.T) {
+func TestProjectionSetsAsideAnUnreadableManifestAndProjectsInTheSameTour(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)
-	if err := os.MkdirAll(base, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	manifestFile := filepath.Join(base, ".manifest-alpha.json")
-	if err := os.WriteFile(manifestFile, []byte("{not json"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	projectSession(t, lib, base, "alpha", "web")
+	writeText(t, copyPath(base, "alpha", testSkillsDir(), "web"), "hand edited")
+	writeText(t, filepath.Join(base, ".manifest-alpha.json"), "{not json")
 	standings, err := Standings(lib, []Activation{{Name: "web"}}, t.TempDir(), anyoneVisible)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = lib.Project(context.Background(), Projection{Base: base, Session: "alpha", Dirs: projectionDirs()}, standings)
-	if !errors.Is(err, ErrManifestUnreadable) {
-		t.Fatalf("err = %v, want ErrManifestUnreadable", err)
+	report, err := lib.Project(context.Background(), Projection{Base: base, Session: "alpha", Dirs: projectionDirs()}, standings)
+	if err != nil {
+		t.Fatalf("err = %v, want the projection to go on in the same tour", err)
 	}
-	if _, err := os.Stat(filepath.Join(base, "alpha")); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("a copy was written with an unreadable manifest, stat err = %v", err)
+	if got := readText(t, filepath.Join(base, ".kept", "alpha", ".manifest-alpha.json-1")); got != "{not json" {
+		t.Fatalf("unreadable manifest kept as %q, want it byte for byte", got)
+	}
+	if got := keptText(t, base, "web-1"); got != "hand edited" {
+		t.Fatalf("the changed copy kept as %q, want the hand edit byte for byte", got)
+	}
+	if got := readText(t, copyPath(base, "alpha", testSkillsDir(), "web")); got == "hand edited" {
+		t.Fatal("the copy under the unreadable manifest was not projected again")
+	}
+	if len(report.SetAside) == 0 {
+		t.Fatal("the set-aside copies are not reported")
+	}
+}
+
+func TestAnUnreadableManifestThatCannotBeSetAsideProjectsNothing(t *testing.T) {
+	lib, _ := libraryWithSkills(t, "web")
+	base := projectionBase(t)
+	projectSession(t, lib, base, "alpha", "web")
+	writeText(t, filepath.Join(base, ".manifest-alpha.json"), "{not json")
+	writeText(t, filepath.Join(base, ".kept"), "blocks the kept directory")
+	standings, err := Standings(lib, []Activation{{Name: "web"}}, t.TempDir(), anyoneVisible)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lib.Project(context.Background(), Projection{Base: base, Session: "alpha", Dirs: projectionDirs()}, standings); !errors.Is(err, ErrPathNotDirectory) {
+		t.Fatalf("err = %v, want ErrPathNotDirectory when the manifest cannot be set aside", err)
+	}
+	if got := readText(t, filepath.Join(base, ".manifest-alpha.json")); got != "{not json" {
+		t.Fatalf("manifest changed to %q, want it left as it was", got)
+	}
+	if _, err := os.Stat(copyPath(base, "alpha", testSkillsDir(), "web")); err != nil {
+		t.Fatalf("the copy was removed, stat err = %v", err)
 	}
 }
 

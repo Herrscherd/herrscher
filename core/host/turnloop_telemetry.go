@@ -42,7 +42,7 @@ func (d *sessionDriver) exportTurn(ctx context.Context, outcome otelexport.Outco
 		Calls:               d.calls.Calls(),
 	})
 	if err != nil {
-		d.noticeLog.Warn("turn not exported to telemetry", keySession, d.name, "err", err)
+		d.log.Warn("turn not exported to telemetry", keySession, d.name, "err", err)
 	}
 }
 

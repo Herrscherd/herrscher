@@ -193,7 +193,8 @@ func throughProvider(tb testing.TB, provider *fakeProvider) {
 func TestAMeetingIsAnnouncedWithTheMailsOfTheRealMailConnector(t *testing.T) {
 	isolateConnectState(t)
 	start := time.Now().Add(10 * time.Minute).Truncate(time.Second)
-	provider := newFakeProvider(start,
+	provider := newFakeProvider(
+		start,
 		fakeMail{id: "between-two-attendees", subject: "Re: " + meetingTitle, from: meetingGuest, to: meetingOperator, date: start.Add(-time.Hour)},
 		fakeMail{id: "to-a-stranger", subject: meetingTitle, from: meetingGuest, to: "stranger@example.test", date: start.Add(-time.Hour)},
 		fakeMail{id: "too-old", subject: meetingTitle, from: meetingGuest, to: meetingOperator, date: start.AddDate(0, 0, -30)},

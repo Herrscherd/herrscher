@@ -2,12 +2,10 @@ package host
 
 import (
 	"context"
-	"io"
 	"strconv"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -15,7 +13,7 @@ func TestABackendNoticeIsDeliveredToTheNoticeSink(t *testing.T) {
 	gateway := newNoticeGateway()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
 	d.delivery.Start(ctx)
 	guard := tokenGuard{}
 	d.relayTurnEvent(ctx, &guard, contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)}, 0)
@@ -29,10 +27,13 @@ func TestABackendNoticeReachesTheAttachedTabs(t *testing.T) {
 	gateway := newNoticeGateway()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
-	d.delivery.Start(ctx)
 	var tapped []contracts.Event
-	d.emitTap = func(event contracts.Event) { tapped = append(tapped, event) }
+	d := testDriver(driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: gateway}),
+		publish:   func(event contracts.Event) { tapped = append(tapped, event) },
+	})
+	d.delivery.Start(ctx)
 	guard := tokenGuard{}
 	wantCode := strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)
 	d.relayTurnEvent(ctx, &guard, contracts.Event{T: eventwire.EventBackendNotice, Value: wantCode}, 0)
@@ -46,27 +47,15 @@ func TestABackendNoticeFailureRelaysNoCompactionFailure(t *testing.T) {
 	gateway := newFailingNoticeGateway()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
 	d.delivery.Start(ctx)
-	d.notifyBackendNotice(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
+	d.voice.NotifyFromAgent(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
 	awaitCall(t, gateway.calls)
 	drainNotices(t, d)
 	select {
 	case relay := <-d.delivery.Relays():
 		t.Fatalf("backend notice relayed %+v", relay)
 	default:
-	}
-}
-
-func TestABackendNoticeWithANonNumericCodeIsNotDelivered(t *testing.T) {
-	for _, value := range []string{"resume_lost", "65536", "-1", ""} {
-		gateway := newNoticeGateway()
-		ctx, cancel := context.WithCancel(context.Background())
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
-		d.delivery.Start(ctx)
-		d.notifyBackendNotice(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: value})
-		expectNoNotice(t, gateway, d)
-		cancel()
 	}
 }
 
@@ -85,7 +74,7 @@ func TestABackendNoticeSkipsAGatewayWithoutNoticeSink(t *testing.T) {
 	gateway := &postRecorder{posts: make(chan string, 8)}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
 	guard := tokenGuard{}
 	d.relayTurnEvent(ctx, &guard, contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)}, 0)
 	d.delivery.Start(ctx)

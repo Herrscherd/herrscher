@@ -36,6 +36,7 @@ type commentView struct {
 	Body      string    `json:"body"`
 	CreatedAt time.Time `json:"createdAt"`
 	Reviewer  bool      `json:"reviewer"`
+	Mine      *bool     `json:"mine,omitempty"`
 }
 
 func (c commands) threads(name naming) contracts.LeafNode {
@@ -73,19 +74,27 @@ func (c commands) listThreads(ctx context.Context, asked request) (contracts.Res
 	trust := c.Trust()
 	views := make([]threadView, 0, len(threads.Items))
 	for _, thread := range threads.Items {
-		views = append(views, viewOfThread(thread, trust))
+		views = append(views, viewOfThread(thread, trust, threads.Viewer))
 	}
 	return cli.Rendered(views, func(*clitext.Messages, i18n.Language) (string, error) {
 		return c.threadsText(asked.language, threads)
 	}), nil
 }
 
-func viewOfThread(thread contracts.ReviewThread, trust reviewloop.Trust) threadView {
+func viewOfThread(thread contracts.ReviewThread, trust reviewloop.Trust, viewer string) threadView {
 	view := threadView{ID: thread.ID, Path: thread.Path, Line: thread.Line, Resolved: thread.Resolved, Comments: make([]commentView, 0, len(thread.Comments))}
 	for _, comment := range thread.Comments {
-		view.Comments = append(view.Comments, commentView{Author: comment.Author.Login, Body: comment.Body, CreatedAt: comment.CreatedAt, Reviewer: trust.Trusts(comment)})
+		view.Comments = append(view.Comments, commentView{Author: comment.Author.Login, Body: comment.Body, CreatedAt: comment.CreatedAt, Reviewer: trust.Trusts(comment), Mine: mineComment(comment, viewer)})
 	}
 	return view
+}
+
+func mineComment(comment contracts.ReviewComment, viewer string) *bool {
+	if viewer == "" {
+		return nil
+	}
+	mine := sessionforge.SameAccount(comment.Author.Login, viewer)
+	return &mine
 }
 
 func (c commands) threadsText(language i18n.Language, threads sessionforge.Threads) (string, error) {

@@ -60,17 +60,18 @@ func AddSession(tb testing.TB, store *state.State, name, dir string, number int)
 // the same token, nobody listens to the announcements, and a session that names no language speaks English.
 func Needs(store *state.State, client contracts.Forge) sessionforge.Needs {
 	return sessionforge.Needs{
-		Messages:    clitext.NewMessages(),
-		Language:    func(name string) i18n.Language { return languageOf(store, name) },
-		Store:       store,
-		Credentials: allowEveryRepository,
-		Open:        Opener(client),
-		Git:         checkout.Git,
-		Clock:       prwatch.SystemClock(),
-		Limit:       exchangeLimit,
-		SpawnLimit:  exchangeLimit,
-		Announcer:   silence{},
-		Delegate:    refuseDelegation,
+		Messages:     clitext.NewMessages(),
+		Language:     func(name string) i18n.Language { return languageOf(store, name) },
+		Store:        store,
+		Credentials:  allowEveryRepository,
+		Open:         Opener(client),
+		Git:          checkout.Git,
+		Clock:        prwatch.SystemClock(),
+		Limit:        exchangeLimit,
+		AccountLimit: exchangeLimit,
+		SpawnLimit:   exchangeLimit,
+		Announcer:    silence{},
+		Delegate:     refuseDelegation,
 	}
 }
 

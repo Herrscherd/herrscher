@@ -13,16 +13,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
-func TestAttachOneShotTapsRecordsTheUsageOfTheSeed(t *testing.T) {
+func TestASeedRecordsTheUsageOfItsTurn(t *testing.T) {
 	var recorded []usage.Record
 	var owner string
 	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), recordUsage: func(_ context.Context, sess state.Session, records []usage.Record) {
 		owner = sess.Name
 		recorded = append(recorded, records...)
 	}}
-	driver := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites()})
 
-	attachOneShotTaps(driver, state.Session{Person: authz.LocalPersonID, Name: "seed-a"}, runtime)
+	driver, _ := seedDriver(state.Session{Person: authz.LocalPersonID, Name: "seed-a"}, runtime)
 	driver.sink.Usage(t.Context(), []usage.Record{{In: 7, Out: 3, Cost: 0.02}})
 
 	if owner != "seed-a" || len(recorded) != 1 || recorded[0].In != 7 {

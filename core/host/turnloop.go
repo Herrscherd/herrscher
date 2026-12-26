@@ -2,42 +2,28 @@ package host
 
 import (
 	"context"
-	"io"
-	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
-	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
-	"github.com/Herrscherd/herrscher/core/internal/memory"
-	"github.com/Herrscherd/herrscher/core/internal/metrics"
-	"github.com/Herrscherd/herrscher/core/internal/obs"
-	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
-	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
-	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/session/salon"
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
+	"github.com/Herrscherd/herrscher/core/internal/session/voice"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/modelcatalog"
-	"github.com/Herrscherd/herrscher/core/otelexport"
 	"github.com/Herrscherd/herrscher/core/timeline"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
-
-const defaultEnqueueTimeout = 2 * time.Second
 
 type budgetGate interface {
 	Check(session string) manager.BudgetCheck
@@ -78,68 +64,36 @@ type sessionSink struct {
 }
 
 type sessionDriver struct {
-	name           string
-	renewLease     func(session string)
-	incarnation    string
-	agent          string
-	mark           turnMark
-	turnStartMu    sync.Mutex
-	turnStart      time.Time
-	parked         *parkedturns.Book
-	onDayCapParked func()
-	turn           chan struct{}
-	running        atomic.Bool
-	interrupts     atomic.Uint64
-	files          *outfiles.Box
-	saidElsewhere  bool
-	delivery       *delivery.Delivery
-	quiet          quiet.Gate
-	noticeLog      *slog.Logger
-	audience       *audience.Audience
-	salons         *salon.Listener
-	link           *bridgelink.Link
-	bridge         *bridgecall.Calls
-	compaction     *compaction.Runner
-	queue          *turnqueue.Queue[queued]
-	agreements     approvaldesk.Memory
+	driverNeeds
+
+	turnStartMu sync.Mutex
+	turnStart   time.Time
+	parked      *parkedturns.Book
+	turn        chan struct{}
+	running     atomic.Bool
+	interrupts  atomic.Uint64
+
+	delivery   *delivery.Delivery
+	audience   *audience.Audience
+	tongue     *voice.Tongue
+	signature  *voice.Signature
+	voice      *voice.Voice
+	salons     *salon.Listener
+	bridge     *bridgecall.Calls
+	compaction *compaction.Runner
+	queue      *turnqueue.Queue[queued]
+	agreements approvaldesk.Memory
+	signIns    *signinwait.Gate
 
 	closingForGood atomic.Bool
-	enqueueTimeout time.Duration
 
-	signIns     *signinwait.Gate
-	cursorStore *state.State
-
-	sessions *sessionTable
-
-	participants string
-	persists     *inflight.Writes
 	seenMu       sync.Mutex
 	seen         map[string]bool
 	pendingReply *awaitedReply
 	drops        *dropQueue
 
-	metrics *metrics.Registry
-
-	sink sessionSink
-
-	emitTap func(contracts.Event)
-
-	gate budgetGate
-
-	keepsAccess func() bool
-
-	fileSenders map[string]contracts.FileSender
-
-	terms     func() modelcatalog.Terms
-	calls     timeline.Recorder
-	telemetry otelexport.Exporter
-	turnSpan  turnSpan
-	language  func() i18n.Language
-	operator  languageSource
-	warnings  io.Writer
-	messages  *clitext.Messages
-
-	recalls *memory.Recalls
+	calls    timeline.Recorder
+	turnSpan turnSpan
 }
 
 type queued struct {
@@ -170,45 +124,4 @@ func (d *sessionDriver) bind(following audience.Following) {
 	d.audience.Bind(following)
 	d.salons.Reconcile()
 	d.delivery.Followed()
-}
-
-func newSessionDriver(messages *clitext.Messages, name string, gws []contracts.GatewaySet, toBridge chan<- contracts.Event, fromBridge <-chan contracts.Event, warnings io.Writer) *sessionDriver {
-	driver := &sessionDriver{
-		messages:  messages,
-		warnings:  warnings,
-		name:      name,
-		audience:  audience.New("", audience.Following{Gateways: gws}),
-		link:      bridgelink.New(toBridge, fromBridge),
-		parked:    parkedturns.New(name, nil),
-		turn:      make(chan struct{}, 1),
-		seen:      make(map[string]bool),
-		drops:     newDropQueue(),
-		noticeLog: obs.Stderr(false),
-		gate:      noBudgetGate{},
-		persists:  newPersistWrites(),
-
-		enqueueTimeout: defaultEnqueueTimeout,
-	}
-	driver.queue = turnqueue.New[queued](turnQueueCapacity, time.Now, driver.announceQueue)
-	driver.bridge = bridgecall.New(bridgecall.Needs{Link: driver.link, GiveUp: driver.Interrupt})
-	driver.salons = driver.salonListener()
-	driver.signIns = signinwait.Open()
-	driver.files = outfiles.NewBox(outfiles.Needs{Log: slog.Default()})
-	driver.deliverThrough(quiet.Gate{})
-	driver.compactWith(&compaction.Policy{}, neverCompacted)
-	return driver
-}
-
-func (d *sessionDriver) deliverThrough(gate quiet.Gate) {
-	d.quiet = gate
-	d.delivery = delivery.New(delivery.Needs{
-		Session:  d.name,
-		Audience: d.audience,
-		Quiet:    gate,
-		Stamp:    d.stamp,
-		Language: d.textLanguage(),
-		Spoken:   d.tellLanguage,
-		After:    time.After,
-		Log:      d.noticeLog,
-	})
 }

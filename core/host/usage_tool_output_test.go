@@ -111,9 +111,13 @@ func TestWithToolOutputsReturnsTheEncodingErrorAndKeepsTheRecordWithoutOutputs(t
 func TestRecordUsageWarnsAndSendsTheSpendWhenTheToolOutputsCannotBeEncoded(t *testing.T) {
 	var logs bytes.Buffer
 	var sent []usage.Record
-	driver := delivering(&sessionDriver{audience: followedBy(), name: "s", noticeLog: slog.New(slog.NewTextHandler(&logs, nil)), sink: sessionSink{Usage: func(_ context.Context, records []usage.Record) {
-		sent = append(sent, records...)
-	}}})
+	driver := testDriver(driverNeeds{
+		name: "s",
+		log:  slog.New(slog.NewTextHandler(&logs, nil)),
+		sink: sessionSink{Usage: func(_ context.Context, records []usage.Record) {
+			sent = append(sent, records...)
+		}},
+	})
 	at := time.Date(2026, time.December, 8, 10, 0, 0, 0, time.UTC)
 	size := 41
 	started := contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: "a", Tool: "bash", State: contracts.ToolCallStarted, At: at}}

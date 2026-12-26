@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 func TestAnswerApprovalPickIsSessionScoped(t *testing.T) {
@@ -52,8 +53,11 @@ func TestDriverEnqueueIsBounded(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			d := newSessionDriver(clitext.NewMessages(), "full", nil, make(chan contracts.Event, 1), make(chan contracts.Event), io.Discard)
-			d.enqueueTimeout = 50 * time.Millisecond
+			d := testDriver(driverNeeds{
+				name:           "full",
+				link:           bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event)),
+				enqueueTimeout: 50 * time.Millisecond,
+			})
 			for d.queue.Len() < turnQueueCapacity {
 				mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput}})
 			}

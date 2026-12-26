@@ -12,7 +12,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
@@ -117,9 +116,11 @@ func cursorState(t *testing.T, write func(string, []byte, os.FileMode) error) *s
 }
 
 func cursorDriver(st *state.State, warnings *bytes.Buffer) *sessionDriver {
-	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, warnings)
-	driver.cursorStore = st
-	return driver
+	return tappedCursorDriver(st, warnings, nil)
+}
+
+func tappedCursorDriver(st *state.State, warnings *bytes.Buffer, publish func(contracts.Event)) *sessionDriver {
+	return testDriver(driverNeeds{name: "alpha", warnings: warnings, cursors: st, publish: publish})
 }
 
 func TestAFirstFollowStartsAtTheLatestMessageAndKeepsIt(t *testing.T) {

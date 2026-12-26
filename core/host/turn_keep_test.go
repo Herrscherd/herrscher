@@ -11,9 +11,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -110,14 +110,22 @@ func expectNoItem(t *testing.T, d *sessionDriver) {
 	}
 }
 
-func recordedParkingDriver(st *state.State, gate budgetGate) (*sessionDriver, *sinkRecorder) {
+func recordedParkingDriver(kept parkedturns.Store, gate budgetGate) (*sessionDriver, *sinkRecorder) {
+	needs, sink := recordedParkingNeeds(kept, gate)
+	return testDriver(needs), sink
+}
+
+func recordedParkingNeeds(kept parkedturns.Store, gate budgetGate) (driverNeeds, *sinkRecorder) {
 	sink := &sinkRecorder{}
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: sink, Reader: sink}}, toBridge, fromBridge, nil)
-	d.gate = gate
-	d.parked = parkedturns.New(d.name, st)
-	return d, sink
+	return driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: sink, Reader: sink}),
+		link:      bridgelink.New(toBridge, fromBridge),
+		gate:      gate,
+		kept:      kept,
+	}, sink
 }
 
 func dayCapTable(t *testing.T, path string, gate budgetGate, clock *dayClock, oldest time.Time) (*sessionTable, *sessionDriver) {

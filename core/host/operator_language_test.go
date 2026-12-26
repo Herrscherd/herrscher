@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -241,11 +242,15 @@ func TestCompactionNoticeFollowsTheLiveSessionLanguage(t *testing.T) {
 	var printed bytes.Buffer
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event, 1)
-	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, &printed)
-	d.language = liveSessionLanguage(st, "s1")
-	d.operator = h.textLanguage()
-	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: backendfixture.Kind} }
-	d.compactWith(compactPolicy(t, 92), neverCompacted)
+	d := testDriver(driverNeeds{
+		name:     "s1",
+		link:     bridgelink.New(toBridge, fromBridge),
+		warnings: &printed,
+		language: liveSessionLanguage(st, "s1"),
+		operator: h.textLanguage(),
+		terms:    func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: backendfixture.Kind} },
+		policy:   compactPolicy(t, 92),
+	})
 	mustStartLink(t.Context(), t, d)
 
 	compactWithAMalformedNotice(t, d, toBridge, fromBridge)
@@ -272,11 +277,15 @@ func TestCompactionNoticeFollowsTheOperatorWithoutASessionLanguage(t *testing.T)
 	var printed bytes.Buffer
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event, 1)
-	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, &printed)
-	d.language = liveSessionLanguage(st, "s1")
-	d.operator = h.textLanguage()
-	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: backendfixture.Kind} }
-	d.compactWith(compactPolicy(t, 92), neverCompacted)
+	d := testDriver(driverNeeds{
+		name:     "s1",
+		link:     bridgelink.New(toBridge, fromBridge),
+		warnings: &printed,
+		language: liveSessionLanguage(st, "s1"),
+		operator: h.textLanguage(),
+		terms:    func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: backendfixture.Kind} },
+		policy:   compactPolicy(t, 92),
+	})
 	mustStartLink(t.Context(), t, d)
 
 	compactWithAMalformedNotice(t, d, toBridge, fromBridge)

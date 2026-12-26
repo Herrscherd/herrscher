@@ -10,18 +10,19 @@ later turn, and the switch that moves the blocks that do not change to the front
 
 ## Where each backend puts the context
 
-Every backend in the table places `Prompt.Context` in the current user message. It
+Every backend that reads `Prompt.Context` places it in the current user message. It
 is never sent as a system prompt on its own, and no backend places it before the
-conversation history it keeps.
+conversation history it keeps. The five agent backends join it to the message with
+`prompt.WithMemory` of `herrscher-backend-kit`, which fences it as data.
 
-| Backend | Where the context goes | Evidence |
+| Backend | Where the context goes | In its repository |
 |---|---|---|
-| claude | Content of the current user message, sent on stdin and also as an argument (see the follow-up below) | `claude-backend` `stream.go:66-70` (`turnContent`), `backend.go:118-123` (`runCmd`) |
-| codex | Current user message | `codex-backend` `stream.go:66`, `backend.go:207`, `prompt.go:31` |
-| cursor | Current user message, joined by `withContext` | `cursor-backend` `backend.go:173,203-204`, `stream.go:35`, `stream.go:116` |
-| antigravity | Current user message, joined by `withContext` | `antigravity-backend` `backend.go:77,205-206`, `backend.go:225` |
-| grok | Current user message | `grok-backend` `backend.go:111,190-191`, `prompt.go:16` |
-| pixellab | Not read: the image backend ignores `Prompt.Context` | `pixellab-backend` |
+| claude | Current user message, sent on stdin. A slash command goes without it | `turnContent` in `stream.go`, called by `streamResponder.Respond` and `runCmd` |
+| codex | Current user message | `turnContent` in `backend.go`, called by `streamResponder.Respond` and `runCmd` |
+| cursor | Current user message, sent on stdin | `turnInput` in `backend.go`, called by both `Respond` methods |
+| antigravity | Current user message, sent on stdin | `turnInput` in `backend.go`, called by `responder.Respond` |
+| grok | Current user message, sent on stdin | `turnInput` in `backend.go`, called by `runTurn` |
+| pixellab | Not read: the image backend ignores `Prompt.Context` | `Backend.Respond` in `backend.go` |
 
 The remote backend forwards the `Prompt` unchanged, so the placement above also
 holds for sessions on another machine.
@@ -80,10 +81,3 @@ resolved.
 An unparsable `config.json` stops a bridge session from starting, switches included, as it
 does on master. This switch does not change that: the bridge reads the configuration
 before it reads the switches.
-
-## Follow-up: double send on the claude backend
-
-The claude backend's `runCmd` (`claude-backend` `backend.go:118-123`) carries the
-turn content both on stdin and as an argument. That sends the context twice in one
-turn. The fix belongs to the `claude-backend` repository and is not part of this
-change.

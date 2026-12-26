@@ -273,6 +273,11 @@ herrscher session create --name x --host build1 --account perso
   `disconnected` or `unknown`. `--name` reads one host, `--json` gives the same data. The hosts are read
   at the same time, 20 seconds at most each, and a host that does not answer is reported on its own line.
   `account list` only reads this machine, so an unreachable host does not slow it down.
+- A connected account also carries its `login`, the identity its vendor CLI reports, when that CLI names one.
+  It is shown after the state in the text output and in the `login` field of `--json`, which is left out when
+  the login is unknown, when the account is not connected, or when the value is not a plain line of text of
+  at most 254 bytes. The login is not written to the logs nor to `health`. `host accounts --json` carries it
+  too, and that command is for the operator only, since it reads the accounts of every host.
 - `session create` says in its reply that the session runs on the host, and under which account.
 - A named account that the host does not have, or that its vendor CLI says is disconnected, is refused
   before anything is created, with the `account add` command that connects it. The same check runs when a

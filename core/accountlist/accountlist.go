@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -41,6 +42,16 @@ type Account struct {
 	Name    string `json:"name"`
 	Default bool   `json:"default,omitempty"`
 	State   State  `json:"state"`
+	Login   string `json:"login,omitempty"`
+}
+
+const maxLoginLength = 254
+
+func (a Account) trustedLogin() bool {
+	if a.Login == "" {
+		return true
+	}
+	return a.State == Connected && len(a.Login) <= maxLoginLength && !strings.ContainsFunc(a.Login, unicode.IsControl)
 }
 
 func (a Account) valid() bool {
@@ -68,7 +79,13 @@ func Parse(answer []byte) (List, error) {
 	if err := json.Unmarshal(answer, &listed); err != nil {
 		return nil, fmt.Errorf("read the listed accounts: %w", err)
 	}
-	return slices.DeleteFunc(listed, func(account Account) bool { return !account.valid() }), nil
+	listed = slices.DeleteFunc(listed, func(account Account) bool { return !account.valid() })
+	for idx := range listed {
+		if !listed[idx].trustedLogin() {
+			listed[idx].Login = ""
+		}
+	}
+	return listed, nil
 }
 
 // RenderText prints one line per account.
@@ -95,7 +112,14 @@ func (a Account) line(text *clitext.Translator) string {
 	if a.Default {
 		marker = " " + text.Text(clitext.DefaultMarker, nil)
 	}
-	return fmt.Sprintf("%-8s %-10s %s%s", a.Vendor, name, a.State.Text(text), marker)
+	return fmt.Sprintf("%-8s %-10s %s%s%s", a.Vendor, name, a.State.Text(text), a.loginMark(), marker)
+}
+
+func (a Account) loginMark() string {
+	if a.Login == "" {
+		return ""
+	}
+	return " [" + a.Login + "]"
 }
 
 // Label names the account a session asked for: a profile, the native login, or the default of the vendor when it asked for none.

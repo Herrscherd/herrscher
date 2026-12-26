@@ -7,7 +7,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-const factsCatalogEntry = `[{"id":"claude.model.fast","description":"Fast","other":"Fast"}]`
+const factsCatalogEntry = `[{"id":"acme.model.fast","description":"Fast","other":"Fast"}]`
 
 func factsPlugin(kind string, manifest contracts.Manifest, catalog fstest.MapFS, models ...contracts.ModelSpec) contracts.Plugin {
 	plugin := servingPlugin(kind, models...)
@@ -67,9 +67,9 @@ func TestCatalogRefusesAnInvalidAccessButKeepsTheModels(t *testing.T) {
 
 func TestCatalogKeepsTheTextsTheCatalogTranslates(t *testing.T) {
 	plugins := []contracts.Plugin{factsPlugin("acme", contracts.Manifest{}, catalogWithKey(),
-		contracts.ModelSpec{ID: "acme-1", Label: "Acme 1", Arg: "acme-1", Route: contracts.RouteNative, Description: "claude.model.fast"})}
+		contracts.ModelSpec{ID: "acme-1", Label: "Acme 1", Arg: "acme-1", Route: contracts.RouteNative, Description: "acme.model.fast"})}
 	entry := entryOf(t, Offered(plugins, contracts.PolicyAll, servedSources(t, plugins)), "acme-1")
-	if entry.Description != "claude.model.fast" {
+	if entry.Description != "acme.model.fast" {
 		t.Fatalf("description %q; want the translated key kept", entry.Description)
 	}
 }

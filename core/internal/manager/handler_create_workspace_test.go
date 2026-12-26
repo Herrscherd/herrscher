@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -186,7 +185,7 @@ func TestSessionCreateCloneWithoutForgeConnectionSaysHowToConnect(t *testing.T) 
 	}
 	fg.cloneErr = fmt.Errorf("clone: %w", contracts.ErrForgeNotConnected)
 	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "clone", "me/app"))
-	if err == nil || !strings.Contains(err.Error(), "herrscher connect login "+forgeport.Name()) {
+	if err == nil || !strings.Contains(err.Error(), "herrscher connect login "+fg.ForgeName()) {
 		t.Fatalf("err = %v, want the connect hint", err)
 	}
 	if len(wt.created) != 0 || len(d.created) != 0 {

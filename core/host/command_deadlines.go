@@ -15,5 +15,6 @@ const (
 	sessionSpawnLimit  = manager.HostRoomWait + manager.CloneTimeout
 	modelsRefreshLimit = 2 * time.Minute
 	seedLimit          = seedMaxTurnTimeout + seedConsolidateTimeout + 2*seedJoinGrace + persistWriteGrace
+	handoffBriefWait   = 10 * time.Minute
 	handoffLimit       = manager.CloneTimeout + handoffBriefWait
 )

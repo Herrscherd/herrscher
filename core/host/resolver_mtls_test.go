@@ -113,7 +113,7 @@ func startNATS(t *testing.T) string {
 	return srv.ClientURL()
 }
 
-func announceMemory(t *testing.T, natsURL string, mem contracts.Memory, opts ...grpc.ServerOption) (stop func()) {
+func announceMemory(t *testing.T, natsURL string, mem contracts.Memory, opts ...grpc.ServerOption) func() {
 	t.Helper()
 	lis, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {

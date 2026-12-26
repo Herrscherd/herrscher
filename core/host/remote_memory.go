@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -100,8 +101,7 @@ func (r *RemoteMemory) dropLink() {
 }
 
 func (r *RemoteMemory) explain(cause error) error {
-	switch status.Code(cause) {
-	case codes.Unavailable, codes.DeadlineExceeded:
+	if slices.Contains([]codes.Code{codes.Unavailable, codes.DeadlineExceeded}, status.Code(cause)) {
 		return r.messages.CausedFailure(i18n.English, cause, clitext.RemoteInterrupted, nil)
 	}
 	return cause
@@ -181,8 +181,7 @@ func silenceOf(ctx context.Context, mem contracts.Memory) error {
 	if ctx.Err() != nil {
 		return err
 	}
-	switch status.Code(err) {
-	case codes.Unavailable, codes.Canceled, codes.DeadlineExceeded:
+	if slices.Contains([]codes.Code{codes.Unavailable, codes.Canceled, codes.DeadlineExceeded}, status.Code(err)) {
 		return err
 	}
 	return nil

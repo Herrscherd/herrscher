@@ -154,6 +154,7 @@ func TestAMemberSessionReadsTheMemoryOfTheDaemon(t *testing.T) {
 	opened := registerLocalMemoryTrap(t)
 	h := projectHub(t, governedProjectWithStrayViewer(t), heldMemory{sharedProjectVault()})
 	eachWayToASession(t, h, "lead", func(t *testing.T, socket string) {
+		t.Helper()
 		out, err := runInsideSession(t, socket, []string{"memory", "search", "--text", "api"})
 		if err != nil || !strings.Contains(out, sharedProjectKey) {
 			t.Fatalf("search answered (%q, %v), want what the memory of the daemon holds", out, err)
@@ -169,6 +170,7 @@ func TestAStraySessionIsRefusedTheMemoryOfTheDaemon(t *testing.T) {
 	h := projectHub(t, governedProjectWithStrayViewer(t), heldMemory{sharedProjectVault()})
 	refusal := cli.Localize(clitext.NewMessages(), errProjectRoleTooLow, i18n.English).Error()
 	eachWayToASession(t, h, "stray", func(t *testing.T, socket string) {
+		t.Helper()
 		out, err := runInsideSession(t, socket, []string{"memory", "search", "--text", "api"})
 		if err == nil || !strings.Contains(err.Error(), refusal) {
 			t.Fatalf("search answered (%q, %v), want the refusal %q", out, err, refusal)
@@ -181,6 +183,7 @@ func TestAnAgentSessionMayNotDeleteFromTheMemoryOfTheDaemon(t *testing.T) {
 	vault := sharedProjectVault()
 	h := projectHub(t, governedProjectWithStrayViewer(t), heldMemory{vault})
 	eachWayToASession(t, h, "lead", func(t *testing.T, socket string) {
+		t.Helper()
 		out, err := runInsideSession(t, socket, []string{"memory", "forget", "--key", sharedProjectKey})
 		if err == nil || !strings.Contains(err.Error(), "memory forget") {
 			t.Fatalf("forget answered (%q, %v), want a refusal that names the command", out, err)
@@ -200,6 +203,7 @@ func TestTheDaemonAnswersAMemoryCommandInTheLanguageOfItsSession(t *testing.T) {
 	h := projectHub(t, st, heldMemory{sharedProjectVault()})
 	want := cli.Localize(clitext.NewMessages(), errProjectRoleTooLow, i18n.French).Error()
 	eachWayToASession(t, h, "stray", func(t *testing.T, socket string) {
+		t.Helper()
 		if _, err := runInsideSession(t, socket, []string{"memory", "list"}); err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("err = %v, want the french %q", err, want)
 		}
@@ -210,6 +214,7 @@ func TestADaemonWhoseRemoteMemoryIsUnreachableSaysSo(t *testing.T) {
 	opened := registerLocalMemoryTrap(t)
 	h := projectHub(t, governedProjectWithStrayViewer(t), unreachableRemoteMemory(errors.New("nobody announced a memory")))
 	eachWayToASession(t, h, "lead", func(t *testing.T, socket string) {
+		t.Helper()
 		out, err := runInsideSession(t, socket, []string{"memory", "search", "--text", "api"})
 		if err == nil || !strings.Contains(err.Error(), "remote memory unavailable") {
 			t.Fatalf("search answered (%q, %v), want an error that names the remote memory", out, err)

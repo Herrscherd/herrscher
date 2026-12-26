@@ -23,7 +23,7 @@ func TestAForwardedSeedLeavesTheTaskDoneMarkToTheDaemon(t *testing.T) {
 		return "réponse du démon", true, nil
 	}
 
-	reply, err := runOneShotSeedCommand(context.Background(), st, "w1", "tâche", "turn-1", oneShotSeedRuntime{}, nil, RuntimeLayout{}, "inst", forward)
+	reply, err := runOneShotSeedCommand(context.Background(), st, "w1", "tâche", "turn-1", oneShotSeedRuntime{}, RuntimeLayout{}, "inst", forward)
 	if err != nil {
 		t.Fatal(err)
 	}

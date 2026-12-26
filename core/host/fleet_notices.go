@@ -107,7 +107,7 @@ func (w *skillWatch) run(ctx context.Context) {
 	everyUntilDone(ctx, skillWatchEvery, func(ctx context.Context) { w.step(ctx) })
 }
 
-func (w *skillWatch) step(ctx context.Context) (hasMemory bool) {
+func (w *skillWatch) step(ctx context.Context) bool {
 	hits, err := w.search(ctx)
 	if err == nil {
 		w.observe(hits)

@@ -38,7 +38,7 @@ type Session struct {
 // Owner is who a session was created by: a member of the instance, or a guest of one project.
 type Owner struct {
 	Person string
-	Guest  string
+	Guest  bool
 }
 
 // Options are the choices of a session that its creation alone sets.

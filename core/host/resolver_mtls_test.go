@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -92,6 +93,14 @@ func TestResolverRemoteMemoryRefusesX25519OnlyServer(t *testing.T) {
 
 func startRemoteMemory(t *testing.T, mem contracts.Memory, opts ...grpc.ServerOption) (string, transport.AnnounceKey) {
 	t.Helper()
+	natsURL := startNATS(t)
+	key := testAnnounceKey(t)
+	t.Cleanup(announceMemory(t, natsURL, mem, opts...))
+	return natsURL, key
+}
+
+func startNATS(t *testing.T) string {
+	t.Helper()
 	srv, err := natsserver.NewServer(&natsserver.Options{Host: "127.0.0.1", Port: -1})
 	if err != nil {
 		t.Fatalf("nats server: %v", err)
@@ -101,7 +110,11 @@ func startRemoteMemory(t *testing.T, mem contracts.Memory, opts ...grpc.ServerOp
 		t.Fatal("nats not ready")
 	}
 	t.Cleanup(srv.Shutdown)
+	return srv.ClientURL()
+}
 
+func announceMemory(t *testing.T, natsURL string, mem contracts.Memory, opts ...grpc.ServerOption) func() {
+	t.Helper()
 	lis, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
@@ -109,13 +122,11 @@ func startRemoteMemory(t *testing.T, mem contracts.Memory, opts ...grpc.ServerOp
 	gs := grpc.NewServer(opts...)
 	transport.RegisterMemorySkeleton(gs, mem)
 	go func() { obs.LogCleanup(gs.Serve(lis)) }()
-	t.Cleanup(gs.Stop)
 
-	nc, err := nats.Connect(srv.ClientURL())
+	nc, err := nats.Connect(natsURL)
 	if err != nil {
 		t.Fatalf("nats connect: %v", err)
 	}
-	t.Cleanup(nc.Close)
 	key := testAnnounceKey(t)
 	ann := transport.Announcement{
 		Kind:       "sqlite",
@@ -124,20 +135,26 @@ func startRemoteMemory(t *testing.T, mem contracts.Memory, opts ...grpc.ServerOp
 		InstanceID: "memory-0",
 		Memory:     transport.MemoryCapabilitiesOf(mem),
 	}
-	stop := make(chan struct{})
+	stopped := make(chan struct{})
+	ended := make(chan struct{})
 	tick := pollEvery(t, 100*time.Millisecond)
 	go func() {
+		defer close(ended)
 		for {
 			obs.LogCleanup(transport.Announce(nc, ann, key))
 			select {
-			case <-stop:
+			case <-stopped:
 				return
 			case <-tick:
 			}
 		}
 	}()
-	t.Cleanup(func() { close(stop) })
-	return srv.ClientURL(), key
+	return sync.OnceFunc(func() {
+		close(stopped)
+		<-ended
+		nc.Close()
+		gs.Stop()
+	})
 }
 
 func setTLSEnv(t *testing.T, dir string) {

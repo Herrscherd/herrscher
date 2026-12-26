@@ -10,7 +10,6 @@ const (
 	HostConfigUnset           = "cli.host.config.unset"
 	HostConfigBackup          = "cli.host.config.backup"
 	ManageFlagSetupProbe      = "cli.manage.flag.setup_probe"
-	ManageFlagJSON            = "cli.manage.flag.json"
 	HostFaultHostVerbBinary   = "cli.host.fault.host_verb_binary"
 	HostFaultPluginModuleFlag = "cli.host.fault.plugin_module_flag"
 	HostFaultTerminalOnly     = "cli.host.fault.terminal_only"
@@ -92,7 +91,6 @@ func selfToolsKeys() map[Key][]string {
 		CommandHelpKey([]string{setupWord, "check"}):  {ParamChoices},
 		CommandHelpKey([]string{setupWord, "screen"}): nil,
 		CommandHelpKey([]string{setupWord, "run"}):    nil,
-		ManageFlagJSON:                                nil,
 		HostFaultHostVerbBinary:                       nil,
 		HostFaultPluginModuleFlag:                     nil,
 		HostFaultTerminalOnly:                         {ParamPath},

@@ -15,17 +15,16 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/memory/memorycmd"
 	"github.com/Herrscherd/herrscher/core/internal/memory/recallfile"
-	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func mountMemoryFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State) error {
+func mountMemoryFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, source memorySource) error {
 	ledger := recallfile.Beside(statePathOf(store))
 	return memorycmd.Mount(reg, memorycmd.Needs{
 		Messages:   messages,
 		Language:   lang,
-		Lend:       lendFirstMemory(messages),
+		Lend:       lendMemory(source),
 		MayRead:    sessionMemoryGate(store, projects.RoleRead),
 		MayWrite:   sessionMemoryGate(store, projects.RoleWrite),
 		Shelf:      memory.NewShelf(recallNeeds(ledger, slog.Default())),
@@ -36,12 +35,6 @@ func mountMemoryFamily(reg *cli.Registry, messages *clitext.Messages, lang langu
 func sessionMemoryGate(store *state.State, required projects.Role) func(context.Context) error {
 	return func(ctx context.Context) error {
 		return requireSessionMemoryRole(store, authz.PrincipalFrom(ctx), required)
-	}
-}
-
-func lendFirstMemory(messages *clitext.Messages) contracts.MemoryLender {
-	return func(ctx context.Context, use func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
-		return withFirstMemory(ctx, messages, use)
 	}
 }
 
@@ -59,19 +52,10 @@ func requireSessionMemoryRole(store *state.State, principal authz.Principal, req
 	return projectRoleFault(store.RequireSessionMemoryRole(principal.Session, actor, required))
 }
 
-func withFirstMemory(ctx context.Context, messages *clitext.Messages, run func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
-	mem, err := buildFirstMemory(ctx, messages)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	defer obs.CloseRead(mem)
-	return run(mem)
-}
-
-func mountPluginMemoryCommands(reg *cli.Registry, messages *clitext.Messages, plugins []contracts.Plugin) error {
+func mountPluginMemoryCommands(reg *cli.Registry, messages *clitext.Messages, plugins []contracts.Plugin, source memorySource) error {
 	open := reg.Index().OpenFamilies()
 	families := strings.Join(slices.Sorted(maps.Keys(open)), ", ")
-	lend := lendFirstMemory(messages)
+	lend := lendMemory(source)
 	admit := func(path []string) error {
 		if open[path[0]] {
 			return nil

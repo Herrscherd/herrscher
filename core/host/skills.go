@@ -53,7 +53,7 @@ func skillReviewRights(store *state.State) func() (skilllibrary.Permit, error) {
 	}
 }
 
-func skillFamily(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.FamilyNode, error) {
+func skillFamily(messages *clitext.Messages, lang languageSource, store *state.State, source memorySource) (contracts.FamilyNode, error) {
 	circles := skillCircles{store: store}
 	return skillcmd.Family(skillcmd.Needs{
 		Messages: messages,
@@ -63,7 +63,7 @@ func skillFamily(messages *clitext.Messages, lang languageSource, store *state.S
 			return actorOfPrincipal(store, authz.PrincipalFrom(ctx))
 		},
 		Sessions: skillSessions{statePath: statePathOf(store)},
-		Lend:     lendFirstMemory(messages),
+		Lend:     lendMemory(source),
 		Settings: skillSettings,
 		Projects: circles,
 		Repos:    skillRepoService(store),

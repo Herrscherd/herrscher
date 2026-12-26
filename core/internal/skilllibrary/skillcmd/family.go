@@ -113,7 +113,7 @@ func Family(needs Needs) (contracts.FamilyNode, error) {
 	}
 	node := contracts.Family(
 		cli.TreeName(FamilyName, &failures), contracts.RoleViewer,
-		reads(verbList, verbs.list).Core(true).Reach(contracts.UIReachAll()).
+		reads(verbList, verbs.list).Daemon(contracts.DaemonIfRunning).Reconciled(false).Core(true).Reach(contracts.UIReachAll()).
 			Param(paramLimit, clitext.CmdParamSkillListLimit, false).
 			ValueParam(paramSession, clitext.CmdParamSkillSession, false),
 		reads(verbShow, verbs.show).Access(resource).
@@ -138,7 +138,7 @@ func Family(needs Needs) (contracts.FamilyNode, error) {
 			ValueParam(paramOwner, clitext.CmdParamSkillOwner, false).
 			ValueParam(paramNote, clitext.CmdParamSkillNote, false).
 			ValueParam(paramFrom, clitext.CmdParamSkillFrom, false),
-		writes(verbPromote, verbs.promote).
+		writes(verbPromote, verbs.promote).Daemon(contracts.DaemonIfRunning).Reconciled(false).
 			ValueParam(paramOwner, clitext.CmdParamSkillOwner, false).
 			ValueParam(paramNote, clitext.CmdParamSkillNote, false).
 			ValueParam(paramAs, clitext.CmdParamSkillAs, false),

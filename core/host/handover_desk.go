@@ -47,7 +47,7 @@ func sessionHandoffCmd(name func(string) contracts.Name, assembly handoverAssemb
 func oneShotAsk(store *state.State, sessions *sessionTable, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, models *modelcatalog.Discovery, ledger usageLedger) func(ctx context.Context, session, task string) (string, error) {
 	return func(ctx context.Context, session, task string) (string, error) {
 		input := contracts.Input{Args: map[string]string{paramName: session, "task": task, "timeout": handoffBriefWait.String()}}
-		outcome, err := runSeedVerb(ctx, sessions.messages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.seedForwarder(layout), models, ledger)
+		outcome, err := runSeedVerb(ctx, sessions, input, store, layout, instID, seedCoord.seedForwarder(layout), models, ledger)
 		return outcome.text, err
 	}
 }

@@ -16,6 +16,13 @@ const repositorySources = "../.."
 func TestNoSentinelTakesAKeyThatNeedsParams(t *testing.T) {
 	fields := declaredKeys()
 	values := keyConstants(t)
+	forEachGoFile(t, func(path string) {
+		checkSentinelCalls(t, path, values, fields)
+	})
+}
+
+func forEachGoFile(t *testing.T, visit func(path string)) {
+	t.Helper()
 	err := filepath.WalkDir(repositorySources, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -24,7 +31,7 @@ func TestNoSentinelTakesAKeyThatNeedsParams(t *testing.T) {
 			return skipSourceDirectory(entry.Name())
 		}
 		if strings.HasSuffix(path, ".go") {
-			checkSentinelCalls(t, path, values, fields)
+			visit(path)
 		}
 		return nil
 	})

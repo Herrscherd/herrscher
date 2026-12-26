@@ -28,18 +28,12 @@ var (
 	ErrConflictingChannel = localized.NewSentinel(clitext.HostErrConflictingChannel, "pass either channel-id or under, not both: one adopts a conversation that exists, the other creates one")
 	// ErrConflictingPlacement is returned when terminal-only and under are both given.
 	ErrConflictingPlacement = localized.NewSentinel(clitext.HostErrConflictingPlacement, "terminal-only and under contradict each other: one keeps the session in the terminal, the other puts it in a gateway container")
-	// ErrExplicitCmdRefused is returned when a session names a cmd under the gateway-only route policy.
-	ErrExplicitCmdRefused = &sentinelError{text: "an explicit cmd is refused under the gateway-only route policy: it bypasses the model catalog; select a model instead", code: contracts.CodeExplicitCmdRefused}
 	// ErrNoChannelAdmin is returned when a conversation is needed while no running gateway manages channels.
 	ErrNoChannelAdmin = localized.NewSentinel(clitext.HostErrNoChannelAdmin, "no running gateway manages channels")
 	// ErrSalonNotText is returned when a gateway salon is a category or a forum, which cannot hold a conversation.
 	ErrSalonNotText = localized.NewSentinel(clitext.HostErrSalonNotText, "this channel cannot receive messages, pick a text channel")
 	// ErrMissingName is returned when a command omits the session name.
 	ErrMissingName = localized.NewSentinel(clitext.HostErrMissingName, "missing name")
-	// ErrVendorNotInstalled is returned when a switch names a provider this host does not have.
-	ErrVendorNotInstalled = localized.NewSentinel(clitext.HostFaultVendorNotInstalled, "the provider is not installed on this host: install its backend first")
-	// ErrSwitchSameRuntime is returned when a switch names the provider and command the session already runs.
-	ErrSwitchSameRuntime = localized.NewSentinel(clitext.HostFaultSwitchSameRuntime, "the session already runs on this provider with this command: name another provider or another command to switch it")
 	// ErrSessionInTurn is returned when a session must change runtime while one of its turns is running.
 	ErrSessionInTurn = localized.NewSentinel(clitext.HostFaultSessionTurn, "the session is in a turn: wait for it to finish, then retry")
 	// ErrSessionCloseUnsaved is returned when a session was stopped to be closed but its removal could not be saved to the state file.
@@ -48,8 +42,6 @@ var (
 	ErrSessionWorkdirGone = localized.CauseError("the session folder no longer exists")
 	// ErrMissingTo is returned when a rename omits the new name.
 	ErrMissingTo = localized.NewSentinel(clitext.HostErrMissingTo, "missing to")
-	// ErrModelRequired is returned when a session under the gateway-only route policy names no model.
-	ErrModelRequired = &sentinelError{text: "a model is required under the gateway-only route policy: without one the session would spawn on this machine's own vendor login", code: contracts.CodeModelRequired}
 	// ErrNoHostRegistered is returned when a remote host is requested but none is registered.
 	ErrNoHostRegistered = &sentinelError{text: "no host is registered", code: contracts.CodeNoHostRegistered, key: clitext.HostErrNoHostRegistered}
 	// ErrSessionLimit is returned when creating a session would exceed the maximum number of sessions.

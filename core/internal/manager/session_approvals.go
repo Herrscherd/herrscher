@@ -21,7 +21,7 @@ func (h *Handler) approvalsNote(req createRequest, space workspace) string {
 	if mode == "" {
 		return ""
 	}
-	vendor, name := req.runtime.vendor, req.name
+	vendor, name := req.runtime.Vendor, req.name
 	gate := h.gateFor(vendor)
 	switch {
 	case !gate.enforced:
@@ -29,7 +29,7 @@ func (h *Handler) approvalsNote(req createRequest, space workspace) string {
 	case space.hookErr != nil:
 		return h.hookFailedNote(name, space.hookErr)
 	}
-	return h.unhookedNote(name, req.hostName, req.runtime.agent, space.path)
+	return h.unhookedNote(name, req.hostName, req.runtime.Agent, space.path)
 }
 
 func (h *Handler) unhookedNote(name, hostName, agentName, worktree string) string {

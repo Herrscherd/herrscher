@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -55,7 +56,7 @@ type accountBounds struct {
 }
 
 func defaultAccountBounds() accountBounds {
-	return accountBounds{check: manager.AccountCheckTimeout, carry: accountCarryTimeout, uncarry: accountUncarryTimeout}
+	return accountBounds{check: launch.AccountCheckTimeout, carry: accountCarryTimeout, uncarry: accountUncarryTimeout}
 }
 
 type turnClaim func(name string) (release func(), ok bool)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -77,7 +78,7 @@ func (h *Handler) refreshMCPLocked(ctx context.Context, name string) error {
 	if !found {
 		return &UnknownAgentError{Name: sess.Agent}
 	}
-	kind, err := h.launchVendor(sessionRuntime(sess))
+	kind, err := h.launch.Vendor(ctx, sessionRuntime(sess))
 	if err != nil {
 		return err
 	}
@@ -97,7 +98,7 @@ func (h *Handler) refreshWithoutAgent(ctx context.Context, sess state.Session, s
 	if err != nil {
 		return err
 	}
-	kind, err := h.launchVendor(sessionRuntime(sess))
+	kind, err := h.launch.Vendor(ctx, sessionRuntime(sess))
 	if err != nil {
 		return err
 	}
@@ -106,8 +107,8 @@ func (h *Handler) refreshWithoutAgent(ctx context.Context, sess state.Session, s
 	})
 }
 
-func sessionRuntime(sess state.Session) runtimeChoice {
-	return runtimeChoice{cmd: sess.Cmd, backend: sess.Backend, agent: sess.Agent, vendor: sess.Vendor, model: sess.ModelID}
+func sessionRuntime(sess state.Session) launch.Runtime {
+	return launch.Runtime{Cmd: sess.Cmd, Backend: sess.Backend, Agent: sess.Agent, Vendor: sess.Vendor, Model: sess.ModelID}
 }
 
 func (h *Handler) materializeMCPOn(ctx context.Context, hostName string, session agent.SessionWorkspace) error {

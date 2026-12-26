@@ -58,6 +58,8 @@ type Options struct {
 	health          *healthSource
 	usage           *usage.Reporter
 	ledger          usage.Ledger
+	keys            *keyproxy.Proxy
+	fallback        *accountFallback
 	workspaces      agent.Workspaces
 	gatewayKinds    []string
 	pluginWrites    config.PluginWrites

@@ -293,6 +293,13 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	options.gatewayKinds = kindsOf(gws)
 	terminal := newTerminalChannelAdmin()
 	options.pluginWrites = settings.pluginWrites.policy
+	keys, err := serveKeyProxy(ctx, messages, log, loadedKeys, partDir, sessions)
+	if err != nil {
+		return err
+	}
+	defer CloseKeyProxy(ctx, log, keys)
+	options.keys = keys
+	options.fallback = accountFallbackFor(cfg, options.usage, tokenDefaultOf(store))
 	deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, store.Home, terminal)}, options, store, sup, instID, options.ContributedFamilies, reg, approvals, sessions)
 	if err != nil {
 		return messages.CausedFailure(i18n.English, err, clitext.ServeRegistry, nil)
@@ -317,15 +324,6 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	defer notices.Wait()
 	deps.handler.SetNoticeRouter(notices)
 	deps.handler.SetProjectChanges(projectChanges{notices: sessions.notices, tell: func(session string, notice contracts.Notice) { sessions.Tell(ctx, session, notice) }, relay: func(session string, event contracts.Event) { sessions.Relay(ctx, session, event) }})
-	if fallback := accountFallbackFor(cfg, options.usage, tokenDefaultOf(store)); fallback != nil {
-		deps.handler.SetAccountFallback(fallback)
-	}
-	keys, err := serveKeyProxy(ctx, messages, log, loadedKeys, partDir, sessions)
-	if err != nil {
-		return err
-	}
-	defer CloseKeyProxy(ctx, log, keys)
-	deps.handler.SetVendorOutage(keyOutage{keys: keys})
 	forges, err := deps.connectors.forgeConnections(ctx)
 	if err != nil {
 		log.Warn("forge connections unavailable", "err", err)

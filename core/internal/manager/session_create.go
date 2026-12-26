@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
+	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -23,14 +24,13 @@ type createRequest struct {
 	home               state.HomeRef
 	admin              channelAdmin
 	adopted            string
-	runtime            runtimeChoice
+	runtime            launch.Runtime
 	options            sessionOptions
 	hostName           string
 	account            string
 	connection         string
 	repo               string
-	notice             *contracts.Notice
-	outage             *contracts.Notice
+	notices            []contracts.Notice
 	mode               string
 	shared             bool
 	lang               string
@@ -131,7 +131,7 @@ func (h *Handler) sendSessionBanner(ctx context.Context, req createRequest, chan
 func sessionCreateNotices(place placement, req createRequest) []contracts.Notice {
 	var notices []contracts.Notice
 	if !place.home {
-		notices = append(notices, sessionBannerNotice(place.repo, req.name, place.space.path, req.branchName(place.wt), req.runtime.cmd, req.runtime.model, req.shared))
+		notices = append(notices, sessionBannerNotice(place.repo, req.name, place.space.path, req.branchName(place.wt), req.runtime.Cmd, req.runtime.Model, req.shared))
 	}
 	if notice, ok := mcpProfileNotice(place.mcp); ok {
 		notices = append(notices, notice)
@@ -226,13 +226,6 @@ func (h *Handler) parseCreateChoices(input contracts.Input) (createChoices, erro
 	return createChoices{mode: mode, base: base, branch: branch, lang: lang}, nil
 }
 
-func (h *Handler) settleCreateAccount(ctx context.Context, runtime runtimeChoice, hostName, planned, explicitAccount string) (runtimeChoice, string, *contracts.Notice, *contracts.Notice) {
-	chosenAccount := explicitAccount != "" || h.agentAccount(runtime.agent) != "" || h.agentFallbackOff(runtime.agent)
-	account, accountNotice := h.balanceAccount(ctx, runtime, hostName, planned, chosenAccount)
-	runtime, outageNotice := h.fallbackModelWhenUnavailable(runtime, accountNotice, hostName == "")
-	return runtime, account, accountNotice, outageNotice
-}
-
 func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input) (createRequest, error) {
 	name, err := h.parseCreateName(input)
 	if err != nil {
@@ -244,7 +237,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	if err != nil {
 		return createRequest{}, err
 	}
-	runtime, err := h.chooseRuntime(input)
+	runtime, err := h.launch.Choose(ctx, launchWish(input))
 	if err != nil {
 		return createRequest{}, err
 	}
@@ -252,10 +245,10 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	if err != nil {
 		return createRequest{}, err
 	}
-	options.caps = h.withAgentCostCap(runtime.agent, options.caps)
+	options.caps = h.withAgentCostCap(runtime.Agent, options.caps)
 	admin = h.announcingAdmin(adopted, options.gateways, admin)
 	explicitAccount, _ := input.Lookup("account")
-	hostName, planned, err := h.checkSessionAccount(ctx, input, runtime)
+	hostName, planned, err := h.planAccount(ctx, input, runtime)
 	if err != nil {
 		return createRequest{}, err
 	}
@@ -266,9 +259,9 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	if err != nil {
 		return createRequest{}, err
 	}
-	runtime, account, accountNotice, outageNotice := h.settleCreateAccount(ctx, runtime, hostName, planned, explicitAccount)
+	settled := h.launch.Settle(ctx, runtime, launch.Payment{Host: hostName, Asked: explicitAccount, Planned: planned})
 	connection, _ := input.Lookup("connection")
-	if connErr := h.checkSessionConnection(ctx, runtime, account, connection); connErr != nil {
+	if connErr := h.launch.CheckConnection(ctx, settled.Runtime, settled.Account, connection); connErr != nil {
 		return createRequest{}, connErr
 	}
 	repo, _ := input.Lookup(repoParam)
@@ -286,12 +279,11 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 		home:       home,
 		admin:      admin,
 		adopted:    adopted,
-		runtime:    runtime,
+		runtime:    settled.Runtime,
 		options:    options,
 		hostName:   hostName,
-		account:    account,
-		notice:     accountNotice,
-		outage:     outageNotice,
+		account:    settled.Account,
+		notices:    settled.Notices,
 		mode:       choices.mode,
 		shared:     shared,
 	}, nil
@@ -340,8 +332,8 @@ func (h *Handler) inspectHome(ctx context.Context, admin channelAdmin, under str
 func newSessionRecord(req createRequest, space workspace, project, repo, runDir string) state.Session {
 	runtime, options := req.runtime, req.options
 	return state.Session{
-		Name: req.name, Cmd: runtime.cmd, Backend: runtime.backend, Vendor: runtime.vendor, ModelID: runtime.model,
-		Worktree: space.path, Scratch: space.scratch, Dir: runDir, Base: space.base, Project: project, Repo: repo, Agent: runtime.agent,
+		Name: req.name, Cmd: runtime.Cmd, Backend: runtime.Backend, Vendor: runtime.Vendor, ModelID: runtime.Model,
+		Worktree: space.path, Scratch: space.scratch, Dir: runDir, Base: space.base, Project: project, Repo: repo, Agent: runtime.Agent,
 		MemoryProject: options.memProject, MemoryAgent: options.memAgent, ProjectPinned: options.projectPinned,
 		Parent: options.parent, Gateways: options.gateways, Extractor: options.extractor, Journal: options.journal,
 		ConsolidateEvery: options.consolidateEvery, CostCap: options.caps.cost, TokenCap: options.caps.tokens,

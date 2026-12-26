@@ -9,7 +9,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
-	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 type agentStore interface {
@@ -91,15 +90,6 @@ type Hosts interface {
 
 type forges interface {
 	Clone(ctx context.Context, spec, workspace string) (projectDir string, err error)
-}
-
-type accountFallback interface {
-	Balance(ctx context.Context, vendor, planned string) usage.Choice
-	TokenConnection(ctx context.Context, person, vendor string) bool
-}
-
-type vendorOutage interface {
-	Down(vendor string) bool
 }
 
 type noticeRouter interface {

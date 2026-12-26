@@ -82,8 +82,8 @@ func TestSkillListSessionGivesEachSkillItsOwnReason(t *testing.T) {
 	if err := json.Unmarshal([]byte(encoded), &rows); err != nil {
 		t.Fatalf("%s does not decode: %v", encoded, err)
 	}
-	reasons := map[string]string{}
-	causes := map[string]string{}
+	reasons := make(map[string]string)
+	causes := make(map[string]string)
 	for _, row := range rows {
 		reasons[row.Name], causes[row.Name] = row.Reason, row.Cause
 	}

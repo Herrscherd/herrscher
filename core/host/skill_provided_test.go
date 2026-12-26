@@ -1,7 +1,6 @@
 package host
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -38,7 +37,11 @@ func lockedConditionDir(t *testing.T, dir string) string {
 	if err := os.WriteFile(filepath.Join(locked, "ready.txt"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+	t.Cleanup(func() {
+		if err := os.Chmod(locked, 0o700); err != nil {
+			t.Errorf("restore %s: %v", locked, err)
+		}
+	})
 	return locked
 }
 
@@ -71,12 +74,13 @@ func TestProvidedKeepsAHealthySkillBesideAnUnknownCondition(t *testing.T) {
 
 func TestProvidedLeavesOutAHandModifiedCopy(t *testing.T) {
 	dir := t.TempDir()
+	lockedConditionDir(t, dir)
 	_, statePath := providedTestState(t, dir)
 	sync := SkillProjectionSync(t.Context(), statePath, dir, "lead")
 	if _, err := sync(); err != nil {
 		t.Fatal(err)
 	}
-	copyOf := placedCopyOf(t, dir, "web")
+	copyOf := projectedSkillFile(t, EnsureSkillProjectionRoot(discardLogger(), statePath, "lead"))
 	if err := os.WriteFile(copyOf, []byte("changed by hand"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -93,22 +97,4 @@ func TestProvidedLeavesOutAHandModifiedCopy(t *testing.T) {
 	if len(report.Diverged) == 0 {
 		t.Fatal("Diverged is empty, want the hand-modified copy reported")
 	}
-}
-
-func placedCopyOf(t *testing.T, dir, name string) string {
-	t.Helper()
-	var found string
-	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !entry.IsDir() && entry.Name() == "SKILL.md" && filepath.Base(filepath.Dir(path)) == name {
-			found = path
-		}
-		return nil
-	})
-	if err != nil || found == "" {
-		t.Fatalf("no placed copy of %s under %s: %v", name, dir, err)
-	}
-	return found
 }

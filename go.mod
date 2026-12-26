@@ -8,9 +8,9 @@ require (
 	filippo.io/age v1.4.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.6.0
 	github.com/Herrscherd/herrscher-calendar v0.11.0
-	github.com/Herrscherd/herrscher-claude-backend v0.30.0
+	github.com/Herrscherd/herrscher-claude-backend v0.32.0
 	github.com/Herrscherd/herrscher-codex-backend v0.19.0
-	github.com/Herrscherd/herrscher-contracts v0.130.0
+	github.com/Herrscherd/herrscher-contracts v0.133.0
 	github.com/Herrscherd/herrscher-cursor-backend v0.13.0
 	github.com/Herrscherd/herrscher-discord-gateway v0.53.3
 	github.com/Herrscherd/herrscher-github-forge v0.18.0
@@ -56,7 +56,7 @@ require (
 	filippo.io/hpke v0.4.0 // indirect
 	github.com/BurntSushi/toml v1.6.0 // indirect
 	github.com/Herrscherd/dctl v1.13.0 // indirect
-	github.com/Herrscherd/herrscher-backend-kit v0.1.0 // indirect
+	github.com/Herrscherd/herrscher-backend-kit v0.2.0 // indirect
 	github.com/Herrscherd/herrscher-mail/mailapi v0.1.0 // indirect
 	github.com/Herrscherd/tgctl v0.3.0 // indirect
 	github.com/antithesishq/antithesis-sdk-go v0.9.0 // indirect

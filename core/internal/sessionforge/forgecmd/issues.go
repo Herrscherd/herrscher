@@ -55,8 +55,9 @@ type openedIssueView struct {
 }
 
 type issueListing struct {
-	Issues    []issueView `json:"issues"`
-	Truncated bool        `json:"truncated"`
+	Issues     []issueView `json:"issues"`
+	Truncated  bool        `json:"truncated"`
+	SentInFull bool        `json:"sentInFull,omitempty"`
 }
 
 func (c commands) onIssues(name contracts.Name, effect contracts.Effect, run runner) contracts.LeafNode {
@@ -187,7 +188,7 @@ func viewOfIssues(list sessionforge.IssueList, template worktreerules.Template) 
 		view.Body = ""
 		views = append(views, view)
 	}
-	return issueListing{Issues: views, Truncated: list.Truncated}
+	return issueListing{Issues: views, Truncated: list.Truncated, SentInFull: list.SentInFull}
 }
 
 func viewOfIssue(issue contracts.Issue, viewer string, template worktreerules.Template) issueView {

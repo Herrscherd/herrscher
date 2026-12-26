@@ -35,7 +35,7 @@ func toolCallText(call *contracts.ToolCall) int {
 	if call == nil {
 		return 0
 	}
-	return len(call.ID) + len(call.Tool) + len(call.Detail) + len(call.Error)
+	return len(call.ID) + len(call.Tool) + len(call.Detail) + len(call.Command) + len(call.Error)
 }
 
 func withBoundedToolFields(event contracts.Event) contracts.Event {
@@ -44,6 +44,7 @@ func withBoundedToolFields(event contracts.Event) contracts.Event {
 	}
 	call := *event.ToolCall
 	call.Detail = timeline.BoundField(call.Detail)
+	call.Command = timeline.BoundCommand(call.Command)
 	call.Error = timeline.BoundField(call.Error)
 	event.ToolCall = &call
 	return event

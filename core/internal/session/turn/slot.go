@@ -55,10 +55,10 @@ func (s *slot) working() bool {
 	return s.running.Load()
 }
 
-func (s *slot) open(at time.Time) {
+func (s *slot) open(since time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.opened = at
+	s.opened = since
 }
 
 func (s *slot) close() {

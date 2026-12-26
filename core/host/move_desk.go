@@ -200,6 +200,7 @@ func hostLabel(host string) string {
 
 type moveHosts struct {
 	hostPlacer
+
 	accounts hostAccountsReader
 }
 

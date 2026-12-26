@@ -101,7 +101,7 @@ func (c commands) attach(name contracts.Name) contracts.LeafNode {
 		if err != nil {
 			return contracts.Result{}, Explain(c.messages, clitext.CallerLanguage(ctx, c.lang), err)
 		}
-		if err := refuseForbidden(rules, branch, defaults...); err != nil {
+		if err = refuseForbidden(rules, branch, defaults...); err != nil {
 			return contracts.Result{}, Explain(c.messages, clitext.CallerLanguage(ctx, c.lang), err)
 		}
 		checkout, err := c.inventory.Attach(ctx, targetOf(input), branch)

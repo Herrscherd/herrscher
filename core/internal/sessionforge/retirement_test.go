@@ -2,7 +2,7 @@ package sessionforge_test
 
 import (
 	"errors"
-	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -36,7 +36,7 @@ func TestRetirementDeletesAMergedBranchAfterAnOrdinaryMerge(t *testing.T) {
 func TestRetirementDeletesASquashMergedBranchThroughThePullRequestRef(t *testing.T) {
 	dir := sessionforgetest.Clone(t)
 	head := gitOut(t, dir, "rev-parse", "HEAD")
-	sessionforgetest.Git(t, dir, "push", "-q", checkout.OriginRemote, head+":refs/pull/"+fmt.Sprint(forgefake.Number)+"/head")
+	sessionforgetest.Git(t, dir, "push", "-q", checkout.OriginRemote, head+":refs/pull/"+strconv.Itoa(forgefake.Number)+"/head")
 	retirement := planRetirement(t, dir, mergedRecord(head))
 
 	sessionforgetest.Git(t, dir, "checkout", "-q", sessionforgetest.Base)
@@ -67,7 +67,7 @@ func TestRetirementPlansNothingForAPullRequestClosedWithoutMerge(t *testing.T) {
 	desk := sessionforge.NewDesk(sessionforgetest.Needs(stateOf(t, dir, record), &forgefake.Fake{}))
 
 	retirement, err := desk.PlanRetirement(t.Context(), sessionforgetest.Session)
-	if err != nil || retirement != nil {
+	if !errors.Is(err, sessionforge.ErrNothingToRetire) || retirement != nil {
 		t.Fatalf("plan for a closed pull request = %v, %v, want nothing", retirement, err)
 	}
 	requireBranchKept(t, dir, sessionforgetest.Branch)

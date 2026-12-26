@@ -138,48 +138,64 @@ type Update struct {
 // Updated returns the rules with update applied. It refuses the whole update when one of its values is invalid.
 func (r Rules) Updated(update Update) (Rules, error) {
 	next := r.Clone()
-	if update.Base != nil {
-		base, err := parseChoice(RuleBase, *update.Base, BaseOrigin, BaseHead)
-		if err != nil {
+	for _, apply := range []func(Update) error{next.applyChoices, next.applyTemplate, next.applyForbidden} {
+		if err := apply(update); err != nil {
 			return Rules{}, err
 		}
-		next.base = base
 	}
-	if update.Template != nil {
-		template, err := parseTemplateValue(*update.Template)
-		if err != nil {
-			return Rules{}, err
-		}
-		next.template = template
-	}
-	if update.AfterMerge != nil {
-		afterMerge, err := parseChoice(RuleAfterMerge, *update.AfterMerge, AfterMergeKeep, AfterMergeDelete)
-		if err != nil {
-			return Rules{}, err
-		}
-		next.afterMerge = afterMerge
-	}
-	if update.Push != nil {
-		push, err := parseChoice(RulePush, *update.Push, PushManual, PushTurnEnd)
-		if err != nil {
-			return Rules{}, err
-		}
-		next.push = push
-	}
-	if update.Forbidden != nil {
-		forbidden, err := parseForbidden(*update.Forbidden)
-		if err != nil {
-			return Rules{}, err
-		}
-		next.forbidden = forbidden
-		next.forbiddenSet = forbidden != nil
-	}
-	if update.Template != nil || update.Forbidden != nil {
-		if next.Forbids(next.template.Render(sampleValues())) {
-			return Rules{}, &InvalidError{Rule: RuleTemplate, Value: next.template.Text()}
-		}
+	renames := update.Template != nil || update.Forbidden != nil
+	if renames && next.Forbids(next.template.Render(sampleValues())) {
+		return Rules{}, &InvalidError{Rule: RuleTemplate, Value: next.template.Text()}
 	}
 	return next, nil
+}
+
+func (r *Rules) applyChoices(update Update) error {
+	for _, choice := range []struct {
+		rule    string
+		asked   *string
+		target  *string
+		allowed []string
+	}{
+		{RuleBase, update.Base, &r.base, []string{BaseOrigin, BaseHead}},
+		{RuleAfterMerge, update.AfterMerge, &r.afterMerge, []string{AfterMergeKeep, AfterMergeDelete}},
+		{RulePush, update.Push, &r.push, []string{PushManual, PushTurnEnd}},
+	} {
+		if choice.asked == nil {
+			continue
+		}
+		value, err := parseChoice(choice.rule, *choice.asked, choice.allowed...)
+		if err != nil {
+			return err
+		}
+		*choice.target = value
+	}
+	return nil
+}
+
+func (r *Rules) applyTemplate(update Update) error {
+	if update.Template == nil {
+		return nil
+	}
+	template, err := parseTemplateValue(*update.Template)
+	if err != nil {
+		return err
+	}
+	r.template = template
+	return nil
+}
+
+func (r *Rules) applyForbidden(update Update) error {
+	if update.Forbidden == nil {
+		return nil
+	}
+	forbidden, err := parseForbidden(*update.Forbidden)
+	if err != nil {
+		return err
+	}
+	r.forbidden = forbidden
+	r.forbiddenSet = forbidden != nil
+	return nil
 }
 
 func parseTemplateValue(text string) (Template, error) {

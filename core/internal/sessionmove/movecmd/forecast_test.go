@@ -2,7 +2,6 @@ package movecmd
 
 import (
 	"encoding/json"
-	"reflect"
 	"testing"
 	"time"
 
@@ -111,7 +110,15 @@ func requireView(t *testing.T, encoded string, want map[string]any, withFiles bo
 	}
 	_, hasFiles := view["uncommitted"]
 	delete(view, "uncommitted")
-	if !reflect.DeepEqual(view, want) || hasFiles != withFiles {
-		t.Fatalf("view = %s, want %v and uncommitted files %v", encoded, want, withFiles)
+	got, err := json.Marshal(view)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected, err := json.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(expected) || hasFiles != withFiles {
+		t.Fatalf("view = %s, want %s and uncommitted files %v", encoded, expected, withFiles)
 	}
 }

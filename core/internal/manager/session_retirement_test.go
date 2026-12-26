@@ -24,8 +24,8 @@ func TestClosingASessionAddsTheRetirementSentence(t *testing.T) {
 	if len(planned) != 1 || planned[0] != "alpha" {
 		t.Fatalf("planned = %v, want alpha once", planned)
 	}
-	text, _ := out.Data().(string)
-	if !strings.Contains(text, "retired-sentence") {
+	text, ok := out.Data().(string)
+	if !ok || !strings.Contains(text, "retired-sentence") {
 		t.Fatalf("close answer = %q, want the retirement sentence", text)
 	}
 }

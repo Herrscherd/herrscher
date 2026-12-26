@@ -23,6 +23,8 @@ var (
 	ErrUncommitted = errors.New("work directory has uncommitted changes")
 	// ErrCommitsUnpushed refuses to end a session with commits that no remote has.
 	ErrCommitsUnpushed = errors.New("branch has unpushed commits")
+	// ErrNothingToRetire tells that no merged pull request is recorded for a session.
+	ErrNothingToRetire = errors.New("session has no merged pull request")
 )
 
 // BranchFate is what became of a branch when its session ended.
@@ -81,14 +83,14 @@ type Retirement struct {
 	plan ending
 }
 
-// PlanRetirement plans the deletion of the branches of session name once its pull request merged. It returns nil when
-// no merged pull request is recorded for the session, and refuses as End does when a commit or a change could be lost.
+// PlanRetirement plans the deletion of the branches of session name once its pull request merged. It returns
+// ErrNothingToRetire when no merged pull request is recorded for the session, and refuses as End does when a commit or a change could be lost.
 func (d *Desk) PlanRetirement(ctx context.Context, name string) (*Retirement, error) {
 	ctx, cancel := d.bounded(ctx)
 	defer cancel()
 	sess, known := d.needs.Store.ForgeSession(name)
 	if !known || sess.PullRequest.State != contracts.PullRequestMerged {
-		return nil, nil
+		return nil, ErrNothingToRetire
 	}
 	plan, err := d.planEnd(ctx, name)
 	if err != nil {

@@ -11,6 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
 )
 
+const originSession = "alpha"
+
 type originProject struct {
 	h       *Handler
 	wt      *worktree.Worktreer
@@ -44,13 +46,13 @@ func (o originProject) advanceOrigin(t *testing.T) string {
 	return revision(t, clone, "HEAD")
 }
 
-func (o originProject) create(t *testing.T, name string, extra ...string) string {
+func (o originProject) create(t *testing.T, extra ...string) string {
 	t.Helper()
-	input := append([]string{"name", name, "project", "app"}, extra...)
+	input := append([]string{"name", originSession, "project", "app"}, extra...)
 	if _, err := o.h.sessionCreateRun(localCtx(), args(input...)); err != nil {
-		t.Fatalf("create %s: %v", name, err)
+		t.Fatalf("create %s: %v", originSession, err)
 	}
-	return revision(t, o.wt.Path(o.project, name), "HEAD")
+	return revision(t, o.wt.Path(o.project, originSession), "HEAD")
 }
 
 func revision(t *testing.T, dir, rev string) string {
@@ -71,10 +73,10 @@ func TestASessionStartsFromTheFetchedDefaultBranchOfOrigin(t *testing.T) {
 	o := originProjectHandler(t, worktreerules.Rules{})
 	next := o.advanceOrigin(t)
 
-	if head := o.create(t, "alpha"); head != next {
+	if head := o.create(t); head != next {
 		t.Fatalf("worktree HEAD = %s, want the origin default %s", head, next)
 	}
-	branch := o.wt.Branch("alpha")
+	branch := o.wt.Branch(originSession)
 	if err := gitenv.Command(t.Context(), "-C", o.project, "config", "--get", "branch."+branch+".merge").Run(); err == nil {
 		t.Fatal("the session branch tracks origin, a push would then target the default branch")
 	}
@@ -84,7 +86,7 @@ func TestAnExplicitBaseWinsOverTheOriginRule(t *testing.T) {
 	o := originProjectHandler(t, worktreerules.Rules{})
 	o.advanceOrigin(t)
 
-	if head := o.create(t, "alpha", "base", o.before); head != o.before {
+	if head := o.create(t, "base", o.before); head != o.before {
 		t.Fatalf("worktree HEAD = %s, want the explicit base %s", head, o.before)
 	}
 }
@@ -93,7 +95,7 @@ func TestTheHeadBaseRuleFetchesNothing(t *testing.T) {
 	o := originProjectHandler(t, rulesWith(t, worktreerules.Update{Base: stringOf(worktreerules.BaseHead)}))
 	o.advanceOrigin(t)
 
-	if head := o.create(t, "alpha"); head != o.before {
+	if head := o.create(t); head != o.before {
 		t.Fatalf("worktree HEAD = %s, want the project HEAD %s", head, o.before)
 	}
 	if remote := revision(t, o.project, "origin/main"); remote != o.before {
@@ -106,7 +108,7 @@ func TestAFailedFetchStartsFromTheLastKnownBase(t *testing.T) {
 	o.advanceOrigin(t)
 	gitOutput(t, o.project, "remote", "set-url", "origin", filepath.Join(t.TempDir(), "gone.git"))
 
-	if head := o.create(t, "alpha"); head != o.before {
+	if head := o.create(t); head != o.before {
 		t.Fatalf("worktree HEAD = %s, want the last known base %s", head, o.before)
 	}
 }

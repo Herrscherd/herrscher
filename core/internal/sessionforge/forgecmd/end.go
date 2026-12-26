@@ -99,7 +99,7 @@ func RetiredText(messages *clitext.Messages, language i18n.Language, ended sessi
 	if err != nil {
 		return "", err
 	}
-	return strings.Join([]string{remote, local}, "\n"), nil
+	return remote + "\n" + local, nil
 }
 
 // RetirementRefused tells that the branches of a session that closed are kept, with the reason they could not be deleted.

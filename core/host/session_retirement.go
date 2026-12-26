@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -22,14 +23,14 @@ func sessionRetirement(desk *sessionforge.Desk, store *state.State, messages *cl
 			return nil
 		}
 		retirement, err := desk.PlanRetirement(ctx, session)
+		if errors.Is(err, sessionforge.ErrNothingToRetire) {
+			return nil
+		}
 		if err != nil {
 			return func(ctx context.Context) string {
 				text, textErr := forgecmd.RetirementRefused(messages, clitext.CallerLanguage(ctx, lang), session, err)
 				return retirementText(text, textErr)
 			}
-		}
-		if retirement == nil {
-			return nil
 		}
 		return func(ctx context.Context) string {
 			text, textErr := forgecmd.RetiredText(messages, clitext.CallerLanguage(ctx, lang), retirement.Run(ctx))

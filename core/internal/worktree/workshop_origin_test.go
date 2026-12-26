@@ -16,11 +16,6 @@ func (w *workshop) withOrigin(t *testing.T) {
 	gitenvtest.Git(t, w.repo, "remote", "set-head", "origin", "main")
 }
 
-func (w *workshop) pushBranch(t *testing.T, name string) {
-	t.Helper()
-	gitenvtest.Git(t, w.repo, "push", "-q", "origin", name)
-}
-
 func newOriginWorkshop(t *testing.T) *workshop {
 	t.Helper()
 	shop := newProjectWorkshop(t)

@@ -29,12 +29,12 @@ func (p *turnPushes) stateLocked(session string) *turnPushState {
 	if p.sessions == nil {
 		p.sessions = make(map[string]*turnPushState)
 	}
-	st, ok := p.sessions[session]
+	state, ok := p.sessions[session]
 	if !ok {
-		st = &turnPushState{}
-		p.sessions[session] = st
+		state = &turnPushState{}
+		p.sessions[session] = state
 	}
-	return st
+	return state
 }
 
 func (p *turnPushes) request(session string) bool {
@@ -43,16 +43,16 @@ func (p *turnPushes) request(session string) bool {
 	if p.stopping {
 		return false
 	}
-	st := p.stateLocked(session)
-	if st.closing {
+	state := p.stateLocked(session)
+	if state.closing {
 		return false
 	}
-	if st.running {
-		st.again = true
+	if state.running {
+		state.again = true
 		return false
 	}
-	st.running = true
-	st.idle = make(chan struct{})
+	state.running = true
+	state.idle = make(chan struct{})
 	p.active.Add(1)
 	return true
 }
@@ -60,28 +60,28 @@ func (p *turnPushes) request(session string) bool {
 func (p *turnPushes) next(session string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	st := p.stateLocked(session)
-	if st.again && !st.closing && !p.stopping {
-		st.again = false
+	state := p.stateLocked(session)
+	if state.again && !state.closing && !p.stopping {
+		state.again = false
 		return true
 	}
-	st.again = false
-	st.running = false
-	close(st.idle)
-	st.idle = nil
-	if !st.closing {
+	state.again = false
+	state.running = false
+	close(state.idle)
+	state.idle = nil
+	if !state.closing {
 		delete(p.sessions, session)
 	}
 	p.active.Done()
 	return false
 }
 
-func (p *turnPushes) hold(session string) (release func()) {
+func (p *turnPushes) hold(session string) func() {
 	p.mu.Lock()
-	st := p.stateLocked(session)
-	st.closing = true
-	for st.running {
-		idle := st.idle
+	state := p.stateLocked(session)
+	state.closing = true
+	for state.running {
+		idle := state.idle
 		p.mu.Unlock()
 		<-idle
 		p.mu.Lock()

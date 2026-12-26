@@ -159,11 +159,11 @@ func TestACheckSaysTheConversationResumesOnlyWhenTheMoveWouldRun(t *testing.T) {
 func TestACheckWaitsForTheTurnAndEstimatesWhatRemains(t *testing.T) {
 	start := time.Date(2026, 12, 26, 9, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {
-		name        string
-		measured    bool
-		last        time.Duration
-		wantSeconds time.Duration
-		estimated   bool
+		name      string
+		measured  bool
+		last      time.Duration
+		remaining time.Duration
+		estimated bool
 	}{
 		{"a turn that has a known length", true, 30 * time.Second, 20 * time.Second, true},
 		{"a turn that overruns its last length", true, 5 * time.Second, 0, false},
@@ -177,8 +177,8 @@ func TestACheckWaitsForTheTurnAndEstimatesWhatRemains(t *testing.T) {
 			if forecast.Awaited == nil || forecast.Awaited.Session != "alpha" {
 				t.Fatalf("awaited = %+v, want the wait for alpha", forecast.Awaited)
 			}
-			if forecast.Awaited.Estimated != tc.estimated || forecast.Awaited.Remaining != tc.wantSeconds {
-				t.Fatalf("awaited = %+v, want remaining %v estimated %v", forecast.Awaited, tc.wantSeconds, tc.estimated)
+			if forecast.Awaited.Estimated != tc.estimated || forecast.Awaited.Remaining != tc.remaining {
+				t.Fatalf("awaited = %+v, want remaining %v estimated %v", forecast.Awaited, tc.remaining, tc.estimated)
 			}
 		})
 	}

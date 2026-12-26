@@ -13,10 +13,10 @@ const (
 )
 
 // DefaultBranches lists the branches that count as the default of the repository at dir: main, master, the base a session
-// starts from when it is not empty, and the default of origin. stale reports an origin/HEAD that names a branch which no
+// starts from when it is not empty, and the default of origin. The boolean reports an origin/HEAD that names a branch which no
 // longer exists.
-func DefaultBranches(ctx context.Context, dir, base string) (names []string, stale bool, err error) {
-	names = []string{defaultBranchMain, defaultBranchMaster}
+func DefaultBranches(ctx context.Context, dir, base string) ([]string, bool, error) {
+	names := []string{defaultBranchMain, defaultBranchMaster}
 	if trimmed := strings.TrimPrefix(base, originPrefix); trimmed != "" {
 		names = append(names, trimmed)
 	}

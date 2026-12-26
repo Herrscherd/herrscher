@@ -101,15 +101,6 @@ func (e *ChannelKindError) Notice() contracts.Notice {
 	return contracts.Notice{Code: code, Args: []contracts.Arg{contracts.Ref("Channel", e.Channel), contracts.Text("Kind", e.Kind), contracts.List("Kinds", homeKindsThatCanBeHome())}}
 }
 
-// SessionNotFoundError reports a reference to a session that does not exist.
-type SessionNotFoundError struct {
-	Name string
-}
-
-func (e *SessionNotFoundError) Error() string {
-	return fmt.Sprintf("session %q not found", e.Name)
-}
-
 // SessionExistsError reports an attempt to create a session whose name is already taken.
 type SessionExistsError struct {
 	Name string
@@ -298,11 +289,6 @@ func (e *sentinelError) Error() string {
 
 func (e *sentinelError) Notice() contracts.Notice {
 	return contracts.Notice{Code: e.code}
-}
-
-// Notice returns the shared notice naming the missing session.
-func (e *SessionNotFoundError) Notice() contracts.Notice {
-	return sessionNotice(contracts.CodeSessionNotFound, e.Name)
 }
 
 // Notice returns the shared notice naming the existing session.

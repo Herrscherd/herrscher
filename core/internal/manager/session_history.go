@@ -5,6 +5,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -24,7 +26,7 @@ func (h *Handler) sessionHistoryRun(ctx context.Context, input contracts.Input) 
 	}
 	name := slug.Of(raw)
 	if !h.hasHistory(name) {
-		return contracts.Result{}, &SessionNotFoundError{Name: raw}
+		return contracts.Result{}, &roster.NotFoundError{Name: raw}
 	}
 	turns := sessionturns.Group(state.ReadTranscript(h.log, state.TranscriptPath(h.partDir, name), 0))
 	if since, given := input.Lookup(sinceParam); given {

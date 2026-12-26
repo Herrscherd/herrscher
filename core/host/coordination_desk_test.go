@@ -177,7 +177,7 @@ func TestTheLeadOfARecordedSessionSpeaksFrenchUnlessItChose(t *testing.T) {
 	}
 }
 
-func TestAReportHoldsWhenTheDoneMarkCannotBeSaved(t *testing.T) {
+func TestAReportReachesItsLeadEvenWhenTheDoneMarkCannotBeSaved(t *testing.T) {
 	world := newCoordinationWorld(&fakeLifecycle{}, leadSession(), state.Session{Name: "worker", Parent: "lead", Worktree: "/wt/worker"})
 	world.journal.doneErr = errors.New("state is read only")
 	if lead, err := world.coordinator().Report(t.Context(), contracts.ReportRequest{FromSession: "worker", Summary: "done"}); err != nil || lead != "lead" {

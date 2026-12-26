@@ -7,43 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
-	"github.com/Herrscherd/herrscher/core/usage"
 )
-
-func cohortTotals(target state.Session, all []state.Session,
-	usageFor func(state.Session) sessionUsage, countSubscriptions bool,
-) sessionUsage {
-	byName := make(map[string]state.Session, len(all))
-	children := make(map[string][]string, len(all))
-	for i := range all {
-		session := all[i]
-		byName[session.Name] = session
-		if session.Parent != "" && session.Parent != session.Name {
-			children[session.Parent] = append(children[session.Parent], session.Name)
-		}
-	}
-	var charges []usage.Charge
-	visited := make(map[string]bool)
-	var walk func(name string)
-	walk = func(name string) {
-		if visited[name] {
-			return
-		}
-		visited[name] = true
-		member, ok := byName[name]
-		if !ok {
-			return
-		}
-		spent := usageFor(member)
-		charges = append(charges, usage.Charge{Cost: spent.cost, Tokens: spent.tokens, Subscription: spent.subscription})
-		for _, ch := range children[name] {
-			walk(ch)
-		}
-	}
-	walk(state.TreeRoot(all, target.Name))
-	counted := usage.CountedSpend(charges, countSubscriptions)
-	return sessionUsage{cost: counted.Cost, tokens: counted.Tokens}
-}
 
 func usageView(tally transcripts.Tally) *protocol.SessionUsage {
 	if tally.Entries == 0 {
@@ -82,9 +46,4 @@ func (h *Handler) attachUsage(ctx context.Context, row *protocol.SessionRow) {
 			row.Brief = tally.FirstUser
 		}
 	}
-}
-
-func (h *Handler) usageOf(session state.Session) sessionUsage {
-	spent := h.folds.Tally(state.TranscriptPath(h.partDir, session.Name)).Assistant
-	return sessionUsage{cost: spent.Cost, tokens: nonNegativeCount(spent.TokensIn + spent.TokensOut), subscription: h.st.ConnectionSubscription(session.Connection)}
 }

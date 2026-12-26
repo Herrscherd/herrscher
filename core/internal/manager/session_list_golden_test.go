@@ -37,8 +37,6 @@ func (goldenTurns) TurnStartedAt(name string) (time.Time, bool) {
 	return time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC), true
 }
 
-func (goldenTurns) ResumeParkedTurn(string) {}
-
 func (goldenTurns) ActivityOf(string) (string, bool) { return "", false }
 
 func goldenHandler(t *testing.T) *Handler {

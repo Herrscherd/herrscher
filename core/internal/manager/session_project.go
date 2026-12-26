@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -57,7 +59,7 @@ func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Inpu
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {
-		return contracts.Result{}, &SessionNotFoundError{Name: name}
+		return contracts.Result{}, &roster.NotFoundError{Name: name}
 	}
 	project, _ := input.Lookup(projectParam)
 	actor, actorErr := h.actorOfCaller(ctx)

@@ -9,23 +9,17 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 type fakeTurns struct {
 	started  map[string]time.Time
-	resumed  []string
 	activity string
 }
 
 func (f *fakeTurns) TurnStartedAt(name string) (time.Time, bool) {
 	at, ok := f.started[name]
 	return at, ok
-}
-
-func (f *fakeTurns) ResumeParkedTurn(name string) {
-	f.resumed = append(f.resumed, name)
 }
 
 func (f *fakeTurns) ActivityOf(string) (string, bool) {
@@ -73,32 +67,6 @@ func TestStampTurnWithoutReaderLeavesTheRowAlone(t *testing.T) {
 	h.stampTurn(&row, "game")
 	if row.TurnStartedAt != nil {
 		t.Fatalf("TurnStartedAt = %v, want none without a reader", row.TurnStartedAt)
-	}
-}
-
-func TestSetBudgetAsksForTheParkedTurnResume(t *testing.T) {
-	h, _, _, _, _, st := newTestHandler(t, "category")
-	st.Sessions = []state.Session{{Name: "game", CostCap: 5, PausedReason: pause.Cost}}
-	turns := &fakeTurns{}
-	h.SetTurnReader(turns)
-	if _, err := h.sessionSetBudgetRun(context.Background(), args("name", "game", "cost-cap", "20")); err != nil {
-		t.Fatal(err)
-	}
-	if len(turns.resumed) != 1 || turns.resumed[0] != "game" {
-		t.Fatalf("resumed = %v, want [game] once the cap is raised", turns.resumed)
-	}
-}
-
-func TestSetBudgetAsksForTheParkedTurnResumeOnTokenCap(t *testing.T) {
-	h, _, _, _, _, st := newTestHandler(t, "category")
-	st.Sessions = []state.Session{{Name: "game", TokenCap: 1000, PausedReason: pause.Tokens}}
-	turns := &fakeTurns{}
-	h.SetTurnReader(turns)
-	if _, err := h.sessionSetBudgetRun(context.Background(), args("name", "game", "token-cap", "5000")); err != nil {
-		t.Fatal(err)
-	}
-	if len(turns.resumed) != 1 || turns.resumed[0] != "game" {
-		t.Fatalf("resumed = %v, want [game] once the token cap is raised", turns.resumed)
 	}
 }
 

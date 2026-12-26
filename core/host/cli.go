@@ -34,6 +34,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
@@ -65,6 +66,7 @@ type hostDeps struct {
 	directory  *connection.Directory
 	access     *connection.Access
 	moves      *relocation.Mover
+	budget     *budget.Budget
 	uiRejected func() []healthcheck.RejectedInterface
 }
 
@@ -226,8 +228,9 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
+	budgets := newSessionBudget(hostState, sessions, transcriptLedger{store: hostState, folds: hdl.Transcripts(), partDir: partDir, day: options.usage.DaySpend}, operatorLogger(options.Warnings))
 	lifecycle, lifecycleErr := sessionLifecycleCommands(hdl, sessions.messages, options.live.Get, hostState, asked, sessions, moves)
-	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, asked, access, schedSlot, desk, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle), placer.accountEndFor))
+	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, asked, access, schedSlot, desk, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle), placer.accountEndFor, budgets))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -262,11 +265,11 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	hdl.SetForges(forgeCloner{forges: hosted, store: hostState})
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
-	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, handler: hdl, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, uiRejected: rejectedInterfaces(interfaces)}, nil
+	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, handler: hdl, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
 }
 
-func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, asked *consent.Broker, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf) error {
-	settings, err := sessionSettingsCommands(sessions, options.live.Get, hostState, handler, ends)
+func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, asked *consent.Broker, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf, budgets *budget.Budget) error {
+	settings, err := sessionSettingsCommands(sessions, options.live.Get, hostState, handler, ends, budgets)
 	if err != nil {
 		return err
 	}

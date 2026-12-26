@@ -373,7 +373,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	}()
 	runningHub.instanceID = instID
 	runningHub.runtime = options.Runtime
-	runningHub.gate = dayCapGate{inner: deps.handler.BudgetGate(), state: store, spend: options.usage.DaySpend, log: log}
+	runningHub.budget = deps.budget
 	runningHub.voices = deps.voices
 	coord := wireCoordination(runningHub, deps, store, sessions)
 

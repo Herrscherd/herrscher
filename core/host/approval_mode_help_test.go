@@ -59,7 +59,7 @@ func mountApprovalModeHelp(t *testing.T, st *state.State) *cli.Registry {
 	if err != nil {
 		t.Fatalf("sessionLifecycleCommands: %v", err)
 	}
-	settings, err := sessionSettingsCommands(sessionTab, fixedLanguage(i18n.English), st, handler, nil)
+	settings, err := sessionSettingsCommands(sessionTab, fixedLanguage(i18n.English), st, handler, nil, newSessionBudget(st, sessionTab, transcriptLedger{store: st, folds: handler.Transcripts(), partDir: handler.PartDir()}, discardLogger()))
 	if err != nil {
 		t.Fatalf("sessionSettingsCommands: %v", err)
 	}

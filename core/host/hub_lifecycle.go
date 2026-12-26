@@ -352,7 +352,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 			language:    liveSessionLanguage(h.st, sess.Name),
 			operator:    h.textLanguage(),
 			publish:     eventTap(h.eventPublisher, sess.Name),
-			gate:        h.gate,
+			gate:        h.budgetGate(),
 			terms:       terms,
 			sink:        h.liveSink(sess),
 			metrics:     h.metrics,

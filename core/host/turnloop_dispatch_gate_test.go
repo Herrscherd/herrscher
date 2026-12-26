@@ -9,8 +9,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
 
@@ -20,8 +20,8 @@ type fixedGate struct {
 	capped   bool
 }
 
-func (g fixedGate) Check(string) manager.BudgetCheck {
-	return manager.BudgetCheck{Reason: g.reason, Headroom: g.headroom, Capped: g.capped}
+func (g fixedGate) Check(string) budget.Verdict {
+	return budget.Verdict{Reason: g.reason, Headroom: g.headroom, Capped: g.capped}
 }
 
 func TestDispatchRefusedWhilePaused(t *testing.T) {

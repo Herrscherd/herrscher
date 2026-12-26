@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -29,7 +31,7 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 	}
 	prior, exists := h.st.FindSession(name)
 	if !exists {
-		return contracts.Result{}, &SessionNotFoundError{Name: name}
+		return contracts.Result{}, &roster.NotFoundError{Name: name}
 	}
 	modelID := prior.ModelID
 	if v, supplied := input.Lookup("model"); supplied {
@@ -56,7 +58,7 @@ func (h *Handler) sessionSwitchRun(ctx context.Context, input contracts.Input) (
 		return err
 	})
 	if !targeted {
-		return contracts.Result{}, &SessionNotFoundError{Name: name}
+		return contracts.Result{}, &roster.NotFoundError{Name: name}
 	}
 	if persistErr != nil {
 		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, persistErr)

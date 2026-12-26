@@ -37,6 +37,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
+	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -79,7 +80,7 @@ type hub struct {
 	eventPublisher func(session string, event contracts.Event)
 	eventSocket    *eventsocket.Socket
 
-	gate budgetGate
+	budget *budget.Budget
 
 	voices *agent.Directory
 

@@ -135,3 +135,10 @@ func parseSessionLanguage(input contracts.Input) (string, error) {
 	}
 	return lang.String(), nil
 }
+
+func nonNegativeCount(count int) uint64 {
+	if count < 0 {
+		return 0
+	}
+	return uint64(count)
+}

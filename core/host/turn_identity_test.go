@@ -10,9 +10,9 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -313,13 +313,13 @@ type scriptedBudgetGate struct {
 	calls   int
 }
 
-func (g *scriptedBudgetGate) Check(string) manager.BudgetCheck {
+func (g *scriptedBudgetGate) Check(string) budget.Verdict {
 	var reason pause.Reason
 	if g.calls < len(g.reasons) {
 		reason = g.reasons[g.calls]
 	}
 	g.calls++
-	return manager.BudgetCheck{Reason: reason}
+	return budget.Verdict{Reason: reason}
 }
 
 func TestBudgetRefusalBeforeATurnCarriesIncarnation(t *testing.T) {

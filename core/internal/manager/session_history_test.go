@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -143,9 +145,9 @@ func TestSessionHistoryOfAKnownSessionWithoutTranscript(t *testing.T) {
 func TestSessionHistoryOfAnUnknownSession(t *testing.T) {
 	h := &Handler{messages: clitext.NewMessages(), partDir: t.TempDir(), lang: i18n.English}
 	_, err := h.sessionHistoryRun(context.Background(), contracts.Input{Args: map[string]string{"name": "ghost"}})
-	var missing *SessionNotFoundError
+	var missing *roster.NotFoundError
 	if !errors.As(err, &missing) {
-		t.Fatalf("err = %v, want SessionNotFoundError", err)
+		t.Fatalf("err = %v, want roster.NotFoundError", err)
 	}
 }
 

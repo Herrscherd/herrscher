@@ -3,8 +3,6 @@ package handover
 import (
 	"fmt"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -23,20 +21,6 @@ var (
 	// ErrQuota refuses a session whose tree handed over too often in the last hour.
 	ErrQuota = localized.NewSentinel(clitext.HostFaultHandoffQuota, "this session has reached its handoff limit for the last hour: the operator can still run the handoff")
 )
-
-// MissingSessionError reports that no session is recorded under Name.
-type MissingSessionError struct {
-	Name string
-}
-
-func (e *MissingSessionError) Error() string {
-	return fmt.Sprintf("no session named %q", e.Name)
-}
-
-// Notice returns the notice that renders MissingSessionError in the caller's language.
-func (e *MissingSessionError) Notice() contracts.Notice {
-	return clitext.NamedNotice(contracts.CodeSessionNotFound, e.Name)
-}
 
 // BriefError reports that Source wrote no brief, so nothing was opened.
 type BriefError struct {

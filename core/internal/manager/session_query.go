@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
@@ -209,7 +211,7 @@ func (h *Handler) sessionWhoRun(ctx context.Context, input contracts.Input) (con
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {
-		return contracts.Result{}, &SessionNotFoundError{Name: name}
+		return contracts.Result{}, &roster.NotFoundError{Name: name}
 	}
 	var roles state.SessionRoles
 	if input.JSON {

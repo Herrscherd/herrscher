@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -34,7 +36,7 @@ func (h *Handler) sessionCloseRun(ctx context.Context, input contracts.Input) (c
 func (h *Handler) closeNamed(ctx context.Context, name string, force bool) (contracts.Result, error) {
 	sess, exists := h.st.FindSession(name)
 	if !exists {
-		return contracts.Result{}, &SessionNotFoundError{Name: name}
+		return contracts.Result{}, &roster.NotFoundError{Name: name}
 	}
 	if sharedErr := h.refuseSharedFolder(sess); sharedErr != nil {
 		return contracts.Result{}, sharedErr
@@ -106,7 +108,7 @@ func (h *Handler) sessionArchiveRun(ctx context.Context, input contracts.Input) 
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {
-		return contracts.Result{}, &SessionNotFoundError{Name: name}
+		return contracts.Result{}, &roster.NotFoundError{Name: name}
 	}
 	if err := h.sup.StopWithin(name, supervisorGrace); err != nil {
 		return contracts.Result{}, err
@@ -136,7 +138,7 @@ func (h *Handler) sessionRenameRun(ctx context.Context, input contracts.Input) (
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {
-		return contracts.Result{}, &SessionNotFoundError{Name: name}
+		return contracts.Result{}, &roster.NotFoundError{Name: name}
 	}
 	if target == name {
 		return contracts.DataResult(h.text(clitext.SessionRenameSameName, clitext.Params{clitext.ParamName: name})), nil
@@ -227,7 +229,7 @@ func (h *Handler) sessionResumeRun(ctx context.Context, input contracts.Input) (
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {
-		return contracts.Result{}, &SessionNotFoundError{Name: name}
+		return contracts.Result{}, &roster.NotFoundError{Name: name}
 	}
 	if err := refuseResume(ctx, name); err != nil {
 		return contracts.Result{}, err

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -61,7 +63,7 @@ func (h *Handler) parseOpenProject(ctx context.Context, input contracts.Input) (
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {
-		return openProjectRequest{}, &SessionNotFoundError{Name: name}
+		return openProjectRequest{}, &roster.NotFoundError{Name: name}
 	}
 	if sess.Project != "" {
 		params := clitext.Params{clitext.ParamName: name, clitext.ParamProject: sess.Project}

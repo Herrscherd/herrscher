@@ -9,9 +9,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/checkpointcmd"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/language"
 )
@@ -25,7 +25,7 @@ func addListHelp(reg *cli.Registry) {
 	setChoices(reg, clitext.ParamChoices, sessionforge.IssueStates(), clitext.CmdParamSessionIssueState)
 	setChoices(reg, clitext.ParamChoices, mcpcmd.ToolRuleNames(), clitext.CmdParamMCPRule)
 	setChoices(reg, clitext.ParamChoices, mcp.Transports(), clitext.CmdParamMCPTransport)
-	setChoices(reg, clitext.ParamChoices, manager.HandoffModeNames(), clitext.CmdParamSessionSwitchHandoff)
+	setChoices(reg, clitext.ParamChoices, lifecycle.HandoffModeNames(), clitext.CmdParamSessionSwitchHandoff)
 	setChoices(reg, clitext.ParamChoices, setupToneNames(), clitext.CommandHelpKey(setupCheckPath()))
 	setChoices(reg, clitext.ParamModes, approval.ModeNames(), clitext.CommandHelpKey([]string{nsApprove, "mode"}), clitext.CommandHelpKey([]string{nsSession, "set-mode"}), clitext.CmdParamSessionCreateApprovals)
 	setSyntax(reg, clitext.ParamModes, clitext.Pipes(approval.ModeNames()), clitext.CmdParamApproveModeMode, clitext.CmdParamSessionSetModeMode)

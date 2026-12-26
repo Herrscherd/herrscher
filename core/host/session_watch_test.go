@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/framestest"
@@ -52,16 +53,16 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	}
 	sup := supervisor.NewSupervisor(t.Context(), "/nonexistent/herrscher", testRuntime(t), nil)
 	partDir := t.TempDir()
-	hdl := handlerOver(t, Options{DefaultCmd: "banyan"}, partDir, st, sup, agent.NewStore(t.TempDir()))
+	living := livingOver(t, Options{DefaultCmd: "banyan"}, partDir, st, sup, agent.NewStore(t.TempDir()))
 	reg := sessionVerbs(t, map[string]func() error{"touch": func() error { return nil }})
-	lifecycle, err := hdl.SessionLifecycleCommands()
+	lifecycle, err := sessioncmd.LifecycleCommands(living)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := mountSessionFamily(reg, lifecycle...); err != nil {
 		t.Fatal(err)
 	}
-	mountSessionSettingsForTest(t, reg, st, hdl)
+	mountSessionSettingsForTest(t, reg, st, living)
 	h := newHub(st, sup, nil, partDir, reg, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	sup.SetFailureSink(func(state.Session, supervisor.Stage, error) {})
 	h.runtime = isolatedRuntimeDir(t)

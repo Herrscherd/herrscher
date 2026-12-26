@@ -34,12 +34,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -51,6 +51,11 @@ import (
 )
 
 const defaultTeardownGrace = service.StopTeardownGrace
+
+type resumedHosts interface {
+	CheckProject(host, project string) error
+	Ready(ctx context.Context, host string) (*state.HostSlot, error)
+}
 
 type hub struct {
 	turnPushes  turnPushes
@@ -73,7 +78,7 @@ type hub struct {
 	log         *slog.Logger
 
 	sink        *warnsink.Sink
-	hosts       manager.Hosts
+	hosts       resumedHosts
 	stopped     <-chan struct{}
 	resumeClaim func(state.Session) (func(), error)
 
@@ -320,7 +325,7 @@ func selfFailedCode(how string) contracts.Code {
 func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.Result, error) {
 	ctx = withOneShotSeedRuntime(ctx, h.daemonSeedRuntime)
 	ctx = withLauncher(ctx, h)
-	ctx = manager.WithCloseGuard(withRestarter(ctx, h), h)
+	ctx = lifecycle.WithCloseGuard(withRestarter(ctx, h), h)
 
 	if !h.reconciles(args) {
 		return h.dispatchBounded(ctx, args)
@@ -406,7 +411,7 @@ func (h *hub) refusedTakenName(ctx context.Context, err error) error {
 	if _, converted := errors.AsType[*cli.AccessRefusedError](err); converted {
 		return err
 	}
-	taken, found := errors.AsType[*manager.SessionExistsError](err)
+	taken, found := errors.AsType[*lifecycle.ExistsError](err)
 	if !found || !isChatPrincipal(ctx) {
 		return err
 	}
@@ -480,7 +485,7 @@ func createArgs(spec contracts.CreateSession, vendor, model string) map[string]s
 }
 
 func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Result, error) {
-	ctx = manager.WithCloseGuard(ctx, h)
+	ctx = lifecycle.WithCloseGuard(ctx, h)
 	args := map[string]string{paramName: name}
 	if force {
 		args["force"] = valueTrue

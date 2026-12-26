@@ -6,13 +6,12 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func sessionSettingsCommands(sessions *sessionTable, lang languageSource, store *state.State, handler *manager.Handler, ends accountEndOf, budgets *budget.Budget) ([]contracts.Command, error) {
+func sessionSettingsCommands(sessions *sessionTable, lang languageSource, store *state.State, needs sessioncmd.LifecycleNeeds, ends accountEndOf, budgets *budget.Budget) ([]contracts.Command, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	commands := []contracts.Command{
@@ -22,7 +21,7 @@ func sessionSettingsCommands(sessions *sessionTable, lang languageSource, store 
 		sessionTitleLeaf(name, sessions.messages, store, lang),
 		sessioncmd.SetBudget(name, sessioncmd.BudgetNeeds{Messages: sessions.messages, Language: lang, Budgets: budgets}),
 	}
-	managed, err := handler.SessionSettingsCommands()
+	managed, err := sessioncmd.SettingCommands(needs)
 	if err != nil {
 		return nil, err
 	}

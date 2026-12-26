@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
@@ -43,14 +44,13 @@ func (g *gatedStateWriter) write(name string, data []byte, perm os.FileMode) err
 	return atomicfile.Write(name, data, perm)
 }
 
-func TestAWiredManagerWriteIsAwaitedByTheStopPath(t *testing.T) {
+func TestAWiredLifeCycleWriteIsAwaitedByTheStopPath(t *testing.T) {
 	requireTheStopAwaitsTheWriteOf(t, func(world wiredWrites) commandCall {
 		if err := world.store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "demo"}, nil); err != nil {
 			t.Fatal(err)
 		}
-		hdl := handlerOver(t, Options{DefaultCmd: "banyan"}, t.TempDir(), world.store, world.supervisor, agent.NewStore(t.TempDir()))
-		wireManagerHandler(hdl, world.sessions)
-		leaves, err := hdl.SessionSettingsCommands()
+		living := livingWith(t, world.sessions, Options{DefaultCmd: "banyan"}, t.TempDir(), world.store, world.supervisor, agent.NewStore(t.TempDir()))
+		leaves, err := sessioncmd.SettingCommands(living)
 		if err != nil {
 			t.Fatal(err)
 		}

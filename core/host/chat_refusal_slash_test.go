@@ -12,16 +12,16 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func managerChatHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
-	handler := handlerOver(t, Options{DefaultCmd: "banyan"}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
-	reg := handlerSessionRegistry(t, handler)
-	mountSessionSettingsForTest(t, reg, st, handler)
+	living := livingOver(t, Options{DefaultCmd: "banyan"}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
+	reg := lifecycleRegistry(t, living)
+	mountSessionSettingsForTest(t, reg, st, living)
 	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
@@ -56,7 +56,7 @@ func TestSlashCreateOnANameHeldByAnotherPersonGivesTheNameTakenReason(t *testing
 		t.Fatalf("reason = %q, want %q", got, accessNameTakenEN)
 	}
 	assertNamesAbsent(t, err.Error(), "revue", "sam", "alex", linkedChatIdentity)
-	if _, kept := errors.AsType[*manager.SessionExistsError](err); !kept {
+	if _, kept := errors.AsType[*lifecycle.ExistsError](err); !kept {
 		t.Fatalf("the refusal lost its cause: %v", err)
 	}
 }

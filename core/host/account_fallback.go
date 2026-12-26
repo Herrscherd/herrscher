@@ -94,7 +94,7 @@ func (r gatewayNotices) Wait() {
 
 func (r gatewayNotices) Notify(ctx context.Context, session string, current home.Ref, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice) {
 	r.socket.Announce(session, notice)
-	if r.quiet.Holds(notice, false) {
+	if r.quiet.Holds(notice, false) || len(r.gateways) == 0 {
 		return
 	}
 	gateway, ok := gatewayOfSession(r.gateways, current, gateways)

@@ -8,14 +8,14 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func unsavedRemoval(st *state.State) func(string) error {
 	return func(name string) error {
 		_, removeErr := st.RemoveSession(name)
-		return fmt.Errorf("%w: %w", manager.ErrSessionCloseUnsaved, removeErr)
+		return fmt.Errorf("%w: %w", lifecycle.ErrCloseUnsaved, removeErr)
 	}
 }
 
@@ -32,7 +32,7 @@ func TestACloseFromTheCommandLineKeepsTheBridgeDownThroughReconcile(t *testing.T
 	var starts []string
 	h := closeTestHub(t, st, unsavedRemoval(st), &starts)
 
-	if _, err := h.dispatchAuthorized(t.Context(), []string{nsSession, "close", "--name", "kept"}); !errors.Is(err, manager.ErrSessionCloseUnsaved) {
+	if _, err := h.dispatchAuthorized(t.Context(), []string{nsSession, "close", "--name", "kept"}); !errors.Is(err, lifecycle.ErrCloseUnsaved) {
 		t.Fatalf("dispatchAuthorized = %v, want ErrSessionCloseUnsaved", err)
 	}
 	h.reconcile(t.Context())
@@ -57,7 +57,7 @@ func TestACloseWhileRelaunchingDoesNotReviveTheSessionBeforeItsCloseIsSettled(t 
 		return unsavedRemoval(st)(name)
 	}, &starts)
 
-	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, manager.ErrSessionCloseUnsaved) {
+	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, lifecycle.ErrCloseUnsaved) {
 		t.Fatalf("Close = %v, want ErrSessionCloseUnsaved", err)
 	}
 }
@@ -75,7 +75,7 @@ func TestAFailedCloseAfterAnUnsavedOneKeepsTheSessionDown(t *testing.T) {
 		return errors.New("worktree is dirty")
 	}, &starts)
 
-	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, manager.ErrSessionCloseUnsaved) {
+	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, lifecycle.ErrCloseUnsaved) {
 		t.Fatalf("first Close = %v, want ErrSessionCloseUnsaved", err)
 	}
 	if _, err := h.Close(t.Context(), "kept", false); err == nil {
@@ -92,7 +92,7 @@ func TestResumeRefusesASessionWhoseCloseWasNotRecorded(t *testing.T) {
 	unwritableStateDir(t, path)
 	var starts []string
 	h := closeTestHub(t, st, unsavedRemoval(st), &starts)
-	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, manager.ErrSessionCloseUnsaved) {
+	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, lifecycle.ErrCloseUnsaved) {
 		t.Fatalf("Close = %v, want ErrSessionCloseUnsaved", err)
 	}
 
@@ -109,7 +109,7 @@ func TestRestartWithResumeRefusesASessionWhoseCloseWasNotRecorded(t *testing.T) 
 	unwritableStateDir(t, path)
 	var starts []string
 	h := closeTestHub(t, st, unsavedRemoval(st), &starts)
-	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, manager.ErrSessionCloseUnsaved) {
+	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, lifecycle.ErrCloseUnsaved) {
 		t.Fatalf("Close = %v, want ErrSessionCloseUnsaved", err)
 	}
 
@@ -126,7 +126,7 @@ func TestAnArchivedThenUnarchivedSessionStaysDownAfterAnUnsavedClose(t *testing.
 	unwritableStateDir(t, path)
 	var starts []string
 	h := closeTestHub(t, st, unsavedRemoval(st), &starts)
-	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, manager.ErrSessionCloseUnsaved) {
+	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, lifecycle.ErrCloseUnsaved) {
 		t.Fatalf("Close = %v, want ErrSessionCloseUnsaved", err)
 	}
 	restoreStateDir(t, path)
@@ -154,7 +154,7 @@ func TestARenamedBackSessionStaysDownAfterAnUnsavedClose(t *testing.T) {
 	unwritableStateDir(t, path)
 	var starts []string
 	h := closeTestHub(t, st, unsavedRemoval(st), &starts)
-	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, manager.ErrSessionCloseUnsaved) {
+	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, lifecycle.ErrCloseUnsaved) {
 		t.Fatalf("Close = %v, want ErrSessionCloseUnsaved", err)
 	}
 	restoreStateDir(t, path)
@@ -177,7 +177,7 @@ func TestARenamedUnsavedSessionKeepsItsCloseRecord(t *testing.T) {
 	unwritableStateDir(t, path)
 	var starts []string
 	h := closeTestHub(t, st, unsavedRemoval(st), &starts)
-	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, manager.ErrSessionCloseUnsaved) {
+	if _, err := h.Close(t.Context(), "kept", false); !errors.Is(err, lifecycle.ErrCloseUnsaved) {
 		t.Fatalf("Close = %v, want ErrSessionCloseUnsaved", err)
 	}
 	restoreStateDir(t, path)
@@ -198,7 +198,7 @@ func TestARenamedUnsavedSessionKeepsItsCloseRecord(t *testing.T) {
 func TestACloseMarkOfAnOldIncarnationIsDropped(t *testing.T) {
 	var marks closeMarks
 	marks.begin("kept", "old")
-	marks.finish("kept", manager.ErrSessionCloseUnsaved)
+	marks.finish("kept", lifecycle.ErrCloseUnsaved)
 
 	if _, ok := marks.of(state.Session{Person: authz.LocalPersonID, Name: "kept", Incarnation: "new"}); ok {
 		t.Fatal("a mark of another incarnation still blocks the session")

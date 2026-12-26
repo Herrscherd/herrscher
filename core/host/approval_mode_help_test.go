@@ -52,14 +52,14 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 func mountApprovalModeHelp(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	reg := newRegistry(clitext.NewMessages())
-	handler := handlerOver(t, Options{DefaultCmd: "banyan"}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
+	living := livingOver(t, Options{DefaultCmd: "banyan"}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
-	lifecycle, err := sessionLifecycleCommands(handler, clitext.NewMessages(), fixedLanguage(i18n.English), st, consentOver(st, approvalTab), sessionTab, nil)
+	lifecycle, err := sessionLifecycleCommands(living, clitext.NewMessages(), fixedLanguage(i18n.English), st, consentOver(st, approvalTab), sessionTab, nil)
 	if err != nil {
 		t.Fatalf("sessionLifecycleCommands: %v", err)
 	}
-	settings, err := sessionSettingsCommands(sessionTab, fixedLanguage(i18n.English), st, handler, nil, newSessionBudget(st, sessionTab, transcriptLedger{store: st, folds: transcripts.NewCache(discardLogger()), partDir: handler.PartDir()}, discardLogger()))
+	settings, err := sessionSettingsCommands(sessionTab, fixedLanguage(i18n.English), st, living, nil, newSessionBudget(st, sessionTab, transcriptLedger{store: st, folds: transcripts.NewCache(discardLogger()), partDir: t.TempDir()}, discardLogger()))
 	if err != nil {
 		t.Fatalf("sessionSettingsCommands: %v", err)
 	}

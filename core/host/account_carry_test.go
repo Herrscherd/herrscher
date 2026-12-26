@@ -16,7 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -260,8 +260,8 @@ func TestSetAccountRefusesWhileTheSessionIsInATurn(t *testing.T) {
 	f := newCarryFixture(t, carrySession(""), threeMessages()...)
 
 	_, err := f.run(true)
-	if !errors.Is(err, manager.ErrSessionInTurn) {
-		t.Fatalf("err = %v, want manager.ErrSessionInTurn", err)
+	if !errors.Is(err, lifecycle.ErrInTurn) {
+		t.Fatalf("err = %v, want lifecycle.ErrInTurn", err)
 	}
 	if sess := f.session(); sess.Account != "perso" || sess.ResumeToken != "tok" {
 		t.Fatalf("a refused change must leave the session as it was: %+v", sess)

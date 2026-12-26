@@ -6,7 +6,7 @@ import (
 	"sync"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -46,7 +46,7 @@ func (m *closeMarks) finish(name string, err error) {
 	case !ok:
 	case err == nil:
 		delete(m.marks, name)
-	case errors.Is(err, manager.ErrSessionCloseUnsaved):
+	case errors.Is(err, lifecycle.ErrCloseUnsaved):
 		mark.unsaved = true
 		m.marks[name] = mark
 	case !mark.unsaved:

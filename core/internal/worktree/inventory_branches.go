@@ -85,11 +85,14 @@ func lastFetch(ctx context.Context, dir string) time.Time {
 	if !filepath.IsAbs(gitDir) {
 		gitDir = filepath.Join(dir, gitDir)
 	}
-	info, err := os.Stat(filepath.Join(gitDir, "FETCH_HEAD"))
-	if err != nil {
-		return time.Time{}
+	var last time.Time
+	fetchHeads, _ := filepath.Glob(filepath.Join(gitDir, "worktrees", "*", "FETCH_HEAD"))
+	for _, path := range append([]string{filepath.Join(gitDir, "FETCH_HEAD")}, fetchHeads...) {
+		if info, err := os.Stat(path); err == nil && info.ModTime().After(last) {
+			last = info.ModTime()
+		}
 	}
-	return info.ModTime()
+	return last
 }
 
 func (i *Inventory) heldBranches(local []sessiondiff.LocalBranch, checkedOut []string, worktrees []sessiondiff.Worktree) []Branch {

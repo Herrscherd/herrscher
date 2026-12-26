@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -58,5 +59,22 @@ func TestSessionCreateRefusesABranchForASharedSession(t *testing.T) {
 	}
 	if len(wt.created) != 0 || wt.newBranch != "" {
 		t.Fatalf("worktree touched for a shared session: created %v branch %q", wt.created, wt.newBranch)
+	}
+}
+
+func TestSessionCreateRefusesABranchWithoutAProject(t *testing.T) {
+	h, _, _, wt, _, st := newTestHandler(t, "")
+	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetWorkspace(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	_, err := h.sessionCreateRun(localCtx(), args("name", "zeta", "branch", "feature/z"))
+	if !errors.Is(err, ErrBranchNeedsProject) {
+		t.Fatalf("create without a project with a branch: err = %v, want ErrBranchNeedsProject", err)
+	}
+	if len(wt.created) != 0 || wt.newBranch != "" || len(wt.scratched) != 0 {
+		t.Fatalf("worktree touched for a refused branch: created %v branch %q scratch %v", wt.created, wt.newBranch, wt.scratched)
 	}
 }

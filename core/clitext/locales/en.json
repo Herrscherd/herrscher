@@ -6630,6 +6630,11 @@
     "other": "the branch {{.Branch}} cannot be created: the session is shared and has no worktree of its own"
   },
   {
+    "id": "cli.session.create.branch_needs_project",
+    "description": "Error: a branch was requested for a session without a project, which runs in a scratch folder",
+    "other": "a branch needs a project: a session without one runs in a scratch folder with no repository to branch from"
+  },
+  {
     "id": "cli.session.create.base_ignored",
     "description": "Notice: the base requested for the session was not applied",
     "other": "the requested base {{.Ref}} was not applied: the session's branch or worktree already exists, or the directory is not a git repository, so no base is recorded for the session"

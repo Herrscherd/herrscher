@@ -4,6 +4,7 @@ package worktree
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -64,8 +65,15 @@ const branchPrefix = "session/"
 
 // Checkout is a session's worktree and the ref its branch starts from, empty when none was applied.
 type Checkout struct {
-	Path string
-	Base string
+	Path    string
+	Base    string
+	Created BranchCreation
+}
+
+// BranchCreation is a branch a checkout made, with the commit it started from: a rollback drops it only while it still sits there.
+type BranchCreation struct {
+	Branch string
+	Start  string
 }
 
 // Create adds a worktree on branch session/<name> inside repo. When base is
@@ -139,11 +147,40 @@ func (w *Worktreer) CheckoutBranch(ctx context.Context, repo, name, branch, base
 	if base == "" {
 		applied = w.headBase(ctx, repo)
 	}
+	created := BranchCreation{Branch: branch, Start: w.startCommit(ctx, repo, base)}
 	out, err := gitenv.Command(ctx, subWorktreeArgs(repo, createWorktreeArgs(wtPath, branch, base))...).CombinedOutput()
 	if err != nil {
+		_, _ = w.DropBranch(ctx, repo, created)
 		return Checkout{}, NewFailure(w.messages, clitext.WorktreeAddFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)}, err)
 	}
-	return Checkout{Path: wtPath, Base: applied}, nil
+	return Checkout{Path: wtPath, Base: applied, Created: created}, nil
+}
+
+func (w *Worktreer) startCommit(ctx context.Context, repo, base string) string {
+	ref := base
+	if ref == "" {
+		ref = "HEAD"
+	}
+	out, err := gitenv.Command(ctx, "-C", repo, "rev-parse", "--verify", "--quiet", ref+"^{commit}").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// DropBranch deletes the branch of created when it still points at the commit it started from, and reports whether it did: a branch that moved, or that is gone, is kept.
+func (w *Worktreer) DropBranch(ctx context.Context, repo string, created BranchCreation) (bool, error) {
+	if created.Branch == "" || created.Start == "" {
+		return false, nil
+	}
+	tip, err := gitenv.Command(ctx, "-C", repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+created.Branch).Output()
+	if err != nil || strings.TrimSpace(string(tip)) != created.Start {
+		return false, nil
+	}
+	if out, err := gitenv.Command(ctx, "-C", repo, "branch", "-D", "--", created.Branch).CombinedOutput(); err != nil {
+		return false, fmt.Errorf("drop branch %s: %s: %w", created.Branch, redact.Output(out), err)
+	}
+	return true, nil
 }
 
 func (w *Worktreer) headBase(ctx context.Context, repo string) string {

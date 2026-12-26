@@ -178,6 +178,35 @@ func TestBranchesAnswersTheDateOfTheLastFetch(t *testing.T) {
 	}
 }
 
+func TestBranchesAnswersTheLastFetchMadeFromAnyWorktree(t *testing.T) {
+	workspace := newSingleRepository(t)
+	older := time.Date(2026, time.December, 24, 10, 0, 0, 0, time.UTC)
+	newer := time.Date(2026, time.December, 25, 9, 30, 0, 0, time.UTC)
+	mainFetchHead := filepath.Join(workspace.repo(), ".git", "FETCH_HEAD")
+	if err := os.WriteFile(mainFetchHead, []byte{}, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(mainFetchHead, older, older); err != nil {
+		t.Fatal(err)
+	}
+	gitenvtest.Git(t, workspace.repo(), "worktree", "add", "-q", "-b", "linked", filepath.Join(workspace.root, "linked"))
+	linkedFetchHead := filepath.Join(workspace.repo(), ".git", "worktrees", "linked", "FETCH_HEAD")
+	if err := os.WriteFile(linkedFetchHead, []byte{}, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(linkedFetchHead, newer, newer); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := run(t, registryOver(t, workspace), "branches --project=work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, `"fetchedAt":"2026-12-25T09:30:00Z"`) {
+		t.Fatalf("branches answer the main fetch, not the newer fetch of a linked worktree: %s", out)
+	}
+}
+
 func TestBranchesReadsTheRepositoryItIsGiven(t *testing.T) {
 	workspace := newSingleRepository(t)
 	gitenvtest.Git(t, workspace.root, "clone", "-q", workspace.repo(), filepath.Join(workspace.root, "other"))

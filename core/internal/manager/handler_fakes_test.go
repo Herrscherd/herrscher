@@ -123,6 +123,7 @@ type fakeWT struct {
 	scratchBase  string
 	checkoutErr  error
 	newBranch    string
+	dropped      []worktree.BranchCreation
 }
 
 func (f *fakeWT) Checkout(_ context.Context, repo, name, base string) (worktree.Checkout, error) {
@@ -148,6 +149,11 @@ func (f *fakeWT) Checkout(_ context.Context, repo, name, base string) (worktree.
 func (f *fakeWT) CheckoutBranch(ctx context.Context, repo, name, branch, base string) (worktree.Checkout, error) {
 	f.newBranch = branch
 	return f.Checkout(ctx, repo, name, base)
+}
+
+func (f *fakeWT) DropBranch(_ context.Context, _ string, created worktree.BranchCreation) (bool, error) {
+	f.dropped = append(f.dropped, created)
+	return true, nil
 }
 
 func (f *fakeWT) Path(repo, name string) string {

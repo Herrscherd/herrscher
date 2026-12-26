@@ -6615,6 +6615,11 @@
     "other": "la branche {{.Branch}} ne peut pas être créée : la session est partagée et n'a pas de worktree propre"
   },
   {
+    "id": "cli.session.create.branch_needs_project",
+    "description": "Erreur : une branche a été demandée pour une session sans projet, qui tourne dans un dossier de travail temporaire",
+    "other": "une branche demande un projet : une session sans projet tourne dans un dossier temporaire, sans dépôt d'où partir"
+  },
+  {
     "id": "cli.session.create.base_ignored",
     "description": "Avis : la base demandée pour la session n'a pas été appliquée",
     "other": "la base demandée {{.Ref}} n'a pas été appliquée : la branche ou le worktree de la session existe déjà, ou le dossier n'est pas un dépôt git, donc aucune base n'est enregistrée pour la session"

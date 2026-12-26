@@ -38,6 +38,7 @@ type supervisor interface {
 type Worktrees interface {
 	Checkout(ctx context.Context, repo, name, base string) (worktree.Checkout, error)
 	CheckoutBranch(ctx context.Context, repo, name, branch, base string) (worktree.Checkout, error)
+	DropBranch(ctx context.Context, repo string, created worktree.BranchCreation) (bool, error)
 	PreExisting(ctx context.Context, repo, name string) bool
 	Claim(path string) (worktree.Claim, error)
 	Path(repo, name string) string

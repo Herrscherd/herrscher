@@ -19,7 +19,11 @@ const (
 	flagName     = "--name"
 	flagRepo     = "--repo"
 	flagBranch   = "--branch"
+	flagStart    = "--start"
 )
+
+// BranchExistsRefusal is the refused value a host answers when the branch it was asked to create already exists.
+const BranchExistsRefusal = "branch_exists"
 
 // Commander is the part of a runner this package needs: build the command that
 // runs argv somewhere, and name that somewhere for an error message. Declared
@@ -75,13 +79,35 @@ func (r *Remote) create(ctx context.Context, repo, name, branch, base string) (C
 		argv = append(argv, "--base", base)
 	}
 	var out struct {
-		Path string `json:"path"`
-		Base string `json:"base"`
+		Path    string `json:"path"`
+		Base    string `json:"base"`
+		Refused string `json:"refused"`
+		Created *struct {
+			Branch string `json:"branch"`
+			Start  string `json:"start"`
+		} `json:"created"`
 	}
 	if err := r.call(ctx, argv, &out); err != nil {
 		return Checkout{}, err
 	}
-	return Checkout{Path: out.Path, Base: out.Base}, nil
+	if out.Refused == BranchExistsRefusal {
+		return Checkout{}, refuse(RefusedBranchExists, branch)
+	}
+	checkout := Checkout{Path: out.Path, Base: out.Base}
+	if out.Created != nil {
+		checkout.Created = BranchCreation{Branch: out.Created.Branch, Start: out.Created.Start}
+	}
+	return checkout, nil
+}
+
+// DropBranch deletes, on the remote host, the branch of created when it still points at its starting commit.
+func (r *Remote) DropBranch(ctx context.Context, repo string, created BranchCreation) (bool, error) {
+	argv := []string{subWorktree, "drop-branch", flagRepo, repo, flagBranch, created.Branch, flagStart, created.Start}
+	var out struct {
+		Dropped bool `json:"dropped"`
+	}
+	err := r.call(ctx, argv, &out)
+	return out.Dropped, err
 }
 
 // Path returns the worktree directory Create makes for name inside repo on the

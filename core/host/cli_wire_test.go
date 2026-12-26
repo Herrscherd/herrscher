@@ -33,6 +33,10 @@ func (stoppingWorktrees) CheckoutBranch(context.Context, string, string, string,
 	return worktree.Checkout{}, errStopAfterGuard
 }
 
+func (stoppingWorktrees) DropBranch(context.Context, string, worktree.BranchCreation) (bool, error) {
+	return false, nil
+}
+
 func (stoppingWorktrees) PreExisting(context.Context, string, string) bool { return false }
 
 func (stoppingWorktrees) Claim(string) (worktree.Claim, error) { return worktree.Claim{}, nil }

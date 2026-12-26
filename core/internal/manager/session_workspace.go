@@ -32,6 +32,7 @@ type workspace struct {
 	scratch bool
 	hookErr error
 	claim   worktree.Claim
+	created worktree.BranchCreation
 }
 
 type placement struct {
@@ -59,6 +60,9 @@ func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *
 	}
 	repo := projects.RepoDirectory(wtRoot, repoName)
 	home := project == "" && wtRoot != "" && !req.shared
+	if home && req.branch != "" {
+		return placement{}, h.failure(clitext.SessionCreateBranchNeedsProject, nil, ErrBranchNeedsProject)
+	}
 	if h.hs != nil && !home {
 		if projectErr := h.hs.EnsureProject(ctx, req.hostName, project, repo); projectErr != nil {
 			return placement{}, projectErr
@@ -183,7 +187,7 @@ func (h *Handler) checkoutWorkspace(ctx context.Context, worktrees Worktrees, re
 		claim.Release()
 		return workspace{}, err
 	}
-	return workspace{path: checkout.Path, base: checkout.Base, reused: reused, claim: claim}, nil
+	return workspace{path: checkout.Path, base: checkout.Base, reused: reused, claim: claim, created: checkout.Created}, nil
 }
 
 func (h *Handler) checkoutRequested(ctx context.Context, worktrees Worktrees, repo, name, branch, base string) (worktree.Checkout, error) {
@@ -388,5 +392,12 @@ func (h *Handler) rollbackWorkspace(ctx context.Context, worktrees Worktrees, re
 	}
 	if rmErr := worktrees.RemoveAt(context.WithoutCancel(ctx), repo, space.path, true); rmErr != nil {
 		h.log.Warn("worktree rollback failed", "session", name, "err", rmErr)
+		return
+	}
+	if space.created.Branch == "" {
+		return
+	}
+	if _, dropErr := worktrees.DropBranch(context.WithoutCancel(ctx), repo, space.created); dropErr != nil {
+		h.log.Warn("branch rollback failed", "session", name, "branch", space.created.Branch, "err", dropErr)
 	}
 }

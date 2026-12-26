@@ -104,6 +104,7 @@ func (d *destination) Retire(context.Context) error {
 }
 
 type world struct {
+	mu          sync.Mutex
 	steps       *journal
 	session     relocation.Session
 	gone        bool
@@ -165,6 +166,8 @@ func (w *world) move(t *testing.T, host string) (relocation.Receipt, error) {
 }
 
 func (w *world) Find(string) (relocation.Session, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	if w.gone {
 		return relocation.Session{}, errGone
 	}
@@ -172,6 +175,8 @@ func (w *world) Find(string) (relocation.Session, error) {
 }
 
 func (w *world) Settle(_ string, place relocation.Place) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	if w.stuck && place.Host == "" {
 		return errRecord
 	}
@@ -180,6 +185,8 @@ func (w *world) Settle(_ string, place relocation.Place) error {
 }
 
 func (w *world) Restart(string) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	w.restarts = append(w.restarts, w.session.Host)
 	if w.unstartable != "" && w.session.Host == w.unstartable {
 		return errStart
@@ -188,28 +195,50 @@ func (w *world) Restart(string) error {
 }
 
 func (w *world) ClaimIdle(string) (func(), bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	w.claims++
 	if w.claims <= w.busyClaims {
 		return nil, false
 	}
 	w.held++
-	return func() { w.held-- }, true
+	return func() { w.release(&w.held) }, true
+}
+
+func (w *world) release(taken *int) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	*taken--
+}
+
+func (w *world) arrange(change func(w *world)) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	change(w)
 }
 
 func (w *world) HandOver(context.Context, string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	w.handed++
 	return !w.refusesHand
 }
 
-func (w *world) Allow(relocation.Session, string) error { return w.allowErr }
+func (w *world) Allow(relocation.Session, string) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.allowErr
+}
 
 func (w *world) Reserve(context.Context, string) (func(), error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	if w.reserveErr != nil {
 		return nil, w.reserveErr
 	}
 	w.reserved++
 	w.places++
-	return func() { w.places-- }, nil
+	return func() { w.release(&w.places) }, nil
 }
 
 func (w *world) Sides(_ relocation.Session, host string) (relocation.Sides, error) {

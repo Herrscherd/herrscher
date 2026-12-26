@@ -2,7 +2,6 @@ package accounts
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -24,7 +23,7 @@ func (s Store) RequireSignedIn(ctx context.Context, run Runner, vendor, profile 
 		return err
 	}
 	if StateOf(ctx, run, vendor, env) == accountlist.Disconnected {
-		return fmt.Errorf("%s/%s: %w", vendor, name, ErrDisconnected)
+		return ErrDisconnected
 	}
 	return nil
 }

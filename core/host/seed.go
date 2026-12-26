@@ -254,7 +254,7 @@ func closeAll(closers []io.Closer) {
 
 func seedReplyError(replyErr, bridgeRunErr error) error {
 	if replyErr != nil {
-		if errors.Is(replyErr, backlog.ErrTimeout) && bridgeRunErr != nil {
+		if bridgeRunErr != nil && endedWithTheBridge(replyErr) {
 			return bridgeRunErr
 		}
 		return replyErr
@@ -263,6 +263,10 @@ func seedReplyError(replyErr, bridgeRunErr error) error {
 		return bridgeRunErr
 	}
 	return nil
+}
+
+func endedWithTheBridge(replyErr error) bool {
+	return errors.Is(replyErr, backlog.ErrTimeout) || errors.Is(replyErr, backlog.ErrAbandoned)
 }
 
 func awaitOneShotWrites(messages *clitext.Messages, persists *inflight.Writes, warnings io.Writer, lang languageSource) {

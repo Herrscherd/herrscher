@@ -165,6 +165,14 @@ func DeclareCommandOnly(registry *contracts.Registry, kind string) {
 	registry.Register(fixture)
 }
 
+// DeclareOwned registers the fixture declaration under kind with the files it owns, and nothing else.
+func DeclareOwned(registry *contracts.Registry, kind string, owned contracts.OwnedPaths) {
+	fixture := plugin(nil, nil, nil)
+	fixture.Manifest.Kind = kind
+	fixture.Declaration.Owned = owned
+	registry.Register(fixture)
+}
+
 // DeclareSharing registers the fixture declaration under kind as a backend that writes the settings model it is given to settings, which it shares with the repository, and its persona to notes, which it replaces.
 func DeclareSharing(registry *contracts.Registry, kind, settings, notes string) {
 	fixture := plugin(nil, nil, nil)

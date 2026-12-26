@@ -33,8 +33,8 @@ const (
 	backendKindTodos    = "todos"
 	backendKindSubagent = "subagent"
 	backendKindReset    = "reset"
-	backendKindUsage    = "usage"
-	backendKindResult   = "result"
+	backendKindUsage    = timeline.BackendKindUsage
+	backendKindResult   = timeline.BackendKindResult
 	backendKindNotice   = contracts.BackendKindNotice
 )
 
@@ -290,41 +290,6 @@ func logTurnFailure(ctx context.Context, log *slog.Logger, err error) {
 	log.Warn("backend turn failed", "err", err)
 }
 
-type turnUsage struct {
-	cost                            float64
-	outTok, inTok, cacheRd, cacheCr int
-}
-
-func (u *turnUsage) absorb(event contracts.BackendEvent) {
-	switch event.Kind {
-	case backendKindUsage:
-		if timeline.ReportsCount(event.OutTokens) {
-			u.outTok += event.OutTokens
-		}
-		u.setInputSide(event)
-	case backendKindResult:
-		if timeline.ReportsCount(event.OutTokens) {
-			u.outTok = event.OutTokens
-		}
-		u.setInputSide(event)
-		if timeline.ReportsCount(event.Cost) {
-			u.cost = event.Cost
-		}
-	}
-}
-
-func (u *turnUsage) setInputSide(event contracts.BackendEvent) {
-	if timeline.ReportsCount(event.InTokens) {
-		u.inTok = event.InTokens
-	}
-	if timeline.ReportsCount(event.CacheRead) {
-		u.cacheRd = event.CacheRead
-	}
-	if timeline.ReportsCount(event.CacheCreate) {
-		u.cacheCr = event.CacheCreate
-	}
-}
-
 // TurnFailedError reports that the backend ended a turn in error. The gateways
 // still receive the reply, which carries the failure; this error is what a caller
 // with no gateway, such as a one-shot seed, reports to its operator.
@@ -396,7 +361,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	aff.lastTurn.remember(composed.sizes())
 	injected, plan := aff.ledger.plan(event.SessionIncarnation, keepsHistory(backend), resumeToken(backend), event.Text, composed)
 	prompt := contracts.Prompt{Content: event.Text, Context: injected.String(), Author: event.Who, Attachments: event.Attachments, Language: lang, Outbox: turn.dir}
-	var usage turnUsage
+	var usage timeline.Spend
 	var streamed []string
 	calls := toolCallGuard{log: aff.log}
 	defer calls.report()
@@ -435,7 +400,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	turn.emitFiles(ctx, sink)
 	out = withSkillNotice(aff.log, finishTurnReply(ctx, orch, eng, strings.TrimSpace(out), opened), aff.skillErr, lang)
 	summary := mark.Finish(ctx, time.Now(), calls.tests.Verdict(err == nil && !ctrl.wasInterrupted()))
-	sink.Emit(contracts.Event{T: eventwire.EventReply, Text: out, Done: true, Outcome: turnOutcome(ctrl, failure), Cost: usage.cost, Tokens: usage.outTok, TokensIn: usage.inTok, CacheRead: usage.cacheRd, CacheCreate: usage.cacheCr, Injected: injected.sizesWithKeys(), Resume: resumeToken(backend), Project: settledProject, Summary: &summary})
+	sink.Emit(contracts.Event{T: eventwire.EventReply, Text: out, Done: true, Outcome: turnOutcome(ctrl, failure), Cost: usage.Cost, Tokens: usage.Output, TokensIn: usage.Input, CacheRead: usage.CacheRead, CacheCreate: usage.CacheCreate, Injected: injected.sizesWithKeys(), Resume: resumeToken(backend), Project: settledProject, Summary: &summary})
 	recordOpenings(ctx, aff, event, opened)
 	observeTurn(ctx, aff.log, orch, &prompt, out)
 	return failure
@@ -547,9 +512,9 @@ func (g *toolCallGuard) report() {
 	g.log.Warn("backend tool calls refused in this turn, their events keep their text and tokens", "count", g.refused, "err", g.firstError)
 }
 
-func relayBackendEvent(sink contracts.EventSink, usage *turnUsage, event contracts.BackendEvent) {
-	usage.absorb(event)
-	emitBackendEvent(sink, event, usage.outTok, usage.inTok, usage.cacheRd, usage.cacheCr)
+func relayBackendEvent(sink contracts.EventSink, usage *timeline.Spend, event contracts.BackendEvent) {
+	usage.Absorb(event)
+	emitBackendEvent(sink, event, usage.Output, usage.Input, usage.CacheRead, usage.CacheCreate)
 }
 
 func emitBackendEvent(sink contracts.EventSink, event contracts.BackendEvent, tokens, tokensIn, cacheRead, cacheCreate int) {

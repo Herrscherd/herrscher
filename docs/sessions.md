@@ -1342,12 +1342,24 @@ persona keeps the version it replaces, up to 50 versions per agent (the oldest
 is dropped first). Rewriting the same text adds nothing. Anyone who can read
 `agent show` can read the history.
 
+`herrscher agent soul write --prompt "…" --json` drafts a persona from a phrase
+and renders `{"soul":"…"}`. With `--soul "…"` it rewrites the persona given
+instead. It runs one model turn outside every session, in an empty temporary
+folder removed after the turn, with no project, no worktree and no memory. The
+tools of the backend are not switched off. It saves nothing: `set-soul` saves the
+text. The phrase is at most 2000 characters and the persona 8000, given or
+drafted, and the turn stops after two minutes. An empty draft is refused. The command is operator only and a session cannot run it. Its
+spend is recorded in the usage ledger without a session, and it is refused when
+the day spend already reaches the day cost cap.
+
 The user notes are one shared text, `USER.md`, at the root of the agents folder,
 delivered to every agent in each session under the `AGENT_USER_BUDGET` cap.
 `herrscher soul shared --json` returns `[{"name":"USER.md","agents":N,"soul":"…"}]`,
 or `[]` when none is set. `herrscher soul set-shared --name USER.md --soul "…"`
 sets it (operator role); an empty `--soul` removes it, and any other name is
 refused. No agent can be named `USER.md`.
+
+`herrscher soul templates --json` returns the templates an agent can start from, in this order: `[{"name","soul","description","icon","tags","starter"}]`. Eight are built in, in the operator's language: Companion (the herrscher default, with an empty soul), Reviewer, Artist (tagged `art`), Blank, then Auditor (looks for security flaws), Writer, Tester and Architect. The first four are the starters (`starter` is true). `icon` and `tags` are absent when a template has none. Any role that can read `soul shared` can read the templates, which change nothing. The text output is one line per template.
 
 The bot token of an agent on a gateway is a daemon secret, not a file of the
 agent's folder. Its name is the gateway kind and the agent name in capitals, with
@@ -1383,6 +1395,23 @@ takes `--json`.
   `set-tags` takes a comma-separated list. `set-host` refuses a host that is not
   registered on this daemon, and `set-account` refuses an account the vendor of
   the agent does not have. A refused command writes nothing.
+- `agent avatar` is the operator group for pictures. `agent avatar store --name <name> --file <path>
+  --json` reads a PNG, JPEG or GIF on the daemon machine (at most 2 MiB, at most 4096 px a side,
+  the format sniffed from its bytes) and returns `{"value":"<file>.png"}`. The file is named after
+  its content, so storing the same bytes again gives the same value, and storing does not change
+  the avatar. Any other file is refused with a translated reason. `agent avatar versions --name
+  <name> --json` returns `[{"value","createdAt"}]`, the most recent first, at most 20: the oldest
+  go first, never the current one, and a file is deleted only when no agent keeps it.
+- `agent avatar frame --name <name> --zoom <100-150> --turn <0|90|180|270> --x <n> --y <n>` keeps the
+  framing of the current picture, which must be a picture. An offset outside what the zoom allows
+  is refused, not clamped. `agent show --json` then carries `avatarFrame` (`zoom`, `turn`, `x`,
+  `y`), and the field is absent without framing. `set-avatar` to a different value clears the
+  framing.
+- `agent avatar content --value <value> [--zoom --turn --x --y] --json` returns `{"format":"png","data":"<base64>"}`.
+  Without framing it is the original picture and its format. With framing it is the square around
+  the circle the framing shows, turned and encoded as PNG. `<value>` is a stored value or a bank
+  address `family:bank:hash`, read through the connector's `content` operation. An emoji is refused
+  with a clear error.
 - `agent set-fallback <name> --value <value>` sets what a session of the agent
   does when its provider has no quota left. `on` and `off` switch the move to
   another account, `off` keeping its sessions on the account they were given.
@@ -1432,13 +1461,14 @@ the open sessions of the agent whose soul differs from the one it holds now, as 
 `account`, `accountFallback` (`on`, `off`, `inherit` or `invalid`), `fallbackModel` (empty
 when none is set), `fallbackVendor` (empty when none is set), `sessionCostBudget` (dollars, `0` when none is set),
 `default`, `memoryBudget` (`recallTokens`), `skillsBudget` (`menuTokens`,
-`expansionTokens`), and the reply, channels, soul and token state described
-above. It also returns `createdAt` (RFC 3339, the moment the agent was made,
+`expansionTokens`), `avatarFrame` (`zoom`, `turn`, `x`, `y`, absent without framing), and the reply,
+channels, soul and token state described above. It also returns `createdAt` (RFC 3339, the moment the agent was made,
 absent when unknown), `sessionCount` (every session of the agent, archived ones
 included) and `reviews`: for the default reviewer only, the sorted names of the
 other agents that run a session holding a pull request, `[]` for any other agent.
 `memoryCount` is how many memories the agent holds, absent when they cannot be
 counted: no memory backend, a refused reader, or no answer within two seconds.
+It also returns `delivered`, the files the agent's backend writes into its worktree, sorted by path, read from the backend's declaration: `path`, then `source` on the soul file, `includes` (`@USER.md`) when the shared text is delivered, `readers` (the backends that read the same path, given only when two or more do), `servers` (the number of MCP servers of the agent's set, on the MCP config file only, absent when the backend declares no MCP config format) and `permission` (the default permission mode, on the settings file only). `delivered` is absent when the agent has no backend.
 `agent list --json` returns one row per agent with `name`, `home`,
 `tags`, `backend`, `soul`, `description`, `color`, `avatar`, `language`,
 `model`, `host`, `account`, `accountFallback`, `default` and `defaultReviewer`

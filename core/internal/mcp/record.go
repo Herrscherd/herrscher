@@ -61,20 +61,21 @@ const (
 
 // Record is one entry of the daemon's MCP registry.
 type Record struct {
-	Name      string              `json:"name"`
-	Transport string              `json:"transport"`
-	Command   string              `json:"command,omitempty"`
-	Args      []string            `json:"args,omitempty"`
-	URL       string              `json:"url,omitempty"`
-	EnvKeys   []string            `json:"env_keys,omitempty"`
-	Origin    string              `json:"origin,omitempty"`
-	Status    Status              `json:"status"`
-	Cause     string              `json:"cause,omitempty"`
-	Journal   string              `json:"journal,omitempty"`
-	Weight    *Weight             `json:"weight,omitempty"`
-	ToolRules map[string]ToolRule `json:"tool_rules,omitempty"`
-	OAuth     *OAuth              `json:"oauth,omitempty"`
-	Owner     string              `json:"owner,omitempty"`
+	Name        string              `json:"name"`
+	Transport   string              `json:"transport"`
+	Command     string              `json:"command,omitempty"`
+	Args        []string            `json:"args,omitempty"`
+	URL         string              `json:"url,omitempty"`
+	EnvKeys     []string            `json:"env_keys,omitempty"`
+	Origin      string              `json:"origin,omitempty"`
+	Status      Status              `json:"status"`
+	Cause       string              `json:"cause,omitempty"`
+	Journal     string              `json:"journal,omitempty"`
+	Weight      *Weight             `json:"weight,omitempty"`
+	Description string              `json:"description,omitempty"`
+	ToolRules   map[string]ToolRule `json:"tool_rules,omitempty"`
+	OAuth       *OAuth              `json:"oauth,omitempty"`
+	Owner       string              `json:"owner,omitempty"`
 }
 
 // OAuth is the sign in of an MCP server found by its protected resource metadata: the endpoints of its authorization server, the client registered for it and the resource the tokens are bound to. The tokens themselves live in the vault.

@@ -141,16 +141,6 @@ func TestSessionRowsSkipTheUnnamedSession(t *testing.T) {
 	}
 }
 
-func TestSummarizeCountsTheUnnamedSessionAsOneSession(t *testing.T) {
-	spend := Summarize([]Record{sessionRecord("", 4, 10, 0, 0), sessionRecord("alpha", 1, 10, 0, 0)}, Range7d, testNow(), AccountKey{})
-	if spend.Sessions != 2 {
-		t.Errorf("sessions = %d, want the unnamed session counted with alpha", spend.Sessions)
-	}
-	if spend.Cost != 5 {
-		t.Errorf("cost = %v, want the unnamed record still counted in the totals", spend.Cost)
-	}
-}
-
 func TestSessionRowsJSONCarriesTheCacheShareAndTheInjection(t *testing.T) {
 	snapshot := Snapshot{Range: Range7d, Spend: Spend{Rows: []SessionRow{{Session: "alpha", Cost: 2, CacheRatio: 60, Injection: Injection{Turns: 2, Tokens: 500}}}}}
 	raw, err := Encode(snapshot)

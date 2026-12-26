@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"maps"
+	"os"
 	"slices"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
+	"github.com/Herrscherd/herrscher/core/internal/singleturn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -22,15 +24,18 @@ import (
 const memoryCountWait = 2 * time.Second
 
 type agentHost struct {
-	messages *clitext.Messages
-	lang     languageSource
-	warnings io.Writer
-	store    *state.State
-	agents   *agent.Store
-	voices   *agent.Directory
-	models   *modelcatalog.Discovery
-	gateways []string
-	memory   memorySource
+	messages   *clitext.Messages
+	lang       languageSource
+	warnings   io.Writer
+	store      *state.State
+	agents     *agent.Store
+	voices     *agent.Directory
+	models     *modelcatalog.Discovery
+	gateways   []string
+	memory     memorySource
+	partDir    string
+	day        func(countSubscriptions bool) (float64, error)
+	mcpServers func(ctx context.Context, name string) agent.MCPSource
 }
 
 func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
@@ -38,6 +43,14 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 		Messages: host.messages,
 		Language: host.lang,
 		Memories: host.memoriesOf,
+		Plugin:   reg.Dispatch,
+		Soul: soulDrafter{
+			turns:   singleturn.New(singleturn.Needs{Backends: contracts.Default.Backends, Getenv: os.Getenv}),
+			store:   host.store,
+			partDir: host.partDir,
+			day:     host.day,
+			log:     operatorLogger(host.warnings),
+		},
 		Agents: agent.NewRoster(agent.RosterNeeds{
 			Store:               host.agents,
 			Voices:              host.voices,
@@ -47,6 +60,7 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 			SessionsOf:          host.sessionsOf,
 			SoulSessionsOf:      host.soulSessionsOf,
 			PullRequestAgentsOf: host.pullRequestAgentsOf,
+			MCPServers:          host.mcpServers,
 			Log:                 operatorLogger(host.warnings),
 		}),
 	})

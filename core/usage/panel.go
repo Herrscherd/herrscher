@@ -38,7 +38,7 @@ func CostPanel(snapshot Snapshot, messages *clitext.Messages, lang i18n.Language
 
 func panelBody(snapshot Snapshot, text *renderer, zone *time.Location, width int) []string {
 	spend := snapshot.Spend
-	if spend.Sessions == 0 {
+	if spend.empty() {
 		return append([]string{emptyLine(snapshot, clitext.SpendEmpty, text)}, costNotes(snapshot, text)...)
 	}
 	left := panelSummary(spend, text)

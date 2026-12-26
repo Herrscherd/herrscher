@@ -14,10 +14,11 @@ const (
 )
 
 func recordProbe(stored *mcp.Record, result mcpweight.Result, env map[string]string) {
-	stored.Cause, stored.Journal = "", ""
+	stored.Cause, stored.Journal, stored.Description = "", "", ""
 	if result.Measured {
 		stored.Status = mcp.StatusConnected
 		stored.Weight = &mcp.Weight{Tools: result.Tools, Bytes: result.Bytes, Tokens: result.Tokens, ToolNames: result.ToolNames}
+		stored.Description = result.Description
 		return
 	}
 	stored.Status = mcp.StatusFailed

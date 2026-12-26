@@ -124,6 +124,7 @@ herrscher host start build1
 - `host list --json` marks a host that can be started with `"startable": true`.
   The start command itself never appears in the list. `startseconds` is the duration, in whole
   seconds, of the last start that made the host answer; it is absent until a start is measured.
+- `host list --json` gives the local host `"nearimages": true` when the `images` family is mounted on this machine. It is absent otherwise.
 
 - `host add` needs a project choice: `--allow-project` with the projects the host
   may run, or `--allow-all-projects` to allow every project on purpose. Without

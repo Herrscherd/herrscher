@@ -14,7 +14,20 @@ const (
 	HostAgentListEmpty              = "cli.host.agent.list_empty"
 	HostAgentSoulUpdated            = "cli.host.agent.soul_updated"
 	HostAgentSoulHistoryEmpty       = "cli.host.agent.soul_history_empty"
+	HostAgentAvatarStored           = "cli.host.agent.avatar_stored"
+	HostAgentAvatarVersionsEmpty    = "cli.host.agent.avatar_versions_empty"
+	HostAgentAvatarFrameSet         = "cli.host.agent.avatar_frame_set"
+	HostAgentAvatarContent          = "cli.host.agent.avatar_content"
+	HostErrMissingAvatarFile        = "cli.host.err.missing_avatar_file"
+	HostErrMissingAvatarValue       = "cli.host.err.missing_avatar_value"
+	HostErrAvatarFormat             = "cli.host.err.avatar_format"
+	HostErrAvatarBytes              = "cli.host.err.avatar_bytes"
+	HostErrAvatarSide               = "cli.host.err.avatar_side"
+	HostErrAvatarValue              = "cli.host.err.avatar_value"
+	HostErrAvatarMissing            = "cli.host.err.avatar_missing"
 	HostAgentSharedSoulEmpty        = "cli.host.agent.shared_soul_empty"
+	HostAgentSoulWritePrompt        = "cli.host.agent.soul_write_prompt"
+	HostAgentSoulRewritePrompt      = "cli.host.agent.soul_rewrite_prompt"
 	HostAgentSharedSoulSet          = "cli.host.agent.shared_soul_set"
 	HostAgentSharedSoulCleared      = "cli.host.agent.shared_soul_cleared"
 	HostAgentRenamed                = "cli.host.agent.renamed"
@@ -118,6 +131,11 @@ const (
 	HostSessionBudgetPersist        = "cli.host.session.budget_persist"
 	HostErrMissingSoul              = "cli.host.err.missing_soul"
 	HostErrSharedSoulName           = "cli.host.err.shared_soul_name"
+	HostErrSoulPromptEmpty          = "cli.host.err.soul_prompt_empty"
+	HostErrSoulPromptTooLong        = "cli.host.err.soul_prompt_too_long"
+	HostErrSoulDraftEmpty           = "cli.host.err.soul_draft_empty"
+	HostErrSoulTooLong              = "cli.host.err.soul_too_long"
+	HostErrSoulDayCap               = "cli.host.err.soul_day_cap"
 	HostErrAgentValue               = "cli.host.err.agent_value"
 	HostErrAgentHasBot              = "cli.host.err.agent_has_bot"
 	HostErrAgentSkillsBudgetRead    = "cli.host.err.agent_skills_budget_read"
@@ -213,6 +231,30 @@ const (
 	HostNameRequiredPlain           = "cli.host.name_required_plain"
 	HostNotFound                    = "cli.host.not_found"
 	HostNotFoundNone                = "cli.host.not_found_none"
+
+	HostSoulCompanionName        = "cli.host.soul.template.companion.name"
+	HostSoulCompanionDescription = "cli.host.soul.template.companion.description"
+	HostSoulReviewerName         = "cli.host.soul.template.reviewer.name"
+	HostSoulReviewerDescription  = "cli.host.soul.template.reviewer.description"
+	HostSoulReviewerSoul         = "cli.host.soul.template.reviewer.soul"
+	HostSoulArtistName           = "cli.host.soul.template.artist.name"
+	HostSoulArtistDescription    = "cli.host.soul.template.artist.description"
+	HostSoulArtistSoul           = "cli.host.soul.template.artist.soul"
+	HostSoulBlankName            = "cli.host.soul.template.blank.name"
+	HostSoulBlankDescription     = "cli.host.soul.template.blank.description"
+	HostSoulBlankSoul            = "cli.host.soul.template.blank.soul"
+	HostSoulAuditorName          = "cli.host.soul.template.auditor.name"
+	HostSoulAuditorDescription   = "cli.host.soul.template.auditor.description"
+	HostSoulAuditorSoul          = "cli.host.soul.template.auditor.soul"
+	HostSoulWriterName           = "cli.host.soul.template.writer.name"
+	HostSoulWriterDescription    = "cli.host.soul.template.writer.description"
+	HostSoulWriterSoul           = "cli.host.soul.template.writer.soul"
+	HostSoulTesterName           = "cli.host.soul.template.tester.name"
+	HostSoulTesterDescription    = "cli.host.soul.template.tester.description"
+	HostSoulTesterSoul           = "cli.host.soul.template.tester.soul"
+	HostSoulArchitectName        = "cli.host.soul.template.architect.name"
+	HostSoulArchitectDescription = "cli.host.soul.template.architect.description"
+	HostSoulArchitectSoul        = "cli.host.soul.template.architect.soul"
 )
 
 func hostKeys() map[Key][]string {
@@ -236,7 +278,20 @@ func hostKeys() map[Key][]string {
 		HostAgentListEmpty:              nil,
 		HostAgentSoulUpdated:            {ParamName},
 		HostAgentSoulHistoryEmpty:       nil,
+		HostAgentAvatarStored:           {ParamValue},
+		HostAgentAvatarVersionsEmpty:    nil,
+		HostAgentAvatarFrameSet:         {ParamName},
+		HostAgentAvatarContent:          {ParamFormat},
+		HostErrMissingAvatarFile:        nil,
+		HostErrMissingAvatarValue:       nil,
+		HostErrAvatarFormat:             nil,
+		HostErrAvatarBytes:              {ParamMax},
+		HostErrAvatarSide:               {ParamMax},
+		HostErrAvatarValue:              nil,
+		HostErrAvatarMissing:            nil,
 		HostAgentSharedSoulEmpty:        nil,
+		HostAgentSoulWritePrompt:        {ParamRequest},
+		HostAgentSoulRewritePrompt:      {ParamRequest, ParamSoul},
 		HostAgentSharedSoulSet:          {ParamName},
 		HostAgentSharedSoulCleared:      {ParamName},
 		HostAgentRenamed:                {ParamName, ParamNewName},
@@ -349,6 +404,11 @@ func hostKeys() map[Key][]string {
 		HostErrMissingPath:              nil,
 		HostErrMissingSoul:              nil,
 		HostErrSharedSoulName:           {ParamName},
+		HostErrSoulPromptEmpty:          nil,
+		HostErrSoulPromptTooLong:        {ParamCount, ParamLimit},
+		HostErrSoulDraftEmpty:           nil,
+		HostErrSoulTooLong:              {ParamCount, ParamLimit},
+		HostErrSoulDayCap:               {ParamCap, ParamSpent},
 		HostErrAgentValue:               {ParamField, ParamValue},
 		HostErrAgentHasBot:              {ParamName},
 		HostErrAgentSkillsBudgetRead:    {ParamName},
@@ -423,5 +483,28 @@ func hostKeys() map[Key][]string {
 		HostNameRequiredPlain:           {ParamKnown},
 		HostNotFound:                    {ParamKnown, ParamName},
 		HostNotFoundNone:                {ParamName},
+		HostSoulCompanionName:           nil,
+		HostSoulCompanionDescription:    nil,
+		HostSoulReviewerName:            nil,
+		HostSoulReviewerDescription:     nil,
+		HostSoulReviewerSoul:            nil,
+		HostSoulArtistName:              nil,
+		HostSoulArtistDescription:       nil,
+		HostSoulArtistSoul:              nil,
+		HostSoulBlankName:               nil,
+		HostSoulBlankDescription:        nil,
+		HostSoulBlankSoul:               nil,
+		HostSoulAuditorName:             nil,
+		HostSoulAuditorDescription:      nil,
+		HostSoulAuditorSoul:             nil,
+		HostSoulWriterName:              nil,
+		HostSoulWriterDescription:       nil,
+		HostSoulWriterSoul:              nil,
+		HostSoulTesterName:              nil,
+		HostSoulTesterDescription:       nil,
+		HostSoulTesterSoul:              nil,
+		HostSoulArchitectName:           nil,
+		HostSoulArchitectDescription:    nil,
+		HostSoulArchitectSoul:           nil,
 	}
 }

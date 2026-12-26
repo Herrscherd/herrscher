@@ -78,3 +78,9 @@ func localizedMCPProfileError(messages *clitext.Messages, lang i18n.Language, ag
 	}
 	return cli.Phrase(text, err)
 }
+
+func agentMCPServers(catalog *mcpregistry.Catalog) func(context.Context, string) agent.MCPSource {
+	return func(ctx context.Context, name string) agent.MCPSource {
+		return sessionMCPSource(catalog)(ctx, provision.Scope{Agent: name})
+	}
+}

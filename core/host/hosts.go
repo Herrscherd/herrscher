@@ -72,11 +72,24 @@ func mountHosts(reg *cli.Registry, messages *clitext.Messages, options Options, 
 		Desk:           desk,
 		ProvisionLimit: hostProvisionLimit,
 		TailnetPort:    func() (int, error) { return configuredTailnetPort(messages) },
+		NearImages:     func() bool { return familyMounted(reg, imagesFamily) },
 	})
 	if err != nil {
 		return err
 	}
 	return reg.MountNative(family)
+}
+
+const imagesFamily = "images"
+
+func familyMounted(reg *cli.Registry, family string) bool {
+	leaves := reg.Index().Leaves()
+	for index := range leaves {
+		if path := leaves[index].Path; len(path) > 1 && path[0] == family {
+			return true
+		}
+	}
+	return false
 }
 
 func configuredTailnetPort(messages *clitext.Messages) (int, error) {

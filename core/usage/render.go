@@ -161,7 +161,7 @@ func emptyLine(snapshot Snapshot, empty clitext.Key, text *renderer) string {
 func costBody(snapshot Snapshot, text *renderer, zone *time.Location) []string {
 	lang, pal := text.lang, text.pal
 	spend := snapshot.Spend
-	if spend.Sessions == 0 {
+	if spend.empty() {
 		return append([]string{emptyLine(snapshot, clitext.SpendEmpty, text)}, costNotes(snapshot, text)...)
 	}
 	sessions := text.text(clitext.SpendSessions, clitext.Params{clitext.ParamCount: spend.Sessions})

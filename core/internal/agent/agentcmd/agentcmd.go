@@ -38,18 +38,27 @@ const (
 	verbSetSoul            = "set-soul"
 	verbSetTags            = "set-tags"
 	verbShared             = "shared"
+	verbTemplates          = "templates"
 	verbSetShared          = "set-shared"
 	verbShow               = "show"
 	verbSoul               = "soul"
 	verbHistory            = "history"
+	verbWrite              = "write"
 )
 
-// Needs is everything the commands are built from. Language is the language of the operator. Memories counts what an agent remembers, and answers false when the count is not known or the caller may not have it.
+// SoulDrafter runs the one turn that writes a soul: it answers the prompt with the text the model wrote, and refuses the turn when the day cost cap is reached.
+type SoulDrafter interface {
+	Draft(ctx context.Context, prompt string) (string, error)
+}
+
+// Needs is everything the commands are built from. Language is the language of the operator. Memories counts what an agent remembers, and answers false when the count is not known or the caller may not have it. Plugin dispatches a command as the caller, which is how the picture of a connector is read. Soul writes drafts of souls.
 type Needs struct {
 	Messages *clitext.Messages
 	Language func() i18n.Language
 	Agents   *agent.Roster
 	Memories func(ctx context.Context, name string) (int, bool)
+	Plugin   func(ctx context.Context, args []string) (contracts.Result, error)
+	Soul     SoulDrafter
 }
 
 type commands struct {
@@ -83,8 +92,10 @@ func (c commands) family() (contracts.FamilyNode, error) {
 	set := func(verb string, field agent.Field) contracts.LeafNode {
 		return changeNamed(verb, c.setField(field)).Param(paramValue, clitext.CmdParamAgentValue, true).Operand()
 	}
+	avatar, avatarErr := c.avatarGroup()
 	node := contracts.Family(
 		cli.TreeName(Family, &failures), contracts.RoleOperator,
+		avatar,
 		change(verbCreate, c.create).
 			Param(paramName, clitext.CmdParamAgentCreateName, true).Operand().
 			Param(paramSoul, clitext.CmdParamAgentCreateSoul, false).
@@ -100,6 +111,9 @@ func (c commands) family() (contracts.FamilyNode, error) {
 			cli.TreeName(verbSoul, &failures),
 			leaf(verbHistory, contracts.EffectRead, c.soulHistory).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
 				Param(paramName, clitext.CmdParamAgentShowName, true).Operand(),
+			contracts.Leaf(cli.TreeName(verbWrite, &failures), contracts.EffectWrite, c.explained(c.writeSoul)).Access(agentResource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Bound(agent.SoulDraftTimeout).
+				Param(paramPrompt, clitext.CmdParamSoulWritePrompt, true).
+				Param(paramSoul, clitext.CmdParamSoulWriteSoul, false),
 		),
 		change(verbSetSoul, c.setSoul).
 			Param(paramName, clitext.CmdParamAgentShowName, true).Operand().
@@ -130,7 +144,7 @@ func (c commands) family() (contracts.FamilyNode, error) {
 		change(verbSetDefaultReviewer, c.setDefaultReviewer).
 			Param(paramName, clitext.CmdParamAgentName, false).Operand(),
 	)
-	return node, errors.Join(failures...)
+	return node, errors.Join(errors.Join(failures...), avatarErr)
 }
 
 func (c commands) soulFamily() (contracts.FamilyNode, error) {
@@ -138,6 +152,7 @@ func (c commands) soulFamily() (contracts.FamilyNode, error) {
 	node := contracts.Family(
 		cli.TreeName(verbSoul, &failures), contracts.RoleOperator,
 		contracts.Leaf(cli.TreeName(verbShared, &failures), contracts.EffectRead, c.explained(c.sharedSoul)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
+		contracts.Leaf(cli.TreeName(verbTemplates, &failures), contracts.EffectRead, c.explained(c.soulTemplates)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
 		contracts.Leaf(cli.TreeName(verbSetShared, &failures), contracts.EffectWrite, c.explained(c.setShared)).Access(agentResource).
 			Param(paramName, clitext.CmdParamSoulSetSharedName, true).
 			Param(paramSoul, clitext.CmdParamSoulSetSharedSoul, true),

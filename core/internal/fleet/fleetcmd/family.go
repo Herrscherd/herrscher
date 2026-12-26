@@ -53,6 +53,7 @@ type Needs struct {
 	Desk           *fleet.Desk
 	ProvisionLimit time.Duration
 	TailnetPort    func() (int, error)
+	NearImages     func() bool
 }
 
 type commands struct {
@@ -163,6 +164,7 @@ func (c commands) listRun(ctx context.Context, _ contracts.Input) (contracts.Res
 		running:       running,
 		local:         fleet.ReadLocal(ctx),
 		localSessions: c.Desk.Running(""),
+		nearImages:    c.NearImages(),
 	}
 	return contracts.DataResult(listing), nil
 }

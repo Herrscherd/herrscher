@@ -117,6 +117,7 @@ type Agent struct {
 	Description string
 	Color       string
 	Avatar      string
+	AvatarFrame *AvatarFrame
 	Language    string
 	CreatedAt   string
 	// AccountFallback is the per-agent account fallback switch, from <home>/account-fallback.

@@ -587,7 +587,8 @@ A vendor that waits for a login is in `signedOut` as `{"vendor", "command"}`, an
 `contextWindow` is the model's window in tokens, 0 when neither source knows it.
 `default` is `true` on the model its backend names as its default, and `false` on the others.
 `hiddenBy` is on a hidden model only: `vendor` when the backend declares it hidden, `user` when
-`HERRSCHER_MODELS_HIDDEN` hides it. A backend switched off with `backends.<vendor>.enabled` is
+`HERRSCHER_MODELS_HIDDEN` hides it.
+`maker` and `access` are the backend's declared maker and access mode (`subscription`, `key` or `both`), on every model of that backend, absent when it declares none. `description` and `role` are the model's texts, already translated into the language of the request, absent when the backend declares none or when its catalog lacks a key: that is logged as a warning, and the model is still listed. A backend switched off with `backends.<vendor>.enabled` is
 left out of the list entirely, `--all` included, and a new session on it, or a `session switch` onto it, is refused with the
 `herrscher config set backends.<vendor>.enabled true` command that turns it back on. The refusal checks the backend a launch
 would actually run, as the launch rule picks it from the requested `vendor`, the `cmd` and the `model`. A session created with only a `cmd` or only a `model` that lands on a switched-off backend is refused too, and an

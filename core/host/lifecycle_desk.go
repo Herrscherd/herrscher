@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"errors"
 	"io"
 	"path/filepath"
 	"time"
@@ -69,12 +68,12 @@ func newLifecycleDesk(ctx context.Context, assembly lifecycleAssembly) *lifecycl
 		PlanRetirement:   sessionRetirement(assembly.forge, assembly.store, assembly.messages, lang),
 		RetireProjection: skillProjectionRetirer(assembly.options.StatePath),
 		ProjectChanged:   projectChangesOf(ctx, assembly.sessions).ProjectChanged,
-		Agents:           agentProfiles{agents: assembly.agents},
+		Agents:           sessionstore.Agents{Profiles: assembly.agents},
 		Projects:         owned,
 		Rooms:            sessionstore.Rooms{Records: records, Hosts: assembly.hosts},
 		Processes:        sessionstore.Processes{Store: assembly.store, Supervisor: assembly.supervisor},
 		Approvals:        approval.Gates(ungatedBackend),
-		Folders:          sessionFolders{desk: assembly.folders},
+		Folders:          sessionstore.Folders{Desk: assembly.folders},
 		Notices:          assembly.notices,
 		Homes:            assembly.homes,
 		Places:           assembly.places,
@@ -116,66 +115,4 @@ func (c sessionClaims) Turn(session string) (func(), bool) {
 
 func (c sessionClaims) Start(session string) (func(), bool) {
 	return c.table.BeginStart(session)
-}
-
-type agentProfiles struct {
-	agents *agent.Store
-}
-
-func (p agentProfiles) Profile(name string) (lifecycle.Profile, bool) {
-	known, found := p.agents.Get(name)
-	return profileOf(known), found
-}
-
-func profileOf(known agent.Agent) lifecycle.Profile {
-	return lifecycle.Profile{Host: known.Host, Backend: known.Backend, Cmd: known.Cmd, SessionCost: known.SessionCostBudget}
-}
-
-type sessionFolders struct {
-	desk *provision.Desk
-}
-
-func (f sessionFolders) Provision(ctx context.Context, asked lifecycle.Provisioning) (lifecycle.Provisioned, error) {
-	outcome, err := f.desk.Provision(ctx, provision.Request{
-		Session: provision.Session{
-			Name:     asked.Session,
-			Agent:    asked.Agent,
-			Parent:   asked.Parent,
-			Host:     asked.Host,
-			Folder:   asked.Folder,
-			Language: asked.Language,
-		},
-		AsksApprovals: asked.AsksApprovals,
-		Launch: func(ctx context.Context, profile agent.Agent) (provision.Launch, error) {
-			launched, launchErr := asked.Launch(ctx, profileOf(profile))
-			return provision.Launch(launched), launchErr
-		},
-	})
-	selection := outcome.Selection
-	servers := lifecycle.ServerChoice{Applied: selection.Applied, Role: selection.Role, Kept: selection.Kept, Dropped: selection.Dropped}
-	return lifecycle.Provisioned{Servers: servers, HookErr: outcome.HookErr}, err
-}
-
-func (f sessionFolders) Refresh(ctx context.Context, session string) error {
-	err := f.desk.Refresh(ctx, session)
-	if agent.IsFileRefusal(err) {
-		return &unwrittenFolderError{kind: lifecycle.ErrFileRefused, cause: err}
-	}
-	if _, undeclared := errors.AsType[*agent.UnknownBackendError](err); undeclared {
-		return &unwrittenFolderError{kind: lifecycle.ErrBackendUndeclared, cause: err}
-	}
-	return err
-}
-
-type unwrittenFolderError struct {
-	kind  error
-	cause error
-}
-
-func (e *unwrittenFolderError) Error() string {
-	return e.cause.Error()
-}
-
-func (e *unwrittenFolderError) Unwrap() []error {
-	return []error{e.kind, e.cause}
 }

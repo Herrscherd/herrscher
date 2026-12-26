@@ -123,10 +123,40 @@ const (
 	ParamSkills                     = "Skills"
 	ParamDescription                = "Description"
 	ParamFiles                      = "Files"
+	HostSkillLibWeights             = "cli.host.skill_lib.weights"
+	CmdParamSkillUsageDays          = "cli.help.param.skill.usage.days"
+	HostFaultSkillUsageDays         = "cli.host.fault.skill_usage_days"
+	HostSkillUsageRow               = "cli.host.skill_usage.row"
+	HostSkillUsageNever             = "cli.host.skill_usage.never"
+	HostSkillUsageNone              = "cli.host.skill_usage.none"
+	HostSkillUsageAgent             = "cli.host.skill_usage.agent"
+	HostSkillUsageNoAgent           = "cli.host.skill_usage.no_agent"
+	HostSkillUsageSession           = "cli.host.skill_usage.session"
+	HostSkillUsageProject           = "cli.host.skill_usage.project"
+	HostSkillUsageNoProject         = "cli.host.skill_usage.no_project"
+	HostSkillUsageWeightDefault     = "cli.host.skill_usage.weight_default"
+	HostSkillUsageWeightCapped      = "cli.host.skill_usage.weight_capped"
+	HostSkillUsageWeightAgent       = "cli.host.skill_usage.weight_agent"
+	ParamMenu                       = "Menu"
+	ParamOpen                       = "Open"
 )
 
 func skillLibraryKeys() map[Key][]string {
 	return map[Key][]string{
+		HostSkillLibWeights:             {ParamMenu, ParamOpen},
+		CmdParamSkillUsageDays:          nil,
+		HostFaultSkillUsageDays:         {ParamLimit},
+		HostSkillUsageRow:               {ParamName, ParamMenu, ParamOpen, ParamCount, ParamDays, ParamWhen},
+		HostSkillUsageNever:             nil,
+		HostSkillUsageNone:              nil,
+		HostSkillUsageAgent:             {ParamName, ParamCount},
+		HostSkillUsageNoAgent:           nil,
+		HostSkillUsageSession:           {ParamName, ParamCount},
+		HostSkillUsageProject:           {ParamName, ParamCount},
+		HostSkillUsageNoProject:         nil,
+		HostSkillUsageWeightDefault:     {ParamMenu},
+		HostSkillUsageWeightCapped:      {ParamAgent, ParamMenu, ParamLimit},
+		HostSkillUsageWeightAgent:       {ParamAgent, ParamMenu},
 		CmdParamSkillOwner:              nil,
 		CmdParamSkillNote:               nil,
 		CmdParamSkillBody:               nil,

@@ -4,6 +4,7 @@ package skillcmd
 import (
 	"context"
 	"errors"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -35,6 +36,7 @@ const (
 	verbAccept    = "accept"
 	verbRefuse    = "refuse"
 	verbActivate  = "activate"
+	verbUsage     = "usage"
 )
 
 const (
@@ -84,6 +86,9 @@ type Needs struct {
 	Projects Projects
 	Repos    *skillrepo.Service
 	Sessions Sessions
+	Openings OpeningsReader
+	Budgets  BudgetReader
+	Clock    func() time.Time
 }
 
 type commands struct {
@@ -156,6 +161,8 @@ func Family(needs Needs) (contracts.FamilyNode, error) {
 			Param(paramDefault, clitext.CmdParamSkillDefault, false).
 			ValueParam(paramWhen, clitext.CmdParamSkillWhen, false).
 			Param(paramOff, clitext.CmdParamSkillOff, false),
+		reads(verbUsage, verbs.usage).Access(resource).
+			ValueParam(paramDays, clitext.CmdParamSkillUsageDays, false),
 		repoGroup(verbs, &failures),
 	).Plugins(true)
 	if len(failures) > 0 {

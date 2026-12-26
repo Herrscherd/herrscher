@@ -16177,5 +16177,80 @@
     "id": "cli.help.cmd.skill.repo.check",
     "description": "cli.help.cmd.skill.repo.check",
     "other": "check the repository whose number is given, or every followed repository without a number: changes become proposals, new skills are announced (created with --yes)"
+  },
+  {
+    "id": "cli.help.cmd.skill.usage",
+    "description": "cli.help.cmd.skill.usage",
+    "other": "count how often each skill of the library was opened over the last days, with its weight in the menu and when opened; the local operator also sees the agents, sessions and projects"
+  },
+  {
+    "id": "cli.help.param.skill.usage.days",
+    "description": "cli.help.param.skill.usage.days",
+    "other": "number of days to count, from 1 to 120 (7 by default)"
+  },
+  {
+    "id": "cli.host.skill_lib.weights",
+    "description": "cli.host.skill_lib.weights",
+    "other": "weight: menu {{.Menu}} tokens, opening {{.Open}} tokens"
+  },
+  {
+    "id": "cli.host.fault.skill_usage_days",
+    "description": "cli.host.fault.skill_usage_days",
+    "other": "the number of days must be between 1 and {{.Limit}}"
+  },
+  {
+    "id": "cli.host.skill_usage.row",
+    "description": "cli.host.skill_usage.row",
+    "other": "{{.Name}}: menu {{.Menu}} tokens, opening {{.Open}} tokens, openings {{.Count}} over {{.Days}} days, last {{.When}}"
+  },
+  {
+    "id": "cli.host.skill_usage.never",
+    "description": "cli.host.skill_usage.never",
+    "other": "never opened"
+  },
+  {
+    "id": "cli.host.skill_usage.none",
+    "description": "cli.host.skill_usage.none",
+    "other": "no skill of the library to show"
+  },
+  {
+    "id": "cli.host.skill_usage.agent",
+    "description": "cli.host.skill_usage.agent",
+    "other": "agent {{.Name}}: {{.Count}}"
+  },
+  {
+    "id": "cli.host.skill_usage.no_agent",
+    "description": "cli.host.skill_usage.no_agent",
+    "other": "no agent"
+  },
+  {
+    "id": "cli.host.skill_usage.session",
+    "description": "cli.host.skill_usage.session",
+    "other": "session {{.Name}}: {{.Count}}"
+  },
+  {
+    "id": "cli.host.skill_usage.project",
+    "description": "cli.host.skill_usage.project",
+    "other": "project {{.Name}}: {{.Count}}"
+  },
+  {
+    "id": "cli.host.skill_usage.no_project",
+    "description": "cli.host.skill_usage.no_project",
+    "other": "outside any project"
+  },
+  {
+    "id": "cli.host.skill_usage.weight_default",
+    "description": "cli.host.skill_usage.weight_default",
+    "other": "no agent: menu weight {{.Menu}} tokens, no cap"
+  },
+  {
+    "id": "cli.host.skill_usage.weight_capped",
+    "description": "cli.host.skill_usage.weight_capped",
+    "other": "agent {{.Agent}}: menu weight {{.Menu}} tokens, capped at {{.Limit}}"
+  },
+  {
+    "id": "cli.host.skill_usage.weight_agent",
+    "description": "cli.host.skill_usage.weight_agent",
+    "other": "agent {{.Agent}}: menu weight {{.Menu}} tokens, no cap"
   }
 ]

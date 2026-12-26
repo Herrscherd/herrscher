@@ -39,6 +39,7 @@ type Written struct {
 type Listed struct {
 	Skill       Skill
 	Description string
+	OpenTokens  int
 	Unreadable  bool
 }
 
@@ -135,7 +136,11 @@ func (d *Desk) listed(skill Skill) Listed {
 		return Listed{Skill: skill, Unreadable: true}
 	}
 	defer func() { obs.LogCleanup(content.Close()) }()
-	return Listed{Skill: skill, Description: skills.Describe(content.FS())}
+	openTokens := 0
+	if body, err := skills.BodyOf(content.FS()); err == nil {
+		openTokens = skills.BodyTokens(body)
+	}
+	return Listed{Skill: skill, Description: skills.Describe(content.FS()), OpenTokens: openTokens}
 }
 
 // Create adds the skill of spec to the library, whose first version holds content.

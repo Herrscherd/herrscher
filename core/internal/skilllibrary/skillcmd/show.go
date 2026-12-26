@@ -31,6 +31,8 @@ type skillView struct {
 	Digest      string     `json:"digest"`
 	Description string     `json:"description"`
 	Files       []string   `json:"files"`
+	Menu        int        `json:"menuTokens"`
+	Open        int        `json:"openTokens"`
 	Body        string     `json:"body"`
 	Uses        []setView  `json:"uses,omitempty"`
 	Copies      []copyView `json:"copies,omitempty"`
@@ -89,6 +91,11 @@ func (c commands) skillViewOf(skill skilllibrary.Skill, content fs.FS) (skillVie
 	if err != nil {
 		return skillView{}, err
 	}
+	description := skills.Describe(content)
+	expanded, err := skills.BodyOf(content)
+	if err != nil {
+		return skillView{}, err
+	}
 	return skillView{
 		Name:        skill.Name(),
 		Owner:       c.ownerLabel(skill.Owner()),
@@ -97,8 +104,10 @@ func (c commands) skillViewOf(skill skilllibrary.Skill, content fs.FS) (skillVie
 		Author:      current.Author.Person(),
 		At:          current.At,
 		Digest:      current.Digest,
-		Description: skills.Describe(content),
+		Description: description,
 		Files:       cli.Rows(filesBeside(content)),
+		Menu:        skills.MenuTokens(skill.Name(), description),
+		Open:        skills.BodyTokens(expanded),
 		Body:        string(body),
 	}, nil
 }
@@ -146,6 +155,7 @@ func (c commands) skillText(lang i18n.Language, view skillView) string {
 	if len(view.Files) > 0 {
 		lines = append(lines, c.escapedText(lang, clitext.HostSkillLibFiles, clitext.Params{clitext.ParamFiles: strings.Join(view.Files, ", ")}))
 	}
+	lines = append(lines, c.escapedText(lang, clitext.HostSkillLibWeights, clitext.Params{clitext.ParamMenu: view.Menu, clitext.ParamOpen: view.Open}))
 	for _, use := range view.Uses {
 		lines = append(lines, c.useText(lang, use))
 	}

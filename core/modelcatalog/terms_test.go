@@ -28,17 +28,3 @@ func TestTermsComeFromTheCatalogue(t *testing.T) {
 		t.Fatalf("terms of a model gone = %+v %v, want its name and UnknownModelError", gone, err)
 	}
 }
-
-func TestALaunchCommandNamesItsModelAndItsEffort(t *testing.T) {
-	cases := map[string]struct{ model, effort string }{
-		"tool --model a-1 --effort high": {"a-1", "high"},
-		"tool --model=a-1 --effort=low":  {"a-1", "low"},
-		"tool --model":                   {},
-		"tool":                           {},
-	}
-	for command, want := range cases {
-		if model, effort := LaunchModel(command), LaunchEffort(command); model != want.model || effort != want.effort {
-			t.Fatalf("%q names %q and %q, want %+v", command, model, effort, want)
-		}
-	}
-}

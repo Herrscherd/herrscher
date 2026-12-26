@@ -1,6 +1,7 @@
 package approvalview
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 func offered(request approval.Request) map[approvaldesk.Scope]string {
@@ -77,15 +79,15 @@ func TestAPickThatAnswersNothingIsRefused(t *testing.T) {
 		{value: pickPrefix + "a1:bogus", want: contracts.CodeApprovalPickMalformed},
 		{value: Pick("a1", approvaldesk.Once), want: contracts.CodeRequestNotWaiting},
 	} {
-		taken, err := AnswerPick(clitext.NewMessages(), desk, "s1", tt.value)
+		taken, err := AnswerPick(clitext.NewMessages(), desk, "s1", tt.value, false)
 		if taken || contracts.NoticeOf(err).Code != tt.want {
 			t.Errorf("%q: taken %v, %v, want the refusal %v", tt.value, taken, err, tt.want)
 		}
 	}
-	if _, err := AnswerPick(clitext.NewMessages(), desk, "s1", pickPrefix+"a1"); !errors.Is(err, ErrPickMalformed) {
+	if _, err := AnswerPick(clitext.NewMessages(), desk, "s1", pickPrefix+"a1", false); !errors.Is(err, ErrPickMalformed) {
 		t.Errorf("err = %v, want ErrPickMalformed", err)
 	}
-	if taken, err := AnswerPick(clitext.NewMessages(), desk, "s1", "another menu"); taken || err != nil {
+	if taken, err := AnswerPick(clitext.NewMessages(), desk, "s1", "another menu", false); taken || err != nil {
 		t.Errorf("the value of another menu = %v, %v, want it left alone", taken, err)
 	}
 }
@@ -100,5 +102,30 @@ func TestARequestThatNoLongerWaitsIsNamedInTheLanguageOfTheReader(t *testing.T) 
 		if text, ok := messages.ErrorText(lang, err); !ok || !strings.Contains(text, want) {
 			t.Errorf("%v: %q, want it to contain %q", lang, text, want)
 		}
+	}
+}
+
+func TestOnlyAVerifiedCallerOutsideTheMachineIsRemote(t *testing.T) {
+	verified := func(caller authz.Principal) func(context.Context) context.Context {
+		return func(ctx context.Context) context.Context { return authz.WithPrincipal(ctx, caller) }
+	}
+	for name, tc := range map[string]struct {
+		calledBy func(context.Context) context.Context
+		want     bool
+	}{
+		"no caller":         {func(ctx context.Context) context.Context { return ctx }, false},
+		"the local machine": {verified(authz.Principal{ID: authz.LocalPrincipal}), false},
+		"a session":         {verified(authz.SessionPrincipal("work")), false},
+		"a paired device":   {verified(authz.DevicePrincipal("0123")), true},
+		"a gateway":         {verified(authz.Principal{ID: "chat:1"}), true},
+		"a claimed device only": {func(ctx context.Context) context.Context {
+			return contracts.WithPrincipal(ctx, authz.DevicePrefix+"0123")
+		}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := RemoteOrigin(tc.calledBy(t.Context())); got != tc.want {
+				t.Fatalf("RemoteOrigin = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

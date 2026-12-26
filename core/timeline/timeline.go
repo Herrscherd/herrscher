@@ -17,14 +17,19 @@ import (
 // MaxCalls bounds the calls one turn keeps.
 const MaxCalls = 4096
 
-// MaxFieldBytes bounds the detail and the error one call keeps.
+// MaxFieldBytes bounds the detail, the error and each path one call keeps.
 const MaxFieldBytes = 4096
+
+// MaxPaths bounds the number of paths one call keeps; the rest are dropped.
+const MaxPaths = 64
 
 // ErrFull is returned by Apply once, on the first call a turn drops for MaxCalls.
 var ErrFull = errors.New("timeline: the turn has more tool calls than it keeps")
 
 // Call is one tool call of a turn, open or finished.
 type Call struct {
+	Measures
+
 	ID             string                  `json:"id"`
 	Tool           string                  `json:"tool"`
 	Detail         string                  `json:"detail,omitempty"`
@@ -36,6 +41,53 @@ type Call struct {
 	Tokens         int                     `json:"tokens"`
 	OutputTokens   int                     `json:"output_tokens,omitempty"`
 	OutputMeasured bool                    `json:"output_measured,omitempty"`
+}
+
+// Measures are the figures a backend reports about what a call did; a nil figure is one the backend did not report.
+type Measures struct {
+	Added   *int     `json:"added,omitempty"`
+	Removed *int     `json:"removed,omitempty"`
+	Paths   []string `json:"paths,omitempty"`
+	Results *int     `json:"results,omitempty"`
+	Files   *int     `json:"files,omitempty"`
+	Lines   *int     `json:"lines,omitempty"`
+}
+
+func measuresOf(call *contracts.ToolCall) Measures {
+	return Measures{Added: call.Added, Removed: call.Removed, Paths: boundedPaths(call.Paths), Results: call.Results, Files: call.Files, Lines: call.Lines}
+}
+
+func boundedPaths(paths []string) []string {
+	if paths == nil {
+		return nil
+	}
+	kept := make([]string, min(len(paths), MaxPaths))
+	for i := range kept {
+		kept[i] = BoundField(paths[i])
+	}
+	return kept
+}
+
+func (m Measures) over(later Measures) Measures {
+	if later.Added != nil {
+		m.Added = later.Added
+	}
+	if later.Removed != nil {
+		m.Removed = later.Removed
+	}
+	if later.Paths != nil {
+		m.Paths = later.Paths
+	}
+	if later.Results != nil {
+		m.Results = later.Results
+	}
+	if later.Files != nil {
+		m.Files = later.Files
+	}
+	if later.Lines != nil {
+		m.Lines = later.Lines
+	}
+	return m
 }
 
 // Finished reports whether the call has a result.
@@ -207,7 +259,7 @@ func (r *Recorder) open(event contracts.Event) (Call, bool, error) {
 	}
 	r.started[call.ID] = true
 	r.observeTokens(event)
-	entry := Call{ID: call.ID, Tool: call.Tool, Detail: BoundField(call.Detail), State: contracts.ToolCallStarted, StartedAt: call.At, Tokens: r.tokensSinceMark()}
+	entry := Call{ID: call.ID, Tool: call.Tool, Detail: BoundField(call.Detail), State: contracts.ToolCallStarted, StartedAt: call.At, Tokens: r.tokensSinceMark(), Measures: measuresOf(call)}
 	r.setMark()
 	r.calls = append(r.calls, entry)
 	r.handed = append(r.handed, false)
@@ -229,6 +281,7 @@ func (r *Recorder) close(event contracts.Event) (Call, bool) {
 	entry.Error = BoundField(call.Error)
 	entry.EndedAt = &ended
 	entry.DurationMs = &elapsed
+	entry.Measures = entry.over(measuresOf(call))
 	if call.OutputBytes != nil {
 		entry.OutputMeasured = true
 		entry.OutputTokens = outputTokens(*call.OutputBytes)

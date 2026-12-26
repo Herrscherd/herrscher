@@ -89,7 +89,13 @@ order they started, with `id`, `tool`, `detail` (omitted when empty), `state`
 `tokens`. `tokens` counts the output tokens between the previous tool event of the
 turn and this call's start, and is zero for the first call. `output_measured` is true
 when the backend gave the size of the call's result, omitted otherwise, and
-`output_tokens` is the estimate of that size, omitted when it is zero. A backend that reports
+`output_tokens` is the estimate of that size, omitted when it is zero. Each call also carries
+the measures its backend reported, each omitted when the backend did not report it and written as
+`0` when it did report zero: `added` and `removed` (lines added and removed), `results`, `files` and
+`lines` (counts), and `paths` (the files the call touched, at most 64 of them, each cut at 4096
+bytes). A turn entry written from another session carries `from`, the session that sent it; an
+author identifier from a gateway (`author_id`) is a field of the live events only, and the
+transcript does not keep it. A backend that reports
 fewer tokens than the turn had can make it negative: `--json` keeps that raw value,
 while the text form and the terminal UI show it as zero. A call that never got
 its outcome keeps the state `started` and has no end. The text form lists the calls

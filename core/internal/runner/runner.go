@@ -56,9 +56,6 @@ func (Local) Copy(ctx context.Context, src, dst string) *exec.Cmd {
 	return exec.CommandContext(ctx, "cp", "-f", src, dst)
 }
 
-// GitSSHCommand is the ssh git runs to reach a remote when it must neither prompt nor wait long for the host.
-const GitSSHCommand = "ssh -o BatchMode=yes -o ConnectTimeout=10"
-
 // SSH runs commands on Target. It carries no state of its own: one value can be
 // built per launch, from a host record.
 type SSH struct {
@@ -136,6 +133,16 @@ func (s SSH) Command(ctx context.Context, dir string, argv ...string) *exec.Cmd 
 		args = append(args, "-R", f.Remote+":"+f.Local)
 	}
 	return s.command(ctx, "ssh", append(args, "--", s.Target, script(dir, argv))...)
+}
+
+// Terminal builds the ssh command that runs argv on a terminal of the target, for a person to answer it. It opens its own connection and carries no forward.
+func (s SSH) Terminal(ctx context.Context, argv ...string) *exec.Cmd {
+	alone := SSH{Target: s.Target, KnownHosts: s.KnownHosts, Version: s.Version}
+	args, err := alone.options(ctx)
+	if err != nil {
+		return refused(ctx, err)
+	}
+	return alone.command(ctx, "ssh", append(args, "-t", "--", alone.Target, script("", argv))...)
 }
 
 func (s SSH) command(ctx context.Context, name string, args ...string) *exec.Cmd {

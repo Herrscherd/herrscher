@@ -200,7 +200,7 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 		}
 		stopForward()
 	}
-	reply, replyErr := driver.SeedAndWaitWithTurnID(seedCtx, task, turnID)
+	reply, replyErr := driver.SeedAndWaitWithTurnID(seedCtx, task, turnID, seedExchange(ctx))
 	if replyErr == nil {
 		driver.awaitTurnRelease(seedCtx)
 	}

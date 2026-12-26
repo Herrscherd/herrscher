@@ -46,6 +46,9 @@ func agentReading(session relocation.Session, listed accountlist.List) relocatio
 		agent.Installed = boolOf(true)
 	}
 	row, found := chosenRow(listed, session.Backend, session.Account)
+	if found {
+		agent.Account = listed[row].Name
+	}
 	switch {
 	case !found:
 		agent.AccountAvailable = boolOf(false)

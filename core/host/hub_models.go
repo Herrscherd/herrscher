@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -66,9 +67,9 @@ func sessionModel(session state.Session) string {
 	if session.ModelID != "" {
 		return session.ModelID
 	}
-	return modelcatalog.LaunchModel(session.Cmd)
+	return launchcmd.Model(session.Cmd)
 }
 
 func sessionEffort(s state.Session) string {
-	return modelcatalog.LaunchEffort(s.Cmd)
+	return launchcmd.Effort(s.Cmd)
 }

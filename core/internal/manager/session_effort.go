@@ -6,8 +6,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 const effortParam = "effort"
@@ -27,10 +27,10 @@ func (h *Handler) sessionEffortRun(_ context.Context, input contracts.Input) (co
 		return contracts.Result{}, &SessionNotFoundError{Name: name}
 	}
 	effort := input.Get(effortParam)
-	if refusal := h.checkEffort(modelcatalog.ReplaceEffort(prior.Cmd, ""), prior.ModelID, effort); refusal != nil {
+	if refusal := h.checkEffort(launchcmd.WithEffort(prior.Cmd, ""), prior.ModelID, effort); refusal != nil {
 		return contracts.Result{}, refusal
 	}
-	if failure := h.setSessionCmd(name, modelcatalog.ReplaceEffort(prior.Cmd, effort)); failure != nil {
+	if failure := h.setSessionCmd(name, launchcmd.WithEffort(prior.Cmd, effort)); failure != nil {
 		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, failure)
 	}
 	sess, _ := h.st.FindSession(name)

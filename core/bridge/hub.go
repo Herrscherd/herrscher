@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/identity"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/turnsummary"
 	"github.com/Herrscherd/herrscher/core/skills"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
@@ -162,7 +163,7 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 	}
 	skill := hubSkillSession(opts, backend, cwd)
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
-		affordances{log: opts.Log, roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd, forgeport.IdentityKey()), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, messages: skill.messages, memoryBudget: opts.MemoryBudget, stable: opts.StablePrefix, lastTurn: &turnSizes{}}, pin)
+		affordances{log: opts.Log, roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd, forgeport.IdentityKey()), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, messages: skill.messages, memoryBudget: opts.MemoryBudget, stable: opts.StablePrefix, lastTurn: &turnSizes{}, workdir: cwd}, pin)
 	if err := parent.Err(); err != nil {
 		return err
 	}
@@ -192,6 +193,7 @@ type affordances struct {
 	memoryBudget MemoryBudgetReader
 	stable       bool
 	lastTurn     *turnSizes
+	workdir      string
 }
 
 func (a affordances) recallBudget() (int, error) {
@@ -380,6 +382,7 @@ func finishTurnReply(ctx context.Context, orch contracts.Orchestrator, eng *skil
 }
 
 func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, event contracts.Event, ctrl *turnController, eng *skills.Engine, aff affordances, pin *scopePin, lang i18n.Language) error {
+	mark := turnsummary.Begin(ctx, aff.workdir)
 	recallTokens, recallErr := aff.recallBudget()
 	if refusal := budgetRefusal(aff.skillErr, recallErr); refusal != nil {
 		return refuseBudget(aff.log, sink, event, refusal, aff, lang)
@@ -437,7 +440,8 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	}
 	turn.emitFiles(ctx, sink)
 	out = withSkillNotice(aff.log, finishTurnReply(ctx, orch, eng, strings.TrimSpace(out), opened), aff.skillErr, lang)
-	sink.Emit(contracts.Event{T: eventwire.EventReply, Text: out, Done: true, Outcome: turnOutcome(ctrl, failure), Cost: usage.cost, Tokens: usage.outTok, TokensIn: usage.inTok, CacheRead: usage.cacheRd, CacheCreate: usage.cacheCr, Injected: injected.sizesWithKeys(), Resume: resumeToken(backend), Project: settledProject})
+	summary := mark.Finish(ctx, time.Now())
+	sink.Emit(contracts.Event{T: eventwire.EventReply, Text: out, Done: true, Outcome: turnOutcome(ctrl, failure), Cost: usage.cost, Tokens: usage.outTok, TokensIn: usage.inTok, CacheRead: usage.cacheRd, CacheCreate: usage.cacheCr, Injected: injected.sizesWithKeys(), Resume: resumeToken(backend), Project: settledProject, Summary: &summary})
 	recordOpenings(ctx, aff, event, opened)
 	observeTurn(ctx, aff.log, orch, &prompt, out)
 	return failure

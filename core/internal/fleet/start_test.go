@@ -98,6 +98,9 @@ func TestStartLaunchesNothingWhenTheHostAlreadyAnswers(t *testing.T) {
 	if registered(t, store).StartAt != nil {
 		t.Fatal("a host that was not started got a start time")
 	}
+	if registered(t, store).StartSeconds != nil {
+		t.Fatal("a host that was not started got a measured start duration")
+	}
 }
 
 func TestStartReportsTheExitCodeAndTheRedactedOutput(t *testing.T) {
@@ -268,5 +271,32 @@ func TestAnEmptyStartCommandClearsTheHostsCommand(t *testing.T) {
 	}
 	if len(host.StartCommand) != 0 {
 		t.Fatalf("StartCommand = %q, want it cleared", host.StartCommand)
+	}
+}
+
+func TestStartRecordsHowLongTheHostTookToComeUp(t *testing.T) {
+	store := newStore(t, ephemeralWithCommand(false))
+	var launched atomic.Bool
+	var elapsed atomic.Int64
+	launch := func(context.Context, []string) ([]byte, error) {
+		launched.Store(true)
+		elapsed.Store(int64(42 * time.Second))
+		return nil, nil
+	}
+	clock := func() time.Time { return startMoment().Add(time.Duration(elapsed.Load())) }
+	desk := fleet.NewDesk(fleet.Needs{
+		Hosts:   store,
+		Connect: line{run: answeringAfter(&launched)},
+		Source:  withoutSource,
+		Now:     clock,
+		Rounds:  startRounds(time.Second),
+		Launch:  launch,
+	})
+	if err := desk.Start(context.Background(), hostName); err != nil {
+		t.Fatalf("Start = %v", err)
+	}
+	seconds := registered(t, store).StartSeconds
+	if seconds == nil || *seconds != 42 {
+		t.Fatalf("StartSeconds = %v, want 42", seconds)
 	}
 }

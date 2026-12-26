@@ -8,6 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
+	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
 )
 
 func TestIssueBranchNamesAFixForABugAndAFeatureOtherwise(t *testing.T) {
@@ -26,7 +27,7 @@ func TestIssueBranchNamesAFixForABugAndAFeatureOtherwise(t *testing.T) {
 			t.Fatal(err)
 		}
 		issue := contracts.Issue{Ref: ref, Title: tc.title, Labels: tc.labels}
-		if got := sessionforge.IssueBranch(issue); got != tc.want {
+		if got := sessionforge.IssueBranch(issue, worktreerules.Template{}); got != tc.want {
 			t.Fatalf("IssueBranch(%q, %v) = %q, want %q", tc.title, tc.labels, got, tc.want)
 		}
 	}

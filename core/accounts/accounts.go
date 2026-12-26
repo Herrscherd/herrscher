@@ -339,16 +339,22 @@ func AddCommand(vendor string, name contracts.ProfileName) string {
 	return "herrscher account add " + vendor + " " + string(name)
 }
 
-// Status reports whether the vendor CLI is logged in under env.
-func Status(ctx context.Context, run Runner, vendor string, env map[string]string) (bool, error) {
+// LoginStatus is what the vendor CLI says of its login: whether it is connected, and the account it is connected as when it names one.
+type LoginStatus struct {
+	Connected bool
+	Login     string
+}
+
+// Status reports whether the vendor CLI is logged in under env, and as which account when it names one.
+func Status(ctx context.Context, run Runner, vendor string, env map[string]string) (LoginStatus, error) {
 	if err := requireProfileHome(vendor); err != nil {
-		return false, err
+		return LoginStatus{}, err
 	}
 	out, err := run(ctx, vendor, env)
 	if err != nil {
-		return false, fmt.Errorf("%s status: %w", vendor, err)
+		return LoginStatus{}, fmt.Errorf("%s status: %w", vendor, err)
 	}
-	return parseLoggedIn(vendor, out)
+	return parseLoginStatus(vendor, out)
 }
 
 func statusCommand(ctx context.Context, backend string) (*exec.Cmd, error) {
@@ -366,14 +372,35 @@ func commandOf(ctx context.Context, argv []string) *exec.Cmd {
 	return exec.CommandContext(ctx, argv[0], argv[1:]...)
 }
 
-func parseLoggedIn(backend string, out []byte) (bool, error) {
+func parseLoginStatus(backend string, out []byte) (LoginStatus, error) {
 	signedIn := contracts.SignedInFromText
+	var identity contracts.LoginIdentityReader
 	if decl, ok := declaration.Of(backend); ok && decl.LoginStatus != nil {
 		signedIn = decl.LoginStatus.SignedIn
+		if reader, reads := decl.LoginStatus.(contracts.LoginIdentityReader); reads {
+			identity = reader
+		}
 	}
+	status, err := readLoginStatus(out, signedIn, identity)
+	if err != nil {
+		return LoginStatus{}, fmt.Errorf("%s: %w", backend, err)
+	}
+	return status, nil
+}
+
+func readLoginStatus(out []byte, signedIn func([]byte) (bool, error), identity contracts.LoginIdentityReader) (LoginStatus, error) {
 	loggedIn, err := signedIn(out)
 	if err != nil {
-		return false, fmt.Errorf("%s login status: %w", backend, err)
+		return LoginStatus{}, fmt.Errorf("login status: %w", err)
 	}
-	return loggedIn, nil
+	if !loggedIn {
+		return LoginStatus{}, nil
+	}
+	status := LoginStatus{Connected: true}
+	if identity != nil {
+		if login, named := identity.Login(out); named {
+			status.Login = login
+		}
+	}
+	return status, nil
 }

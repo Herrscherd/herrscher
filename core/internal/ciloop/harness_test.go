@@ -44,6 +44,7 @@ type harness struct {
 	tasks   []string
 	notices []contracts.Notice
 	red     []string
+	reds    []ciloop.Red
 }
 
 func newHarness(t *testing.T) *harness {
@@ -64,7 +65,10 @@ func newHarnessOn(t *testing.T, st *state.State) *harness {
 			h.notices = append(h.notices, notice)
 			return true
 		},
-		Red:     func(name string, _ contracts.PullRequest) { h.red = append(h.red, name) },
+		Red: func(name string, _ contracts.PullRequest, red ciloop.Red) {
+			h.red = append(h.red, name)
+			h.reds = append(h.reds, red)
+		},
 		Entropy: &sequenceEntropy{next: 0x61},
 		Limit:   readLimit,
 	})

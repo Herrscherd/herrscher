@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
 
 func TestPathAndBranch(t *testing.T) {
@@ -430,6 +431,19 @@ func TestCreateWithBaseBranchesOffIt(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(pb, "f.txt")); err != nil {
 		t.Fatalf("beta did not inherit alpha's committed work: %v", err)
+	}
+}
+
+func TestCreateWorksInARepositoryWithoutACommit(t *testing.T) {
+	repo := t.TempDir()
+	gitenvtest.Git(t, repo, "init", "-q", "-b", "main")
+	w := NewWorktreer(clitext.NewMessages(), "inst")
+	path, err := w.Create(t.Context(), repo, "first", "")
+	if err != nil {
+		t.Fatalf("create a worktree before the first commit: %v", err)
+	}
+	if _, statErr := os.Stat(path); statErr != nil {
+		t.Fatalf("the worktree is missing: %v", statErr)
 	}
 }
 

@@ -53,6 +53,7 @@ import (
 const defaultTeardownGrace = service.StopTeardownGrace
 
 type hub struct {
+	turnPushes  turnPushes
 	forges      *connectorHost
 	branches    worktree.BranchReader
 	lang        i18n.Language
@@ -223,7 +224,7 @@ func (h *hub) reportSessionFailure(sess state.Session, stage supervisor.Stage, c
 	if stage == supervisor.StageWorkdir {
 		h.holdWorkdirGone(sess.Name)
 	}
-	notice, ok := h.failureNotice(sess.Name, stage, cause)
+	notice, ok := h.failureNotice(sess, stage, cause)
 	if !ok {
 		return
 	}

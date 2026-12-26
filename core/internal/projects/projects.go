@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
 )
 
 const inviteLife = 24 * time.Hour
@@ -24,6 +25,7 @@ type Reader interface {
 type Writer interface {
 	AddProject(project Project) error
 	SetProjectAbbrev(project string, abbrev Abbrev, actor authz.Actor, now time.Time) error
+	SetProjectWorktreeRules(project string, update worktreerules.Update, actor authz.Actor, now time.Time) error
 	AddProjectRepo(project, repo string, actor authz.Actor) error
 	RemoveProjectRepo(project, repo string, actor authz.Actor) error
 	AddProjectMember(project, member string, role Role, actor authz.Actor, now time.Time) error
@@ -101,6 +103,13 @@ func (p *Projects) Create(name string) (Project, error) {
 func (p *Projects) SetAbbrev(ctx context.Context, name string, abbrev Abbrev) (Project, error) {
 	return p.change(ctx, name, func(actor authz.Actor) error {
 		return p.needs.Store.SetProjectAbbrev(name, abbrev, actor, p.needs.Now())
+	})
+}
+
+// SetWorktreeRules changes the worktree rules of the project. The rules it names are checked whole before any is kept.
+func (p *Projects) SetWorktreeRules(ctx context.Context, name string, update worktreerules.Update) (Project, error) {
+	return p.change(ctx, name, func(actor authz.Actor) error {
+		return p.needs.Store.SetProjectWorktreeRules(name, update, actor, p.needs.Now())
 	})
 }
 
@@ -270,7 +279,7 @@ func (p *Projects) viewer(ctx context.Context) string {
 }
 
 func (p *Projects) seenBy(viewer string, project Project) Project {
-	seen := Project{ID: project.ID, Name: project.Name, Abbrev: project.Abbrev, Visibility: project.Visibility}
+	seen := Project{ID: project.ID, Name: project.Name, Abbrev: project.Abbrev, Visibility: project.Visibility, Worktree: project.Worktree.Clone()}
 	seen.Repos = slices.DeleteFunc(slices.Clone(project.Repos), func(repo string) bool {
 		return !p.needs.Store.ElementVisibleTo(project.Name, ElementRepo, repo, viewer, "")
 	})

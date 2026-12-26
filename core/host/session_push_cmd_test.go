@@ -371,31 +371,31 @@ func readFileOrFail(t *testing.T, path string) string {
 	return string(data)
 }
 
-func TestProtectedBranchesIgnoresAStaleOriginHeadButKeepsTheDefaults(t *testing.T) {
+func TestDefaultBranchesIgnoresAStaleOriginHeadButKeepsTheDefaults(t *testing.T) {
 	repo := gitenvtest.NewRepo(t, "main")
 	gitIn(t.Context(), t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")
 
-	names, stale, err := protectedBranches(t.Context(), repo, "origin/develop")
+	names, stale, err := sessiondiff.DefaultBranches(t.Context(), repo, "origin/develop")
 	if err != nil {
-		t.Fatalf("protectedBranches = %v, want no error", err)
+		t.Fatalf("defaultBranches = %v, want no error", err)
 	}
 	if !stale {
 		t.Fatal("stale = false, want true so the push can warn")
 	}
-	for _, want := range []string{defaultBranchMain, defaultBranchMaster, "develop"} {
+	for _, want := range []string{"main", "master", "develop"} {
 		if !slices.Contains(names, want) {
-			t.Errorf("protectedBranches = %v, want %s protected", names, want)
+			t.Errorf("defaultBranches = %v, want %s protected", names, want)
 		}
 	}
 	if slices.Contains(names, "gone") {
-		t.Errorf("protectedBranches = %v, want the stale name ignored", names)
+		t.Errorf("defaultBranches = %v, want the stale name ignored", names)
 	}
 }
 
-func TestProtectedBranchesPropagatesAGitFailure(t *testing.T) {
-	_, _, err := protectedBranches(t.Context(), t.TempDir(), "")
+func TestDefaultBranchesPropagatesAGitFailure(t *testing.T) {
+	_, _, err := sessiondiff.DefaultBranches(t.Context(), t.TempDir(), "")
 	if !errors.Is(err, sessiondiff.ErrGit) {
-		t.Fatalf("protectedBranches outside a repository = %v, want ErrGit", err)
+		t.Fatalf("defaultBranches outside a repository = %v, want ErrGit", err)
 	}
 }
 
@@ -417,13 +417,13 @@ func TestSessionPushWarnsOnAStaleOriginHeadAndStillPushes(t *testing.T) {
 	}
 }
 
-func TestProtectedBranchesKeepsTheNameOfAValidOriginHead(t *testing.T) {
+func TestDefaultBranchesKeepsTheNameOfAValidOriginHead(t *testing.T) {
 	repo := gitenvtest.NewRepo(t, "main")
 	gitIn(t.Context(), t, repo, "update-ref", "refs/remotes/origin/trunk", "main")
 	gitIn(t.Context(), t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
 
-	names, _, err := protectedBranches(t.Context(), repo, "")
+	names, _, err := sessiondiff.DefaultBranches(t.Context(), repo, "")
 	if err != nil || !slices.Contains(names, "trunk") {
-		t.Fatalf("protectedBranches = %v, %v, want trunk protected", names, err)
+		t.Fatalf("defaultBranches = %v, %v, want trunk protected", names, err)
 	}
 }

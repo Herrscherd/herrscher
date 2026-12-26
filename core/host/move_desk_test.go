@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -47,6 +48,12 @@ func moveState(t *testing.T, hosts ...fleet.Host) *state.State {
 	return st
 }
 
+type unreadAccounts struct{}
+
+func (unreadAccounts) AccountsOf(context.Context, string) (fleet.HostAccounts, error) {
+	return fleet.HostAccounts{}, errors.New("the accounts of the hosts are not read in this test")
+}
+
 func moveRegistry(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	messages := clitext.NewMessages()
@@ -57,6 +64,7 @@ func moveRegistry(t *testing.T, st *state.State) *cli.Registry {
 		sessions:   newSessionTable(messages, testLanguage(), st),
 		supervisor: &hostRestarts{},
 		placer:     placerOver(st, newPlacement(st, testHostDialer(noMultiplexingLayout()), unknownVersion)),
+		accounts:   unreadAccounts{},
 	})
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }

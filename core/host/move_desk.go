@@ -37,8 +37,13 @@ type moveAssembly struct {
 	sessions   *sessionTable
 	supervisor supervisorRestarter
 	placer     hostPlacer
+	accounts   hostAccountsReader
 	partDir    string
 	approvals  *approvaldesk.Desk
+}
+
+type hostAccountsReader interface {
+	AccountsOf(ctx context.Context, name string) (fleet.HostAccounts, error)
 }
 
 func newSessionMover(lifetime context.Context, assembly moveAssembly) *relocation.Mover {
@@ -54,7 +59,8 @@ func newSessionMover(lifetime context.Context, assembly moveAssembly) *relocatio
 	}
 	return relocation.New(lifetime, relocation.Needs{
 		Sessions:        seat,
-		Hosts:           moveHosts{hostPlacer: assembly.placer},
+		Hosts:           moveHosts{hostPlacer: assembly.placer, accounts: assembly.accounts},
+		Turns:           assembly.sessions,
 		CheckWriter:     seat.checkWriter,
 		PostponedFailed: seat.reportPostponed,
 		ApprovalPending: awaitingApproval(assembly.approvals),
@@ -194,6 +200,8 @@ func hostLabel(host string) string {
 
 type moveHosts struct {
 	hostPlacer
+
+	accounts hostAccountsReader
 }
 
 func (h moveHosts) Allow(session relocation.Session, host string) error {

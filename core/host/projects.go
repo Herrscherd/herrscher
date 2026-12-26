@@ -21,17 +21,21 @@ type projectHost struct {
 	writes   persistTracker
 }
 
+func newProjects(host projectHost) *projects.Projects {
+	return projects.New(projects.Needs{
+		Store:      host.store,
+		Acting:     host.acting,
+		CheckedOut: host.checkedOut,
+		Save:       host.save,
+		Now:        time.Now,
+	})
+}
+
 func mountProjects(reg *cli.Registry, host projectHost) error {
 	return projectscmd.Mount(reg, projectscmd.Needs{
 		Messages: host.messages,
 		Language: host.lang,
-		Projects: projects.New(projects.Needs{
-			Store:      host.store,
-			Acting:     host.acting,
-			CheckedOut: host.checkedOut,
-			Save:       host.save,
-			Now:        time.Now,
-		}),
+		Projects: newProjects(host),
 	})
 }
 

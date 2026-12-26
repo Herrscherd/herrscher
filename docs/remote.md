@@ -122,7 +122,8 @@ herrscher host start build1
   start of the same host while one is running. A command that exits with an error
   is reported with its exit code and its output, with the secrets masked.
 - `host list --json` marks a host that can be started with `"startable": true`.
-  The start command itself never appears in the list.
+  The start command itself never appears in the list. `startseconds` is the duration, in whole
+  seconds, of the last start that made the host answer; it is absent until a start is measured.
 
 - `host add` needs a project choice: `--allow-project` with the projects the host
   may run, or `--allow-all-projects` to allow every project on purpose. Without
@@ -180,6 +181,16 @@ busy session still refuses at once. A caller that goes away stops the wait too.
 (`TestE2EMovingASessionToTheHostAndBackKeepsItsWork`). Nothing moves a session on its own: the
 operator asks for it, and it runs only between two turns. A turn in progress, or messages still queued
 for the session, refuses the move before anything is touched.
+
+`herrscher session move --check --json` moves nothing and tells what the move would do. When the destination
+answers, the answer carries an `agent`: the backend of the session, whether it is `installed` there, the
+`account` the session uses and whether that account is `accountAvailable`. A field the host does not say is
+absent, never false. `resumesConversation` is true when the move keeps the conversation, the rule the move
+itself applies. With `--wait`, when the turn in progress would delay the move, `awaited` names the session
+and gives `seconds` left: the duration of its last turn minus the time the current turn has run, rounded up.
+`seconds` is absent when no turn has ended yet or when the running turn already exceeds the last one. The
+agent and the wait are read only for a caller who may act on the session, and the read of the destination
+is bounded to 30 seconds.
 
 A session can ask to move itself: when `--name` is the session the call runs in, the daemon checks the
 request as usual, replies at once that the move runs when this turn ends, and performs it after the turn,
@@ -273,6 +284,11 @@ herrscher session create --name x --host build1 --account perso
   `disconnected` or `unknown`. `--name` reads one host, `--json` gives the same data. The hosts are read
   at the same time, 20 seconds at most each, and a host that does not answer is reported on its own line.
   `account list` only reads this machine, so an unreachable host does not slow it down.
+- A connected account also carries its `login`, the identity its vendor CLI reports, when that CLI names one.
+  It is shown after the state in the text output and in the `login` field of `--json`, which is left out when
+  the login is unknown, when the account is not connected, or when the value is not a plain line of text of
+  at most 254 bytes. The login is not written to the logs nor to `health`. `host accounts --json` carries it
+  too, and that command is for the operator only, since it reads the accounts of every host.
 - `session create` says in its reply that the session runs on the host, and under which account.
 - A named account that the host does not have, or that its vendor CLI says is disconnected, is refused
   before anything is created, with the `account add` command that connects it. The same check runs when a

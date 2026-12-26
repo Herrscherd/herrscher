@@ -68,6 +68,9 @@ func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languag
 	if err := mountQueueFamily(reg, queueFamily{store: store, sessions: sessions, messages: messages, lang: lang}); err != nil {
 		return nil, err
 	}
+	if err := mountNoticeFamily(reg, noticeFamily{store: store, sessions: sessions}); err != nil {
+		return nil, err
+	}
 	reads, err := sessionReadCommands(sessionReadSource{
 		store: store, partDir: partDir, sessions: sessions, models: models, folds: folds, branches: branches,
 		overview: overviewSource{st: store, branches: branches, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen},

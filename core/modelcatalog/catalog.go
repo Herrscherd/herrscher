@@ -16,6 +16,8 @@ type Entry struct {
 	contracts.ModelSpec
 
 	Vendor   string
+	Maker    string
+	Access   string
 	Rates    Rates
 	HiddenBy HiddenBy
 }
@@ -53,10 +55,15 @@ func buildCatalog(plugins []contracts.Plugin, policy contracts.RoutePolicy, sour
 	owner := make(map[string]string)
 	out := []Entry{}
 	for idx := range plugins {
-		kind := plugins[idx].Manifest.Kind
+		plugin := &plugins[idx]
+		kind := plugin.Manifest.Kind
 		offered := view(servedModels(kind, policy, sources, owner), policy)
+		declared := checkDeclaration(plugin, offered, sources.notices)
 		for position := range offered {
-			out = append(out, sources.entryOf(kind, offered[position]))
+			entry := sources.entryOf(kind, declared.textsOf(offered[position]))
+			entry.Maker = declared.maker
+			entry.Access = declared.access
+			out = append(out, entry)
 		}
 	}
 	sort.SliceStable(out, func(left, right int) bool {
@@ -66,6 +73,39 @@ func buildCatalog(plugins []contracts.Plugin, policy contracts.RoutePolicy, sour
 		return out[left].ID < out[right].ID
 	})
 	return out
+}
+
+type checkedDeclaration struct {
+	maker, access string
+	textsValid    bool
+}
+
+func checkDeclaration(plugin *contracts.Plugin, models []contracts.ModelSpec, notices *onceNotices) checkedDeclaration {
+	kind := plugin.Manifest.Kind
+	checked := checkedDeclaration{textsValid: true}
+	if err := contracts.ValidateManifestFacts(plugin.Manifest); err != nil {
+		if notices.first("facts " + kind + " " + err.Error()) {
+			slog.Warn("backend maker or access rejected, not served", "vendor", kind, "err", err)
+		}
+	} else {
+		checked.maker = plugin.Manifest.Maker
+		checked.access = string(plugin.Manifest.Access)
+	}
+	if err := contracts.ValidateModelTexts(plugin.Catalog, models); err != nil {
+		checked.textsValid = false
+		if notices.first("texts " + kind + " " + err.Error()) {
+			slog.Warn("model descriptions rejected, not served", "vendor", kind, "err", err)
+		}
+	}
+	return checked
+}
+
+func (c checkedDeclaration) textsOf(model contracts.ModelSpec) contracts.ModelSpec {
+	if !c.textsValid {
+		model.Description = ""
+		model.Role = ""
+	}
+	return model
 }
 
 func (s Sources) entryOf(kind string, model contracts.ModelSpec) Entry {

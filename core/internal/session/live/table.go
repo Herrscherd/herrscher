@@ -168,6 +168,15 @@ func (t *Table) TurnStartedAt(name string) (time.Time, bool) {
 	return session.Engine.StartedAt()
 }
 
+// LastTurn gives how long the last turn of a session took, and whether one has ended.
+func (t *Table) LastTurn(name string) (time.Duration, bool) {
+	session := t.Lookup(name)
+	if session == nil {
+		return 0, false
+	}
+	return session.Engine.LastTurn()
+}
+
 // ActivityOf gives the last thought or status of the running turn of a session, and whether it has one.
 func (t *Table) ActivityOf(name string) (string, bool) {
 	session := t.Lookup(name)

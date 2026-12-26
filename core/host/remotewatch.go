@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"sync"
 	"time"
@@ -18,7 +19,10 @@ import (
 // AnnounceInterval is how often a plugin-host announces the memory it serves.
 const AnnounceInterval = 2 * time.Second
 
-const announceMargin = 500 * time.Millisecond
+const (
+	announceMargin   = 500 * time.Millisecond
+	announceLateness = time.Second
+)
 
 var (
 	errUnusableAnnouncement = localized.NewSentinel(clitext.HostFaultPluginAnnounceUnusable, "announcement lacks an instance id, a category or a host:port address")
@@ -31,7 +35,7 @@ type announcer struct {
 	addr     string
 }
 
-func (a announcer) String() string { return a.instance + " (" + a.addr + ")" }
+func (a announcer) String() string { return fmt.Sprintf("%q (%q)", a.instance, a.addr) }
 
 func announcerOf(announcement transport.Announcement) announcer {
 	return announcer{instance: announcement.InstanceID, addr: announcement.GrpcAddr}
@@ -41,16 +45,31 @@ type rivals struct {
 	first, second announcer
 }
 
+type hearing struct {
+	first, last time.Time
+}
+
+func (h hearing) outlives(other hearing) bool {
+	return h.last.Sub(other.first) > announceLateness
+}
+
+type heardMemory struct {
+	announced transport.Announcement
+	since     time.Time
+	clash     *rivals
+}
+
+func (m heardMemory) found() bool { return !m.since.IsZero() }
+
 type remoteWatch struct {
 	admit      func(addr string) bool
 	onRejected func(error)
 	instance   string
 	arrived    chan struct{}
 
-	mu         sync.Mutex
-	latest     transport.Announcement
-	superseded map[announcer]struct{}
-	clash      *rivals
+	mu       sync.Mutex
+	current  heardMemory
+	hearings map[announcer]hearing
 }
 
 func newRemoteWatch(instance string, admit func(addr string) bool, onRejected func(error)) *remoteWatch {
@@ -59,7 +78,7 @@ func newRemoteWatch(instance string, admit func(addr string) bool, onRejected fu
 		onRejected: onRejected,
 		instance:   instance,
 		arrived:    make(chan struct{}, 1),
-		superseded: make(map[announcer]struct{}),
+		hearings:   make(map[announcer]hearing),
 	}
 }
 
@@ -85,14 +104,34 @@ func (w *remoteWatch) awaits(announcement transport.Announcement) bool {
 func (w *remoteWatch) follow(announcement transport.Announcement) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	speaker, previous := announcerOf(announcement), announcerOf(w.latest)
-	if previous != speaker && previous != (announcer{}) {
-		w.superseded[previous] = struct{}{}
-		if _, stillAlive := w.superseded[speaker]; stillAlive && w.clash == nil {
-			w.clash = &rivals{first: speaker, second: previous}
-		}
+	now, speaker := time.Now(), announcerOf(announcement)
+	if speaker != announcerOf(w.current.announced) {
+		w.current.since = now
 	}
-	w.latest = announcement
+	w.current.announced = announcement
+	spoken, known := w.hearings[speaker]
+	if !known {
+		spoken.first = now
+	}
+	spoken.last = now
+	w.hearings[speaker] = spoken
+	if w.current.clash == nil {
+		w.current.clash = w.rivalsOf(speaker)
+	}
+}
+
+func (w *remoteWatch) rivalsOf(speaker announcer) *rivals {
+	spoken := w.hearings[speaker]
+	for other, heard := range w.hearings {
+		if other == speaker || !spoken.outlives(heard) || !heard.outlives(spoken) {
+			continue
+		}
+		if heard.first.Before(spoken.first) {
+			return &rivals{first: other, second: speaker}
+		}
+		return &rivals{first: speaker, second: other}
+	}
+	return nil
 }
 
 func (w *remoteWatch) check(announcement transport.Announcement) error {
@@ -109,27 +148,30 @@ func (w *remoteWatch) check(announcement transport.Announcement) error {
 	return nil
 }
 
-func (w *remoteWatch) memory() (announced transport.Announcement, found bool, clash *rivals) {
+func (w *remoteWatch) memory() heardMemory {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.latest, w.latest.InstanceID != "", w.clash
+	return w.current
 }
 
 func (r *Resolver) awaitMemory(ctx context.Context, watch *remoteWatch) (transport.Announcement, error) {
-	var settled <-chan time.Time
 	for {
-		announced, found, clash := watch.memory()
-		if clash != nil {
-			return transport.Announcement{}, r.rivalMemories(*clash)
+		heard := watch.memory()
+		if heard.clash != nil {
+			return transport.Announcement{}, r.rivalMemories(*heard.clash)
 		}
-		if found && settled == nil {
-			settled = time.After(r.settle)
+		var settled <-chan time.Time
+		if heard.found() {
+			left := r.settle - time.Since(heard.since)
+			if left <= 0 {
+				return heard.announced, nil
+			}
+			settled = time.After(left)
 		}
 		select {
 		case <-ctx.Done():
 			return transport.Announcement{}, r.noMemory(ctx.Err())
 		case <-settled:
-			return announced, nil
 		case <-watch.arrived:
 		}
 	}

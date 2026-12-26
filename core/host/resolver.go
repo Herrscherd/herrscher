@@ -25,6 +25,7 @@ const (
 	defaultRetryAttempts  = 5
 	defaultRetryBudget    = 20 * time.Second
 	defaultAttemptTimeout = 8 * time.Second
+	answerTimeout         = 5 * time.Second
 	retryBackoffBase      = 200 * time.Millisecond
 	retryBackoffMax       = 2 * time.Second
 	rejectionLogInterval  = time.Minute

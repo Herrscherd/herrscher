@@ -67,7 +67,7 @@ func (r *RemoteMemory) borrow(ctx context.Context) (contracts.Memory, io.Closer,
 	}
 	defer r.turn.Unlock()
 	if r.link != nil {
-		silence := resolver.checkAnswer(ctx, r.link.mem)
+		silence := checkAnswer(ctx, r.link.mem)
 		if silence == nil {
 			return r.link.mem, r.link.lend(), nil
 		}
@@ -170,8 +170,8 @@ func (r *Resolver) requireAnswer() {
 	}
 }
 
-func (r *Resolver) checkAnswer(ctx context.Context, mem contracts.Memory) error {
-	probe, cancel := context.WithTimeout(ctx, r.attemptTimeout)
+func checkAnswer(ctx context.Context, mem contracts.Memory) error {
+	probe, cancel := context.WithTimeout(ctx, answerTimeout)
 	defer cancel()
 	return silenceOf(probe, mem)
 }

@@ -49,8 +49,8 @@ func TestAnAnnouncementOfAnotherCategoryIsNotTheMemory(t *testing.T) {
 		Kind:       "banyan",
 		Category:   contracts.CategoryBackend,
 	})
-	if announced, found, _ := watch.memory(); found {
-		t.Fatalf("memory = %v, want none among the announcements of other categories", announced)
+	if heard := watch.memory(); heard.found() {
+		t.Fatalf("memory = %v, want none among the announcements of other categories", heard.announced)
 	}
 }
 
@@ -98,8 +98,8 @@ func TestRecordRefusesAnAnnouncementItCannotDial(t *testing.T) {
 			if !errors.Is(rejected, tc.want) {
 				t.Fatalf("rejected with %v, want %v", rejected, tc.want)
 			}
-			if kept, found, _ := watch.memory(); found {
-				t.Fatalf("a rejected announcement was kept: %v", kept)
+			if heard := watch.memory(); heard.found() {
+				t.Fatalf("a rejected announcement was kept: %v", heard.announced)
 			}
 		})
 	}

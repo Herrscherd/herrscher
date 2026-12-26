@@ -8,10 +8,13 @@ import (
 	"sync"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/foldertest"
 )
@@ -149,6 +152,34 @@ func TestSessionRelaunchRefusesASessionThatCanReceiveNoSoul(t *testing.T) {
 	}
 	if len(sup.restarted) != 0 {
 		t.Fatalf("a refused relaunch restarted the session %d times", len(sup.restarted))
+	}
+}
+
+func TestSessionRelaunchRefusesASessionThatIsNotReadyForOne(t *testing.T) {
+	cases := []struct {
+		name  string
+		state func(st *state.State) error
+		want  error
+	}{
+		{"archived", func(st *state.State) error { return st.SetArchived("s1", true) }, lifecycle.ErrRelaunchArchived},
+		{"with a turn in its queue", func(st *state.State) error {
+			_, err := st.AddParkedTurn("s1", parkedturns.Turn{ID: "1", Event: contracts.Event{T: eventwire.EventInput, Text: "next"}}, 8)
+			return err
+		}, lifecycle.ErrRelaunchQueued},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h, sup, st := relaunchHandler(t)
+			if err := tc.state(st); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := relaunchRun(h); !errors.Is(err, tc.want) {
+				t.Fatalf("err = %v, want %v", err, tc.want)
+			}
+			if len(sup.restarted) != 0 {
+				t.Fatalf("a refused relaunch restarted the session %d times", len(sup.restarted))
+			}
+		})
 	}
 }
 

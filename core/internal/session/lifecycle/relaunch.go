@@ -12,7 +12,7 @@ type Relaunched struct {
 	ResumesConversation bool
 }
 
-// Relaunch starts a session again in its own folder, on its own host and account, with the soul its agent holds now. The conversation its backend kept goes on with it. A session whose new start fails stays as it was.
+// Relaunch starts a session again in its own folder, on its own host and account, with the soul its agent holds now. The conversation its backend kept goes on with it. A session whose new start fails is started once more, and keeps its conversation.
 func (d *Desk) Relaunch(ctx context.Context, name string) (Relaunched, error) {
 	session, err := d.find(name)
 	if err != nil {

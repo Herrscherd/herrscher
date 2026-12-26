@@ -1256,9 +1256,10 @@ agent holds now. The engine restarts in the same worktree, on the same host and 
 the reply says whether the conversation is kept: with `--json` it returns `name` and
 `resumesConversation`. The conversation is kept when the session has a resume token. The
 command refuses an unknown session, an archived one, one with no agent, one that
-works in the repository itself, one in a turn, and one with turns waiting in its queue. A launch that fails leaves the session as it was, and
-the error says so. The session's soul fingerprint is recorded only once the new engine
-starts. `agent show <name> --json` lists, under `soulSessions`, the open sessions of the
+works in the repository itself, one in a turn, and one with turns waiting in its queue. When
+the new start fails, the session is started once more with its conversation and the error
+says so: its folder already holds the new soul, but the session stays listed under
+`soulSessions` until a relaunch succeeds. `agent show <name> --json` lists, under `soulSessions`, the open sessions of the
 agent that still run an older soul, as `name` and `title`, so a session shows up there from
 the moment its agent's soul changes until it is relaunched.
 

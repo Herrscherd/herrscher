@@ -60,6 +60,19 @@ func TestASoulChangedWhileASessionRunsMakesItAppearUntilItRelaunches(t *testing.
 	}
 }
 
+func TestASessionSeesNoStaleSessionOutsideItsOwnTree(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	for _, name := range []string{"caller", "stranger"} {
+		if err := st.AddSessionInSlot(state.Session{Name: name, Agent: soulAgentName, SoulFingerprint: agent.SoulFingerprint(oldSoul)}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stale := agentHost{store: st}.soulSessionsOf(sessionContext("caller")(), soulAgentName, agent.SoulFingerprint(newSoul))
+	if want := []agent.SoulSession{{Name: "caller", Title: "caller"}}; !slices.Equal(stale, want) {
+		t.Fatalf("stale sessions = %+v, want %+v", stale, want)
+	}
+}
+
 func soulNames(t *testing.T, roster *agent.Roster) []string {
 	t.Helper()
 	stale, err := roster.SoulSessions(context.Background(), soulAgentName)

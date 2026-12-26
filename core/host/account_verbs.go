@@ -15,6 +15,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
@@ -36,6 +37,7 @@ var (
 	errConversationAccount = localized.NewSentinel(clitext.HostFaultConversationAccount, "the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel")
 	errBackendCLIMissing   = localized.NewSentinel(clitext.HostFaultBackendCLIMissing, "the backend command of the session is not installed on this machine: install it, then retry")
 	errRemoteProfileAbsent = localized.NewSentinel(clitext.HostFaultRemoteProfileAbsent, "the account is not set up on the other machine: create it there and sign in, then retry")
+	errAccountDisconnected = localized.NewSentinel(clitext.HostFaultAccountDisconnected, "the vendor CLI of this machine says the account is not connected")
 	errRemoteAccount       = localized.NewSentinel(clitext.HostFaultRemoteAccount, "the other machine did not complete the account change, so the session is unchanged: check that the host is reachable and that its herrscher is installed, then retry")
 	errAccountSavedRestart = localized.NewSentinel(clitext.HostFaultAccountSavedRestart, "the account is already recorded, but the bridge did not restart: rerun the same command to retry the restart")
 	errAccountBadValue     = localized.NewSentinel(clitext.HostFaultAccountBadValue, "the account name is not a plain name: choose another account")
@@ -101,18 +103,26 @@ func (l localAccounts) uncarry(_ context.Context, profile, token string) error {
 }
 
 type remoteAccounts struct {
+	host   string
 	remote sessionmove.RemoteWorktree
 	bounds accountBounds
 }
 
-func newRemoteAccounts(remote sessionmove.RemoteWorktree) remoteAccounts {
-	return remoteAccounts{remote: remote, bounds: defaultAccountBounds()}
+func newRemoteAccounts(host string, remote sessionmove.RemoteWorktree) remoteAccounts {
+	return remoteAccounts{host: host, remote: remote, bounds: defaultAccountBounds()}
 }
 
 func (r remoteAccounts) check(ctx context.Context, profile string) error {
+	if _, err := contracts.ParseProfileName(profile); err != nil {
+		return errAccountBadValue
+	}
 	ctx, cancel := context.WithTimeout(ctx, r.bounds.check)
 	defer cancel()
-	return remoteAccountFault(r.remote.CheckProfile(ctx, profile))
+	err := r.remote.CheckProfile(ctx, profile)
+	if errors.Is(err, sessionmove.ErrProfileUnavailable) {
+		return &hostAccountError{Vendor: r.remote.Backend, Name: profile, Host: r.host}
+	}
+	return remoteAccountFault(err)
 }
 
 func (r remoteAccounts) carry(ctx context.Context, from, target, token, copyToken string) (string, error) {
@@ -168,7 +178,7 @@ func listSessionAccounts(messages *clitext.Messages, lang i18n.Language, store *
 	}
 	text := messages.For(lang)
 	if !usesLocalAccounts(&sess) {
-		return text.Text(clitext.SessionAccountsOfHost, clitext.Params{clitext.ParamHost: sess.Host, clitext.ParamAccount: accountLabel(text, sess.Account)}), nil
+		return text.Text(clitext.SessionAccountsOfHost, clitext.Params{clitext.ParamHost: sess.Host, clitext.ParamAccount: accountlist.Label(text, sess.Account)}), nil
 	}
 	root, err := accountRoot(messages, BackendRequest{})
 	if err != nil {
@@ -293,17 +303,7 @@ func accountChangeNotice(messages *clitext.Messages, lang i18n.Language, name, p
 	if fresh {
 		key = clitext.SessionAccountNoticeFresh
 	}
-	return text.Text(key, clitext.Params{clitext.ParamName: name, clitext.ParamAccount: accountLabel(text, profile)})
-}
-
-func accountLabel(text *clitext.Translator, profile string) string {
-	switch profile {
-	case noProfileChoice:
-		return text.Text(clitext.SessionAccountVendorDefault, nil)
-	case nativeChoice:
-		return text.Text(clitext.SessionAccountNative, nil)
-	}
-	return profile
+	return text.Text(key, clitext.Params{clitext.ParamName: name, clitext.ParamAccount: accountlist.Label(text, profile)})
 }
 
 func accountChangeCarries(sess state.Session, profile string, fresh bool) bool {

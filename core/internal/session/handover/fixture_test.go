@@ -41,9 +41,10 @@ type world struct {
 	sendErr    error
 	forgets    bool
 
-	asked  []string
-	opened []Opening
-	sent   []sentMessage
+	checked []Opening
+	asked   []string
+	opened  []Opening
+	sent    []sentMessage
 }
 
 func newWorld(sessions ...Session) *world {
@@ -102,7 +103,10 @@ func (w *world) CheckHost(host string) error {
 	return nil
 }
 
-func (w *world) CheckAccount(Opening) error { return w.accountErr }
+func (w *world) CheckAccount(_ context.Context, opening Opening) error {
+	w.checked = append(w.checked, opening)
+	return w.accountErr
+}
 
 func (w *world) Open(_ context.Context, opening Opening) (string, error) {
 	if w.openErr != nil {

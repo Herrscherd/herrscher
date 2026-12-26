@@ -68,6 +68,25 @@ func TestASessionThatCannotResumeIsHandedItsConversation(t *testing.T) {
 	}
 }
 
+func TestAMoveRefusedByTheAccountTouchesNeitherSide(t *testing.T) {
+	session := onOrigin()
+	session.Account = "perso"
+	w := newWorld(session)
+	w.accountErr = errAccount
+	if _, err := w.move(t, "spare"); !errors.Is(err, errAccount) {
+		t.Fatalf("move err = %v, want the refusal of the account", err)
+	}
+	if want := []string{"perso@spare"}; !slices.Equal(w.checked, want) {
+		t.Fatalf("accounts checked = %v, want %v", w.checked, want)
+	}
+	if steps := w.steps.told(); len(steps) != 0 || len(w.restarts) != 0 || w.session != session {
+		t.Fatalf("a refused move acted: steps %v, restarts %v, session %+v", steps, w.restarts, w.session)
+	}
+	if w.held != 0 || w.places != 0 {
+		t.Fatalf("a refused move still holds the session %d time(s) and %d place(s)", w.held, w.places)
+	}
+}
+
 func TestAMoveIsRefusedBeforeItTouchesAnything(t *testing.T) {
 	scratch := onOrigin()
 	scratch.Worktree = ""

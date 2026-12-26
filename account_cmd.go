@@ -13,13 +13,13 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonproxy"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
-	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
 const accountArgCount = 2
@@ -29,7 +29,7 @@ var errAccountUsage = errors.New("account usage")
 func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages) host.TerminalRuns {
 	runs := host.TerminalRuns{
 		host.TerminalKey("account", "list"):                              accountListRun(messages),
-		host.TerminalKey("account", "add"):                               accountAddRun(messages),
+		host.TerminalKey("account", "add"):                               accountAddRun(layout, messages),
 		host.TerminalKey("account", "remove"):                            accountRemoveRun(messages),
 		host.TerminalKey("account", "default"):                           accountDefaultRun(messages),
 		host.TerminalKey(connectVerb, connectSubStatus):                  connectTerminalRun(messages, connectVerb, connectSubStatus),
@@ -44,18 +44,28 @@ func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages) hos
 
 func accountListRun(messages *clitext.Messages) host.TerminalRun {
 	return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-		return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
-			return listAccounts(ctx, messages, store, os.Stdout)
+		var listed accountlist.List
+		err := accountStoreRun(messages, func(store accounts.Store) error {
+			surveyed, err := store.Survey(ctx, accounts.OSRunner)
+			listed = surveyed
+			return err
 		})
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		return contracts.DataResult(listed), nil
 	}
 }
 
-func accountAddRun(messages *clitext.Messages) host.TerminalRun {
+func accountAddRun(layout host.RuntimeLayout, messages *clitext.Messages) host.TerminalRun {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
 			vendor, name, err := accountArgs(messages, input.Rest)
 			if err != nil {
 				return err
+			}
+			if remote := input.Get(host.ParamAccountHost); remote != "" {
+				return addAccountOn(ctx, layout, messages, remote, vendor, name)
 			}
 			return addAccount(ctx, messages, store, vendor, name, modelReload(messages), os.Stdin, os.Stdout)
 		})
@@ -136,49 +146,26 @@ func writeText(output io.Writer, translator *clitext.Translator, key clitext.Key
 	return emitf(output, "%s\n", text)
 }
 
-func listAccounts(ctx context.Context, messages *clitext.Messages, store accounts.Store, output io.Writer) error {
-	translator := messages.For(clitext.ClientLanguage())
-	profiles, err := store.List()
+func addAccountOn(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, remote, vendor string, name contracts.ProfileName) error {
+	login, err := host.AccountLoginOn(ctx, layout, messages, remote, vendor, name)
 	if err != nil {
 		return err
 	}
-	native := translator.Text(clitext.AccountNativeLabel, nil)
-	for _, vendor := range declaration.ProfileKinds() {
-		if err := emitf(output, "%-8s %-10s %s\n", vendor, native, loginState(ctx, translator, vendor, nil)); err != nil {
-			return err
-		}
+	login.Stdin, login.Stdout, login.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if runErr := login.Run(); runErr != nil {
+		return messages.CausedFailure(clitext.ClientLanguage(), runErr, clitext.AccountHostLoginFailed, clitext.Params{
+			clitext.ParamVendor: vendor,
+			clitext.ParamName:   string(name),
+			clitext.ParamHost:   remote,
+		})
 	}
-	for _, profile := range profiles {
-		env, err := declaration.ProfileEnv(profile.Vendor, profile.Dir)
-		if err != nil {
-			continue
-		}
-		marker := ""
-		if profile.Default {
-			marker = " " + translator.Text(clitext.DefaultMarker, nil)
-		}
-		if err := emitf(output, "%-8s %-10s %s%s\n", termpaint.Escape(profile.Vendor).String(), termpaint.Escape(profile.Name).String(), loginState(ctx, translator, profile.Vendor, env), marker); err != nil {
-			return err
-		}
-	}
-	return translator.Err()
-}
-
-func loginState(ctx context.Context, translator *clitext.Translator, vendor string, env map[string]string) string {
-	connected, err := accounts.Status(ctx, accounts.OSRunner, vendor, env)
-	switch {
-	case err != nil:
-		return translator.Text(clitext.AccountStateUnknown, nil)
-	case connected:
-		return translator.Text(clitext.AccountStateConnected, nil)
-	}
-	return translator.Text(clitext.AccountStateDisconnected, nil)
+	return nil
 }
 
 func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.Store, vendor string, name contracts.ProfileName, reload func(context.Context, string) string, input io.Reader, output io.Writer) error {
 	lang := clitext.ClientLanguage()
 	translator := messages.For(lang)
-	dir, err := store.Create(vendor, name)
+	dir, err := store.OpenForLogin(ctx, accounts.OSRunner, vendor, name)
 	if err != nil {
 		return err
 	}
@@ -201,7 +188,7 @@ func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.
 	if err := writeText(output, translator, clitext.AccountAdded, clitext.Params{
 		clitext.ParamVendor: vendor,
 		clitext.ParamName:   string(name),
-		clitext.ParamState:  loginState(ctx, translator, vendor, env),
+		clitext.ParamState:  accounts.StateOf(ctx, accounts.OSRunner, vendor, env).Text(translator),
 	}); err != nil {
 		return err
 	}

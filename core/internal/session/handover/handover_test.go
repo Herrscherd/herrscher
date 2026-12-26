@@ -67,6 +67,9 @@ func TestTheNewSessionOpensAsOrdered(t *testing.T) {
 			if !slices.Equal(w.opened, []Opening{tc.want}) || done.Account != tc.want.Account {
 				t.Fatalf("opened = %+v on account %q, want %+v", w.opened, done.Account, tc.want)
 			}
+			if !slices.Equal(w.checked, []Opening{tc.want}) {
+				t.Fatalf("account checked for %+v, want %+v", w.checked, tc.want)
+			}
 		})
 	}
 }

@@ -66,7 +66,7 @@ type Sessions interface {
 // Openings opens the new session. RefusesAccount tells whether err refuses the account an opening asked for.
 type Openings interface {
 	CheckHost(host string) error
-	CheckAccount(opening Opening) error
+	CheckAccount(ctx context.Context, opening Opening) error
 	Open(ctx context.Context, opening Opening) (string, error)
 	RefusesAccount(err error) bool
 }
@@ -100,7 +100,7 @@ func (d *Desk) HandOver(ctx context.Context, order Order) (Handover, error) {
 		return Handover{}, err
 	}
 	opening := order.opening(source)
-	if err := d.needs.Openings.CheckAccount(opening); err != nil {
+	if err := d.needs.Openings.CheckAccount(ctx, opening); err != nil {
 		return Handover{}, d.explain(order, opening, err)
 	}
 	if order.Caller != "" {

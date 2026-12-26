@@ -90,6 +90,7 @@ func (m movingSessions) Find(name string) (relocation.Session, error) {
 		Worktree:    sess.Worktree,
 		RunDir:      sess.Dir,
 		Backend:     sess.Vendor,
+		Account:     sess.Account,
 		ResumeToken: sess.ResumeToken,
 	}, nil
 }
@@ -184,6 +185,13 @@ func (h moveHosts) Allow(session relocation.Session, host string) error {
 		return fleet.NotRegistered(h.st.SnapshotHosts(), host)
 	}
 	return registered.CheckProject(session.Project)
+}
+
+func (h moveHosts) AllowAccount(ctx context.Context, session relocation.Session, host string) error {
+	if host == "" {
+		return checkAccountChoice(ctx, localAccounts{messages: h.messages, vendor: session.Backend}, session.Account)
+	}
+	return h.CheckAccount(ctx, host, session.Backend, session.Account)
 }
 
 func (h moveHosts) Reserve(ctx context.Context, host string) (func(), error) {

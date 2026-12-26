@@ -139,6 +139,10 @@ func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, er
 	if err != nil {
 		return RevocationNotRequired, err
 	}
+	err = s.posted.load()
+	if err != nil {
+		return RevocationNotRequired, err
+	}
 	deadline := time.Now().Add(s.forgetBound)
 	finish, cancel := context.WithDeadline(context.WithoutCancel(ctx), deadline)
 	defer cancel()
@@ -166,10 +170,13 @@ func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, er
 	if err := s.connector.Forget(finish, config); err != nil {
 		return outcome, removeAgain(finish, name, err)
 	}
+	s.posted.forget(name)
+	if err := s.posted.save(); err != nil {
+		return outcome, errors.Join(ErrRemoveAgain, err)
+	}
 	if err := s.catalog.Remove(finish, name); err != nil {
 		return outcome, errors.Join(ErrRemoveAgain, err)
 	}
-	s.posted.forget(name)
 	return outcome, nil
 }
 

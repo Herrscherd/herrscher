@@ -25,7 +25,7 @@ type handoverAssembly struct {
 	store        *state.State
 	sessions     *sessionTable
 	ask          func(ctx context.Context, session, task string) (string, error)
-	checkAccount func(input contracts.Input) error
+	checkAccount func(ctx context.Context, input contracts.Input) error
 }
 
 func sessionHandoffCmd(name func(string) contracts.Name, assembly handoverAssembly) contracts.LeafNode {
@@ -83,7 +83,7 @@ type handoverOpenings struct {
 	messages     *clitext.Messages
 	reg          *cli.Registry
 	store        *state.State
-	checkAccount func(input contracts.Input) error
+	checkAccount func(ctx context.Context, input contracts.Input) error
 }
 
 func (o handoverOpenings) CheckHost(host string) error {
@@ -96,8 +96,8 @@ func (o handoverOpenings) CheckHost(host string) error {
 	return nil
 }
 
-func (o handoverOpenings) CheckAccount(opening handover.Opening) error {
-	return o.checkAccount(creationInput(opening))
+func (o handoverOpenings) CheckAccount(ctx context.Context, opening handover.Opening) error {
+	return o.checkAccount(ctx, creationInput(opening))
 }
 
 func (o handoverOpenings) Open(ctx context.Context, opening handover.Opening) (string, error) {
@@ -107,7 +107,7 @@ func (o handoverOpenings) Open(ctx context.Context, opening handover.Opening) (s
 
 func (handoverOpenings) RefusesAccount(err error) bool {
 	return errors.Is(err, accounts.ErrNotFound) || errors.Is(err, manager.ErrAccountVendor) ||
-		errors.Is(err, manager.ErrAccountRemote)
+		errors.Is(err, manager.ErrAccountRemote) || errors.Is(err, errRemoteProfileAbsent)
 }
 
 func creationInput(opening handover.Opening) contracts.Input {

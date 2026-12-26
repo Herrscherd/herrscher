@@ -20,7 +20,7 @@ const (
 )
 
 // Session is a session as its move sees it. Host is empty for the machine the daemon runs on, RunDir is where its agent
-// runs, and Backend keeps its conversation under ResumeToken.
+// runs, and Backend keeps its conversation under ResumeToken, signed in as Account.
 type Session struct {
 	Name        string
 	Host        string
@@ -29,6 +29,7 @@ type Session struct {
 	Worktree    string
 	RunDir      string
 	Backend     string
+	Account     string
 	ResumeToken string
 }
 
@@ -77,9 +78,11 @@ type Sides struct {
 }
 
 // Hosts is what a move asks of the hosts, named as Session.Host names them. Allow refuses a host that may not hold the
-// session, and Reserve keeps a place on a host until the returned function is called.
+// session, AllowAccount a host where the account of the session cannot be used, and Reserve keeps a place on a host until
+// the returned function is called.
 type Hosts interface {
 	Allow(session Session, host string) error
+	AllowAccount(ctx context.Context, session Session, host string) error
 	Reserve(ctx context.Context, host string) (release func(), err error)
 	Sides(session Session, host string) (Sides, error)
 }
@@ -189,6 +192,9 @@ func (m *Mover) carry(ctx context.Context, request Request) (Receipt, error) {
 	defer leave()
 	sides, err := m.needs.Hosts.Sides(session, request.Host)
 	if err != nil {
+		return Receipt{}, err
+	}
+	if err = m.needs.Hosts.AllowAccount(ctx, session, request.Host); err != nil {
 		return Receipt{}, err
 	}
 	destination := Place{Host: request.Host, Worktree: sides.Worktree}

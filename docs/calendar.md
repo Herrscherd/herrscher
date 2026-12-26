@@ -84,14 +84,23 @@ A notice without identifier is refused: the host cannot acknowledge it, so it
 would be returned forever. The host reports the refusal as a warning and posts
 nothing for it.
 
-Once the host has posted a notice, it keeps its identifier in memory and calls
-`Acknowledge` with the identifiers it has posted. While the acknowledgement
-fails, the host retries it at each period and does not post those notices
-again. A notice that cannot be posted, because no session reaches the operator
-or the post does not land, is not kept: the connector returns it at each period
-until it is posted. The state lives in the connector, not in the host: a
-reminder that came due while the daemon was down is announced once the operator
-can be reached.
+Once the host has posted a notice, it writes its identifier to
+`posted-notices.json` in the family directory and calls `Acknowledge` with the
+identifiers it has posted. While the acknowledgement fails, the host retries it
+at each period and does not post those notices again, even after a restart of
+the daemon. The identifier leaves the file once the connector has accepted the
+acknowledgement. A notice that cannot be posted, because no session reaches the
+operator or the post does not land, is not kept: the connector returns it at
+each period until it is posted. What is due lives in the connector, and the host
+keeps only the identifiers still to acknowledge: a reminder that came due while
+the daemon was down is announced once the operator can be reached.
+
+When `posted-notices.json` cannot be read, the host reports a warning at each
+period and posts no notice of the family, since it cannot tell which ones the
+operator has already read. When it cannot be written, the notice is posted all
+the same, a warning is reported, and the write is retried at the next period.
+To repair a file that stays unreadable, delete it: at the next period, the
+notices still to acknowledge are posted once more.
 
 A post that returns an error is not a post, even with an identifier: the notice
 is not acknowledged, and the host withdraws at once the message that the post
@@ -144,15 +153,19 @@ resets it, so the warning may come again after a restart while the refusal
 lasts. A gateway that never comes back keeps the withdrawal pending, with that
 warning, until it returns or the operator removes the message by hand.
 
-Removing an instance retries its pending withdrawals once and drops their
-identifiers from memory, and the operator is warned about those that reached
-the threshold. A withdrawal refused at that point is still recorded in the
-ledger as above, and is retried at the next start.
+Removing an instance erases its identifiers from `posted-notices.json`. While
+that file cannot be read, the removal is refused before anything is revoked or
+forgotten. The removal also retries the pending withdrawals of the instance once
+and drops their identifiers from memory, and the operator is warned about those
+that reached the threshold. A withdrawal refused at that point is still recorded
+in the ledger as above, and is retried at the next start.
 
-A restart of the daemon forgets the identifiers kept in memory, except those of
-the refused withdrawals recorded in the ledger. The one case that otherwise
-repeats a notice is a post that landed while its acknowledgement was lost: the
-connector returns it again after the restart and it is posted once more.
+The one case that repeats a notice is a daemon killed between the post and the
+write of its identifier, or while that write fails: the connector returns the
+notice after the restart and it is posted once more. An acknowledgement may
+reach the connector twice, when the daemon is killed before it notes that the
+first one was accepted, so `Acknowledge` must accept an identifier it already
+knows.
 
 The calendar uses this for reminders: `calendar remind` keeps a reminder in the
 family directory, `calendar reminders` lists the pending ones with the fired
@@ -166,8 +179,10 @@ It uses it for meetings too: shortly before a meeting starts, one notice gives
 its title, its start, the sessions you linked to it and the number of recent
 mails about it. Those mails come only from the [mail](mail.md) instances named
 in the `mail_instances` setting of the calendar, which the plugin reaches
-through the host. The conditions a mail must meet are in the documentation of
-the plugin.
+through the host. When that search could not cover every guest or every mail,
+the notice says it was partial. A meeting announced then moved or cancelled
+before its start has its notice withdrawn. The conditions a mail must meet are
+in the documentation of the plugin.
 
 Two choices are deliberate. The notice goes to the first session that reaches
 the operator, in the order the host lists them, and not to every session, so

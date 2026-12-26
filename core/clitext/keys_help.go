@@ -51,6 +51,8 @@ const (
 	CmdParamHostAddName                   = "cli.help.param.host.add.name"
 	CmdParamHostAddSSH                    = "cli.help.param.host.add.ssh"
 	CmdParamHostAddWorkspace              = "cli.help.param.host.add.workspace"
+	CmdParamAccountAddHost                = "cli.help.param.account.add.host"
+	CmdParamHostAccountsName              = "cli.help.param.host.accounts.name"
 	CmdParamHostCheckName                 = "cli.help.param.host.check.name"
 	CmdParamMemoryLocateKey               = "cli.help.param.memory.locate.key"
 	CmdParamMemoryListLimit               = "cli.help.param.memory.list.limit"
@@ -224,6 +226,8 @@ func helpKeys() map[Key][]string {
 		CmdParamHostAddName:                                  nil,
 		CmdParamHostAddSSH:                                   nil,
 		CmdParamHostAddWorkspace:                             nil,
+		CmdParamAccountAddHost:                               nil,
+		CmdParamHostAccountsName:                             nil,
 		CmdParamHostCheckName:                                nil,
 		CmdParamMemoryLocateKey:                              nil,
 		CmdParamMemoryListLimit:                              nil,

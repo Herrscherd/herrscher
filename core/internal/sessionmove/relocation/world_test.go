@@ -27,6 +27,7 @@ var (
 	errDenied  = errors.New("the caller may not write in the project")
 	errNoHost  = errors.New("no such host")
 	errNoPlace = errors.New("the host is full")
+	errAccount = errors.New("the account is not signed in on the host")
 )
 
 type journal struct {
@@ -115,6 +116,8 @@ type world struct {
 	held       int
 
 	allowErr   error
+	accountErr error
+	checked    []string
 	reserveErr error
 	places     int
 	reserved   int
@@ -228,6 +231,13 @@ func (w *world) Allow(relocation.Session, string) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.allowErr
+}
+
+func (w *world) AllowAccount(_ context.Context, session relocation.Session, host string) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.checked = append(w.checked, session.Account+"@"+host)
+	return w.accountErr
 }
 
 func (w *world) Reserve(context.Context, string) (func(), error) {

@@ -173,7 +173,7 @@ func (p hostPlacer) CheckAccount(ctx context.Context, name, vendor, profile stri
 	if err != nil {
 		return err
 	}
-	return checkAccountChoice(ctx, newRemoteAccounts(remote), profile)
+	return checkAccountChoice(ctx, newRemoteAccounts(name, remote), profile)
 }
 
 func (p hostPlacer) accountEndFor(sess state.Session) (accountEnd, error) {
@@ -184,7 +184,7 @@ func (p hostPlacer) accountEndFor(sess state.Session) (accountEnd, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newRemoteAccounts(remote), nil
+	return newRemoteAccounts(sess.Host, remote), nil
 }
 
 func (p hostPlacer) remoteWorktreeOn(hostName, project, dir, backend string) (sessionmove.RemoteWorktree, error) {

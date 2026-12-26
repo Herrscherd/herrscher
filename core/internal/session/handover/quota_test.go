@@ -83,7 +83,11 @@ func TestATreeHandsOverOnceAtATime(t *testing.T) {
 				_, err := desk.HandOver(t.Context(), ownHandover("alpha", "first"))
 				first <- err
 			}()
-			<-started
+			select {
+			case <-started:
+			case err := <-first:
+				t.Fatalf("the first handover ended before its brief: %v", err)
+			}
 			_, err := desk.HandOver(t.Context(), ownHandover(second, "second"))
 			close(finish)
 			if !errors.Is(err, ErrBusy) {

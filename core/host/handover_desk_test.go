@@ -20,7 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func acceptAnyAccount(contracts.Input) error { return nil }
+func acceptAnyAccount(context.Context, contracts.Input) error { return nil }
 
 type handoverHost struct {
 	assembly handoverAssembly
@@ -134,6 +134,7 @@ func TestOnlyARefusalOfTheAccountIsBlamedOnIt(t *testing.T) {
 		{accounts.ErrNotFound, true},
 		{manager.ErrAccountVendor, true},
 		{manager.ErrAccountRemote, true},
+		{&hostAccountError{Vendor: "banyan", Name: "work", Host: "box"}, true},
 		{context.Canceled, false},
 	} {
 		if got := (handoverOpenings{}).RefusesAccount(fmt.Errorf("refused: %w", tc.err)); got != tc.want {
@@ -148,14 +149,23 @@ func TestTheHandedSessionSpeaksItsOwnLanguageOrTheOperators(t *testing.T) {
 		state.Session{Person: authz.LocalPersonID, Name: "own", Language: "fr"},
 		state.Session{Person: authz.LocalPersonID, Name: "bare"},
 	)
-	handed := handedSessions{store: store, lang: fixedLanguage(i18n.English)}
-	for name, want := range map[string]i18n.Language{"own": i18n.French, "bare": i18n.English} {
-		session, found := handed.Find(name)
-		if !found || session.Language != want {
-			t.Fatalf("%s = %+v, found = %v, want it in %v", name, session, found, want)
+	for _, tc := range []struct {
+		session  string
+		operator i18n.Language
+		want     i18n.Language
+	}{
+		{"own", i18n.English, i18n.French},
+		{"bare", i18n.English, i18n.English},
+		{"bare", i18n.French, i18n.French},
+		{"bare", 0, 0},
+	} {
+		handed := handedSessions{store: store, lang: fixedLanguage(tc.operator)}
+		session, found := handed.Find(tc.session)
+		if !found || session.Language != tc.want {
+			t.Fatalf("%s under %v = %+v, found = %v, want it in %v", tc.session, tc.operator, session, found, tc.want)
 		}
 	}
-	if session, found := handed.Find("ghost"); found {
+	if session, found := (handedSessions{store: store, lang: testLanguage()}).Find("ghost"); found {
 		t.Fatalf("ghost = %+v, want no session", session)
 	}
 }
@@ -164,13 +174,48 @@ func TestARemoteAccountIsRefusedWithTheCommandToRetry(t *testing.T) {
 	source := handedSource()
 	source.Account = "work"
 	h := newHandoverHost(t, source)
-	h.assembly.checkAccount = func(contracts.Input) error { return manager.ErrAccountRemote }
+	h.assembly.checkAccount = func(context.Context, contracts.Input) error { return manager.ErrAccountRemote }
 	_, err := h.run(WithLocalOperator(t.Context()), t, map[string]string{paramName: "alpha", "to": "beta"})
 	if !errors.Is(err, manager.ErrAccountRemote) || !strings.Contains(err.Error(), `herrscher session handoff --name alpha --to beta --account ""`) {
 		t.Fatalf("err = %v, want the refused account and the command to retry", err)
 	}
 	if len(h.briefed) != 0 || len(h.created) != 0 {
 		t.Fatalf("briefed %v and created %v, want nothing", h.briefed, h.created)
+	}
+}
+
+func TestTheAccountMissingOnAHostIsRefusedWithTheCommandThatSignsItIn(t *testing.T) {
+	source := handedSource()
+	source.Account = "work"
+	h := newHandoverHost(t, source)
+	h.assembly.checkAccount = func(context.Context, contracts.Input) error {
+		return &hostAccountError{Vendor: "banyan", Name: "work", Host: "box"}
+	}
+	_, err := h.run(WithLocalOperator(t.Context()), t, map[string]string{paramName: "alpha", "to": "beta"})
+	if !errors.Is(err, errRemoteProfileAbsent) {
+		t.Fatalf("err = %v, want the refusal of the account", err)
+	}
+	for _, want := range []string{`inherited from session "alpha"`, "herrscher account add banyan work --host box"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("err = %q, want it to contain %q", err, want)
+		}
+	}
+}
+
+func TestTheAccountIsCheckedForTheCallerOfTheHandoff(t *testing.T) {
+	for _, caller := range []authz.Principal{{ID: "chat:2"}, authz.SessionPrincipal("alpha")} {
+		h := newHandoverHost(t, handedSource())
+		var seen string
+		h.assembly.checkAccount = func(ctx context.Context, _ contracts.Input) error {
+			seen = contracts.PrincipalFrom(ctx)
+			return nil
+		}
+		if _, err := h.run(authz.WithPrincipal(t.Context(), caller), t, map[string]string{paramName: "alpha", "to": "beta"}); err != nil {
+			t.Fatal(err)
+		}
+		if seen != caller.ID {
+			t.Fatalf("the account was checked for %q, want %q", seen, caller.ID)
+		}
 	}
 }
 

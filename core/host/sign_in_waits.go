@@ -1,26 +1,18 @@
 package host
 
 import (
-	"errors"
 	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/bridge"
+
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-type signInWait struct {
-	session string
-	vendor  string
-	account string
-	since   time.Time
-}
-
 type signInWaits struct {
-	mu    sync.Mutex
-	waits map[string]signInWait
+	mu     sync.Mutex
+	failed map[string]time.Time
 }
 
 func (w *signInWaits) clear(session string) {
@@ -29,50 +21,48 @@ func (w *signInWaits) clear(session string) {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	delete(w.waits, session)
+	delete(w.failed, session)
 }
 
-func (w *signInWaits) observe(sess state.Session, err error, now time.Time) {
-	if w == nil || !refusesSignIn(err) {
+func (w *signInWaits) fail(session string, at time.Time) {
+	if w == nil {
 		return
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.waits == nil {
-		w.waits = make(map[string]signInWait)
+	if w.failed == nil {
+		w.failed = make(map[string]time.Time)
 	}
-	w.waits[sess.Name] = signInWait{session: sess.Name, vendor: sess.Vendor, account: sess.Account, since: now}
+	w.failed[session] = at
 }
 
-func (w *signInWaits) waiting(vendor string) *health.WaitingSession {
+func (w *signInWaits) waiting(sessions []state.Session, vendor string, account contracts.ProfileName, isDefault bool) *health.WaitingSession {
 	if w == nil {
 		return nil
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	var oldest *signInWait
-	for _, wait := range w.waits {
-		if wait.vendor != vendor {
+	var oldest *state.Session
+	var since time.Time
+	for index := range sessions {
+		sess := &sessions[index]
+		at, failed := w.failed[sess.Name]
+		if !failed || !waitsOn(sess, vendor, account, isDefault) {
 			continue
 		}
-		if oldest == nil || wait.before(*oldest) {
-			oldest = &wait
+		if oldest == nil || at.Before(since) || (at.Equal(since) && sess.Name < oldest.Name) {
+			oldest, since = sess, at
 		}
 	}
 	if oldest == nil {
 		return nil
 	}
-	return &health.WaitingSession{Session: oldest.session, Account: oldest.account}
+	return &health.WaitingSession{Session: oldest.Name, Account: oldest.Account}
 }
 
-func (w signInWait) before(other signInWait) bool {
-	if !w.since.Equal(other.since) {
-		return w.since.Before(other.since)
+func waitsOn(sess *state.Session, vendor string, account contracts.ProfileName, isDefault bool) bool {
+	if sess.Vendor != vendor || sess.Archived || !usesLocalAccounts(sess) {
+		return false
 	}
-	return w.session < other.session
-}
-
-func refusesSignIn(err error) bool {
-	failed, ok := errors.AsType[*bridge.TurnFailedError](err)
-	return ok && (failed.Notice().Code == contracts.CodeHealthNotLoggedIn || errors.Is(failed, contracts.ErrSignedOut))
+	return sess.Account == string(account) || (isDefault && sess.Account == "")
 }

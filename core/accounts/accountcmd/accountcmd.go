@@ -14,7 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
-const ArgCount = 2
+const argCount = 2
 
 var errUsage = errors.New("account usage")
 
@@ -30,7 +30,7 @@ type Needs struct {
 
 // Target reads the vendor and the profile name a command names.
 func Target(messages *clitext.Messages, lang i18n.Language, args []string) (string, contracts.ProfileName, error) {
-	if len(args) != ArgCount {
+	if len(args) != argCount {
 		return "", "", messages.Failure(lang, errUsage, clitext.AccountUsage, nil)
 	}
 	if _, err := declaration.HomeEnv(args[0]); err != nil {
@@ -158,14 +158,14 @@ func (n Needs) DefaultRun(ctx context.Context, input contracts.Input) (contracts
 
 // LabelRest names an account from the words of a command: the vendor, the profile, then the text of the name.
 func (n Needs) LabelRest(ctx context.Context, args []string) (string, error) {
-	if len(args) < ArgCount {
+	if len(args) < argCount {
 		return "", n.Messages.Failure(n.Lang(), errUsage, clitext.AccountUsage, nil)
 	}
-	vendor, name, err := Target(n.Messages, n.Lang(), args[:ArgCount])
+	vendor, name, err := Target(n.Messages, n.Lang(), args[:argCount])
 	if err != nil {
 		return "", err
 	}
-	return n.Label(ctx, vendor, name, strings.Join(args[ArgCount:], " "))
+	return n.Label(ctx, vendor, name, strings.Join(args[argCount:], " "))
 }
 
 // LabelRun is the run of the command that names an account.

@@ -340,6 +340,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		connectors: deps.connectors,
 		compaction: settings.compaction,
 		turnWaits:  sessions.turnWaits,
+		store:      store,
 	})))
 	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.folds), withResumeClaims(deps.handler.ClaimResumedWorkdir), withModels(options.Models))
 	runningHub.deviceSpans = telemetry

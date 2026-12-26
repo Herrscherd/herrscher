@@ -30,7 +30,7 @@ type Needs struct {
 	RemoteMemory   func(ctx context.Context) health.RemoteMemory
 	Compactors     []string
 	Compactions    func() CompactionHistory
-	WaitingSession func(vendor string) *health.WaitingSession
+	WaitingSession func(vendor string, account contracts.ProfileName, isDefault bool) *health.WaitingSession
 }
 
 // KeyProxy is the served key proxy: its address and the pool of keys of each provider.

@@ -9865,12 +9865,12 @@
   {
     "id": "cli.account.unlabeled",
     "description": "Confirmation: the display name of an account was cleared",
-    "other": "{{.Vendor}}/{{.Name}} has no name"
+    "other": "{{.Vendor}}/{{.Name}} no longer has a display name"
   },
   {
     "id": "cli.account.label_invalid",
     "description": "Error: a display name is too long or holds a control character (Count is the longest length)",
-    "other": "the account name is at most {{.Count}} characters long and holds no control character"
+    "other": "the account name is at most {{.Count}} characters long and holds no control or invisible character"
   },
   {
     "id": "cli.help.cmd.account.label",

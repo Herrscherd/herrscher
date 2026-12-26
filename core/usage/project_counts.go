@@ -16,32 +16,38 @@ type Attachment struct {
 	Archived  bool
 }
 
-// CountProjects lists, sorted and without repeats, the projects each account works on, archived sessions left out. defaults names the default account of the vendors that have one.
+// CountProjects lists, sorted and by name, the projects each account works on, archived sessions left out. A project is counted once however many sessions attach it, and under the name its sessions share first. defaults names the default account of the vendors that have one.
 func CountProjects(attachments []Attachment, defaults map[string]string) map[AccountKey][]string {
-	projects := make(map[AccountKey]map[string]struct{})
+	named := make(map[AccountKey]map[string]string)
 	for _, attached := range attachments {
-		project := attached.projectIdentity()
-		if attached.Archived || project == "" {
+		if attached.Archived || attached.Project == "" {
 			continue
 		}
 		key := attached.account(defaults)
-		if projects[key] == nil {
-			projects[key] = make(map[string]struct{})
+		if named[key] == nil {
+			named[key] = make(map[string]string)
 		}
-		projects[key][project] = struct{}{}
+		identity := attached.identity()
+		if current, seen := named[key][identity]; !seen || attached.Project < current {
+			named[key][identity] = attached.Project
+		}
 	}
-	listed := make(map[AccountKey][]string, len(projects))
-	for key, distinct := range projects {
+	listed := make(map[AccountKey][]string, len(named))
+	for key, byIdentity := range named {
+		distinct := make(map[string]struct{}, len(byIdentity))
+		for _, name := range byIdentity {
+			distinct[name] = struct{}{}
+		}
 		listed[key] = slices.Sorted(maps.Keys(distinct))
 	}
 	return listed
 }
 
-func (a Attachment) projectIdentity() string {
-	if a.Project == "" || a.ProjectID == "" {
-		return a.Project
+func (a Attachment) identity() string {
+	if a.ProjectID != "" {
+		return a.ProjectID
 	}
-	return a.ProjectID
+	return a.Project
 }
 
 func (a Attachment) account(defaults map[string]string) AccountKey {

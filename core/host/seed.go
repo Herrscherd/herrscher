@@ -118,7 +118,6 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 	if sess.Archived {
 		return "", errSeedArchivedSession
 	}
-	runtime.turnWaits.clear(name)
 	if err := requireApprovalDesk(runtime); err != nil {
 		return "", err
 	}
@@ -133,9 +132,7 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 	if err != nil {
 		return "", LocalizeError(runtime.messages, runtime.languageOf(sess)(), err)
 	}
-	reply, err := runOneShotSeedWithIDRuntime(ctx, sess, task, turnID, orch, runtime, release)
-	runtime.turnWaits.observe(sess, err, time.Now())
-	return reply, err
+	return runOneShotSeedWithIDRuntime(ctx, sess, task, turnID, orch, runtime, release)
 }
 
 func clearTaskDoneIn(store *state.State) func(session string) {
@@ -322,22 +319,32 @@ func (r oneShotSeedRuntime) marksThrough(gate *seedGate, session string) seedMar
 	if r.clearTaskDone != nil {
 		marks.opened = func() { r.clearTaskDone(session) }
 	}
+	marks.waits = r.turnWaits
+	marks.session = session
 	return marks
 }
 
 type seedMarks struct {
-	opened func()
-	resume func(token string)
+	opened  func()
+	resume  func(token string)
+	waits   *signInWaits
+	session string
 }
 
 func (m seedMarks) Opened(context.Context, string, string) {
+	m.waits.clear(m.session)
 	if m.opened != nil {
 		m.opened()
 	}
 }
 
 func (m seedMarks) Finished(_, token string) {
+	m.waits.clear(m.session)
 	m.keep(token)
+}
+
+func (m seedMarks) Failed(string) {
+	m.waits.fail(m.session, time.Now())
 }
 
 func (m seedMarks) Interrupted(_, token string) {

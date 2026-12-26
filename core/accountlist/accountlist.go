@@ -52,8 +52,13 @@ const maxLoginLength = 254
 // MaxLabelLength bounds the display name of an account, in runes.
 const MaxLabelLength = 64
 
-func (a Account) trustedLabel() bool {
-	return utf8.RuneCountInString(a.Label) <= MaxLabelLength && !strings.ContainsFunc(a.Label, unicode.IsControl)
+// ValidLabel reports whether text can be a display name: at most MaxLabelLength runes, with no control character and no invisible or direction-changing format character, so that a name cannot pass for another.
+func ValidLabel(text string) bool {
+	return utf8.RuneCountInString(text) <= MaxLabelLength && !strings.ContainsFunc(text, unforgeable)
+}
+
+func unforgeable(r rune) bool {
+	return unicode.IsControl(r) || unicode.Is(unicode.Cf, r)
 }
 
 func (a Account) trustedLogin() bool {
@@ -93,7 +98,7 @@ func Parse(answer []byte) (List, error) {
 		if !listed[idx].trustedLogin() {
 			listed[idx].Login = ""
 		}
-		if !listed[idx].trustedLabel() {
+		if !ValidLabel(listed[idx].Label) {
 			listed[idx].Label = ""
 		}
 	}

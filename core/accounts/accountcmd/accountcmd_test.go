@@ -20,7 +20,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func testNeeds(t *testing.T, users []string, resuming []string) (Needs, accounts.Store) {
+func testNeeds(t *testing.T, users, resuming []string) (Needs, accounts.Store) {
 	t.Helper()
 	store := accounts.Store{Root: filepath.Join(t.TempDir(), "accounts")}
 	return Needs{

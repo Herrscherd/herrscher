@@ -18,6 +18,7 @@ import (
 type Marks interface {
 	Opened(ctx context.Context, turnID, text string)
 	Finished(turnID, token string)
+	Failed(turnID string)
 	Interrupted(turnID, token string)
 	Settled(turnID string)
 }
@@ -136,5 +137,6 @@ type noMarks struct{}
 
 func (noMarks) Opened(context.Context, string, string) {}
 func (noMarks) Finished(string, string)                {}
+func (noMarks) Failed(string)                          {}
 func (noMarks) Interrupted(string, string)             {}
 func (noMarks) Settled(string)                         {}

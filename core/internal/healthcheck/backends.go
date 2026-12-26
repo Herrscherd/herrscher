@@ -29,7 +29,7 @@ func (s *Suite) backendProbes() []health.Probe {
 	for index := range backends {
 		plugin := backends[index]
 		check := identified(health.Check{Group: health.GroupBackends, Name: plugin.Manifest.Kind}, plugin.Manifest)
-		probes = append(probes, health.Probe{Check: check, Run: s.backendRun(plugin, "", nil)})
+		probes = append(probes, health.Probe{Check: check, Run: s.backendRun(plugin, "", true, nil)})
 		for _, account := range accounts {
 			if account.Vendor == plugin.Manifest.Kind {
 				probes = append(probes, s.accountProbe(plugin, check, account))
@@ -46,7 +46,7 @@ func (s *Suite) accountProbe(plugin contracts.Plugin, check health.Check, accoun
 		slog.Warn("health: profile env unavailable", "vendor", account.Vendor, "err", err)
 		return health.Probe{Check: check, Run: reports(profileFailure(err))}
 	}
-	return health.Probe{Check: check, Run: s.backendRun(plugin, account.Name, env)}
+	return health.Probe{Check: check, Run: s.backendRun(plugin, account.Name, account.Default, env)}
 }
 
 func profileFailure(err error) contracts.ProbeReport {
@@ -56,14 +56,26 @@ func profileFailure(err error) contracts.ProbeReport {
 	return health.Unreachable(err)
 }
 
-func (s *Suite) backendRun(plugin contracts.Plugin, account contracts.ProfileName, env map[string]string) probeRun {
+func (s *Suite) backendRun(plugin contracts.Plugin, account contracts.ProfileName, isDefault bool, env map[string]string) probeRun {
 	getenv := envx.Over(env, os.Getenv)
 	run := s.backendReport(plugin, account, env, getenv)
 	return func(ctx context.Context, deep bool) (contracts.ProbeReport, health.Measured) {
 		report, measured := run(ctx, deep)
 		measured.Backend = s.backendFacts(plugin, report, getenv)
+		measured.Backend.WaitingSession = s.waitingSession(plugin.Manifest.Kind, report, account, isDefault)
 		return report, measured
 	}
+}
+
+func (s *Suite) waitingSession(vendor string, report contracts.ProbeReport, account contracts.ProfileName, isDefault bool) *health.WaitingSession {
+	if s.needs.WaitingSession == nil || !signInRefused(report) {
+		return nil
+	}
+	return s.needs.WaitingSession(vendor, account, isDefault)
+}
+
+func signInRefused(report contracts.ProbeReport) bool {
+	return report.Detail.Code == contracts.CodeHealthNotLoggedIn || report.Detail.Code == contracts.CodeHealthCredentialsRefused
 }
 
 func (s *Suite) backendReport(plugin contracts.Plugin, account contracts.ProfileName, env map[string]string, getenv func(string) string) probeRun {
@@ -84,9 +96,6 @@ func (s *Suite) backendFacts(plugin contracts.Plugin, report contracts.ProbeRepo
 	if backend.CLI != nil {
 		backend.CLI.Version = report.Version
 		backend.CLI.Install = installOf(plugin.Declaration)
-	}
-	if s.needs.WaitingSession != nil {
-		backend.WaitingSession = s.needs.WaitingSession(plugin.Manifest.Kind)
 	}
 	if s.needs.BackendEnabled != nil {
 		enabled, err := s.needs.BackendEnabled(plugin.Manifest.Kind)

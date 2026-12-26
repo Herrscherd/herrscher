@@ -9855,7 +9855,7 @@
   {
     "id": "cli.account.label_invalid",
     "description": "Erreur : un nom affiché est trop long ou contient un caractère de contrôle (Count est la longueur maximale)",
-    "other": "le nom du compte fait au plus {{.Count}} caractères et ne contient aucun caractère de contrôle"
+    "other": "le nom du compte fait au plus {{.Count}} caractères et ne contient aucun caractère de contrôle ni caractère invisible"
   },
   {
     "id": "cli.help.cmd.account.label",

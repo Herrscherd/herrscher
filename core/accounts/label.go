@@ -6,20 +6,18 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accountlist"
 )
 
-// ErrLabel reports a display name that is too long or holds a control character.
+// ErrLabel reports a display name that is too long or holds a character that cannot be shown as typed.
 var ErrLabel = errors.New("account label is not valid")
 
-// ParseLabel returns the display name to store: trimmed, empty to clear it, and at most accountlist.MaxLabelLength runes with no control character.
+// ParseLabel returns the display name to store: trimmed, empty to clear it, and valid as accountlist.ValidLabel says.
 func ParseLabel(text string) (string, error) {
 	label := strings.TrimSpace(text)
-	if utf8.RuneCountInString(label) > accountlist.MaxLabelLength || strings.ContainsFunc(label, unicode.IsControl) {
+	if !accountlist.ValidLabel(label) {
 		return "", ErrLabel
 	}
 	return label, nil

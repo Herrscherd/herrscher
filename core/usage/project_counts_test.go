@@ -28,13 +28,13 @@ func TestCountProjectsCountsDistinctProjectsUnderTheAccountTheyRunOn(t *testing.
 	}
 }
 
-func TestCountProjectsKnowsAProjectByItsIDThenByItsName(t *testing.T) {
+func TestCountProjectsShowsTheNameOfAProjectNotItsIdentity(t *testing.T) {
 	got := CountProjects([]Attachment{
+		{Vendor: "cedar", ProjectID: "p-1", Project: "beta"},
 		{Vendor: "cedar", ProjectID: "p-1", Project: "alpha"},
-		{Vendor: "cedar", ProjectID: "p-1", Project: "renamed"},
 		{Vendor: "cedar", Project: "gamma"},
 	}, nil)
-	if want := map[AccountKey][]string{{Vendor: "cedar"}: {"gamma", "p-1"}}; !maps.EqualFunc(got, want, slices.Equal) {
+	if want := map[AccountKey][]string{{Vendor: "cedar"}: {"alpha", "gamma"}}; !maps.EqualFunc(got, want, slices.Equal) {
 		t.Fatalf("CountProjects = %+v, want %+v", got, want)
 	}
 }

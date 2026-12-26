@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"strings"
@@ -225,14 +226,12 @@ func selfExecs() []selfExec {
 	return []selfExec{setupCheckVerb(), setupScreenVerb(), pluginListVerb(), pluginAddVerb(), pluginRemoveVerb(), connectStatusVerb()}
 }
 
-func daemonTerminalRuns(accounts accountcmd.Needs) TerminalRuns {
+func daemonTerminalRuns(accountNeeds accountcmd.Needs) TerminalRuns {
 	runs := make(TerminalRuns)
 	for _, verb := range selfExecs() {
 		runs[TerminalKey(verb.path...)] = verb.run
 	}
-	for path, run := range accountRuns(accounts) {
-		runs[path] = run
-	}
+	maps.Copy(runs, accountRuns(accountNeeds))
 	return runs
 }
 

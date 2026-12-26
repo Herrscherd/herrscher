@@ -1,6 +1,9 @@
 package worktree
 
-import "strconv"
+import (
+	"slices"
+	"strconv"
+)
 
 // Refusal says why an [Inventory] will not do what it was asked.
 type Refusal string

@@ -24,7 +24,8 @@ func (r *Registry) WithKeyHints(ctx context.Context, listed []Listed) []Listed {
 		return listed
 	}
 	hinted := make([]Listed, 0, len(listed))
-	for _, one := range listed {
+	for index := range listed {
+		one := listed[index]
 		if one.Source == SourceDeclared {
 			one = withKeyFacts(ctx, load, caller, one)
 		}

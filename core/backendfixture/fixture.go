@@ -21,8 +21,8 @@ const (
 	Kind = "testbackend"
 	// LoginIssuer is the service the fixture login names as its issuer.
 	LoginIssuer = "fixture login issuer"
-	// TokenIssuer is the service the fixture key names as its issuer.
-	TokenIssuer = "fixture key issuer"
+	// KeyIssuer is the service the fixture key names as its issuer.
+	KeyIssuer = "fixture key issuer"
 	// TokenEnv is the variable the fixture reads its OAuth token from.
 	TokenEnv = envOAuthVar
 	// Telemetry is the name telemetry gives the upstream key pool of the fixture.
@@ -248,7 +248,7 @@ func plugin(limits contracts.LimitReader, models []contracts.ModelSpec, build fu
 			Home:          contracts.HomeDeclaration{Env: envHome, Dir: homeDir},
 			Gateway:       contracts.GatewayEnv{BaseURLEnv: envBaseURL, TokenEnv: envGatewayKey, ModelEnv: envModel, Provider: provider, Auth: contracts.GatewayAuthBearer},
 			Quota:         contracts.QuotaDeclaration{Markers: []string{quotaMarker}},
-			Token:         contracts.TokenDeclaration{Env: envOAuthVar, VaultPrefix: tokenPrefix, SetupCommand: []string{Kind, "setup-token"}, Issuer: TokenIssuer},
+			Token:         contracts.TokenDeclaration{Env: envOAuthVar, VaultPrefix: tokenPrefix, SetupCommand: []string{Kind, "setup-token"}, Issuer: KeyIssuer},
 			Usage:         contracts.UsageDeclaration{Name: "Testbackend", Glyph: "T", Tone: fixtureTone, Order: fixtureUsageOrder},
 			Resumable:     true,
 			StatusEnvDrop: []string{envGatewayKey},

@@ -15,8 +15,8 @@ func TestASubscriptionAccountIsIssuedByItsLogin(t *testing.T) {
 }
 
 func TestAKeyAccountIsIssuedByItsToken(t *testing.T) {
-	if got := issuerOf(backendfixture.Kind, usage.AuthKey); got != backendfixture.TokenIssuer {
-		t.Fatalf("key issuer = %q, want the token issuer %q", got, backendfixture.TokenIssuer)
+	if got := issuerOf(backendfixture.Kind, usage.AuthKey); got != backendfixture.KeyIssuer {
+		t.Fatalf("key issuer = %q, want the token issuer %q", got, backendfixture.KeyIssuer)
 	}
 }
 

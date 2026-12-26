@@ -38,6 +38,7 @@ func phrases() map[worktree.Refusal]phrase {
 		worktree.RefusedOccupied:        {key: clitext.WorktreeDeleteOccupied, params: about},
 		worktree.RefusedBrokenWorktree:  {key: clitext.WorktreeDeleteBroken, params: clitext.Params{clitext.ParamPath: "feat"}},
 		worktree.RefusedOrphanCommit:    {key: clitext.WorktreeDeleteOrphan, params: clitext.Params{clitext.ParamValue: "feat"}},
+		worktree.RefusedUncommitted:     {key: clitext.WorktreeUncommitted, params: about},
 		worktree.RefusedForbidden:       {key: clitext.WorktreeBranchForbidden, params: about},
 		worktree.RefusedReserved:        {key: clitext.WorktreeDeleteReserved, params: clitext.Params{clitext.ParamPath: "feat"}},
 	}

@@ -90,7 +90,7 @@ func TestListNamesTheUnreachableHostAndKeepsTheOthers(t *testing.T) {
 	if !ok || len(worktrees) != 1 {
 		t.Fatalf("worktrees = %v, want the one of alpha", view["worktrees"])
 	}
-	if host := worktrees[0].(map[string]any)["host"]; host != "alpha" {
+	if host := fieldOf(worktrees[0], "host"); host != "alpha" {
 		t.Fatalf("host = %v, want alpha", host)
 	}
 }
@@ -160,17 +160,29 @@ func TestListDropsTheEntriesOfAHostThatAreNotTrusted(t *testing.T) {
 	if !ok || len(worktrees) != 1 {
 		t.Fatalf("worktrees = %v, want only the trusted entry", worktrees)
 	}
-	if path := worktrees[0].(map[string]any)["path"]; path != "/srv/alpha/work/.herrscher-sessions/ab12/s4" {
+	if path := fieldOf(worktrees[0], "path"); path != "/srv/alpha/work/.herrscher-sessions/ab12/s4" {
 		t.Fatalf("kept %v, want s4", path)
 	}
 }
 
+func fieldOf(entry any, field string) any {
+	fields, ok := entry.(map[string]any)
+	if !ok {
+		return nil
+	}
+	return fields[field]
+}
+
 func anyStrings(value any) []string {
-	list, _ := value.([]any)
+	list, ok := value.([]any)
+	if !ok {
+		return nil
+	}
 	var out []string
 	for _, item := range list {
-		text, _ := item.(string)
-		out = append(out, text)
+		if text, isText := item.(string); isText {
+			out = append(out, text)
+		}
 	}
 	return out
 }

@@ -18,8 +18,8 @@ type hostRemotes struct {
 func (r hostRemotes) Names() []string {
 	hosts := r.store.SnapshotHosts()
 	names := make([]string, 0, len(hosts))
-	for _, host := range hosts {
-		names = append(names, host.Name)
+	for index := range hosts {
+		names = append(names, hosts[index].Name)
 	}
 	slices.Sort(names)
 	return names

@@ -28,8 +28,8 @@ type listing []listedRow
 
 func listingOf(listed []connection.Listed) listing {
 	rows := make(listing, 0, len(listed))
-	for _, one := range listed {
-		rows = append(rows, listedRow(one))
+	for index := range listed {
+		rows = append(rows, listedRow(listed[index]))
 	}
 	return rows
 }
@@ -40,7 +40,8 @@ func (rows listing) RenderText(messages *clitext.Messages, lang i18n.Language) (
 		return voice.Text(clitext.HostConnectionListEmpty, nil), nil
 	}
 	lines := make([]string, 0, len(rows))
-	for _, row := range rows {
+	for index := range rows {
+		row := &rows[index]
 		lines = append(lines, voice.Text(clitext.HostConnectionRow, clitext.Params{
 			clitext.ParamID:       row.ID,
 			clitext.ParamType:     row.Type,

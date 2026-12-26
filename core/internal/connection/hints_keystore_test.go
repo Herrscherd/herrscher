@@ -50,8 +50,8 @@ func TestAVaultFailureLeavesTheConnectionUnmarked(t *testing.T) {
 
 func TestAHeldKeyNamesItsIssuerFromItsDeclaration(t *testing.T) {
 	one := withKeyFacts(t.Context(), heldBy(hintedKey, true, nil), Caller{Session: "s1"}, Listed{ID: "c1", Type: backendfixture.Kind})
-	if one.Issuer != backendfixture.TokenIssuer {
-		t.Fatalf("Issuer = %q, want the token issuer %q even to a session", one.Issuer, backendfixture.TokenIssuer)
+	if one.Issuer != backendfixture.KeyIssuer {
+		t.Fatalf("Issuer = %q, want the token issuer %q even to a session", one.Issuer, backendfixture.KeyIssuer)
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	transport "github.com/Herrscherd/herrscher-transport"
 )
 
@@ -58,5 +59,34 @@ func TestNewResolverRefusesAWeakAnnounceKeyWhenRemote(t *testing.T) {
 	t.Setenv("HERRSCHER_TLS_KEY", "")
 	if _, err := newResolver(testMessages(), slog.New(slog.DiscardHandler), weakAnnounceKey); !errors.Is(err, transport.ErrWeakAnnounceKey) {
 		t.Fatalf("remote with a weak key = %v, want transport.ErrWeakAnnounceKey", err)
+	}
+}
+
+func TestOnlyTheMemoryIsAcceptedAsARemoteCategory(t *testing.T) {
+	cases := map[string]struct {
+		remote  bool
+		refused bool
+	}{
+		"":               {},
+		"  ":             {},
+		"memory":         {remote: true},
+		"backend":        {refused: true},
+		"memory,backend": {refused: true},
+	}
+	for value, want := range cases {
+		t.Run(value, func(t *testing.T) {
+			t.Setenv("HERRSCHER_REMOTE", value)
+			remote, err := memoryIsRemote(testMessages(), i18n.English)
+			if remote != want.remote || errors.Is(err, errRemoteUnsupported) != want.refused {
+				t.Fatalf("HERRSCHER_REMOTE=%q: remote = %v, err = %v, want %+v", value, remote, err, want)
+			}
+		})
+	}
+}
+
+func TestNewResolverRefusesARemoteCategoryOtherThanTheMemory(t *testing.T) {
+	t.Setenv("HERRSCHER_REMOTE", "orchestrator")
+	if _, err := newResolver(testMessages(), slog.New(slog.DiscardHandler), longAnnounceKey); !errors.Is(err, errRemoteUnsupported) {
+		t.Fatalf("resolver of a remote orchestrator = %v, want errRemoteUnsupported", err)
 	}
 }

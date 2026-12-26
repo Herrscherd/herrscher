@@ -17,7 +17,7 @@ func TestSentinelsReadAsEnglishSentences(t *testing.T) {
 		ErrExplicitCmdRefused, ErrMissingChannel, ErrMissingName, ErrMissingPath,
 		ErrMissingTo, ErrModelRequired,
 		ErrNoHostRegistered, ErrSessionLimit,
-		ErrAccountVendor, ErrAccountRemote, ErrSessionCloseUnsaved,
+		ErrAccountVendor, ErrSessionCloseUnsaved,
 	}
 	for _, sentinel := range sentinels {
 		text := sentinel.Error()

@@ -24,8 +24,8 @@ conversation history it keeps. The five agent backends join it to the message wi
 | grok | Current user message, sent on stdin | `turnInput` in `backend.go`, called by `runTurn` |
 | pixellab | Not read: the image backend ignores `Prompt.Context` | `Backend.Respond` in `backend.go` |
 
-The remote backend forwards the `Prompt` unchanged, so the placement above also
-holds for sessions on another machine.
+A session on another machine runs the same bridge over there, so the placement above
+also holds for it.
 
 ## What the bridge sends
 

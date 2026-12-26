@@ -63,26 +63,25 @@ func (w *remoteWatch) check(announcement transport.Announcement) error {
 	return nil
 }
 
-func (w *remoteWatch) byCategory(category contracts.Category) []transport.Announcement {
+func (w *remoteWatch) memory() (transport.Announcement, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	var found []transport.Announcement
 	for _, entry := range w.entries {
-		if entry.Category == category {
-			found = append(found, entry)
+		if entry.Category == contracts.CategoryMemory {
+			return entry, true
 		}
 	}
-	return found
+	return transport.Announcement{}, false
 }
 
-func awaitEntries(ctx context.Context, messages *clitext.Messages, category contracts.Category, watch *remoteWatch) ([]transport.Announcement, error) {
+func awaitMemory(ctx context.Context, messages *clitext.Messages, watch *remoteWatch) (transport.Announcement, error) {
 	for {
-		if found := watch.byCategory(category); len(found) > 0 {
-			return found, nil
+		if announced, found := watch.memory(); found {
+			return announced, nil
 		}
 		select {
 		case <-ctx.Done():
-			return nil, messages.CausedFailure(i18n.English, ctx.Err(), clitext.RemoteNoRemote, map[string]any{"Category": category})
+			return transport.Announcement{}, messages.CausedFailure(i18n.English, ctx.Err(), clitext.RemoteNoRemote, nil)
 		case <-watch.arrived:
 		}
 	}

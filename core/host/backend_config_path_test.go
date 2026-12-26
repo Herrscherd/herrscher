@@ -19,6 +19,7 @@ import (
 )
 
 func TestTheConfigOfTheDaemonDecidesWhichBackendIsOff(t *testing.T) {
+	t.Chdir(t.TempDir())
 	defaultDir := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", defaultDir)
 	custom := filepath.Join(t.TempDir(), "custom.json")

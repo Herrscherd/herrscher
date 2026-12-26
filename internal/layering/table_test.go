@@ -99,6 +99,7 @@ func table() []shelf {
 			"core/internal/obs",
 			"core/internal/openconn",
 			"core/internal/redact",
+			"core/internal/reviewview",
 			"core/internal/runner",
 			"core/internal/runtimedir",
 			"core/internal/shellquote",

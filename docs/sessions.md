@@ -306,6 +306,42 @@ caller that must know whether the list was cut reads the full answer.
 A member can read a session's changes. A viewer and an agent cannot, because the
 patch text is the session's own work and not a status line.
 
+## Line comments and pre-review
+
+A session keeps line comments on its worktree, written by its agent or by a
+person. `herrscher session comment add --name <session> --path <file> --line <n>
+--body <text>` adds one; the path must stay inside the repository, the line must
+be positive, and the text is 1 to 4000 bytes. `herrscher session comment reply --name
+<session> --comment <id> --body <text>` answers a thread, and `herrscher session
+comment resolve --name <session> --comment <id>` closes it. An agent writes only
+on its own session, and it cannot resolve a thread a person opened. `herrscher
+session comment list --name <session> --json` returns every comment, resolved
+ones included, as `{"session", "comments"}`; `comments` is an empty array when the
+session has none. A session keeps at most 400 comments and replies together:
+past that, a comment or a reply is refused with the bound named.
+
+`herrscher session pre-review --name <session> --axes bugs=0,quality=1` records
+the blocking count of each review axis against the commit checked out now. The
+record shows in `session changes` only while `HEAD` is still that commit.
+
+`session changes --json` adds three fields, each absent when empty:
+
+- `notes`: the open threads an agent left, as `[{"id", "path", "line", "agent",
+  "body", "createdAt"}]`.
+- `threads`: the open threads a person opened, in the shape of the pull request
+  threads, with `mine` on the comments written by the caller.
+- `preReview`: `{"axes", "check"}`, each part absent when unknown. `axes` is
+  `[{"axis", "blocking"}]` while `HEAD` is the recorded commit. `check` is
+  `{"command", "state"}` for the last check the session ran: `scripts/check.sh`,
+  `make check` or `make lint`, with `state` `running`, `passed` or `failed`. The
+  daemon observes it from the session's shell calls, in memory only: a check
+  that finished (`passed` or `failed`) stays until the next check starts, the
+  session exits, or the daemon restarts; a check still `running` when its turn
+  ends is dropped. It is left out when the command is unclear (a quote left
+  open, a pipe, several checks in one command, or a command too long to read
+  whole).
+  Checks do not count toward the test verdict of a turn.
+
 ## Listing a session's commits
 
 `herrscher session commits --name <session> --json` lists the commits of the

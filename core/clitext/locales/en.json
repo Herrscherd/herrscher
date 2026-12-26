@@ -6641,6 +6641,31 @@
     "other": "the most paths to return, 200 by default and 1000 at most"
   },
   {
+    "id": "cli.help.cmd.session.comment.add",
+    "description": "Help of the command session comment add",
+    "other": "add a line comment on a file of a session's worktree, written by the agent of the session or by a person"
+  },
+  {
+    "id": "cli.help.cmd.session.comment.list",
+    "description": "Help of the command session comment list",
+    "other": "list the line comments of a session, resolved ones included, as JSON"
+  },
+  {
+    "id": "cli.help.cmd.session.comment.reply",
+    "description": "Help of the command session comment reply",
+    "other": "reply to a line comment of a session"
+  },
+  {
+    "id": "cli.help.cmd.session.comment.resolve",
+    "description": "Help of the command session comment resolve",
+    "other": "resolve a line comment of a session"
+  },
+  {
+    "id": "cli.help.cmd.session.pre_review",
+    "description": "Help of the command session pre-review",
+    "other": "record the blocking counts of the pre-review per axis, against the commit checked out, as bugs=0,quality=1"
+  },
+  {
     "id": "cli.help.cmd.session.changes",
     "description": "Help of the command session changes",
     "other": "diff of a session's worktree against its base branch, the one recorded at creation or else the repository's default, uncommitted changes included"
@@ -6709,6 +6734,106 @@
     "id": "cli.session.hint.gateways",
     "description": "Hint of gateways asked for a home without chat",
     "other": "this home has no chat gateway, so a session in it takes none"
+  },
+  {
+    "id": "cli.help.param.session.comment.path",
+    "description": "Help of the --path param of the session comment verbs",
+    "other": "path of the file, relative to the repository of the session"
+  },
+  {
+    "id": "cli.help.param.session.comment.line",
+    "description": "Help of the --line param of the session comment add verb",
+    "other": "line of the new version of the file, a whole number above zero"
+  },
+  {
+    "id": "cli.help.param.session.comment.body",
+    "description": "Help of the --body param of the session comment verbs",
+    "other": "text of the comment or of the reply"
+  },
+  {
+    "id": "cli.help.param.session.comment.id",
+    "description": "Help of the --comment param of the session comment verbs",
+    "other": "identifier of the comment, as session comment list prints it"
+  },
+  {
+    "id": "cli.help.param.session.pre_review.axes",
+    "description": "Help of the --axes param of the session pre-review verb",
+    "other": "review axes with their blocking remarks, such as bugs=0,quality=1"
+  },
+  {
+    "id": "cli.session.comment.added",
+    "description": "Notice: a line comment was added to a session",
+    "other": "comment {{.ID}} added on session {{.Name}}"
+  },
+  {
+    "id": "cli.session.comment.replied",
+    "description": "Notice: a reply was added to a line comment",
+    "other": "reply added to comment {{.ID}}"
+  },
+  {
+    "id": "cli.session.comment.resolved",
+    "description": "Notice: a line comment was resolved",
+    "other": "comment {{.ID}} resolved"
+  },
+  {
+    "id": "cli.session.comment.path",
+    "description": "Error: the path of a line comment is empty or leaves the repository",
+    "other": "the path {{.Path}} is empty or leaves the repository"
+  },
+  {
+    "id": "cli.session.comment.line",
+    "description": "Error: the line of a line comment is not a whole number above zero",
+    "other": "the line must be a whole number above zero"
+  },
+  {
+    "id": "cli.session.comment.body",
+    "description": "Error: the text of a comment or reply is too long",
+    "other": "the text is longer than {{.Max}} bytes"
+  },
+  {
+    "id": "cli.session.comment.empty",
+    "description": "Error: the text of a comment or reply is empty",
+    "other": "the text is empty"
+  },
+  {
+    "id": "cli.session.comment.limit",
+    "description": "Error: the session keeps the most line comments and replies it can",
+    "other": "session {{.Name}} already keeps the {{.Max}} line comments and replies it can"
+  },
+  {
+    "id": "cli.session.comment.missing",
+    "description": "Error: no line comment of the session has this identifier",
+    "other": "no comment {{.ID}} on this session"
+  },
+  {
+    "id": "cli.session.comment.person",
+    "description": "Error: an agent cannot resolve a thread a person opened",
+    "other": "an agent cannot resolve a thread opened by a person, it can only answer it"
+  },
+  {
+    "id": "cli.session.comment.other_agent",
+    "description": "Error: an agent can only comment on its own session",
+    "other": "an agent can only comment on its own session {{.Name}}"
+  },
+  {
+    "id": "cli.session.pre_review.recorded",
+    "description": "Notice: a pre-review was recorded for a session",
+    "other": "pre-review of session {{.Name}} recorded"
+  },
+  {
+    "id": "cli.session.pre_review.axes",
+    "description": "Error: the review axes of a pre-review are malformed",
+    "other": "the review axes are malformed: {{.Value}}"
+  },
+  {
+    "id": "cli.session.pre_review.remote",
+    "description": "Error: a pre-review cannot be recorded for a session on another host",
+    "other": "session {{.Name}} runs on another host, its pre-review is recorded there"
+  },
+  {
+    "id": "cli.session.pre_review.no_dir",
+    "description": "Error: the session has no directory to read its commit from",
+    "other": "session {{.Name}} has no directory to read its commit from"
   },
   {
     "id": "cli.session.changes.no_base",
@@ -16593,5 +16718,40 @@
     "id": "cli.session.push.forbidden",
     "description": "Error: the session is on a branch the worktree rules forbid to agents",
     "other": "session {{.Name}} is on a branch forbidden to agents by the worktree rules: it is not pushed"
+  },
+  {
+    "id": "cli.state.err.line_comment_limit",
+    "description": "Message of the state failure ErrLineCommentLimit, rendered at the operator boundary",
+    "other": "the session keeps the most line comments and replies it can"
+  },
+  {
+    "id": "cli.state.err.line_comment_empty",
+    "description": "Message of the state failure ErrLineCommentEmpty, rendered at the operator boundary",
+    "other": "the line comment text is empty"
+  },
+  {
+    "id": "cli.state.err.line_comment_body",
+    "description": "Message of the state failure ErrLineCommentBody, rendered at the operator boundary",
+    "other": "the line comment text is too long"
+  },
+  {
+    "id": "cli.state.err.line_comment_path",
+    "description": "Message of the state failure ErrLineCommentPath, rendered at the operator boundary",
+    "other": "the line comment path leaves the repository"
+  },
+  {
+    "id": "cli.state.err.line_comment_line",
+    "description": "Message of the state failure ErrLineCommentLine, rendered at the operator boundary",
+    "other": "the line comment line is not a positive number"
+  },
+  {
+    "id": "cli.state.err.line_comment_missing",
+    "description": "Message of the state failure ErrLineCommentMissing, rendered at the operator boundary",
+    "other": "no line comment of the session has this identifier"
+  },
+  {
+    "id": "cli.state.err.line_comment_person",
+    "description": "Message of the state failure ErrLineCommentPerson, rendered at the operator boundary",
+    "other": "an agent cannot resolve a thread a person opened"
   }
 ]

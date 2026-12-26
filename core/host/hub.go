@@ -174,7 +174,11 @@ func (h *hub) bindSessionState() {
 	h.persists = h.sessions.persists
 	h.checkpoints = newRewindDesk(h.st, h.sessions, h.models)
 	if h.st != nil {
-		h.st.OnSessionRenamed(func(oldName, newName string) { h.closes.rename(oldName, newName) })
+		h.st.OnSessionRenamed(func(oldName, newName string) {
+			h.closes.rename(oldName, newName)
+			h.shells.rename(oldName, newName)
+		})
+		h.st.OnSessionRemoved(h.shells.forget)
 	}
 }
 

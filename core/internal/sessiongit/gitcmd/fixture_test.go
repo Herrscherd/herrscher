@@ -1,6 +1,7 @@
 package gitcmd
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/reviewview"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 )
 
@@ -38,6 +40,7 @@ func registry(t *testing.T, st recorded) *cli.Registry {
 		Language:       func() i18n.Language { return i18n.English },
 		Sessions:       st,
 		UnknownSession: func(string) error { return errNoSuchSession },
+		Review:         func(context.Context, sessiongit.Session) reviewview.Local { return reviewview.Local{} },
 		CommitLimit:    testLimit,
 		PushLimit:      testLimit,
 	})

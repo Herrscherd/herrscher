@@ -1,8 +1,10 @@
 package host
 
 import (
+	"io"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
@@ -36,5 +38,13 @@ func handlerOver(t *testing.T, options Options, partDir string, st *state.State,
 		Messages: clitext.NewMessages(),
 		Log:      discardLogger(),
 	})}
-	return newManagerHandler(clitext.NewMessages(), channelAdmins{}.desk(clitext.NewMessages()), options, partDir, st, sup, stoppingWorktrees{}, agents, chooser, folders, transcripts.NewCache(discardLogger()))
+	placer := placerOver(st, newPlacement(st, fleet.Dialer{}, unknownVersion))
+	places := newWorkplaces(workplaceAssembly{
+		messages: clitext.NewMessages(),
+		store:    st,
+		hosts:    stoppingHosts{placer},
+		lang:     fixedLanguage(i18n.English),
+		warnings: io.Discard,
+	})
+	return newManagerHandler(clitext.NewMessages(), channelAdmins{}.desk(clitext.NewMessages()), options, partDir, st, sup, places, placer, agents, chooser, folders, transcripts.NewCache(discardLogger()))
 }

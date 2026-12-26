@@ -65,20 +65,6 @@ func normalizeHost(hostName string) string {
 	return hostName
 }
 
-func (h *Handler) checkHostReady(ctx context.Context, hostName string) (*state.HostSlot, error) {
-	if hostName == "" || h.hs == nil {
-		return state.NoHostSlot(), nil
-	}
-	return h.hs.Ready(ctx, hostName)
-}
-
-func (h *Handler) checkHostReadyForSession(ctx context.Context, hostName, session, project string) (*state.HostSlot, error) {
-	if hostName == "" || h.hs == nil {
-		return state.NoHostSlot(), nil
-	}
-	return h.hs.ReadyForSession(ctx, hostName, session, project)
-}
-
 func sessionRuntime(sess state.Session) launch.Runtime {
 	return launch.Runtime{Cmd: sess.Cmd, Backend: sess.Backend, Agent: sess.Agent, Vendor: sess.Vendor, Model: sess.ModelID}
 }

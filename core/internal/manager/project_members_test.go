@@ -68,7 +68,7 @@ func TestAReadOnlyMemberLearnsNothingOfTheHostOfTheProject(t *testing.T) {
 	if err := st.AddProjectHost("shop", "build1", authz.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	h.SetHosts(&fakeHosts{name: "build1"})
+	useHosts(t, h, &fakeHosts{name: "build1"})
 	world := launchWorld(h)
 	world.CheckAccount = func(context.Context, launchtest.Account) error {
 		return errors.New("the host does not have the account")

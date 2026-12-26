@@ -28,10 +28,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 	"github.com/Herrscherd/herrscher/core/service"
 
@@ -199,7 +199,7 @@ func assertProjectEnsuredTwice(ctx context.Context, t *testing.T, p hostPlacer, 
 	}
 }
 
-func createE2EWorktree(ctx context.Context, t *testing.T, wt manager.Worktrees, repo string) string {
+func createE2EWorktree(ctx context.Context, t *testing.T, wt workplaceview.Worktrees, repo string) string {
 	t.Helper()
 	if wt.PreExisting(ctx, repo, "demo") {
 		t.Fatal("nothing has been created yet")
@@ -249,7 +249,7 @@ func assertE2EMaterialized(ctx context.Context, t *testing.T, p hostPlacer, st *
 	}
 }
 
-func removeE2EWorktree(ctx context.Context, t *testing.T, wt manager.Worktrees, provisioned fleet.Host, repo, path string) {
+func removeE2EWorktree(ctx context.Context, t *testing.T, wt workplaceview.Worktrees, provisioned fleet.Host, repo, path string) {
 	t.Helper()
 	if err := wt.RemoveAt(ctx, repo, path, true); err != nil {
 		t.Fatalf("remote worktree remove: %v", err)

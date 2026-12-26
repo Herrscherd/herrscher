@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/foldertest"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -64,7 +65,8 @@ func TestProvisionAgentPreparesTheBackendTheSessionLaunches(t *testing.T) {
 		h, _ := twoAgentHandler(t)
 		dir := t.TempDir()
 		req := &createRequest{name: "child", runtime: launch.Runtime{Agent: tc.agent, Vendor: tc.vendor}, mode: "strict"}
-		if err := h.finishPlacement(t.Context(), req, &placement{wt: &fakeWT{}, repo: "repo", space: workspace{path: dir}}); err != nil {
+		place, err := h.provisionPlace(t.Context(), req, workplace.Placed{Folder: dir})
+		if err != nil {
 			t.Fatal(err)
 		}
 		document := foldertest.Read(t, dir)
@@ -76,7 +78,7 @@ func TestProvisionAgentPreparesTheBackendTheSessionLaunches(t *testing.T) {
 		if !strings.HasPrefix(document.Persona, "SOUL OF ") || !foldertest.ServesSelfTools(t, dir) || len(foldertest.ServerNames(t, dir)) != 1 {
 			t.Fatalf("%s on %s: workspace = %+v, want the persona, the MCP server and the self tools", tc.agent, want, document)
 		}
-		warned := strings.Contains(h.approvalsNote(*req, workspace{path: dir}), "ungated")
+		warned := strings.Contains(h.approvalsNote(*req, place), "ungated")
 		if warned == tc.hooked {
 			t.Fatalf("%s on %s: warned ungated = %v, hooked = %v", tc.agent, want, warned, tc.hooked)
 		}
@@ -149,7 +151,7 @@ func TestASessionThatAsksForApprovalsRecordsTheBackendItLaunches(t *testing.T) {
 		h, _ := twoAgentHandler(t)
 		launchWorld(h).Commands = map[string]string{"": "banyan"}
 		req := &createRequest{name: "s1", mode: mode}
-		if err := h.finishPlacement(t.Context(), req, &placement{wt: &fakeWT{}, space: workspace{path: t.TempDir()}}); err != nil {
+		if _, err := h.provisionPlace(t.Context(), req, workplace.Placed{Folder: t.TempDir()}); err != nil {
 			t.Fatal(err)
 		}
 		if req.runtime.Vendor != want {

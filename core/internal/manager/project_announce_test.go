@@ -46,6 +46,7 @@ func announcedProjectFixture(t *testing.T) (*Handler, *state.State, *projectChan
 		t.Fatal(err)
 	}
 	h.st = st
+	h.places = placesOver(h, hostsOf(t, h), &fakeForge{})
 	addProjectFixture(t, st, "shop", "api")
 	addProjectFixture(t, st, "lib", "api")
 	addProjectFixture(t, st, "other", "web")

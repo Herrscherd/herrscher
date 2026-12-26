@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"log/slog"
 	"net"
@@ -139,6 +140,13 @@ func hostMemory(ctx context.Context, messages *clitext.Messages, lang i18n.Langu
 	defer conn.Close()
 
 	go announceEvery(ctx, conn, memoryAnnouncement(manifest, mem, lis.Addr().String(), service.instanceID), service.announceKey)
+	return serveUntilDone(ctx, server, lis)
+}
+
+func serveUntilDone(ctx context.Context, server *grpc.Server, lis net.Listener) error {
 	go func() { <-ctx.Done(); server.GracefulStop() }()
-	return server.Serve(lis)
+	if err := server.Serve(lis); !errors.Is(err, grpc.ErrServerStopped) {
+		return err
+	}
+	return nil
 }

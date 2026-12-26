@@ -16,17 +16,17 @@ func (h *Handler) checkApprovalsMode(mode string) error {
 	return h.approvals.CheckMode(mode)
 }
 
-func (h *Handler) approvalsNote(req createRequest, space workspace) string {
+func (h *Handler) approvalsNote(req createRequest, place placement) string {
 	if req.mode == "" {
 		return ""
 	}
 	if why := h.approvals.Ungated(req.runtime.Vendor); why != nil {
 		return h.ungatedNote(clitext.SessionApprovalsUnenforced, req.name, req.runtime.Vendor, why)
 	}
-	if space.hookErr != nil {
-		return h.hookFailedNote(req.name, space.hookErr)
+	if place.hookErr != nil {
+		return h.hookFailedNote(req.name, place.hookErr)
 	}
-	return h.unhookedNote(req.name, req.hostName, req.runtime.Agent, space.path)
+	return h.unhookedNote(req.name, req.hostName, req.runtime.Agent, place.Folder)
 }
 
 func (h *Handler) ungatedNote(key clitext.Key, name, vendor string, why error) string {

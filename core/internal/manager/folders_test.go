@@ -2,7 +2,6 @@ package manager
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,12 +18,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/provisionview"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/foldertest"
 )
-
-var errNoFolderHosts = errors.New("the hosts of this test write no folder")
 
 type deskFolders struct{ desk *provision.Desk }
 
@@ -56,37 +54,13 @@ func (p currentParts) Vendor(ctx context.Context, runtime launch.Runtime) (strin
 
 func (p currentParts) gated(vendor string) bool { return p.handler.approvals.Gated(vendor) }
 
-func (p currentParts) hosts() (provision.Hosts, error) {
-	hosts, ok := p.handler.hs.(provision.Hosts)
-	if !ok {
-		return nil, errNoFolderHosts
-	}
-	return hosts, nil
-}
-
-func (p currentParts) Materialize(ctx context.Context, host string, profile agent.Agent, folder string) error {
-	hosts, err := p.hosts()
-	if err != nil {
-		return err
-	}
-	return hosts.Materialize(ctx, host, profile, folder)
-}
-
-func (p currentParts) MaterializeMCP(ctx context.Context, host, kind string, selection agent.MCPSelection, folder string) error {
-	hosts, err := p.hosts()
-	if err != nil {
-		return err
-	}
-	return hosts.MaterializeMCP(ctx, host, kind, selection, folder)
-}
-
 func foldersOf(t *testing.T, h *Handler) deskFolders {
 	t.Helper()
 	current := currentParts{h}
 	return deskFolders{provision.New(provision.Needs{
 		Agents:   current,
 		Sessions: provisionview.Sessions{Store: h.st, Vendors: current, Gated: current.gated},
-		Hosts:    current,
+		Hosts:    hostsOf(t, h),
 		Source:   foldertest.Source(t, h.st),
 		Messages: h.messages,
 		Language: h.currentLanguage,
@@ -109,7 +83,13 @@ func placeChild(t *testing.T, h *Handler, wt *fakeWT, parent string) (string, er
 		options: sessionOptions{parent: parent},
 		mode:    approval.ModeBypass.String(),
 	}
-	return dir, h.finishPlacement(t.Context(), req, &placement{wt: wt, repo: "repo", space: workspace{path: dir}})
+	wt.path = dir
+	placed, err := h.places.Place(t.Context(), workplace.Wanted{Session: req.name, Project: "repo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = h.provisionPlace(t.Context(), req, placed)
+	return dir, err
 }
 
 func TestARefusedAgentRollsTheNewWorkspaceBack(t *testing.T) {

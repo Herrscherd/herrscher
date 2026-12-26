@@ -11,11 +11,13 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
 const profilesMode = 0o600
@@ -102,4 +104,9 @@ func ServesSelfTools(tb testing.TB, folder string) bool {
 	return slices.ContainsFunc(Read(tb, folder).Servers, func(server backendfixture.WorkspaceServer) bool {
 		return server.Name == agent.SelfToolsServer
 	})
+}
+
+// Worktrees makes the working copies of this machine for a test instance.
+func Worktrees() *worktree.Worktreer {
+	return worktree.NewWorktreer(clitext.NewMessages(), "inst")
 }

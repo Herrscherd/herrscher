@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/launchtest"
 )
@@ -302,7 +303,7 @@ func TestASessionOnAnotherHostIgnoresTheOutageAndTheQuotaSeenHere(t *testing.T) 
 	world := agentWithAFallbackVendor(t, h)
 	world.Down = []string{"banyan"}
 	world.Balances = map[string]launch.Balance{"banyan": {Outcome: launch.Switched, From: "work", To: "perso"}}
-	h.SetHosts(&fakeHosts{name: "box", wt: &fakeWT{path: "/srv/work/fresh-wt", scratchBase: t.TempDir()}, workspace: "/srv/work"})
+	useHosts(t, h, &fakeHosts{name: "box", wt: &fakeWT{path: "/srv/work/fresh-wt", scratchBase: t.TempDir()}, workspace: "/srv/work"})
 	sess := createdSession(t, h, st, args("name", "fresh", "agent", "rin", "host", "box", "project", "app"))
 	if sess.Vendor != "banyan" || sess.ModelID == "gw-cedar-1" || sess.Account != "" {
 		t.Fatalf("session = %+v, want the agent as it is on another host", sess)
@@ -315,21 +316,10 @@ func TestASessionOnAnotherHostIgnoresTheOutageAndTheQuotaSeenHere(t *testing.T) 
 func TestAnAccountIsCheckedOnTheHostOfTheSession(t *testing.T) {
 	h, _, st := forumHandler(t)
 	world := launchWorld(h)
-	h.SetHosts(&fakeHosts{name: "box", wt: &fakeWT{path: "/srv/work/fresh-wt", scratchBase: t.TempDir()}, workspace: "/srv/work"})
+	useHosts(t, h, &fakeHosts{name: "box", wt: &fakeWT{path: "/srv/work/fresh-wt", scratchBase: t.TempDir()}, workspace: "/srv/work"})
 	sess := createdSession(t, h, st, args("name", "fresh", "vendor", "banyan", "account", "perso", "host", "box", "project", "app"))
 	if want := []launchtest.Account{{Host: "box", Vendor: "banyan", Name: "perso"}}; sess.Account != "perso" || !slices.Equal(world.Accounts, want) {
 		t.Fatalf("account %q, checks %+v, want perso checked as %+v", sess.Account, world.Accounts, want)
-	}
-}
-
-func TestCreatingOnAHostWithoutAnyHostRegisteredIsRefused(t *testing.T) {
-	h, _, st := forumHandler(t)
-	_, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan", "host", "box", "project", "app"))
-	if !errors.Is(err, ErrNoHostRegistered) {
-		t.Fatalf("create = %v, want ErrNoHostRegistered", err)
-	}
-	if _, recorded := st.FindSession("fresh"); recorded {
-		t.Fatal("the refused create recorded a session")
 	}
 }
 
@@ -433,7 +423,7 @@ func TestTheAccountNoticeOfAnAdoptedSessionNamesItsGateway(t *testing.T) {
 }
 
 func TestNewSessionRecordKeepsTheChosenConnection(t *testing.T) {
-	sess := newSessionRecord(createRequest{name: "revue", connection: "banyan:key-1"}, workspace{}, "", "", "")
+	sess := newSessionRecord(createRequest{name: "revue", connection: "banyan:key-1"}, workplace.Placed{})
 	if sess.Connection != "banyan:key-1" {
 		t.Fatalf("session connection = %q, want banyan:key-1", sess.Connection)
 	}

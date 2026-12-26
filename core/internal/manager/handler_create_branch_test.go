@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 )
 
 func TestSessionCreatePassesBranchToWorktree(t *testing.T) {
@@ -71,7 +72,7 @@ func TestSessionCreateRefusesABranchWithoutAProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := h.sessionCreateRun(localCtx(), args("name", "zeta", "branch", "feature/z"))
-	if !errors.Is(err, ErrBranchNeedsProject) {
+	if !errors.Is(err, workplace.ErrBranchNeedsProject) {
 		t.Fatalf("create without a project with a branch: err = %v, want ErrBranchNeedsProject", err)
 	}
 	if len(wt.created) != 0 || wt.newBranch != "" || len(wt.scratched) != 0 {

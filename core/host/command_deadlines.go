@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 )
 
 const (
@@ -12,9 +13,9 @@ const (
 	sessionMergeLimit  = 2 * sessionGitLimit
 	forgeLimit         = time.Minute
 	forgeAccountLimit  = 3 * time.Second
-	sessionSpawnLimit  = manager.HostRoomWait + manager.CloneTimeout
+	sessionSpawnLimit  = manager.HostRoomWait + workplace.CloneTimeout
 	modelsRefreshLimit = 2 * time.Minute
 	seedLimit          = seedMaxTurnTimeout + seedConsolidateTimeout + 2*seedJoinGrace + persistWriteGrace
 	handoffBriefWait   = 10 * time.Minute
-	handoffLimit       = manager.CloneTimeout + handoffBriefWait
+	handoffLimit       = workplace.CloneTimeout + handoffBriefWait
 )

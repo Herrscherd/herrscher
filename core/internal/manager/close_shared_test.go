@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -28,8 +29,8 @@ func TestClosingASessionWhoseFolderAnotherSessionRecordsIsRefusedEvenForced(t *t
 	}
 
 	_, err := h.sessionCloseRun(context.Background(), args("name", "alpha", "force", "true"))
-	if !errors.Is(err, ErrWorkspaceShared) {
-		t.Fatalf("forced close of alpha = %v, want %v", err, ErrWorkspaceShared)
+	if !errors.Is(err, workplace.ErrShared) {
+		t.Fatalf("forced close of alpha = %v, want %v", err, workplace.ErrShared)
 	}
 	for _, recorded := range []string{folder, folder + string(filepath.Separator)} {
 		if !strings.Contains(err.Error(), strconv.Quote(recorded)) {

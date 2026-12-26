@@ -71,7 +71,7 @@ func TestResumeOfAnArchivedSessionTakesAPlaceOnItsHost(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "parked", Host: "build1", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h.SetHosts(&slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})
+	useHosts(t, h, &slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})
 	sup.started = nil
 
 	if _, err := h.sessionResumeRun(localCtx(), args("name", "parked")); !errors.Is(err, fleet.ErrFull) {
@@ -93,7 +93,7 @@ func TestResumeOfALiveSessionTakesNoNewPlace(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "live", Host: "build1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h.SetHosts(&slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})
+	useHosts(t, h, &slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})
 	if _, err := h.sessionResumeRun(localCtx(), args("name", "live")); err != nil {
 		t.Fatalf("resuming a live session holds the place it already has: %v", err)
 	}
@@ -104,7 +104,7 @@ func TestResumeOfAnArchivedSessionWithRoomGoesLive(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "parked", Host: "build1", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h.SetHosts(&slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})
+	useHosts(t, h, &slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})
 	if _, err := h.sessionResumeRun(localCtx(), args("name", "parked")); err != nil {
 		t.Fatalf("resume: %v", err)
 	}

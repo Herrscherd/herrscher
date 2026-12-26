@@ -31,25 +31,11 @@ func TestManagerNoticesCarryTheirCodeArgsAndEnglishText(t *testing.T) {
 		wantArgs []string
 	}{
 		{
-			name:     "shared agent",
-			err:      &SharedAgentError{Agent: "revue"},
-			text:     `session create with agent "revue" cannot be shared: an agent needs a place of its own, and shared:true runs in the main checkout`,
-			wantCode: contracts.CodeSharedAgent,
-			wantArgs: []string{"Agent/1=revue"},
-		},
-		{
 			name:     "unknown approval mode",
 			err:      &approval.UnknownModeError{Mode: "yolo"},
 			text:     `unknown approval mode "yolo": ask, accept-edits, plan, auto, bypass, strict or smart`,
 			wantCode: contracts.CodeUnknownApprovalMode,
 			wantArgs: []string{"Mode/1=yolo", "Modes/4=[ask accept-edits plan auto bypass strict smart]"},
-		},
-		{
-			name:     "dirty worktree close",
-			err:      newDirtyWorktreeError("s1", "session/inst/s1", errors.New("worktree has uncommitted changes")),
-			text:     "worktree has uncommitted changes; commit, or close with force:true to discard (branch session/inst/s1 is kept)",
-			wantCode: contracts.CodeSessionCloseDirty,
-			wantArgs: []string{"Name/1=s1"},
 		},
 	}
 	for _, tc := range cases {
@@ -123,8 +109,8 @@ func TestInvalidValueWithHintKeepsTheHint(t *testing.T) {
 
 func TestLocalizedErrorKeepsEveryCause(t *testing.T) {
 	messages := clitext.NewMessages()
-	err := restartLostError(messages, i18n.French, "alpha", ErrNoHostRegistered, ErrSessionLimit)
-	if !errors.Is(err, ErrNoHostRegistered) || !errors.Is(err, ErrSessionLimit) {
+	err := restartLostError(messages, i18n.French, "alpha", ErrMissingTo, ErrSessionLimit)
+	if !errors.Is(err, ErrMissingTo) || !errors.Is(err, ErrSessionLimit) {
 		t.Fatal("a localized failure must expose every cause to errors.Is")
 	}
 	params := clitext.Params{clitext.ParamName: "alpha"}
@@ -132,7 +118,7 @@ func TestLocalizedErrorKeepsEveryCause(t *testing.T) {
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	wantEnglish := english + messages.CauseDetail(i18n.English, errors.Join(ErrNoHostRegistered, ErrSessionLimit))
+	wantEnglish := english + messages.CauseDetail(i18n.English, errors.Join(ErrMissingTo, ErrSessionLimit))
 	if got := err.Error(); got != wantEnglish {
 		t.Fatalf("Error() = %q, want the English text %q", got, wantEnglish)
 	}

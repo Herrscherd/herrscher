@@ -44,7 +44,7 @@ func TestCreateRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 		t.Fatal(err)
 	}
 	world := launchWorld(h)
-	h.SetHosts(&projectGate{fakeHosts: &fakeHosts{name: "box"}, t: t, allowed: "app"})
+	useHosts(t, h, &projectGate{fakeHosts: &fakeHosts{name: "box"}, t: t, allowed: "app"})
 	_, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "vendor", "banyan", "host", "box", "project", "secret", "account", "perso"))
 	if !errors.Is(err, errProjectRefused) {
 		t.Fatalf("a project off the host's list must be refused, got %v", err)
@@ -59,7 +59,7 @@ func TestResumeRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "api", Host: "box", Project: "api", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h.SetHosts(&projectGate{fakeHosts: &fakeHosts{name: "box"}, t: t, allowed: "app"})
+	useHosts(t, h, &projectGate{fakeHosts: &fakeHosts{name: "box"}, t: t, allowed: "app"})
 	sup.started = nil
 	_, err := h.sessionResumeRun(localCtx(), args("name", "api"))
 	if !errors.Is(err, errProjectRefused) {

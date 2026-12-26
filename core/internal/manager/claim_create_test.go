@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -45,8 +46,8 @@ func TestACreateRefusesAWorktreePathAnotherProcessHolds(t *testing.T) {
 	defer claim.Release()
 
 	_, err = h.sessionCreateRun(localCtx(), args("name", "alpha", "project", "app"))
-	if !errors.Is(err, ErrWorkspaceTaken) {
-		t.Fatalf("err = %v, want %v", err, ErrWorkspaceTaken)
+	if !errors.Is(err, workplace.ErrTaken) {
+		t.Fatalf("err = %v, want %v", err, workplace.ErrTaken)
 	}
 	if _, statErr := os.Stat(wt.Path(project, "alpha")); !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("the refused create touched the worktree folder: %v", statErr)
@@ -159,8 +160,8 @@ func TestAResumeIsRefusedWhileAnotherProcessHoldsTheArchivedWorkdir(t *testing.T
 	defer claim.Release()
 
 	_, err = h.sessionResumeRun(localCtx(), args("name", "gone"))
-	if !errors.Is(err, ErrWorkspaceTaken) {
-		t.Fatalf("resume err = %v, want %v before the missing folder is checked", err, ErrWorkspaceTaken)
+	if !errors.Is(err, workplace.ErrTaken) {
+		t.Fatalf("resume err = %v, want %v before the missing folder is checked", err, workplace.ErrTaken)
 	}
 	if sess, _ := h.st.FindSession("gone"); !sess.Archived {
 		t.Fatal("a refused resume must leave the session archived")

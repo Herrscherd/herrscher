@@ -202,6 +202,7 @@ func table() []shelf {
 			"core/internal/session/turn",
 			"core/internal/session/turnqueue",
 			"core/internal/session/voice",
+			"core/internal/session/workplace",
 			"core/internal/sessionmove", "core/internal/sessionmove/relocation",
 			"core/internal/supervisor",
 			"core/internal/transcripts",
@@ -224,6 +225,7 @@ func table() []shelf {
 			"core/internal/state",
 			"core/internal/state/provisionview",
 			"core/internal/state/sessionview",
+			"core/internal/state/workplaceview",
 		}},
 		{placement{layer: assembly}, []string{
 			"core/host",

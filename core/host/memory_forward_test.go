@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build unix
 
 package host
 
@@ -254,7 +254,7 @@ func TestADaemonWhoseRemoteMemoryIsUnreachableSaysSo(t *testing.T) {
 	}
 }
 
-func TestAOneShotTurnOfTheDaemonRecallsFromItsRemoteMemory(t *testing.T) {
+func TestAOneShotTurnOfTheDaemonFailsWithoutItsRemoteMemory(t *testing.T) {
 	opened := registerLocalMemoryTrap(t)
 	st := governedProjectWithStrayViewer(t)
 	h := projectHub(t, st, heldMemory{sharedProjectVault()})

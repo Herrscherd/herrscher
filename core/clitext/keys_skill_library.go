@@ -64,6 +64,23 @@ const (
 	HostFaultSkillToMissing         = "cli.host.fault.skill_to_missing"
 	HostFaultSkillNoPerson          = "cli.host.fault.skill_no_person"
 	HostFaultSkillLimit             = "cli.host.fault.skill_limit"
+	HostSkillLibCopy                = "cli.host.skill_lib.copy"
+	HostSkillLibRootUnreadable      = "cli.host.skill_lib.root_unreadable"
+	HostSkillLibUseAgent            = "cli.host.skill_lib.use_agent"
+	HostSkillLibUseDefault          = "cli.host.skill_lib.use_default"
+	HostSkillLibUseAlways           = "cli.host.skill_lib.use_always"
+	HostSkillLibUseWhen             = "cli.host.skill_lib.use_when"
+	HostSkillReasonActive           = "cli.host.skill_reason.active"
+	HostSkillReasonNotActivated     = "cli.host.skill_reason.not_activated"
+	HostSkillReasonConditionUnmet   = "cli.host.skill_reason.condition_unmet"
+	HostSkillReasonUnreadable       = "cli.host.skill_reason.unreadable"
+	HostSkillReasonNotVisible       = "cli.host.skill_reason.not_visible"
+	HostSkillReasonConditionUnknown = "cli.host.skill_reason.condition_unknown"
+	CmdParamSkillSession            = "cli.help.param.skill.session"
+	HostFaultSkillSessionLocal      = "cli.host.fault.skill_session_local"
+	HostFaultSkillSessionUnknown    = "cli.host.fault.skill_session_unknown"
+	HostSkillLibCopyEdited          = "cli.host.skill_lib.copy_edited"
+	HostSkillLibCopyKept            = "cli.host.skill_lib.copy_kept"
 	CmdParamSkillRepoPath           = "cli.help.param.skill.repo_path"
 	CmdParamSkillRepoRef            = "cli.help.param.skill.repo_ref"
 	CmdParamSkillRepoYes            = "cli.help.param.skill.repo_yes"
@@ -172,6 +189,23 @@ func skillLibraryKeys() map[Key][]string {
 		HostFaultSkillToMissing:         nil,
 		HostFaultSkillNoPerson:          nil,
 		HostFaultSkillLimit:             nil,
+		HostSkillLibCopy:                {ParamRoot, ParamState},
+		HostSkillLibRootUnreadable:      {ParamRoot, ParamReason},
+		HostSkillLibUseAgent:            {ParamAgent},
+		HostSkillLibUseDefault:          nil,
+		HostSkillLibUseAlways:           nil,
+		HostSkillLibUseWhen:             {ParamWhen},
+		HostSkillReasonActive:           nil,
+		HostSkillReasonNotActivated:     nil,
+		HostSkillReasonConditionUnmet:   nil,
+		HostSkillReasonUnreadable:       nil,
+		HostSkillReasonNotVisible:       nil,
+		HostSkillReasonConditionUnknown: {ParamReason},
+		CmdParamSkillSession:            nil,
+		HostFaultSkillSessionLocal:      nil,
+		HostFaultSkillSessionUnknown:    {ParamName},
+		HostSkillLibCopyEdited:          {ParamName, ParamPath},
+		HostSkillLibCopyKept:            {ParamPath},
 		CmdParamSkillRepoPath:           nil,
 		CmdParamSkillRepoRef:            nil,
 		CmdParamSkillRepoYes:            nil,

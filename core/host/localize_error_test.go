@@ -3,12 +3,15 @@ package host
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 func TestErrorsIsSurvivesATypedNilRemoteResolveError(t *testing.T) {
@@ -29,9 +32,6 @@ func typedNilLocalizables() []error {
 		(*pluginKindClaimedError)(nil),
 		(*RemoteResolveError)(nil),
 		(*unsafeTarMemberError)(nil),
-		(*orphanedSessionError)(nil),
-		(*seedTimedOutError)(nil),
-		(*orphanReportError)(nil),
 	}
 }
 
@@ -92,16 +92,34 @@ func TestLocalizeHostErrorTranslatesASentinelBesideATypedNil(t *testing.T) {
 
 func TestSessionlessOperatorFrenchReachesTheWrappedMessage(t *testing.T) {
 	live := newOperatorLanguage(i18n.French)
-	err := busyRewindError(clitext.NewMessages(), "alpha")
-	got := LocalizeError(clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}, paramName), err).Error()
+	busy := clitext.Failure(i18n.English, rewind.ErrTurnInFlight, clitext.SessionTurnInFlight, clitext.Params{clitext.ParamName: "alpha"})
+	got := LocalizeError(clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}, paramName), busy).Error()
 	want := `la session "alpha" a un tour en cours : interrompez-le (échap) avant de revenir en arrière`
 	if got != want {
 		t.Fatalf("sessionless fr operator got %q, want %q", got, want)
 	}
-	wrapped := fmt.Errorf("commande refusée: %w", busyRewindError(clitext.NewMessages(), "alpha"))
+	wrapped := fmt.Errorf("commande refusée: %w", busy)
 	gotWrapped := LocalizeError(clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}, paramName), wrapped).Error()
 	wantWrapped := "commande refusée: " + want
 	if gotWrapped != wantWrapped {
 		t.Fatalf("fmt-wrapped sessionless fr operator got %q, want %q", gotWrapped, wantWrapped)
+	}
+}
+
+func TestModelErrorsRenderInFrench(t *testing.T) {
+	messages := clitext.NewMessages()
+	mismatch := &modelcatalog.BackendMismatchError{Model: "gum-mini", Owner: "cedar", Requested: "banyan"}
+	if got := errorText(messages, i18n.French, mismatch); !strings.Contains(got, "le modèle « gum-mini » appartient au backend « cedar »") {
+		t.Fatalf("French mismatch error = %q", got)
+	}
+	if got := errorText(messages, i18n.English, mismatch); got != mismatch.Error() {
+		t.Fatalf("English mismatch error = %q, want %q", got, mismatch.Error())
+	}
+	unknown := &modelcatalog.UnknownModelError{Model: "nope", Policy: "gateway-only"}
+	if got := errorText(messages, i18n.French, unknown); !strings.Contains(got, "modèle inconnu « nope »") {
+		t.Fatalf("French unknown model error = %q", got)
+	}
+	if got := errorText(messages, i18n.English, unknown); got != unknown.Error() {
+		t.Fatalf("English unknown model error = %q, want %q", got, unknown.Error())
 	}
 }

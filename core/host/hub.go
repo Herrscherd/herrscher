@@ -38,6 +38,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -74,7 +75,7 @@ type hub struct {
 	stopped     <-chan struct{}
 	resumeClaim func(state.Session) (worktree.Claim, error)
 
-	coordinator    contracts.Coordinator
+	coordinator    *coordination.Coordinator
 	eventPublisher func(session string, event contracts.Event)
 	eventSocket    *eventsocket.Socket
 
@@ -122,8 +123,6 @@ type hub struct {
 	selfRestarts *selfRestarts
 }
 
-type forgetter interface{ forget(string) }
-
 type hubOption func(*hub)
 
 func withWarnBudget(budget time.Duration) hubOption {
@@ -154,13 +153,17 @@ func withResumeClaims(claim func(state.Session) (worktree.Claim, error)) hubOpti
 	return func(h *hub) { h.resumeClaim = claim }
 }
 
+func withModels(models *modelcatalog.Discovery) hubOption {
+	return func(h *hub) { h.models = models }
+}
+
 func noResumeClaim(state.Session) (worktree.Claim, error) {
 	return worktree.Claim{}, nil
 }
 
 func (h *hub) bindSessionState() {
 	h.persists = h.sessions.persists
-	h.checkpoints = &h.sessions.checkpoints
+	h.checkpoints = newRewindDesk(h.st, h.sessions, h.models)
 	if h.st != nil {
 		h.st.OnSessionRenamed(func(oldName, newName string) { h.closes.rename(oldName, newName) })
 	}
@@ -168,12 +171,12 @@ func (h *hub) bindSessionState() {
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvaldesk.Desk, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
 	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.messages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes, resumeClaim: noResumeClaim}
-	created.bindSessionState()
 	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
 	for _, opt := range opts {
 		opt(created)
 	}
+	created.bindSessionState()
 	if folds := created.folds; folds != nil {
 		created.sessions.transcriptTs = func(name string) string {
 			return folds.Summary(state.TranscriptPath(partDir, name)).LastTs
@@ -314,7 +317,7 @@ func selfFailedCode(how string) contracts.Code {
 
 func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.Result, error) {
 	ctx = withOneShotSeedRuntime(ctx, h.daemonSeedRuntime)
-	ctx = withForker(ctx, h.forkSession)
+	ctx = withLauncher(ctx, h)
 	ctx = manager.WithCloseGuard(withRestarter(ctx, h), h)
 
 	if !h.reconciles(args) {
@@ -480,7 +483,7 @@ func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Res
 		args["force"] = valueTrue
 	}
 	closePath := []string{nsSession, verbClose}
-	notifyKept := h.sessions.keptTurnsAbandonment(name)
+	notifyKept := h.sessions.KeptTurnsAbandonment(name)
 	result, err := h.reconciling(ctx, h.reg.DeclaredBound(closePath), func(runCtx context.Context) (contracts.Result, error) {
 		return h.reg.Run(runCtx, closePath, contracts.Input{Args: args})
 	})
@@ -720,7 +723,7 @@ func (h *hub) Pick(name, value string) bool {
 		slog.Debug("approval pick refused", "session", name, "err", err)
 		return false
 	}
-	return handled || h.sessions.pick(name, value)
+	return handled || h.sessions.Pick(name, value)
 }
 
 func (h *hub) Repos(ctx context.Context) ([]contracts.RepoRef, error) {

@@ -20,7 +20,7 @@ func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 		needs.Now = func() time.Time { return time.Now().Add(elapsed) }
 	})
 	alpha := testDriver(driverNeeds{name: "alpha", queueCapacity: 1, enqueueTimeout: time.Second})
-	sessionTab.register("alpha", alpha)
+	sessionTab.register(alpha)
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 	elapsed = 2 * time.Hour
 	value := approvalview.Pick(p.id, approvaldesk.Once)
@@ -36,7 +36,7 @@ func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 	if h.Pick("alpha", value) {
 		t.Fatal("hub.Pick accepted an approval past its deadline")
 	}
-	if alpha.queue.Len() != 0 {
+	if alpha.Backlog.Len() != 0 {
 		t.Fatal("an expired approval's pick reached the session's driver")
 	}
 	assertSettlement(t, p, false)
@@ -46,7 +46,7 @@ func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	alpha := testDriver(driverNeeds{name: "alpha", queueCapacity: 1, enqueueTimeout: time.Second})
-	sessionTab.register("alpha", alpha)
+	sessionTab.register(alpha)
 	value := approvalview.Pick("unknown-approval", approvaldesk.Once)
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
@@ -59,7 +59,7 @@ func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
 	if h.Pick("alpha", value) {
 		t.Fatal("hub.Pick accepted an unknown approval")
 	}
-	if alpha.queue.Len() != 0 {
+	if alpha.Backlog.Len() != 0 {
 		t.Fatal("an unknown approval's pick reached the session's driver")
 	}
 }

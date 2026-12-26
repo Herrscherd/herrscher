@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -73,8 +75,9 @@ type signInFixture struct {
 	keeper   *mcpregistry.Keeper
 	arrivals *signinwait.Arrivals
 	notice   *recordedSignInNotice
-	driver   *sessionDriver
-	bus      *[]contracts.Event
+	driver   *live.Session
+	agent    standInAgent
+	tap      *socketTap
 }
 
 func newSignInFixture(t *testing.T, owner, person string, wait time.Duration) signInFixture {
@@ -96,20 +99,21 @@ func newSpokenSignInFixture(t *testing.T, owner, person string, wait time.Durati
 	}
 	notice := &recordedSignInNotice{announced: make(chan string, 8)}
 	keeper, arrivals := testKeeper(t), signinwait.NewArrivals()
-	bus := &[]contracts.Event{}
+	tap, agent := &socketTap{}, newStandInAgent()
 	driver := testDriver(driverNeeds{
 		name:       "alpha",
 		language:   func() i18n.Language { return spoken },
-		publish:    func(event contracts.Event) { *bus = append(*bus, event) },
+		link:       agent.link(),
+		publish:    tap.record,
 		signInDesk: &signInDesk{store: store, keeper: keeper, arrivals: arrivals, notice: notice, limit: wait},
 	})
-	return signInFixture{store: store, keeper: keeper, arrivals: arrivals, notice: notice, driver: driver, bus: bus}
+	return signInFixture{store: store, keeper: keeper, arrivals: arrivals, notice: notice, driver: driver, agent: agent, tap: tap}
 }
 
-func noticeEvents(bus *[]contracts.Event, code contracts.Code) []contracts.Event {
+func noticeEvents(events []contracts.Event, code contracts.Code) []contracts.Event {
 	var matched []contracts.Event
-	for idx := range *bus {
-		if event := &(*bus)[idx]; event.Notice != nil && event.Notice.Code == code {
+	for idx := range events {
+		if event := &events[idx]; event.Notice != nil && event.Notice.Code == code {
 			matched = append(matched, *event)
 		}
 	}
@@ -126,9 +130,9 @@ func sameRendering(got, want contracts.Notice) bool {
 	return got.Code == want.Code
 }
 
-func runAwaitSignIns(ctx context.Context, driver *sessionDriver) <-chan signinwait.Outcome {
+func runAwaitSignIns(ctx context.Context, driver *live.Session) <-chan signinwait.Outcome {
 	done := make(chan signinwait.Outcome, 1)
-	go func() { done <- driver.signIns.Await(ctx) }()
+	go func() { done <- driver.SignIns.Await(ctx) }()
 	return done
 }
 
@@ -155,7 +159,7 @@ func awaitAnnouncement(t *testing.T, notice *recordedSignInNotice) {
 func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
 
-	if outcome := fixture.driver.signIns.Await(context.Background()); outcome == signinwait.Ready {
+	if outcome := fixture.driver.SignIns.Await(context.Background()); outcome == signinwait.Ready {
 		t.Fatal("the turn resumed although the server is still to sign in")
 	}
 	if len(fixture.notice.posted) != 1 {
@@ -173,7 +177,7 @@ func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 	if len(fixture.notice.told) < 1 || fixture.notice.told[0] != text {
 		t.Fatalf("gateways were told %q, want the same notice first", fixture.notice.told)
 	}
-	required := noticeEvents(fixture.bus, contracts.CodeMCPSignInRequired)
+	required := noticeEvents(fixture.tap.snapshot(), contracts.CodeMCPSignInRequired)
 	if len(required) != 1 {
 		t.Fatalf("the bus carries %d sign in notices, want 1", len(required))
 	}
@@ -193,7 +197,7 @@ func TestSignInNoticeFollowsTheConversationLanguage(t *testing.T) {
 	fixture := newSpokenSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait, i18n.French)
 	fixture.notice.lang = i18n.French
 
-	fixture.driver.signIns.Await(context.Background())
+	fixture.driver.SignIns.Await(context.Background())
 	if len(fixture.notice.posted) != 1 {
 		t.Fatalf("posted %d notices, want 1", len(fixture.notice.posted))
 	}
@@ -212,14 +216,14 @@ func TestSignInExpiryNamesEveryServerStillWaiting(t *testing.T) {
 		t.Fatalf("SetMCPDefaultUse: %v", err)
 	}
 
-	if outcome := fixture.driver.signIns.Await(context.Background()); outcome != signinwait.Expired {
+	if outcome := fixture.driver.SignIns.Await(context.Background()); outcome != signinwait.Expired {
 		t.Fatalf("outcome = %v, want the wait to expire", outcome)
 	}
 	expired := fixture.notice.told[len(fixture.notice.told)-1]
 	if !strings.Contains(expired, signInTestServer) || !strings.Contains(expired, second) {
 		t.Fatalf("expiry notice %q does not name both waiting servers", expired)
 	}
-	events := noticeEvents(fixture.bus, contracts.CodeMCPSignInExpired)
+	events := noticeEvents(fixture.tap.snapshot(), contracts.CodeMCPSignInExpired)
 	if len(events) != 1 || events[0].Text != "" {
 		t.Fatalf("expiry events = %+v, want one status event that carries the code and no text", events)
 	}
@@ -261,7 +265,7 @@ func TestUserInterruptEndsTheSuspendedTurn(t *testing.T) {
 
 	done := runAwaitSignIns(context.Background(), fixture.driver)
 	awaitAnnouncement(t, fixture.notice)
-	fixture.driver.Interrupt()
+	fixture.driver.Engine.Interrupt()
 
 	if outcome := awaitOutcome(t, done); outcome != signinwait.Interrupted {
 		t.Fatalf("outcome of an interrupted turn = %v, want interrupted", outcome)
@@ -341,43 +345,32 @@ func TestAnOAuthServerWithoutTokenHoldsTheFirstTurn(t *testing.T) {
 		server.Cause, server.Status = "", mcp.StatusPending
 	})
 
-	_, _, ok := fixture.driver.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "operator", Text: "hello"}})
-	if ok {
-		t.Fatal("the first turn ran although its OAuth server has no token")
-	}
+	fixture.agent.neverHears(t, fixture.driver, inputFrame("hello"), fixture.tap)
+
 	if len(fixture.notice.posted) != 1 {
 		t.Fatalf("posted %d sign in notices on the first turn, want 1", len(fixture.notice.posted))
-	}
-	if !hasAbandonedEvent(*fixture.bus, "hello") {
-		t.Fatalf("the first message was not reported abandoned: %+v", *fixture.bus)
 	}
 }
 
 func TestTurnPreparationWaitsForASignInBeforeItStarts(t *testing.T) {
 	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
 
-	_, _, ok := fixture.driver.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "operator", Text: "hello"}})
-	if ok {
-		t.Fatal("a turn was prepared while its MCP server was still to sign in")
-	}
-	if turnID := fixture.driver.signature.TurnID(); turnID != "" {
+	fixture.agent.neverHears(t, fixture.driver, inputFrame("hello"), fixture.tap)
+
+	if turnID := fixture.driver.Signature.TurnID(); turnID != "" {
 		t.Fatalf("a turn %q was opened behind the sign in", turnID)
-	}
-	if !hasAbandonedEvent(*fixture.bus, "hello") {
-		t.Fatalf("the queued message was not reported abandoned: %+v", *fixture.bus)
 	}
 }
 
 func TestShutdownAbandonsTheSuspendedMessageExplicitly(t *testing.T) {
 	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInHoldWait)
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
+	stop := startDriver(t.Context(), t, fixture.driver)
+	mustPush(t, fixture.driver.Backlog, inputFrame("hello"))
+	awaitAnnouncement(t, fixture.notice)
+	stop()
 
-	if _, _, ok := fixture.driver.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "operator", Text: "hello"}}); ok {
-		t.Fatal("a turn was prepared after the daemon stopped")
-	}
-	if !hasAbandonedEvent(*fixture.bus, "hello") {
-		t.Fatalf("the message was not reported abandoned on shutdown: %+v", *fixture.bus)
+	if events := fixture.tap.snapshot(); !hasAbandonedEvent(events, "hello") {
+		t.Fatalf("the message was not reported abandoned on shutdown: %+v", events)
 	}
 	if fixture.notice.withdrawn != 1 {
 		t.Fatalf("withdrew the notice %d times, want 1", fixture.notice.withdrawn)

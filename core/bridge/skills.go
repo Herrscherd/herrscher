@@ -213,7 +213,7 @@ func (s *skillSession) reportSetAside(copies []string) {
 	}
 	if joined := strings.Join(copies, ", "); joined != s.setAside {
 		s.setAside = joined
-		s.log.Warn("skill copies set aside: their skill is no longer active for the session", "copies", copies)
+		s.log.Warn("skill copies set aside: moved out of the session folder and kept, the session no longer loads them", "copies", copies)
 	}
 }
 

@@ -96,7 +96,7 @@ func threeMessages() []string {
 
 func localEnds(messages *clitext.Messages) accountEndOf {
 	return func(sess state.Session) (accountEnd, error) {
-		return localAccounts{messages: messages, vendor: sess.Vendor, dir: backendDir(sess)}, nil
+		return localAccounts{messages: messages, vendor: sess.Vendor, dir: seedBackendDir(sess)}, nil
 	}
 }
 

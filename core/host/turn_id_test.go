@@ -1,15 +1,13 @@
 package host
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/obs"
-	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -22,31 +20,6 @@ type turnIDPlainGateway struct {
 
 func (g *turnIDPlainGateway) Emit(e contracts.Event) {
 	g.events = append(g.events, e)
-}
-
-func TestRecordEntryStampsTheActiveTurn(t *testing.T) {
-	var got []state.TranscriptEntry
-	d := testDriver(driverNeeds{
-		name: "s",
-		link: bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 8)),
-		sink: sessionSink{Transcript: func(e state.TranscriptEntry) error { got = append(got, e); return nil }},
-	})
-	mustStartLink(t.Context(), t, d)
-
-	d.signature.Open("turn-7")
-	obs.LogCleanup(d.recordEntry("assistant", "", exchange{}, "hi", "hi", 0, turnUsage{}))
-	d.signature.Clear()
-	obs.LogCleanup(d.recordEntry("notice", "", exchange{}, "hors tour", "hors tour", 0, turnUsage{}))
-
-	if len(got) != 2 {
-		t.Fatalf("want 2 entries, got %d", len(got))
-	}
-	if got[0].TurnID != "turn-7" {
-		t.Fatalf("in-turn entry TurnID = %q, want turn-7", got[0].TurnID)
-	}
-	if got[1].TurnID != "" {
-		t.Fatalf("off-turn entry TurnID = %q, want empty", got[1].TurnID)
-	}
 }
 
 func TestScrollbackCarriesTurnIDAndOldTranscriptReadsWithout(t *testing.T) {
@@ -80,23 +53,20 @@ func TestScrollbackCarriesTurnIDAndOldTranscriptReadsWithout(t *testing.T) {
 func TestTurnRecordsUserAndAssistantWithTheTurnID(t *testing.T) {
 	var entries []state.TranscriptEntry
 	gateway := &turnIDPlainGateway{}
-	fromBridge := make(chan contracts.Event, 1)
+	agent := newStandInAgent()
 	d := testDriver(driverNeeds{
 		name:      "s1",
 		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
-		link:      bridgelink.New(make(chan contracts.Event, 8), fromBridge),
+		link:      agent.link(),
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
 		sink:      sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
 	})
-	mustStartLink(t.Context(), t, d)
-	ctx := context.Background()
 
-	event, guard, ok := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "bonjour", TurnID: "turn-9"}})
-	if !ok {
-		t.Fatal("prepareTurn refused the turn")
-	}
-	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "salut", Done: true, TokensIn: 1000, Tokens: 500}
-	d.runTurn(ctx, event, guard)
+	agent.answers(
+		t, d,
+		backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "bonjour", TurnID: "turn-9"}},
+		contracts.Event{T: eventwire.EventReply, Text: "salut", Done: true, TokensIn: 1000, Tokens: 500},
+	)
 
 	if len(entries) != 2 {
 		t.Fatalf("transcript has %d entries, want user and assistant: %+v", len(entries), entries)

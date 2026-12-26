@@ -30,8 +30,8 @@ func (t *sessionTable) equip(needs driverNeeds) driverNeeds {
 	needs.persists = t.persists
 	needs.recalls = t.recalls
 	needs.telemetry = t.telemetry
-	needs.sessions = t
-	needs.renewLease = t.renewLease
+	needs.relay = t.relayFrom(needs.name)
+	needs.renewLease = func() { t.renewLease(needs.name) }
 	needs.onDayCapParked = t.wakeDayRelief
 	if t.store != nil {
 		needs.cursors, needs.kept = t.store, t.store
@@ -53,15 +53,15 @@ func runSession(ctx context.Context, sessions *sessionTable, acc *control.Accept
 	fromBridge := make(chan contracts.Event)
 	needs.link = bridgelink.New(toBridge, fromBridge)
 	driver := newDriver(sessions.equip(needs))
-	sessions.register(name, driver)
-	driver.resumeParked()
+	sessions.register(driver)
+	driver.Backlog.Resume()
 	driverCtx, stopDriver := context.WithCancel(ctx)
 	driverDone := make(chan struct{})
 	go func() {
 		defer close(driverDone)
-		driver.run(driverCtx)
+		driver.Run(driverCtx)
 	}()
-	defer sessions.retire(name, driver, stopDriver, driverDone)
+	defer sessions.retire(driver, stopDriver, driverDone)
 
 	for {
 		select {
@@ -71,7 +71,7 @@ func runSession(ctx context.Context, sessions *sessionTable, acc *control.Accept
 			if !ok {
 				return
 			}
-			serveConn(ctx, conn, toBridge, fromBridge, driver.link.HangUp, approvals)
+			serveConn(ctx, conn, toBridge, fromBridge, needs.link.HangUp, approvals)
 		}
 	}
 }

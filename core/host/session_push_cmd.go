@@ -29,6 +29,7 @@ const (
 
 var (
 	errSessionPushBase       = sessionRefusalError{clitext.SessionPushBase}
+	errSessionPushForbidden  = sessionRefusalError{clitext.SessionPushForbidden}
 	errSessionPushNoOrigin   = sessionRefusalError{clitext.SessionPushNoOrigin}
 	errSessionPushRejected   = sessionRefusalError{clitext.SessionPushRejected}
 	errSessionPushRedirected = sessionRefusalError{clitext.SessionPushRedirected}
@@ -81,6 +82,7 @@ func sessionPushFailures() []failureCause {
 	return append(
 		sessionGitFailures(),
 		failureCause{errSessionPushBase, clitext.SessionPushBase},
+		failureCause{errSessionPushForbidden, clitext.SessionPushForbidden},
 		failureCause{errSessionPushNoOrigin, clitext.SessionPushNoOrigin},
 		failureCause{errSessionPushRejected, clitext.SessionPushRejected},
 		failureCause{errSessionPushRedirected, clitext.SessionPushRedirected},
@@ -94,12 +96,15 @@ func pushSession(ctx context.Context, target sessionGitTarget) (sessionPushView,
 		return sessionPushView{}, err
 	}
 	base, baseErr := sessionGitBase(ctx, target.dir, target.session)
-	protected, staleOriginHead, err := protectedBranches(ctx, target.dir, base)
+	defaults, staleOriginHead, err := defaultBranches(ctx, target.dir, base)
 	if err != nil {
 		return sessionPushView{}, err
 	}
-	if slices.Contains(protected, branch) {
+	if slices.Contains(defaults, branch) {
 		return sessionPushView{}, errSessionPushBase
+	}
+	if target.rules.Forbids(branch) {
+		return sessionPushView{}, errSessionPushForbidden
 	}
 	if baseErr != nil {
 		return sessionPushView{}, baseErr
@@ -132,7 +137,7 @@ func pushSession(ctx context.Context, target sessionGitTarget) (sessionPushView,
 	return sessionPushView{Session: target.name, Branch: branch, Upstream: checkout.OriginRemote + "/" + branch, Pushed: pushed, staleOriginHead: staleOriginHead}, nil
 }
 
-func protectedBranches(ctx context.Context, dir, base string) ([]string, bool, error) {
+func defaultBranches(ctx context.Context, dir, base string) ([]string, bool, error) {
 	names := []string{defaultBranchMain, defaultBranchMaster, strings.TrimPrefix(base, checkout.OriginRemote+"/")}
 	resolved, err := sessiondiff.ResolveBase(ctx, dir)
 	switch {

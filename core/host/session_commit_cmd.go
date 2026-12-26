@@ -28,12 +28,13 @@ const (
 )
 
 var (
-	errSessionCommitEmpty   = sessionRefusalError{clitext.SessionCommitEmpty}
-	errSessionCommitTooLong = sessionRefusalError{clitext.SessionCommitTooLong}
-	errSessionCommitScope   = sessionRefusalError{clitext.SessionCommitScope}
-	errSessionCommitPath    = sessionRefusalError{clitext.SessionCommitBadPath}
-	errSessionCommitNothing = sessionRefusalError{clitext.SessionCommitNothing}
-	errSessionCommitFailed  = sessionRefusalError{clitext.SessionCommitFailed}
+	errSessionCommitEmpty     = sessionRefusalError{clitext.SessionCommitEmpty}
+	errSessionCommitTooLong   = sessionRefusalError{clitext.SessionCommitTooLong}
+	errSessionCommitScope     = sessionRefusalError{clitext.SessionCommitScope}
+	errSessionCommitPath      = sessionRefusalError{clitext.SessionCommitBadPath}
+	errSessionCommitNothing   = sessionRefusalError{clitext.SessionCommitNothing}
+	errSessionCommitFailed    = sessionRefusalError{clitext.SessionCommitFailed}
+	errSessionCommitForbidden = sessionRefusalError{clitext.SessionCommitForbidden}
 )
 
 type sessionCommitView struct {
@@ -68,6 +69,7 @@ func sessionCommitFailures() []failureCause {
 		failureCause{errSessionCommitPath, clitext.SessionCommitBadPath},
 		failureCause{errSessionCommitNothing, clitext.SessionCommitNothing},
 		failureCause{errSessionCommitFailed, clitext.SessionCommitFailed},
+		failureCause{errSessionCommitForbidden, clitext.SessionCommitForbidden},
 	)
 }
 
@@ -88,8 +90,16 @@ func commitSession(ctx context.Context, target sessionGitTarget, input contracts
 	if len(message) > commitMessageLimit {
 		return sessionCommitView{}, errSessionCommitTooLong
 	}
-	if _, err := currentBranch(ctx, target.dir); err != nil {
+	branch, err := currentBranch(ctx, target.dir)
+	if err != nil {
 		return sessionCommitView{}, err
+	}
+	defaults, _, err := defaultBranches(ctx, target.dir, "")
+	if err != nil {
+		return sessionCommitView{}, err
+	}
+	if target.rules.Forbids(branch, defaults...) {
+		return sessionCommitView{}, errSessionCommitForbidden
 	}
 	pathspec, err := commitPathspec(input)
 	if err != nil {

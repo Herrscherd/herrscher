@@ -18,7 +18,7 @@ func newTerminalChannelAdmin() terminalChannelAdmin {
 }
 
 func (terminalChannelAdmin) Kind(context.Context, string) (string, error) {
-	return "text", nil
+	return home.TextType, nil
 }
 
 func (a terminalChannelAdmin) CreateUnder(_ context.Context, _, name string) (string, error) {

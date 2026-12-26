@@ -45,6 +45,8 @@ type Account struct {
 	State   State  `json:"state"`
 	Login   string `json:"login,omitempty"`
 	Label   string `json:"label,omitempty"`
+
+	Facts
 }
 
 const maxLoginLength = 254
@@ -101,6 +103,7 @@ func Parse(answer []byte) (List, error) {
 		if !ValidLabel(listed[idx].Label) {
 			listed[idx].Label = ""
 		}
+		listed[idx].Facts = listed[idx].Facts.trusted()
 	}
 	return listed, nil
 }

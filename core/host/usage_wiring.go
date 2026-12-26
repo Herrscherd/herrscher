@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
@@ -237,12 +238,21 @@ func limitTarget(plugin contracts.Plugin, account contracts.ProfileName, isDefau
 		Read:    limitReader(plugin, getenv, models),
 		Access:  contracts.ProbeAccess{Getenv: getenv, Account: account},
 		Auth:    usage.AuthModeWith(apiKeySet(plugin.Manifest.Kind, getenv)),
+		KeyHint: keyHintOf(plugin.Manifest.Kind, getenv),
 	}
 }
 
 func apiKeySet(kind string, getenv func(string) string) bool {
 	token, declared := declaration.Token(kind)
 	return declared && getenv(token.Env) != ""
+}
+
+func keyHintOf(kind string, getenv func(string) string) string {
+	token, declared := declaration.Token(kind)
+	if !declared {
+		return ""
+	}
+	return accountlist.KeyHint(getenv(token.Env))
 }
 
 func limitReader(plugin contracts.Plugin, getenv func(string) string, models *modelcatalog.Discovery) contracts.LimitReader {

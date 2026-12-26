@@ -1,7 +1,9 @@
 package fleet_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os/exec"
 	"slices"
@@ -33,7 +35,7 @@ func TestAccountsOfAHostAreTheOnesItsHerrscherLists(t *testing.T) {
 	remote := &machine{reply: func(ctx context.Context, _ []string) *exec.Cmd { return prints(ctx, listedAccounts) }}
 	read := accountsRead(t, scripted(remote.run), wideRounds())
 	want := accountlist.List{{Vendor: backendfixture.Kind, Name: "work", State: accountlist.Connected}}
-	if read.Fault != nil || read.Host != hostName || !slices.Equal(read.Accounts, want) {
+	if read.Fault != nil || read.Host != hostName || !sameAccounts(read.Accounts, want) {
 		t.Fatalf("read = %+v, want %+v on %s", read, want, hostName)
 	}
 	if asked := remote.steps; len(asked) != 1 || !slices.Equal(asked[0], []string{hostBin, "account", "list", "--json"}) {
@@ -106,4 +108,10 @@ func TestAccountsOfNamesAHostThatIsNotRegistered(t *testing.T) {
 	if missing, ok := errors.AsType[*fleet.NotFoundError](err); !ok || missing.Name != "nowhere" {
 		t.Fatalf("AccountsOf = %v, want a NotFoundError naming nowhere", err)
 	}
+}
+
+func sameAccounts(left, right accountlist.List) bool {
+	a, errA := json.Marshal(left)
+	b, errB := json.Marshal(right)
+	return errA == nil && errB == nil && bytes.Equal(a, b)
 }

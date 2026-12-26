@@ -3,12 +3,8 @@ package connection
 import (
 	"context"
 	"log/slog"
-	"strings"
-)
 
-const (
-	keyHintMinLength = 20
-	keyHintTail      = 4
+	"github.com/Herrscherd/herrscher/core/accountlist"
 )
 
 // KeyStoreVault names the vault as the place a connection key is kept.
@@ -47,7 +43,7 @@ func withKeyFacts(ctx context.Context, load TokenLoader, caller Caller, one List
 	}
 	one.KeyStore = KeyStoreVault
 	if caller.recognisesKeyOf(one.Owner) {
-		one.KeyHint = keyHint(token)
+		one.KeyHint = accountlist.KeyHint(token)
 	}
 	return one
 }
@@ -57,20 +53,4 @@ func (c Caller) recognisesKeyOf(owner string) bool {
 		return false
 	}
 	return c.Operator || c.Person != "" && c.Person == owner
-}
-
-func keyHint(key string) string {
-	if len(key) < keyHintMinLength {
-		return ""
-	}
-	return publicPrefix(key) + "…" + key[len(key)-keyHintTail:]
-}
-
-func publicPrefix(key string) string {
-	for _, prefix := range []string{"sk-proj", "sk-ant", "sk"} {
-		if strings.HasPrefix(key, prefix+"-") {
-			return prefix
-		}
-	}
-	return ""
 }

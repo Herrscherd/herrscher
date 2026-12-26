@@ -24,6 +24,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/selftools"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
@@ -584,26 +585,26 @@ type goldenWorktreeFlagSet struct {
 }
 
 func goldenWorktreeFlags(sub string, argv []string) (goldenWorktreeFlagSet, error) {
-	input, err := parseWorktree(clitext.NewMessages(), sub, argv)
+	input, err := worktreecmd.ParseFacade(clitext.NewMessages(), append([]string{sub}, argv...))
 	if err != nil {
 		return goldenWorktreeFlagSet{}, err
 	}
 	return goldenWorktreeFlagSet{
 		sub:          sub,
-		repo:         input.Get(worktreeParamRepo),
-		name:         input.Get(paramName),
-		instance:     input.Get(worktreeParamInstance),
-		base:         input.Get(worktreeParamBase),
-		force:        input.Bool(worktreeParamForce),
-		worktreePath: input.Get(worktreeParamWorktree),
-		op:           input.Get(worktreeParamOp),
-		backend:      input.Get(worktreeParamBackend),
-		token:        input.Get(worktreeParamToken),
-		manifest:     input.Get(worktreeParamManifest),
-		profile:      input.Get(worktreeParamProfile),
-		target:       input.Get(worktreeParamTarget),
-		copy:         input.Get(worktreeParamCopy),
-		mcp:          input.Bool(worktreeParamMCP),
+		repo:         input.Get("repo"),
+		name:         input.Get("name"),
+		instance:     input.Get("instance"),
+		base:         input.Get("base"),
+		force:        input.Bool("force"),
+		worktreePath: input.Get("worktree"),
+		op:           input.Get("op"),
+		backend:      input.Get("backend"),
+		token:        input.Get("token"),
+		manifest:     input.Get("manifest"),
+		profile:      input.Get("profile"),
+		target:       input.Get("target"),
+		copy:         input.Get("copy"),
+		mcp:          input.Bool("mcp"),
 	}, nil
 }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/account"
 	"github.com/Herrscherd/herrscher/core/internal/session/handover"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -133,7 +134,7 @@ func TestOnlyARefusalOfTheAccountIsBlamedOnIt(t *testing.T) {
 	}{
 		{accounts.ErrNotFound, true},
 		{launch.ErrAccountVendor, true},
-		{&hostAccountError{Vendor: "banyan", Name: "work", Host: "box"}, true},
+		{&account.AbsentError{Vendor: "banyan", Name: "work", Host: "box"}, true},
 		{context.Canceled, false},
 	} {
 		if got := (handoverOpenings{}).RefusesAccount(fmt.Errorf("refused: %w", tc.err)); got != tc.want {
@@ -188,10 +189,10 @@ func TestTheAccountMissingOnAHostIsRefusedWithTheCommandThatSignsItIn(t *testing
 	source.Account = "work"
 	h := newHandoverHost(t, source)
 	h.assembly.checkAccount = func(context.Context, contracts.Input) error {
-		return &hostAccountError{Vendor: "banyan", Name: "work", Host: "box"}
+		return &account.AbsentError{Vendor: "banyan", Name: "work", Host: "box"}
 	}
 	_, err := h.run(WithLocalOperator(t.Context()), t, map[string]string{paramName: "alpha", "to": "beta"})
-	if !errors.Is(err, errRemoteProfileAbsent) {
+	if !errors.Is(err, account.ErrAbsentThere) {
 		t.Fatalf("err = %v, want the refusal of the account", err)
 	}
 	for _, want := range []string{`inherited from session "alpha"`, "herrscher account add banyan work --host box"} {

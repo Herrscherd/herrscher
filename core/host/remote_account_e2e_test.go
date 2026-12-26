@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/internal/session/account"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -82,7 +83,7 @@ func TestE2ERemoteSessionRunsUnderTheAccountOfTheHost(t *testing.T) {
 	if err := placer.CheckAccount(ctx, e2eHostName, vendor, e2eProfile); err != nil {
 		t.Fatalf("an account set up on the host must be accepted, got %v", err)
 	}
-	if err := placer.CheckAccount(ctx, e2eHostName, vendor, absentHostProfile); !errors.Is(err, errRemoteProfileAbsent) {
+	if err := placer.CheckAccount(ctx, e2eHostName, vendor, absentHostProfile); !errors.Is(err, account.ErrAbsentThere) {
 		t.Fatalf("an account missing on the host must be refused as missing, got %v", err)
 	}
 

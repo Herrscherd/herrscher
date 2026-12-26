@@ -46,9 +46,6 @@ func refuse(refusal Refusal, subject string) error {
 }
 
 func refusalNamed(value string) (Refusal, bool) {
-	switch refusal := Refusal(value); refusal {
-	case RefusedOccupied, RefusedWorktreePath, RefusedBrokenWorktree, RefusedOrphanCommit, RefusedUncommitted, RefusedReserved:
-		return refusal, true
-	}
-	return "", false
+	refusal := Refusal(value)
+	return refusal, slices.Contains([]Refusal{RefusedOccupied, RefusedWorktreePath, RefusedBrokenWorktree, RefusedOrphanCommit, RefusedUncommitted, RefusedReserved}, refusal)
 }

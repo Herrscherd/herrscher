@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
 
 func renamedWorld(lifecycle *fakeLifecycle, sessions ...state.Session) *coordinationWorld {
@@ -42,7 +43,7 @@ func commitIn(t *testing.T, dir, file string) {
 }
 
 func TestASpawnFromARenamedLeadStartsFromItsRealBranch(t *testing.T) {
-	repo := tempRepo(t)
+	repo := gitenvtest.NewRepo(t, "main")
 	lead := sessionWorktree(t, repo, "alpha")
 	lifecycle := &fakeLifecycle{}
 	c := renamedWorld(lifecycle, state.Session{Name: "beta", Worktree: lead}).coordinator()
@@ -56,7 +57,7 @@ func TestASpawnFromARenamedLeadStartsFromItsRealBranch(t *testing.T) {
 }
 
 func TestMergingARenamedWorkerMergesItsRealBranch(t *testing.T) {
-	repo := tempRepo(t)
+	repo := gitenvtest.NewRepo(t, "main")
 	lead := sessionWorktree(t, repo, "lead")
 	worker := sessionWorktree(t, repo, "w1")
 	commitIn(t, worker, "feature.txt")
@@ -71,7 +72,7 @@ func TestMergingARenamedWorkerMergesItsRealBranch(t *testing.T) {
 }
 
 func TestAReportFromARenamedWorkerNamesItsRealBranch(t *testing.T) {
-	repo := tempRepo(t)
+	repo := gitenvtest.NewRepo(t, "main")
 	lead := sessionWorktree(t, repo, "lead")
 	worker := sessionWorktree(t, repo, "w1")
 	world := renamedWorld(&fakeLifecycle{}, state.Session{Name: "lead", Worktree: lead}, state.Session{Name: "w2", Worktree: worker, Parent: "lead"})

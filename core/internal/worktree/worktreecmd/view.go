@@ -1,7 +1,6 @@
 package worktreecmd
 
 import (
-	"encoding/json"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
@@ -32,11 +31,6 @@ type worktreeView struct {
 	SizeComplete *bool   `json:"sizeComplete"`
 	FreeSince    *int64  `json:"freeSince"`
 	Unpushed     *int    `json:"unpushed"`
-}
-
-// EncodeWorktrees returns the JSON a host answers for its worktrees.
-func EncodeWorktrees(worktrees []worktree.Worktree) ([]byte, error) {
-	return json.Marshal(viewOfWorktrees(worktrees))
 }
 
 func viewOfWorktrees(worktrees []worktree.Worktree) worktreesView {

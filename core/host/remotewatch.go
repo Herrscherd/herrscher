@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"sync"
@@ -27,7 +26,7 @@ const (
 var (
 	errUnusableAnnouncement = localized.NewSentinel(clitext.HostFaultPluginAnnounceUnusable, "announcement lacks an instance id, a category or a host:port address")
 	errAddrRefused          = localized.NewSentinel(clitext.HostFaultPluginAddrRefused, "announced address refused: without mTLS only loopback is dialed")
-	errRivalMemories        = errors.New("two memories announce themselves")
+	errRivalMemories        = localized.NewSentinel(clitext.HostFaultRivalMemories, "two memories announce themselves at the same time")
 )
 
 type announcer struct {

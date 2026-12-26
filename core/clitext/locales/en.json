@@ -3918,6 +3918,11 @@
     "other": "announced address refused: without mTLS only loopback is dialed"
   },
   {
+    "id": "cli.host.fault.rival_memories",
+    "description": "Host command error shown to the operator (rival memories)",
+    "other": "two memories announce themselves at the same time"
+  },
+  {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Host command error shown to the operator (risk unreadable)",
     "other": "the model did not answer with {{.Choices}}"

@@ -147,6 +147,6 @@ func TestFanOutIncludesPreexistingCohort(t *testing.T) {
 		t.Fatalf("fanout: %v", err)
 	}
 	if c.cohorts.expected["lead"] != 3 {
-		t.Fatalf("cohorte devrait être scellée à 3 (1 préexistant + 2), got %d", c.cohorts.expected["lead"])
+		t.Fatalf("cohort sealed to %d, want 3 (the one already there and the two launched)", c.cohorts.expected["lead"])
 	}
 }

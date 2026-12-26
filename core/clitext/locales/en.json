@@ -12349,6 +12349,11 @@
     "other": "messages waiting in a session queue: list, drop, edit"
   },
   {
+    "id": "cli.usage.notice.verbs",
+    "description": "Usage line: the notice verbs",
+    "other": "what happened in the sessions lately: list"
+  },
+  {
     "id": "cli.usage.worktree.verbs",
     "description": "Usage line: the worktree verbs",
     "other": "worktrees herrscher manages"

@@ -532,6 +532,40 @@ that a person changed by hand.
 - Only the local operator can ask. For anyone else the command is refused with the same message
   whether the session exists or not. For the operator, an unknown session is an error.
 
+## Weight and openings: `skill usage` and the weights of `skill show`
+
+A skill has two weights, both in tokens. The menu weight is what its name and description cost in
+the menu of every session that has it, `skills.MenuTokens`. The opening weight is what the body
+costs once the session opens it, `skills.BodyTokens`, the same count the engine uses for its
+expansions. `skill show <name>` gives both. The menu weight of an agent is the sum of the menu weights
+of the skills active for it, capped by the agent's menu budget when that budget is set. The weight
+without agent, which is the default set, is summed without a cap.
+
+An opening is a skill of the library that a session opened in a turn. Two sources count, once per
+turn and per skill:
+
+- the marker a reply carries, when the engine detects it in the reply;
+- a native tool call naming the skill, counted only when that call reaches its success.
+
+Only a skill the library provided to the session counts, in the version it was provided, and a copy
+that a person changed by hand does not. A name that is unknown or not provided is ignored without
+a message. Openings are written to daily files next to the usage ledger, in the `openings`
+directory, and kept for the same retention. A failure to write is logged and never stops the turn.
+
+`skill usage [<name>] [--days N]` reads them. The period is the last 7 days by default, and `--days`
+takes a value from 1 to 120; any other value is refused. For each skill it gives the menu weight,
+the opening weight, the openings in the period and the last opening. A skill never opened in the
+period shows zero, not an absence. An invisible name gets the same answer as an unknown one.
+
+- The local operator sees the breakdown by agent (or no agent), by session and by project, with
+  every key listed and no remainder hidden. The weight of each agent is its own set, capped by its
+  menu budget.
+- A linked person sees only the totals of the skills they can read. Agents, sessions and projects
+  are never named for them.
+
+Untrusted text in the names, descriptions and keys is written through the escaped text of the
+command, never raw.
+
 ## Following a git repository: `skill repo`
 
 `skill repo follow <origin>` follows a git repository as a source of skills. The origin is a

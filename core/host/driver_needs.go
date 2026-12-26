@@ -2,6 +2,7 @@ package host
 
 import (
 	"cmp"
+	"context"
 	"io"
 	"log/slog"
 	"time"
@@ -9,21 +10,20 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
-	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
-	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
-	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
-	"github.com/Herrscherd/herrscher/core/internal/session/pause"
-	"github.com/Herrscherd/herrscher/core/internal/session/voice"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
@@ -56,7 +56,7 @@ type driverNeeds struct {
 	policy      *compaction.Policy
 	percent     func() int
 
-	cursors   readCursors
+	cursors   live.Cursors
 	kept      parkedturns.Store
 	sink      sessionSink
 	persists  *inflight.Writes
@@ -64,13 +64,23 @@ type driverNeeds struct {
 	metrics   *metrics.Registry
 	telemetry otelexport.Exporter
 
-	sessions       *sessionTable
+	relay          mentionRelay
 	renewLease     func()
 	onDayCapParked func()
 
 	queueCapacity  int
 	enqueueTimeout time.Duration
 }
+
+type budgetGate interface {
+	Check(session string) manager.BudgetCheck
+}
+
+type noBudgetGate struct{}
+
+func (noBudgetGate) Check(string) manager.BudgetCheck { return manager.BudgetCheck{} }
+
+type mentionRelay func(ctx context.Context, inbound contracts.Inbound) (string, bool, error)
 
 func newDriver(needs driverNeeds) *live.Session {
 	needs.queueCapacity = cmp.Or(needs.queueCapacity, turnQueueCapacity)
@@ -84,52 +94,108 @@ func newDriver(needs driverNeeds) *live.Session {
 	if needs.onDayCapParked == nil {
 		needs.onDayCapParked = func() {}
 	}
-	driver := &live.Session{
-		driverNeeds: needs,
-		audience:    audience.New(needs.channel, needs.following),
-		tongue:      voice.NewTongue(needs.messages, needs.language, needs.operator),
-		signature:   voice.NewSignature(needs.incarnation, needs.agent),
+	return live.New(live.Needs{
+		Name:        needs.name,
+		Incarnation: needs.incarnation,
+		Agent:       needs.agent,
+		Channel:     needs.channel,
+		Following:   needs.following,
+		Link:        needs.link,
+		Messages:    needs.messages,
+		Language:    needs.language,
+		Operator:    needs.operator,
+		ErrorText:   needs.errorText,
+		Publish:     needs.publish,
+		Quiet:       needs.quiet,
+		Files:       needs.files,
+		Senders:     needs.fileSenders,
+		Capacity:    needs.queueCapacity,
+		Patience:    needs.enqueueTimeout,
+		Kept:        needs.kept,
+		DayCap:      needs.onDayCapParked,
+		Allowance:   needs.allowance,
+		Cursors:     needs.awaitedCursors(),
+		Relay:       needs.relay,
+		Compaction: live.Compaction{
+			Policy:  needs.policy,
+			Percent: needs.percent,
+			Model:   needs.compactedModel,
+			Record:  needs.spending().compactions,
+		},
+		SignIns:     needs.signInDesk.gateOf(needs.name),
+		Book:        needs.openBook(),
+		KeepsAccess: needs.keepsAccess,
+		Attachments: needs.fetchAttachments,
+		Recalled:    needs.settleRecalls,
+		Project:     needs.sink.Project,
+		Begun:       needs.renewLease,
+		Identify:    newTurnID,
+		Counters:    needs.metrics,
+		Warn:        needs.warn,
+		Now:         time.Now,
+		After:       time.After,
+		Log:         needs.log,
+	})
+}
+
+func (needs driverNeeds) errorText(lang i18n.Language, err error) string {
+	return LocalizeError(needs.messages, lang, err).Error()
+}
+
+func (needs driverNeeds) warn(lang i18n.Language, cause error, key clitext.Key, params clitext.Params) {
+	if cause == nil {
+		warnTo(needs.messages, needs.warnings, lang, key, params)
+		return
 	}
-	driver.Bridge = bridgecall.New(bridgecall.Needs{Link: needs.link, GiveUp: func() { driver.Engine.Interrupt() }})
-	driver.salons = driver.salonListener()
-	driver.Delivery = delivery.New(delivery.Needs{
-		Session:  needs.name,
-		Audience: driver.Audience,
-		Quiet:    needs.quiet,
-		Stamp:    driver.Signature.Stamp,
-		Language: driver.Tongue.Language,
-		Spoken:   driver.Tongue.Spoken,
-		After:    time.After,
-		Log:      needs.log,
-	})
-	driver.Voice = voice.New(voice.Needs{
-		Session:   needs.name,
-		Audience:  driver.Audience,
-		Delivery:  driver.Delivery,
-		Quiet:     needs.quiet,
-		Signature: driver.Signature,
-		Tongue:    driver.Tongue,
-		Files:     needs.files,
-		Senders:   needs.fileSenders,
-		Publish:   needs.publish,
-		Log:       needs.log,
-	})
-	driver.Backlog = backlog.New(backlog.Needs{
-		Session:  needs.name,
-		Capacity: needs.queueCapacity,
-		Patience: needs.enqueueTimeout,
-		Store:    needs.kept,
-		Refusal:  func() pause.Reason { return needs.gate.Check(needs.name).Reason },
-		DayCap:   needs.onDayCapParked,
-		Voice:    driver.Voice,
-		Announce: func(event contracts.Event) { needs.publish(driver.Signature.Own(event)) },
-		Text:     driver.Tongue.Text,
-		Now:      time.Now,
-		After:    time.After,
-		Log:      needs.log,
-	})
-	driver.Compaction = driver.compactionRunner()
-	driver.SignIns = needs.signInDesk.gateOf(driver)
-	driver.Engine = driver.turnEngine()
-	return driver
+	warnToCaused(needs.messages, needs.warnings, lang, cause, key, params)
+}
+
+func (needs driverNeeds) allowance() turn.Allowance {
+	verdict := needs.gate.Check(needs.name)
+	return turn.Allowance{Reason: verdict.Reason, Headroom: verdict.Headroom, Capped: verdict.Capped}
+}
+
+func (needs driverNeeds) modelNow() modelcatalog.Terms {
+	if needs.terms == nil {
+		return modelcatalog.Terms{}
+	}
+	return needs.terms()
+}
+
+func (needs driverNeeds) compactedModel() compaction.Model {
+	now := needs.modelNow()
+	return compaction.Model{Vendor: now.Vendor, Window: now.Window}
+}
+
+func (needs driverNeeds) spending() sessionSpending {
+	return sessionSpending{session: needs.name, model: needs.modelNow, keep: needs.sink.Usage, log: needs.log}
+}
+
+func (needs driverNeeds) fetchAttachments(ctx context.Context, message contracts.Message, hosts map[string]bool) []string {
+	return bridge.ResolveAttachments(ctx, Logger(false).With("component", "bridge"), nil, message, needs.name, hosts)
+}
+
+func (needs driverNeeds) settleRecalls(event contracts.Event) contracts.Event {
+	needs.recalls.Observe(event)
+	event.Injected = memory.WithoutKeys(event.Injected)
+	return event
+}
+
+func (needs driverNeeds) awaitedCursors() live.Cursors {
+	if needs.cursors == nil {
+		return nil
+	}
+	return awaitedCursors{Cursors: needs.cursors, writes: needs.persists}
+}
+
+type awaitedCursors struct {
+	live.Cursors
+
+	writes *inflight.Writes
+}
+
+func (c awaitedCursors) SetReadCursor(session, kind, channel, cursor string, settled ...string) (bool, error) {
+	end := c.writes.Begin()
+	defer end()
+	return c.Cursors.SetReadCursor(session, kind, channel, cursor, settled...)
 }

@@ -10,7 +10,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -100,29 +99,25 @@ func (t *sessionTable) sendRouted(ctx context.Context, parent, child string, inb
 		return err
 	}
 	if driver := t.Lookup(parent); driver != nil {
-		driver.ackMention(ctx, child)
+		driver.Relayed(ctx, child)
 	}
 	return nil
 }
 
-func (d *live.Session) relayMention(ctx context.Context, kind string, inbound contracts.Inbound) bool {
-	if d.sessions == nil || d.sessions.routes == nil || kind == "" || inbound.AuthorID == "" {
-		return false
+func (t *sessionTable) relayFrom(parent string) mentionRelay {
+	return func(ctx context.Context, inbound contracts.Inbound) (string, bool, error) {
+		kind := inbound.Conversation.Gateway
+		if t.routes == nil || kind == "" || inbound.AuthorID == "" {
+			return "", false, nil
+		}
+		ctx = authz.WithPrincipal(ctx, authz.Principal{ID: kind + ":" + inbound.AuthorID})
+		child, rest, routed, err := t.routes(ctx, parent, inbound.Text, len(inbound.Attachments) > 0)
+		if err != nil || !routed {
+			return "", false, err
+		}
+		inbound.Text = rest
+		return child, true, t.Submit(context.WithoutCancel(ctx), child, inbound)
 	}
-	ctx = authz.WithPrincipal(ctx, authz.Principal{ID: kind + ":" + inbound.AuthorID})
-	child, rest, routed, err := d.sessions.routes(ctx, d.Name, inbound.Text, len(inbound.Attachments) > 0)
-	if err != nil {
-		d.Voice.Say(ctx, d.mentionStatus(err))
-		return true
-	}
-	if !routed {
-		return false
-	}
-	inbound.Text = rest
-	if err := d.sessions.sendRouted(ctx, d.Name, child, inbound); err != nil {
-		d.Voice.Say(ctx, d.mentionStatus(err))
-	}
-	return true
 }
 
 func (t *sessionTable) mentionOf(ctx context.Context, parent, text string, attached bool) (string, string, bool, error) {
@@ -130,15 +125,6 @@ func (t *sessionTable) mentionOf(ctx context.Context, parent, text string, attac
 		return "", text, false, nil
 	}
 	return t.routes(ctx, parent, text, attached)
-}
-
-func (d *live.Session) ackMention(ctx context.Context, child string) {
-	d.Voice.Say(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.Tongue.Text(clitext.MentionRouted, localized.Params{clitext.ParamName: child})})
-}
-
-func (d *live.Session) mentionStatus(err error) contracts.Event {
-	text := LocalizeError(d.messages, d.Tongue.Language(), err).Error()
-	return contracts.Event{T: eventwire.EventStatus, Text: text}
 }
 
 func sendArgs(session, text string) []string {

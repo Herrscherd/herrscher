@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -189,7 +190,7 @@ func (f queueFamily) moveToChild(ctx context.Context, driver *live.Session, mess
 	if err := driver.Backlog.HandOver(messageID, target.Backlog, rest); err != nil {
 		return err
 	}
-	driver.ackMention(ctx, child)
+	driver.Relayed(ctx, child)
 	return nil
 }
 

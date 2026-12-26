@@ -30,7 +30,7 @@ func (t *sessionTable) equip(needs driverNeeds) driverNeeds {
 	needs.persists = t.persists
 	needs.recalls = t.recalls
 	needs.telemetry = t.telemetry
-	needs.sessions = t
+	needs.relay = t.relayFrom(needs.name)
 	needs.renewLease = func() { t.renewLease(needs.name) }
 	needs.onDayCapParked = t.wakeDayRelief
 	if t.store != nil {
@@ -71,7 +71,7 @@ func runSession(ctx context.Context, sessions *sessionTable, acc *control.Accept
 			if !ok {
 				return
 			}
-			serveConn(ctx, conn, toBridge, fromBridge, driver.link.HangUp, approvals)
+			serveConn(ctx, conn, toBridge, fromBridge, needs.link.HangUp, approvals)
 		}
 	}
 }

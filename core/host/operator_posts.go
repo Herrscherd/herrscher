@@ -9,9 +9,11 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -34,8 +36,8 @@ func currentGateways(sets func() []Deps) func() []contracts.Gateway {
 	return func() []contracts.Gateway { return gatewaysAmong(sets()) }
 }
 
-func (d *live.Session) postsForOperator() bool {
-	for _, room := range d.operatorRooms() {
+func postsForOperator(session *live.Session) bool {
+	for _, room := range operatorRooms(session) {
 		if _, private := contracts.OperatorPosterOf(room.Gateway); private {
 			return true
 		}
@@ -43,18 +45,18 @@ func (d *live.Session) postsForOperator() bool {
 	return false
 }
 
-func (d *live.Session) operatorRooms() []operatorpost.Room {
+func operatorRooms(session *live.Session) []operatorpost.Room {
 	var rooms []operatorpost.Room
-	for _, room := range d.Audience.Rooms(audience.Stream) {
+	for _, room := range session.Audience.Rooms(audience.Stream) {
 		if room.Gateway != nil {
-			rooms = append(rooms, operatorpost.Room{Gateway: room.Gateway, Conversation: d.Audience.Conversation(room)})
+			rooms = append(rooms, operatorpost.Room{Gateway: room.Gateway, Conversation: session.Audience.Conversation(room)})
 		}
 	}
 	return rooms
 }
 
-func (d *live.Session) operatorAudience(lang i18n.Language) operatorpost.Audience {
-	return operatorpost.Audience{Rooms: d.operatorRooms(), Lang: lang, Quiet: d.quiet, Log: d.log.With(keySession, d.Name)}
+func (t *sessionTable) operatorAudience(session *live.Session, lang i18n.Language) operatorpost.Audience {
+	return operatorpost.Audience{Rooms: operatorRooms(session), Lang: lang, Quiet: t.quiet, Log: obs.Stderr(false).With(keySession, session.Name)}
 }
 
 func (t *sessionTable) postToOperator(ctx context.Context, session string, notice contracts.Notice, wait operatorpost.Wait, ledger *operatorpost.Ledger) (func(context.Context) bool, bool, error) {
@@ -62,7 +64,7 @@ func (t *sessionTable) postToOperator(ctx context.Context, session string, notic
 	if driver == nil {
 		return func(context.Context) bool { return true }, false, nil
 	}
-	return ledger.SendPrivately(ctx, driver.operatorAudience(driver.Tongue.Language()), notice, wait)
+	return ledger.SendPrivately(ctx, t.operatorAudience(driver, driver.Tongue.Language()), notice, wait)
 }
 
 func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string, notice contracts.Notice, wait operatorpost.Wait, ledger *operatorpost.Ledger) func(context.Context) {
@@ -75,7 +77,7 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 		driver.Delivery.Tell(ctx, notice)
 		return forgetNothing
 	}
-	forget, err := ledger.SendRecorded(ctx, driver.operatorAudience(driver.Tongue.Spoken()), notice, wait, delivery.NoticeWait)
+	forget, err := ledger.SendRecorded(ctx, t.operatorAudience(driver, driver.Tongue.Spoken()), notice, wait, delivery.NoticeWait)
 	if err != nil {
 		slog.Warn("the notice for the gateways was not recorded: its ledger refused the reservation", "err", err)
 		driver.Delivery.Tell(ctx, notice)

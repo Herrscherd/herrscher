@@ -28,15 +28,15 @@ type sessionSink struct {
 	Project     func(project string)
 }
 
-func (needs driverNeeds) openBook(model func() modelcatalog.Terms, spending sessionSpending) *record.Book {
+func (needs driverNeeds) openBook() *record.Book {
 	return record.New(record.Needs{
 		Model: func() record.Model {
-			terms := model()
+			terms := needs.modelNow()
 			return record.Model{Vendor: terms.Vendor, Name: terms.Model, Price: terms.Rates.CostOfTurn}
 		},
 		Marks:       needs.sink.Marks,
 		Write:       lineWriter(needs.sink.Transcript),
-		Spend:       spending.turn,
+		Spend:       needs.spending().turn,
 		Trace:       turnTracer(needs.name, needs.telemetry, needs.log),
 		Participant: needs.sink.Participant,
 		Now:         time.Now,

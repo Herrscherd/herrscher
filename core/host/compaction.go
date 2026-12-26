@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"os"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -28,29 +27,6 @@ func (options Options) compactionPolicy(ctx context.Context, messages *clitext.M
 
 func neverCompacted() int {
 	return 0
-}
-
-func (d *live.Session) compactionRunner() *compaction.Runner {
-	return compaction.NewRunner(compaction.Needs{
-		Session:     d.Name,
-		Incarnation: d.incarnation,
-		Policy:      d.policy,
-		Percent:     d.percent,
-		Model: func() compaction.Model {
-			now := d.modelNow()
-			return compaction.Model{Vendor: now.Vendor, Window: now.Window}
-		},
-		Language: d.Tongue.Chosen,
-		Bridge:   d.Bridge,
-		Voice:    d.Voice,
-		Text:     d.Tongue.Text,
-		Record:   d.spending().compactions,
-		Warn: func(cause error, key clitext.Key, params map[string]any) {
-			warnToCaused(d.messages, d.warnings, d.Tongue.Language(), cause, key, params)
-		},
-		Now: time.Now,
-		Log: d.log.With(keySession, d.Name),
-	})
 }
 
 func (t *sessionTable) compactionOf(name string) (*compaction.Policy, func() int) {

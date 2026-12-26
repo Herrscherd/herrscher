@@ -28,23 +28,8 @@ func (t *sessionTable) wakeDayRelief() {
 	}
 }
 
-func (t *sessionTable) hasRelaunchableDayParked() bool {
-	t.mu.Lock()
-	drivers := make([]*live.Session, 0, len(t.m))
-	for _, driver := range t.m {
-		drivers = append(drivers, driver)
-	}
-	t.mu.Unlock()
-	for _, driver := range drivers {
-		if driver.Backlog.ResumableAfter(pause.DayCost) {
-			return true
-		}
-	}
-	return false
-}
-
 func (t *sessionTable) dayReliefWait() (time.Duration, bool) {
-	if t.store == nil || t.relief.oldest == nil || !t.hasRelaunchableDayParked() {
+	if t.store == nil || t.relief.oldest == nil || !t.ResumableAfter(pause.DayCost) {
 		return 0, false
 	}
 	oldest, ok := t.relief.oldest()

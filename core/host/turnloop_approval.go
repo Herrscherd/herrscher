@@ -8,22 +8,23 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalprompt"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 )
 
-func (d *live.Session) prompter() *approvalprompt.Prompter {
+func prompterOf(session *live.Session) *approvalprompt.Prompter {
 	return approvalprompt.New(approvalprompt.Needs{
-		Session: d.Name,
-		Rooms:   d.answeringRooms,
-		Publish: d.Publish,
-		Text:    d.Tongue.Text,
+		Session: session.Name,
+		Rooms:   func() []approvalprompt.Room { return answeringRooms(session) },
+		Publish: session.Publish,
+		Text:    session.Tongue.Text,
 	})
 }
 
-func (d *live.Session) answeringRooms() []approvalprompt.Room {
-	following := d.Audience.Rooms(audience.Agreement)
+func answeringRooms(session *live.Session) []approvalprompt.Room {
+	following := session.Audience.Rooms(audience.Agreement)
 	rooms := make([]approvalprompt.Room, 0, len(following))
 	for _, room := range following {
-		answering := approvalprompt.Room{Conversation: d.Audience.Conversation(room), Gateway: room.Gateway}
+		answering := approvalprompt.Room{Conversation: session.Audience.Conversation(room), Gateway: room.Gateway}
 		if menus, routes := room.Reader.(contracts.MenuRouter); routes {
 			answering.Menus = menus
 		}
@@ -32,7 +33,7 @@ func (d *live.Session) answeringRooms() []approvalprompt.Room {
 	return rooms
 }
 
-func (d *live.Session) remindApproval(ctx context.Context, approvalID string) {
-	notice := contracts.Notice{Code: contracts.CodeApprovalReminder, Args: []contracts.Arg{contracts.Text(clitext.ParamName, d.Name), contracts.Text("Approval", approvalID)}}
-	d.Delivery.TellAgreement(ctx, notice)
+func remindApproval(ctx context.Context, session *live.Session, approvalID string) {
+	notice := contracts.Notice{Code: contracts.CodeApprovalReminder, Args: []contracts.Arg{contracts.Text(clitext.ParamName, session.Name), contracts.Text("Approval", approvalID)}}
+	session.Delivery.TellAgreement(ctx, notice)
 }

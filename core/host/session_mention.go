@@ -4,22 +4,14 @@ import (
 	"context"
 	"log/slog"
 	"slices"
-	"strings"
-	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/mention"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/localized"
-)
-
-const (
-	mentionMark        = "@"
-	mentionPunctuation = ",:."
-	textFlag           = "--text"
-	nameFlag           = "--" + paramName
 )
 
 type mentionRoute struct {
@@ -32,76 +24,48 @@ func (h *hub) mentionRouteOf(ctx context.Context, args []string) (mentionRoute, 
 	if !ok || !slices.Equal(path, []string{nsSession, verbSend}) || h.reg.Index().Rejects(args) {
 		return mentionRoute{}, false, nil
 	}
-	child, rest, routed, err := h.routeMention(ctx, input.Get(paramName), input.Get("text"), input.Get("attachments") != "")
+	route, routed, err := h.routeMention(ctx, input.Get(paramName), input.Get("text"), input.Get("attachments") != "")
 	if err != nil || !routed {
 		return mentionRoute{}, false, err
 	}
-	return mentionRoute{child: child, args: withSendTarget(args, child, rest)}, true, nil
+	return mentionRoute{child: route.Child, args: sessioncmd.RedirectSend(args, route.Child, route.Text)}, true, nil
 }
 
-func (h *hub) routeMention(ctx context.Context, parent, text string, attached bool) (string, string, bool, error) {
+func (h *hub) routeMention(ctx context.Context, parent, text string, attached bool) (mention.Route, bool, error) {
 	principal := authz.PrincipalFrom(ctx)
 	if principal.Session != "" || principal.ID == "" || principal.OnlyClaimed() || h.st == nil {
-		return "", "", false, nil
+		return mention.Route{}, false, nil
 	}
+	return mention.New(h.childrenOf, mentionAccess{hub: h}).Route(ctx, parent, text, attached)
+}
+
+func (h *hub) childrenOf(parent string) []mention.Child {
+	var children []mention.Child
 	sessions := h.st.SnapshotSessions()
-	for _, candidate := range mentionCandidates(text) {
-		if children := mentionMatches(sessions, parent, candidate.handle); len(children) > 0 {
-			return h.routeMentionTo(ctx, candidate, children, attached)
+	for index := range sessions {
+		if session := &sessions[index]; session.Parent == parent && !session.Archived {
+			children = append(children, mention.Child{Name: session.Name, Agent: session.Agent})
 		}
 	}
-	return "", "", false, nil
+	return children
 }
 
-func (h *hub) routeMentionTo(ctx context.Context, candidate mentionCandidate, children []string, attached bool) (string, string, bool, error) {
-	permitted, denied := h.splitWritable(ctx, children, candidate.rest)
-	switch {
-	case len(permitted) > 1:
-		return "", "", false, h.messages.CausedFailure(i18n.English, nil, clitext.MentionAmbiguous, localized.Params{clitext.ParamName: candidate.handle, clitext.ParamSessions: quotedNames(permitted)})
-	case len(permitted) == 1:
-		if candidate.rest == "" && !attached {
-			return "", "", false, h.messages.CausedFailure(i18n.English, nil, clitext.MentionEmpty, localized.Params{clitext.ParamName: candidate.handle})
-		}
-		return permitted[0], candidate.rest, true, nil
-	case len(denied) > 0 && h.sessionListVisible(ctx):
-		return "", "", false, h.accessRefused(ctx, denied[0].child, denied[0].err)
-	}
-	return "", "", false, nil
+type mentionAccess struct {
+	hub *hub
 }
 
-type writeDenial struct {
-	child string
-	err   error
+func (a mentionAccess) Writes(ctx context.Context, child, text string) error {
+	_, err := a.hub.authorize(ctx, sessioncmd.SendArgs(child, text))
+	return err
 }
 
-func (h *hub) splitWritable(ctx context.Context, children []string, text string) ([]string, []writeDenial) {
-	var permitted []string
-	var denied []writeDenial
-	for _, child := range children {
-		if _, err := h.authorize(ctx, sendArgs(child, text)); err != nil {
-			denied = append(denied, writeDenial{child: child, err: err})
-			continue
-		}
-		permitted = append(permitted, child)
-	}
-	return permitted, denied
-}
-
-func (h *hub) sessionListVisible(ctx context.Context) bool {
-	_, err := h.authorize(ctx, []string{nsSession, "list"})
+func (a mentionAccess) Lists(ctx context.Context) bool {
+	_, err := a.hub.authorize(ctx, []string{nsSession, verbList})
 	return err == nil
 }
 
-type mentionResolver func(ctx context.Context, parent, text string, attached bool) (string, string, bool, error)
-
-func (t *sessionTable) sendRouted(ctx context.Context, parent, child string, inbound contracts.Inbound) error {
-	if err := t.Submit(context.WithoutCancel(ctx), child, inbound); err != nil {
-		return err
-	}
-	if driver := t.Lookup(parent); driver != nil {
-		driver.Relayed(ctx, child)
-	}
-	return nil
+func (a mentionAccess) Refused(ctx context.Context, child string, cause error) error {
+	return a.hub.accessRefused(ctx, child, cause)
 }
 
 func (t *sessionTable) relayFrom(parent string) mentionRelay {
@@ -111,24 +75,20 @@ func (t *sessionTable) relayFrom(parent string) mentionRelay {
 			return "", false, nil
 		}
 		ctx = authz.WithPrincipal(ctx, authz.Principal{ID: kind + ":" + inbound.AuthorID})
-		child, rest, routed, err := t.routes(ctx, parent, inbound.Text, len(inbound.Attachments) > 0)
+		route, routed, err := t.routes(ctx, parent, inbound.Text, len(inbound.Attachments) > 0)
 		if err != nil || !routed {
 			return "", false, err
 		}
-		inbound.Text = rest
-		return child, true, t.Submit(context.WithoutCancel(ctx), child, inbound)
+		inbound.Text = route.Text
+		return route.Child, true, t.Submit(context.WithoutCancel(ctx), route.Child, inbound)
 	}
 }
 
-func (t *sessionTable) mentionOf(ctx context.Context, parent, text string, attached bool) (string, string, bool, error) {
+func (t *sessionTable) mentionOf(ctx context.Context, parent, text string, attached bool) (mention.Route, bool, error) {
 	if t.routes == nil {
-		return "", text, false, nil
+		return mention.Route{}, false, nil
 	}
 	return t.routes(ctx, parent, text, attached)
-}
-
-func sendArgs(session, text string) []string {
-	return []string{nsSession, verbSend, inlineFlag(nameFlag, session), inlineFlag(textFlag, text)}
 }
 
 func (h *hub) mentionAck(ctx context.Context, child string) contracts.Result {
@@ -138,72 +98,4 @@ func (h *hub) mentionAck(ctx context.Context, child string) contracts.Result {
 		return contracts.Result{}
 	}
 	return contracts.RenderedResult(text)
-}
-
-type mentionCandidate struct {
-	handle string
-	rest   string
-}
-
-func mentionCandidates(text string) []mentionCandidate {
-	body, marked := strings.CutPrefix(strings.TrimLeftFunc(text, unicode.IsSpace), mentionMark)
-	if !marked {
-		return nil
-	}
-	end := strings.IndexFunc(body, unicode.IsSpace)
-	if end < 0 {
-		end = len(body)
-	}
-	word, tail := body[:end], body[end:]
-	candidates := []mentionCandidate{{handle: word, rest: strings.TrimSpace(tail)}}
-	if cut := strings.IndexAny(word, mentionPunctuation); cut > 0 {
-		candidates = append(candidates, mentionCandidate{handle: word[:cut], rest: strings.TrimSpace(word[cut+1:] + tail)})
-	}
-	return slices.DeleteFunc(candidates, func(candidate mentionCandidate) bool { return candidate.handle == "" })
-}
-
-func mentionMatches(sessions []state.Session, parent, handle string) []string {
-	var names []string
-	for idx := range sessions {
-		child := sessions[idx]
-		if child.Parent != parent || child.Archived {
-			continue
-		}
-		if child.Name == handle || child.Agent == handle {
-			names = append(names, child.Name)
-		}
-	}
-	return names
-}
-
-func quotedNames(names []string) string {
-	quoted := make([]string, len(names))
-	for idx, name := range names {
-		quoted[idx] = `"` + name + `"`
-	}
-	return strings.Join(quoted, ", ")
-}
-
-func withSendTarget(args []string, child, text string) []string {
-	kept := withoutFlag(withoutFlag(args, nameFlag), textFlag)
-	return append(kept, inlineFlag(nameFlag, child), inlineFlag(textFlag, text))
-}
-
-func withoutFlag(args []string, flag string) []string {
-	kept := make([]string, 0, len(args)+1)
-	for idx := 0; idx < len(args); idx++ {
-		switch {
-		case args[idx] == flag:
-			if idx+1 < len(args) && !strings.HasPrefix(args[idx+1], "--") {
-				idx++
-			}
-		case !strings.HasPrefix(args[idx], flag+"="):
-			kept = append(kept, args[idx])
-		}
-	}
-	return kept
-}
-
-func inlineFlag(flag, value string) string {
-	return flag + "=" + value
 }

@@ -37,7 +37,7 @@ func sessionHandoffCmd(name func(string) contracts.Name, assembly handoverAssemb
 			Sessions: handedSessions{store: assembly.store, lang: assembly.lang},
 			Openings: handoverOpenings{messages: messages, reg: assembly.reg, store: assembly.store, checkAccount: assembly.checkAccount},
 			Ask:      assembly.ask,
-			Send:     assembly.sessions.sendFromSession,
+			Send:     assembly.sessions.SendBetween,
 			Now:      time.Now,
 		}),
 		Language: languageOfSessions(assembly.store, assembly.lang),

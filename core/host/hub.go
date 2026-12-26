@@ -40,6 +40,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -709,19 +710,19 @@ func (h *hub) Submit(name string, in contracts.Inbound) bool {
 }
 
 func (h *hub) Send(ctx context.Context, name string, inbound contracts.Inbound) error {
-	child, rest, routed, err := h.routeMention(ctx, name, inbound.Text, len(inbound.Attachments) > 0)
+	route, routed, err := h.routeMention(ctx, name, inbound.Text, len(inbound.Attachments) > 0)
 	if err != nil {
 		return err
 	}
 	if routed {
-		inbound.Text = rest
-		return h.sessions.sendRouted(ctx, name, child, inbound)
+		inbound.Text = route.Text
+		return h.sessions.SubmitRouted(ctx, name, route.Child, inbound)
 	}
 	if err := h.admitChat(ctx, name); err != nil {
 		return err
 	}
 	if err := h.sessions.Submit(context.WithoutCancel(ctx), name, inbound); err != nil {
-		if _, missing := errors.AsType[*NotFoundError](err); missing {
+		if _, missing := errors.AsType[*live.NotRunningError](err); missing {
 			return contracts.ErrNoSession
 		}
 		return err

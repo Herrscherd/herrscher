@@ -20,10 +20,11 @@ func sessionLifecycleCommands(needs sessioncmd.LifecycleNeeds, messages *clitext
 	}
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	steering := steerNeeds(messages, lang, store, sessions)
 	managed = append(
 		managed,
-		sessionInterruptVerb(name, messages, lang, sessions),
-		sessionCompactVerb(name, messages, lang, store, sessions),
+		sessioncmd.Interrupt(name, steering),
+		sessioncmd.Compact(name, steering),
 		sessionShellVerb(name, store, asked),
 		sessionMoveCmd(name, messages, lang, store, mover),
 	)

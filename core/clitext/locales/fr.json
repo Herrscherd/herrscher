@@ -1730,6 +1730,11 @@
     "other": "tour de {{.Name}} interrompu"
   },
   {
+    "id": "cli.session.no_turn",
+    "description": "Refus de session interrupt : Name nomme une session qui n'a aucun tour en cours",
+    "other": "la session « {{.Name}} » n'a aucun tour en cours"
+  },
+  {
     "id": "cli.session.compact.merged_kept",
     "description": "Réponse de session compact sans consigne quand une compaction est déjà en file : la consigne en file est conservée",
     "other": "compaction de \"{{.Name}}\" déjà en file : fusionnée avec la demande en attente, la consigne en file est conservée"

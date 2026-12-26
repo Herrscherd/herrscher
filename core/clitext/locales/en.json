@@ -1730,6 +1730,11 @@
     "other": "interrupted {{.Name}}"
   },
   {
+    "id": "cli.session.no_turn",
+    "description": "Refusal of session interrupt: Name names a session that has no turn in flight",
+    "other": "the session \"{{.Name}}\" has no turn in flight"
+  },
+  {
     "id": "cli.session.compact.merged_kept",
     "description": "Reply of session compact without instruction when a compaction is already queued: the queued instruction is kept",
     "other": "compaction of \"{{.Name}}\" already queued: merged with the pending request, the queued instruction is kept"

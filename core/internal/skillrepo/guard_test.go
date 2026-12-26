@@ -15,8 +15,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/sshpolicy"
 	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
@@ -143,7 +143,7 @@ func sshCommandSeenBy(t *testing.T, env []string) string {
 
 func TestGitRunsWithANonInteractiveSSHCommand(t *testing.T) {
 	seen := sshCommandSeenBy(t, []string{"PATH=" + os.Getenv("PATH")})
-	if seen != gitenv.SSHCommand || !strings.Contains(seen, "BatchMode=yes") {
+	if seen != sshpolicy.GitCommand() {
 		t.Fatalf("GIT_SSH_COMMAND = %q, want the non-interactive command", seen)
 	}
 }
@@ -338,7 +338,7 @@ func TestFollowRecordsNothingWhenTheRepositoryHasTooManySkills(t *testing.T) {
 	}
 }
 
-func TestFailKeepsTheReasonWhenItsContextIsCancelledAndTheLibraryIsBusy(t *testing.T) {
+func TestFailKeepsTheReasonWhenItsDeadlineEndedAndTheLibraryIsBusy(t *testing.T) {
 	repo := newUpstream(t)
 	libDir := t.TempDir()
 	lib := skilllibrary.Open(libDir, fixedClock)
@@ -361,15 +361,15 @@ func TestFailKeepsTheReasonWhenItsContextIsCancelledAndTheLibraryIsBusy(t *testi
 	}
 	time.AfterFunc(200*time.Millisecond, release)
 
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
+	ctx, cancel := context.WithTimeout(context.Background(), 0)
+	defer cancel()
 	service.fail(ctx, first.Follow, ErrCheckout)
 	stored, err := lib.Follow(first.Follow.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := string(FaultCheckout); stored.Error != want {
-		t.Fatalf("stored error = %q, want %q kept although the context ended", stored.Error, want)
+		t.Fatalf("stored error = %q, want %q kept although the deadline ended", stored.Error, want)
 	}
 }
 

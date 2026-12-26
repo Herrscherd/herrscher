@@ -121,6 +121,10 @@ func sessionInit(id string) sessionEvent {
 	return sessionEvent{Type: "system", Subtype: "init", SessionID: id}
 }
 
+type authStatus struct {
+	LoggedIn bool `json:"loggedIn"`
+}
+
 type servedModel struct {
 	Value       string `json:"value"`
 	DisplayName string `json:"displayName"`

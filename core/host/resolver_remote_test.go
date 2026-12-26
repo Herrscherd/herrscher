@@ -4,8 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"google.golang.org/grpc"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -34,17 +32,6 @@ type recordingMem struct{ contracts.Memory }
 
 func (recordingMem) Record(context.Context, contracts.Node) error { return nil }
 func (recordingMem) Close() error                                 { return nil }
-
-func serveSkeleton(t *testing.T, server *grpc.Server, registerSkeleton func(*transport.PluginRouter) error) {
-	t.Helper()
-	router, err := transport.NewPluginRouter(server)
-	if err != nil {
-		t.Fatalf("new plugin router: %v", err)
-	}
-	if err := registerSkeleton(router); err != nil {
-		t.Fatalf("register skeleton: %v", err)
-	}
-}
 
 func testAnnounceKey(t *testing.T) transport.AnnounceKey {
 	t.Helper()

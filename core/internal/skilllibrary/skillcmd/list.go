@@ -19,6 +19,7 @@ const (
 	originInstalled = "installed"
 	originConfig    = "config"
 	originLibrary   = "library"
+	originRoot      = "root"
 	scopeAgent      = "agent"
 	scopeProject    = "project"
 	scopeUser       = "user"
@@ -26,48 +27,69 @@ const (
 	sharingApproved = "approved"
 	sharingPrivate  = "private"
 	neverSeen       = "never"
+	originKept      = "kept"
 )
 
 type row struct {
-	Name        string   `json:"name"`
-	Label       string   `json:"label"`
-	Origin      string   `json:"origin"`
-	State       string   `json:"state,omitempty"`
-	Unreadable  bool     `json:"unreadable,omitempty"`
-	Approved    bool     `json:"approved"`
-	Sharing     string   `json:"sharing,omitempty"`
-	Scope       string   `json:"scope"`
-	Agents      []string `json:"agents,omitempty"`
-	LastSeen    string   `json:"lastSeen,omitempty"`
-	Description string   `json:"description,omitempty"`
-	Version     string   `json:"version,omitempty"`
-	MenuTokens  int      `json:"menuTokens"`
-	Path        string   `json:"path,omitempty"`
-	Offered     bool     `json:"offered"`
-	Owner       string   `json:"owner,omitempty"`
-	Source      string   `json:"source,omitempty"`
+	reasonFields
+
+	Name        string     `json:"name,omitempty"`
+	Label       string     `json:"label"`
+	Origin      string     `json:"origin"`
+	State       string     `json:"state,omitempty"`
+	Unreadable  bool       `json:"unreadable,omitempty"`
+	Approved    bool       `json:"approved"`
+	Sharing     string     `json:"sharing,omitempty"`
+	Scope       string     `json:"scope"`
+	Agents      []string   `json:"agents,omitempty"`
+	LastSeen    string     `json:"lastSeen,omitempty"`
+	Description string     `json:"description,omitempty"`
+	Version     string     `json:"version,omitempty"`
+	MenuTokens  int        `json:"menuTokens"`
+	Path        string     `json:"path,omitempty"`
+	Offered     bool       `json:"offered"`
+	Owner       string     `json:"owner,omitempty"`
+	Source      string     `json:"source,omitempty"`
+	Uses        []setView  `json:"uses,omitempty"`
+	Copies      []copyView `json:"copies,omitempty"`
+	Edits       []editView `json:"edits,omitempty"`
+	Fault       string     `json:"fault,omitempty"`
 }
 
 func (c commands) list(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	return c.Lend(ctx, func(held contracts.Memory) (contracts.Result, error) {
 		settings := c.Settings()
+		actor := c.reader(ctx)
+		session, err := c.sessionFrom(actor, input)
+		if err != nil {
+			return contracts.Result{}, err
+		}
 		learned, err := held.Search(ctx, contracts.Query{Kinds: []contracts.NodeKind{contracts.KindSkill}, IncludeArchived: true})
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		library, err := c.Desk.List(c.reader(ctx))
+		library, err := c.Desk.List(actor)
+		if err != nil {
+			return contracts.Result{}, c.storageFault("", err)
+		}
+		copies, err := c.Desk.CopiesIn(actor, c.knownRoots)
 		if err != nil {
 			return contracts.Result{}, c.storageFault("", err)
 		}
 		limit := cli.Limit(input, paramLimit, cli.ListLimit)
 		kept := c.libraryRows(library)
-		rows := append(sessionRows(learned, settings, limit), kept...)
-		for _, name := range library.Damaged {
-			rows = append(rows, row{Name: name, Label: name, Origin: originLibrary, Unreadable: true})
+		c.placeRows(kept, library.Uses, copies, session)
+		kept = append(kept, rootRows(copies.Roots)...)
+		kept = append(kept, keptRows(session.Edits)...)
+		if session.Fault != nil {
+			kept = append(kept, rootRows([]skilllibrary.RootFault{*session.Fault})...)
 		}
+		damaged := damagedRows(library.Damaged, session)
+		rows := append(sessionRows(learned, settings, limit), kept...)
+		rows = append(rows, damaged...)
 		lang := c.Language()
 		return cli.Rendered(cli.Rows(rows), func(*clitext.Messages, i18n.Language) (string, error) {
-			return c.listText(lang, learned[:min(limit, len(learned))], kept, library.Damaged), nil
+			return c.listText(lang, learned[:min(limit, len(learned))], kept, damaged), nil
 		}), nil
 	})
 }
@@ -164,6 +186,43 @@ func (c commands) libraryRows(library skilllibrary.Listing) []row {
 	return rows
 }
 
+func (c commands) placeRows(rows []row, uses map[string][]skilllibrary.SkillUse, copies skilllibrary.Copies, session skilllibrary.SessionSkills) {
+	reasons := reasonsByName(session.Standings)
+	for index := range rows {
+		name := rows[index].Name
+		rows[index].Uses = setViews(uses[name])
+		rows[index].Copies = copyViews(copies.Found, name)
+		rows[index].reasonFields = reasons[name]
+		rows[index].Edits = editViews(session.Edits, name)
+	}
+}
+
+func damagedRows(names []string, session skilllibrary.SessionSkills) []row {
+	reasons := reasonsByName(session.Standings)
+	rows := make([]row, 0, len(names))
+	for _, name := range names {
+		rows = append(rows, row{Name: name, Label: name, Origin: originLibrary, Unreadable: true, reasonFields: reasons[name]})
+	}
+	return rows
+}
+
+func rootRows(faults []skilllibrary.RootFault) []row {
+	rows := make([]row, 0, len(faults))
+	for _, fault := range faults {
+		rows = append(rows, row{Origin: originRoot, Unreadable: true, Path: fault.Root, Fault: fault.Err.Error()})
+	}
+	return rows
+}
+
+func keptRows(edits []skilllibrary.ProjectionEdit) []row {
+	views := keptViews(edits)
+	rows := make([]row, 0, len(views))
+	for _, view := range views {
+		rows = append(rows, row{Name: view.Name, Label: view.Name, Origin: originKept, Path: view.Path})
+	}
+	return rows
+}
+
 func scopeOf(owner skilllibrary.Owner) string {
 	switch owner.Kind() {
 	case skilllibrary.OwnerPerson:
@@ -176,7 +235,7 @@ func scopeOf(owner skilllibrary.Owner) string {
 	return scopeProject
 }
 
-func (c commands) listText(lang i18n.Language, learned []contracts.Node, library []row, damaged []string) string {
+func (c commands) listText(lang i18n.Language, learned []contracts.Node, library, damaged []row) string {
 	texts := c.Messages.For(lang)
 	var lines []string
 	for _, node := range learned {
@@ -187,17 +246,45 @@ func (c commands) listText(lang i18n.Language, learned []contracts.Node, library
 		lines = append(lines, texts.Text(clitext.HostMemorySkillsNone, nil))
 	}
 	for index := range library {
-		found := &library[index]
-		key := clitext.Key(clitext.HostSkillLibListRow)
-		if found.Unreadable {
-			key = clitext.HostSkillLibContentUnreadable
-		}
-		lines = append(lines, texts.Text(key, clitext.Params{clitext.ParamName: found.Name, clitext.ParamOwner: found.Owner, clitext.ParamSource: found.Source, clitext.ParamVersion: found.Version}))
+		lines = append(lines, c.rowLines(lang, &library[index])...)
 	}
-	for _, name := range damaged {
-		lines = append(lines, texts.Text(clitext.HostSkillLibUnreadable, clitext.Params{clitext.ParamName: name}))
+	for index := range damaged {
+		lines = append(lines, texts.Text(clitext.HostSkillLibUnreadable, clitext.Params{clitext.ParamName: damaged[index].Name}))
+		lines = append(lines, c.reasonLines(lang, damaged[index].reasonFields)...)
 	}
 	return strings.Join(lines, "\n")
+}
+
+func (c commands) rowLines(lang i18n.Language, found *row) []string {
+	switch found.Origin {
+	case originRoot:
+		return []string{c.escapedText(lang, clitext.HostSkillLibRootUnreadable, clitext.Params{clitext.ParamRoot: found.Path, clitext.ParamReason: found.Fault})}
+	case originKept:
+		return []string{c.keptText(lang, found.Path)}
+	}
+	key := clitext.Key(clitext.HostSkillLibListRow)
+	if found.Unreadable {
+		key = clitext.HostSkillLibContentUnreadable
+	}
+	lines := []string{c.Messages.For(lang).Text(key, clitext.Params{clitext.ParamName: found.Name, clitext.ParamOwner: found.Owner, clitext.ParamSource: found.Source, clitext.ParamVersion: found.Version})}
+	for _, use := range found.Uses {
+		lines = append(lines, "\t"+c.useText(lang, use))
+	}
+	for _, copied := range found.Copies {
+		lines = append(lines, "\t"+c.copyText(lang, copied))
+	}
+	lines = append(lines, c.reasonLines(lang, found.reasonFields)...)
+	for _, edit := range found.Edits {
+		lines = append(lines, "\t"+c.editText(lang, edit))
+	}
+	return lines
+}
+
+func (c commands) reasonLines(lang i18n.Language, fields reasonFields) []string {
+	if fields.reason == 0 {
+		return nil
+	}
+	return []string{"\t" + c.reasonText(lang, fields)}
 }
 
 func isApproved(node contracts.Node) bool {

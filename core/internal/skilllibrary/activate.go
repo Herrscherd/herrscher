@@ -28,6 +28,7 @@ type Uses interface {
 	SkillDefaultUseHas(name string) bool
 	SetSkillAgentUse(agent string, activation Activation, use bool) (bool, error)
 	SetSkillDefaultUse(activation Activation, use bool) error
+	SkillUsesAll() map[string][]SkillUse
 }
 
 // Agents says which agents exist.

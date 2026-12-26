@@ -24,7 +24,7 @@ func (w *signInWaits) clear(session string) {
 	delete(w.failed, session)
 }
 
-func (w *signInWaits) fail(session string, at time.Time) {
+func (w *signInWaits) fail(session string, failedAt time.Time) {
 	if w == nil {
 		return
 	}
@@ -33,7 +33,7 @@ func (w *signInWaits) fail(session string, at time.Time) {
 	if w.failed == nil {
 		w.failed = make(map[string]time.Time)
 	}
-	w.failed[session] = at
+	w.failed[session] = failedAt
 }
 
 func (w *signInWaits) waiting(sessions []state.Session, vendor string, account contracts.ProfileName, isDefault bool) *health.WaitingSession {
@@ -46,12 +46,12 @@ func (w *signInWaits) waiting(sessions []state.Session, vendor string, account c
 	var since time.Time
 	for index := range sessions {
 		sess := &sessions[index]
-		at, failed := w.failed[sess.Name]
+		failedAt, failed := w.failed[sess.Name]
 		if !failed || !waitsOn(sess, vendor, account, isDefault) {
 			continue
 		}
-		if oldest == nil || at.Before(since) || (at.Equal(since) && sess.Name < oldest.Name) {
-			oldest, since = sess, at
+		if oldest == nil || failedAt.Before(since) || (failedAt.Equal(since) && sess.Name < oldest.Name) {
+			oldest, since = sess, failedAt
 		}
 	}
 	if oldest == nil {

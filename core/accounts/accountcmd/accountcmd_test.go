@@ -34,9 +34,9 @@ func testNeeds(t *testing.T, users, resuming []string) (Needs, accounts.Store) {
 	}, store
 }
 
-func createProfile(t *testing.T, store accounts.Store, name string) contracts.ProfileName {
+func createProfile(t *testing.T, store accounts.Store) contracts.ProfileName {
 	t.Helper()
-	profile, err := contracts.ParseProfileName(name)
+	profile, err := contracts.ParseProfileName("perso")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func labelOf(t *testing.T, store accounts.Store, name string) string {
 
 func TestLabelStoresTheTrimmedNameAndClearsItOnEmpty(t *testing.T) {
 	needs, store := testNeeds(t, nil, nil)
-	name := createProfile(t, store, "perso")
+	name := createProfile(t, store)
 	text, err := needs.Label(context.Background(), backendfixture.Kind, name, "  Travail  ")
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +81,7 @@ func TestLabelStoresTheTrimmedNameAndClearsItOnEmpty(t *testing.T) {
 
 func TestLabelRefusesALongNameOrAControlCharacter(t *testing.T) {
 	needs, store := testNeeds(t, nil, nil)
-	name := createProfile(t, store, "perso")
+	name := createProfile(t, store)
 	for _, bad := range []string{strings.Repeat("a", 65), "deux\nlignes"} {
 		_, err := needs.Label(context.Background(), backendfixture.Kind, name, bad)
 		if !errors.Is(err, accounts.ErrLabel) {
@@ -92,7 +92,7 @@ func TestLabelRefusesALongNameOrAControlCharacter(t *testing.T) {
 
 func TestLabelRestJoinsTheWordsOfTheName(t *testing.T) {
 	needs, store := testNeeds(t, nil, nil)
-	createProfile(t, store, "perso")
+	createProfile(t, store)
 	if _, err := needs.LabelRest(context.Background(), []string{backendfixture.Kind}); err == nil {
 		t.Fatal("LabelRest accepted a command without a profile")
 	}
@@ -106,11 +106,11 @@ func TestLabelRestJoinsTheWordsOfTheName(t *testing.T) {
 
 func TestRefuseNamesTheSessionsUsingAProfile(t *testing.T) {
 	free, _ := testNeeds(t, nil, nil)
-	if err := free.Refuse(context.Background(), backendfixture.Kind, "perso"); err != nil {
+	if err := free.Refuse(backendfixture.Kind, "perso"); err != nil {
 		t.Fatalf("unused profile refused: %v", err)
 	}
 	busy, _ := testNeeds(t, []string{"alpha", "beta"}, nil)
-	err := busy.Refuse(context.Background(), backendfixture.Kind, "perso")
+	err := busy.Refuse(backendfixture.Kind, "perso")
 	if !errors.Is(err, accounts.ErrInUse) {
 		t.Fatalf("err = %v, want ErrInUse", err)
 	}
@@ -121,7 +121,7 @@ func TestRefuseNamesTheSessionsUsingAProfile(t *testing.T) {
 
 func TestRemoveDeletesAnUnusedProfileAndItsName(t *testing.T) {
 	needs, store := testNeeds(t, nil, nil)
-	name := createProfile(t, store, "perso")
+	name := createProfile(t, store)
 	if _, err := needs.Label(context.Background(), backendfixture.Kind, name, "Travail"); err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestRemoveDeletesAnUnusedProfileAndItsName(t *testing.T) {
 	if err != nil || len(profiles) != 0 {
 		t.Fatalf("profiles after remove = %v, %v", profiles, err)
 	}
-	again := createProfile(t, store, "perso")
+	again := createProfile(t, store)
 	if labelOf(t, store, string(again)) != "" {
 		t.Fatal("a removed profile kept its name")
 	}
@@ -140,7 +140,7 @@ func TestRemoveDeletesAnUnusedProfileAndItsName(t *testing.T) {
 
 func TestRemoveRefusesAProfileInUse(t *testing.T) {
 	needs, store := testNeeds(t, []string{"alpha"}, nil)
-	name := createProfile(t, store, "perso")
+	name := createProfile(t, store)
 	if _, err := needs.Remove(context.Background(), backendfixture.Kind, name); !errors.Is(err, accounts.ErrInUse) {
 		t.Fatalf("Remove while in use = %v, want ErrInUse", err)
 	}
@@ -148,7 +148,7 @@ func TestRemoveRefusesAProfileInUse(t *testing.T) {
 
 func TestDefaultWarnsOfTheSessionsThatResume(t *testing.T) {
 	quiet, store := testNeeds(t, nil, nil)
-	name := createProfile(t, store, "perso")
+	name := createProfile(t, store)
 	text, err := quiet.Default(context.Background(), backendfixture.Kind, name)
 	if err != nil || strings.Contains(text, "attention") {
 		t.Fatalf("no resuming session: text %q err %v", text, err)

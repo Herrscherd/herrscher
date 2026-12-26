@@ -184,7 +184,7 @@ func modelReload(messages *clitext.Messages) func(context.Context, string) strin
 }
 
 func removeAccount(ctx context.Context, messages *clitext.Messages, needs accountcmd.Needs, vendor string, name contracts.ProfileName, input io.Reader, output io.Writer) error {
-	if err := needs.Refuse(ctx, vendor, name); err != nil {
+	if err := needs.Refuse(vendor, name); err != nil {
 		return err
 	}
 	translator := messages.For(clitext.ClientLanguage())

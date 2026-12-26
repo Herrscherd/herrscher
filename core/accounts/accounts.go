@@ -190,7 +190,7 @@ func (s Store) Remove(ctx context.Context, vendor string, name contracts.Profile
 	if err = os.RemoveAll(dir); err != nil {
 		return fmt.Errorf("remove profile dir: %w", err)
 	}
-	if err = s.updateDefaults(ctx, func(defaults map[string]string) {
+	if err := s.updateDefaults(ctx, func(defaults map[string]string) {
 		if defaults[vendor] == string(name) {
 			delete(defaults, vendor)
 		}

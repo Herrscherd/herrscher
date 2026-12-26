@@ -62,7 +62,7 @@ func (n Needs) Default(ctx context.Context, vendor string, name contracts.Profil
 	if err != nil {
 		return "", err
 	}
-	if err = store.SetDefault(ctx, vendor, name); err != nil {
+	if err := store.SetDefault(ctx, vendor, name); err != nil {
 		return "", err
 	}
 	resuming, err := n.Resuming(vendor)
@@ -84,13 +84,13 @@ func (n Needs) Default(ctx context.Context, vendor string, name contracts.Profil
 func (n Needs) Label(ctx context.Context, vendor string, name contracts.ProfileName, text string) (string, error) {
 	clean, err := accounts.ParseLabel(text)
 	if err != nil {
-		return "", n.Messages.Failure(n.Lang(), err, clitext.AccountLabelInvalid, clitext.Params{clitext.ParamCount: accountlist.MaxLabelLength})
+		return "", n.Messages.Failure(n.Lang(), err, clitext.AccountLabelInvalid, clitext.Params{clitext.ParamMax: accountlist.MaxLabelLength})
 	}
 	store, err := n.Store()
 	if err != nil {
 		return "", err
 	}
-	if err = store.SetLabel(ctx, vendor, name, clean); err != nil {
+	if err := store.SetLabel(ctx, vendor, name, clean); err != nil {
 		return "", err
 	}
 	if clean == "" {
@@ -100,7 +100,7 @@ func (n Needs) Label(ctx context.Context, vendor string, name contracts.ProfileN
 }
 
 // Refuse returns the refusal when a live session uses the profile, and nil when it can be removed.
-func (n Needs) Refuse(ctx context.Context, vendor string, name contracts.ProfileName) error {
+func (n Needs) Refuse(vendor string, name contracts.ProfileName) error {
 	store, err := n.Store()
 	if err != nil {
 		return err
@@ -125,14 +125,14 @@ func (n Needs) Refuse(ctx context.Context, vendor string, name contracts.Profile
 
 // Remove deletes a profile that no live session uses and returns what it says.
 func (n Needs) Remove(ctx context.Context, vendor string, name contracts.ProfileName) (string, error) {
-	if err := n.Refuse(ctx, vendor, name); err != nil {
+	if err := n.Refuse(vendor, name); err != nil {
 		return "", err
 	}
 	store, err := n.Store()
 	if err != nil {
 		return "", err
 	}
-	if err = store.Remove(ctx, vendor, name, false); err != nil {
+	if err := store.Remove(ctx, vendor, name, false); err != nil {
 		return "", err
 	}
 	return n.text(clitext.AccountRemoved, profileParams(vendor, name)), nil

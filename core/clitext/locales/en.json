@@ -9869,8 +9869,8 @@
   },
   {
     "id": "cli.account.label_invalid",
-    "description": "Error: a display name is too long or holds a control character (Count is the longest length)",
-    "other": "the account name is at most {{.Count}} characters long and holds no control or invisible character"
+    "description": "Error: a display name is too long or holds a control character (Max is the longest length)",
+    "other": "the account name is at most {{.Max}} characters long and holds no control or invisible character"
   },
   {
     "id": "cli.help.cmd.account.label",

@@ -35,3 +35,35 @@ func TestWaitingSessionIsAskedOnlyWhenTheProbeRefusesTheAccount(t *testing.T) {
 		t.Fatalf("asked %d times, want only the two refusals", asked)
 	}
 }
+
+func TestTheNativeAccountIsTheDefaultOnlyWhenNoProfileIs(t *testing.T) {
+	registerOnly(t, contracts.Plugin{Manifest: contracts.Manifest{Kind: "cedar", Category: contracts.CategoryBackend}})
+	cases := []struct {
+		name     string
+		profiles []Account
+		want     bool
+	}{
+		{name: "no profile", want: true},
+		{name: "a profile that is not the default", profiles: []Account{{Vendor: "cedar", Name: "work"}}, want: true},
+		{name: "the default of another vendor", profiles: []Account{{Vendor: "oak", Name: "work", Default: true}}, want: true},
+		{name: "a default profile", profiles: []Account{{Vendor: "cedar", Name: "work", Default: true}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var asked, native bool
+			suite := suiteWith(t, func(needs *Needs) {
+				needs.Accounts = stubAccounts{listed: tc.profiles, login: LoggedOut}
+				needs.WaitingSession = func(_ string, account contracts.ProfileName, isDefault bool) *health.WaitingSession {
+					if account == "" {
+						asked, native = true, isDefault
+					}
+					return nil
+				}
+			})
+			suite.Run(t.Context(), Request{})
+			if !asked || native != tc.want {
+				t.Fatalf("native default = %v, asked %v, want %v", native, asked, tc.want)
+			}
+		})
+	}
+}

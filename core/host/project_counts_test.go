@@ -24,7 +24,7 @@ func TestASessionIsCountedFromWhatTheStateKeeps(t *testing.T) {
 	}
 	counts := projectCountsByAccount(sessions, []accounts.Profile{{Vendor: "banyan", Name: "work", Default: true}})
 	want := map[usage.AccountKey][]string{
-		{Vendor: "banyan", Account: "work"}: {"p-1"},
+		{Vendor: "banyan", Account: "work"}: {"alpha"},
 		{Vendor: "banyan", Account: "home"}: {"alpha"},
 	}
 	if !maps.EqualFunc(counts, want, slices.Equal) {

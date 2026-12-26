@@ -29,7 +29,7 @@ func (s *Suite) backendProbes() []health.Probe {
 	for index := range backends {
 		plugin := backends[index]
 		check := identified(health.Check{Group: health.GroupBackends, Name: plugin.Manifest.Kind}, plugin.Manifest)
-		probes = append(probes, health.Probe{Check: check, Run: s.backendRun(plugin, "", true, nil)})
+		probes = append(probes, health.Probe{Check: check, Run: s.backendRun(plugin, "", !hasDefault(accounts, plugin.Manifest.Kind), nil)})
 		for _, account := range accounts {
 			if account.Vendor == plugin.Manifest.Kind {
 				probes = append(probes, s.accountProbe(plugin, check, account))
@@ -37,6 +37,10 @@ func (s *Suite) backendProbes() []health.Probe {
 		}
 	}
 	return probes
+}
+
+func hasDefault(accounts []Account, vendor string) bool {
+	return slices.ContainsFunc(accounts, func(account Account) bool { return account.Default && account.Vendor == vendor })
 }
 
 func (s *Suite) accountProbe(plugin contracts.Plugin, check health.Check, account Account) health.Probe {

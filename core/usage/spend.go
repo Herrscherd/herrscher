@@ -155,7 +155,9 @@ func (t *spendTotals) add(record *Record) {
 	spend.Split = spend.Split.plus(record.Split)
 	spend.Saved += record.Saved
 	spend.Tokens = spend.Tokens.plus(recordTokens(*record))
-	t.sessions[record.Session] = true
+	if record.Session != "" {
+		t.sessions[record.Session] = true
+	}
 	if record.Unpriced {
 		t.unpriced[record.Model] = true
 	}

@@ -42,14 +42,21 @@ const (
 	verbShow               = "show"
 	verbSoul               = "soul"
 	verbHistory            = "history"
+	verbWrite              = "write"
 )
 
-// Needs is everything the commands are built from. Language is the language of the operator. Memories counts what an agent remembers, and answers false when the count is not known or the caller may not have it.
+// SoulDrafter runs the one turn that writes a soul: it answers the prompt with the text the model wrote, and refuses the turn when the day cost cap is reached.
+type SoulDrafter interface {
+	Draft(ctx context.Context, prompt string) (string, error)
+}
+
+// Needs is everything the commands are built from. Language is the language of the operator. Memories counts what an agent remembers, and answers false when the count is not known or the caller may not have it. Soul writes drafts of souls.
 type Needs struct {
 	Messages *clitext.Messages
 	Language func() i18n.Language
 	Agents   *agent.Roster
 	Memories func(ctx context.Context, name string) (int, bool)
+	Soul     SoulDrafter
 }
 
 type commands struct {
@@ -96,9 +103,13 @@ func (c commands) family() (contracts.FamilyNode, error) {
 		leaf(verbList, contracts.EffectRead, c.list).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
 		leaf(verbShow, contracts.EffectRead, c.show).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
 			Param(paramName, clitext.CmdParamAgentShowName, true).Operand(),
-		contracts.Group(cli.TreeName(verbSoul, &failures),
+		contracts.Group(
+			cli.TreeName(verbSoul, &failures),
 			leaf(verbHistory, contracts.EffectRead, c.soulHistory).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
 				Param(paramName, clitext.CmdParamAgentShowName, true).Operand(),
+			contracts.Leaf(cli.TreeName(verbWrite, &failures), contracts.EffectRead, c.explained(c.writeSoul)).Role(contracts.RoleOperator).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Bound(agent.SoulDraftTimeout).
+				Param(paramPrompt, clitext.CmdParamSoulWritePrompt, true).
+				Param(paramSoul, clitext.CmdParamSoulWriteSoul, false),
 		),
 		change(verbSetSoul, c.setSoul).
 			Param(paramName, clitext.CmdParamAgentShowName, true).Operand().

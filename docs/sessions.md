@@ -1342,6 +1342,16 @@ persona keeps the version it replaces, up to 50 versions per agent (the oldest
 is dropped first). Rewriting the same text adds nothing. Anyone who can read
 `agent show` can read the history.
 
+`herrscher agent soul write --prompt "…" --json` drafts a persona from a phrase
+and renders `{"soul":"…"}`. With `--soul "…"` it rewrites the persona given
+instead. It runs one model turn with no tools, no project, no session, no
+worktree and no memory, and it saves nothing: `set-soul` saves the text. The
+phrase and the persona are each at most 2000 characters, and the turn stops
+after two minutes. The draft is refused when it is empty or longer than the
+persona budget. The command is operator only and a session cannot run it. Its
+spend is recorded in the usage ledger without a session, and it is refused when
+the day spend already reaches the day cost cap.
+
 The user notes are one shared text, `USER.md`, at the root of the agents folder,
 delivered to every agent in each session under the `AGENT_USER_BUDGET` cap.
 `herrscher soul shared --json` returns `[{"name":"USER.md","agents":N,"soul":"…"}]`,

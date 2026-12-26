@@ -15,6 +15,8 @@ const (
 	HostAgentSoulUpdated            = "cli.host.agent.soul_updated"
 	HostAgentSoulHistoryEmpty       = "cli.host.agent.soul_history_empty"
 	HostAgentSharedSoulEmpty        = "cli.host.agent.shared_soul_empty"
+	HostAgentSoulWritePrompt        = "cli.host.agent.soul_write_prompt"
+	HostAgentSoulRewritePrompt      = "cli.host.agent.soul_rewrite_prompt"
 	HostAgentSharedSoulSet          = "cli.host.agent.shared_soul_set"
 	HostAgentSharedSoulCleared      = "cli.host.agent.shared_soul_cleared"
 	HostAgentRenamed                = "cli.host.agent.renamed"
@@ -118,6 +120,11 @@ const (
 	HostSessionBudgetPersist        = "cli.host.session.budget_persist"
 	HostErrMissingSoul              = "cli.host.err.missing_soul"
 	HostErrSharedSoulName           = "cli.host.err.shared_soul_name"
+	HostErrSoulPromptEmpty          = "cli.host.err.soul_prompt_empty"
+	HostErrSoulPromptTooLong        = "cli.host.err.soul_prompt_too_long"
+	HostErrSoulDraftEmpty           = "cli.host.err.soul_draft_empty"
+	HostErrSoulDraftTooLong         = "cli.host.err.soul_draft_too_long"
+	HostErrSoulDayCap               = "cli.host.err.soul_day_cap"
 	HostErrAgentValue               = "cli.host.err.agent_value"
 	HostErrAgentHasBot              = "cli.host.err.agent_has_bot"
 	HostErrAgentSkillsBudgetRead    = "cli.host.err.agent_skills_budget_read"
@@ -237,6 +244,8 @@ func hostKeys() map[Key][]string {
 		HostAgentSoulUpdated:            {ParamName},
 		HostAgentSoulHistoryEmpty:       nil,
 		HostAgentSharedSoulEmpty:        nil,
+		HostAgentSoulWritePrompt:        {ParamRequest},
+		HostAgentSoulRewritePrompt:      {ParamRequest, ParamSoul},
 		HostAgentSharedSoulSet:          {ParamName},
 		HostAgentSharedSoulCleared:      {ParamName},
 		HostAgentRenamed:                {ParamName, ParamNewName},
@@ -349,6 +358,11 @@ func hostKeys() map[Key][]string {
 		HostErrMissingPath:              nil,
 		HostErrMissingSoul:              nil,
 		HostErrSharedSoulName:           {ParamName},
+		HostErrSoulPromptEmpty:          nil,
+		HostErrSoulPromptTooLong:        {ParamCount, ParamLimit},
+		HostErrSoulDraftEmpty:           nil,
+		HostErrSoulDraftTooLong:         {ParamCount, ParamLimit},
+		HostErrSoulDayCap:               {ParamCap, ParamSpent},
 		HostErrAgentValue:               {ParamField, ParamValue},
 		HostErrAgentHasBot:              {ParamName},
 		HostErrAgentSkillsBudgetRead:    {ParamName},

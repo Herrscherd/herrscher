@@ -29,6 +29,21 @@ func (c commands) explain(err error) error {
 	if shared, found := errors.AsType[*agent.SharedSoulNameError](err); found {
 		return c.failure(err, clitext.HostErrSharedSoulName, clitext.Params{clitext.ParamName: shared.Name})
 	}
+	if errors.Is(err, agent.ErrSoulPromptEmpty) {
+		return c.failure(err, clitext.HostErrSoulPromptEmpty, nil)
+	}
+	if long, found := errors.AsType[*agent.SoulPromptTooLongError](err); found {
+		return c.failure(err, clitext.HostErrSoulPromptTooLong, clitext.Params{clitext.ParamCount: long.Runes, clitext.ParamLimit: long.Limit})
+	}
+	if errors.Is(err, agent.ErrSoulDraftEmpty) {
+		return c.failure(err, clitext.HostErrSoulDraftEmpty, nil)
+	}
+	if long, found := errors.AsType[*agent.SoulDraftTooLongError](err); found {
+		return c.failure(err, clitext.HostErrSoulDraftTooLong, clitext.Params{clitext.ParamCount: long.Runes, clitext.ParamLimit: long.Limit})
+	}
+	if capped, found := errors.AsType[*agent.SoulDayCapError](err); found {
+		return c.failure(err, clitext.HostErrSoulDayCap, clitext.Params{clitext.ParamCap: capped.Cap, clitext.ParamSpent: capped.Spent})
+	}
 	if unknown, found := errors.AsType[*agent.UnknownHostError](err); found {
 		return c.failure(err, clitext.HostErrNoHostRegistered, clitext.Params{clitext.ParamHost: unknown.Host})
 	}

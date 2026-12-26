@@ -92,21 +92,23 @@ func TestASessionThatDoesNotRunTakesNothing(t *testing.T) {
 }
 
 func TestAnAttemptedTaskIsRefusedInSilence(t *testing.T) {
-	fx := newFixture("alpha", plain)
-	table := tableOf(fx)
-	if !table.SeedAttempt("alpha", "premier", backlog.Handoff{}) {
-		t.Fatal("the first task was not taken")
-	}
-	if table.SeedAttempt("alpha", "second", backlog.Handoff{}) {
-		t.Fatal("a full session took a task")
-	}
-	if got := fx.shown(eventwire.EventAbandoned); len(got) != 0 {
-		t.Fatalf("an attempt announced %v, want nothing", got)
-	}
-	table.RefuseSeed("alpha", "second", backlog.Handoff{})
-	if got := fx.shown(eventwire.EventAbandoned); !slices.Equal(got, []string{"second"}) {
-		t.Fatalf("the refusal announced %v, want second", got)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		fx := newFixture("alpha", plain)
+		table := tableOf(fx)
+		if !table.SeedAttempt("alpha", "premier", backlog.Handoff{}) {
+			t.Fatal("the first task was not taken")
+		}
+		if table.SeedAttempt("alpha", "second", backlog.Handoff{}) {
+			t.Fatal("a full session took a task")
+		}
+		if got := fx.shown(eventwire.EventAbandoned); len(got) != 0 {
+			t.Fatalf("an attempt announced %v, want nothing", got)
+		}
+		table.RefuseSeed("alpha", "second", backlog.Handoff{})
+		if got := fx.shown(eventwire.EventAbandoned); !slices.Equal(got, []string{"second"}) {
+			t.Fatalf("the refusal announced %v, want second", got)
+		}
+	})
 }
 
 func TestTheTableReachesTheTurnAndTheFollowersOfASession(t *testing.T) {
@@ -127,16 +129,19 @@ func TestTheTableReachesTheTurnAndTheFollowersOfASession(t *testing.T) {
 		}
 		table.Relay(t.Context(), "alpha", contracts.Event{T: eventwire.EventProject, Text: "lib"})
 		synctest.Wait()
-		if got := fx.screen.noticed(); !slices.Equal(got, []string{string(contracts.CodeSessionProjectSet)}) {
+		if got := fx.screen.noticed(); !slices.Equal(got, []contracts.Code{contracts.CodeSessionProjectSet}) {
 			t.Fatalf("the followers received the notices %v, want the project one", got)
 		}
-		if got := fx.screen.texts(eventwire.EventProject); !slices.Equal(got, []string{"lib"}) {
-			t.Fatalf("the followers received the project events %v, want lib", got)
+		if got := fx.screen.texts(eventwire.EventProject); len(got) != 0 {
+			t.Fatalf("the followers received %v during the turn, want it after", got)
 		}
 		fx.says <- contracts.Event{T: eventwire.EventReply, Text: "relu", Done: true}
 		synctest.Wait()
 		if _, open := table.TurnStartedAt("alpha"); open {
 			t.Fatal("the ended turn is still open")
+		}
+		if got := fx.screen.texts(eventwire.EventProject); !slices.Equal(got, []string{"lib"}) {
+			t.Fatalf("the followers received the project events %v, want lib", got)
 		}
 	})
 }

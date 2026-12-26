@@ -43,12 +43,14 @@ func (uncounted) TurnStarted()   {}
 func (uncounted) TurnCompleted() {}
 func (uncounted) TurnAbandoned() {}
 
+var _ contracts.NoticeSink = (*screen)(nil)
+
 type screen struct {
 	kind string
 
 	mu     sync.Mutex
 	events []contracts.Event
-	codes  []string
+	codes  []contracts.Code
 }
 
 func (s *screen) Manifest() contracts.Manifest { return contracts.Manifest{Kind: s.kind} }
@@ -75,17 +77,17 @@ func (s *screen) Emit(event contracts.Event) {
 	s.events = append(s.events, event)
 }
 
-func (s *screen) Notify(_ context.Context, _ contracts.Conversation, notice contracts.Notice) error {
+func (s *screen) Notify(_ context.Context, _ contracts.Conversation, _ i18n.Language, notice contracts.Notice) (contracts.MessageID, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.codes = append(s.codes, string(notice.Code))
-	return nil
+	s.codes = append(s.codes, notice.Code)
+	return "", nil
 }
 
-func (s *screen) noticed() []string {
+func (s *screen) noticed() []contracts.Code {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]string(nil), s.codes...)
+	return append([]contracts.Code(nil), s.codes...)
 }
 
 func (s *screen) texts(kind string) []string {

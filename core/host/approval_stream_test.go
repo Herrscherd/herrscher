@@ -83,7 +83,7 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 		t.Fatalf("second approval event = %+v, want the subject", got[1])
 	}
 
-	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "s1", approvalview.Pick(pending.ID, approvaldesk.Once)); err != nil || !handled {
+	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "s1", approvalview.Pick(pending.ID, approvaldesk.Once), false); err != nil || !handled {
 		t.Fatal("the allow button must settle the pending call")
 	}
 	awaitAsk(t, out)
@@ -252,7 +252,7 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 	if opened[0].T != eventwire.EventApproval || opened[0].Value != pending.ID || opened[0].Session != "seed" {
 		t.Fatalf("one-shot approval event = %+v, want approval %s on seed", opened[0], pending.ID)
 	}
-	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "seed", approvalview.Pick(pending.ID, approvaldesk.Refused)); err != nil || !handled {
+	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "seed", approvalview.Pick(pending.ID, approvaldesk.Refused), false); err != nil || !handled {
 		t.Fatal("the deny button must settle the pending call")
 	}
 	awaitAsk(t, out)
@@ -279,7 +279,7 @@ func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing
 	readStreamedEvents(t, client, 2)
 
 	gate.shut()
-	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "seed", approvalview.Pick(pending.ID, approvaldesk.Refused)); err != nil || !handled {
+	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "seed", approvalview.Pick(pending.ID, approvaldesk.Refused), false); err != nil || !handled {
 		t.Fatal("the deny button must settle the pending call")
 	}
 	awaitAsk(t, out)

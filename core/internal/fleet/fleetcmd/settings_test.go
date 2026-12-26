@@ -3,6 +3,7 @@ package fleetcmd
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -83,5 +84,32 @@ func TestAFlagThatCannotBeReadIsNamed(t *testing.T) {
 				t.Fatalf("the refusal must name %s and keep its cause, got %+v: %v", tc.field, notice, err)
 			}
 		})
+	}
+}
+
+func TestTheStartCommandIsSplitIntoItsWords(t *testing.T) {
+	host := applied(t, map[string]string{paramEphemeral: "true", paramStartCommand: `wake "build one" --fast`})
+	if want := []string{"wake", "build one", "--fast"}; !slices.Equal(host.StartCommand, want) {
+		t.Fatalf("StartCommand = %q, want %q", host.StartCommand, want)
+	}
+}
+
+func TestAnEmptyStartCommandClearsIt(t *testing.T) {
+	change, err := changeOf(contracts.Input{Args: map[string]string{paramStartCommand: ""}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if change.StartCommand == nil || len(*change.StartCommand) != 0 {
+		t.Fatalf("StartCommand = %v, want an explicit empty list to clear it", change.StartCommand)
+	}
+}
+
+func TestAStartCommandWithAnOpenQuoteIsRefusedWithoutEchoingIt(t *testing.T) {
+	_, err := changeOf(contracts.Input{Args: map[string]string{paramEphemeral: "true", paramStartCommand: `wake "open-canary`}})
+	if !errors.Is(err, fleet.ErrCommandQuote) {
+		t.Fatalf("changeOf = %v, want %v", err, fleet.ErrCommandQuote)
+	}
+	if strings.Contains(err.Error(), "open-canary") {
+		t.Fatalf("the refusal echoes the start command: %v", err)
 	}
 }

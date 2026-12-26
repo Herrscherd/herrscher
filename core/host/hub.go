@@ -715,7 +715,7 @@ func (h *hub) Pick(name, value string) bool {
 	if strings.HasPrefix(value, accessPickPrefix) {
 		return false
 	}
-	handled, err := approvalview.AnswerPick(h.messages, h.approvals, name, value)
+	handled, err := approvalview.AnswerPick(h.messages, h.approvals, name, value, true)
 	if err != nil {
 		slog.Debug("approval pick refused", "session", name, "err", err)
 		return false

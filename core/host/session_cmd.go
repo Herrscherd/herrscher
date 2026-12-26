@@ -270,7 +270,7 @@ func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messag
 			}
 			return contracts.DataResult(messages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 		}
-		handled, err := approvalview.AnswerPick(sessions.messages, approvals, name, value)
+		handled, err := approvalview.AnswerPick(sessions.messages, approvals, name, value, approvalview.RemoteOrigin(ctx))
 		if err != nil {
 			return contracts.Result{}, err
 		}

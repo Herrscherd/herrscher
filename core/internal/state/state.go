@@ -281,6 +281,7 @@ type State struct {
 	RestartResumes []string `json:"restartResumes,omitempty"`
 	ApprovalDay    string   `json:"approvalDay,omitempty"`
 	ApprovalCount  int      `json:"approvalCount,omitempty"`
+	ApprovalRemote int      `json:"approvalRemote,omitempty"`
 }
 
 // RoleAssignment is one principal's role, plus a name a human can read.

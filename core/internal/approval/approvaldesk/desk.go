@@ -233,7 +233,7 @@ func (d *Desk) Settle(id string, answer Answer) bool {
 	if answer.Decision() != approval.Allow {
 		return true
 	}
-	if err := d.needs.Ledger.RecordApproval(d.needs.Now()); err != nil {
+	if err := d.needs.Ledger.RecordApproval(d.needs.Now(), answer.Remote); err != nil {
 		d.needs.Report(Trouble{Problem: GrantNotCounted, Err: err})
 	}
 	return true

@@ -60,7 +60,7 @@ type Settings interface {
 	ChangeExecutionDefaults(change func(approval.ExecutionDefaults) (approval.ExecutionDefaults, error)) (approval.ExecutionDefaults, error)
 	Notifications() approval.Notifications
 	ChangeNotifications(change func(approval.Notifications) (approval.Notifications, error)) (approval.Notifications, error)
-	ApprovalsOn(day time.Time) int
+	ApprovalsOn(day time.Time) (granted, remote int)
 }
 
 // Questions holds what waits for an answer without being a tool call. Asked reports whether id names one of them, and Pending returns those the caller may see.

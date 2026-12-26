@@ -77,6 +77,16 @@ func (r Range) Since(now time.Time) time.Time {
 	return now.Add(-r.Span())
 }
 
+// previousEnd is the instant one period before now, at the same clock time. A month one step back keeps the day of the month, or the last day of the shorter month.
+func (r Range) previousEnd(now time.Time) time.Time {
+	if r != RangeMonth {
+		return now.Add(-r.Span())
+	}
+	firstOfPrevious := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location()).AddDate(0, -1, 0)
+	lastDay := time.Date(firstOfPrevious.Year(), firstOfPrevious.Month()+1, 0, 0, 0, 0, 0, now.Location()).Day()
+	return time.Date(firstOfPrevious.Year(), firstOfPrevious.Month(), min(now.Day(), lastDay), now.Hour(), now.Minute(), now.Second(), now.Nanosecond(), now.Location())
+}
+
 // DayStart is the instant the local day of now begins: midnight in the location of now.
 func DayStart(now time.Time) time.Time {
 	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())

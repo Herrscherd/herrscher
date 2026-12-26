@@ -403,3 +403,20 @@ func TestAGrantThatCannotBeCountedIsStillGiven(t *testing.T) {
 		}
 	})
 }
+
+func TestAnAllowAnsweredFromRemoteIsCountedAsRemote(t *testing.T) {
+	for origin, want := range map[string]int{"remote": 1, "local": 0} {
+		synctest.Test(t, func(t *testing.T) {
+			o := openOffice()
+			decided := o.submit(t.Context(), asking("review", push()))
+			answer := approvaldesk.Answer{Scope: approvaldesk.Once, Remote: origin == "remote"}
+			if !o.desk.Settle(o.onlyWaiting(t).ID, answer) {
+				t.Fatal("the answer was not taken")
+			}
+			<-decided
+			if o.ledger.grants != 1 || o.ledger.remote != want {
+				t.Errorf("origin %s counted %d grants and %d remote, want 1 and %d", origin, o.ledger.grants, o.ledger.remote, want)
+			}
+		})
+	}
+}

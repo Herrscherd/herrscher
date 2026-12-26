@@ -91,7 +91,7 @@ func TestEveryScopeSettlesTheCallItWasAskedFor(t *testing.T) {
 			approvals := testApprovals(t, servedTo(sessions))
 			out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "git status"}, askPolicy(), approval.ModeAsk, time.Minute)
 			p := onlyPending(t, approvals)
-			if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "s1", approvalview.Pick(p.ID, tc.scope)); err != nil || !handled {
+			if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "s1", approvalview.Pick(p.ID, tc.scope), false); err != nil || !handled {
 				t.Fatalf("the %s button must settle the pending call", tc.name)
 			}
 			if got := awaitAsk(t, out); got.decision != tc.want {

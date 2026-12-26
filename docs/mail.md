@@ -14,9 +14,9 @@ Two kinds of accounts. Each connected account is one mailbox.
 - `gmail`: Gmail and Google Workspace. The sign-in asks Google for the
   `gmail.modify` scope.
 - `imap`: an IMAP server over TLS or STARTTLS, such as Proton Mail Bridge. It is
-  read only: the verbs that change, snooze, send or cancel messages, `mail
-  resolve`, `mail rule-set` and `mail rule-remove` are refused before any network
-  call. Drafts stay on this machine. Follow-ups need a Sent folder that the
+  read only: the verbs that change, snooze, send or cancel messages,
+  `mail resolve`, `mail rule-set` and `mail rule-remove` are refused before any
+  network call. Drafts stay on this machine. Follow-ups need a Sent folder that the
   server marks `\Sent`, and a message sent from an alias is watched only when the
   `aliases` setting names that alias.
 
@@ -74,10 +74,10 @@ content is not downloaded.
 The `followup` setting of a mailbox, such as `3d` or `72h`, watches the messages
 you send once a first sync has completed with it, or once you have changed a
 follow-up, if that comes sooner. A message sent earlier is watched only when its
-thread has its own delay. When the delay passes without a reply, you get a notice with the
-recipient and the subject. It is withdrawn when the reply arrives. Nothing is
-ever sent to the recipient, and an empty setting watches only the threads that
-have their own delay.
+thread has its own delay. When the delay passes without a reply, you get a notice
+with the recipient and the subject. It is withdrawn when the reply arrives.
+Nothing is ever sent to the recipient, and an empty setting watches only the
+threads that have their own delay.
 
 A bounce or an automatic reply does not count as a reply. A notice comes only
 after a complete sync that started at or after the due time, so a mailbox that

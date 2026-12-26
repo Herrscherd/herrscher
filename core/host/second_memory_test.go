@@ -104,7 +104,7 @@ func TestTheDaemonWarnsOncePerSecondMemoryThatAppears(t *testing.T) {
 		"served starts again":    {speeches: []speech{{served, every2Seconds(0, 10)}, {announcedAt(localInstance, secondAddr), every2Seconds(11, 39)}}},
 		"second takes over":      {speeches: []speech{{served, every2Seconds(0, 10)}, {second, every2Seconds(11, 39)}}},
 		"second under one name":  {speeches: []speech{{served, every2Seconds(0, 38)}, {announcedAt(localInstance, secondAddr), every2Seconds(5, 39)}}, want: 1},
-		"served named by config": {instance: localInstance, speeches: []speech{{served, every2Seconds(0, 38)}, {second, every2Seconds(5, 39)}}},
+		"served named by config": {instance: localInstance, speeches: []speech{{served, every2Seconds(0, 38)}, {announcedAt(localInstance, secondAddr), every2Seconds(5, 39)}}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -136,6 +136,15 @@ func TestTheWarningSaysWhichMemoryGoesOnAndWhatToSet(t *testing.T) {
 	})
 }
 
+func TestADaemonWhoseMemoryIsNamedDoesNotListenOnceItIsOpen(t *testing.T) {
+	daemon := newListeningDaemon(t, localInstance, remoteVault())
+	daemon.open(t)
+	if daemon.stopped != 1 {
+		t.Fatalf("stopped listening %d time(s) once the named memory was open, want 1", daemon.stopped)
+	}
+	daemon.close(t)
+}
+
 func TestTheDaemonStopsListeningWhenItGivesItsMemoryBack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		daemon := newListeningDaemon(t, "", remoteVault())
@@ -151,16 +160,24 @@ func TestTheDaemonStopsListeningWhenItGivesItsMemoryBack(t *testing.T) {
 	})
 }
 
-func TestAMemoryThatNeverAnswersLeavesNoListening(t *testing.T) {
+func TestAMemoryThatNeverAnswersLeavesNoListeningNorWarning(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		const tries = 2
+		served, second := announcedAt(localInstance, servedAddr), announcedAt(farInstance, secondAddr)
 		daemon := newListeningDaemon(t, "", &silentMemory{closeGuardMemory: newCloseGuardMemory()})
 		daemon.resolver.retryAttempts = tries
+		daemon.resolver.sleep = func(time.Duration) <-chan time.Time {
+			daemon.hear(speech{served, every2Seconds(0, 8)}, speech{second, every2Seconds(1, 9)})
+			return time.After(0)
+		}
 		if _, _, err := daemon.borrow(t.Context()); err == nil {
 			t.Fatal("a silent memory was lent")
 		}
 		if daemon.opened != tries || daemon.stopped != tries {
 			t.Fatalf("stopped %d of the %d listenings opened, want %d", daemon.stopped, daemon.opened, tries)
+		}
+		if daemon.warnings() != 0 {
+			t.Fatalf("a memory that does not answer was said to go on serving: %s", daemon.logged.String())
 		}
 	})
 }

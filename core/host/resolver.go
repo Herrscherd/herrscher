@@ -51,7 +51,7 @@ type Resolver struct {
 	retryBudget    time.Duration
 	attemptTimeout time.Duration
 	dialMemory     func(context.Context) (contracts.Memory, error)
-	keepListening  func(stop func())
+	keepListening  func(listening)
 	now            func() time.Time
 	sleep          func(time.Duration) <-chan time.Time
 

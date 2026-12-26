@@ -65,6 +65,10 @@ type heardMemory struct {
 	clash     *rivals
 }
 
+type listening struct {
+	start, stop func()
+}
+
 type servedMemory struct {
 	speaker  announcer
 	onSecond func(second announcer)
@@ -241,10 +245,12 @@ func (r *Resolver) listenWhileServing(speaker announcer, watch *remoteWatch, sto
 		stop()
 		return
 	}
-	watch.serve(speaker, func(second announcer) { r.warnSecondMemory(speaker, second) })
-	r.keepListening(func() {
-		watch.release()
-		stop()
+	r.keepListening(listening{
+		start: func() { watch.serve(speaker, func(second announcer) { r.warnSecondMemory(speaker, second) }) },
+		stop: func() {
+			watch.release()
+			stop()
+		},
 	})
 }
 

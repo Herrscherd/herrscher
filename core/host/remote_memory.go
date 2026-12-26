@@ -25,10 +25,10 @@ type RemoteMemory struct {
 	messages *clitext.Messages
 	resolver func() (*Resolver, error)
 
-	turn          ctxMutex
-	link          *memoryLink
-	stopListening func()
-	lastFail      dialFailure
+	turn      ctxMutex
+	link      *memoryLink
+	listening *listening
+	lastFail  dialFailure
 }
 
 type dialFailure struct {
@@ -95,18 +95,21 @@ func (r *RemoteMemory) borrow(ctx context.Context) (contracts.Memory, io.Closer,
 		return nil, nil, errNoMemoryPlugin
 	}
 	r.link = newMemoryLink(mem)
+	if r.listening != nil {
+		r.listening.start()
+	}
 	return mem, r.link.lend(), nil
 }
 
-func (r *RemoteMemory) listenUntilDropped(stop func()) {
+func (r *RemoteMemory) listenUntilDropped(opened listening) {
 	r.dropWatch()
-	r.stopListening = stop
+	r.listening = &opened
 }
 
 func (r *RemoteMemory) dropWatch() {
-	if r.stopListening != nil {
-		r.stopListening()
-		r.stopListening = nil
+	if r.listening != nil {
+		r.listening.stop()
+		r.listening = nil
 	}
 }
 

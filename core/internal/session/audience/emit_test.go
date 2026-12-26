@@ -100,7 +100,7 @@ func TestChunkPrefersToCutAtANewline(t *testing.T) {
 
 func TestAuthorIDReachesOnlyTheRoomOfItsGateway(t *testing.T) {
 	origin := &sinkGateway{postingGateway: postingGateway{kind: "chat"}}
-	other := &sinkGateway{postingGateway: postingGateway{kind: "mail"}}
+	other := &sinkGateway{postingGateway: postingGateway{kind: "forum"}}
 	audience := New("C0", Following{Gateways: []contracts.GatewaySet{{Gateway: origin}, {Gateway: other}}})
 	event := contracts.Event{T: eventwire.EventHuman, Who: "tester", AuthorID: "42", Origin: "chat"}
 	for _, room := range audience.Rooms(Stream) {

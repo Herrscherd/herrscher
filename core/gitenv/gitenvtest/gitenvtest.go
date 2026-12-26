@@ -84,11 +84,24 @@ func IsolateConfig(tb testing.TB) {
 // IsolateGlobalConfig is IsolateConfig with the global git configuration read from a fresh file holding content, which may be empty.
 func IsolateGlobalConfig(tb testing.TB, content string) {
 	tb.Helper()
+	isolate(tb, freshConfig(tb, content))
+}
+
+// IsolateSystemConfig is IsolateConfig with the system git configuration read from a fresh file holding content.
+func IsolateSystemConfig(tb testing.TB, content string) {
+	tb.Helper()
+	IsolateConfig(tb)
+	tb.Setenv("GIT_CONFIG_SYSTEM", freshConfig(tb, content))
+	tb.Setenv("GIT_CONFIG_NOSYSTEM", "0")
+}
+
+func freshConfig(tb testing.TB, content string) string {
+	tb.Helper()
 	path := filepath.Join(tb.TempDir(), "gitconfig")
 	if err := os.WriteFile(path, []byte(content), configFileMode); err != nil {
 		tb.Fatal(err)
 	}
-	isolate(tb, path)
+	return path
 }
 
 // IsolateIdentity sets the author and committer name and email for the rest of tb.

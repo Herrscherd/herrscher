@@ -122,6 +122,14 @@ func TestNonInteractiveGitKeepsTheGlobalCoreSSHCommandOfTheOperator(t *testing.T
 	requireOperatorSSH(t, operator, system)
 }
 
+func TestNonInteractiveGitKeepsTheSystemCoreSSHCommandOfTheOperator(t *testing.T) {
+	repo, system := sshRepoWithDefaultSSH(t)
+	operator := recordingSSH(t, "operator")
+	gitenvtest.IsolateSystemConfig(t, "[core]\n\tsshCommand = "+filepath.ToSlash(operator.program)+"\n")
+	reachOrigin(t, repo, gitenv.NonInteractive)
+	requireOperatorSSH(t, operator, system)
+}
+
 func TestNonInteractiveGitReplacesTheCoreSSHCommandOfTheRepositoryByThePolicy(t *testing.T) {
 	repo, system := sshRepoWithDefaultSSH(t)
 	planted := recordingSSH(t, "planted")
@@ -140,8 +148,8 @@ func TestNonInteractiveGitStillReachesTheSSHAgent(t *testing.T) {
 	t.Setenv("SSH_AUTH_SOCK", "/run/agent.sock")
 	reachOrigin(t, repo, gitenv.NonInteractive)
 	calls := system.calls(t)
-	if !strings.Contains(calls, "agent=/run/agent.sock ") {
-		t.Fatalf("ssh saw %q, want the socket of the agent", calls)
+	if !strings.Contains(calls, "agent=/run/agent.sock ") || !strings.Contains(calls, policyArguments) {
+		t.Fatalf("ssh saw %q, want the socket of the agent and %q", calls, policyArguments)
 	}
 	for _, option := range []string{"IdentityAgent", "IdentitiesOnly", "PubkeyAuthentication"} {
 		if strings.Contains(calls, option) {

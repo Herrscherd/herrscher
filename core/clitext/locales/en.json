@@ -4608,6 +4608,11 @@
     "other": "refused: the repository sets core.worktree to another directory, so git would run in that directory instead"
   },
   {
+    "id": "cli.worktree.git_host_key_unconfirmed",
+    "description": "Failure: ssh, run by git, had to ask whether the unknown host key of the remote is trusted, and nobody could answer",
+    "other": "ssh was waiting for an answer: the host key of the remote is not known yet. As the user that runs herrscher, connect to that host once with ssh in a terminal, check the key and accept it, then try again"
+  },
+  {
     "id": "cli.worktree.git_environment_refused",
     "description": "Worktree package error shown to the operator (cli.worktree.git_environment_refused)",
     "other": "refused: the environment would set {{.Key}}, which would run a program or a hook"

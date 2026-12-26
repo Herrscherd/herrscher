@@ -238,3 +238,15 @@ func HasVariable(env []string, name string) bool {
 	}
 	return false
 }
+
+// WithoutChosenSSH makes git run for tb as for an operator who chose no ssh: no GIT_SSH_COMMAND, no GIT_SSH, and no configuration of the machine.
+func WithoutChosenSSH(tb testing.TB) {
+	tb.Helper()
+	IsolateConfig(tb)
+	for _, variable := range []string{"GIT_SSH_COMMAND", "GIT_SSH"} {
+		tb.Setenv(variable, "")
+		if err := os.Unsetenv(variable); err != nil {
+			tb.Fatal(err)
+		}
+	}
+}

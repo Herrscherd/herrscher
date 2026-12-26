@@ -159,7 +159,4 @@ func originReason(refused refusal) error {
 	return detailError(origin.Reason())
 }
 
-func gitOutput(refused refusal) error {
-	failed, _ := errors.AsType[checkout.FailedError](refused.err)
-	return detailError(failed.Output)
-}
+func gitReason(refused refusal) error { return checkout.Reason(refused.err) }

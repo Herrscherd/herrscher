@@ -4608,6 +4608,11 @@
     "other": "refusé : le dépôt définit core.worktree vers un autre dossier, git travaillerait donc dans ce dossier à la place"
   },
   {
+    "id": "cli.worktree.git_host_key_unconfirmed",
+    "description": "Échec : ssh, lancé par git, devait demander si la clé d'hôte inconnue du dépôt distant est de confiance, et personne ne pouvait répondre",
+    "other": "ssh attendait une réponse : la clé d'hôte du dépôt distant n'est pas encore connue. Avec l'utilisateur qui lance herrscher, connectez-vous une fois à cet hôte avec ssh dans un terminal, vérifiez la clé et acceptez-la, puis réessayez"
+  },
+  {
     "id": "cli.worktree.git_environment_refused",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_environment_refused)",
     "other": "refusé : l'environnement fixerait {{.Key}}, ce qui lancerait un programme ou un hook"

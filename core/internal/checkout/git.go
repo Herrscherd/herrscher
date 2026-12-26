@@ -7,11 +7,13 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+	"slices"
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/internal/sshpolicy"
 	"github.com/Herrscherd/herrscher/internal/boundedbuf"
 )
 
@@ -25,6 +27,7 @@ type Runner func(ctx context.Context, dir string, env []string, args ...string) 
 
 // Git runs git with args in dir, adding env to the environment, and returns its trimmed output. A
 // git that exits with a failure is a [FailedError], and one stopped by ctx an [InterruptedError].
+// When env holds [gitenv.NonInteractive], the ssh of git asks nothing either.
 func Git(ctx context.Context, dir string, env []string, args ...string) (string, error) {
 	run := prepare(ctx, dir, env, args)
 	raw, err := run.cmd.Output()
@@ -58,6 +61,9 @@ type command struct {
 func prepare(ctx context.Context, dir string, env, args []string) command {
 	cmd := runner.Local{}.Command(ctx, dir, append([]string{"git"}, args...)...)
 	gitenv.Extend(cmd, env)
+	if slices.Contains(env, gitenv.NonInteractive) {
+		sshpolicy.ApplyToGit(ctx, cmd)
+	}
 	gitenv.Untraced(cmd)
 	stderr := boundedbuf.NewTail(stderrLimit)
 	cmd.Stderr = stderr
@@ -73,7 +79,11 @@ func (c command) explained(ctx context.Context, err error) error {
 	if refusedBeforeStart || !ok {
 		return err
 	}
-	return FailedError{Code: exited.ExitCode(), Output: outputOf(c.stderr), verb: c.verb, cause: err}
+	failed := FailedError{Code: exited.ExitCode(), Output: outputOf(c.stderr), verb: c.verb, cause: err}
+	if waitedForHostKey(failed.Output) {
+		return HostKeyUnconfirmedError{failed}
+	}
+	return failed
 }
 
 func outputOf(stderr *boundedbuf.Tail) string {

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -188,5 +189,29 @@ func TestSharedSoulOverBudgetIsRefused(t *testing.T) {
 	}
 	if _, statErr := os.Stat(filepath.Join(s.Root(), userFile)); !os.IsNotExist(statErr) {
 		t.Fatal("the shared file must not be written when over budget")
+	}
+}
+
+func TestConcurrentSoulsAllReachTheHistory(t *testing.T) {
+	s := soulStoreWith(t, "alice", "v0")
+	const writers = 12
+	var writing sync.WaitGroup
+	for index := range writers {
+		writing.Go(func() {
+			if err := s.SetSoul("alice", fmt.Sprintf("v%d", index+1)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	writing.Wait()
+	history, err := s.SoulHistory("alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(history) != writers+1 {
+		t.Fatalf("history has %d versions, want %d", len(history), writers+1)
+	}
+	if current, err := s.Soul("alice"); err != nil || current != history[0].Soul {
+		t.Fatalf("soul = %q, %v, want the newest version %q", current, err, history[0].Soul)
 	}
 }

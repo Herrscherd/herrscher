@@ -36,6 +36,8 @@ type desk struct {
 	store    *agent.Store
 	voices   *agent.Directory
 	sessions map[string][]string
+	reviewed []string
+	memories map[string]int
 	lang     i18n.Language
 }
 
@@ -56,15 +58,20 @@ func newDesk(t *testing.T, tokenHolders ...string) *desk {
 	err := agentcmd.Mount(opened.reg, agentcmd.Needs{
 		Messages: clitext.NewMessages(),
 		Language: func() i18n.Language { return opened.lang },
+		Memories: func(_ context.Context, name string) (int, bool) {
+			count, known := opened.memories[name]
+			return count, known
+		},
 		Agents: agent.NewRoster(agent.RosterNeeds{
-			Store:          store,
-			Voices:         opened.voices,
-			Gateways:       func() []string { return []string{runningGateway} },
-			KnowsHost:      func(host string) bool { return host == knownHost },
-			FallbackVendor: vendorOf,
-			SessionsOf:     func(name string) []string { return opened.sessions[name] },
-			SoulSessionsOf: func(context.Context, string, string) []agent.SoulSession { return nil },
-			Log:            slog.New(slog.DiscardHandler),
+			Store:               store,
+			Voices:              opened.voices,
+			Gateways:            func() []string { return []string{runningGateway} },
+			KnowsHost:           func(host string) bool { return host == knownHost },
+			FallbackVendor:      vendorOf,
+			SessionsOf:          func(name string) []string { return opened.sessions[name] },
+			PullRequestAgentsOf: func() []string { return opened.reviewed },
+			SoulSessionsOf:      func(context.Context, string, string) []agent.SoulSession { return nil },
+			Log:                 slog.New(slog.DiscardHandler),
 		}),
 	})
 	if err != nil {
@@ -153,6 +160,10 @@ type shownProfile struct {
 	Tokens          map[string]bool `json:"tokens"`
 	ContextDelta    string          `json:"contextDelta"`
 	StablePrefix    string          `json:"stablePrefix"`
+	CreatedAt       string          `json:"createdAt"`
+	SessionCount    int             `json:"sessionCount"`
+	Reviews         []string        `json:"reviews"`
+	MemoryCount     *int            `json:"memoryCount"`
 	MemoryBudget    struct {
 		RecallTokens int `json:"recallTokens"`
 	} `json:"memoryBudget"`

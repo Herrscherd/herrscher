@@ -44,7 +44,8 @@ func sessionPreReviewVerb(name func(string) contracts.Name, messages *clitext.Me
 		if err != nil {
 			return contracts.Result{}, localizeFailure(messages, language, params, err, sessionChangesFailures())
 		}
-		if err = store.SetPreReview(target, state.PreReview{Commit: head, Axes: axes}); err != nil {
+		err = store.SetPreReview(target, state.PreReview{Commit: head, Axes: axes})
+		if err != nil {
 			return contracts.Result{}, err
 		}
 		return cli.Data(messages.Text(language, clitext.SessionPreReviewRecorded, params))

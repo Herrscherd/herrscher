@@ -98,7 +98,8 @@ func (s *State) AddLineComment(name string, author LineAuthor, path string, line
 	}
 	previous := sess.LineComments
 	sess.LineComments = append(slices.Clone(previous), comment)
-	if err = s.saveLocked(); err != nil {
+	err = s.saveLocked()
+	if err != nil {
 		sess.LineComments = previous
 		sess.LineCommentSeq--
 		return LineComment{}, err
@@ -152,7 +153,8 @@ func (s *State) updateLineComment(name, commentID string, change func(comment Li
 	next := slices.Clone(previous)
 	next[position] = updated
 	sess.LineComments = next
-	if err = s.saveLocked(); err != nil {
+	err = s.saveLocked()
+	if err != nil {
 		sess.LineComments = previous
 		return LineComment{}, err
 	}
@@ -193,7 +195,8 @@ func checkLineComment(path string, line int, body string) (string, error) {
 	if line <= 0 {
 		return "", ErrLineCommentLine
 	}
-	if err = checkLineBody(body); err != nil {
+	err = checkLineBody(body)
+	if err != nil {
 		return "", err
 	}
 	return cleanPath, nil

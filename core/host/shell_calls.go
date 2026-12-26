@@ -25,9 +25,11 @@ type openShells struct {
 func (o *openShells) observe(session string, event contracts.Event) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if event.T == eventwire.EventReply && event.Done {
+	if endsTurn(event) {
 		delete(o.sessions, session)
-		delete(o.checks, session)
+		if runs, ok := o.checks[session]; ok {
+			runs.EndTurn()
+		}
 		return
 	}
 	if event.ToolCall == nil {
@@ -76,6 +78,26 @@ func (o *openShells) check(session string) (turnsummary.Check, bool) {
 	return runs.Current()
 }
 
+func (o *openShells) forget(session string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	delete(o.sessions, session)
+	delete(o.checks, session)
+}
+
+func (o *openShells) rename(oldName, newName string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if running, ok := o.sessions[oldName]; ok {
+		delete(o.sessions, oldName)
+		o.sessions[newName] = running
+	}
+	if runs, ok := o.checks[oldName]; ok {
+		delete(o.checks, oldName)
+		o.checks[newName] = runs
+	}
+}
+
 func (o *openShells) take(session string) string {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -88,16 +110,34 @@ func (o *openShells) take(session string) string {
 	return running[len(running)-1].command
 }
 
-func (h *hub) shellTap(session string) func(contracts.Event) {
+func endsTurn(event contracts.Event) bool {
+	return event.T == eventwire.EventReply && event.Done
+}
+
+func movesCheck(event contracts.Event) bool {
+	return event.ToolCall != nil || endsTurn(event)
+}
+
+func (h *hub) shellTap(session, incarnation string) func(contracts.Event) {
 	publish := eventTap(h.eventPublisher, session)
 	if publish == nil {
 		return nil
 	}
 	return func(event contracts.Event) {
-		h.shells.observe(session, event)
-		h.syncCheck(session)
+		if name, present := h.currentName(incarnation); present {
+			h.shells.observe(name, event)
+			if movesCheck(event) {
+				h.syncCheck(name)
+			}
+		}
 		publish(event)
 	}
+}
+
+func (h *hub) currentName(incarnation string) (string, bool) {
+	var name string
+	present := h.st.WhileSessionPresent(incarnation, func(current string) { name = current })
+	return name, present
 }
 
 func (h *hub) syncCheck(session string) {

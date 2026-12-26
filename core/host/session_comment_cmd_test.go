@@ -52,7 +52,8 @@ func changesJSON(t *testing.T, reg *cli.Registry) map[string]json.RawMessage {
 		t.Fatal(err)
 	}
 	var fields map[string]json.RawMessage
-	if err = json.Unmarshal([]byte(out), &fields); err != nil {
+	err = json.Unmarshal([]byte(out), &fields)
+	if err != nil {
 		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	return fields
@@ -76,7 +77,8 @@ func TestSessionCommentAddThenListShowsTheNote(t *testing.T) {
 			Body string `json:"body"`
 		} `json:"comments"`
 	}
-	if err = json.Unmarshal([]byte(out), &view); err != nil {
+	err = json.Unmarshal([]byte(out), &view)
+	if err != nil {
 		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
 	if len(view.Comments) != 1 || view.Comments[0].Path != "frame.go" || view.Comments[0].Line != 2 || view.Comments[0].Body != "check this" {

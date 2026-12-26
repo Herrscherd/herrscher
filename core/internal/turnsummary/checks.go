@@ -65,6 +65,13 @@ func (r *CheckRuns) Current() (Check, bool) {
 	return Check{Command: r.last.command, State: r.last.state}, true
 }
 
+// EndTurn forgets a check still running when its turn ends; a check that already has a result stays until the next check starts.
+func (r *CheckRuns) EndTurn() {
+	if r.last != nil && r.last.state == CheckRunning {
+		r.last = nil
+	}
+}
+
 func (r *CheckRuns) start(call contracts.ToolCall) {
 	if mayBeTruncated(call.Command) {
 		r.last = nil

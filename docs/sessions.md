@@ -327,10 +327,12 @@ record shows in `session changes` only while `HEAD` is still that commit.
   `[{"axis", "blocking"}]` while `HEAD` is the recorded commit. `check` is
   `{"command", "state"}` for the last check the session ran: `scripts/check.sh`,
   `make check` or `make lint`, with `state` `running`, `passed` or `failed`. The
-  daemon observes it from the session's shell calls, in memory only: it is
-  dropped when the turn ends, when the session exits, or when the daemon
-  restarts, and it is left out when the command is unclear (a quote left open,
-  a pipe, several checks in one command, or a command too long to read whole).
+  daemon observes it from the session's shell calls, in memory only: a check
+  that finished (`passed` or `failed`) stays until the next check starts, the
+  session exits, or the daemon restarts; a check still `running` when its turn
+  ends is dropped. It is left out when the command is unclear (a quote left
+  open, a pipe, several checks in one command, or a command too long to read
+  whole).
   Checks do not count toward the test verdict of a turn.
 
 ## Listing a session's commits

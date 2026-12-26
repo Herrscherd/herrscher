@@ -257,9 +257,7 @@ func subcommands(name string) [][]string {
 	switch name {
 	case "cargo":
 		return [][]string{{testCommand}, {"nextest"}}
-	case "go", "mvn", "gradle", "gradlew", "dotnet":
-		return [][]string{{testCommand}}
-	case "make":
+	case "go", "mvn", "gradle", "gradlew", "dotnet", "make":
 		return [][]string{{testCommand}}
 	case "npm", "pnpm", "yarn", "bun":
 		return [][]string{{testCommand}, {"run", testCommand}}

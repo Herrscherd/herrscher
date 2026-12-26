@@ -614,6 +614,7 @@ func (s *State) RemoveSession(name string) ([]string, error) {
 	if err := setAndSaveLocked(s, &s.Sessions, kept); err != nil {
 		return nil, err
 	}
+	delete(s.checks, name)
 	for _, observe := range s.sessionGone {
 		observe(name)
 	}
@@ -686,6 +687,10 @@ func (s *State) RenameSession(oldName, newName string) error {
 		return nil
 	}
 	s.Sessions[found].Name = newName
+	if run, ok := s.checks[oldName]; ok {
+		delete(s.checks, oldName)
+		s.checks[newName] = run
+	}
 	for idx := range s.Schedules {
 		if s.Schedules[idx].Session == oldName {
 			s.Schedules[idx].Session = newName

@@ -40,7 +40,7 @@ func gw(kind string, fail bool) contracts.Plugin {
 	}
 }
 
-func TestBuildHubAll(t *testing.T) {
+func TestBuildAll(t *testing.T) {
 	hub, err := Build(context.Background(), []contracts.Plugin{gw("chat", false), gw("terminal", false)}, func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func TestBuildHubAll(t *testing.T) {
 	}
 }
 
-func TestBuildHubToleratesFailure(t *testing.T) {
+func TestBuildToleratesFailure(t *testing.T) {
 	hub, err := Build(context.Background(), []contracts.Plugin{gw("chat", true), gw("terminal", false)}, func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func TestBuildHubToleratesFailure(t *testing.T) {
 	}
 }
 
-func TestBuildHubReportsToleratedFailures(t *testing.T) {
+func TestBuildReportsToleratedFailures(t *testing.T) {
 	hub, err := Build(context.Background(), []contracts.Plugin{gw("chat", true), gw("terminal", false)}, func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)
@@ -81,34 +81,14 @@ func TestBuildHubReportsToleratedFailures(t *testing.T) {
 	}
 }
 
-func TestBuildHubAllFailedAggregates(t *testing.T) {
+func TestBuildAllFailedAggregates(t *testing.T) {
 	_, err := Build(context.Background(), []contracts.Plugin{gw("chat", true)}, func(string) string { return "" })
 	if err == nil || !strings.Contains(err.Error(), "chat") {
 		t.Fatalf("want aggregated error mentioning chat, got %v", err)
 	}
 }
 
-func TestFirstReturnsRegistrationOrder(t *testing.T) {
-	hub, hubErr := Build(context.Background(), []contracts.Plugin{gw("chat", false), gw("terminal", false)}, func(string) string { return "" })
-	if hubErr != nil {
-		t.Fatal(hubErr)
-	}
-	set, ok := hub.First()
-	if !ok {
-		t.Fatal("First() should report a built set")
-	}
-	if set.Gateway == nil {
-		t.Error("First() should return the first built set")
-	}
-}
-
-func TestFirstEmptyHub(t *testing.T) {
-	if _, ok := (&Hub{}).First(); ok {
-		t.Error("First() on an empty hub should report ok=false")
-	}
-}
-
-func TestBuildHubRejectsNilGatewaySet(t *testing.T) {
+func TestBuildRejectsNilGatewaySet(t *testing.T) {
 	nilSet := contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: "empty", Category: contracts.CategoryGateway},
 		Gateway: func(context.Context, contracts.PluginConfig) (contracts.GatewaySet, error) {

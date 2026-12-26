@@ -16,7 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
-func TestErrorsIsSurvivesATypedNilRemoteResolveError(t *testing.T) {
+func TestErrorsIsSurvivesATypedNilResolveError(t *testing.T) {
 	var nilRemote *memorylink.ResolveError
 	var err error = nilRemote
 	if errors.Is(err, errors.New("cible")) {

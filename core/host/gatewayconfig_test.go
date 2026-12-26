@@ -109,7 +109,7 @@ func TestABackendPluginsSettingsAreNotTheCapturesBusiness(t *testing.T) {
 	}
 }
 
-func TestBuildHubStillBuildsAGatewayWhoseKeyTheCaptureEmptied(t *testing.T) {
+func TestStartupStillBuildsAGatewayWhoseKeyTheCaptureEmptied(t *testing.T) {
 	const key = "TEST_HUB_TOKEN"
 	t.Setenv(key, "s3cret")
 	plugins := []contracts.Plugin{gatewayDeclaring(key)}

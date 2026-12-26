@@ -217,14 +217,3 @@ func (h *Hub) Get(kind string) (contracts.GatewaySet, bool) {
 	s, ok := h.sets[kind]
 	return s, ok
 }
-
-// First returns the first built gateway set (registration order) and whether
-// the hub has one. It preserves the pre-hub "first registered gateway" behavior
-// for callers not yet gateway-aware.
-func (h *Hub) First() (contracts.GatewaySet, bool) {
-	kinds := h.Kinds()
-	if len(kinds) == 0 {
-		return contracts.GatewaySet{}, false
-	}
-	return h.sets[kinds[0]], true
-}

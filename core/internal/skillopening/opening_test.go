@@ -25,7 +25,8 @@ func TestRecordKeepsEachOpeningAndReadsItBackInThePeriod(t *testing.T) {
 	store := storeIn(t)
 	old := openingAt(openingNow.AddDate(0, 0, -10), "archive", "s1", "t0")
 	recent := openingAt(openingNow.Add(-time.Hour), "deploy", "s1", "t1")
-	if err := store.Record(context.Background(), []Opening{old, recent}); err != nil {
+	beforeSince := openingAt(openingNow.AddDate(0, 0, -7).Add(-2*time.Hour), "review", "s1", "t2")
+	if err := store.Record(context.Background(), []Opening{old, recent, beforeSince}); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 	got, unreadable, err := store.Openings(openingNow.AddDate(0, 0, -7), openingNow)

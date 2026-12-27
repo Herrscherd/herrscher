@@ -94,3 +94,16 @@ func TestARefusedModeSaysWhyInTheLanguageOfItsReader(t *testing.T) {
 		})
 	}
 }
+
+func TestAModeTheHookDidNotWriteIsToldInTheLanguageOfItsReader(t *testing.T) {
+	messages := clitext.NewMessages()
+	refused := &HookError{Note: "read-only home"}
+	if refused.Error() != "read-only home" {
+		t.Fatalf("logged as %q, want what the hook said", refused.Error())
+	}
+	english, known := messages.ErrorText(i18n.English, refused)
+	french, _ := messages.ErrorText(i18n.French, refused)
+	if !known || english == refused.Note || english == french {
+		t.Fatalf("told %q in English and %q in French, want two texts of the catalogue", english, french)
+	}
+}

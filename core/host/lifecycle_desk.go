@@ -49,7 +49,7 @@ type machineHosts interface {
 
 func newLifecycleDesk(ctx context.Context, assembly lifecycleAssembly) *lifecycle.Desk {
 	log, lang := operatorLogger(assembly.warnings), assembly.options.live.Get
-	records := sessionstore.Records{Store: assembly.store, Writes: persistTracker{persists: assembly.sessions.persists}}
+	records := sessionstore.Records{Store: assembly.store, Writes: assembly.sessions.persists}
 	files := sessionstore.Files{Records: records, Folder: filepath.Dir(assembly.options.StatePath), Folds: assembly.folds, Now: time.Now, Log: log}
 	owned := sessionstore.Projects{
 		Records: records,

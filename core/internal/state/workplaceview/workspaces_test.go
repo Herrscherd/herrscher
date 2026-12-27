@@ -1,4 +1,4 @@
-package host
+package workplaceview
 
 import (
 	"errors"
@@ -12,7 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
-func newRecordedWorkspaces(t *testing.T) (string, recordedWorkspaces) {
+func newWorkspaces(t *testing.T) (string, Workspaces) {
 	t.Helper()
 	store, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
@@ -22,19 +22,19 @@ func newRecordedWorkspaces(t *testing.T) (string, recordedWorkspaces) {
 	if err := store.SetWorkspace(root); err != nil {
 		t.Fatal(err)
 	}
-	return root, recordedWorkspaces{store: store}
+	return root, Workspaces{Store: store}
 }
 
-func recordSession(t *testing.T, workspaces recordedWorkspaces, sess state.Session) {
+func recordSession(t *testing.T, workspaces Workspaces, sess state.Session) {
 	t.Helper()
 	sess.Person, sess.ChannelID = authz.LocalPersonID, "chan-"+sess.Name
-	if err := workspaces.store.AddSessionInSlot(sess, nil); err != nil {
+	if err := workspaces.Store.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestRecordedWorkspacesPlacesOnlyValidNamesUnderTheRoot(t *testing.T) {
-	root, workspaces := newRecordedWorkspaces(t)
+	root, workspaces := newWorkspaces(t)
 	if got := workspaces.Root(); got != root {
 		t.Fatalf("Root = %q, want %q", got, root)
 	}
@@ -49,15 +49,15 @@ func TestRecordedWorkspacesPlacesOnlyValidNamesUnderTheRoot(t *testing.T) {
 }
 
 func TestRecordedWorkspacesPlacesNothingWithoutAWorkspace(t *testing.T) {
-	workspaces := recordedWorkspaces{store: state.NewState(filepath.Join(t.TempDir(), "state.json"))}
+	workspaces := Workspaces{Store: state.NewState(filepath.Join(t.TempDir(), "state.json"))}
 	if got, ok := workspaces.Folder("work"); ok || workspaces.Root() != "" {
 		t.Fatalf("Folder(work) = %q, %v under root %q, want none", got, ok, workspaces.Root())
 	}
 }
 
 func TestRecordedWorkspacesRefusesARepositoryTheProjectDoesNotHold(t *testing.T) {
-	_, workspaces := newRecordedWorkspaces(t)
-	if err := workspaces.store.AddProject(projects.Project{Name: "work", Repos: []string{"work", "site"}}); err != nil {
+	_, workspaces := newWorkspaces(t)
+	if err := workspaces.Store.AddProject(projects.Project{Name: "work", Repos: []string{"work", "site"}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, allowed := range []worktree.Target{{Project: "work"}, {Project: "work", Repository: "site"}, {Project: "unrecorded", Repository: "other"}} {
@@ -71,8 +71,8 @@ func TestRecordedWorkspacesRefusesARepositoryTheProjectDoesNotHold(t *testing.T)
 }
 
 func TestRecordedWorkspacesListsTheProjectsWithTheirRepositories(t *testing.T) {
-	_, workspaces := newRecordedWorkspaces(t)
-	if err := workspaces.store.AddProject(projects.Project{Name: "work", Repos: []string{"site", "api"}}); err != nil {
+	_, workspaces := newWorkspaces(t)
+	if err := workspaces.Store.AddProject(projects.Project{Name: "work", Repos: []string{"site", "api"}}); err != nil {
 		t.Fatal(err)
 	}
 	listed := workspaces.Projects()
@@ -82,7 +82,7 @@ func TestRecordedWorkspacesListsTheProjectsWithTheirRepositories(t *testing.T) {
 }
 
 func TestRecordedWorkspacesListsEverySessionWithTheHostItRunsOn(t *testing.T) {
-	_, workspaces := newRecordedWorkspaces(t)
+	_, workspaces := newWorkspaces(t)
 	recordSession(t, workspaces, state.Session{Name: "here", Worktree: "/ws/work/here", Repo: "work"})
 	recordSession(t, workspaces, state.Session{Name: "done", Worktree: "/ws/work/done", Archived: true})
 	recordSession(t, workspaces, state.Session{Name: "away", Worktree: "/ws/work/away", Host: "box"})

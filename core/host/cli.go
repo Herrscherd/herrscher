@@ -33,7 +33,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
-	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -50,8 +49,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/settings"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 	"github.com/Herrscherd/herrscher/core/internal/state/provisionview"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionview"
+	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
@@ -186,7 +188,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	folds := transcripts.NewCache(operatorLogger(options.Warnings))
 	var hosted *connectorHost
 	directory := connectionSources{configPath: options.ConfigPath, partDir: partDir, families: func() []string { return hosted.familyNames() }}.directory(sessions.messages, hostState)
-	placer := newHostPlacer(sessions.messages, hostState, newPlacement(hostState, hostDialer(sessions.messages, options.live.Get, options.Warnings, options.Runtime, options.sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, options.workspaces)
+	placer := newHostPlacer(sessions.messages, hostState, hostview.NewPlacement(hostState, hostDialer(sessions.messages, options.live.Get, options.Warnings, options.Runtime, options.sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, options.workspaces)
 	chooser := newLaunchChooser(launchAssembly{
 		messages:       sessions.messages,
 		store:          hostState,
@@ -233,7 +235,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	access := newConnectionAccess(sessions.messages, hostState, directory, sessions, infos.LastActivity, time.Now)
 	seedCoord := &coordinatorSlot{}
 	inventory := worktree.NewInventory(worktree.InventoryNeeds{
-		Workspaces: recordedWorkspaces{store: hostState},
+		Workspaces: workplaceview.Workspaces{Store: hostState},
 		Checkouts:  worktrees,
 		Log:        operatorLogger(options.Warnings),
 	})
@@ -309,10 +311,10 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		return hostDeps{}, err
 	}
 	lot = append(lot, recordedLeaves...)
-	projectService := newProjects(projectHost{messages: sessions.messages, lang: options.live.Get, store: hostState, writes: persistTracker{persists: sessions.persists}})
+	projectService := newProjects(projectHost{messages: sessions.messages, lang: options.live.Get, store: hostState, writes: sessions.persists})
 	err = errors.Join(
 		mountTerminalFamilies(reg, daemonTerminalRuns(AccountNeeds(sessions.messages, options.live.Get, options.usage))),
-		mountStateFamilies(reg, sessions.messages, options, hostState, inventory, hostRemotes{placer: placer, store: hostState}, desk, daemon, projectService),
+		mountStateFamilies(reg, sessions.messages, options, hostState, inventory, hostview.Remotes{Placer: placer}, desk, daemon, projectService),
 		mountAgents(ctx, reg, agentHost{messages: sessions.messages, lang: options.languageSource(), warnings: options.Warnings, store: hostState, agents: agents, voices: voices, models: models, gateways: options.gatewayKinds, memory: sessions.memories, partDir: partDir, approvals: approvals, day: options.usage.DaySpend, mcpServers: agentMCPServers(mcpregistry.NewCatalog(hostState, keeper))}),
 	)
 	if err != nil {
@@ -344,7 +346,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		return hostDeps{}, err
 	}
 	accountDesk := newAccountDesk(sessions.messages, hostState, sessions, placer)
-	budgets := newSessionBudget(hostState, sessions, transcriptLedger{store: hostState, folds: folds, partDir: partDir, day: options.usage.DaySpend}, operatorLogger(options.Warnings))
+	budgets := newSessionBudget(hostState, sessions, sessionstore.Spending{Store: hostState, Tallies: folds, Journals: partDir, Day: options.usage.DaySpend}, operatorLogger(options.Warnings))
 	lifecycle, lifecycleErr := sessionLifecycleCommands(living, sessions.messages, options.live.Get, hostState, asked, sessions, moves)
 	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, asked, access, schedSlot, desk, hostDesk, living, slices.Concat(lot, lifecycle), accountDesk, budgets))
 	if err != nil {
@@ -413,7 +415,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := mountDevices(reg, sessions.messages, options, hostState); err != nil {
 		return err
 	}
-	if err := mountProjects(reg, projectHost{messages: sessions.messages, lang: options.live.Get, store: hostState, writes: persistTracker{persists: sessions.persists}}); err != nil {
+	if err := mountProjects(reg, projectHost{messages: sessions.messages, lang: options.live.Get, store: hostState, writes: sessions.persists}); err != nil {
 		return err
 	}
 	return mountOrganisations(reg, organisationHost{messages: sessions.messages, lang: options.live.Get, store: hostState, relay: &sessions.relay, ledger: options.ledger})
@@ -463,14 +465,6 @@ func warnMCPPending(warn io.Writer, messages *clitext.Messages, lang languageSou
 	for _, name := range hostState.MCPPendingSessions() {
 		warnCatalog(warn, messages, lang, clitext.HostWarnMCPPending, clitext.Params{clitext.ParamSession: name})
 	}
-}
-
-type persistTracker struct {
-	persists *inflight.Writes
-}
-
-func (t persistTracker) Begin() func() {
-	return t.persists.Begin()
 }
 
 func wireSupervisor(sup *supervisor.Supervisor, layout RuntimeLayout, store *state.State, instID string, sessions *sessionTable) {

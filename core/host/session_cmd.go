@@ -26,7 +26,7 @@ func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language)
 	if !ok {
 		return i18n.Resolve(operator)
 	}
-	return sessionLanguage(sess, i18n.Resolve(operator))
+	return sess.LanguageOr(i18n.Resolve(operator))
 }
 
 func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, approvals *approvaldesk.Desk, sessions *sessionTable, access *connection.Access, seedCoord *coordinatorSlot, oneShots oneShotDesk, warnings io.Writer) ([]contracts.Command, error) {

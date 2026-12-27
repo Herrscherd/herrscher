@@ -1,4 +1,4 @@
-package host
+package hostview
 
 import (
 	"testing"
@@ -22,12 +22,12 @@ func TestTheAgentReadingNamesWhatTheListSays(t *testing.T) {
 		installed *bool
 		available *bool
 	}{
-		{"the default account of the vendor is connected", accountlist.List{native, work}, "", contracts.NativeProfile, boolPtr(true), boolPtr(true)},
-		{"the default account is disconnected", accountlist.List{native, perso}, "", "perso", boolPtr(true), boolPtr(false)},
-		{"the native login is named", accountlist.List{native, perso}, contracts.NativeProfile, contracts.NativeProfile, boolPtr(true), boolPtr(true)},
-		{"a named account that is not listed", accountlist.List{native, perso}, "absent", "absent", boolPtr(true), boolPtr(false)},
+		{"the default account of the vendor is connected", accountlist.List{native, work}, "", contracts.NativeProfile, new(true), new(true)},
+		{"the default account is disconnected", accountlist.List{native, perso}, "", "perso", new(true), new(false)},
+		{"the native login is named", accountlist.List{native, perso}, contracts.NativeProfile, contracts.NativeProfile, new(true), new(true)},
+		{"a named account that is not listed", accountlist.List{native, perso}, "absent", "absent", new(true), new(false)},
 		{"a state that cannot be read", accountlist.List{{Vendor: backendfixture.Kind, Name: "work", State: accountlist.Unknown}}, "work", "work", nil, nil},
-		{"no account of the vendor was read", accountlist.List{}, "", "", nil, boolPtr(false)},
+		{"no account of the vendor was read", accountlist.List{}, "", "", nil, new(false)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			agent := agentReading(relocation.Session{Backend: backendfixture.Kind, Account: tc.account}, tc.listed)
@@ -39,10 +39,6 @@ func TestTheAgentReadingNamesWhatTheListSays(t *testing.T) {
 			}
 		})
 	}
-}
-
-func boolPtr(value bool) *bool {
-	return &value
 }
 
 func sameFlag(got, want *bool) bool {

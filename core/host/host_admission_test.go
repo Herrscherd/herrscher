@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 )
 
 func TestHostCheckRecordsAChangedKeyEvenWhenTheHostRefusesTheConnection(t *testing.T) {
@@ -44,7 +45,7 @@ func TestHostCheckRecordsAChangedKeyEvenWhenTheHostRefusesTheConnection(t *testi
 	if strings.Contains(listed, "key pinned") || !strings.Contains(listed, "key changed") {
 		t.Fatalf("host list must show the host blocked, not pinned:\n%s", listed)
 	}
-	p := placerOver(st, newPlacement(st, testHostDialer(layout), unknownVersion))
+	p := placerOver(st, hostview.NewPlacement(st, testHostDialer(layout), unknownVersion))
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 	if _, err := p.Ready(ctx, "build1"); !errors.Is(err, fleet.ErrKeyChanged) {

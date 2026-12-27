@@ -47,8 +47,8 @@ func recordAs(t *testing.T, st *state.State, principal authz.Principal) error {
 func TestAReadOnlyMemberSessionCannotRecordInAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
 	err := recordAs(t, st, authz.Principal{ID: "chat:2", Session: "lead"})
-	if !errors.Is(err, errProjectRoleTooLow) {
-		t.Fatalf("a lire member's session records: err = %v, want errProjectRoleTooLow", err)
+	if !errors.Is(err, projects.ErrSessionRole) {
+		t.Fatalf("a lire member's session records: err = %v, want projects.ErrSessionRole", err)
 	}
 }
 
@@ -57,7 +57,7 @@ func TestAWriterSessionPassesTheProjectRoleCheck(t *testing.T) {
 	if err := st.SetProjectMemberRole("shop", "lea", projects.RoleWrite, authz.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := recordAs(t, st, authz.Principal{ID: "chat:2", Session: "lead"}); errors.Is(err, errProjectRoleTooLow) {
+	if err := recordAs(t, st, authz.Principal{ID: "chat:2", Session: "lead"}); errors.Is(err, projects.ErrSessionRole) {
 		t.Fatalf("an write member's session was refused: %v", err)
 	}
 }
@@ -71,7 +71,7 @@ func TestAReadOnlyMemberCannotRecordIntoAGovernedMemoryProjectWhateverTheSession
 		t.Fatal(err)
 	}
 	err := recordAs(t, st, authz.Principal{ID: "chat:2", Session: "placed"})
-	if !errors.Is(err, errProjectRoleTooLow) {
+	if !errors.Is(err, projects.ErrSessionRole) {
 		t.Fatalf("a lire member recorded into the governed memory of a session placed elsewhere: err = %v", err)
 	}
 }
@@ -84,7 +84,7 @@ func TestAReadOnlyMemberRecordsIntoAnOpenMemoryProjectEvenInAGovernedProject(t *
 	if err := st.AddSessionInSlot(state.Session{Name: "learns", Project: "shop", Person: "lea", MemoryProject: "open"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := recordAs(t, st, authz.Principal{ID: "chat:2", Session: "learns"}); errors.Is(err, errProjectRoleTooLow) {
+	if err := recordAs(t, st, authz.Principal{ID: "chat:2", Session: "learns"}); errors.Is(err, projects.ErrSessionRole) {
 		t.Fatalf("a session whose memory is open was refused: %v", err)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 )
 
 // AccountLoginOn returns the command, not started yet, that connects the account name of vendor on the host called hostName, on the terminal of the person who runs it. The vendor CLI of that host does the login and keeps it there.
@@ -20,7 +21,7 @@ func AccountLoginOn(ctx context.Context, layout RuntimeLayout, messages *clitext
 		return nil, messages.CausedFailure(clitext.ClientLanguage(), err, clitext.SessionRead, nil)
 	}
 	dialer := hostDialer(messages, clitext.ClientLanguage, io.Discard, layout, runner.NewSSHVersion())
-	host, transport, err := newPlacement(persisted, dialer, func() string { return sourceVersionOf(ctx, persisted) }).Reach(hostName)
+	host, transport, err := hostview.NewPlacement(persisted, dialer, func() string { return sourceVersionOf(ctx, persisted) }).Reach(hostName)
 	if missing, found := errors.AsType[*fleet.NotProvisionedError](err); found {
 		return nil, messages.Failure(clitext.ClientLanguage(), missing, clitext.HostCheckNoProvision, clitext.Params{clitext.ParamHost: missing.Name})
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
 func TestTheTurnsOfASessionAreListedAndItsFilesBroughtBack(t *testing.T) {
@@ -93,7 +94,7 @@ func TestTheHubHandsItselfToTheCommandsThatLaunchSessions(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
 	var failures []error
-	var launcher sessionLauncher
+	var launcher sessionstore.Launcher
 	fork := contracts.Leaf(sessionLeafNames(&failures)("fork"), contracts.EffectWrite, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 		launcher, _ = launcherFrom(ctx)
 		return contracts.DataResult("forked"), nil
@@ -107,7 +108,7 @@ func TestTheHubHandsItselfToTheCommandsThatLaunchSessions(t *testing.T) {
 	if _, err := h.Dispatch(WithLocalOperator(t.Context()), []string{nsSession, "fork"}); err != nil {
 		t.Fatal(err)
 	}
-	if launcher != sessionLauncher(h) {
+	if launcher != sessionstore.Launcher(h) {
 		t.Fatalf("session fork ran with the launcher %v, want the hub", launcher)
 	}
 }

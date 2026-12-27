@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/account"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
@@ -28,12 +29,12 @@ func userHome(messages *clitext.Messages) (string, error) {
 	return home, nil
 }
 
-func newAccountDesk(messages *clitext.Messages, store *state.State, sessions *sessionTable, placer hostPlacer) *account.Desk {
+func newAccountDesk(messages *clitext.Messages, store *state.State, sessions *sessionTable, placer hostview.Placer) *account.Desk {
 	return account.New(account.Needs{
 		Sessions: sessionstore.Accounts{Store: store},
 		Profiles: localProfiles(messages),
 		Claim:    sessions.ClaimTurnSlot,
-		Ends:     placer.accountEndFor,
+		Ends:     placer.AccountEnd,
 		Restart:  restartBridge,
 	})
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/sshtest"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -44,7 +45,7 @@ func requireFleetNotices(t *testing.T, got []recordedNotice) {
 }
 
 func TestAHostThatDropsIsANoticeOfTheWholeFleet(t *testing.T) {
-	fakeSSH(t, "exit 255")
+	sshtest.Install(t, "exit 255")
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	up, seen := true, time.Now()
 	if err := store.AddHost(pinnedForTest(fleet.Host{Name: "alpha", SSH: "me@alpha", Reachable: &up, ReachableAt: &seen})); err != nil {

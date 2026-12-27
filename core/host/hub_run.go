@@ -35,6 +35,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -343,7 +344,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
-	runningHub.hosts = newHostPlacer(messages, store, newPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces)
+	runningHub.hosts = newHostPlacer(messages, store, hostview.NewPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces)
 	runningHub.seedBackend = boundSeedBackend(messages, store, deps.directory, keys, runningHub.models, limits, sessions, deps.access, sessions.keeper)
 	runningHub.asked = deps.asked
 	runningHub.selfRestarts = newSelfRestarts(store)

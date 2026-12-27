@@ -1,4 +1,4 @@
-package host
+package workplaceview
 
 import (
 	"slices"
@@ -8,33 +8,40 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
-type recordedWorkspaces struct {
-	store *state.State
+// Workspaces gives the projects of Store and the folders their sessions work in.
+type Workspaces struct {
+	Store *state.State
 }
 
-func (w recordedWorkspaces) Root() string { return w.store.WorkspaceRoot() }
+// Root returns the folder the projects stand in, empty when none is chosen.
+func (w Workspaces) Root() string {
+	return w.Store.WorkspaceRoot()
+}
 
-func (w recordedWorkspaces) Folder(name string) (string, bool) {
-	root := w.store.WorkspaceRoot()
+// Folder returns where the project named name stands, when name can name one and a workspace is chosen.
+func (w Workspaces) Folder(name string) (string, bool) {
+	root := w.Store.WorkspaceRoot()
 	if root == "" || !projects.ValidName(name) {
 		return "", false
 	}
 	return projects.RepoDirectory(root, name), true
 }
 
-func (w recordedWorkspaces) CheckRepository(project, repository string) error {
+// CheckRepository refuses a repository that a registered project does not hold.
+func (w Workspaces) CheckRepository(project, repository string) error {
 	if repository == "" {
 		return nil
 	}
-	known, ok := w.store.FindProject(project)
+	known, ok := w.Store.FindProject(project)
 	if !ok || slices.Contains(known.Repos, repository) {
 		return nil
 	}
 	return &projects.RepoNotInProjectError{Repo: repository, Project: project}
 }
 
-func (w recordedWorkspaces) Projects() []worktree.Project {
-	recorded := w.store.SnapshotProjects()
+// Projects returns the registered projects with their repositories.
+func (w Workspaces) Projects() []worktree.Project {
+	recorded := w.Store.SnapshotProjects()
 	listed := make([]worktree.Project, 0, len(recorded))
 	for index := range recorded {
 		listed = append(listed, worktree.Project{Name: recorded[index].Name, Repositories: recorded[index].Repos})
@@ -42,8 +49,9 @@ func (w recordedWorkspaces) Projects() []worktree.Project {
 	return listed
 }
 
-func (w recordedWorkspaces) Occupants() []worktree.Occupant {
-	sessions := w.store.SnapshotSessions()
+// Occupants returns the folder each session works in, with the machine it is on.
+func (w Workspaces) Occupants() []worktree.Occupant {
+	sessions := w.Store.SnapshotSessions()
 	occupants := make([]worktree.Occupant, 0, len(sessions))
 	for index := range sessions {
 		sess := &sessions[index]

@@ -1,15 +1,12 @@
 package host
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -129,53 +126,4 @@ func (e *pluginMemoryFamilyError) Error() string {
 
 func (e *pluginMemoryFamilyError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
 	return messages.For(lang).Text(clitext.PluginMemoryFamilyClosed, map[string]any{clitext.ParamVaultPath: e.Path, clitext.ParamFamilies: e.Families})
-}
-
-type workerModelsError struct {
-	messages *clitext.Messages
-	Agent    string
-	Cause    error
-}
-
-func (e *workerModelsError) Error() string {
-	return e.Phrase(e.messages, i18n.English)
-}
-
-func (e *workerModelsError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
-	var refused *agent.WorkerModelsError
-	if errors.As(e.Cause, &refused) {
-		if refused.Err != nil {
-			return messages.For(lang).Text(unreadableKey(refused.Err), map[string]any{clitext.ParamName: e.Agent})
-		}
-		if key, known := workerModelKey(refused.Reason); known {
-			return messages.For(lang).Text(key, map[string]any{clitext.ParamName: e.Agent, clitext.ParamLine: refused.Line})
-		}
-	}
-	return messages.For(lang).Text(clitext.WorkerModelsUnreadableOther, map[string]any{clitext.ParamName: e.Agent})
-}
-
-func unreadableKey(err error) clitext.Key {
-	switch {
-	case errors.Is(err, fs.ErrPermission):
-		return clitext.WorkerModelsUnreadablePermission
-	case errors.Is(err, agent.ErrWorkerModelsIsDirectory):
-		return clitext.WorkerModelsUnreadableDirectory
-	case errors.Is(err, agent.ErrWorkerModelsDanglingLink):
-		return clitext.WorkerModelsUnreadableDanglingLink
-	}
-	return clitext.WorkerModelsUnreadableOther
-}
-
-func workerModelKey(reason agent.WorkerModelsReason) (clitext.Key, bool) {
-	switch reason {
-	case agent.WorkerModelsMissingSeparator:
-		return clitext.WorkerModelsMissingSeparator, true
-	case agent.WorkerModelsInvalidRole:
-		return clitext.WorkerModelsInvalidRole, true
-	case agent.WorkerModelsInvalidModel:
-		return clitext.WorkerModelsInvalidModel, true
-	case agent.WorkerModelsDuplicateRole:
-		return clitext.WorkerModelsDuplicateRole, true
-	}
-	return "", false
 }

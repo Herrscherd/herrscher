@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -68,7 +69,7 @@ func (stoppingWorktrees) ScratchPath(string, string) string { return "" }
 
 func (stoppingWorktrees) RemoveScratchAt(string, string) error { return errStopAfterGuard }
 
-type stoppingHosts struct{ hostPlacer }
+type stoppingHosts struct{ hostview.Placer }
 
 func (stoppingHosts) Worktrees(string) (workplaceview.Worktrees, error) {
 	return stoppingWorktrees{}, nil

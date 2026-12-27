@@ -229,15 +229,6 @@ func TestUnsupportedCompactionFailureTravelsAsANotice(t *testing.T) {
 	}
 }
 
-func TestSessionLanguageFallsBackToTheOperator(t *testing.T) {
-	if got := sessionLanguage(state.Session{Language: "fr"}, i18n.English); got != i18n.French {
-		t.Fatalf("sessionLanguage(fr) = %v, want French", got)
-	}
-	if got := sessionLanguage(state.Session{}, i18n.French); got != i18n.French {
-		t.Fatalf("sessionLanguage(empty) = %v, want the operator language", got)
-	}
-}
-
 func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))

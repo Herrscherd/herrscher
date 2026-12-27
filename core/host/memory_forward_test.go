@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
@@ -198,7 +199,7 @@ func TestAMemberSessionReadsTheMemoryOfTheDaemon(t *testing.T) {
 func TestAStraySessionIsRefusedTheMemoryOfTheDaemon(t *testing.T) {
 	registerLocalMemoryTrap(t)
 	h := projectHub(t, governedProjectWithStrayViewer(t), heldMemory{sharedProjectVault()})
-	refusal := cli.Localize(clitext.NewMessages(), errProjectRoleTooLow, i18n.English).Error()
+	refusal := cli.Localize(clitext.NewMessages(), projects.ErrSessionRole, i18n.English).Error()
 	eachWayToASession(t, h, "stray", func(t *testing.T, socket string) {
 		t.Helper()
 		out, err := runInsideSession(t, socket, []string{"memory", "search", "--text", "api"})
@@ -231,7 +232,7 @@ func TestTheDaemonAnswersAMemoryCommandInTheLanguageOfItsSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := projectHub(t, st, heldMemory{sharedProjectVault()})
-	want := cli.Localize(clitext.NewMessages(), errProjectRoleTooLow, i18n.French).Error()
+	want := cli.Localize(clitext.NewMessages(), projects.ErrSessionRole, i18n.French).Error()
 	eachWayToASession(t, h, "stray", func(t *testing.T, socket string) {
 		t.Helper()
 		if _, err := runInsideSession(t, socket, []string{"memory", "list"}); err == nil || !strings.Contains(err.Error(), want) {

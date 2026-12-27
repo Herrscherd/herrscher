@@ -1,28 +1,18 @@
-package host
+package hostview_test
 
 import (
 	"errors"
-	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
-func newTestRemotes(t *testing.T) hostRemotes {
+func newTestRemotes(t *testing.T) hostview.Remotes {
 	t.Helper()
-	store, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"beta", "alpha"} {
-		if err := store.AddHost(fleet.Host{Name: name, SSH: "me@" + name, Workspace: "/srv/work"}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return hostRemotes{placer: hostPlacer{placement: fleet.NewPlacement(fleet.PlacementNeeds{Hosts: store})}, store: store}
+	return hostview.Remotes{Placer: placerOver(t, storeWith(t, provisioned("beta"), provisioned("alpha")), "")}
 }
 
 func TestRemotesNamesTheDeclaredHostsInOrder(t *testing.T) {

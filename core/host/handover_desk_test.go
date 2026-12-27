@@ -143,33 +143,6 @@ func TestOnlyARefusalOfTheAccountIsBlamedOnIt(t *testing.T) {
 	}
 }
 
-func TestTheHandedSessionSpeaksItsOwnLanguageOrTheOperators(t *testing.T) {
-	store := languageStore(
-		t,
-		state.Session{Person: authz.LocalPersonID, Name: "own", Language: "fr"},
-		state.Session{Person: authz.LocalPersonID, Name: "bare"},
-	)
-	for _, tc := range []struct {
-		session  string
-		operator i18n.Language
-		want     i18n.Language
-	}{
-		{"own", i18n.English, i18n.French},
-		{"bare", i18n.English, i18n.English},
-		{"bare", i18n.French, i18n.French},
-		{"bare", 0, 0},
-	} {
-		handed := handedSessions{store: store, lang: fixedLanguage(tc.operator)}
-		session, found := handed.Find(tc.session)
-		if !found || session.Language != tc.want {
-			t.Fatalf("%s under %v = %+v, found = %v, want it in %v", tc.session, tc.operator, session, found, tc.want)
-		}
-	}
-	if session, found := (handedSessions{store: store, lang: testLanguage()}).Find("ghost"); found {
-		t.Fatalf("ghost = %+v, want no session", session)
-	}
-}
-
 func TestARemoteAccountIsRefusedWithTheCommandToRetry(t *testing.T) {
 	source := handedSource()
 	source.Account = "work"

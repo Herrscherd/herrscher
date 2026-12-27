@@ -51,7 +51,7 @@ func requireSessionMemoryRole(store *state.State, principal authz.Principal, req
 	if principal.Session == "" {
 		return actor.RequireLinked()
 	}
-	return projectRoleFault(store.RequireSessionMemoryRole(principal.Session, actor, required))
+	return projects.RoleFault(store.RequireSessionMemoryRole(principal.Session, actor, required))
 }
 
 func mountPluginMemoryCommands(reg *cli.Registry, messages *clitext.Messages, plugins []contracts.Plugin, source memorylink.Source) error {

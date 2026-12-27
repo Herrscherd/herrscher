@@ -1,4 +1,4 @@
-package host
+package hostview_test
 
 import (
 	"errors"
@@ -10,16 +10,19 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
-	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/sshtest"
 )
 
-func cloneOriginFixture(t *testing.T, origin string) (hostPlacer, string, string) {
+func cloneOriginFixture(t *testing.T, origin string) (hostview.Placer, string, string) {
 	t.Helper()
 	workspace := t.TempDir()
 	logPath := filepath.Join(t.TempDir(), "ssh.log")
-	fakeSSH(t, "echo \"$@\" >> '"+logPath+"'\nexit 1")
-	p := placerWith(t, fleet.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", Projects: []string{"herrscher"}}, "")
-	if err := p.st.SetWorkspace(workspace); err != nil {
+	sshtest.Install(t, "echo \"$@\" >> '"+logPath+"'\nexit 1")
+	confined := provisioned("build1")
+	confined.AllProjects, confined.Projects = false, []string{"herrscher"}
+	p := placerOn(t, confined, "")
+	if err := p.Store.SetWorkspace(workspace); err != nil {
 		t.Fatal(err)
 	}
 	local := filepath.Join(workspace, "herrscher")

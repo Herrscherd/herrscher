@@ -71,8 +71,8 @@ func TestAStraySessionOutsideTheProjectIsRefusedMemorySearchAndLocate(t *testing
 		{"memory", "search", "--text", "api"},
 		{"memory", "locate", "--key", "projects/shop/api"},
 	} {
-		if err := dispatchMemoryAs(t, st, "stray", args); !errors.Is(err, errProjectRoleTooLow) {
-			t.Fatalf("%v from a session outside the governed project: err = %v, want errProjectRoleTooLow", args, err)
+		if err := dispatchMemoryAs(t, st, "stray", args); !errors.Is(err, projects.ErrSessionRole) {
+			t.Fatalf("%v from a session outside the governed project: err = %v, want projects.ErrSessionRole", args, err)
 		}
 	}
 }

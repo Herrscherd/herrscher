@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/projects/projectscmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -18,7 +19,7 @@ type projectHost struct {
 	messages *clitext.Messages
 	lang     languageSource
 	store    *state.State
-	writes   persistTracker
+	writes   *inflight.Writes
 }
 
 func newProjects(host projectHost) *projects.Projects {

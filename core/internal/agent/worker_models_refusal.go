@@ -17,7 +17,7 @@ type RolesRefusedError struct {
 }
 
 // RolesRefusal returns why no worker can take a role of this agent, nil when its roles can be read.
-func (a *Agent) RolesRefusal() error {
+func (a Agent) RolesRefusal() error {
 	if a.WorkerModelsErr == nil {
 		return nil
 	}

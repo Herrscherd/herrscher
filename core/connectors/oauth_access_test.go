@@ -2,10 +2,14 @@ package connectors
 
 import (
 	"errors"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
 
@@ -54,12 +58,34 @@ func TestAConnectorIsToldItsAccessTokenIsMissingWhenOnlyASignInRepairsIt(t *test
 	}
 }
 
+func TestAMissingAccessTokenReadsOnlyAsItsTranslatedCause(t *testing.T) {
+	messages := clitext.NewMessages()
+	for name, secrets := range secretsWaitingForASignIn(t) {
+		t.Run(name, func(t *testing.T) {
+			_, err := secrets.Secret(t.Context(), contracts.ConnectorAccessToken)
+			for _, lang := range []i18n.Language{i18n.French, i18n.English} {
+				text, translated := messages.ErrorText(lang, err)
+				if !translated || strings.Contains(text, contracts.ErrConnectorSecretMissing.Error()) {
+					t.Errorf("ErrorText(%s) = %q, translated %v, want the translated cause alone", lang, text, translated)
+				}
+			}
+		})
+	}
+}
+
 func TestAProviderOutageIsNotAMissingAccessToken(t *testing.T) {
-	provider := newFakeOAuthProvider(t)
-	secrets := secretsWithTokens(t, provider, staleTokens())
-	provider.server.Close()
-	_, err := secrets.Secret(t.Context(), contracts.ConnectorAccessToken)
-	if err == nil || errors.Is(err, contracts.ErrConnectorSecretMissing) {
-		t.Fatalf("Secret err = %v, want the outage without ErrConnectorSecretMissing", err)
+	unreachable := newFakeOAuthProvider(t)
+	unreachable.server.Close()
+	overloaded := newFakeOAuthProvider(t)
+	overloaded.server.Config.Handler = http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.WriteHeader(http.StatusServiceUnavailable)
+	})
+	for name, provider := range map[string]*fakeOAuthProvider{"unreachable": unreachable, "overloaded": overloaded} {
+		t.Run(name, func(t *testing.T) {
+			_, err := secretsWithTokens(t, provider, staleTokens()).Secret(t.Context(), contracts.ConnectorAccessToken)
+			if err == nil || errors.Is(err, contracts.ErrConnectorSecretMissing) {
+				t.Fatalf("Secret err = %v, want the outage without ErrConnectorSecretMissing", err)
+			}
+		})
 	}
 }

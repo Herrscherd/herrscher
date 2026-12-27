@@ -7,7 +7,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -134,18 +133,4 @@ func TestAccountFallbackIsWiredWhenTheConfigFlagIsOn(t *testing.T) {
 	if fallback := accountFallbackFor(cfg, nil, nil); fallback == nil {
 		t.Fatal("fallback is nil with accounts.fallback on, want it wired")
 	}
-}
-
-type stalledNoticeSink struct {
-	fakeGateway
-
-	release chan struct{}
-}
-
-func (s *stalledNoticeSink) Notify(ctx context.Context, _ contracts.Conversation, _ i18n.Language, _ contracts.Notice) (contracts.MessageID, error) {
-	select {
-	case <-s.release:
-	case <-ctx.Done():
-	}
-	return "", nil
 }

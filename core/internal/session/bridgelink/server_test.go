@@ -20,7 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
 )
 
-func served(t *testing.T, ask contracts.ApprovalAsker) (server *Server, dial func() *control.Conn) {
+func served(t *testing.T, ask contracts.ApprovalAsker) (*Server, func() *control.Conn) {
 	t.Helper()
 	path := runtimetest.SocketPath(t, "bridge.sock")
 	listener, err := control.Listen(t.Context(), path)
@@ -29,7 +29,7 @@ func served(t *testing.T, ask contracts.ApprovalAsker) (server *Server, dial fun
 	}
 	acceptor := control.Serve(t.Context(), listener)
 	t.Cleanup(func() { obs.CloseRead(acceptor) })
-	server = NewServer(Approvals{Ask: ask, Messages: clitext.NewMessages(), Language: func() i18n.Language { return i18n.English }})
+	server := NewServer(Approvals{Ask: ask, Messages: clitext.NewMessages(), Language: func() i18n.Language { return i18n.English }})
 	go server.Serve(t.Context(), acceptor.Conns())
 	return server, func() *control.Conn {
 		conn, dialErr := control.DialContext(t.Context(), path)

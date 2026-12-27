@@ -122,3 +122,17 @@ func TestAStalledGatewayReturnsTheSignInForgetWithinItsContext(t *testing.T) {
 		t.Fatal("the sign-in forget ignored its context and waited for the stalled gateway")
 	}
 }
+
+type stalledNoticeSink struct {
+	fakeGateway
+
+	release chan struct{}
+}
+
+func (s *stalledNoticeSink) Notify(ctx context.Context, _ contracts.Conversation, _ i18n.Language, _ contracts.Notice) (contracts.MessageID, error) {
+	select {
+	case <-s.release:
+	case <-ctx.Done():
+	}
+	return "", nil
+}

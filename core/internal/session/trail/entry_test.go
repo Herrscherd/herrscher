@@ -1,6 +1,7 @@
 package trail_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"testing"
 	"time"
@@ -23,7 +24,7 @@ func requireEntry(t *testing.T, line record.Line, want transcripts.Entry) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != string(expected) {
+	if !bytes.Equal(got, expected) {
 		t.Fatalf("entry = %s, want %s", got, expected)
 	}
 }

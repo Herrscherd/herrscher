@@ -89,14 +89,17 @@ func (b bench) listed(ctx context.Context, t *testing.T) []listed {
 }
 
 func theOwner(t *testing.T) context.Context {
+	t.Helper()
 	return authz.WithPrincipal(authz.WithHolder(t.Context(), authz.Human(authz.RoleOwner)), authz.Principal{ID: authz.LocalPrincipal})
 }
 
 func person(t *testing.T, id string) context.Context {
+	t.Helper()
 	return authz.WithPrincipal(t.Context(), authz.Principal{ID: id})
 }
 
 func session(t *testing.T, name string) context.Context {
+	t.Helper()
 	return authz.WithPrincipal(t.Context(), authz.SessionPrincipal(name))
 }
 
@@ -105,16 +108,16 @@ func merged() contracts.Notice { return contracts.Notice{Code: contracts.CodeSes
 func TestAnAnnouncementIsListedForTheOwnerOfItsSessionOnly(t *testing.T) {
 	b := newBench(t, owners)
 	b.feed.FleetAbout("alpha", merged())
-	for name, want := range map[string]struct {
-		caller context.Context
-		seen   int
+	for name, reader := range map[string]struct {
+		sees func() []listed
+		want int
 	}{
-		"its owner":      {person(t, "ana"), 1},
-		"another person": {person(t, "bob"), 0},
-		"the owner role": {theOwner(t), 1},
+		"its owner":      {func() []listed { return b.listed(person(t, "ana"), t) }, 1},
+		"another person": {func() []listed { return b.listed(person(t, "bob"), t) }, 0},
+		"the owner role": {func() []listed { return b.listed(theOwner(t), t) }, 1},
 	} {
-		if got := len(b.listed(want.caller, t)); got != want.seen {
-			t.Errorf("%s sees %d entries, want %d", name, got, want.seen)
+		if got := len(reader.sees()); got != reader.want {
+			t.Errorf("%s sees %d entries, want %d", name, got, reader.want)
 		}
 	}
 }

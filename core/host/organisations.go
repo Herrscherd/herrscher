@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/organisation/organisationcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -65,7 +66,7 @@ func (h organisationHost) turns(period string) ([]organisation.Turn, error) {
 }
 
 func actingPerson(ctx context.Context, messages *clitext.Messages, store *state.State) (string, error) {
-	person, err := requiredPersonOf(store, authz.PrincipalFrom(ctx))
+	person, err := accessview.Of(store).Required(authz.PrincipalFrom(ctx))
 	if err != nil {
 		return "", messages.CausedFailure(i18n.English, organisation.ErrNotMember, clitext.OrgNoPerson, nil)
 	}

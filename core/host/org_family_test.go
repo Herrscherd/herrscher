@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -167,7 +168,7 @@ func TestOrgVerbsAreNeverForSessionsAndNeverEscalated(t *testing.T) {
 	for _, who := range []string{"revue", "lead"} {
 		for _, args := range orgLeafArgv() {
 			_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(who)), args)
-			refusal, typed := errors.AsType[*accessDeniedError](err)
+			refusal, typed := errors.AsType[*admission.DeniedError](err)
 			if !typed || refusal.Refusal.Kind != authz.RefusalNeverForSession {
 				t.Errorf("session %s on %v: err = %v, want a never-for-session refusal, not an escalation", who, args, err)
 			}

@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -59,7 +60,7 @@ func TestOnlyAnOperatorDeletesABranchThroughTheMountedWorktree(t *testing.T) {
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "member", "chat:2": "viewer", "chat:3": "operator"}), reg)
 	for _, principal := range []string{"chat:1", "chat:2"} {
 		_, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), worktreeDeleteBranchArgs())
-		refusal, typed := errors.AsType[*accessDeniedError](err)
+		refusal, typed := errors.AsType[*admission.DeniedError](err)
 		if !typed || refusal.Refusal.Kind != authz.RefusalNeedsRole {
 			t.Fatalf("%s deleting a branch: err = %v, want a needs-role refusal", principal, err)
 		}
@@ -77,7 +78,7 @@ func TestOnlyAnOperatorDeletesAWorktreeThroughTheMountedWorktree(t *testing.T) {
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "member", "chat:2": "viewer", "chat:3": "operator"}), reg)
 	for _, principal := range []string{"chat:1", "chat:2"} {
 		_, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), worktreeDeleteArgs())
-		refusal, typed := errors.AsType[*accessDeniedError](err)
+		refusal, typed := errors.AsType[*admission.DeniedError](err)
 		if !typed || refusal.Refusal.Kind != authz.RefusalNeedsRole {
 			t.Fatalf("%s deleting a worktree: err = %v, want a needs-role refusal", principal, err)
 		}
@@ -118,7 +119,7 @@ func TestASessionRunsTheMountedWorktreeOnlyWhenTheOperatorAllowsIt(t *testing.T)
 				t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 			}
 			_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), args)
-			refusal, typed := errors.AsType[*accessDeniedError](err)
+			refusal, typed := errors.AsType[*admission.DeniedError](err)
 			if !typed || refusal.Refusal.Kind != authz.RefusalSessionAlone {
 				t.Fatalf("a session running %v without a desk: err = %v, want a session-alone refusal", args[:2], err)
 			}

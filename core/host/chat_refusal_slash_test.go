@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
@@ -162,16 +163,14 @@ func TestRoleRefusalsKeepTheirErrorOutsideChats(t *testing.T) {
 	h := chatHub(t, st, []string{"session", "pick"})
 	args := []string{"session", "pick", "--name=revue", "--value=oui"}
 	chat := contracts.WithPrincipal(context.Background(), linkedChatIdentity)
-	for _, group := range [][]error{needsRoleRefusals(), ownerOrLocalRefusals()} {
-		for _, sentinel := range group {
-			for _, ctx := range []context.Context{
-				authz.WithPrincipal(chat, authz.DevicePrincipal("laptop")),
-				WithLocalOperator(chat),
-			} {
-				got := h.refusedDispatch(ctx, args, sentinel)
-				if !errors.Is(got, sentinel) || errors.Is(got, contracts.ErrAccessRefused) {
-					t.Fatalf("a refusal outside chats gave %v, want its own error %v", got, sentinel)
-				}
+	for _, sentinel := range roleRefusals().Sentinels() {
+		for _, ctx := range []context.Context{
+			authz.WithPrincipal(chat, authz.DevicePrincipal("laptop")),
+			WithLocalOperator(chat),
+		} {
+			got := h.refusedDispatch(ctx, args, sentinel)
+			if !errors.Is(got, sentinel) || errors.Is(got, contracts.ErrAccessRefused) {
+				t.Fatalf("a refusal outside chats gave %v, want its own error %v", got, sentinel)
 			}
 		}
 	}
@@ -182,8 +181,8 @@ func TestAnswerRefusalsReachTheChatWithoutRoleNames(t *testing.T) {
 		sentinel error
 		want     string
 	}{
-		{errScopedAnswerRole, accessNeedsRoleEN},
-		{errHumanAnswerRole, accessGenericEN},
+		{admission.ErrScopedAnswerRole, accessNeedsRoleEN},
+		{admission.ErrHumanAnswerRole, accessGenericEN},
 	}
 	for _, tc := range cases {
 		st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)

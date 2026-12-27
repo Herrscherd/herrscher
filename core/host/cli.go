@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/health/healthcmd"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
+	"github.com/Herrscherd/herrscher/core/internal/access/whoamicmd"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -48,6 +49,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/settings"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/internal/state/provisionview"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionview"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -111,7 +113,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	whoamiLeaf, err := whoamiNode(sessions.messages, options.operatorLanguage, hostState)
+	whoamiLeaf, err := whoamicmd.Command(whoamicmd.Needs{Messages: sessions.messages, Language: options.operatorLanguage, Whois: accessview.Of(hostState).Whois})
 	if err != nil {
 		return err
 	}
@@ -474,7 +476,7 @@ func (t persistTracker) Begin() func() {
 func wireSupervisor(sup *supervisor.Supervisor, layout RuntimeLayout, store *state.State, instID string, sessions *sessionTable) {
 	sup.SetInstanceID(instID)
 	sup.SetCommandSocket(func(session string) string { return daemonlink.SessionCommandPath(layout, instID, session) })
-	sup.SetSessionToken(sessions.issueToken)
+	sup.SetSessionToken(sessions.tokens.Issue)
 	sup.SetHostLookup(func(name string) (supervisor.Placement, bool) {
 		host, ok := store.FindHost(name)
 		if !ok {
@@ -544,7 +546,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	if err := reg.Index().Check(texts); err != nil {
 		return nil, err
 	}
-	if err := checkRoleRefusals(reg); err != nil {
+	if err := roleRefusals().Check(reg.Index()); err != nil {
 		return nil, err
 	}
 	if instanceUnset {

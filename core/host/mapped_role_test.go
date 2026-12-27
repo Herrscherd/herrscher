@@ -26,16 +26,16 @@ func mappingHub(t *testing.T) (*hub, *state.State) {
 
 func roleOfHub(t *testing.T, h *hub, principal authz.Principal) authz.Holder {
 	t.Helper()
-	holder, err := h.holderOf(principal)
+	holder, err := h.gate().HolderOf(principal)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return holder
 }
 
-func unlinkedOf(t *testing.T, h *hub, principal authz.Principal) string {
+func unlinkedOf(t *testing.T, h *hub, principal authz.Principal) bool {
 	t.Helper()
-	unlinked, err := h.unlinkedIdentity(principal)
+	unlinked, err := h.gate().Unlinked(principal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,11 +92,11 @@ func TestMappedUnlinkedIdentityIsAdmittedAndAnUnmappedOneIsNot(t *testing.T) {
 	if err := st.SetRoleMapping(chatnetGroup, "member"); err != nil {
 		t.Fatal(err)
 	}
-	if got := unlinkedOf(t, h, authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}}); got != "" {
-		t.Fatalf("a mapped unlinked identity was refused as unlinked: %q", got)
+	if got := unlinkedOf(t, h, authz.Principal{ID: "chat:9", Groups: []string{chatnetGroup}}); got {
+		t.Fatal("a mapped unlinked identity was refused as unlinked")
 	}
-	if got := unlinkedOf(t, h, authz.Principal{ID: "chat:8"}); got != "chat:8" {
-		t.Fatalf("an unmapped unlinked identity was admitted: %q", got)
+	if got := unlinkedOf(t, h, authz.Principal{ID: "chat:8"}); !got {
+		t.Fatal("an unmapped unlinked identity was admitted")
 	}
 }
 

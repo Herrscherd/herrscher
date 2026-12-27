@@ -31,7 +31,7 @@ func TestApproveAskRefusesASessionWithoutAToken(t *testing.T) {
 
 func TestApproveAskRefusesAnEmptyTokenForAKnownSession(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessionTab.issueToken("s1")
+	sessionTab.tokens.Issue("s1")
 	_, err := approveAskWithToken(t, sessionTab, "", "s1")
 	if !errors.Is(err, approvecmd.ErrAskUnauthenticated) {
 		t.Fatalf("err = %v, want approve.ask_unauthenticated for a known session with an empty token", err)
@@ -42,23 +42,23 @@ func TestClosedSessionTokenIsRevoked(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	driver := testDriver(driverNeeds{name: "s1"})
 	sessionTab.register(driver)
-	old := sessionTab.issueToken("s1")
+	old := sessionTab.tokens.Issue("s1")
 	sessionTab.unregister(driver)
-	if sessionTab.tokenMatches("s1", old) {
+	if sessionTab.tokens.Matches("s1", old) {
 		t.Fatal("the token of a closed session still answers approvals")
 	}
-	recreated := sessionTab.issueToken("s1")
+	recreated := sessionTab.tokens.Issue("s1")
 	if recreated == old {
 		t.Fatal("a session recreated under the same name kept the token of the closed one")
 	}
-	if sessionTab.tokenMatches("s1", old) {
+	if sessionTab.tokens.Matches("s1", old) {
 		t.Fatal("the closed session's token is accepted again after the name is reused")
 	}
 }
 
 func TestApproveAskRefusesAGuessedToken(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessionTab.issueToken("s1")
+	sessionTab.tokens.Issue("s1")
 	if _, err := approveAskWithToken(t, sessionTab, "guess", "s1"); err == nil {
 		t.Fatal("approve ask answered for a token that is not the session's")
 	}
@@ -66,12 +66,12 @@ func TestApproveAskRefusesAGuessedToken(t *testing.T) {
 
 func TestApproveAskRefusesAnotherSessionsToken(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessionTab.issueToken("A")
-	tokenB := sessionTab.issueToken("B")
+	sessionTab.tokens.Issue("A")
+	tokenB := sessionTab.tokens.Issue("B")
 	if _, err := approveAskWithToken(t, sessionTab, tokenB, "A"); err == nil {
 		t.Fatal("approve ask answered for session A with B's token")
 	}
-	if _, err := approveAskWithToken(t, sessionTab, sessionTab.issueToken("A"), "B"); err == nil {
+	if _, err := approveAskWithToken(t, sessionTab, sessionTab.tokens.Issue("A"), "B"); err == nil {
 		t.Fatal("approve ask answered for session B with A's token")
 	}
 }
@@ -84,73 +84,12 @@ func TestApproveAskAcceptsItsOwnSessionsToken(t *testing.T) {
 	if _, err := reg.Dispatch(ctx, []string{"approve", "rule", "allow Bash(ls*)"}); err != nil {
 		t.Fatalf("approve rule: %v", err)
 	}
-	ctx = authz.WithCallerToken(ctx, sessionTab.issueToken("s1"))
+	ctx = authz.WithCallerToken(ctx, sessionTab.tokens.Issue("s1"))
 	out, err := dispatchText(ctx, reg, []string{"approve", "ask", "--session", "s1", "--tool", "Bash", "--subject", "ls -la"})
 	if err != nil {
 		t.Fatalf("approve ask with its own token: %v", err)
 	}
 	if !strings.Contains(out, `"decision":"allow"`) {
 		t.Fatalf("out = %q, want the rule's allow", out)
-	}
-}
-
-func TestSessionTokensAreStablePerSessionAndDistinct(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	first := sessionTab.issueToken("s1")
-	if first == "" || first != sessionTab.issueToken("s1") {
-		t.Fatal("a session's token must not change while it runs")
-	}
-	if first == sessionTab.issueToken("s2") {
-		t.Fatal("two sessions share a token")
-	}
-}
-
-func TestSeedTokenDoesNotSurviveItsSeed(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	seedCtx, endSeed := context.WithCancel(context.Background())
-	token := sessionTab.seedToken(seedCtx, "dormant", allowEverySession)
-	if !sessionTab.tokenMatches("dormant", token) {
-		t.Fatal("the seed's token is refused while its seed runs")
-	}
-	endSeed()
-	if sessionTab.tokenMatches("dormant", token) {
-		t.Fatal("the token of a finished one-shot seed still answers approvals")
-	}
-}
-
-func TestDriverStartedDuringASeedKeepsItsToken(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	seedCtx, endSeed := context.WithCancel(context.Background())
-	seedTok := sessionTab.seedToken(seedCtx, "s1", allowEverySession)
-	driver := testDriver(driverNeeds{name: "s1"})
-	sessionTab.register(driver)
-	driverTok := sessionTab.issueToken("s1")
-	endSeed()
-	if !sessionTab.tokenMatches("s1", driverTok) {
-		t.Fatal("the driver's token was revoked when the seed that overlapped it ended")
-	}
-	if sessionTab.tokenMatches("s1", seedTok) {
-		t.Fatal("the finished seed's token still answers for the session")
-	}
-	sessionTab.unregister(driver)
-	if sessionTab.tokenMatches("s1", driverTok) {
-		t.Fatal("the driver's token outlived its run")
-	}
-}
-
-func TestTokensOfSessionsGoneFromTheStoreAreRevoked(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	gone := sessionTab.issueToken("gone")
-	kept := sessionTab.issueToken("kept")
-	archived := sessionTab.issueToken("archived")
-	sessionTab.revokeTokensExcept(func(name string) bool { return name == "kept" })
-	if sessionTab.tokenMatches("gone", gone) {
-		t.Fatal("the token of a session removed from the store still answers approvals")
-	}
-	if sessionTab.tokenMatches("archived", archived) {
-		t.Fatal("the token of an archived session still answers approvals")
-	}
-	if !sessionTab.tokenMatches("kept", kept) {
-		t.Fatal("the token of a session still in the store was revoked")
 	}
 }

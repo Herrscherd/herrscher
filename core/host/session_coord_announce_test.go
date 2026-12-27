@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -17,11 +18,11 @@ func assertAnnouncedToItsSession(t *testing.T, args []string) {
 	if err != nil {
 		t.Fatalf("%v was refused for the agent of its own session: %v", args, err)
 	}
-	if adm.how != admittedDirect {
-		t.Fatalf("%v was admitted as %q, want a direct write of the agent's own session", args, adm.how)
+	if adm.Means != admission.Direct {
+		t.Fatalf("%v was admitted as %d, want a direct write of the agent's own session", args, adm.Means)
 	}
-	if adm.session != "revue" {
-		t.Fatalf("%v was admitted with session %q, want it announced to revue", args, adm.session)
+	if adm.Session != "revue" {
+		t.Fatalf("%v was admitted with session %q, want it announced to revue", args, adm.Session)
 	}
 }
 

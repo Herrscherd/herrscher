@@ -56,7 +56,7 @@ func TestSessionPickAnotherSessionsApprovalNoticeCarriesItsCode(t *testing.T) {
 
 func TestApproveAskWithoutTokenNoticeCarriesItsCode(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessionTab.issueToken("s1")
+	sessionTab.tokens.Issue("s1")
 	_, err := approveAskWithToken(t, sessionTab, "", "s1")
 	if got := noticeCode(err); got != contracts.CodeApproveAskUnauthenticated {
 		t.Fatalf("notice code = %v, want %v", got, contracts.CodeApproveAskUnauthenticated)
@@ -67,4 +67,19 @@ func TestApproveAskWithoutTokenNoticeCarriesItsCode(t *testing.T) {
 	if got := noticeArg(t, contracts.NoticeOf(err), clitext.ParamName); got != "s1" {
 		t.Fatalf("notice %s = %q, want the session", paramName, got)
 	}
+}
+
+func noticeArg(t *testing.T, notice contracts.Notice, name string) string {
+	t.Helper()
+	for _, arg := range notice.Args {
+		if arg.Name() != name {
+			continue
+		}
+		if value, ok := arg.Value().(string); ok {
+			return value
+		}
+		t.Fatalf("argument %s is not text", name)
+	}
+	t.Fatalf("the notice has no %s argument", name)
+	return ""
 }

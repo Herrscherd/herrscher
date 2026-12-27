@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -16,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 )
 
 type hookWriter func(ctx context.Context, session string) string
@@ -31,7 +33,7 @@ func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, lang lang
 		Questions: accessQuestions{store: hostState, access: access},
 		Sessions:  approvedSessions{store: hostState, gates: ungatedBackend, sessions: sessions, operator: lang, hook: hook},
 		Answerer: func(ctx context.Context) approval.Answerer {
-			return approval.Answerer{Holder: callerHolder(ctx), Person: personOf(hostState, authz.PrincipalFrom(ctx))}
+			return approval.Answerer{Holder: authz.HolderFrom(ctx), Person: accessview.Of(hostState).Acting(authz.PrincipalFrom(ctx))}
 		},
 		Ask: func(ctx context.Context, session string, request approval.Request) (approval.Decision, string) {
 			return asked.DecideWithin(ctx, consent.HookBound, session, request)
@@ -73,18 +75,18 @@ type approvedSessions struct {
 }
 
 func (s approvedSessions) Authenticated(session, token string) bool {
-	return s.sessions.tokenMatches(session, token)
+	return s.sessions.tokens.Matches(session, token)
 }
 
 func (s approvedSessions) Listed(ctx context.Context, session string) bool {
-	return listedForCaller(ctx, s.store, session)
+	return accessview.Of(s.store).Listed(ctx, session)
 }
 
 func (s approvedSessions) CheckReach(caller, session string) error {
-	if inSubtreeOf(s.store, caller, session) {
+	if accessview.Of(s.store).InSubtree(caller, session) {
 		return nil
 	}
-	return &accessDeniedError{Reason: fmt.Sprintf("herrscher: `approve rule` names session %q, and you are session %q. A session reaches itself and the sessions it delegated, nothing else.", session, caller)}
+	return &admission.DeniedError{Reason: fmt.Sprintf("herrscher: `approve rule` names session %q, and you are session %q. A session reaches itself and the sessions it delegated, nothing else.", session, caller)}
 }
 
 func (s approvedSessions) Language(session string) i18n.Language {

@@ -19,7 +19,7 @@ func (h *hub) reconcile(ctx context.Context) retiredBatch {
 		persisted[s.Name] = s
 	}
 	if h.sessions != nil {
-		h.sessions.revokeTokensExcept(func(name string) bool {
+		h.sessions.tokens.RevokeExcept(func(name string) bool {
 			s, ok := persisted[name]
 			return ok && !s.Archived
 		})

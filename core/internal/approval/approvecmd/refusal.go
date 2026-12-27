@@ -14,12 +14,8 @@ import (
 var (
 	// ErrNoRuleNamed refuses an `approve rule` that names no rule.
 	ErrNoRuleNamed = localized.NewSentinel(clitext.HostFaultApproveRuleUsesRules, "approve rule writes or removes a rule: name one, or list the rules with `approve rules`")
-	// ErrRequestMissing refuses an answer that names no request.
-	ErrRequestMissing = localized.NewSentinel(clitext.HostFaultRequestNameMissing, "name a request (see `approve list`)")
 	// ErrAskUnauthenticated refuses an `approve ask` whose caller does not hold the token of the session it names.
 	ErrAskUnauthenticated = localized.NewSentinel(clitext.HostFaultApproveAskUnauthenticated, "approve ask refused: the caller does not hold this session's approval token")
-	// ErrScopeConflict refuses an answer that is given for a session and for good at once.
-	ErrScopeConflict = localized.NewSentinel(clitext.HostFaultScopeConflict, "--session and --always are two scopes: pick one")
 )
 
 type modeSyntaxError struct{}

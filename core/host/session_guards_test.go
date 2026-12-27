@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
@@ -20,26 +21,24 @@ func TestASessionRestartsTheDaemonOncePerWindowAcrossRestarts(t *testing.T) {
 	}
 	now := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
-	restarts := newSelfRestarts(st)
-	restarts.now = clock
-	if err = restarts.admit("s1"); err != nil {
+	restarts := admission.NewRestarts(st, clock)
+	if err = restarts.Admit("s1"); err != nil {
 		t.Fatalf("first restart: %v", err)
 	}
 	reloaded, err := state.LoadState(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	next := newSelfRestarts(reloaded)
-	next.now = clock
-	now = now.Add(selfRestartWindow / 2)
-	if err = next.admit("s1"); err == nil {
+	next := admission.NewRestarts(reloaded, clock)
+	now = now.Add(admission.RestartWindow / 2)
+	if err = next.Admit("s1"); err == nil {
 		t.Fatal("an update inside the window, from the daemon that came back, was admitted")
 	}
-	if err = next.admit("s2"); err != nil {
+	if err = next.Admit("s2"); err != nil {
 		t.Fatalf("another session's restart: %v", err)
 	}
-	now = now.Add(selfRestartWindow)
-	if err = next.admit("s1"); err != nil {
+	now = now.Add(admission.RestartWindow)
+	if err = next.Admit("s1"); err != nil {
 		t.Fatalf("restart after the window: %v", err)
 	}
 	resumes, err := reloaded.TakeRestartResumes()

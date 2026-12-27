@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
@@ -147,7 +148,7 @@ func TestASessionIsRefusedABudgetAboveItsParent(t *testing.T) {
 	if err := ask("cost-cap", "4"); err != nil {
 		t.Fatalf("err = %v, want a cap below the parent's allowed", err)
 	}
-	refused, found := errors.AsType[*accessDeniedError](ask("cost-cap", "6"))
+	refused, found := errors.AsType[*admission.DeniedError](ask("cost-cap", "6"))
 	want := `herrscher: session "lead" may not set cost-cap of "worker" to 6: its parent "lead" is capped at 5, and a session never goes above its parent.`
 	if !found || refused.Reason != want {
 		t.Fatalf("refusal = %v, want %q", refused, want)

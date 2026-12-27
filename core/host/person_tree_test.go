@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation/organisationcmd"
 
@@ -126,10 +127,10 @@ func TestTheHostRefusesToStartWhenAMountedLeafDeclaresAnUnknownRoleRefusal(t *te
 	if err := reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
-	if _, refused := errors.AsType[*unknownRoleRefusalError](checkRoleRefusals(reg)); !refused {
+	if _, refused := errors.AsType[*admission.UnknownRefusalError](roleRefusals().Check(reg.Index())); !refused {
 		t.Fatal("a mounted leaf with an unknown role refusal did not refuse the startup")
 	}
-	if err := checkRoleRefusals(productionRegistry(t)); err != nil {
+	if err := roleRefusals().Check(productionRegistry(t).Index()); err != nil {
 		t.Fatalf("the production registry declares an unknown role refusal: %v", err)
 	}
 }

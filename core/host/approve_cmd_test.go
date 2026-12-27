@@ -2,8 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -226,57 +223,6 @@ func TestApproveListEmpty(t *testing.T) {
 	}
 }
 
-func TestSessionPolicyMergesAgentFile(t *testing.T) {
-	root := t.TempDir()
-	home := filepath.Join(root, "a1")
-	if err := os.MkdirAll(home, 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(home, approvalsFile), []byte("deny Bash(git push*)\n"), 0o644); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
-	if err != nil {
-		t.Fatalf("LoadState: %v", err)
-	}
-	for _, r := range []string{"nonsense", "ask Bash(git push*)", "ask Write"} {
-		if err := st.AddApprovalRule(r, approval.OriginManual); err != nil {
-			t.Fatalf("AddApprovalRule %q: %v", r, err)
-		}
-	}
-	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1", Agent: "a1", Approvals: "strict"}, nil); err != nil {
-		t.Fatalf("AddSession: %v", err)
-	}
-
-	pol, mode := sessionPolicy(clitext.NewMessages(), testLanguage(), io.Discard, st, agent.NewStore(root), "s1")
-	if mode != approval.ModeStrict {
-		t.Fatalf("mode = %q, want the session's own stance", mode)
-	}
-	if d, _ := pol.Decide(approval.Request{Tool: "Bash", Subject: "git push"}); d != approval.Deny {
-		t.Fatalf("got %q, want deny: the agent's file tightens the daemon's ask", d)
-	}
-	if d, _ := pol.Decide(approval.Request{Tool: "Write"}); d != approval.Ask {
-		t.Fatalf("got %q, want ask: a daemon rule the agent says nothing about still applies", d)
-	}
-}
-
-func TestSessionPolicyOfAnUnknownSession(t *testing.T) {
-	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
-	if err != nil {
-		t.Fatalf("LoadState: %v", err)
-	}
-	if err := st.AddApprovalRule("deny Bash(rm -rf*)", approval.OriginManual); err != nil {
-		t.Fatalf("AddApprovalRule: %v", err)
-	}
-	pol, mode := sessionPolicy(clitext.NewMessages(), testLanguage(), io.Discard, st, nil, "never-created")
-	if mode != 0 {
-		t.Fatalf("mode = %v, want the unset mode of a session that is not there", mode)
-	}
-	if d, _ := pol.Decide(approval.Request{Tool: "Bash", Subject: "rm -rf /"}); d != approval.Deny {
-		t.Fatalf("got %q, want deny: the daemon's rules apply with or without a session row", d)
-	}
-}
-
 func TestApproveAllowSettlesAWaitingRequest(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
@@ -318,12 +264,6 @@ func TestApproveAllowUnknownIDReportsIt(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "nope") {
 		t.Fatalf("err = %v, want the id named", err)
-	}
-}
-
-func TestReadAgentPolicyMissingFile(t *testing.T) {
-	if p := readAgentPolicy(clitext.NewMessages(), testLanguage(), io.Discard, t.TempDir()); len(p) != 0 {
-		t.Fatal("an agent with no APPROVALS file adds no rule")
 	}
 }
 

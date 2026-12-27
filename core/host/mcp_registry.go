@@ -89,7 +89,7 @@ func (s mcpSessions) Person(session string) (string, bool) {
 }
 
 func (s mcpSessions) HoldsToken(ctx context.Context, session string) bool {
-	return s.table.tokenMatches(session, authz.CallerToken(ctx))
+	return s.table.tokens.Matches(session, authz.CallerToken(ctx))
 }
 
 func (s mcpSessions) SignedIn(person string) {

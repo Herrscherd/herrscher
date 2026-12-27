@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -77,7 +78,7 @@ func TestAStewardRestartsTheDaemonOncePerWindowThroughEitherServiceLeaf(t *testi
 			t.Fatalf("the steward's first %v was refused: %v", args[:2], err)
 		}
 		for _, again := range serviceVerbs() {
-			var denied *accessDeniedError
+			var denied *admission.DeniedError
 			if _, err := h.authorize(steward, again); !errors.As(err, &denied) {
 				t.Fatalf("after %v, the steward's %v inside the window gave %v, want a refusal", args[:2], again[:2], err)
 			}
@@ -123,10 +124,10 @@ func allowNextApproval(t *testing.T, approvals *approvaldesk.Desk) {
 	}
 }
 
-func authorizeAllowed(t *testing.T, h *hub, approvals *approvaldesk.Desk, args []string) (admission, error) {
+func authorizeAllowed(t *testing.T, h *hub, approvals *approvaldesk.Desk, args []string) (admission.Grant, error) {
 	t.Helper()
 	type outcome struct {
-		admitted admission
+		admitted admission.Grant
 		err      error
 	}
 	results := make(chan outcome, 1)
@@ -147,11 +148,11 @@ func TestASessionTheOperatorAllowsToRestartTheDaemonIsHeldToTheRestartWindow(t *
 			if err != nil {
 				t.Fatalf("the session's %v, allowed by the operator, was refused: %v", args[:2], err)
 			}
-			if admitted.how != admittedAsked || !admitted.restarts {
+			if admitted.Means != admission.Asked || !admitted.Restarts {
 				t.Fatalf("the session's allowed %v was admitted as %+v, want an asked run that restarts the daemon", args[:2], admitted)
 			}
 			for _, again := range serviceVerbs() {
-				var denied *accessDeniedError
+				var denied *admission.DeniedError
 				if _, err := authorizeAllowed(t, h, approvals, again); !errors.As(err, &denied) {
 					t.Fatalf("after an allowed %v, the session's allowed %v inside the window gave %v, want a refusal", args[:2], again[:2], err)
 				}

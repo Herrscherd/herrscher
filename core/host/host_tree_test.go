@@ -85,7 +85,7 @@ func TestAStewardRunsEveryHostLeafAndOnlyItsChangesAreAnnounced(t *testing.T) {
 		if err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
-		if announced := slices.Contains(hostChanges(), args[1]); (admitted.session == "lead") != announced {
+		if announced := slices.Contains(hostChanges(), args[1]); (admitted.Session == "lead") != announced {
 			t.Fatalf("the steward's %v was admitted as %+v, want announced=%v", args[:2], admitted, announced)
 		}
 	}

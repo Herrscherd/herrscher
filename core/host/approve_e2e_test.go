@@ -100,7 +100,7 @@ func newApprovalRegistry(t *testing.T, menus *menuRecorder) *cli.Registry {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	t.Setenv(envx.SessionTokenVar, sessionTab.issueToken("s1"))
+	t.Setenv(envx.SessionTokenVar, sessionTab.tokens.Issue("s1"))
 	sessionTab.register(testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: menus, Reader: menus})}))
 	approvals := testApprovals(t, servedTo(sessionTab))
 	reg := cli.NewRegistry(clitext.NewMessages())

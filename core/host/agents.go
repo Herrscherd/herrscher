@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/singleturn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -139,7 +140,7 @@ func (h agentHost) soulSessionsOf(ctx context.Context, agentName, fingerprint st
 		if session.Agent != agentName || session.Archived || session.SoulFingerprint == "" || session.SoulFingerprint == fingerprint {
 			continue
 		}
-		if !listedForCaller(ctx, h.store, session.Name) {
+		if !accessview.Of(h.store).Listed(ctx, session.Name) {
 			continue
 		}
 		stale = append(stale, agent.SoulSession{Name: session.Name, Title: sessionTitleOrName(session)})

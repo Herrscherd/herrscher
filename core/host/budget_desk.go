@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
@@ -120,7 +121,7 @@ func withinParentBudget(budgets *budget.Budget, caller string, input contracts.I
 	if !found {
 		return refused
 	}
-	return &accessDeniedError{Reason: fmt.Sprintf(
+	return &admission.DeniedError{Reason: fmt.Sprintf(
 		"herrscher: session %q may not set %s of %q to %s: its parent %q is capped at %s, and a session never goes above its parent.",
 		caller, above.Cap, above.Session, input.Get(string(above.Cap)), above.Parent, strconv.FormatFloat(above.Ceiling, 'f', -1, 64),
 	)}

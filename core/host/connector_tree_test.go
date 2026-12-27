@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -76,7 +77,7 @@ func TestConnectorLeavesAdmitTheirHoldersThroughTheHub(t *testing.T) {
 				}
 				return
 			}
-			if _, refused := errors.AsType[*accessDeniedError](err); !refused {
+			if _, refused := errors.AsType[*admission.DeniedError](err); !refused {
 				t.Fatalf("%s %s: not an access refusal: %v", tc.name, tc.verb, err)
 			}
 		})

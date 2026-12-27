@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -24,7 +25,7 @@ func shownFor(t *testing.T, h *hub, args ...string) string {
 	if !ok {
 		t.Fatalf("%v does not resolve to a command", args)
 	}
-	return h.displaySubject(path, input, h.callSubject(path, input, args))
+	return h.gate().Shown(admission.Call{Path: path, Input: input, Args: args})
 }
 
 func TestSecretValuesAreNeverDisplayed(t *testing.T) {

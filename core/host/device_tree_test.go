@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -61,7 +62,7 @@ func TestOnlyTheOwnerApprovesADeviceAndTheOperatorIsToldTheOwnerRole(t *testing.
 	approve := deviceApproveLeaf()
 	checkLeafRoles(t, h, approve.args, []string{"chat:1"}, []string{"chat:2", "chat:3", "chat:4"})
 	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), approve.args)
-	refusal, typed := errors.AsType[*accessDeniedError](err)
+	refusal, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed || refusal.Refusal.Needed != authz.RoleOwner {
 		t.Fatalf("the operator approving a device: refusal = %v, want the owner role named", err)
 	}

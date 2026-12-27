@@ -123,9 +123,6 @@ func LocalizeError(messages *clitext.Messages, lang i18n.Language, err error) er
 		return nil
 	}
 	resolved := i18n.Resolve(lang)
-	if refusedText, ok := authzRefusalText(messages, resolved, err); ok {
-		return cli.Phrase(refusedText, err)
-	}
 	if terminalText, ok := terminalOnlyText(messages, resolved, err); ok {
 		return cli.Phrase(terminalText, err)
 	}

@@ -206,7 +206,7 @@ func TestTheMCPRegistryKnowsTheSessionsTheirOwnersAndTheirTokens(t *testing.T) {
 	if _, found := sessions.Person("ghost"); found {
 		t.Fatal("a session that does not exist has an owner")
 	}
-	token := sessions.table.issueToken("lead")
+	token := sessions.table.tokens.Issue("lead")
 	if !sessions.HoldsToken(authz.WithCallerToken(t.Context(), token), "lead") {
 		t.Fatal("the token of the session was refused")
 	}

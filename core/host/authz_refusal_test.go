@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -66,12 +67,12 @@ func TestAHostRefusalGivesItsReasonInFrenchForEachKind(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := &accessDeniedError{Refusal: tc.refusal}
+			err := &admission.DeniedError{Refusal: tc.refusal}
 			french := LocalizeError(clitext.NewMessages(), i18n.French, err)
 			if french.Error() != tc.want {
 				t.Fatalf("french = %q, want %q", french.Error(), tc.want)
 			}
-			if _, typed := errors.AsType[*accessDeniedError](french); !typed {
+			if _, typed := errors.AsType[*admission.DeniedError](french); !typed {
 				t.Fatal("the localized refusal lost its access denied type, which the audit reads")
 			}
 		})

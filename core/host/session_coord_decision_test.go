@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -38,7 +39,7 @@ func coordHubLinked(t *testing.T, person, role string, verbs ...[]string) *hub {
 	return withPersonFamily(t, authzHub(t, st, verbs...))
 }
 
-func judgedByTheTree(ctx context.Context, t *testing.T, h *hub, args []string) (admission, error) {
+func judgedByTheTree(ctx context.Context, t *testing.T, h *hub, args []string) (admission.Grant, error) {
 	t.Helper()
 	if _, _, ok := h.reg.Index().Resolve(args); !ok {
 		t.Fatalf("%v does not resolve in the mounted tree, the decision would be vacuous", args)
@@ -52,7 +53,7 @@ func admittedWithoutAQuestion(ctx context.Context, t *testing.T, h *hub, args []
 	if err != nil {
 		return err
 	}
-	if adm.how == admittedAsked {
+	if adm.Means == admission.Asked {
 		t.Fatalf("%v was escalated to a question, want it allowed", args)
 	}
 	return nil
@@ -61,7 +62,7 @@ func admittedWithoutAQuestion(ctx context.Context, t *testing.T, h *hub, args []
 func refusedOrAsked(ctx context.Context, t *testing.T, h *hub, args []string) {
 	t.Helper()
 	adm, err := judgedByTheTree(ctx, t, h, args)
-	if err == nil && adm.how != admittedAsked {
+	if err == nil && adm.Means != admission.Asked {
 		t.Fatalf("%v was admitted without a question, want a refusal or a question", args)
 	}
 }

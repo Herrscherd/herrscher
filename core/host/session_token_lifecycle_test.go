@@ -36,12 +36,12 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 		}
 	}
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	doomedToken := sessionTab.issueToken("doomed")
-	keptToken := sessionTab.issueToken("kept")
+	doomedToken := sessionTab.tokens.Issue("doomed")
+	keptToken := sessionTab.tokens.Issue("kept")
 	seedCtx, endSeed := context.WithCancel(t.Context())
 	t.Cleanup(endSeed)
-	doomedSeedToken := sessionTab.seedToken(seedCtx, "doomed", liveSessionAllowed(st))
-	keptSeedToken := sessionTab.seedToken(seedCtx, "kept", liveSessionAllowed(st))
+	doomedSeedToken := sessionTab.tokens.Lend(seedCtx, "doomed", liveSessionAllowed(st))
+	keptSeedToken := sessionTab.tokens.Lend(seedCtx, "kept", liveSessionAllowed(st))
 
 	reg := cli.NewRegistry(clitext.NewMessages())
 	command := contracts.Leaf(mustName(t, verb), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
@@ -54,26 +54,26 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 	h.stopBridge = func(string) error { return nil }
 	t.Cleanup(h.stopLive)
 
-	if !sessionTab.tokenMatches("doomed", doomedToken) {
+	if !sessionTab.tokens.Matches("doomed", doomedToken) {
 		t.Fatal("the session token is refused before the session is removed, the check below would prove nothing")
 	}
-	if !sessionTab.tokenMatches("doomed", doomedSeedToken) {
+	if !sessionTab.tokens.Matches("doomed", doomedSeedToken) {
 		t.Fatal("the seed token is refused before the session is removed, the check below would prove nothing")
 	}
 	if _, err := h.Dispatch(WithLocalOperator(t.Context()), []string{"session", verb}); err != nil {
 		t.Fatalf("session %s: %v", verb, err)
 	}
 
-	if sessionTab.tokenMatches("doomed", doomedToken) {
+	if sessionTab.tokens.Matches("doomed", doomedToken) {
 		t.Fatalf("session %s left the token of the session answering approvals", verb)
 	}
-	if sessionTab.tokenMatches("doomed", doomedSeedToken) {
+	if sessionTab.tokens.Matches("doomed", doomedSeedToken) {
 		t.Fatalf("session %s left a live one-shot seed token answering approvals", verb)
 	}
-	if !sessionTab.tokenMatches("kept", keptToken) {
+	if !sessionTab.tokens.Matches("kept", keptToken) {
 		t.Fatalf("session %s revoked the token of a session still present", verb)
 	}
-	if !sessionTab.tokenMatches("kept", keptSeedToken) {
+	if !sessionTab.tokens.Matches("kept", keptSeedToken) {
 		t.Fatalf("session %s revoked the seed token of a session still present", verb)
 	}
 }

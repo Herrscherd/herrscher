@@ -2,53 +2,25 @@ package host
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/settings"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
-	selfRestartWindow = 10 * time.Minute
-	verbEnvSet        = "env set"
-	verbEnvUnset      = "env unset"
-	verbSetBudget     = "session set-budget"
+	verbEnvSet    = "env set"
+	verbEnvUnset  = "env unset"
+	verbSetBudget = "session set-budget"
 )
-
-type selfRestarts struct {
-	mu    sync.Mutex
-	store *state.State
-	now   func() time.Time
-}
-
-func newSelfRestarts(store *state.State) *selfRestarts {
-	return &selfRestarts{store: store, now: time.Now}
-}
-
-func (r *selfRestarts) admit(session string) error {
-	if r == nil || r.store == nil {
-		return nil
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	now := r.now()
-	if previous, ok := r.store.LastSelfRestart(session); ok && now.Sub(previous) < selfRestartWindow {
-		return &accessDeniedError{Reason: fmt.Sprintf(
-			"herrscher: session %q already restarted the daemon %s ago; a session restarts it once every %s.",
-			session, now.Sub(previous).Round(time.Second), selfRestartWindow,
-		)}
-	}
-	return r.store.RecordSelfRestart(session, now, now.Add(-selfRestartWindow))
-}
 
 func (h *hub) guardSessionCall(ctx context.Context, session string, path []string, input contracts.Input, args []string) error {
 	if guarded, err := h.connectors.guard(ctx, session, path, input, args); guarded {
@@ -57,7 +29,7 @@ func (h *hub) guardSessionCall(ctx context.Context, session string, path []strin
 	switch strings.Join(path, " ") {
 	case verbEnvSet, verbEnvUnset:
 		if err := settings.CheckSessionWrites(input.Get(paramKey)); err != nil {
-			return &accessDeniedError{Reason: err.Error()}
+			return admission.Denied(err.Error())
 		}
 	case verbSetBudget:
 		return withinParentBudget(h.budget, session, input)

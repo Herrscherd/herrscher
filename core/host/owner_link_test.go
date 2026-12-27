@@ -56,7 +56,7 @@ func TestTheDeclaredOwnerMayWatchEventsOnceIdentified(t *testing.T) {
 	if _, linked := st.PersonOf(declaredOwner); linked {
 		t.Fatal("the watch predicate wrote a link")
 	}
-	if !h.mayWatchEvents(h.identified(principal)) {
+	if !h.mayWatchEvents(h.gate().Identified(principal)) {
 		t.Fatal("the declared owner, identified and unlinked, could not watch events")
 	}
 	if person, _ := st.PersonOf(declaredOwner); person != authz.LocalPersonID {
@@ -69,8 +69,8 @@ func TestTheDeclaredOwnerMayWatchEventsWhenAHumanIsAssigned(t *testing.T) {
 	if _, err := h.st.SetRole("chat:9", "member", ""); err != nil {
 		t.Fatal(err)
 	}
-	owner := h.identified(authz.Principal{ID: declaredOwner})
-	if holder, err := h.holderOf(owner); err != nil || holder != authz.Human(authz.RoleOwner) {
+	owner := h.gate().Identified(authz.Principal{ID: declaredOwner})
+	if holder, err := h.gate().HolderOf(owner); err != nil || holder != authz.Human(authz.RoleOwner) {
 		t.Fatalf("the identified owner holds %v (%v), want owner", holder, err)
 	}
 	if !h.mayWatchEvents(owner) {

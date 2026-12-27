@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -56,7 +55,7 @@ func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messag
 		Messages: messages,
 		Language: lang,
 		Answer: func(ctx context.Context, name, value string) (bool, error) {
-			if strings.HasPrefix(value, accessPickPrefix) {
+			if connection.IsPick(value) {
 				return true, answerAccessPick(ctx, access, value)
 			}
 			return approvalview.AnswerPick(messages, approvals, name, value, approvalview.RemoteOrigin(ctx))

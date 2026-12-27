@@ -42,7 +42,7 @@ func boundSeedBackend(messages *clitext.Messages, store *state.State, directory 
 		if err != nil {
 			return nil, err
 		}
-		return newSeedBackendWithToken(seedCtx, messages, bound, keys, models, limits, sessions.seedToken(seedCtx, sess.Name, liveSessionAllowed(store)), mcpConfig, access)
+		return newSeedBackendWithToken(seedCtx, messages, bound, keys, models, limits, sessions.tokens.Lend(seedCtx, sess.Name, liveSessionAllowed(store)), mcpConfig, access)
 	}
 }
 
@@ -53,5 +53,12 @@ func sessionKeepsAccess(store *state.State, name string) func() bool {
 	return func() bool {
 		sess, ok := store.FindSession(name)
 		return !ok || sess.Connection == "" || store.RightOn(sess.Connection, sess.Person).Kept
+	}
+}
+
+func liveSessionAllowed(store *state.State) func(session string) bool {
+	return func(session string) bool {
+		sess, ok := store.FindSession(session)
+		return ok && !sess.Archived
 	}
 }

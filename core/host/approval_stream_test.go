@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"io"
 	"net"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -191,26 +190,6 @@ func TestApprovalListHidesSecretValues(t *testing.T) {
 	}
 	mustAnswerApprovalPick(t, approvals, "s1", approvalview.Pick(pending.ID, approvaldesk.Refused))
 	awaitAsk(t, out)
-}
-
-func TestApprovalLineageFollowsDelegationAndStopsOnACycle(t *testing.T) {
-	st := authzState(t, []state.Session{
-		{Name: "lead"},
-		{Name: "worker", Parent: "lead"},
-		{Name: "grandchild", Parent: "worker"},
-		{Name: "stranger"},
-		{Name: "a", Parent: "b"},
-		{Name: "b", Parent: "a"},
-	}, nil)
-	if got := lineageOf(st, "grandchild"); !slices.Equal(got, []string{"grandchild", "worker", "lead"}) {
-		t.Fatalf("lineage of grandchild = %v, want its delegation chain", got)
-	}
-	if got := lineageOf(st, "stranger"); !slices.Equal(got, []string{"stranger"}) {
-		t.Fatalf("lineage of stranger = %v, want itself alone", got)
-	}
-	if got := lineageOf(st, "a"); !slices.Equal(got, []string{"a", "b"}) {
-		t.Fatalf("lineage across a cycle = %v, want the walk stopped at its loop", got)
-	}
 }
 
 func TestResumedStreamShowsAnAnsweredApprovalAsAnswered(t *testing.T) {

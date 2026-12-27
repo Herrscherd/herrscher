@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
@@ -36,7 +37,7 @@ func TestAStewardReadsTheMountedRoutesAndASessionOnlyWhenTheOperatorAllowsIt(t *
 			t.Fatalf("a steward was refused routes through the hub: %v", err)
 		}
 		_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), routes)
-		refusal, typed := errors.AsType[*accessDeniedError](err)
+		refusal, typed := errors.AsType[*admission.DeniedError](err)
 		if !typed || refusal.Refusal.Kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session reading the routes without a desk: err = %v, want a session-alone refusal", err)
 		}

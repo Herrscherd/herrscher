@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
@@ -198,8 +199,8 @@ func TestASessionAttachesItselfToAProjectButNotAnother(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a session must attach itself to a project: %v", err)
 	}
-	if adm.session != "revue" {
-		t.Fatalf("the attach of a session to a project is announced to %q, want its own session revue", adm.session)
+	if adm.Session != "revue" {
+		t.Fatalf("the attach of a session to a project is announced to %q, want its own session revue", adm.Session)
 	}
 	for _, other := range []string{"release", "worker"} {
 		_, err := h.authorize(ctx, []string{"session", "open-project", "--name", other, "--project", "p"})
@@ -259,8 +260,8 @@ func TestASessionClosesArchivesAndInterruptsItsDelegatesDirectly(t *testing.T) {
 			if err != nil {
 				t.Fatalf("lead was refused session %s on %q: %v", verb, target, err)
 			}
-			if adm.how != admittedDirect {
-				t.Fatalf("session %s on %q was admitted as %v, want direct", verb, target, adm.how)
+			if adm.Means != admission.Direct {
+				t.Fatalf("session %s on %q was admitted as %v, want direct", verb, target, adm.Means)
 			}
 		}
 	}
@@ -275,8 +276,8 @@ func TestAStewardsLifecycleActsOnItsSubtreeAreAnnouncedAsSteward(t *testing.T) {
 		if err != nil {
 			t.Fatalf("steward was refused session %s on its worker: %v", verb, err)
 		}
-		if adm.how != admittedSteward {
-			t.Fatalf("steward session %s on its worker was admitted as %v, want steward", verb, adm.how)
+		if adm.Means != admission.Steward {
+			t.Fatalf("steward session %s on its worker was admitted as %v, want steward", verb, adm.Means)
 		}
 	}
 }
@@ -285,7 +286,7 @@ func TestASessionCannotCloseAnotherSessionWithoutTheOperatorsSay(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
 	h := lifecycleHub(t, st, testApprovals(t))
 	_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "close", "--name", "release"})
-	refusal, typed := errors.AsType[*accessDeniedError](err)
+	refusal, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed || refusal.Refusal.Kind != authz.RefusalOtherSession {
 		t.Fatalf("closing a session outside the subtree without a desk: err = %v, want an other-session refusal", err)
 	}
@@ -344,7 +345,7 @@ func TestANamelessSessionCloseIsRefusedAsUnnamed(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}}, nil)
 	h := lifecycleHub(t, st, testApprovals(t))
 	_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "close"})
-	refusal, typed := errors.AsType[*accessDeniedError](err)
+	refusal, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed || refusal.Refusal.Kind != authz.RefusalSessionUnnamed {
 		t.Fatalf("session close without a name: err = %v, want an unnamed refusal", err)
 	}
@@ -547,8 +548,8 @@ func TestWithNoRoleTableAnUnlinkedGatewayRunsNoVerbAndTheLocalOperatorRunsConnec
 	if _, err := h.authorize(gateway, []string{nsConnection, "list"}); err == nil {
 		t.Fatal("with no role table a gateway account must not run a connection verb")
 	}
-	if _, err := h.authorize(gateway, []string{"session", "list"}); !errors.Is(err, errIdentityUnlinked) {
-		t.Fatalf("with no role table an unlinked gateway ran a verb or gave %v, want errIdentityUnlinked", err)
+	if _, err := h.authorize(gateway, []string{"session", "list"}); !errors.Is(err, admission.ErrIdentityUnlinked) {
+		t.Fatalf("with no role table an unlinked gateway ran a verb or gave %v, want an unlinked identity refused", err)
 	}
 	if _, err := h.authorize(WithLocalOperator(context.Background()), []string{nsConnection, "list"}); err != nil {
 		t.Fatalf("the local operator must run a connection verb with no role table: %v", err)
@@ -663,7 +664,7 @@ func TestAnUnnamedCallIsRefusedOnDeclaredSessionVerbs(t *testing.T) {
 	h := declaredSessionHub(t, st)
 	for _, args := range [][]string{{nsSession, "send", "--name", "release"}, {nsSession, "close", "--name", "release"}} {
 		_, err := h.authorize(context.Background(), args)
-		denied, typed := errors.AsType[*accessDeniedError](err)
+		denied, typed := errors.AsType[*admission.DeniedError](err)
 		if !typed || denied.Refusal.Kind != authz.RefusalNoPrincipal {
 			t.Fatalf("%v with no identity: err = %v, want a no-principal refusal", args, err)
 		}
@@ -685,7 +686,7 @@ func TestAnUnnamedCloseAndArchiveAreRefusedOnTheProductionRegistry(t *testing.T)
 	h := authzHubOver(t, st, operatorRegistryForTest(t))
 	for _, verb := range []string{"close", "archive"} {
 		_, err := h.authorize(context.Background(), []string{nsSession, verb, "--name", "release"})
-		denied, typed := errors.AsType[*accessDeniedError](err)
+		denied, typed := errors.AsType[*admission.DeniedError](err)
 		if !typed || denied.Refusal.Kind != authz.RefusalNoPrincipal {
 			t.Fatalf("session %s with no identity: err = %v, want a no-principal refusal", verb, err)
 		}

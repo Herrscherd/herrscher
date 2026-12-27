@@ -7,13 +7,13 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
 
 func TestAScopeConflictOnApproveIsGivenInFrench(t *testing.T) {
 	input := contracts.Input{Args: map[string]string{paramSession: "true", "always": "true", "id": "p1"}}
-	_, _, err := approvecmd.AllowOperands(input)
-	if !errors.Is(err, approvecmd.ErrScopeConflict) {
+	_, _, err := approvalview.AllowOperands(input)
+	if !errors.Is(err, approvalview.ErrScopeConflict) {
 		t.Fatalf("err = %v, want the scope conflict", err)
 	}
 	french := LocalizeError(clitext.NewMessages(), i18n.French, err).Error()

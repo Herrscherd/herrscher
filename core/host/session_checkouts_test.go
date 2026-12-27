@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit/sessiongittest"
@@ -65,7 +66,7 @@ func TestSessionCommitsRefusesAMemberOnAnotherPersonsSession(t *testing.T) {
 	h := authzHubOver(t, st, checkoutsRegistry(t, st))
 
 	_, err := h.authorize(contracts.WithPrincipal(t.Context(), "chat:alex"), []string{nsSession, "commits", "--name", "release"})
-	var denied *accessDeniedError
+	var denied *admission.DeniedError
 	if !errors.As(err, &denied) || denied.Refusal.Kind != authz.RefusalOtherPerson {
 		t.Fatalf("err = %v, want a refusal because the session belongs to another person", err)
 	}

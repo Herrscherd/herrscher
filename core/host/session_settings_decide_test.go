@@ -73,8 +73,8 @@ func TestSessionSettingsVerbsAreDecidedByTheirMountedLeaves(t *testing.T) {
 			if refused := err != nil; refused != tc.refused {
 				t.Errorf("session %s, %s: refused = %v (%v), want %v", verb.name, tc.name, refused, err, tc.refused)
 			}
-			if caller, isSession := strings.CutPrefix(tc.who, "session:"); isSession && !tc.refused && admitted.session != caller {
-				t.Errorf("session %s, %s: announced to %q, want %q", verb.name, tc.name, admitted.session, caller)
+			if caller, isSession := strings.CutPrefix(tc.who, "session:"); isSession && !tc.refused && admitted.Session != caller {
+				t.Errorf("session %s, %s: announced to %q, want %q", verb.name, tc.name, admitted.Session, caller)
 			}
 		}
 	}

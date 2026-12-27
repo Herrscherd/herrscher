@@ -26,6 +26,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -330,7 +331,7 @@ func TestWithoutAnExportTheCommandStillRunsAndIsStillLogged(t *testing.T) {
 }
 
 func TestTheOutcomeOfAFailedCommandNamesItsKind(t *testing.T) {
-	human := cli.Phrase("answered by the owner", errHumanAnswerRole)
+	human := cli.Phrase("answered by the owner", admission.ErrHumanAnswerRole)
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -339,10 +340,10 @@ func TestTheOutcomeOfAFailedCommandNamesItsKind(t *testing.T) {
 		{name: "accepted", err: nil, want: otelexport.CommandAccepted},
 		{name: "no roles", err: devicescmd.ErrNeedsRoles, want: otelexport.CommandRefusedByRole},
 		{name: "role table", err: accesscmd.ErrNeedsLocal, want: otelexport.CommandRefusedByRole},
-		{name: "scoped answer", err: errScopedAnswerRole, want: otelexport.CommandRefusedByRole},
-		{name: "access denied", err: &accessDeniedError{Reason: "no"}, want: otelexport.CommandRefusedByRole},
+		{name: "scoped answer", err: admission.ErrScopedAnswerRole, want: otelexport.CommandRefusedByRole},
+		{name: "access denied", err: &admission.DeniedError{Reason: "no"}, want: otelexport.CommandRefusedByRole},
 		{name: "human answer", err: human, want: otelexport.CommandRefusedHuman},
-		{name: "wrapped human answer", err: fmt.Errorf("approve: %w", errHumanAnswerRole), want: otelexport.CommandRefusedHuman},
+		{name: "wrapped human answer", err: fmt.Errorf("approve: %w", admission.ErrHumanAnswerRole), want: otelexport.CommandRefusedHuman},
 		{name: "failure", err: errors.New("boom"), want: otelexport.CommandErrored},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

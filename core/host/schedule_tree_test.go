@@ -98,7 +98,7 @@ func TestASessionListsSchedulesAndPutsAChangeToTheOperatorWhileAStewardMakesIt(t
 		if err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
-		if admitted.session != "lead" {
+		if admitted.Session != "lead" {
 			t.Fatalf("the steward's %v was admitted as %+v, want a run announced to the steward", args[:2], admitted)
 		}
 	}

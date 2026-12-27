@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 )
 
 func setMemberRoleTest(t *testing.T, store *state.State, person string) {
@@ -27,7 +28,7 @@ func TestAnOrgAdminWithTheMemberRoleMovesAndSharesItsConnections(t *testing.T) {
 	setMemberRoleTest(t, store, reviewAna)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
 	ctx := principalCtx(t, reviewAna)
-	if role, err := heldBy(authz.PrincipalFrom(ctx), store); err != nil || role != authz.Human(authz.RoleMember) {
+	if role, err := accessview.Of(store).Holder(authz.PrincipalFrom(ctx)); err != nil || role != authz.Human(authz.RoleMember) {
 		t.Fatalf("role = %q, want member", role)
 	}
 	if _, err := moveConnection(ctx, clitext.NewMessages(), i18n.English, store, &relay.Hub{}, shareTestOwnedByAna, organisation.Owner(orgTestName)); err != nil {

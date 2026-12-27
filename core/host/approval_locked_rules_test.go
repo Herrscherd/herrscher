@@ -98,7 +98,7 @@ func TestLockedRuleListedAsLockedAndEnforced(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	pol, _ := sessionPolicy(clitext.NewMessages(), testLanguage(), io.Discard, st, nil, "never-created")
+	pol := posturesOf(clitext.NewMessages(), testLanguage(), io.Discard, st, nil).Of("never-created").Policy
 	if len(pol) != 1 || pol[0].String() != lockedRuleLine {
 		t.Fatalf("policy = %v, want the locked rule enforced", pol)
 	}

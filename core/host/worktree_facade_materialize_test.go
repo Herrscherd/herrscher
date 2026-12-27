@@ -36,7 +36,7 @@ func shippedAgent(t *testing.T, worktree string) io.Reader {
 func TestTheWorktreeFacadeMaterializesTheAgentItReceives(t *testing.T) {
 	worktree := t.TempDir()
 	var out bytes.Buffer
-	facade := worktreeFacade(clitext.NewMessages(), i18n.English, shippedAgent(t, worktree), &out)
+	facade := worktreeFacade(clitext.NewMessages(), shippedAgent(t, worktree), &out)
 	if err := facade.Run(t.Context(), []string{"materialize", "--worktree", worktree}); err != nil {
 		t.Fatal(err)
 	}
@@ -63,12 +63,13 @@ func TestTheWorktreeFacadeSaysALinkRefusalInTheLanguageOfTheClient(t *testing.T)
 			if err := os.Symlink(filepath.Join(t.TempDir(), "outside"), link); err != nil {
 				t.Fatal(err)
 			}
-			err := worktreeFacade(clitext.NewMessages(), lang, files, io.Discard).Run(t.Context(), []string{"materialize", "--worktree", worktree})
-			if err == nil || !strings.Contains(err.Error(), strings.Replace(want, "%s", link, 1)) {
-				t.Fatalf("error = %v, want it to contain %q", err, want)
+			err := worktreeFacade(clitext.NewMessages(), files, io.Discard).Run(t.Context(), []string{"materialize", "--worktree", worktree})
+			text := errorText(clitext.NewMessages(), lang, err)
+			if err == nil || !strings.Contains(text, strings.Replace(want, "%s", link, 1)) {
+				t.Fatalf("error = %q, want it to contain %q", text, want)
 			}
-			if strings.Contains(err.Error(), "symbolic link, refusing") {
-				t.Fatalf("error kept the raw English refusal: %v", err)
+			if strings.Contains(text, "symbolic link, refusing") {
+				t.Fatalf("error kept the raw English refusal: %q", text)
 			}
 		})
 	}

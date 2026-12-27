@@ -12,8 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
@@ -54,7 +52,7 @@ func moveRequestOf(t *testing.T, run *recordingRun, home string) sessionmove.Req
 		t.Fatalf("the remote command is %v, want herrscher worktree move ...", run.argv)
 	}
 	var request sessionmove.Request
-	facade := worktreeFacade(clitext.NewMessages(), i18n.English, strings.NewReader(""), io.Discard)
+	facade := worktreeFacade(clitext.NewMessages(), strings.NewReader(""), io.Discard)
 	facade.Move = func(_ context.Context, step worktreecmd.MoveStep) error {
 		built, err := moveRequest(clitext.NewMessages(), step, home)
 		request = built

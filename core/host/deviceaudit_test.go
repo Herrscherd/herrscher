@@ -18,6 +18,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/devices/audit"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -184,7 +185,7 @@ func TestAnAcceptedDeviceCommandIsAuditedWithItsDeviceRoleRouteAndVerb(t *testin
 	requireAuditLine(t, logged.String(), "device="+id, "role=owner", "route=local", "verb=device", "subverb=list", "outcome=accepted", "duration=")
 
 	command := requireOneCommand(t, spans)
-	want := otelexport.Command{Device: id, Role: "owner", Route: "local", Verb: "device", Subverb: "list", Outcome: otelexport.CommandAccepted}
+	want := otelexport.Command{Device: id, Role: "owner", Route: "local", Verb: "device", Subverb: "list", Outcome: string(audit.Accepted)}
 	if command.Device != want.Device || command.Role != want.Role || command.Route != want.Route || command.Verb != want.Verb || command.Subverb != want.Subverb || command.Outcome != want.Outcome {
 		t.Fatalf("exported %+v, want %+v", command, want)
 	}
@@ -230,7 +231,7 @@ func TestARoleRefusalIsAuditedAsRefusedByRole(t *testing.T) {
 		t.Fatal("a viewer wrote a secret")
 	}
 	requireAuditLine(t, logged.String(), "role=viewer", "verb=env", "subverb=set", "outcome=refused_role")
-	if command := requireOneCommand(t, spans); command.Outcome != otelexport.CommandRefusedByRole {
+	if command := requireOneCommand(t, spans); command.Outcome != string(audit.RefusedByRole) {
 		t.Fatalf("outcome = %q, want refused_role", command.Outcome)
 	}
 	if got := counts.Snapshot().DeviceCommands; len(got) != 1 || got[0].Outcome != "refused_role" || got[0].Role != "viewer" {
@@ -278,7 +279,7 @@ func TestAnUnknownVerbIsAuditedWithoutItsArguments(t *testing.T) {
 		t.Fatalf("an argument reached the log:\n%s", logged.String())
 	}
 	command := requireOneCommand(t, spans)
-	if command.Verb != unknownVerb || command.Outcome != otelexport.CommandErrored {
+	if command.Verb != audit.UnknownVerb || command.Outcome != string(audit.Errored) {
 		t.Fatalf("exported %+v", command)
 	}
 }
@@ -308,7 +309,7 @@ func TestATailnetRefusalByRoleIsAuditedOnTheTailnetRoute(t *testing.T) {
 		t.Fatal("a viewer wrote a secret over the tailnet")
 	}
 	requireAuditLine(t, logged.String(), "route=tailnet", "role=viewer", "verb=env", "subverb=set", "outcome=refused_role")
-	if command := requireOneCommand(t, spans); command.Route != devices.RouteTailnet || command.Outcome != otelexport.CommandRefusedByRole {
+	if command := requireOneCommand(t, spans); command.Route != devices.RouteTailnet || command.Outcome != string(audit.RefusedByRole) {
 		t.Fatalf("exported %+v, want a tailnet refusal by role", command)
 	}
 }
@@ -335,16 +336,16 @@ func TestTheOutcomeOfAFailedCommandNamesItsKind(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		err  error
-		want otelexport.CommandOutcome
+		want audit.Outcome
 	}{
-		{name: "accepted", err: nil, want: otelexport.CommandAccepted},
-		{name: "no roles", err: devicescmd.ErrNeedsRoles, want: otelexport.CommandRefusedByRole},
-		{name: "role table", err: accesscmd.ErrNeedsLocal, want: otelexport.CommandRefusedByRole},
-		{name: "scoped answer", err: admission.ErrScopedAnswerRole, want: otelexport.CommandRefusedByRole},
-		{name: "access denied", err: &admission.DeniedError{Reason: "no"}, want: otelexport.CommandRefusedByRole},
-		{name: "human answer", err: human, want: otelexport.CommandRefusedHuman},
-		{name: "wrapped human answer", err: fmt.Errorf("approve: %w", admission.ErrHumanAnswerRole), want: otelexport.CommandRefusedHuman},
-		{name: "failure", err: errors.New("boom"), want: otelexport.CommandErrored},
+		{name: "accepted", err: nil, want: audit.Accepted},
+		{name: "no roles", err: devicescmd.ErrNeedsRoles, want: audit.RefusedByRole},
+		{name: "role table", err: accesscmd.ErrNeedsLocal, want: audit.RefusedByRole},
+		{name: "scoped answer", err: admission.ErrScopedAnswerRole, want: audit.RefusedByRole},
+		{name: "access denied", err: &admission.DeniedError{Reason: "no"}, want: audit.RefusedByRole},
+		{name: "human answer", err: human, want: audit.RefusedHuman},
+		{name: "wrapped human answer", err: fmt.Errorf("approve: %w", admission.ErrHumanAnswerRole), want: audit.RefusedHuman},
+		{name: "failure", err: errors.New("boom"), want: audit.Errored},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := commandOutcomeOf(tc.err); got != tc.want {
@@ -388,7 +389,7 @@ func TestAMalformedRequestFromADeviceIsAuditedWithoutItsContent(t *testing.T) {
 		t.Fatalf("exported %d commands, want 2: %+v", len(commands), commands)
 	}
 	for _, command := range commands {
-		if command.Verb != unknownVerb || command.Outcome != otelexport.CommandErrored || command.Subverb != "" || command.Route != devices.RouteLocal {
+		if command.Verb != audit.UnknownVerb || command.Outcome != string(audit.Errored) || command.Subverb != "" || command.Route != devices.RouteLocal {
 			t.Fatalf("exported %+v, want an errored unknown verb on the local route", command)
 		}
 	}
@@ -434,7 +435,7 @@ func TestAHangUpMidCommandIsAuditedAsErrored(t *testing.T) {
 		t.Fatalf("the command ended with %v, want its context cancelled by the hang-up", got)
 	}
 	requireAuditLine(t, logged.String(), "verb=slow", "subverb=wait", "outcome=error")
-	if command := requireOneCommand(t, spans); command.Outcome != otelexport.CommandErrored {
+	if command := requireOneCommand(t, spans); command.Outcome != string(audit.Errored) {
 		t.Fatalf("outcome = %q, want error", command.Outcome)
 	}
 }
@@ -458,7 +459,7 @@ func TestAnApprovalAnsweredByAnOperatorIsAuditedAsRefusedHuman(t *testing.T) {
 		t.Fatal("the refused answer settled the approval")
 	}
 	requireAuditLine(t, logged.String(), "role=operator", "verb=approve", "subverb=allow", "outcome=refused_human")
-	if command := requireOneCommand(t, spans); command.Outcome != otelexport.CommandRefusedHuman || command.Role != "operator" {
+	if command := requireOneCommand(t, spans); command.Outcome != string(audit.RefusedHuman) || command.Role != "operator" {
 		t.Fatalf("exported %+v, want refused_human by an operator", command)
 	}
 	if got := counts.Snapshot().DeviceCommands; len(got) != 1 || got[0].Outcome != "refused_human" || got[0].Role != "operator" {
@@ -481,7 +482,7 @@ func TestAMalformedRequestIsAuditedWhenTheRoleTableCannotBeRead(t *testing.T) {
 	if got := countAuditLines(logged.String(), "verb=unknown", "outcome=error"); got != 1 {
 		t.Fatalf("%d malformed-request lines, want 1 in:\n%s", got, logged.String())
 	}
-	if commands := spans.all(); len(commands) != 1 || commands[0].Outcome != otelexport.CommandErrored {
+	if commands := spans.all(); len(commands) != 1 || commands[0].Outcome != string(audit.Errored) {
 		t.Fatalf("exported %+v, want one errored command", commands)
 	}
 }

@@ -19,7 +19,7 @@ func TestTheWorktreeFacadeLocalizesAPayloadErrorWithoutEchoingIt(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			facade := worktreeFacade(clitext.NewMessages(), clitext.ClientLanguage(), strings.NewReader(tc.payload), io.Discard)
+			facade := worktreeFacade(clitext.NewMessages(), strings.NewReader(tc.payload), io.Discard)
 			err := facade.Run(t.Context(), []string{"materialize", "--mcp", "--worktree", "/worktree"})
 			if err == nil {
 				t.Fatal("a payload that does not decode was accepted")

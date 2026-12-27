@@ -60,7 +60,7 @@ func (f noticeListFixture) listed(ctx context.Context, t *testing.T) []noticeEnt
 }
 
 func redCheckOf(session string) contracts.Notice {
-	return checksRedNotice(session, contracts.PullRequest{}, ciloop.Red{Check: "unit", Failed: 1, Total: 3, Counted: true})
+	return ciloop.Red{Check: "unit", Failed: 1, Total: 3, Counted: true}.Notice(session, contracts.PullRequest{})
 }
 
 func TestTheCIRedNoticeIsListedForTheOwnerOfItsSessionOnly(t *testing.T) {

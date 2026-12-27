@@ -2,11 +2,8 @@ package host
 
 import (
 	"context"
-	"errors"
 	"io"
 	"os"
-
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -22,20 +19,18 @@ func IsWorktreeFacade(args []string) bool { return worktreecmd.IsFacade(args) }
 
 // RunWorktree answers the worktree orders of a daemon that runs on another machine. No daemon needs to run on this one.
 func RunWorktree(ctx context.Context, messages *clitext.Messages, args []string) error {
-	return worktreeFacade(messages, clitext.ClientLanguage(), os.Stdin, os.Stdout).Run(ctx, args)
+	return worktreeFacade(messages, os.Stdin, os.Stdout).Run(ctx, args)
 }
 
-func worktreeFacade(messages *clitext.Messages, lang i18n.Language, input io.Reader, out io.Writer) worktreecmd.Facade {
+func worktreeFacade(messages *clitext.Messages, input io.Reader, out io.Writer) worktreecmd.Facade {
 	return worktreecmd.Facade{
 		Messages:      messages,
 		ValidInstance: instance.ValidID,
 		In:            input,
 		Out:           out,
-		Materialize: func(ctx context.Context, worktree string, files io.Reader) error {
-			return shipmentError(messages, lang, shipment.Unpack(ctx, worktree, files))
-		},
+		Materialize:   shipment.Unpack,
 		ProvisionServers: func(ctx context.Context, worktree string, servers io.Reader) error {
-			return shipmentError(messages, lang, shipment.UnpackServers(ctx, sessionWorkspaces, worktree, servers))
+			return shipment.UnpackServers(ctx, sessionWorkspaces, worktree, servers)
 		},
 		NeedsNoWorktree: func(step string) bool { return sessionmove.Op(step) == sessionmove.OpAccount },
 		Move: func(ctx context.Context, step worktreecmd.MoveStep) error {
@@ -50,13 +45,6 @@ func worktreeFacade(messages *clitext.Messages, lang i18n.Language, input io.Rea
 			return sessionmove.Serve(ctx, request, input, out, os.Stderr)
 		},
 	}
-}
-
-func shipmentError(messages *clitext.Messages, lang i18n.Language, err error) error {
-	if _, ok := errors.AsType[*shipment.UnpackError](err); ok {
-		return LocalizeError(messages, lang, err)
-	}
-	return localizedMCPProfileError(messages, lang, "", err)
 }
 
 func moveRequest(messages *clitext.Messages, step worktreecmd.MoveStep, home string) (sessionmove.Request, error) {

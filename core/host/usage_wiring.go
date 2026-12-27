@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/pulse"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/accounts"
@@ -112,7 +114,7 @@ func startUsageWatch(ctx context.Context, reporter *usage.Reporter) func() {
 	var running sync.WaitGroup
 	running.Go(func() {
 		reporter.Refresh(watchCtx)
-		everyUntilDone(watchCtx, usageRefreshEvery, reporter.Refresh)
+		pulse.Every(watchCtx, usageRefreshEvery, reporter.Refresh)
 	})
 	running.Go(func() { reporter.Warm(watchCtx) })
 	return func() {

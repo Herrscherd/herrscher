@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -59,7 +61,7 @@ func (r oneShotSeedRuntime) backendFactory() func(context.Context, state.Session
 		return r.backend
 	}
 	return func(ctx context.Context, sess state.Session) (contracts.Backend, error) {
-		return newSeedBackendWithToken(ctx, r.messages, sess, nil, r.models, newLimitsCache(), "", sessionMCPConfig{}, r.holder)
+		return newSeedBackendWithToken(ctx, r.messages, sess, nil, r.models, newLimitsCache(), "", provision.SessionConfig{}, r.holder)
 	}
 }
 

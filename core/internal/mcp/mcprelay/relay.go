@@ -7,12 +7,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const (
@@ -29,21 +31,21 @@ const (
 
 var (
 	// ErrStatus is the failure of a request the MCP server answered with an HTTP error.
-	ErrStatus = errors.New("the MCP server answered with an HTTP error")
+	ErrStatus = localized.NewSentinel(clitext.McpRelayStatus, "the MCP server answered with an HTTP error")
 	// ErrUnauthorized is the failure of a request the MCP server refused even after the token was renewed.
-	ErrUnauthorized = errors.New("the MCP server refused the token even after renewal")
+	ErrUnauthorized = localized.NewSentinel(clitext.McpRelayUnauthorized, "the MCP server refused the token even after renewal")
 	// ErrStalled is the failure of a request the MCP server did not answer within the stall window.
-	ErrStalled = errors.New("the MCP server stopped answering")
+	ErrStalled = localized.NewSentinel(clitext.McpRelayStalled, "the MCP server stopped answering")
 	// ErrTooLarge is the failure of a request line larger than the relay accepts.
-	ErrTooLarge = errors.New("the request is larger than the relay accepts")
+	ErrTooLarge = localized.NewSentinel(clitext.McpRelayTooLarge, "the request is larger than the relay accepts")
 	// ErrUnreachable is the failure of a request whose MCP server could not be dialed.
-	ErrUnreachable = errors.New("the MCP server could not be reached")
+	ErrUnreachable = localized.NewSentinel(clitext.McpRelayUnreachable, "the MCP server could not be reached")
 	// ErrUnparsable is the failure of a request line that is not valid JSON.
-	ErrUnparsable = errors.New("the request is not valid JSON")
+	ErrUnparsable = localized.NewSentinel(clitext.McpRelayUnparsable, "the request is not valid JSON")
 	// ErrInsecureRedirect is the failure of a redirect that would send the token to a non-https address.
-	ErrInsecureRedirect = errors.New("the MCP server redirected the token to a non-https address")
+	ErrInsecureRedirect = localized.NewSentinel(clitext.McpRelayInsecureRedirect, "the MCP server redirected the token to a non-https address")
 	// ErrTooManyRedirects is the failure of a request redirected more times than the relay follows.
-	ErrTooManyRedirects = errors.New("the MCP server redirected too many times")
+	ErrTooManyRedirects = localized.NewSentinel(clitext.McpRelayTooManyRedirects, "the MCP server redirected too many times")
 )
 
 const (
@@ -163,7 +165,7 @@ func (relayer *relay) handle(ctx context.Context, line []byte) [][]byte {
 		Method string          `json:"method"`
 	}
 	if err := json.Unmarshal(line, &message); err != nil {
-		return [][]byte{relayer.errorReply(nil, codeUnparsable, fmt.Errorf("%w: %w", ErrUnparsable, err))}
+		return [][]byte{relayer.errorReply(nil, codeUnparsable, &failureError{kind: ErrUnparsable, cause: err})}
 	}
 	replies, err := relayer.exchange(ctx, line, message.ID)
 	if err == nil {
@@ -253,7 +255,7 @@ func (relayer *relay) send(ctx context.Context, line []byte, headers map[string]
 	}
 	resp, err := relayer.cfg.Client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrUnreachable, err)
+		return nil, &failureError{kind: ErrUnreachable, cause: err}
 	}
 	return resp, nil
 }
@@ -263,7 +265,7 @@ func (relayer *relay) readReplies(resp *http.Response, requestID json.RawMessage
 		relayer.sessionID = sessionID
 	}
 	if resp.StatusCode >= http.StatusMultipleChoices && resp.StatusCode != http.StatusAccepted {
-		return nil, fmt.Errorf("%w: %s", ErrStatus, resp.Status)
+		return nil, &failureError{kind: ErrStatus, cause: localized.CauseError(resp.Status)}
 	}
 	if resp.StatusCode == http.StatusAccepted {
 		return nil, nil

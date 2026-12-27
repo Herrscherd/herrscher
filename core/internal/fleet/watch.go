@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/pulse"
 )
 
 const watchEvery = 5 * time.Minute
@@ -39,16 +41,8 @@ func NewWatch(store WatchStore, answers func(ctx context.Context, host Host) boo
 
 // Run makes a round at once, then one every five minutes until ctx ends.
 func (w *Watch) Run(ctx context.Context) {
-	ticker := time.NewTicker(watchEvery)
-	defer ticker.Stop()
-	for {
-		w.Round(ctx)
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
+	w.Round(ctx)
+	pulse.Every(ctx, watchEvery, w.Round)
 }
 
 // Round asks each host once and records its answer.

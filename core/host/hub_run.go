@@ -275,7 +275,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	stopFleet := startFleetWatches(
 		ctx,
 		newHostWatch(store, dialer, sessions.notices),
-		newQuotaWatch(options.usage.Limits, sessions.notices),
+		usage.NewQuotaWatch(options.usage.Limits, sessions.notices.fleet),
 		newSkillWatch(options.memorySource(messages), sessions.notices),
 	)
 	defer stopFleet()
@@ -346,7 +346,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
 	runningHub.hosts = newHostPlacer(messages, store, hostview.NewPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces)
-	runningHub.seedBackend = boundSeedBackend(messages, store, deps.directory, keys, runningHub.models, limits, sessions, deps.access, sessions.keeper)
+	runningHub.seedBackend = boundSeedBackend(messages, store, deps.directory, keys, runningHub.models, limits, sessions, deps.access, sessionMCPConfigs(store, sessions.keeper))
 	runningHub.asked = deps.asked
 	runningHub.selfRestarts = newSelfRestarts(store)
 	deps.notices.bind(func(session string, notice contracts.Notice) {

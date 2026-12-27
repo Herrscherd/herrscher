@@ -282,10 +282,27 @@ func (s oauthSecrets) Secret(ctx context.Context, key string) (contracts.Connect
 		return s.inner.Secret(ctx, key)
 	}
 	access, err := s.refresher.AccessFor(ctx, s.slot, s.endpoint)
+	if onlyANewSignInRepairs(err) {
+		return contracts.ConnectorSecret{}, accessTokenMissingError{cause: err}
+	}
 	if err != nil {
 		return contracts.ConnectorSecret{}, err
 	}
 	return contracts.NewConnectorSecret(access)
+}
+
+type accessTokenMissingError struct {
+	cause error
+}
+
+func (e accessTokenMissingError) Error() string { return e.cause.Error() }
+
+func (e accessTokenMissingError) Unwrap() []error {
+	return []error{e.cause, contracts.ErrConnectorSecretMissing}
+}
+
+func onlyANewSignInRepairs(err error) bool {
+	return errors.Is(err, oauthflow.ErrReconnect) || errors.Is(err, oauthflow.ErrNeedsSignIn) || errors.Is(err, oauthflow.ErrNoTokens)
 }
 
 func (s oauthSecrets) Replace(ctx context.Context, key string, secret contracts.ConnectorSecret) error {

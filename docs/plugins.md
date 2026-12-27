@@ -488,7 +488,9 @@ until it is removed and added again, and the operator is told so. A refusal that
 400 with another body, such as a gateway page) keeps the tokens, marks the instance to reconnect in the same way, and
 warns the operator once. If that one notice was not received, `list` still shows the mark, because the mark lives in the
 vault entry and survives a restart. The host does not ask the provider again for a marked instance, so an unclear
-refusal never retries forever and never erases a token by itself. `remove` waits for a refresh of that instance that is
+refusal never retries forever and never erases a token by itself. While the instance has to be connected again, reading
+its access token fails with an error that wraps `ErrConnectorSecretMissing`: the plugin checks it with `errors.Is` to
+tell an account to connect again from an outage. `remove` waits for a refresh of that instance that is
 in flight, so the tokens it drops are not written back. The operator can cancel that wait: the `remove` then fails
 with a busy error, and it has dropped nothing. Any other failure (a 5xx, a 429, an unreadable answer or a network
 error) keeps the tokens and fails the call as transient. The other instances keep working.

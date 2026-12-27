@@ -599,16 +599,16 @@ func (h *hub) Interrupt(name string) bool {
 	return h.sessions.Interrupt(name)
 }
 
-func (h *hub) Submit(name string, in contracts.Inbound) bool {
-	ctx, authored := asAuthor(context.Background(), in)
+func (h *hub) Submit(name string, inbound contracts.Inbound) bool {
+	ctx, authored := asAuthor(context.Background(), inbound)
 	if !authored {
 		return false
 	}
-	reservation, err := h.admitBot(ctx, name, in)
+	reservation, err := h.admitBot(ctx, name, inbound)
 	if err != nil {
 		return false
 	}
-	return giveBackBot(reservation, h.sessions.Submit(context.WithoutCancel(ctx), name, in)) == nil
+	return giveBackBot(reservation, h.sessions.Submit(context.WithoutCancel(ctx), name, inbound)) == nil
 }
 
 func (h *hub) Send(ctx context.Context, name string, inbound contracts.Inbound) error {

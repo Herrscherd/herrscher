@@ -17,9 +17,9 @@ func botDailySpend(partDir string, store *state.State, agentName, gateway string
 		return 0, err
 	}
 	spent := 0.0
-	for _, record := range records {
-		if botOwnsSession(store, record.Session, agentName, gateway) {
-			spent += record.Cost
+	for index := range records {
+		if botOwnsSession(store, records[index].Session, agentName, gateway) {
+			spent += records[index].Cost
 		}
 	}
 	return spent, nil
@@ -30,8 +30,9 @@ func botPending(store *state.State, approvals *approvaldesk.Desk, agentName, gat
 		return 0
 	}
 	pending := 0
-	for _, waiting := range approvals.Waiting() {
-		if botOwnsSession(store, waiting.Session, agentName, gateway) {
+	waiting := approvals.Waiting()
+	for index := range waiting {
+		if botOwnsSession(store, waiting[index].Session, agentName, gateway) {
 			pending++
 		}
 	}

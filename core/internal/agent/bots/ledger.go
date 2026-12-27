@@ -88,14 +88,14 @@ func (l *Ledger) Count() (int, error) {
 	return len(keptSince(entries, l.now().Add(-ledgerRetention))), nil
 }
 
-func (l *Ledger) drop(id string) error {
+func (l *Ledger) drop(entryID string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	entries, err := l.load()
 	if err != nil {
 		return err
 	}
-	return l.save(slices.DeleteFunc(entries, func(entry Entry) bool { return entry.ID == id }))
+	return l.save(slices.DeleteFunc(entries, func(entry Entry) bool { return entry.ID == entryID }))
 }
 
 func overLimit(rule Rule, entries []Entry, person string, now time.Time) bool {

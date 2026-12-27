@@ -31,17 +31,17 @@ func (g *withdrawingGateway) WithdrawForOperator(_ context.Context, _ contracts.
 	return g.err
 }
 
-func postedNoticeVerbs(t *testing.T, notice connectors.ReminderKey) (*connectorFamily, string) {
+func postedNoticeVerbs(t *testing.T, notice connectors.ReminderKey) (remindingConnector, string) {
 	t.Helper()
 	dir := t.TempDir()
 	notePosts(t, dir, operatorpost.Record{Gateway: "chat", Conversation: "conv-1", Message: "message-1", Token: "token-1", Instance: notice.Instance, NoticeID: notice.NoticeID})
-	return remindingFamily(operatorLedgerIn(dir), nil), dir
+	return remindingFamily(t, operatorLedgerIn(dir), &noticeSlot{}), dir
 }
 
-func deliverWithdrawal(t *testing.T, verbs *connectorFamily, gateway *withdrawingGateway, id string) bool {
+func deliverWithdrawal(t *testing.T, verbs remindingConnector, gateway *withdrawingGateway, id string) bool {
 	t.Helper()
 	gateways := func() []Deps { return []Deps{{Gateway: gateway}} }
-	delivered, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(&noticeSlot{}, nil, gateways), "charlie", contracts.OperatorNotice{ID: id, Withdraw: true})
+	delivered, err := verbs.Deliver(t.Context(), currentGateways(gateways), "charlie", contracts.OperatorNotice{ID: id, Withdraw: true})
 	if err != nil {
 		t.Fatalf("deliverNotice withdrawal: %v", err)
 	}
@@ -77,7 +77,7 @@ func TestAWithdrawalNoticeAlreadyAbsentIsAcknowledged(t *testing.T) {
 }
 
 func TestAWithdrawalNoticeWithNothingPostedIsAcknowledgedWithoutAGatewayCall(t *testing.T) {
-	verbs := remindingFamily(operatorLedgerIn(t.TempDir()), nil)
+	verbs := remindingFamily(t, operatorLedgerIn(t.TempDir()), &noticeSlot{})
 	gateway := &withdrawingGateway{}
 	if !deliverWithdrawal(t, verbs, gateway, "notice-9") {
 		t.Fatal("a withdrawal of an unknown notice was not acknowledged")

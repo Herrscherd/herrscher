@@ -5,6 +5,8 @@ import (
 	"io"
 	"os"
 
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -26,7 +28,7 @@ type connectOptions struct {
 	folders []string
 }
 
-func connectTerminalRun(messages *clitext.Messages, verb, sub string) host.TerminalRun {
+func connectTerminalRun(messages *clitext.Messages, verb, sub string) terminalcmd.Run {
 	path := []string{verb, sub}
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, connectRun(ctx, messages, clitext.ClientLanguage(), host.TerminalSignIns(messages), path, input, os.Stdout)
@@ -85,7 +87,7 @@ func connectProviderOf(messages *clitext.Messages, lang i18n.Language, signIns [
 }
 
 func connectHostOf(messages *clitext.Messages, lang i18n.Language, sign connectors.ForgeSignIn, input contracts.Input) (contracts.ForgeHost, error) {
-	value, given := input.Args[host.ConnectHostParam]
+	value, given := input.Args[terminalcmd.ConnectHostParam]
 	if !given {
 		return sign.DefaultHost()
 	}
@@ -97,7 +99,7 @@ func connectHostOf(messages *clitext.Messages, lang i18n.Language, sign connecto
 }
 
 func connectFoldersOf(input contracts.Input) ([]string, error) {
-	value, given := input.Args[host.ConnectFoldersParam]
+	value, given := input.Args[terminalcmd.ConnectFoldersParam]
 	if !given {
 		return nil, nil
 	}

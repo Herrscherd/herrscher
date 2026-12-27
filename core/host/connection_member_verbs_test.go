@@ -1,12 +1,11 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
@@ -22,6 +21,12 @@ func setMemberRoleTest(t *testing.T, store *state.State, person string) {
 	}
 }
 
+func moveToTheOrganisation(ctx context.Context, t *testing.T, store *state.State, leases *relay.Hub, connID string) error {
+	t.Helper()
+	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), leases, nil)
+	return runConnection(ctx, reg, "move", map[string]string{"to": organisation.Owner(orgTestName)}, connID)
+}
+
 func TestAnOrgAdminWithTheMemberRoleMovesAndSharesItsConnections(t *testing.T) {
 	store := orgTestStore(t)
 	reviewJoin(t, store, organisation.RoleAdmin)
@@ -31,7 +36,7 @@ func TestAnOrgAdminWithTheMemberRoleMovesAndSharesItsConnections(t *testing.T) {
 	if role, err := accessview.Of(store).Holder(authz.PrincipalFrom(ctx)); err != nil || role != authz.Human(authz.RoleMember) {
 		t.Fatalf("role = %q, want member", role)
 	}
-	if _, err := moveConnection(ctx, clitext.NewMessages(), i18n.English, store, &relay.Hub{}, shareTestOwnedByAna, organisation.Owner(orgTestName)); err != nil {
+	if err := moveToTheOrganisation(ctx, t, store, &relay.Hub{}, shareTestOwnedByAna); err != nil {
 		t.Fatalf("move into the administered organisation: %v", err)
 	}
 	if owner := store.ConnectionOwner(shareTestOwnedByAna); owner != organisation.Owner(orgTestName) {
@@ -52,12 +57,12 @@ func TestAPlainMemberOfTheOrganisationCannotMoveOrShareItsConnection(t *testing.
 	reviewJoin(t, store, organisation.RoleMember)
 	setMemberRoleTest(t, store, reviewAna)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
-	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relay.Hub{}, shareTestOwnedByAna, organisation.Owner(orgTestName)); err != nil {
+	if err := moveToTheOrganisation(principalCtx(t, authz.LocalPrincipal), t, store, &relay.Hub{}, shareTestOwnedByAna); err != nil {
 		t.Fatal(err)
 	}
 	ctx := principalCtx(t, reviewAna)
-	if _, err := moveConnection(ctx, clitext.NewMessages(), i18n.English, store, &relay.Hub{}, shareTestOwnedByAna, organisation.Owner(orgTestName)); !errors.Is(err, errConnectionMoveRight) {
-		t.Fatalf("move err = %v, want errConnectionMoveRight", err)
+	if err := moveToTheOrganisation(ctx, t, store, &relay.Hub{}, shareTestOwnedByAna); !errors.Is(err, connection.ErrMoveRight) {
+		t.Fatalf("move err = %v, want connection.ErrMoveRight", err)
 	}
 	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), &relay.Hub{}, nil)
 	access := map[string]string{"access": contracts.LevelRead.String()}

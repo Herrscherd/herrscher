@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/language"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 )
 
 func addListHelp(reg *cli.Registry) {
@@ -29,7 +30,7 @@ func addListHelp(reg *cli.Registry) {
 	setChoices(reg, clitext.ParamChoices, mcpcmd.ToolRuleNames(), clitext.CmdParamMCPRule)
 	setChoices(reg, clitext.ParamChoices, mcp.Transports(), clitext.CmdParamMCPTransport)
 	setChoices(reg, clitext.ParamChoices, lifecycle.HandoffModeNames(), clitext.CmdParamSessionSwitchHandoff)
-	setChoices(reg, clitext.ParamChoices, setupToneNames(), clitext.CommandHelpKey(setupCheckPath()))
+	setChoices(reg, clitext.ParamChoices, setupToneNames(), clitext.CommandHelpKey(terminalcmd.SetupCheckPath()))
 	setChoices(reg, clitext.ParamModes, approval.ModeNames(), clitext.CommandHelpKey([]string{nsApprove, "mode"}), clitext.CommandHelpKey([]string{nsSession, "set-mode"}), clitext.CmdParamSessionCreateApprovals)
 	setSyntax(reg, clitext.ParamModes, clitext.Pipes(approval.ModeNames()), clitext.CmdParamApproveModeMode, clitext.CmdParamSessionSetModeMode)
 }

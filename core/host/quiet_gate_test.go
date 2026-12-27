@@ -1,10 +1,7 @@
 package host
 
 import (
-	"bytes"
-	"log/slog"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -138,26 +135,4 @@ type emittingNoticeGateway struct {
 
 func (g *emittingNoticeGateway) Emit(event contracts.Event) {
 	g.events = append(g.events, event)
-}
-
-func TestAHeldConnectorNoticeIsLoggedAsDebugNotAsAWarning(t *testing.T) {
-	var out bytes.Buffer
-	log := slog.New(slog.NewTextHandler(&out, &slog.HandlerOptions{Level: slog.LevelDebug}))
-
-	reportUnheardConnectorNotice(log, true, "fam", "inst", "key")
-
-	if !strings.Contains(out.String(), "level=DEBUG") || !strings.Contains(out.String(), "held by the quiet window") || strings.Contains(out.String(), "level=WARN") {
-		t.Fatalf("a connector notice held by the quiet window logged %q, want one debug line", out.String())
-	}
-}
-
-func TestAConnectorNoticeNotHeardOutsideTheWindowIsAWarning(t *testing.T) {
-	var out bytes.Buffer
-	log := slog.New(slog.NewTextHandler(&out, &slog.HandlerOptions{Level: slog.LevelDebug}))
-
-	reportUnheardConnectorNotice(log, false, "fam", "inst", "key")
-
-	if !strings.Contains(out.String(), "level=WARN") {
-		t.Fatalf("a connector notice not heard outside the window logged %q, want a warning", out.String())
-	}
 }

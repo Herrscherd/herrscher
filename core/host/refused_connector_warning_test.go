@@ -36,8 +36,8 @@ func TestAConnectorWhoseOperationNamesNoResourceIsWarnedAtStartupInBothLanguages
 	for _, tc := range cases {
 		var warn bytes.Buffer
 		options := Options{StatePath: filepath.Join(t.TempDir(), "state.json"), Connectors: []*contracts.Connector{resourcelessConnector()}, Warnings: &warn, Language: tc.lang, DefaultLanguage: tc.lang}
-		if hosted := options.hostedConnectors(nil, clitext.NewMessages()); len(hosted) != 0 {
-			t.Fatalf("the connector without a resource was hosted in %v: %d", tc.lang, len(hosted))
+		if accepted := options.acceptedConnectors(nil, clitext.NewMessages()); len(accepted) != 0 {
+			t.Fatalf("the connector without a resource was hosted in %v: %d", tc.lang, len(accepted))
 		}
 		if got := strings.TrimSpace(warn.String()); got != tc.want {
 			t.Fatalf("startup warning in %v = %q, want %q", tc.lang, got, tc.want)
@@ -48,8 +48,8 @@ func TestAConnectorWhoseOperationNamesNoResourceIsWarnedAtStartupInBothLanguages
 func TestAConnectorWithItsResourcesIsNotWarnedAtStartup(t *testing.T) {
 	var warn bytes.Buffer
 	options := Options{StatePath: filepath.Join(t.TempDir(), "state.json"), Connectors: []*contracts.Connector{connectorstest.New(t, "record").Connector()}, Warnings: &warn, Language: i18n.English, DefaultLanguage: i18n.English}
-	if hosted := options.hostedConnectors(nil, clitext.NewMessages()); len(hosted) != 1 {
-		t.Fatalf("the healthy connector was not hosted: %d", len(hosted))
+	if accepted := options.acceptedConnectors(nil, clitext.NewMessages()); len(accepted) != 1 {
+		t.Fatalf("the healthy connector was not hosted: %d", len(accepted))
 	}
 	if warn.Len() != 0 {
 		t.Fatalf("a warning was printed for a healthy connector: %q", warn.String())

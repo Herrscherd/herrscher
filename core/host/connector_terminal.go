@@ -7,15 +7,18 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 // TerminalConnectors returns the connectors the operator's terminal reaches:
 // those of the plugins compiled in whose family names no verb of the client.
 func TerminalConnectors() []*contracts.Connector {
-	return Connectors(DefaultStatePath(), ReservedFamilies(), func(string, error) {})
+	return hosted.Accept(pluginConnectors(), connectorGround(DefaultStatePath(), connectorcmd.ReservedFamilies()), func(string, error) {})
 }
 
 // ConnectorTerminalService is the service of connector on the catalogue
@@ -57,5 +60,5 @@ func (n stateConnectionNames) Check(instance string) error {
 }
 
 func (n stateConnectionNames) Lock(ctx context.Context) (func(), error) {
-	return lockConnectionIDs(ctx, n.statePath)
+	return connectionview.LockIDs(ctx, n.statePath)
 }

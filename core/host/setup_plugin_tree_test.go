@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -16,13 +18,13 @@ import (
 )
 
 func hostVerbReads() [][]string {
-	return [][]string{setupCheckPath(), setupScreenPath(), {nsPlugin, verbList}}
+	return [][]string{terminalcmd.SetupCheckPath(), {"setup", "screen"}, {"plugin", verbList}}
 }
 
 func pluginChanges() [][]string {
 	return [][]string{
-		{nsPlugin, verbAdd, "example.test/acme/beta"},
-		{nsPlugin, verbRm, "example.test/acme/beta"},
+		{"plugin", verbAdd, "example.test/acme/beta"},
+		{"plugin", "rm", "example.test/acme/beta"},
 	}
 }
 
@@ -62,7 +64,7 @@ func TestAPluginChangeIsAnUnlockedWriteOnThePluginResource(t *testing.T) {
 		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked write run where it is called", args[:2], routing)
 		}
-		if facts, _ := reg.Index().Mounted(args[:2]); facts.Resource != pluginResource {
+		if facts, _ := reg.Index().Mounted(args[:2]); facts.Resource != "plugin" {
 			t.Fatalf("%v touches %q, want the plugin resource", args[:2], facts.Resource)
 		}
 	}
@@ -88,7 +90,7 @@ func TestASessionAndAStewardRunTheSetupCheckAndThePluginList(t *testing.T) {
 
 func TestASessionIsNeverAdmittedToTheTerminalOnlyVerbs(t *testing.T) {
 	h, _ := sessionAndSteward(t)
-	for _, args := range [][]string{{nsSetup, verbRun}, {nsPlugin, verbPin, "example.test/acme/beta"}, {nsPlugin, verbUnpin, "example.test/acme/beta"}} {
+	for _, args := range [][]string{{"setup", "run"}, {"plugin", "pin", "example.test/acme/beta"}, {"plugin", "unpin", "example.test/acme/beta"}} {
 		if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), h, args); !typed || kind != authz.RefusalNeverForSession {
 			t.Fatalf("a session running %v: refusal = %v, want never-for-session", args[:2], kind)
 		}
@@ -123,12 +125,12 @@ func TestEachHostVerbLeafIsBoundedByTheWaitOfItsChild(t *testing.T) {
 		wait    time.Duration
 		verdict bool
 	}{
-		{connectStatusPath(), hostVerbReadWait, false},
-		{setupCheckPath(), hostVerbReadWait, true},
-		{setupScreenPath(), hostVerbReadWait, false},
-		{[]string{nsPlugin, verbList}, hostVerbReadWait, false},
-		{[]string{nsPlugin, verbAdd}, hostVerbBuildWait, false},
-		{[]string{nsPlugin, verbRm}, hostVerbBuildWait, false},
+		{connectStatusPath(), 2 * time.Minute, false},
+		{terminalcmd.SetupCheckPath(), 2 * time.Minute, true},
+		{[]string{"setup", "screen"}, 2 * time.Minute, false},
+		{[]string{"plugin", verbList}, 2 * time.Minute, false},
+		{[]string{"plugin", verbAdd}, 15 * time.Minute, false},
+		{[]string{"plugin", "rm"}, 15 * time.Minute, false},
 	}
 	for _, tc := range cases {
 		facts, mounted := reg.Index().Mounted(tc.path)
@@ -149,7 +151,7 @@ func TestEachHostVerbLeafIsBoundedByTheWaitOfItsChild(t *testing.T) {
 
 func TestPluginAddAndRemoveTakeTheSameOptionalParameters(t *testing.T) {
 	reg := productionRegistry(t)
-	add, remove := mountedLeaf(t, reg, []string{nsPlugin, verbAdd}), mountedLeaf(t, reg, []string{nsPlugin, verbRm})
+	add, remove := mountedLeaf(t, reg, []string{"plugin", verbAdd}), mountedLeaf(t, reg, []string{"plugin", "rm"})
 	if !slices.Equal(add.Params, remove.Params) {
 		t.Fatalf("plugin rm declares %v, plugin add declares %v, want the same parameters", remove.Params, add.Params)
 	}
@@ -159,16 +161,16 @@ func TestPluginAddAndRemoveTakeTheSameOptionalParameters(t *testing.T) {
 		}
 	}
 	if !slices.ContainsFunc(add.Params, func(param contracts.Param) bool {
-		return param.Name == ModuleParam && param.ValueRequired
+		return param.Name == terminalcmd.ModuleParam && param.ValueRequired
 	}) {
-		t.Fatalf("plugin add declares no %s value parameter", ModuleParam)
+		t.Fatalf("plugin add declares no %s value parameter", terminalcmd.ModuleParam)
 	}
 }
 
 func TestTheDaemonRefusesTheHostFlagForASessionAndAnOperator(t *testing.T) {
 	reg := productionRegistry(t)
 	h := authzHubOver(t, authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"chat:2": "operator"}), reg)
-	host := contracts.Input{Args: map[string]string{HostFlagParam: "example.test/acme/host"}}
+	host := contracts.Input{Args: map[string]string{terminalcmd.HostFlagParam: "example.test/acme/host"}}
 	session := func(ctx context.Context) context.Context {
 		return authz.WithPrincipal(ctx, authz.SessionPrincipal("revue"))
 	}
@@ -177,18 +179,18 @@ func TestTheDaemonRefusesTheHostFlagForASessionAndAnOperator(t *testing.T) {
 		principal func(context.Context) context.Context
 		args      []string
 	}{
-		{session, []string{nsPlugin, verbList}},
-		{operator, []string{nsPlugin, verbList}},
-		{operator, []string{nsPlugin, verbAdd}},
-		{operator, []string{nsPlugin, verbRm}},
+		{session, []string{"plugin", verbList}},
+		{operator, []string{"plugin", verbList}},
+		{operator, []string{"plugin", verbAdd}},
+		{operator, []string{"plugin", "rm"}},
 	}
 	for _, tc := range cases {
 		ctx := tc.principal(context.Background())
 		if _, err := h.authorize(ctx, tc.args); err != nil {
 			t.Fatalf("%v was refused before the daemon ran it: %v", tc.args, err)
 		}
-		if _, err := reg.Run(ctx, tc.args, host); !errors.Is(err, errHostFlagOnDaemon) {
-			t.Fatalf("%v with --host ran on the daemon: %v, want errHostFlagOnDaemon", tc.args, err)
+		if _, err := reg.Run(ctx, tc.args, host); !errors.Is(err, terminalcmd.ErrHostFlagOnDaemon) {
+			t.Fatalf("%v with --host ran on the daemon: %v, want terminalcmd.ErrHostFlagOnDaemon", tc.args, err)
 		}
 	}
 }

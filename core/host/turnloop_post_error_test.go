@@ -60,10 +60,6 @@ func operatorThrough(table *sessionTable) *noticeSlot {
 	return slot
 }
 
-func noticeVerbs(ledger *operatorpost.Ledger) *connectorFamily {
-	return remindingFamily(ledger, nil)
-}
-
 type fakeRemover struct{}
 
 func (fakeRemover) Remove(context.Context, string) (connectors.RevocationOutcome, error) {
@@ -73,7 +69,7 @@ func (fakeRemover) Remove(context.Context, string) (connectors.RevocationOutcome
 func TestAnIdentifierReturnedWithAnErrorIsNotAcknowledgedOnTheReminderPath(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), posts: make(chan struct{}, 1)}
 	acknowledged := make(chan []string, 8)
-	_, halt := runNoticeHost(t, operatorThrough(sessionOwning(gateway)), []string{"alpha"}, acknowledged)
+	_, halt := runNoticeHost(t, operatorThrough(sessionOwning(gateway)), acknowledged)
 	select {
 	case <-gateway.posts:
 	case <-time.After(10 * time.Second):
@@ -90,9 +86,9 @@ func TestAnIdentifierReturnedWithAnErrorIsNotAcknowledgedOnTheReminderPath(t *te
 func TestAPostedReminderIsNotWithdrawnAtRestart(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1"}
 	ledger := operatorLedgerIn(t.TempDir())
-	verbs := noticeVerbs(ledger)
+	verbs := remindingFamily(t, ledger, operatorThrough(sessionOwning(gateway)))
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	posted, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice)
+	posted, err := verbs.Deliver(t.Context(), nil, "family-b", notice)
 	if err != nil || !posted {
 		t.Fatalf("deliverNotice = %v, %v, want a landed reminder", posted, err)
 	}
@@ -106,10 +102,10 @@ func TestAPostedReminderIsNotWithdrawnAtRestart(t *testing.T) {
 
 func TestAReminderReturnedWithAnErrorLeavesNoMessageAcrossPeriods(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
-	verbs := noticeVerbs(operatorLedgerIn(t.TempDir()))
 	slot := operatorThrough(sessionOwning(gateway))
+	verbs := remindingFamily(t, operatorLedgerIn(t.TempDir()), slot)
 	for range 3 {
-		posted, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(slot, []string{"alpha"}, nil), "family-b", contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"})
+		posted, err := verbs.Deliver(t.Context(), nil, "family-b", contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"})
 		if posted || err == nil {
 			t.Fatalf("deliverNotice = %v, %v, want an unconfirmed reminder each period", posted, err)
 		}
@@ -124,10 +120,10 @@ func TestAReminderReturnedWithAnErrorLeavesNoMessageAcrossPeriods(t *testing.T) 
 
 func TestAReminderWhoseWithdrawalIsRefusedLeavesAtMostOneMessage(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), refuseWithdraw: true}
-	verbs := noticeVerbs(operatorLedgerIn(t.TempDir()))
 	slot := operatorThrough(sessionOwning(gateway))
+	verbs := remindingFamily(t, operatorLedgerIn(t.TempDir()), slot)
 	for range 3 {
-		posted, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(slot, []string{"alpha"}, nil), "family-b", contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"})
+		posted, err := verbs.Deliver(t.Context(), nil, "family-b", contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"})
 		if posted || err == nil {
 			t.Fatalf("deliverNotice = %v, %v, want an unconfirmed reminder each period", posted, err)
 		}
@@ -142,15 +138,15 @@ func TestAReminderWhoseWithdrawalIsRefusedLeavesAtMostOneMessage(t *testing.T) {
 
 func TestAReminderWhoseWithdrawalSucceedsLaterIsRepostedOnce(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), refuseWithdraw: true}
-	verbs := noticeVerbs(operatorLedgerIn(t.TempDir()))
 	slot := operatorThrough(sessionOwning(gateway))
+	verbs := remindingFamily(t, operatorLedgerIn(t.TempDir()), slot)
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	if _, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(slot, []string{"alpha"}, nil), "family-b", notice); err == nil {
+	if _, err := verbs.Deliver(t.Context(), nil, "family-b", notice); err == nil {
 		t.Fatal("first period: want the unconfirmed post reported")
 	}
 	gateway.refuseWithdraw = false
-	retryPeriod(verbs, slot)
-	if _, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(slot, []string{"alpha"}, nil), "family-b", notice); err == nil {
+	verbs.RetryWithdrawals(t.Context())
+	if _, err := verbs.Deliver(t.Context(), nil, "family-b", notice); err == nil {
 		t.Fatal("second period: want the unconfirmed post reported")
 	}
 	if gateway.calls != 2 {
@@ -167,9 +163,9 @@ func TestAReminderWhoseWithdrawalSucceedsLaterIsRepostedOnce(t *testing.T) {
 func TestAReminderWhoseWithdrawalIsRefusedIsWithdrawnAtRestart(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), refuseWithdraw: true}
 	dir := t.TempDir()
-	verbs := noticeVerbs(operatorLedgerIn(dir))
+	verbs := remindingFamily(t, operatorLedgerIn(dir), operatorThrough(sessionOwning(gateway)))
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	if _, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); err == nil {
+	if _, err := verbs.Deliver(t.Context(), nil, "family-b", notice); err == nil {
 		t.Fatal("deliverNotice: want the unconfirmed post reported")
 	}
 	restarted := operatorLedgerIn(dir)
@@ -190,10 +186,10 @@ func TestAReminderWhoseWithdrawalIsRefusedIsWithdrawnAtRestart(t *testing.T) {
 
 func TestAReminderWhoseInstanceIsRemovedDropsItsPendingWithdrawal(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), refuseWithdraw: true}
-	verbs := noticeVerbs(operatorLedgerIn(t.TempDir()))
 	slot := operatorThrough(sessionOwning(gateway))
+	verbs := remindingFamily(t, operatorLedgerIn(t.TempDir()), slot)
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	if _, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(slot, []string{"alpha"}, nil), "family-b", notice); err == nil {
+	if _, err := verbs.Deliver(t.Context(), nil, "family-b", notice); err == nil {
 		t.Fatal("deliverNotice: want the unconfirmed post reported")
 	}
 	gateway.refuseWithdraw = false
@@ -211,10 +207,10 @@ func TestAReminderWhoseInstanceIsRemovedDropsItsPendingWithdrawal(t *testing.T) 
 func TestAReminderWhoseNoticeVanishesIsWithdrawnAtTheNextPeriod(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), refuseWithdraw: true}
 	dir := t.TempDir()
-	verbs := noticeVerbs(operatorLedgerIn(dir))
 	slot := operatorThrough(sessionOwning(gateway))
+	verbs := remindingFamily(t, operatorLedgerIn(dir), slot)
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	if _, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(slot, []string{"alpha"}, nil), "family-b", notice); err == nil {
+	if _, err := verbs.Deliver(t.Context(), nil, "family-b", notice); err == nil {
 		t.Fatal("deliverNotice: want the unconfirmed post reported")
 	}
 	gateway.refuseWithdraw = false
@@ -234,16 +230,16 @@ func TestAReminderWhoseWithdrawalIsRefusedAcrossARestartIsNotRepostedUntilItIsWi
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), refuseWithdraw: true}
 	dir := t.TempDir()
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	before := noticeVerbs(operatorLedgerIn(dir))
-	if _, err := before.reminders.Deliver(t.Context(), before.noticeBoard(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); err == nil {
+	before := remindingFamily(t, operatorLedgerIn(dir), operatorThrough(sessionOwning(gateway)))
+	if _, err := before.Deliver(t.Context(), nil, "family-b", notice); err == nil {
 		t.Fatal("first run: want the unconfirmed post reported")
 	}
-	after := noticeVerbs(operatorLedgerIn(dir))
-	hostOfFamily(noticeRunFamily, after).withdrawLeft(t.Context(), func() []Deps { return []Deps{{Gateway: gateway}} }, nil, nil)
+	after := remindingFamily(t, operatorLedgerIn(dir), operatorThrough(sessionOwning(gateway)))
+	familiesOf(after).WithdrawLeft(t.Context(), currentGateways(func() []Deps { return []Deps{{Gateway: gateway}} }))
 	if !after.reminders.Pending(connectors.ReminderKey{Instance: "family-b", NoticeID: "notice-1"}) {
 		t.Fatal("restart: the refused withdrawal is not kept as pending for its notice")
 	}
-	if _, err := after.reminders.Deliver(t.Context(), after.noticeBoard(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); !errors.Is(err, connectors.ErrWithdrawPending) {
+	if _, err := after.Deliver(t.Context(), nil, "family-b", notice); !errors.Is(err, connectors.ErrWithdrawPending) {
 		t.Fatalf("deliverNotice after restart = %v, want the pending withdrawal refusal", err)
 	}
 	if gateway.calls != 1 {
@@ -251,8 +247,8 @@ func TestAReminderWhoseWithdrawalIsRefusedAcrossARestartIsNotRepostedUntilItIsWi
 	}
 	gateway.refuseWithdraw = false
 	gateway.err = nil
-	retryPeriod(after, operatorThrough(sessionOwning(gateway)))
-	if posted, err := after.reminders.Deliver(t.Context(), after.noticeBoard(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); err != nil || !posted {
+	after.RetryWithdrawals(t.Context())
+	if posted, err := after.Deliver(t.Context(), nil, "family-b", notice); err != nil || !posted {
 		t.Fatalf("deliverNotice once withdrawn = %v, %v, want one repost", posted, err)
 	}
 	if gateway.calls != 2 {
@@ -268,11 +264,10 @@ func TestAReminderWhoseWithdrawalIsRefusedAcrossARestartIsNotRepostedUntilItIsWi
 
 func TestASignInLinkTheGatewayDidNotConfirmIsUnconfirmedAndCanBeWithdrawn(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
-	operator := remindingFamily(operatorLedgerIn(t.TempDir()), operatorThrough(sessionOwning(gateway))).operator
-	link := connectors.SignInLink{Instance: connectors.Instance{Name: "bravo", Kind: "keyed"}, URL: "https://example.test/sign-in"}
-	withdraw, err := operator.SendLink(t.Context(), "alpha", link)
+	posts := connectorPosts{notices: operatorThrough(sessionOwning(gateway)), ledger: operatorLedgerIn(t.TempDir())}
+	withdraw, err := posts.Link(t.Context(), "alpha", contracts.Notice{Code: contracts.CodeConnectorSignIn})
 	if !errors.Is(err, operatorpost.ErrLinkUnconfirmed) || errors.Is(err, connectors.ErrSignInNowhere) {
-		t.Fatalf("SendLink = %v, want the unconfirmed post and no claim that no session reads the operator", err)
+		t.Fatalf("Link = %v, want the unconfirmed post and no claim that no session reads the operator", err)
 	}
 	if !withdraw(t.Context()) || !slices.Contains(gateway.withdrawn, "message-1") {
 		t.Fatalf("withdrawn %v, want the link withdrawn", gateway.withdrawn)

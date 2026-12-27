@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"sync"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -84,22 +83,6 @@ func (r *Reminders) Retain(key ReminderKey, withdraw Withdrawal) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.byKey[key] = &pendingWithdrawal{withdraw: withdraw, refusals: 1}
-}
-
-// RetryEvery retries the retained withdrawals each period until ctx ends, and hands stuck the instance of each that has been refused too often.
-func (r *Reminders) RetryEvery(ctx context.Context, period time.Duration, stuck func(instance string)) {
-	ticker := time.NewTicker(period)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			for _, instance := range r.Retry(ctx) {
-				stuck(instance)
-			}
-		}
-	}
 }
 
 // Retry retries every retained withdrawal once and returns the instance of each that has now been refused too often.

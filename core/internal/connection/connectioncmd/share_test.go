@@ -209,15 +209,6 @@ func TestRevokeOfASessionIsAllowedToItsPerson(t *testing.T) {
 	}
 }
 
-func TestMoveHandsItsOperandsOver(t *testing.T) {
-	d := newDesk(t, work)
-	move := words(work)
-	move.Args = map[string]string{paramTo: "org:vsk"}
-	if got := d.mustRun(asOperator(t), verbMove, move); got != "move "+work+" org:vsk" {
-		t.Fatalf("move = %q", got)
-	}
-}
-
 func TestRequestAsksForTheGivenLevel(t *testing.T) {
 	d := newDesk(t, work)
 	asked := clitext.NewMessages().For(i18n.English).Text(clitext.HostConnectionAccessAsked, clitext.Params{clitext.ParamPerson: ana, clitext.ParamConnection: work})

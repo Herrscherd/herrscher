@@ -120,9 +120,10 @@ func TestAnOperationNamedAsAHostVerbIsRefused(t *testing.T) {
 		}),
 	)
 	store := state.NewState(t.TempDir() + "/state.json")
-	family, err := newConnectorFamily(clitext.NewMessages(), testLanguage(), store, nil, connectorService(t.TempDir(), store, clash))
+	wiring := connectorWiring{messages: clitext.NewMessages(), lang: testLanguage(), store: store}
+	commands, err := connectorcmd.New(wiring.commandNeeds(wiring.family(connectorService(t.TempDir(), store, clash))))
 	if err == nil {
-		err = cli.NewRegistry(clitext.NewMessages()).Mount(contracts.Native(), family.commands.Node())
+		err = cli.NewRegistry(clitext.NewMessages()).Mount(contracts.Native(), commands.Node())
 	}
 	if err == nil || !strings.Contains(err.Error(), verbList) {
 		t.Errorf("mounting a family whose operation is named %q = %v, want a refusal naming it", verbList, err)

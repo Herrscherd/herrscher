@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -460,7 +462,7 @@ func TestHubSessionsReportTheSessionLanguage(t *testing.T) {
 	}
 }
 
-func testConnectorHost(t *testing.T, name, secret string) *connectorHost {
+func testConnectorHost(t *testing.T, name, secret string) *hosted.Families {
 	t.Helper()
 	catalog := connectors.Open(t.TempDir(), sessionforgetest.ForgeKind)
 	added := connectors.Instance{Name: name, Kind: connectorstest.KindKeyed}

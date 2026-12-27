@@ -74,14 +74,14 @@ func TestASessionRegisteredWhileTheNoticeIsHeldReceivesIt(t *testing.T) {
 		table.register(testDriver(driverNeeds{name: "late"}))
 		return nil
 	}
-	unreadableLedgerNotice(notices, sessions)("alpha")
+	connectorVoice{notices: notices}.Raise(sessions, ledgerUnreadable())
 	if !slices.Equal(delivered, []string{"late"}) {
 		t.Fatalf("delivered to %v, want the notice to reach the session that registered during the read", delivered)
 	}
 }
 
 func ledgerUnreadable() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeOperatorLedgerUnreadable, Args: []contracts.Arg{contracts.Text(noticeParamFamily, "alpha")}}
+	return contracts.Notice{Code: contracts.CodeOperatorLedgerUnreadable, Args: []contracts.Arg{contracts.Text("Family", "alpha")}}
 }
 
 func renderNoticeIn(t *testing.T, lang i18n.Language, notice contracts.Notice) string {

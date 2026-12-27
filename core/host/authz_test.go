@@ -468,7 +468,7 @@ func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector)
 
 func TestEverySessionNamingVerbIsClassified(t *testing.T) {
 	reg, deps := operatorRegistryWithConnectors(t, []*contracts.Connector{connectorstest.New(t, "alpha").Connector()})
-	if len(deps.connectors.families) == 0 {
+	if len(deps.connectors.families.Names()) == 0 {
 		t.Fatal("the registry hosts no connector, so its verbs go unclassified")
 	}
 	specs, specsErr := reg.Specs(i18n.English)

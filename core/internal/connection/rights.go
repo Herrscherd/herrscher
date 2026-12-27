@@ -79,6 +79,17 @@ func (r *Rights) RequireRevoke(ctx context.Context, connID, session string) erro
 	return ErrRight
 }
 
+func (r *Rights) requireMove(ctx context.Context, connID string) error {
+	caller, err := r.callers.Caller(ctx)
+	if err != nil {
+		return err
+	}
+	if caller.Owner || caller.Person != "" && r.holdings.RightOn(connID, caller.Person).Manages {
+		return nil
+	}
+	return ErrMoveRight
+}
+
 func (r *Rights) writer(ctx context.Context) (string, func(Right) bool, error) {
 	caller, err := r.callers.Caller(ctx)
 	if err != nil {

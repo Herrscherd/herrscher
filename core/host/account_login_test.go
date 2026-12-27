@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
@@ -73,7 +75,7 @@ func TestAccountLoginOnAHostWithoutHerrscherNamesTheRemedy(t *testing.T) {
 func TestAccountAddReadsTheHostNextToTheVendorAndTheName(t *testing.T) {
 	var received contracts.Input
 	runs := refusedTerminalRuns(t)
-	runs[TerminalKey(nsAccount, verbAdd)] = func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	runs[terminalcmd.Key(terminalcmd.FamilyAccount, verbAdd)] = func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		received = input
 		return contracts.Result{}, nil
 	}
@@ -81,10 +83,10 @@ func TestAccountAddReadsTheHostNextToTheVendorAndTheName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reg.Dispatch(WithLocalOperator(t.Context()), []string{nsAccount, verbAdd, backendfixture.Kind, "perso", "--" + ParamAccountHost, "build1"}); err != nil {
+	if _, err := reg.Dispatch(WithLocalOperator(t.Context()), []string{terminalcmd.FamilyAccount, verbAdd, backendfixture.Kind, "perso", "--" + terminalcmd.AccountHostParam, "build1"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := received.Get(ParamAccountHost); got != "build1" || !slices.Equal(received.Rest, []string{backendfixture.Kind, "perso"}) {
+	if got := received.Get(terminalcmd.AccountHostParam); got != "build1" || !slices.Equal(received.Rest, []string{backendfixture.Kind, "perso"}) {
 		t.Fatalf("read host %q and arguments %q", got, received.Rest)
 	}
 }

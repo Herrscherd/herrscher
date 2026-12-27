@@ -8,15 +8,16 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accountview"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
-func accountRuns(needs accountcmd.Needs) TerminalRuns {
-	return TerminalRuns{
-		TerminalKey(nsAccount, verbList):    needs.ListRun,
-		TerminalKey(nsAccount, verbDefault): needs.DefaultRun,
-		TerminalKey(nsAccount, verbLabel):   needs.LabelRun,
-		TerminalKey(nsAccount, verbRemove):  needs.RemoveRun,
+func accountRuns(needs accountcmd.Needs) terminalcmd.Runs {
+	return terminalcmd.Runs{
+		terminalcmd.Key(terminalcmd.FamilyAccount, terminalcmd.VerbList):    needs.ListRun,
+		terminalcmd.Key(terminalcmd.FamilyAccount, terminalcmd.VerbDefault): needs.DefaultRun,
+		terminalcmd.Key(terminalcmd.FamilyAccount, terminalcmd.VerbLabel):   needs.LabelRun,
+		terminalcmd.Key(terminalcmd.FamilyAccount, terminalcmd.VerbRemove):  needs.RemoveRun,
 	}
 }
 

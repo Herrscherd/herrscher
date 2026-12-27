@@ -1,4 +1,4 @@
-package host
+package connectionview
 
 import (
 	"context"
@@ -10,7 +10,8 @@ import (
 	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
-func lockConnectionIDs(ctx context.Context, statePath string) (func(), error) {
+// LockIDs keeps every other process from adding or removing a connection of the state at statePath, until the returned function is called.
+func LockIDs(ctx context.Context, statePath string) (func(), error) {
 	dir, base := filepath.Split(statePath)
 	root, err := os.OpenRoot(filepath.Clean(dir))
 	if err != nil {

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
+
 	"github.com/zalando/go-keyring"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -77,7 +79,7 @@ func runConnectCommand(t *testing.T, sign connectors.ForgeSignIn, path []string,
 }
 
 func loginInput(folders string) contracts.Input {
-	return contracts.Input{Rest: []string{connectTestFamily}, Args: map[string]string{host.ConnectFoldersParam: folders}}
+	return contracts.Input{Rest: []string{connectTestFamily}, Args: map[string]string{terminalcmd.ConnectFoldersParam: folders}}
 }
 
 func logoutInput() contracts.Input {
@@ -192,8 +194,8 @@ func TestConnectInputReadsTheHostAndTheFolders(t *testing.T) {
 		folders []string
 	}{
 		{"defaults", contracts.Input{}, connectTestHost, nil},
-		{"host given", contracts.Input{Args: map[string]string{host.ConnectHostParam: "ghe.example.com"}}, "ghe.example.com", nil},
-		{"folders", contracts.Input{Args: map[string]string{host.ConnectFoldersParam: "a/b,c/d"}}, connectTestHost, []string{"a/b", "c/d"}},
+		{"host given", contracts.Input{Args: map[string]string{terminalcmd.ConnectHostParam: "ghe.example.com"}}, "ghe.example.com", nil},
+		{"folders", contracts.Input{Args: map[string]string{terminalcmd.ConnectFoldersParam: "a/b,c/d"}}, connectTestHost, []string{"a/b", "c/d"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -219,11 +221,11 @@ func TestConnectInputRefusesBadInput(t *testing.T) {
 	sign := connectFixture(t, usableUntil())
 	hosts := []string{"user@forge.example.test", "forge.example.test:0"}
 	for _, value := range hosts {
-		if _, err := connectHostOf(testMessages(), testLang(), sign, contracts.Input{Args: map[string]string{host.ConnectHostParam: value}}); err == nil {
+		if _, err := connectHostOf(testMessages(), testLang(), sign, contracts.Input{Args: map[string]string{terminalcmd.ConnectHostParam: value}}); err == nil {
 			t.Fatalf("connectHostOf(%q) accepted bad input", value)
 		}
 	}
-	if _, err := connectFoldersOf(contracts.Input{Args: map[string]string{host.ConnectFoldersParam: "../escape"}}); err == nil {
+	if _, err := connectFoldersOf(contracts.Input{Args: map[string]string{terminalcmd.ConnectFoldersParam: "../escape"}}); err == nil {
 		t.Fatal("connectFoldersOf accepted a folder escaping the root")
 	}
 }

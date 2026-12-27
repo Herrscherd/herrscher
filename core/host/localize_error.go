@@ -52,7 +52,6 @@ func externalSentinels() []externalSentinel {
 		{vault.ErrEmptySecret, clitext.HostFaultVaultEmptySecret},
 		{vault.ErrExportExists, clitext.HostFaultVaultExportExists},
 		{vaultcmd.ErrExportOut, clitext.HostFaultVaultExportOut},
-		{errHostFlagOnDaemon, clitext.HostFaultHostFlagDaemon},
 		{vault.ErrExportTooLarge, clitext.HostFaultVaultExportTooLarge},
 		{vault.ErrExportWrite, clitext.HostFaultVaultExportWrite},
 		{vault.ErrKeyAbsent, clitext.HostFaultVaultKeyAbsent},
@@ -123,9 +122,6 @@ func LocalizeError(messages *clitext.Messages, lang i18n.Language, err error) er
 		return nil
 	}
 	resolved := i18n.Resolve(lang)
-	if terminalText, ok := terminalOnlyText(messages, resolved, err); ok {
-		return cli.Phrase(terminalText, err)
-	}
 	return localizeResolvedHostError(messages, resolved, err)
 }
 

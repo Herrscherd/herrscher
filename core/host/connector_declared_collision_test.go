@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 func TestAPlainAddOverADeclaredConnectionIsRefusedBeforeTheCatalogAdds(t *testing.T) {
@@ -142,7 +143,7 @@ func TestTheTerminalWriteHoldsTheConnectionLockAcrossRecheckAndWrite(t *testing.
 		return commit(func() error {
 			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 			defer cancel()
-			unlock, lockErr := lockConnectionIDs(ctx, statePath)
+			unlock, lockErr := connectionview.LockIDs(ctx, statePath)
 			if lockErr == nil {
 				unlock()
 				return errors.New("the connection lock was free during the terminal write: a declaration could land between the recheck and the write")

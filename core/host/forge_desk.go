@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
@@ -60,7 +61,7 @@ type callerCredentials struct {
 }
 
 func (c callerCredentials) forRepository(ctx context.Context, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error) {
-	caller, err := connectorCallerOf(c.store, authz.PrincipalFrom(ctx))
+	caller, err := connectionview.ConnectorCallers{Store: c.store}.Caller(authz.PrincipalFrom(ctx))
 	if err != nil {
 		return nil, err
 	}

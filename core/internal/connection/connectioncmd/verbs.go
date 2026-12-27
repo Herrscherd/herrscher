@@ -175,7 +175,11 @@ func (c commands) move(ctx context.Context, input contracts.Input) (contracts.Re
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return cli.Data(c.Move(ctx, connID, input.Get(paramTo)))
+	owner, err := c.Transfers.Transfer(ctx, connID, input.Get(paramTo))
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(c.text(clitext.HostConnectionMoved, clitext.Params{clitext.ParamID: connID, clitext.ParamOwner: owner})), nil
 }
 
 func (c commands) request(ctx context.Context, input contracts.Input) (contracts.Result, error) {

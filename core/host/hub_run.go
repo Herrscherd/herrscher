@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
@@ -322,7 +323,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = outfiles.SendersOf(closers)
 	defer deps.announced.Wait()
-	forges, err := deps.connectors.forgeConnections(ctx)
+	forges, err := deps.connectors.families.ForgeConnections(ctx)
 	if err != nil {
 		log.Warn("forge connections unavailable", "err", err)
 	}
@@ -335,12 +336,12 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		forges:     forges,
 		selfTools:  selfTools,
 		interfaces: deps.uiRejected,
-		connectors: deps.connectors,
+		connectors: deps.connectors.families,
 		compaction: settings.compaction,
 		turnWaits:  sessions.turnWaits,
 		store:      store,
 	})))
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withInfos(deps.infos), withResumeClaims(resumedWorkdirClaim(deps.lifecycle.Desk)), withModels(options.Models))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors.families), withAccess(deps.access), withLifetime(ctx), withInfos(deps.infos), withResumeClaims(resumedWorkdirClaim(deps.lifecycle.Desk)), withModels(options.Models))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
@@ -352,10 +353,10 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		runningHub.announce(session, notice)
 	})
 	sessions.onRegister = deps.notices.deliverHeld
-	runningHub.connectors = deps.connectors
+	runningHub.connectors = deps.connectors.commands
 	resolveGateways := options.gatewayResolver(gws)
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, connectors.WithdrawWait)
-	deps.connectors.withdrawLeft(withdrawCtx, resolveGateways, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }), undrawnLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
+	deps.connectors.families.WithdrawLeft(withdrawCtx, currentGateways(resolveGateways))
 	sessions.withdrawLeftPosts(withdrawCtx, resolveGateways())
 	cancelWithdraw()
 	deps.notices.bindOperator(runningHub.operatorChannel())
@@ -363,9 +364,9 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	go func() {
 		defer close(syncStopped)
 		var running sync.WaitGroup
-		running.Go(func() { deps.connectors.runSyncs(ctx, log) })
+		running.Go(func() { deps.connectors.families.RunSyncs(ctx, log) })
 		running.Go(func() {
-			deps.connectors.runNotifies(ctx, log, deps.notices, func() []string { return sessionNames(store) }, resolveGateways)
+			deps.connectors.families.RunNotifies(ctx, log, currentGateways(resolveGateways))
 		})
 		running.Wait()
 	}()
@@ -381,7 +382,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	defer stopHub(nil)
 	issues, err := openIssueIntake(ctx, stopHub, &background, webhook, issuetrigger.Needs{
 		Store:    store,
-		Open:     issueTriggerOpener(deps.connectors),
+		Open:     issueTriggerOpener(deps.connectors.families),
 		Sessions: runningHub,
 		Seed:     sessions.Seed,
 		Messages: messages,
@@ -439,25 +440,11 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	for _, unfinished := range awaitStopsWithin(runningHub.teardownGrace, namedStop{name: "session PR watcher", done: forgeWatchStopped}, namedStop{name: "resume after self-restart", done: resumesStopped}, namedStop{name: "session moves", done: movesStopped}, namedStop{name: "turn-end pushes", done: runningHub.turnPushes.Stop()}) {
 		log.Warn("hub task still running at shutdown, shutdown goes on", "task", unfinished)
 	}
-	for _, err := range awaitSyncStop(syncStopped, syncStopWait, deps.connectors) {
+	for _, err := range deps.connectors.families.AwaitSyncs(syncStopped, hosted.SyncStopWait) {
 		log.Error("connector sync still running at shutdown, shutdown goes on", "err", err)
 	}
 	<-announceStopped
 	return errors.Join(stopErr, webhookFailure(ctx))
-}
-
-func unreadableLedgerNotice(notices *noticeSlot, sessions func() []string) func(family string) {
-	return func(family string) {
-		notices.hold(contracts.Notice{Code: contracts.CodeOperatorLedgerUnreadable, Args: []contracts.Arg{contracts.Text(noticeParamFamily, family)}})
-		notices.deliverHeldTo(sessions())
-	}
-}
-
-func undrawnLedgerNotice(notices *noticeSlot, sessions func() []string) func(family string) {
-	return func(family string) {
-		notices.hold(contracts.Notice{Code: contracts.CodeOperatorPostUndrawn, Args: []contracts.Arg{contracts.Text(noticeParamFamily, family)}})
-		notices.deliverHeldTo(sessions())
-	}
 }
 
 func sessionNames(store *state.State) []string {

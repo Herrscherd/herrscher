@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 const listControlConnection = "conn-ana"
@@ -62,7 +63,7 @@ func newListControlFixtureFor(t *testing.T, waiting approval.Request) listContro
 	access := connection.NewAccess(connection.AccessNeeds{
 		Messages:  clitext.NewMessages(),
 		Directory: connectionTestCatalog(t).over(store),
-		Rights:    connectionRights(store),
+		Rights:    connectionview.Rights(store),
 		Ledger:    store,
 		Leases:    &relay.Hub{},
 		Desk:      deskAt("beta"),

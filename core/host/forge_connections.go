@@ -9,36 +9,19 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 const issueTriggerSession = "issue-trigger"
 
-func (h *connectorHost) forgeService() (connectors.Service, bool) {
-	if h == nil {
-		return connectors.Service{}, false
-	}
-	family, ok := h.families[forgeport.Family()]
-	if !ok || family == nil {
-		return connectors.Service{}, false
-	}
-	return family.service, true
-}
-
-func (h *connectorHost) forgeConnections(ctx context.Context) ([]connectors.ForgeConnection, error) {
-	service, ok := h.forgeService()
-	if !ok {
-		return nil, nil
-	}
-	return service.ForgeConnections(ctx)
-}
-
-func issueTriggerOpener(forges *connectorHost) issuetrigger.Opener {
+func issueTriggerOpener(forges *hosted.Families) issuetrigger.Opener {
 	return func(ctx context.Context, target issuetrigger.Target) (contracts.Forge, error) {
-		service, ok := forges.forgeService()
+		service, ok := forges.Forge()
 		if !ok {
 			return nil, contracts.ErrForgeNotConnected
 		}
@@ -52,7 +35,7 @@ func issueTriggerOpener(forges *connectorHost) issuetrigger.Opener {
 }
 
 type forgeCloner struct {
-	forges func() *connectorHost
+	forges func() *hosted.Families
 	store  *state.State
 	clone  func(context.Context, contracts.ForgeCredentials, string, string) (string, error)
 }
@@ -60,7 +43,7 @@ type forgeCloner struct {
 func (c forgeCloner) ForgeName() string { return forgeport.Name() }
 
 func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string, error) {
-	service, ok := c.forges().forgeService()
+	service, ok := c.forges().Forge()
 	if !ok {
 		return "", contracts.ErrForgeNotConnected
 	}
@@ -72,7 +55,7 @@ func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string,
 	if err != nil {
 		return "", err
 	}
-	caller, err := connectorCallerOf(c.store, authz.PrincipalFrom(ctx))
+	caller, err := connectionview.ConnectorCallers{Store: c.store}.Caller(authz.PrincipalFrom(ctx))
 	if err != nil {
 		return "", err
 	}

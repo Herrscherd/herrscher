@@ -39,7 +39,7 @@ func declaredPeersOf(settings contracts.PluginConfig) ([]contracts.ConnectorName
 	return names, nil
 }
 
-func peerAddVerbs(t *testing.T) (*connectorFamily, context.Context) {
+func peerAddVerbs(t *testing.T) (commandedConnector, context.Context) {
 	t.Helper()
 	partDir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(partDir, "state.json"))

@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -28,7 +30,7 @@ const (
 
 func condenseLeaf() (contracts.LeafNode, error) {
 	var failures []error
-	node := contracts.Leaf(cli.TreeName(rtk.CondenseVerb, &failures), contracts.EffectWrite, refuseTerminal([]string{rtk.CondenseVerb})).
+	node := contracts.Leaf(cli.TreeName(rtk.CondenseVerb, &failures), contracts.EffectWrite, terminalcmd.Refuse([]string{rtk.CondenseVerb})).
 		Role(contracts.RoleOperator).
 		Sessions(contracts.SessionNever).
 		Stewards(contracts.SessionNever).

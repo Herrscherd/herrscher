@@ -9,11 +9,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envfile"
-	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 
@@ -29,7 +30,7 @@ var (
 const hostModule = "github.com/Herrscherd/herrscher"
 
 func categories() []string {
-	return host.SetupCategoryNames()
+	return terminalcmd.SetupCategoryNames()
 }
 
 type stackOptions struct {
@@ -171,7 +172,7 @@ func resolveStack(messages *clitext.Messages, available setupModules, choices ma
 }
 
 func stackFlagsSet(input contracts.Input) bool {
-	if _, given := input.Lookup(host.WithParam); given {
+	if _, given := input.Lookup(terminalcmd.WithParam); given {
 		return true
 	}
 	for _, cat := range categories() {

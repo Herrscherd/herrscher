@@ -18,6 +18,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -56,7 +58,7 @@ type pluginEnv struct {
 }
 
 func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *errwriter.Writer, sub string, input contracts.Input) int {
-	hostDir := input.Get(host.HostFlagParam)
+	hostDir := input.Get(terminalcmd.HostFlagParam)
 	catalog := availableModules()
 	dir, err := resolveHost(messages, hostDir)
 	if err != nil {
@@ -72,7 +74,7 @@ func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *er
 		errOut.Println(causedFailure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifest}))
 		return 1
 	}
-	env := pluginEnv{dir: dir, manifest: manifest, src: string(src), catalog: catalog, out: out, errOut: errOut, yes: input.Bool(host.YesParam), noBuild: input.Bool(host.NoBuildParam)}
+	env := pluginEnv{dir: dir, manifest: manifest, src: string(src), catalog: catalog, out: out, errOut: errOut, yes: input.Bool(terminalcmd.YesParam), noBuild: input.Bool(terminalcmd.NoBuildParam)}
 
 	switch sub {
 	case verbList:
@@ -85,7 +87,7 @@ func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *er
 }
 
 func pinPositionals(input contracts.Input) []string {
-	module := strings.TrimSpace(input.Get(host.ModuleParam))
+	module := strings.TrimSpace(input.Get(terminalcmd.ModuleParam))
 	if module == "" {
 		return input.Rest
 	}
@@ -93,7 +95,7 @@ func pinPositionals(input contracts.Input) []string {
 }
 
 func pluginPositionals(input contracts.Input) []string {
-	if module := strings.TrimSpace(input.Get(host.ModuleParam)); module != "" {
+	if module := strings.TrimSpace(input.Get(terminalcmd.ModuleParam)); module != "" {
 		return []string{module}
 	}
 	return input.Rest

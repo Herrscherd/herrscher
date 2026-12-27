@@ -1,4 +1,4 @@
-package host
+package terminalcmd
 
 import (
 	"io"
@@ -13,7 +13,7 @@ import (
 func TestEachHostVerbRunsItsChildWithTheArgvItsFlagsAsk(t *testing.T) {
 	const binary = "/opt/herrscher"
 	cases := []struct {
-		verb  selfExec
+		verb  childVerb
 		input contracts.Input
 		want  []string
 	}{

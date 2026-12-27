@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 func TestAMessageRefusedBecauseTheMemberLeftIsAbandoned(t *testing.T) {
@@ -40,7 +41,7 @@ func TestAMessageRefusedBecauseTheMemberLeftIsAbandoned(t *testing.T) {
 		name:        choiceSession,
 		link:        agent.link(),
 		publish:     tap.record,
-		keepsAccess: sessionKeepsAccess(st, choiceSession),
+		keepsAccess: connectionview.KeepsAccess(st, choiceSession),
 	})
 	if err := st.LeaveOrg(departureOrgName, choiceAlice, false); err != nil {
 		t.Fatal(err)

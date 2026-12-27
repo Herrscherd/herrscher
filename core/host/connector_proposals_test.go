@@ -219,9 +219,8 @@ func TestInviteIsNeverAskedAndNeverReachesTheRemoteFromASession(t *testing.T) {
 }
 
 func TestProposalVerbsAreGatedByTheirKindOfAccess(t *testing.T) {
-	hosted := newConnectorHost(clitext.NewMessages(), testLanguage(), nil, &noticeSlot{}, connectorServices(t.TempDir(), nil, []*contracts.Connector{deskOperations(&memoryRemote{})}))
 	reg := cli.NewRegistry(clitext.NewMessages())
-	hosted.register(reg)
+	mountConnectors(reg, nil, connectorServices(t.TempDir(), nil, []*contracts.Connector{deskOperations(&memoryRemote{})}))
 	for _, path := range [][]string{{deskFamily, "invite"}, {deskFamily, "keep"}, {deskFamily, "ignore"}, {deskFamily, "proposals"}} {
 		if rule := reg.Index().Verb(path).Rule; rule.Sessions != contracts.SessionNever || rule.Role != contracts.RoleOperator {
 			t.Errorf("%v: rule %+v, want operator only and never for a session", path, rule)

@@ -113,10 +113,6 @@ type hubSetup struct {
 
 type hubOption func(*hubSetup)
 
-func withWarnBudget(limit time.Duration) hubOption {
-	return func(s *hubSetup) { s.hub.warnBudget = limit }
-}
-
 func withWarnings(w io.Writer) hubOption {
 	return func(s *hubSetup) { s.hub.warnings = w }
 }

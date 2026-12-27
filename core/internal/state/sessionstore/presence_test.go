@@ -52,11 +52,12 @@ func (m *scriptedMachines) Ready(_ context.Context, host string) (*state.HostSlo
 func presentSessions(t *testing.T) (*state.State, *scriptedMachines, sessionstore.Presence) {
 	t.Helper()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	for _, recorded := range []state.Session{
+	recorded := []state.Session{
 		{Name: keptSession, ChannelID: "chan-kept", Worktree: "/work/kept"},
 		{Name: awaySession, ChannelID: "chan-away", Host: buildHost, Project: "app"},
-	} {
-		if err := store.AddSessionInSlot(recorded, nil); err != nil {
+	}
+	for idx := range recorded {
+		if err := store.AddSessionInSlot(recorded[idx], nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -175,6 +176,21 @@ func TestAPauseIsHeldThenLifted(t *testing.T) {
 	var running pause.Reason
 	if lifted, _ := sessions.Find(keptSession); lifted.Paused != running {
 		t.Fatalf("paused = %v after the lift, want none", lifted.Paused)
+	}
+}
+
+func TestAMissingFolderLeavesABudgetPauseItsReason(t *testing.T) {
+	store, _, sessions := presentSessions(t)
+	if err := store.SetPausedReason(keptSession, pause.Cost); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(string, pause.Reason) error{sessions.Hold, sessions.Lift} {
+		if err := change(keptSession, pause.WorkdirGone); err != nil {
+			t.Fatal(err)
+		}
+		if paused, _ := sessions.Find(keptSession); paused.Paused != pause.Cost {
+			t.Fatalf("paused = %v, want the budget pause kept", paused.Paused)
+		}
 	}
 }
 

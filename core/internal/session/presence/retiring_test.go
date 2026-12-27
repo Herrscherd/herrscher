@@ -1,6 +1,7 @@
 package presence
 
 import (
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -154,16 +155,20 @@ func TestTeardownOverrunWarnsOnlyForTheSessionStillStopping(t *testing.T) {
 		r.awaitRetired(window, retired)
 		awaitWarningsQuiet(t, r.Keeper)
 
-		out := warnings.String()
-		if named := strings.Count(out, `"blocked"`); named != 1 {
-			t.Fatalf("the blocked session was named %d times in the overrun warnings, want 1:\n%s", named, out)
-		}
-		for _, name := range names[1:] {
-			if strings.Contains(out, `"`+name+`"`) {
-				t.Fatalf("session %s stopped in time but got an overrun warning:\n%s", name, out)
-			}
-		}
+		requireOverrunNamesOnly(t, warnings.String(), names[0], names[1:])
 	})
+}
+
+func requireOverrunNamesOnly(t *testing.T, told, stuck string, healthy []string) {
+	t.Helper()
+	if named := strings.Count(told, strconv.Quote(stuck)); named != 1 {
+		t.Fatalf("the blocked session was named %d times in the overrun warnings, want 1:\n%s", named, told)
+	}
+	for _, name := range healthy {
+		if strings.Contains(told, strconv.Quote(name)) {
+			t.Fatalf("session %s stopped in time but got an overrun warning:\n%s", name, told)
+		}
+	}
 }
 
 func TestRetiringSharesOneGraceBetweenHaltAndTeardown(t *testing.T) {

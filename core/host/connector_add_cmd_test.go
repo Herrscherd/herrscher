@@ -731,3 +731,12 @@ func TestNoConversationOfAnyGatewayReceivesAHostNotice(t *testing.T) {
 		t.Fatalf("the operator channel received a host notice that never went through it: %q", private)
 	}
 }
+
+func requireDispatchFree(t *testing.T, h *hub, held string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if err := h.presence.Reconciling(ctx, func(context.Context) error { return nil }); err != nil {
+		t.Fatalf("%s: %v", held, err)
+	}
+}

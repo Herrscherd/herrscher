@@ -148,8 +148,8 @@ func missingFolder(t *testing.T, r *rig, name string) string {
 	return folder
 }
 
-func pausedReason(r *rig, name string) pause.Reason {
-	sess, _ := r.records.Find(name)
+func pauseOfTheHomeless(r *rig) pause.Reason {
+	sess, _ := r.records.Find("homeless")
 	return sess.Paused
 }
 
@@ -159,7 +159,7 @@ func TestASessionWhoseFolderIsGoneIsPausedAndRefused(t *testing.T) {
 
 	reconcileNow(t, r)
 
-	if got := pausedReason(r, "homeless"); got != pause.WorkdirGone {
+	if got := pauseOfTheHomeless(r); got != pause.WorkdirGone {
 		t.Fatalf("paused = %v, want the session paused for its missing folder", got)
 	}
 	assertRefusedReprises(t, r, "homeless", ErrWorkdirGone)
@@ -177,7 +177,7 @@ func TestAFolderThatComesBackLiftsOnlyItsOwnPause(t *testing.T) {
 			r.records.change("homeless", func(sess *Session) { sess.Paused = paused.before })
 
 			reconcileNow(t, r)
-			if got := pausedReason(r, "homeless"); got != paused.during {
+			if got := pauseOfTheHomeless(r); got != paused.during {
 				t.Fatalf("paused while the folder is gone = %v, want %v", got, paused.during)
 			}
 
@@ -185,7 +185,7 @@ func TestAFolderThatComesBackLiftsOnlyItsOwnPause(t *testing.T) {
 				t.Fatal(err)
 			}
 			reconcileNow(t, r)
-			if got := pausedReason(r, "homeless"); got != paused.after {
+			if got := pauseOfTheHomeless(r); got != paused.after {
 				t.Fatalf("paused once the folder is back = %v, want %v", got, paused.after)
 			}
 			if got := r.bridges.started.all(); len(got) != 1 {
@@ -205,7 +205,7 @@ func TestAStaleFolderPauseDoesNotLiftABudgetPause(t *testing.T) {
 	if err := r.admitWorkdir(stale); err != nil {
 		t.Fatalf("admitting a session whose folder is there = %v", err)
 	}
-	if got := pausedReason(r, "homeless"); got != pause.Cost {
+	if got := pauseOfTheHomeless(r); got != pause.Cost {
 		t.Fatalf("paused = %v, want the budget pause kept against a stale snapshot", got)
 	}
 }

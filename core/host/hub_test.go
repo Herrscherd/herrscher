@@ -211,7 +211,7 @@ func TestHubDispatchSetSource(t *testing.T) {
 	}
 }
 
-func newTestHub(t *testing.T, opts ...hubOption) *hub {
+func newTestHub(t *testing.T) *hub {
 	t.Helper()
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
@@ -220,7 +220,7 @@ func newTestHub(t *testing.T, opts ...hubOption) *hub {
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	partDir := t.TempDir()
-	h := newHub(st, sup, nil, partDir, cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, config.PluginWritesAllow, append([]hubOption{withInfos(testInfos(st, partDir))}, opts...)...)
+	h := newHub(st, sup, nil, partDir, cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, config.PluginWritesAllow, withInfos(testInfos(st, partDir)))
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(func() { closeHubSink(t, h) })
 	t.Cleanup(h.presence.StopLive)

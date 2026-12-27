@@ -56,16 +56,21 @@ func TestReconcileRetiresWhatShouldNoLongerRun(t *testing.T) {
 			leave(r.records)
 			reconcileNow(t, r)
 
-			if r.isLive("leaving") {
-				t.Fatal("the session stayed live")
-			}
-			if got := r.bridges.stopped.all(); !slices.Equal(got, []string{"leaving"}) {
-				t.Fatalf("stopped bridges = %v, want the one of the session that left", got)
-			}
-			if want := []farewell{{session: "leaving"}}; !slices.Equal(r.around.closed, want) {
-				t.Fatalf("closed sessions = %v, want %v", r.around.closed, want)
-			}
+			requireLeft(t, r)
 		})
+	}
+}
+
+func requireLeft(t *testing.T, r *rig) {
+	t.Helper()
+	if r.isLive("leaving") {
+		t.Fatal("the session stayed live")
+	}
+	if got := r.bridges.stopped.all(); !slices.Equal(got, []string{"leaving"}) {
+		t.Fatalf("stopped bridges = %v, want the one of the session that left", got)
+	}
+	if want := []farewell{{session: "leaving"}}; !slices.Equal(r.around.closed, want) {
+		t.Fatalf("closed sessions = %v, want %v", r.around.closed, want)
 	}
 }
 
@@ -149,20 +154,22 @@ func assertAtMostOneGrace(t *testing.T, started time.Time) {
 	}
 }
 
+func changeSomethingElse(t *testing.T, r *rig) {
+	t.Helper()
+	ran := false
+	err := r.Reconciling(t.Context(), func(context.Context) error {
+		ran = true
+		return nil
+	})
+	if err != nil || !ran {
+		t.Fatalf("the change ran = %v, err = %v", ran, err)
+	}
+}
+
 func TestStuckBridgesOfArchivedSessionsShareOneGrace(t *testing.T) {
 	operations := map[string]func(t *testing.T, r *rig){
-		"reconcile": reconcileNow,
-		"beside an unrelated change": func(t *testing.T, r *rig) {
-			t.Helper()
-			ran := false
-			err := r.Reconciling(t.Context(), func(context.Context) error {
-				ran = true
-				return nil
-			})
-			if err != nil || !ran {
-				t.Fatalf("the change ran = %v, err = %v", ran, err)
-			}
-		},
+		"reconcile":                  reconcileNow,
+		"beside an unrelated change": changeSomethingElse,
 	}
 	for title, operate := range operations {
 		t.Run(title, func(t *testing.T) {
@@ -344,6 +351,19 @@ func TestRefusedSessionIsOpenedByTheNextReconcile(t *testing.T) {
 	}
 }
 
+func requireRetiredAsUnreachable(t *testing.T, r *rig, told string) {
+	t.Helper()
+	if !strings.Contains(told, "failing") || !strings.Contains(told, errUnreachable.Error()) {
+		t.Fatalf("the failure was not reported to the operator with its session: %q", told)
+	}
+	if r.isLive("failing") {
+		t.Fatal("the session stayed live after it became unreachable")
+	}
+	if got := r.bridges.stopped.all(); len(got) != 1 {
+		t.Fatalf("stops = %d after the failure, want the bridge retired once", len(got))
+	}
+}
+
 func TestUnreachableSessionIsRetiredReportedAndOpenedByTheNextReconcile(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var warnings warntest.Buffer
@@ -360,15 +380,7 @@ func TestUnreachableSessionIsRetiredReportedAndOpenedByTheNextReconcile(t *testi
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		if out := warnings.String(); !strings.Contains(out, "failing") || !strings.Contains(out, errUnreachable.Error()) {
-			t.Fatalf("the failure was not reported to the operator with its session: %q", out)
-		}
-		if r.isLive("failing") {
-			t.Fatal("the session stayed live after it became unreachable")
-		}
-		if got := r.bridges.stopped.all(); len(got) != 1 {
-			t.Fatalf("stops = %d after the failure, want the bridge retired once", len(got))
-		}
+		requireRetiredAsUnreachable(t, r, warnings.String())
 
 		reconcileNow(t, r)
 		if !r.isLive("failing") {

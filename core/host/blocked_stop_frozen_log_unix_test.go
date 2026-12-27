@@ -12,6 +12,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
+func withWarnBudget(limit time.Duration) hubOption {
+	return func(s *hubSetup) { s.hub.warnBudget = limit }
+}
+
 func TestBlockedStopWithAFrozenJournalStaysWithinItsBound(t *testing.T) {
 	const (
 		grace  = 100 * time.Millisecond

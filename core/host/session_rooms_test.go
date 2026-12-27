@@ -4,7 +4,6 @@ import (
 	"context"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -30,15 +29,6 @@ func holdDispatch(t *testing.T, h *hub) func() {
 	})
 	t.Cleanup(release)
 	return release
-}
-
-func requireDispatchFree(t *testing.T, h *hub, held string) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	if err := h.presence.Reconciling(ctx, func(context.Context) error { return nil }); err != nil {
-		t.Fatalf("%s: %v", held, err)
-	}
 }
 
 type occupiedRoom struct {

@@ -53,11 +53,12 @@ type asDevice struct {
 
 func (a asDevice) Dispatch(ctx context.Context, args []string) (string, error) {
 	var res contracts.Result
-	call, err := a.hub.beginDeviceCall(a.who, args)
+	journal := a.hub.deviceJournal()
+	call, err := journal.Begin(a.who, args)
 	if err == nil {
 		res, err = a.hub.Dispatch(authz.WithPrincipal(ctx, a.who.Principal), args)
 	}
-	a.hub.endDeviceCall(ctx, call, err)
+	journal.End(ctx, call, err)
 	return cli.Render(a.messages, res, err, a.hub.WantsJSON(args), a.lang())
 }
 

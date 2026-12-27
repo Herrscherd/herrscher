@@ -23,8 +23,8 @@ type deviceChannels struct {
 }
 
 func (c deviceChannels) ServeCommands(ctx context.Context, conn net.Conn, device devicelink.Identity) {
-	commands := c.hub.deviceCommands(device)
-	server := daemonsocket.Server{Commands: commands, CancelOnHangUp: true, OnMalformed: commands.auditMalformed}
+	malformed := func(ctx context.Context) { c.hub.deviceJournal().Malformed(ctx, device) }
+	server := daemonsocket.Server{Commands: c.hub.deviceCommands(device), CancelOnHangUp: true, OnMalformed: malformed}
 	server.Answer(ctx, conn)
 }
 

@@ -6,13 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/state/mcpview"
+
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
@@ -105,7 +106,7 @@ func newSpokenSignInFixture(t *testing.T, owner, person string, wait time.Durati
 		language:   func() i18n.Language { return spoken },
 		link:       agent.link(),
 		publish:    tap.record,
-		signInDesk: &signInDesk{store: store, keeper: keeper, arrivals: arrivals, notice: notice, limit: wait},
+		signInDesk: &signInDesk{sessions: mcpview.Sessions{Store: store}, catalog: mcpregistry.NewCatalog(store, keeper), arrivals: arrivals, notice: notice, limit: wait},
 	})
 	return signInFixture{store: store, keeper: keeper, arrivals: arrivals, notice: notice, driver: driver, agent: agent, tap: tap}
 }
@@ -275,68 +276,11 @@ func TestUserInterruptEndsTheSuspendedTurn(t *testing.T) {
 	}
 }
 
-func TestSignInIgnoresAnotherPersonsServer(t *testing.T) {
-	fixture := newSignInFixture(t, "sam", signInTestPerson, signInTestWait)
-
-	if outcome := awaitOutcome(t, runAwaitSignIns(context.Background(), fixture.driver)); outcome != signinwait.Ready {
-		t.Fatalf("outcome = %v, want the turn to run: the server belongs to another person", outcome)
-	}
-	if len(fixture.notice.posted) != 0 {
-		t.Fatalf("posted %d notices for another person's server, want none", len(fixture.notice.posted))
-	}
-}
-
 func setSignInServer(t *testing.T, fixture signInFixture, change func(*mcp.Record)) {
 	t.Helper()
 	if _, err := fixture.store.UpdateMCPServer(signInTestServer, change); err != nil {
 		t.Fatalf("UpdateMCPServer: %v", err)
 	}
-}
-
-func requireReadyWithoutNotice(t *testing.T, fixture signInFixture, why string) {
-	t.Helper()
-	if outcome := awaitOutcome(t, runAwaitSignIns(context.Background(), fixture.driver)); outcome != signinwait.Ready {
-		t.Fatalf("outcome = %v, want the turn to run: %s", outcome, why)
-	}
-	if len(fixture.notice.posted) != 0 {
-		t.Fatalf("posted %d notices, want none: %s", len(fixture.notice.posted), why)
-	}
-}
-
-func TestAnUnconnectedRemoteServerWithoutOAuthDoesNotHoldTurns(t *testing.T) {
-	fixture := newSignInFixture(t, "", authz.LocalPersonID, signInTestWait)
-	setSignInServer(t, fixture, func(server *mcp.Record) {
-		server.OAuth, server.Cause, server.Status = nil, "", mcp.StatusPending
-	})
-
-	requireReadyWithoutNotice(t, fixture, "a remote server without OAuth is left to mcp connect")
-}
-
-func TestAConnectedRemoteServerWithoutOAuthDoesNotHoldTurns(t *testing.T) {
-	fixture := newSignInFixture(t, "", authz.LocalPersonID, signInTestWait)
-	setSignInServer(t, fixture, func(server *mcp.Record) {
-		server.OAuth, server.Cause, server.Status = nil, "", mcp.StatusConnected
-	})
-
-	requireReadyWithoutNotice(t, fixture, "a connected remote server is served")
-}
-
-func TestAnUnreachableRemoteServerWithoutOAuthDoesNotHoldTurns(t *testing.T) {
-	fixture := newSignInFixture(t, "", authz.LocalPersonID, signInTestWait)
-	setSignInServer(t, fixture, func(server *mcp.Record) {
-		server.OAuth, server.Cause, server.Status = nil, "unreachable", mcp.StatusFailed
-	})
-
-	requireReadyWithoutNotice(t, fixture, "an unreachable server without OAuth is reported through its failed state")
-}
-
-func TestAnUnavailableOAuthProviderDoesNotHoldTurns(t *testing.T) {
-	fixture := newSignInFixture(t, "", authz.LocalPersonID, signInTestWait)
-	setSignInServer(t, fixture, func(server *mcp.Record) {
-		server.Cause, server.Status = mcpregistry.CauseOAuthUnavailable, mcp.StatusFailed
-	})
-
-	requireReadyWithoutNotice(t, fixture, "a provider that does not answer is reported through its failed state")
 }
 
 func TestAnOAuthServerWithoutTokenHoldsTheFirstTurn(t *testing.T) {

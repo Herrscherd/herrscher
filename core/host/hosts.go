@@ -100,18 +100,12 @@ func configuredTailnetPort(messages *clitext.Messages) (int, error) {
 	return cfg.DeviceTailscale.Port, nil
 }
 
-type hostWatch struct {
-	hosts *fleet.Watch
-}
-
-func newHostWatch(store *state.State, dialer fleet.Dialer, notices *sessionNotices) hostWatch {
+func newHostWatch(store *state.State, dialer fleet.Dialer, notices *sessionNotices) *fleet.Watch {
 	answers := func(ctx context.Context, host fleet.Host) bool { return fleet.Answers(ctx, dialer, host) }
-	return hostWatch{hosts: fleet.NewWatch(store, answers, func(name string) {
+	return fleet.NewWatch(store, answers, func(name string) {
 		notices.fleet(contracts.Notice{Code: contracts.CodeHostOffline, Args: []contracts.Arg{contracts.Text("Host", name)}})
-	})}
+	})
 }
-
-func (w hostWatch) run(ctx context.Context) { w.hosts.Run(ctx) }
 
 func warnCatalog(out io.Writer, messages *clitext.Messages, lang languageSource, key clitext.Key, params clitext.Params) {
 	obs.LogWriteFailure(fmt.Fprintln(warnsink.Writer(out), messages.For(lang()).Text(key, params)))

@@ -3,60 +3,38 @@ package host
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/internal/devicelink"
-	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
-	"github.com/Herrscherd/herrscher/core/internal/obs"
-	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/devices/audit"
+	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
-
-const unknownVerb = "unknown"
 
 type commandExporter interface {
 	ExportCommand(context.Context, otelexport.Command)
 }
 
-type deviceCall struct {
-	who     devicelink.Identity
-	name    string
-	role    authz.Holder
-	verb    string
-	subverb string
-	started time.Time
-}
-
-func (h *hub) instant() time.Time {
-	if h.now == nil {
-		return time.Now()
+func (h *hub) deviceJournal() *audit.Journal {
+	needs := audit.Needs{
+		Now:     h.now,
+		Holder:  accessview.Of(h.st).Holder,
+		Resolve: h.resolvedPath,
+		Judge:   commandOutcomeOf,
+		Metrics: h.metrics,
 	}
-	return h.now()
-}
-
-func (h *hub) beginDeviceCall(who devicelink.Identity, args []string) (deviceCall, error) {
-	path := h.resolvedPath(args)
-	role, err := accessview.Of(h.st).Holder(who.Principal)
-	call := deviceCall{
-		who:     who,
-		name:    h.deviceName(who.Device),
-		role:    role,
-		verb:    unknownVerb,
-		started: h.instant(),
+	if needs.Now == nil {
+		needs.Now = time.Now
 	}
-	if len(path) > 0 {
-		call.verb = path[0]
+	if h.st != nil {
+		needs.Devices = h.st
 	}
-	if len(path) > 1 {
-		call.subverb = path[1]
+	if h.deviceSpans != nil {
+		needs.Export = exportTo(h.deviceSpans)
 	}
-	return call, err
+	return audit.New(needs)
 }
 
 func (h *hub) resolvedPath(args []string) []string {
@@ -70,70 +48,33 @@ func (h *hub) resolvedPath(args []string) []string {
 	return path
 }
 
-func (h *hub) deviceName(deviceID devices.DeviceID) string {
-	if h.st == nil {
-		return ""
+func exportTo(spans commandExporter) func(context.Context, audit.Record) {
+	return func(ctx context.Context, record audit.Record) {
+		spans.ExportCommand(ctx, otelexport.Command{
+			Device:  record.Device,
+			Name:    record.Name,
+			Role:    record.Role,
+			Route:   record.Route,
+			Verb:    record.Verb,
+			Subverb: record.Subverb,
+			Outcome: string(record.Outcome),
+			Failed:  record.Outcome == audit.Errored,
+			Started: record.Started,
+			Ended:   record.Ended,
+		})
 	}
-	name := ""
-	h.st.ViewDevices(func(registry *devices.Registry) {
-		if device, found := registry.Find(deviceID); found {
-			name = device.Name
-		}
-	})
-	return name
 }
 
-func (h *hub) endDeviceCall(ctx context.Context, call deviceCall, err error) {
-	h.recordDeviceCall(ctx, call, commandOutcomeOf(err))
-}
-
-func (h *hub) recordDeviceCall(ctx context.Context, call deviceCall, outcome otelexport.CommandOutcome) {
-	ended := h.instant()
-	role := call.role.String()
-	slog.Info(
-		"device command",
-		"device", call.who.Device.String(),
-		"name", call.name,
-		"role", role,
-		"route", call.who.Route,
-		"verb", call.verb,
-		"subverb", call.subverb,
-		"outcome", string(outcome),
-		"duration", ended.Sub(call.started),
-	)
-	h.metrics.DeviceCommand(string(outcome), role)
-	if h.deviceSpans == nil {
-		return
-	}
-	h.deviceSpans.ExportCommand(ctx, otelexport.Command{
-		Device:  call.who.Device.String(),
-		Name:    call.name,
-		Role:    role,
-		Route:   call.who.Route,
-		Verb:    call.verb,
-		Subverb: call.subverb,
-		Outcome: outcome,
-		Started: call.started,
-		Ended:   ended,
-	})
-}
-
-func (a asDevice) auditMalformed(ctx context.Context) {
-	call, err := a.hub.beginDeviceCall(a.who, nil)
-	a.hub.recordDeviceCall(ctx, call, otelexport.CommandErrored)
-	obs.LogCleanup(err)
-}
-
-func commandOutcomeOf(err error) otelexport.CommandOutcome {
+func commandOutcomeOf(err error) audit.Outcome {
 	switch {
 	case err == nil:
-		return otelexport.CommandAccepted
+		return audit.Accepted
 	case errors.Is(err, admission.ErrHumanAnswerRole):
-		return otelexport.CommandRefusedHuman
+		return audit.RefusedHuman
 	case isRoleRefusal(err):
-		return otelexport.CommandRefusedByRole
+		return audit.RefusedByRole
 	}
-	return otelexport.CommandErrored
+	return audit.Errored
 }
 
 func isRoleRefusal(err error) bool {

@@ -11,6 +11,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/state/mcpview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -339,8 +341,8 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	hostDesk := newHostDesk(sessions.messages, options, hostState)
 	moves := newSessionMover(ctx, moveAssembly{messages: sessions.messages, lang: options.live.Get, store: hostState, sessions: sessions, supervisor: sup, placer: placer, accounts: hostDesk, partDir: partDir, approvals: approvals})
 	mcpServers := newMCPRegistry(
-		mcpAgents{messages: sessions.messages, lang: options.live.Get, agents: agents},
-		mcpSessions{messages: sessions.messages, lang: options.live.Get, store: hostState, table: sessions, refresher: folders},
+		mcpAgents{agents: agents},
+		mcpSessions{Sessions: mcpview.Sessions{Store: hostState}, table: sessions, folders: folders},
 		keeper, mcpMeasurer,
 	)
 	err = mountMCPFamily(reg, sessions.messages, options.live.Get, mcpServers)

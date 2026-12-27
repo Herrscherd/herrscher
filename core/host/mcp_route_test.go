@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/state/mcpview"
+
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
@@ -19,8 +21,8 @@ func mcpCommandsOver(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	messages := clitext.NewMessages()
 	reg := cli.NewRegistry(messages)
-	agents := mcpAgents{messages: messages, lang: testLanguage(), agents: singleAgent{name: "arc"}}
-	sessions := mcpSessions{messages: messages, lang: testLanguage(), store: st, table: newSessionTable(messages, nil, nil)}
+	agents := mcpAgents{agents: singleAgent{name: "arc"}}
+	sessions := mcpSessions{Sessions: mcpview.Sessions{Store: st}, table: newSessionTable(messages, nil, nil)}
 	if err := mountMCPFamily(reg, messages, testLanguage(), newMCPRegistry(agents, sessions, testKeeper(t), mcpweight.NewMeasurer())); err != nil {
 		t.Fatalf("mountMCPFamily: %v", err)
 	}

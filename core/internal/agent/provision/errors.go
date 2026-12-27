@@ -1,7 +1,9 @@
 package provision
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -42,6 +44,11 @@ func (e *RefreshError) Unwrap() error {
 	return e.Err
 }
 
+// Phrase says in lang which session kept its former servers, followed by the reason.
+func (e *RefreshError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.CausedText(lang, agent.Explain(e.Err, ""), clitext.MCPErrRefresh, clitext.Params{clitext.ParamSession: e.Session})
+}
+
 // RollbackError reports a failed change whose previous MCP set could not be put back.
 type RollbackError struct {
 	Cause    error
@@ -56,11 +63,20 @@ func (e *RollbackError) Unwrap() []error {
 	return []error{e.Cause, e.Rollback}
 }
 
+// Phrase says in lang that the previous set is lost, followed by each failure that led there.
+func (e *RollbackError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	causes := clitext.JoinedBranches(e.Cause)
+	if len(causes) == 0 {
+		causes = []error{e.Cause}
+	}
+	again := &refusalError{cause: e.Rollback, key: clitext.MCPErrRollbackAlso}
+	return messages.CausedText(lang, errors.Join(append(slices.Clone(causes), again)...), clitext.MCPErrRollback, nil)
+}
+
 type refusalError struct {
 	cause  error
 	key    clitext.Key
 	params clitext.Params
-	named  bool
 }
 
 func (e *refusalError) Error() string {
@@ -68,9 +84,6 @@ func (e *refusalError) Error() string {
 }
 
 func (e *refusalError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
-	if e.named {
-		return messages.For(lang).Text(e.key, e.params)
-	}
 	return messages.CausedText(lang, e.cause, e.key, e.params)
 }
 
@@ -79,15 +92,16 @@ func (e *refusalError) Unwrap() error {
 }
 
 func agentRefusal(agentName string, cause error) error {
-	if key, params, named := agent.MaterializeProblem(cause, agentName); named {
-		return &refusalError{cause: cause, key: key, params: params, named: true}
-	}
-	return &refusalError{cause: cause, key: clitext.HostErrProvisionAgent, params: clitext.Params{clitext.ParamAgent: agentName}}
+	return refusal(agent.Explain(cause, agentName), clitext.HostErrProvisionAgent, clitext.Params{clitext.ParamAgent: agentName})
 }
 
 func sessionRefusal(session string, cause error) error {
-	if key, params, named := agent.MaterializeProblem(cause, ""); named {
-		return &refusalError{cause: cause, key: key, params: params, named: true}
+	return refusal(agent.Explain(cause, ""), clitext.HostErrProvisionSession, clitext.Params{clitext.ParamSession: session})
+}
+
+func refusal(explained error, key clitext.Key, params clitext.Params) error {
+	if _, named := errors.AsType[*agent.ProblemError](explained); named {
+		return explained
 	}
-	return &refusalError{cause: cause, key: clitext.HostErrProvisionSession, params: clitext.Params{clitext.ParamSession: session}}
+	return &refusalError{cause: explained, key: key, params: params}
 }

@@ -6,6 +6,8 @@ import (
 	"maps"
 	"os"
 
+	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -41,7 +43,7 @@ type BackendRequest struct {
 	SkillRoot    string
 	LibraryRoot  string
 
-	mcpConfig sessionMCPConfig
+	mcpConfig provision.SessionConfig
 	holder    launchenv.Holder
 }
 
@@ -127,7 +129,7 @@ func applyBackendRequest(settings map[string]string, req BackendRequest, model s
 	setIfPresent(settings, "skill-root", req.SkillRoot)
 	setIfPresent(settings, "library-root", req.LibraryRoot)
 	setIfPresent(settings, "model", model)
-	if env := req.mcpConfig.into(withSessionIdentity(access, req.Session, req.SessionToken)); len(env) > 0 {
+	if env := req.mcpConfig.Into(withSessionIdentity(access, req.Session, req.SessionToken)); len(env) > 0 {
 		settings["env"] = contracts.EncodeEnvSetting(env)
 	}
 }
@@ -151,7 +153,7 @@ func setIfPresent(settings map[string]string, key, value string) {
 	}
 }
 
-func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, token string, mcpConfig sessionMCPConfig, holder launchenv.Holder) (contracts.Backend, error) {
+func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, token string, mcpConfig provision.SessionConfig, holder launchenv.Holder) (contracts.Backend, error) {
 	dir := seedBackendDir(sess)
 	return buildBackendFor(ctx, messages, BackendRequest{
 		Vendor:       sess.Vendor,

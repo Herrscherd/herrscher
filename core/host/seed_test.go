@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
@@ -35,7 +37,7 @@ func newSeedBackend(ctx context.Context, messages *clitext.Messages, sess state.
 }
 
 func newSeedBackendOn(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy, models *modelcatalog.Discovery) (contracts.Backend, error) {
-	return newSeedBackendWithToken(ctx, messages, sess, keys, models, newLimitsCache(), "", sessionMCPConfig{}, nil)
+	return newSeedBackendWithToken(ctx, messages, sess, keys, models, newLimitsCache(), "", provision.SessionConfig{}, nil)
 }
 
 func TestBuildBackendForSelectsByVendor(t *testing.T) {

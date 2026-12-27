@@ -2,15 +2,12 @@ package host
 
 import (
 	"context"
-	"errors"
 	"io"
 	"maps"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -97,7 +94,7 @@ func searchThroughAPluginVerb(t *testing.T, source memorylink.Source) (string, e
 func searchThroughTheSkillWatch(t *testing.T, source memorylink.Source) (string, error) {
 	t.Helper()
 	notices, _ := recordedNotices()
-	hits, err := newSkillWatch(source, notices).search(t.Context())
+	hits, err := newSkillWatch(source, notices).Skills(t.Context())
 	if err != nil {
 		return "", err
 	}
@@ -207,40 +204,6 @@ func TestTheDaemonClosesTheRemoteMemoryWhenItStops(t *testing.T) {
 	if !mem.closed.Load() {
 		t.Fatal("the daemon stopped without closing its connection to the remote memory")
 	}
-}
-
-type recoveringMemory struct {
-	heldMemory
-
-	failures int
-}
-
-func (r *recoveringMemory) Borrow(ctx context.Context) (contracts.Memory, io.Closer, error) {
-	if r.failures > 0 {
-		r.failures--
-		return nil, nil, errors.New("the remote memory is unreachable")
-	}
-	return r.heldMemory.Borrow(ctx)
-}
-
-func TestTheSkillWatchOutlivesAnUnreachableMemory(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		notices, got := recordedNotices()
-		mem := &skillsInMemory{}
-		ctx, cancel := context.WithCancel(t.Context())
-		var watching sync.WaitGroup
-		watching.Go(func() {
-			newSkillWatch(&recoveringMemory{heldMemory: heldMemory{mem}, failures: 1}, notices).run(ctx)
-		})
-		time.Sleep(skillWatchEvery + time.Minute)
-		mem.add(contracts.Node{Key: "skill/fresh", Kind: contracts.KindSkill, Meta: map[string]string{contracts.MetaState: contracts.StateActive}})
-		time.Sleep(skillWatchEvery)
-		cancel()
-		watching.Wait()
-		if len(*got) != 1 {
-			t.Fatalf("skill notices = %d, want 1 for the skill created once the memory answered: %+v", len(*got), *got)
-		}
-	})
 }
 
 func firstKey(ctx context.Context, t *testing.T, mem contracts.Memory) string {

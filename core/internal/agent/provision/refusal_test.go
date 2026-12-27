@@ -3,6 +3,7 @@ package provision_test
 import (
 	"context"
 	"errors"
+	"io"
 	"strings"
 	"testing"
 
@@ -44,6 +45,36 @@ func TestASessionWithoutFolderIsGivenNothing(t *testing.T) {
 	outcome, err := newBench(t, "").desk().Provision(t.Context(), provision.Request{Session: provision.Session{Name: "demo"}, AsksApprovals: true})
 	if err != nil || outcome.HookErr != nil || outcome.Selection.Applied {
 		t.Fatalf("Provision = %+v, %v, want nothing done", outcome, err)
+	}
+}
+
+func TestASetThatCouldNotBePutBackNamesEveryFailure(t *testing.T) {
+	err := &provision.RollbackError{
+		Cause: errors.Join(
+			&provision.RefreshError{Session: "s1", Err: &agent.HandEditedError{Path: ".banyan/settings.json"}},
+			&provision.RefreshError{Session: "s2", Err: errors.New("disk full")},
+		),
+		Rollback: io.ErrUnexpectedEOF,
+	}
+	for lang, wants := range map[i18n.Language][]string{
+		i18n.English: {"could not be put back", ".banyan/settings.json", "s2", "disk full", "Putting it back failed too", "unexpected EOF", "turn off and on again"},
+		i18n.French:  {"n'a pas pu être réinstallé", ".banyan/settings.json", "s2", "disk full", "La réinstallation a aussi échoué", "unexpected EOF", "désactive puis réactive"},
+	} {
+		for _, want := range wants {
+			requireText(t, lang, err, want)
+		}
+	}
+}
+
+func TestEverySessionThatKeptItsFormerServersIsNamed(t *testing.T) {
+	err := errors.Join(
+		&provision.RefreshError{Session: "s1", Err: &agent.HandEditedError{Path: ".banyan/settings.json"}},
+		&provision.RefreshError{Session: "s2", Err: errors.New("disk full")},
+	)
+	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
+		for _, want := range []string{"s1", ".banyan/settings.json", "s2", "disk full"} {
+			requireText(t, lang, err, want)
+		}
 	}
 }
 

@@ -545,7 +545,7 @@ func (m *Messages) CauseDetail(lang i18n.Language, cause error) string {
 }
 
 func (m *Messages) renderCauses(lang i18n.Language, cause error) string {
-	branches := joinedBranches(cause)
+	branches := JoinedBranches(cause)
 	if len(branches) == 0 {
 		return m.causeText(lang, cause)
 	}

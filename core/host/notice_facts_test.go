@@ -8,21 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/ciloop"
 )
-
-func TestTheRedChecksNoticeNamesTheCheckAndItsCounts(t *testing.T) {
-	notice := checksRedNotice("alpha", contracts.PullRequest{}, ciloop.Red{Check: "unit", Failed: 2, Total: 9, Counted: true})
-	args := requireArgNames(t, notice, clitext.ParamName, clitext.ParamNumber, clitext.ParamCheck, clitext.ParamFailed, clitext.ParamTotal)
-	if args[clitext.ParamCheck] != "unit" || args[clitext.ParamFailed] != "2" || args[clitext.ParamTotal] != "9" {
-		t.Fatalf("args = %v, want the check unit with 2 failed of 9", args)
-	}
-}
-
-func TestAnUncountedRedChecksNoticeLeavesTheCountsOut(t *testing.T) {
-	notice := checksRedNotice("alpha", contracts.PullRequest{}, ciloop.Red{Check: "unit"})
-	requireArgNames(t, notice, clitext.ParamName, clitext.ParamNumber, clitext.ParamCheck)
-}
 
 func TestTheRecentNoticesKeepTheLastTwoHundredInOrder(t *testing.T) {
 	const bound = 200

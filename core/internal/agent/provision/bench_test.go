@@ -27,6 +27,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	backendfixture.Declare(&contracts.Default)
 	backendfixture.DeclareVendors(&contracts.Default)
 	os.Exit(gitenvtest.RunMain(m))
 }

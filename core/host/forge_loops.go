@@ -51,7 +51,7 @@ func newCILoop(messages *clitext.Messages, lang languageSource, store *state.Sta
 		Seed:     seed,
 		Notify:   notify,
 		Red: func(session string, pull contracts.PullRequest, red ciloop.Red) {
-			notices.fleetAbout(session, checksRedNotice(session, pull, red))
+			notices.fleetAbout(session, red.Notice(session, pull))
 		},
 		Entropy: cryptorand.Reader,
 		Limit:   forgeLimit,

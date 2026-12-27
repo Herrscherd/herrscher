@@ -53,12 +53,16 @@ func TestTheDeviceAuditKeepsTheVerbOfAMountedLeafGivenArgumentsItCannotParse(t *
 	if _, err := reg.Dispatch(context.Background(), args); err == nil {
 		t.Fatal("the arguments parse, the test proves nothing about unparseable arguments")
 	}
-	call, err := h.beginDeviceCall(devicelink.Identity{Principal: authz.Principal{ID: "chat:2"}, Route: devices.RouteLocal}, args)
+	spans := &recordedCommands{}
+	h.deviceSpans = spans
+	journal := h.deviceJournal()
+	call, err := journal.Begin(devicelink.Identity{Principal: authz.Principal{ID: "chat:2"}, Route: devices.RouteLocal}, args)
 	if err != nil {
-		t.Fatalf("beginDeviceCall: %v", err)
+		t.Fatalf("Begin: %v", err)
 	}
-	if call.verb != "ui" || call.subverb != "prefs" {
-		t.Fatalf("the device audit recorded %q %q for a mounted leaf, want ui prefs", call.verb, call.subverb)
+	journal.End(t.Context(), call, nil)
+	if command := requireOneCommand(t, spans); command.Verb != "ui" || command.Subverb != "prefs" {
+		t.Fatalf("the device audit recorded %q %q for a mounted leaf, want ui prefs", command.Verb, command.Subverb)
 	}
 }
 

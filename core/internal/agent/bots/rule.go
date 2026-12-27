@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,17 +19,27 @@ const (
 	triggerMention = "mentions"
 	triggerReply   = "replies"
 	triggerPrivate = "private"
-	limitAdmitted  = "whole numbers from 0"
 )
 
 // ErrNegativeLimit reports a limit below zero, where zero already means no limit.
 var ErrNegativeLimit = errors.New("a bot limit is a whole number, zero or more")
 
-// ValueError reports a value a bot rule does not accept, with a description of the values it does accept.
+// Expectation says what a value must be when it is not one of the listed choices.
+type Expectation int
+
+// Expectation kinds, where ExpectsChoice means one of the ValueError choices.
+const (
+	ExpectsChoice Expectation = iota
+	ExpectsWhole
+	ExpectsAmount
+)
+
+// ValueError reports a value a bot rule does not accept, with the choices it does accept or the kind of number it must be.
 type ValueError struct {
 	Field    string
 	Value    string
 	Admitted []string
+	Expects  Expectation
 }
 
 func (e *ValueError) Error() string {
@@ -42,13 +53,23 @@ type Triggers struct {
 	Private  bool `json:"private"`
 }
 
-// Rule is how an agent answers on one gateway. Hourly and PerMinute are zero when no limit applies.
+// Rule is how an agent answers on one gateway. Hourly, PerMinute and Daily are zero when no limit applies; Daily is in dollars.
 type Rule struct {
 	Active    bool     `json:"active"`
 	AnswersTo Triggers `json:"answersTo"`
 	Hourly    int      `json:"hourly"`
 	PerMinute int      `json:"perMinute"`
+	Daily     float64  `json:"daily"`
 }
+
+// Unlimited is the rule without its limits, the one that applies to the operator.
+func (r Rule) Unlimited() Rule {
+	r.Hourly, r.PerMinute, r.Daily = 0, 0, 0
+	return r
+}
+
+// Capped reports whether the rule holds a daily spending cap.
+func (r Rule) Capped() bool { return r.Daily > 0 }
 
 // DefaultRule is the rule of an agent that has no rule file: active, answering every trigger, without limits.
 func DefaultRule() Rule {
@@ -138,7 +159,16 @@ func (t Triggers) with(name string) Triggers {
 func ParseLimit(field, text string) (int, error) {
 	value, err := strconv.Atoi(strings.TrimSpace(text))
 	if err != nil || value < 0 {
-		return 0, &ValueError{Field: field, Value: text, Admitted: []string{limitAdmitted}}
+		return 0, &ValueError{Field: field, Value: text, Expects: ExpectsWhole}
+	}
+	return value, nil
+}
+
+// ParseAmount reads a sum of dollars, where zero removes the cap.
+func ParseAmount(field, text string) (float64, error) {
+	value, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
+	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) || value < 0 {
+		return 0, &ValueError{Field: field, Value: text, Expects: ExpectsAmount}
 	}
 	return value, nil
 }
@@ -154,7 +184,7 @@ func Decode(raw []byte) (Rule, error) {
 	if err := json.Unmarshal(raw, &rule); err != nil {
 		return Rule{}, fmt.Errorf("bot rule file: %w", err)
 	}
-	if rule.Hourly < 0 || rule.PerMinute < 0 {
+	if rule.Hourly < 0 || rule.PerMinute < 0 || rule.Daily < 0 {
 		return Rule{}, ErrNegativeLimit
 	}
 	return rule, nil

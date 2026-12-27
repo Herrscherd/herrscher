@@ -17154,12 +17154,17 @@
   {
     "id": "cli.help.param.bot.set.hourly",
     "description": "Aide du paramètre --hourly de la commande bot set",
-    "other": "messages acceptés par heure ; 0 retire la limite"
+    "other": "messages acceptés par heure pour chaque personne ; 0 retire la limite"
   },
   {
     "id": "cli.help.param.bot.set.per_minute",
     "description": "Aide du paramètre --per-minute de la commande bot set",
-    "other": "messages acceptés par minute ; 0 retire la limite"
+    "other": "messages acceptés par minute, toutes personnes confondues ; 0 retire la limite"
+  },
+  {
+    "id": "cli.help.param.bot.set.daily",
+    "description": "Aide du paramètre --daily de la commande bot set",
+    "other": "dollars que le bot peut dépenser par jour, compté depuis minuit local ; 0 retire le plafond"
   },
   {
     "id": "cli.host.bot.set",
@@ -17179,6 +17184,16 @@
   {
     "id": "cli.host.err.bot_nothing",
     "description": "Réponse d'une commande de l'hôte, rien à régler",
-    "other": "rien à régler : donne --active, --answers-to, --hourly ou --per-minute"
+    "other": "rien à régler : donne --active, --answers-to, --hourly, --per-minute ou --daily"
+  },
+  {
+    "id": "cli.host.err.bot_whole",
+    "description": "Réponse d'une commande de l'hôte, limite de bot qui n'est pas un entier à partir de 0, Field nomme l'option, Value le texte donné",
+    "other": "{{.Field}} accepte un nombre entier à partir de 0, pas {{.Value}}"
+  },
+  {
+    "id": "cli.host.err.bot_amount",
+    "description": "Réponse d'une commande de l'hôte, plafond journalier de bot qui n'est pas un montant en dollars à partir de 0, Field nomme l'option, Value le texte donné",
+    "other": "{{.Field}} accepte un montant en dollars à partir de 0, pas {{.Value}}"
   }
 ]

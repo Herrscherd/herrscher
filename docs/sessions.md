@@ -1339,19 +1339,29 @@ nowhere, so a bad file cannot make an agent talk everywhere.
 `herrscher bot list --json` returns `{"bots":[…]}`, one row per agent and gateway
 that has its own bot token or a saved rule: `agent`, `gateway`, `active`,
 `answers` (messages accepted in the last 7 days), `vendor`, `model`, `account`,
-`answersTo` (the triggers answered), `hourly` and `perMinute` (`null` when no
-limit applies). An agent without a rule answers every trigger, without limits.
+`answersTo` (the triggers answered), `hourly`, `perMinute` and `daily` (`null` when
+no limit applies), `persona` (the agent's soul, as `agent list` shows it) and
+`pending` (the approvals waiting in the bot's sessions on that gateway). An agent
+without a rule answers every trigger, without limits. Two fields are not listed:
+`readOnly`, because no read mode exists for a bot, and the host roles, which belong
+to people and not to bots.
 
 `herrscher bot set rin discord --active off` sets how `rin` answers on `discord`.
 It takes `--active on|off`, `--answers-to mentions,replies,private` (empty answers
-to nothing), `--hourly N` and `--per-minute N` (0 removes the limit). The name and
+to nothing), `--hourly N`, `--per-minute N` and `--daily DOLLARS` (0 removes the limit). The name and
 the gateway can also be given as the two operands, in that order. At least one
 setting is needed, and a value the command does not accept refuses the whole change,
 which then writes nothing. The gateway must run here. `active off` silences the
 agent on that gateway at once, and an agent that is off or does not answer a trigger
-drops that message in silence. The limits apply to unlinked people only: an operator
-is never counted nor limited, and neither is the terminal. A refused message is not
-counted.
+drops that message in silence. The operator and the terminal are counted but never
+limited; every other linked person and every guest is limited. `--hourly` counts one
+person at a time and `--per-minute` counts all people together. `--daily` caps what
+the bot's sessions on that gateway spend since local midnight, read from the usage
+ledger: once reached, messages are dropped in silence until midnight. The cost lands
+after the reply, so the cap is best-effort, and when the usage cannot be read the
+message is let through and logged. A message is counted when it is accepted and
+given back when the send fails, so a failed send is not counted. A refused message
+is not counted.
 
 `herrscher agent soul history <name> --json` returns the versions of the persona
 as `[{"soul","createdAt"}]`, the newest first. Each `set-soul` that changes the

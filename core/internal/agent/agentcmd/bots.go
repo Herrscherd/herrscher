@@ -3,6 +3,7 @@ package agentcmd
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -23,6 +24,7 @@ const (
 	paramAnswers = "answers-to"
 	paramHourly  = "hourly"
 	paramPerMin  = "per-minute"
+	paramDaily   = "daily"
 )
 
 var errNothingToSet = localized.NewSentinel(clitext.HostErrBotNothing, "nothing to set")
@@ -40,6 +42,9 @@ type botView struct {
 	AnswersTo []string `json:"answersTo"`
 	Hourly    *int     `json:"hourly"`
 	PerMinute *int     `json:"perMinute"`
+	Daily     *float64 `json:"daily"`
+	Persona   string   `json:"persona"`
+	Pending   int      `json:"pending"`
 }
 
 type botList struct {
@@ -57,7 +62,8 @@ func (c commands) botFamily() (contracts.FamilyNode, error) {
 			Param(paramActive, clitext.CmdParamBotActive, false).
 			Param(paramAnswers, clitext.CmdParamBotAnswersTo, false).
 			Param(paramHourly, clitext.CmdParamBotHourly, false).
-			Param(paramPerMin, clitext.CmdParamBotPerMinute, false),
+			Param(paramPerMin, clitext.CmdParamBotPerMinute, false).
+			Param(paramDaily, clitext.CmdParamBotDaily, false),
 	)
 	return node, errors.Join(failures...)
 }
@@ -71,12 +77,14 @@ func (c commands) listBots(_ context.Context, _ contracts.Input) (contracts.Resu
 	for index := range listed {
 		gateways, err := c.Agents.BotGateways(listed[index].Agent.Name)
 		if err != nil {
-			return contracts.Result{}, err
+			slog.Warn("bot gateways not listed", "agent", listed[index].Agent.Name, "err", err)
+			continue
 		}
 		for _, gateway := range gateways {
-			view, err := c.botViewOf(&listed[index].Agent, gateway)
+			view, err := c.botViewOf(&listed[index], gateway)
 			if err != nil {
-				return contracts.Result{}, err
+				slog.Warn("bot not listed", "agent", listed[index].Agent.Name, "gateway", gateway, "err", err)
+				continue
 			}
 			views = append(views, view)
 		}
@@ -84,7 +92,8 @@ func (c commands) listBots(_ context.Context, _ contracts.Input) (contracts.Resu
 	return cli.JSONText(botList{Bots: cli.Rows(views)}), nil
 }
 
-func (c commands) botViewOf(current *agent.Agent, gateway string) (botView, error) {
+func (c commands) botViewOf(listed *agent.Listed, gateway string) (botView, error) {
+	current := &listed.Agent
 	rule, err := c.Agents.BotRule(current.Name, gateway)
 	if err != nil {
 		return botView{}, err
@@ -104,7 +113,17 @@ func (c commands) botViewOf(current *agent.Agent, gateway string) (botView, erro
 		AnswersTo: rule.AnswersTo.Names(),
 		Hourly:    limitOrNil(rule.Hourly),
 		PerMinute: limitOrNil(rule.PerMinute),
+		Daily:     amountOrNil(rule.Daily),
+		Persona:   listed.Soul,
+		Pending:   c.pendingOf(current.Name, gateway),
 	}, nil
+}
+
+func (c commands) pendingOf(name, gateway string) int {
+	if c.BotPending == nil {
+		return 0
+	}
+	return c.BotPending(name, gateway)
 }
 
 func limitOrNil(limit int) *int {
@@ -112,6 +131,13 @@ func limitOrNil(limit int) *int {
 		return nil
 	}
 	return &limit
+}
+
+func amountOrNil(amount float64) *float64 {
+	if amount == 0 {
+		return nil
+	}
+	return &amount
 }
 
 func (c commands) setBot(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -171,12 +197,19 @@ func botChanges(input contracts.Input) ([]botRuleChange, error) {
 		}
 		changes = append(changes, func(rule *bots.Rule) { rule.PerMinute = perMinute })
 	}
+	if text, given := input.Lookup(paramDaily); given {
+		daily, err := bots.ParseAmount(paramDaily, text)
+		if err != nil {
+			return nil, err
+		}
+		changes = append(changes, func(rule *bots.Rule) { rule.Daily = daily })
+	}
 	return changes, nil
 }
 
 func (c commands) botRefused(err error) error {
 	if value, found := errors.AsType[*bots.ValueError](err); found {
-		return c.failure(value, clitext.HostErrBotValue, clitext.Params{
+		return c.failure(value, botValueKey(value.Expects), clitext.Params{
 			clitext.ParamField:   value.Field,
 			clitext.ParamValue:   value.Value,
 			clitext.ParamChoices: clitext.Choices(value.Admitted),
@@ -189,4 +222,16 @@ func (c commands) botRefused(err error) error {
 		})
 	}
 	return err
+}
+
+func botValueKey(expects bots.Expectation) clitext.Key {
+	switch expects {
+	case bots.ExpectsWhole:
+		return clitext.HostErrBotWhole
+	case bots.ExpectsAmount:
+		return clitext.HostErrBotAmount
+	case bots.ExpectsChoice:
+		return clitext.HostErrBotValue
+	}
+	return clitext.HostErrBotValue
 }

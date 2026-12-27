@@ -49,8 +49,8 @@ func TestBotGatewaysListsRuleFilesWithoutTheLedgers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ledger: %v", err)
 	}
-	if err := ledger.Admit(bots.DefaultRule(), "someone"); err != nil {
-		t.Fatalf("admit: %v", err)
+	if _, err = ledger.Reserve(bots.DefaultRule(), "someone"); err != nil {
+		t.Fatalf("reserve: %v", err)
 	}
 	gateways, err := store.BotGateways("rin")
 	if err != nil || len(gateways) != 1 || gateways[0] != "chat" {
@@ -88,6 +88,29 @@ func TestSetBotRuleRefusesAGatewayThatDoesNotRunAndWritesNothing(t *testing.T) {
 	rule, err := roster.BotRule("rin", "other")
 	if err != nil || rule != bots.DefaultRule() {
 		t.Fatalf("rule = %+v, %v; want nothing written", rule, err)
+	}
+}
+
+func TestLedgerOfADeletedAgentDoesNotRecreateItsFolder(t *testing.T) {
+	store := NewStore(t.TempDir())
+	if _, err := store.Create(CreateSpec{Name: "rin"}); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	ledger, err := store.BotLedger("rin", "chat")
+	if err != nil {
+		t.Fatalf("ledger: %v", err)
+	}
+	if err := store.Delete("rin"); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	if _, err := ledger.Reserve(bots.DefaultRule(), "someone"); err == nil {
+		t.Fatal("reserve on a deleted agent: want an error")
+	}
+	if _, err := store.BotLedger("rin", "chat"); err == nil {
+		t.Fatal("ledger of a deleted agent: want an error")
+	}
+	if _, found := store.Get("rin"); found {
+		t.Fatal("deleted agent came back")
 	}
 }
 

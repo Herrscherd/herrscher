@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,6 +26,7 @@ const (
 
 // Entry is one message an agent accepted from a person, kept for the limits and the count of the last seven days.
 type Entry struct {
+	ID     string    `json:"id"`
 	At     time.Time `json:"at"`
 	Person string    `json:"person"`
 }
@@ -36,25 +38,43 @@ type Ledger struct {
 	mu   sync.Mutex
 }
 
+// Reservation is a message the ledger counted before it was sent. Release gives the count back when the send fails.
+type Reservation struct {
+	ledger *Ledger
+	id     string
+}
+
 // NewLedger returns the ledger stored at path, reading the time from now.
 func NewLedger(path string, now func() time.Time) *Ledger {
 	return &Ledger{path: path, now: now}
 }
 
-// Admit records a message from person when rule lets it through, and returns [contracts.ErrStaySilent] when a limit refuses it, without recording it.
-func (l *Ledger) Admit(rule Rule, person string) error {
+// Reserve counts a message from person when rule lets it through, and returns [contracts.ErrStaySilent] when a limit refuses it, without counting it.
+func (l *Ledger) Reserve(rule Rule, person string) (Reservation, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
 	entries, err := l.load()
 	if err != nil {
-		return err
+		return Reservation{}, err
 	}
 	entries = keptSince(entries, now.Add(-ledgerRetention))
 	if overLimit(rule, entries, person, now) {
-		return contracts.ErrStaySilent
+		return Reservation{}, contracts.ErrStaySilent
 	}
-	return l.save(append(entries, Entry{At: now, Person: person}))
+	entry := Entry{ID: rand.Text(), At: now, Person: person}
+	if err := l.save(append(entries, entry)); err != nil {
+		return Reservation{}, err
+	}
+	return Reservation{ledger: l, id: entry.ID}, nil
+}
+
+// Release gives back the message a reservation counted, because it was not sent. The zero reservation releases nothing.
+func (r Reservation) Release() error {
+	if r.ledger == nil {
+		return nil
+	}
+	return r.ledger.drop(r.id)
 }
 
 // Count returns how many messages the ledger kept in the last seven days.
@@ -66,6 +86,16 @@ func (l *Ledger) Count() (int, error) {
 		return 0, err
 	}
 	return len(keptSince(entries, l.now().Add(-ledgerRetention))), nil
+}
+
+func (l *Ledger) drop(id string) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	entries, err := l.load()
+	if err != nil {
+		return err
+	}
+	return l.save(slices.DeleteFunc(entries, func(entry Entry) bool { return entry.ID == id }))
 }
 
 func overLimit(rule Rule, entries []Entry, person string, now time.Time) bool {

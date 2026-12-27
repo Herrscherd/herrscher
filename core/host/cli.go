@@ -45,6 +45,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/board"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
+	"github.com/Herrscherd/herrscher/core/internal/session/homenotice"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
@@ -79,7 +80,7 @@ type hostDeps struct {
 	voices     *agent.Directory
 	asked      *consent.Broker
 	lifecycle  sessioncmd.LifecycleNeeds
-	announced  gatewayNotices
+	announced  *homenotice.Teller
 	folders    *provision.Desk
 	homes      *home.Desk
 	seedCoord  *coordinatorSlot
@@ -244,7 +245,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	})
 	desk := newForgeDesk(sessions, options, hostState, seedCoord)
 	sessions.mentionReads = desk
-	announced := newGatewayNotices(sessions.gateways, sessions.notices).withQuiet(sessions.quiet)
+	announced := newHomeNotices(sessions)
 	living := newLifecycleNeeds(sessions.messages, options.live.Get, newLifecycleDesk(ctx, lifecycleAssembly{
 		messages:   sessions.messages,
 		options:    options,

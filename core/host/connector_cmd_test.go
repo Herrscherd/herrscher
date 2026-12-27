@@ -124,7 +124,8 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	}
 	gateway := &operatorGateway{}
 	sessionTab.register(startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}))
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, asked: desk, partDir: partDir, writes: policy, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, connectors: carried.commands, selfRestarts: newSelfRestarts(st)})
+	sessionTab.notices = noticesHeardBy(journaled)
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, asked: desk, partDir: partDir, writes: policy, live: make(map[string]liveSession), sessions: sessionTab, connectors: carried.commands, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	notices.bindOperator(h.operatorChannel())
 	socket := testSocketPath(t, "s1.sock")

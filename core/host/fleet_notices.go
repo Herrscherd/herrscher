@@ -5,9 +5,7 @@ import (
 	"errors"
 	"sync"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 )
@@ -28,14 +26,10 @@ func startFleetWatches(ctx context.Context, watches ...fleetWatch) func() {
 	}
 }
 
-func (n *sessionNotices) fleet(notice contracts.Notice) {
-	n.emit("", contracts.Event{T: eventwire.EventNotice, Notice: &notice})
-}
-
-func newSkillWatch(memories memorylink.Source, notices *sessionNotices) *skilllibrary.Watch {
+func newSkillWatch(memories memorylink.Source, notices *noticefeed.Feed) *skilllibrary.Watch {
 	return skilllibrary.NewWatch(skilllibrary.WatchNeeds{
 		Lend:     memorylink.Lend(memories),
 		NoMemory: func(err error) bool { return errors.Is(err, memorylink.ErrNoPlugin) },
-		Announce: notices.fleet,
+		Announce: notices.Fleet,
 	})
 }

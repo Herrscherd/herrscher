@@ -22,6 +22,7 @@ import (
 type Socket struct {
 	mu      sync.Mutex
 	subs    map[*subscriber]struct{}
+	serving bool
 	closed  bool
 	journal *eventjournal.Journal
 	now     func() time.Time
@@ -191,8 +192,18 @@ func (s *Socket) Close() {
 	s.mu.Unlock()
 }
 
+// Listening reports whether a client can hear what is published: the socket is served and not closed.
+func (s *Socket) Listening() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.serving && !s.closed
+}
+
 // Serve subscribes every connection listener accepts until ctx ends, and returns a channel closed once the listener and the subscriptions are.
 func (s *Socket) Serve(ctx context.Context, listener net.Listener) <-chan struct{} {
+	s.mu.Lock()
+	s.serving = true
+	s.mu.Unlock()
 	released := make(chan struct{})
 	go func() {
 		<-ctx.Done()

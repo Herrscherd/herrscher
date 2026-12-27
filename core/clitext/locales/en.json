@@ -1730,6 +1730,16 @@
     "other": "picked {{.Name}}"
   },
   {
+    "id": "cli.session.shell.exit",
+    "description": "Last line of session shell when the command failed: its exit code",
+    "other": "[exit code {{.Code}}]"
+  },
+  {
+    "id": "cli.session.shell.truncated",
+    "description": "Line of session shell after an output cut at the limit",
+    "other": "[output truncated]"
+  },
+  {
     "id": "cli.session.interrupted",
     "description": "Confirmation of session interrupt: the turn in flight was cancelled",
     "other": "interrupted {{.Name}}"

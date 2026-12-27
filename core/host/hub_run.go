@@ -275,7 +275,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	stopFleet := startFleetWatches(
 		ctx,
 		newHostWatch(store, dialer, sessions.notices),
-		usage.NewQuotaWatch(options.usage.Limits, sessions.notices.fleet),
+		usage.NewQuotaWatch(options.usage.Limits, sessions.notices.Fleet),
 		newSkillWatch(options.memorySource(messages), sessions.notices),
 	)
 	defer stopFleet()
@@ -284,8 +284,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	defer stopTelemetry()
 	sessions.telemetry = telemetry
 	sessions.store = store
-	sessions.relief.oldest = options.usage.OldestDaySpend
-	go sessions.runDayRelief(ctx)
+	go sessions.relief.Run(ctx, options.usage.OldestDaySpend)
 	sessions.quiet = quietGateOf(store, time.Now, runAfter)
 	sessions.ledger = operatorLedgerIn(partDir)
 	sessions.recalls = openMemoryRecalls(options.StatePath, log)
@@ -388,7 +387,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		Messages: messages,
 		Language: options.languageSource(),
 		Now:      clock,
-		Announce: sessions.notices.fleet,
+		Announce: sessions.notices.Fleet,
 		Log:      log,
 		Targets:  settings.issueTargets,
 	})
@@ -423,9 +422,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	resumesStopped := make(chan struct{})
 	go func() {
 		defer close(resumesStopped)
-		resumeAfterSelfRestart(ctx, store, sessions.attemptSeeder(), func(session string) string {
-			return messages.For(runningHub.sessionLanguageSource(session)()).Text(clitext.DaemonRestartResumed, nil)
-		}, sessions.PostponeResume, log)
+		newSelfRestartResumption(runningHub, store, log).Run(ctx)
 	}()
 	monitor.SetSessions(len(store.SnapshotSessions()))
 	bindSessionControl(gws, runningHub)

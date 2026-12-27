@@ -9,7 +9,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
-	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 const (
@@ -63,14 +62,4 @@ func (h *hub) warnOverrun(key clitext.Key, grace time.Duration) {
 
 func (h *hub) warnPersistOverrun(grace time.Duration) {
 	h.warnOverrun(clitext.WarnPersistOverrun, grace)
-}
-
-func (h *hub) appendTranscript(session string, entry transcripts.Entry) error {
-	return h.appendTranscriptWith(h.persists, session, entry)
-}
-
-func (h *hub) appendTranscriptWith(persists *inflight.Writes, session string, entry transcripts.Entry) error {
-	end := persists.Begin()
-	defer end()
-	return transcripts.Append(h.st.Log(), transcripts.Path(h.partDir, session), entry)
 }

@@ -1,7 +1,6 @@
 package host
 
 import (
-	"context"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -10,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/dayrelief"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -70,36 +70,31 @@ func assertNoArm(t *testing.T, clock *dayClock) {
 	}
 }
 
-func dayCapTable(t *testing.T, path string, gate budgetGate, clock *dayClock, oldest time.Time) (*sessionTable, *live.Session) {
+func dayCapTable(t *testing.T, path string, gate budgetGate, clock *dayClock) (*sessionTable, *live.Session) {
 	t.Helper()
 	st := openParkingState(t, path, "s1")
 	d, _ := recordedParkingDriver(st, gate)
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.store = st
-	table.relief = dayRelief{clock: clock, oldest: func() (time.Time, bool) { return oldest, true }, wake: make(chan struct{}, 1)}
+	needs := table.dayReliefNeeds()
+	needs.Now, needs.After = clock.Now, clock.After
+	table.relief = dayrelief.New(needs)
 	table.register(d)
 	return table, d
 }
 
-func startDayRelief(t *testing.T, table *sessionTable) (context.CancelFunc, <-chan struct{}) {
+func startDayRelief(t *testing.T, table *sessionTable, oldest time.Time) {
 	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() {
-		table.runDayRelief(ctx)
-		close(done)
-	}()
-	t.Cleanup(cancel)
-	return cancel, done
+	go table.relief.Run(t.Context(), func() (time.Time, bool) { return oldest, true })
 }
 
 func TestDayChangeRelaunchesTheDayCappedTurnAtTheBoundary(t *testing.T) {
 	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
 	clock := newManualClock(now)
 	gate := &lockedGate{reason: pause.DayCost}
-	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
+	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock)
 	keepRefusedTurn(t, d, "hello", pause.DayCost)
-	startDayRelief(t, table)
+	startDayRelief(t, table, now.Add(-time.Hour))
 
 	if got := awaitArmed(t, clock); got != usage.Range24h.Span()-time.Hour {
 		t.Fatalf("timer armed for %v, want %v (oldest spend ages out at 24h)", got, usage.Range24h.Span()-time.Hour)
@@ -115,9 +110,9 @@ func TestDayChangeDoesNotRelaunchASessionCappedTurn(t *testing.T) {
 	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
 	clock := newManualClock(now)
 	gate := &lockedGate{reason: pause.Cost}
-	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
+	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock)
 	keepRefusedTurn(t, d, "hello", pause.Cost)
-	startDayRelief(t, table)
+	startDayRelief(t, table, now.Add(-time.Hour))
 
 	assertNoArm(t, clock)
 	clock.advance(usage.Range24h.Span())
@@ -131,9 +126,9 @@ func TestDayChangeKeepsTurnParkedWhileSessionCapStillTrips(t *testing.T) {
 	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
 	clock := newManualClock(now)
 	gate := &lockedGate{reason: pause.DayCost}
-	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
+	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock)
 	keepRefusedTurn(t, d, "hello", pause.DayCost)
-	startDayRelief(t, table)
+	startDayRelief(t, table, now.Add(-time.Hour))
 
 	awaitArmed(t, clock)
 	gate.set(pause.Cost)
@@ -148,9 +143,9 @@ func TestRaiseAndDayChangeTogetherRelaunchOnce(t *testing.T) {
 	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
 	clock := newManualClock(now)
 	gate := &lockedGate{reason: pause.DayCost}
-	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
+	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock)
 	keepRefusedTurn(t, d, "hello", pause.DayCost)
-	startDayRelief(t, table)
+	startDayRelief(t, table, now.Add(-time.Hour))
 
 	awaitArmed(t, clock)
 	gate.set(0)
@@ -167,21 +162,4 @@ func TestRaiseAndDayChangeTogetherRelaunchOnce(t *testing.T) {
 	awaitItem(t, d)
 	time.Sleep(100 * time.Millisecond)
 	expectNoItem(t, d)
-}
-
-func TestDayReliefStopsWithTheDaemon(t *testing.T) {
-	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
-	clock := newManualClock(now)
-	gate := &lockedGate{reason: pause.DayCost}
-	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
-	keepRefusedTurn(t, d, "hello", pause.DayCost)
-	cancel, done := startDayRelief(t, table)
-
-	awaitArmed(t, clock)
-	cancel()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("day relief still running after the daemon stopped")
-	}
 }

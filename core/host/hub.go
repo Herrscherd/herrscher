@@ -21,7 +21,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -34,7 +33,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/ctxlock"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
-	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
@@ -43,7 +41,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/openshells"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+	"github.com/Herrscherd/herrscher/core/internal/session/trail"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
@@ -87,10 +87,8 @@ type hub struct {
 	stopped     <-chan struct{}
 	resumeClaim func(state.Session) (func(), error)
 
-	coordinator    *coordination.Coordinator
-	eventPublisher func(session string, event contracts.Event)
-	eventSocket    *eventsocket.Socket
-	shells         openShells
+	coordinator *coordination.Coordinator
+	shells      openshells.Shells
 
 	budget *budget.Budget
 
@@ -124,7 +122,7 @@ type hub struct {
 	relaunchStop     chan struct{}
 	relaunches       inflight.Group
 	acceptFails      inflight.Group
-	persists         *inflight.Writes
+	trail            *trail.Trail
 	checkpoints      checkpointTaker
 	seedBackend      func(context.Context, state.Session) (contracts.Backend, error)
 	models           *modelcatalog.Discovery
@@ -176,14 +174,14 @@ func noResumeClaim(state.Session) (func(), error) {
 }
 
 func (h *hub) bindSessionState() {
-	h.persists = h.sessions.persists
+	h.trail = h.openTrail()
 	h.checkpoints = newRewindDesk(h.st, h.sessions, h.models)
 	if h.st != nil {
 		h.st.OnSessionRenamed(func(oldName, newName string) {
 			h.closes.rename(oldName, newName)
-			h.shells.rename(oldName, newName)
+			h.shells.Rename(oldName, newName)
 		})
-		h.st.OnSessionRemoved(h.shells.forget)
+		h.st.OnSessionRemoved(h.shells.Forget)
 	}
 }
 
@@ -228,10 +226,6 @@ func (h *hub) sessionServer(name string) daemonsocket.Server {
 }
 
 func (h *hub) reportSessionFailure(sess supervisor.Session, stage supervisor.Stage, cause error) {
-	if h.eventPublisher == nil {
-		slog.Warn("session failure not published, no event sink bound yet", "session", sess.Name, "stage", stage, "err", cause)
-		return
-	}
 	if stage == supervisor.StageWorkdir {
 		h.holdWorkdirGone(sess.Name)
 	}
@@ -239,7 +233,7 @@ func (h *hub) reportSessionFailure(sess supervisor.Session, stage supervisor.Sta
 	if !ok {
 		return
 	}
-	h.eventPublisher(sess.Name, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
+	h.sessions.notices.Announce(sess.Name, notice)
 }
 
 func sessionFailureCode(stage supervisor.Stage) contracts.Code {
@@ -358,12 +352,13 @@ func (h *hub) reconciles(args []string) bool {
 }
 
 func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
-	oneShot := h.persists.Child()
+	oneShot := h.sessions.oneShotPersists()
+	left := h.trail.Under(oneShot)
 	return oneShotSeedRuntime{
 		warnings:        h.warnings,
 		messages:        h.messages,
 		sessionLanguage: h.sessionLanguageSource,
-		publish:         h.eventPublisher,
+		publish:         h.sessions.notices.Publish,
 		backend:         h.seedBackend,
 		models:          h.models,
 		sessions:        h.sessions,
@@ -374,16 +369,10 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 		recordUsage: func(ctx context.Context, sess state.Session, records []usage.Record) {
 			h.recordUsageWith(ctx, oneShot, sess, records)
 		},
-		resume: func(session, token string) {
-			h.keepResumeTokenWith(oneShot, session, token)
-		},
-		clearTaskDone: func(session string) {
-			end := oneShot.Begin()
-			defer end()
-			clearTaskDoneIn(h.st)(session)
-		},
+		resume:        left.KeepToken,
+		clearTaskDone: left.ReopenTask,
 		record: func(session string, entry transcripts.Entry) error {
-			err := h.appendTranscriptWith(oneShot, session, entry)
+			err := left.Write(session, entry)
 			if err != nil {
 				warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionSeedTranscript, map[string]any{clitext.ParamName: session})
 			}
@@ -518,25 +507,6 @@ func (h *hub) Scrollback(name string) []contracts.ScrollbackLine {
 	return h.infos.Scrollback(name)
 }
 
-func (h *hub) keepResumeToken(session, token string) {
-	h.keepResumeTokenWith(h.persists, session, token)
-}
-
-func (h *hub) keepResumeTokenOf(origin state.Session, token string) {
-	if !h.sameRunAsStored(origin) {
-		return
-	}
-	h.keepResumeToken(origin.Name, token)
-}
-
-func (h *hub) keepResumeTokenWith(persists *inflight.Writes, session, token string) {
-	end := persists.Begin()
-	defer end()
-	if err := h.st.SetResumeToken(session, token); err != nil {
-		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionResumeToken, map[string]any{clitext.ParamName: session})
-	}
-}
-
 func (h *hub) Resume(name string) error {
 	sess, ok := h.st.FindSession(name)
 	if !ok {
@@ -567,7 +537,7 @@ func (h *hub) Resume(name string) error {
 		if !sess.Archived {
 			return nil
 		}
-		end := h.persists.Begin()
+		end := h.sessions.persists.Begin()
 		defer end()
 		return h.st.ResumeSessionInSlot(name, place)
 	})

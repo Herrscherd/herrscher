@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/memorylink"
+	"github.com/Herrscherd/herrscher/core/scope"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -27,14 +28,18 @@ func provisionSeedScope(ctx context.Context, mem contracts.Memory, project, agen
 	}
 }
 
-func seedOrchestrator(ctx context.Context, memories memorylink.Source, sess state.Session, explicitProject bool, learnedSkills string) (contracts.Orchestrator, io.Closer, error) {
+func seedOrchestrator(ctx context.Context, memories memorylink.Source, sess state.Session, explicitProject bool, learnedSkills scope.LearnedSkills) (contracts.Orchestrator, io.Closer, error) {
 	memProject, memAgent := sess.MemoryRoots()
+	work := scope.Work{
+		Session: sess.Name, Project: memProject, ProjectExplicit: explicitProject, Agent: memAgent,
+		Extractor: sess.Extractor, Journal: sess.Journal, ConsolidateEvery: sess.ConsolidateEvery,
+	}
 	mem, release, err := memories.Borrow(ctx)
 	if err != nil && !errors.Is(err, memorylink.ErrNoPlugin) {
 		return nil, nil, err
 	}
 	provisionSeedScope(ctx, mem, memProject, memAgent)
-	orch, found, err := buildLocalOrchestrator(ctx, obs.NewLogger(os.Stderr, slog.LevelInfo), sess, mem, memProject, memAgent, explicitProject, learnedSkills)
+	orch, found, err := buildLocalOrchestrator(ctx, obs.NewLogger(os.Stderr, slog.LevelInfo), mem, work, learnedSkills)
 	if err != nil {
 		if release != nil {
 			obs.CloseRead(release)
@@ -47,7 +52,7 @@ func seedOrchestrator(ctx context.Context, memories memorylink.Source, sess stat
 	return orch, release, nil
 }
 
-func buildLocalOrchestrator(ctx context.Context, log *slog.Logger, sess state.Session, mem contracts.Memory, memProject, memAgent string, explicitProject bool, learnedSkills string) (contracts.Orchestrator, bool, error) {
+func buildLocalOrchestrator(ctx context.Context, log *slog.Logger, mem contracts.Memory, work scope.Work, learnedSkills scope.LearnedSkills) (contracts.Orchestrator, bool, error) {
 	orchestrators := contracts.Default.Orchestrators()
 	for idx := range orchestrators {
 		plugin := orchestrators[idx]
@@ -58,8 +63,8 @@ func buildLocalOrchestrator(ctx context.Context, log *slog.Logger, sess state.Se
 		if err != nil {
 			return nil, false, err
 		}
-		ApplyOrchestratorScope(&cfg, sess.Name, memProject, memAgent, sess.Extractor, sess.Journal, sess.ConsolidateEvery, explicitProject)
-		ApplyLearnedSkillsDefault(&cfg, learnedSkills)
+		work.Configure(&cfg)
+		learnedSkills.Configure(&cfg)
 		orch, err := NewLocalOrchestrator(ctx, log, plugin, cfg, mem)
 		if err != nil {
 			return nil, false, err

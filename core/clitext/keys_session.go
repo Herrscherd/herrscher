@@ -83,6 +83,8 @@ const (
 	SessionPicked                 = "cli.session.picked"
 	SessionInterrupted            = "cli.session.interrupted"
 	SessionNoTurn                 = "cli.session.no_turn"
+	SessionShellExit              = "cli.session.shell.exit"
+	SessionShellTruncated         = "cli.session.shell.truncated"
 	SessionCompactMergedKept      = "cli.session.compact.merged_kept"
 	SessionCompactMergedReplaced  = "cli.session.compact.merged_replaced"
 	SessionAccountNotice          = "cli.session.account.notice"
@@ -190,6 +192,8 @@ func sessionKeys() map[Key][]string {
 		SessionPicked:                 {ParamName},
 		SessionInterrupted:            {ParamName},
 		SessionNoTurn:                 {ParamName},
+		SessionShellExit:              {ParamCode},
+		SessionShellTruncated:         nil,
 		SessionCompactMergedKept:      {ParamName},
 		SessionCompactMergedReplaced:  {ParamName},
 		SessionAccountNotice:          {ParamName, ParamAccount},

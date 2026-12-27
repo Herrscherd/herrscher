@@ -20,7 +20,7 @@ func (h *hub) failureNotice(sess supervisor.Session, stage supervisor.Stage, cau
 
 func (h *hub) exitNotice(sess supervisor.Session, cause error) (contracts.Notice, bool) {
 	name := sess.Name
-	command := h.shells.take(name)
+	command := h.shells.Take(name)
 	h.st.ClearCheckRun(name)
 	var ceiling *supervisor.MemoryCeilingError
 	if errors.As(cause, &ceiling) {

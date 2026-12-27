@@ -90,7 +90,7 @@ func ceilingOpenDuringShell(t *testing.T, events ...contracts.Event) contracts.N
 	t.Helper()
 	h := exitHub()
 	for i := range events {
-		h.shells.observe("alpha", events[i])
+		h.shells.Observe("alpha", events[i])
 	}
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$")}
 	notice, ok := h.exitNotice(supervisor.Session{Name: "alpha"}, cause)
@@ -110,7 +110,7 @@ func TestACeilingNamesTheShellCommandRunningWhenItStopped(t *testing.T) {
 
 func TestACeilingWithALimitNamesTheShellCommandToo(t *testing.T) {
 	h := exitHub()
-	h.shells.observe("alpha", shellStarted("c1", "go test -count=1 ./core/..."))
+	h.shells.Observe("alpha", shellStarted("c1", "go test -count=1 ./core/..."))
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$"), Limit: 4096, Bounded: true}
 	notice, ok := h.exitNotice(supervisor.Session{Name: "alpha"}, cause)
 	if !ok {

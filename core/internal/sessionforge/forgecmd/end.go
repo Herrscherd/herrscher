@@ -89,8 +89,7 @@ func localText(messages *clitext.Messages, language i18n.Language, ended session
 	return say(messages, language, clitext.SessionEndLocalKept, branch)
 }
 
-// RetiredText tells what became of the branches of a session that closed after its pull request merged.
-func RetiredText(messages *clitext.Messages, language i18n.Language, ended sessionforge.Ended) (string, error) {
+func retiredText(messages *clitext.Messages, language i18n.Language, ended sessionforge.Ended) (string, error) {
 	remote, err := remoteText(messages, language, ended)
 	if err != nil {
 		return "", err
@@ -102,8 +101,7 @@ func RetiredText(messages *clitext.Messages, language i18n.Language, ended sessi
 	return remote + "\n" + local, nil
 }
 
-// RetirementRefused tells that the branches of a session that closed are kept, with the reason they could not be deleted.
-func RetirementRefused(messages *clitext.Messages, language i18n.Language, session string, cause error) (string, error) {
+func retirementRefused(messages *clitext.Messages, language i18n.Language, session string, cause error) (string, error) {
 	kept, err := say(messages, language, clitext.SessionCloseRetireRefused, clitext.Params{clitext.ParamName: session})
 	if err != nil {
 		return "", err

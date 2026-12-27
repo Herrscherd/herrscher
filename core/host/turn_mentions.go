@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -34,7 +33,7 @@ func (t *sessionTable) readMentions(ctx context.Context, session string, inbound
 	workspaces := workplaceview.Workspaces{Store: t.store}
 	own := t.store.SessionProjectName(session)
 	return t.mentionReads.MentionFacts(reader, mentions, func(ctx context.Context, place string) (string, bool) {
-		target, ok := mentionTarget(workspaces.Projects(), own, place)
+		target, ok := worktree.TargetAt(workspaces.Projects(), own, place)
 		if !ok {
 			return "", false
 		}
@@ -52,31 +51,4 @@ func asAuthor(ctx context.Context, inbound contracts.Inbound) (context.Context, 
 		return ctx, false
 	}
 	return authz.WithPrincipal(ctx, authz.Principal{ID: gateway + ":" + inbound.AuthorID}), true
-}
-
-func mentionTarget(known []worktree.Project, own, place string) (worktree.Target, bool) {
-	if place == "" {
-		return ownMentionTarget(known, own)
-	}
-	for _, project := range known {
-		if len(project.Repositories) > 1 {
-			if slices.Contains(project.Repositories, place) {
-				return worktree.Target{Project: project.Name, Repository: place}, true
-			}
-			continue
-		}
-		if project.Name == place || slices.Contains(project.Repositories, place) {
-			return worktree.Target{Project: project.Name}, true
-		}
-	}
-	return worktree.Target{}, false
-}
-
-func ownMentionTarget(known []worktree.Project, own string) (worktree.Target, bool) {
-	for _, project := range known {
-		if project.Name == own && len(project.Repositories) > 1 {
-			return worktree.Target{Project: own, Repository: project.Repositories[0]}, true
-		}
-	}
-	return worktree.Target{Project: own}, own != ""
 }

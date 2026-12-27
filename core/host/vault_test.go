@@ -60,9 +60,9 @@ func vaultHub(t *testing.T, stdin string) (*hub, *[]contracts.Event) {
 		t.Fatal(err)
 	}
 	var events []contracts.Event
-	h.eventPublisher = func(_ string, event contracts.Event) {
+	h.sessions.notices = noticesHeardBy(func(_ string, event contracts.Event) {
 		events = append(events, event)
-	}
+	})
 	return h, &events
 }
 

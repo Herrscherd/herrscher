@@ -1,7 +1,11 @@
 // Package home decides where the conversation of a session lives: under which home it opens, through which gateway it is announced, and what is left when it closes.
 package home
 
-import "slices"
+import (
+	"slices"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
 
 const (
 	// Category is the type of a chat category, which holds new conversations.
@@ -24,6 +28,19 @@ type Ref struct {
 // TerminalRef is the home every daemon has when no chat home is configured.
 func TerminalRef() Ref {
 	return Ref{ID: Terminal, Type: Terminal}
+}
+
+// ServedBy returns the running gateway that opens conversations under the home, and false when none does.
+func ServedBy(running []contracts.GatewaySet, under Ref) (contracts.GatewaySet, bool) {
+	if !KindOf(under.Type).HasChatGateway() {
+		return contracts.GatewaySet{}, false
+	}
+	for index := range running {
+		if running[index].Admin != nil && running[index].Gateway != nil {
+			return running[index], true
+		}
+	}
+	return contracts.GatewaySet{}, false
 }
 
 // Kinds lists every type of home, in the order a message names them.

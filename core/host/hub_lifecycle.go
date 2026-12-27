@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -338,7 +339,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	}
 	bound := boundGateways(h.gws, sess.BoundGateways())
 	terms := liveModelTerms(h.st, h.models, sess.Name)
-	h.announceInterruptedTurn(sess)
+	h.trail.Announce(sess.Name, sessionstore.MarksOf(sess))
 	done := make(chan struct{})
 	h.trackStartup(startupRun{name: sess.Name, cancel: cancel, done: done})
 	go func() {
@@ -441,7 +442,7 @@ func (h *hub) stopLive() {
 	cancel()
 	h.awaitInFlight()
 	h.stopStartups(starts)
-	h.persists.Await(h.warnPersistOverrun)
+	h.sessions.persists.Await(h.warnPersistOverrun)
 }
 
 func (h *hub) noteListened(session string) {
@@ -463,8 +464,8 @@ func (h *hub) closeAndRemoveSockets() error {
 	h.lifecycle.Unlock()
 	h.awaitInFlight()
 	h.stopStartups(starts)
-	h.persists.Await(h.warnPersistOverrun)
-	h.persists.Stop()
+	h.sessions.persists.Await(h.warnPersistOverrun)
+	h.sessions.persists.Stop()
 	h.closeWarnings()
 	return daemonsocket.RemoveFiles(h.socketPaths(sessions)...)
 }

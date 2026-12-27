@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/record"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
@@ -35,7 +36,7 @@ func completeTurnThenCrash(t *testing.T, text string) (*hub, *state.State, strin
 func TestCompletedTurnWithReplyAnnouncesNothingAfterACrashBeforeSettling(t *testing.T) {
 	h, st, partDir := completeTurnThenCrash(t, "fini")
 	sess, _ := st.FindSession("main")
-	h.announceInterruptedTurn(sess)
+	h.trail.Announce(sess.Name, sessionstore.MarksOf(sess))
 
 	entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10)
 	if len(entries) != 2 || entries[1].Role != "assistant" || entries[1].Text != "fini" {
@@ -49,7 +50,7 @@ func TestCompletedTurnWithReplyAnnouncesNothingAfterACrashBeforeSettling(t *test
 func TestCompletedTurnWithoutOutputAnnouncesNothingAfterACrashBeforeSettling(t *testing.T) {
 	h, st, partDir := completeTurnThenCrash(t, "")
 	sess, _ := st.FindSession("main")
-	h.announceInterruptedTurn(sess)
+	h.trail.Announce(sess.Name, sessionstore.MarksOf(sess))
 
 	if entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10); len(entries) != 1 || entries[0].Role != "user" {
 		t.Fatalf("transcript = %+v, want the question and no notice for a completed turn", entries)

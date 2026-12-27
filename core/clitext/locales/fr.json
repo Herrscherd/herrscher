@@ -1730,6 +1730,16 @@
     "other": "choix pris pour {{.Name}}"
   },
   {
+    "id": "cli.session.shell.exit",
+    "description": "Dernière ligne de session shell quand la commande échoue : son code de sortie",
+    "other": "[code de sortie {{.Code}}]"
+  },
+  {
+    "id": "cli.session.shell.truncated",
+    "description": "Ligne de session shell après une sortie coupée à la limite",
+    "other": "[sortie tronquée]"
+  },
+  {
     "id": "cli.session.interrupted",
     "description": "Confirmation de session interrupt : le tour en cours a été annulé",
     "other": "tour de {{.Name}} interrompu"

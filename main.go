@@ -32,6 +32,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/condensecmd"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/health/healthcmd"
@@ -253,7 +254,7 @@ func verbHandlers() map[string]verbHandler {
 		"session":      runSession,
 		attachVerbName: runAttach,
 		"approve":      runApprove,
-		condenseVerb: func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, args []string) error {
+		condensecmd.Name: func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 			return runCondense(ctx, messages, args)
 		},
 		"service": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, args []string) error {

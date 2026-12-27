@@ -70,15 +70,12 @@ func renamedTo(name, incarnation string, persisted map[string]state.Session) str
 }
 
 func (h *hub) announceClosed(name, target string) {
-	if h.eventPublisher == nil {
-		return
-	}
 	closed := contracts.Event{T: eventwire.EventClosed}
 	if target != "" {
 		h.eventJournal().Rename(name, target)
 		closed.Value, closed.Text = eventwire.ClosedRenamed, target
 	}
-	h.eventPublisher(name, closed)
+	h.sessions.notices.Publish(name, closed)
 }
 
 func (h *hub) startReconcile(ctx context.Context) {

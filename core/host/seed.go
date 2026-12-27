@@ -98,7 +98,7 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 		runtime.clearTaskDone = clearTaskDoneIn(store)
 	}
 	memProject, _ := sess.MemoryRoots()
-	orch, release, err := seedOrchestrator(ctx, runtime.memories, sess, store.ProjectGoverned(memProject), store.ExecutionDefaults().LearnedSkills)
+	orch, release, err := seedOrchestrator(ctx, runtime.memories, sess, store.ProjectGoverned(memProject), learnedSkillsOf(store))
 	if err != nil {
 		return "", LocalizeError(runtime.messages, runtime.languageOf(sess)(), err)
 	}

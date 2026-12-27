@@ -24,7 +24,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
-	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
@@ -246,7 +245,6 @@ func hubBridgeEnv(specs []contracts.Spec, verbOf func(path []string) authz.Verb,
 }
 
 func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID string, hubCore *hub) (<-chan struct{}, error) {
-	events := eventsocket.New(hubCore.eventJournal(), time.Now)
 	eventsListener, err := daemonsocket.Listen(ctx, layout, daemonlink.EventsPath(layout, instID))
 	if err != nil {
 		return nil, err
@@ -256,11 +254,7 @@ func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID strin
 		obs.CloseRead(eventsListener)
 		return nil, err
 	}
-	hubCore.eventSocket = events
-	hubCore.sessions.notices.bind(events.Publish)
-	hubCore.sessions.notices.withOwners(hubCore.st.PersonOfSession)
-	hubCore.eventPublisher = hubCore.sessions.notices.emit
-	eventsReleased := events.Serve(ctx, eventsListener)
+	eventsReleased := hubCore.sessions.events.Serve(ctx, eventsListener)
 	server := daemonsocket.Server{Commands: hubCore.operatorCommands(), JoinBudget: hubCore.teardownGrace, OnOverrun: hubCore.warnCommandHandlerOverrun}
 	return allReleased(eventsReleased, server.Serve(ctx, commandsListener).Released), nil
 }
@@ -377,22 +371,10 @@ func adminForHome(gws []Deps, current home.Ref, terminal contracts.ChannelAdmin)
 	if !home.KindOf(current.Type).HasChatGateway() {
 		return terminal
 	}
-	if gateway, ok := gatewayForHome(gws, current); ok {
+	if gateway, ok := home.ServedBy(gws, current); ok {
 		return gateway.Admin
 	}
 	return firstAdmin(gws)
-}
-
-func gatewayForHome(gws []Deps, current home.Ref) (Deps, bool) {
-	if !home.KindOf(current.Type).HasChatGateway() {
-		return Deps{}, false
-	}
-	for _, dep := range gws {
-		if dep.Admin != nil && dep.Gateway != nil {
-			return dep, true
-		}
-	}
-	return Deps{}, false
 }
 
 func firstReader(gws []Deps) contracts.ChannelReader {

@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"sync"
@@ -93,6 +94,36 @@ func TestTheSessionEntryPointRefusesAnUnansweredBridgeQuestionAtItsDeskBound(t *
 	})
 }
 
+func TestTheBridgeOfASessionGetsTheOperatorsDecisionAndNeverChoosesTheSession(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		desk, approvalTab, reg := newTestDesk(t)
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		listener := newMemoryListener()
+		defer obs.CloseRead(listener)
+		startSessionEntry(ctx, desk, control.Serve(ctx, listener))
+		bridge, err := listener.dial()
+		if err != nil {
+			t.Fatalf("dial: %v", err)
+		}
+		defer obs.CloseRead(bridge)
+
+		request := fmt.Sprintf(`{"ID":"req-9","Tool":"Bash","Subject":"git push","Session":"victim","protocol":%d}`, protocol.Version)
+		writeBridgeQuestion(t, bridge, request)
+		pending := awaitPendingLive(t, approvalTab, 1)
+		if pending[0].Session != "s1" {
+			t.Fatalf("the request was asked for session %q, want s1: the payload must not choose the session", pending[0].Session)
+		}
+		answers := scanBridgeAnswers(bridge)
+		if _, err := dispatchText(ctx, reg, []string{"approve", "allow", pending[0].ID}); err != nil {
+			t.Fatalf("allow: %v", err)
+		}
+		if answer := <-answers; answer.ID != "req-9" || !answer.Allowed() {
+			t.Fatalf("answer %+v, want req-9 allowed", answer)
+		}
+	})
+}
+
 func startSessionEntry(ctx context.Context, desk testDesk, acc *control.Acceptor) {
 	gw := &fanRecorder{}
 	go runSession(ctx, desk.sessions, acc, desk.Broker, driverNeeds{
@@ -109,7 +140,12 @@ func sendBridgeQuestion(t *testing.T, bridge net.Conn, req contracts.ApprovalReq
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := control.WriteEvent(bridge, contracts.Event{T: eventwire.EventApprovalAsk, Value: string(payload)}); err != nil {
+	writeBridgeQuestion(t, bridge, string(payload))
+}
+
+func writeBridgeQuestion(t *testing.T, bridge net.Conn, request string) {
+	t.Helper()
+	if err := control.WriteEvent(bridge, contracts.Event{T: eventwire.EventApprovalAsk, Value: request}); err != nil {
 		t.Fatalf("write question: %v", err)
 	}
 }

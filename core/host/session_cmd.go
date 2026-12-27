@@ -12,9 +12,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/noticefeed/noticecmd"
 	"github.com/Herrscherd/herrscher/core/internal/session/queuecmd"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 )
 
 type sessionFinder interface {
@@ -49,7 +51,11 @@ func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languag
 	if err != nil {
 		return nil, err
 	}
-	err = mountNoticeFamily(reg, noticeFamily{store: store, sessions: sessions})
+	announcements, err := noticecmd.Family(noticecmd.Needs{Feed: sessions.notices, People: accessview.Of(store)})
+	if err != nil {
+		return nil, err
+	}
+	err = reg.MountNative(announcements)
 	if err != nil {
 		return nil, err
 	}

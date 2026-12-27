@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/sshtest"
 )
@@ -21,10 +22,9 @@ type recordedNotice struct {
 	session string
 }
 
-func recordedNotices() (*sessionNotices, *[]recordedNotice) {
+func recordedNotices() (*noticefeed.Feed, *[]recordedNotice) {
 	var got []recordedNotice
-	notices := &sessionNotices{}
-	notices.bind(func(session string, event contracts.Event) {
+	notices := noticesHeardBy(func(session string, event contracts.Event) {
 		if event.Notice != nil {
 			got = append(got, recordedNotice{Notice: *event.Notice, session: session})
 		}

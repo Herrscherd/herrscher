@@ -5,27 +5,13 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/scope"
 )
-
-func TestApplyOrchestratorScopeMarksAGovernedProjectExplicit(t *testing.T) {
-	var explicit contracts.PluginConfig
-	ApplyOrchestratorScope(&explicit, "sess", "herrscher", "", "", "", 0, true)
-	if got := explicit.Get("memory.project-explicit"); got != "true" {
-		t.Fatalf("memory.project-explicit = %q, want true", got)
-	}
-
-	var personal contracts.PluginConfig
-	ApplyOrchestratorScope(&personal, "sess", "herrscher", "", "", "", 0, false)
-	if got := personal.Get("memory.project-explicit"); got != "" {
-		t.Fatalf("memory.project-explicit = %q on a personal project, want it absent", got)
-	}
-}
 
 func governedStateFile(t *testing.T) string {
 	t.Helper()
@@ -70,34 +56,7 @@ func TestProjectGovernedReadsMembershipFromTheStateFile(t *testing.T) {
 	}
 }
 
-func TestLearnedSkillsDaemonDefaultFillsOnlyAnUnsetPlugin(t *testing.T) {
-	cases := []struct {
-		name   string
-		env    string
-		daemon string
-		want   string
-	}{
-		{name: "daemon on enables", daemon: approval.SwitchOn, want: "true"},
-		{name: "daemon off disables", daemon: approval.SwitchOff, want: "false"},
-		{name: "no daemon default keeps the plugin default", want: ""},
-		{name: "explicit env false beats daemon on", env: "false", daemon: approval.SwitchOn, want: "false"},
-		{name: "explicit env true beats daemon off", env: "true", daemon: approval.SwitchOff, want: "true"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			cfg := contracts.PluginConfig{Settings: make(map[string]string)}
-			if tc.env != "" {
-				cfg.Settings["learned-skills"] = tc.env
-			}
-			ApplyLearnedSkillsDefault(&cfg, tc.daemon)
-			if got := cfg.Get("learned-skills"); got != tc.want {
-				t.Fatalf("learned-skills = %q, want %q", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestLearnedSkillsDefaultIsReadFromTheStateFileForASessionWithoutAnAgent(t *testing.T) {
+func TestLearnedSkillsDefaultIsReadFromTheStateFile(t *testing.T) {
 	path := governedStateFile(t)
 	store, err := state.LoadState(path)
 	if err != nil {
@@ -109,21 +68,15 @@ func TestLearnedSkillsDefaultIsReadFromTheStateFileForASessionWithoutAnAgent(t *
 	}); err != nil {
 		t.Fatal(err)
 	}
-	daemon, err := LearnedSkillsDefault(path)
-	if err != nil || daemon != approval.SwitchOn {
-		t.Fatalf("daemon default = %q, %v; want on, nil", daemon, err)
-	}
-	cfg := contracts.PluginConfig{Settings: make(map[string]string)}
-	ApplyOrchestratorScope(&cfg, "sess", "", "", "", "", 0, false)
-	ApplyLearnedSkillsDefault(&cfg, daemon)
-	if got := cfg.Get("learned-skills"); got != "true" {
-		t.Fatalf("a session without agent gets learned-skills %q, want true", got)
+	chosen, err := LearnedSkillsDefault(path)
+	if err != nil || chosen != (scope.LearnedSkills{Chosen: true, Enabled: true}) {
+		t.Fatalf("daemon default = %+v, %v; want learned skills enabled", chosen, err)
 	}
 }
 
-func TestLearnedSkillsDefaultWithoutAStateFileIsEmpty(t *testing.T) {
-	daemon, err := LearnedSkillsDefault("")
-	if err != nil || daemon != "" {
-		t.Fatalf("daemon default = %q, %v; want empty, nil", daemon, err)
+func TestLearnedSkillsDefaultWithoutAStateFileLeavesThePluginDecide(t *testing.T) {
+	chosen, err := LearnedSkillsDefault("")
+	if err != nil || chosen.Chosen {
+		t.Fatalf("daemon default = %+v, %v; want nothing chosen", chosen, err)
 	}
 }

@@ -8,7 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
 
 const settingHost = "host"
@@ -360,9 +359,12 @@ func TestAnUnreachableTokenServiceIsAnErrorNotAnAbsentConnection(t *testing.T) {
 }
 
 func TestARefusedTokenIsStillAnAbsentConnection(t *testing.T) {
-	refusal := errors.Join(oauthflow.ErrReconnect)
-	creds := boundForgeCredentials{host: testForgeHost(t), key: "access", secrets: unreachableSecrets{err: refusal}}
-	if _, err := creds.Token(t.Context(), testForgeHost(t)); !errors.Is(err, contracts.ErrForgeNotConnected) {
-		t.Fatalf("Token err = %v, want ErrForgeNotConnected for a refused token", err)
+	for name, secrets := range secretsWaitingForASignIn(t) {
+		t.Run(name, func(t *testing.T) {
+			creds := boundForgeCredentials{host: testForgeHost(t), key: contracts.ConnectorAccessToken, secrets: secrets}
+			if _, err := creds.Token(t.Context(), testForgeHost(t)); !errors.Is(err, contracts.ErrForgeNotConnected) {
+				t.Fatalf("Token err = %v, want ErrForgeNotConnected", err)
+			}
+		})
 	}
 }

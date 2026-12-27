@@ -6,7 +6,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -106,21 +105,12 @@ func (c boundForgeCredentials) Token(ctx context.Context, host contracts.ForgeHo
 	}
 	secret, err := c.secrets.Secret(ctx, c.key)
 	if err != nil {
-		if absentToken(err) {
+		if errors.Is(err, contracts.ErrConnectorSecretMissing) {
 			return contracts.ForgeToken{}, errors.Join(contracts.ErrForgeNotConnected, err)
 		}
 		return contracts.ForgeToken{}, err
 	}
 	return contracts.NewForgeToken(secret.Reveal(), "", contracts.TokenSourceSaved)
-}
-
-func absentToken(err error) bool {
-	for _, absent := range []error{oauthflow.ErrReconnect, oauthflow.ErrNeedsSignIn, oauthflow.ErrNoTokens, contracts.ErrConnectorSecretMissing} {
-		if errors.Is(err, absent) {
-			return true
-		}
-	}
-	return false
 }
 
 func (c boundForgeCredentials) Invalidate(context.Context, contracts.ForgeHost) {}

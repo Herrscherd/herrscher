@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -120,7 +121,7 @@ func TestRefusedSeedReturnsItsRefusalAtOnce(t *testing.T) {
 	startDriver(ctx, t, d)
 	done := make(chan error, 1)
 	go func() {
-		_, err := d.Backlog.Ask(context.Background(), backlog.Seed{Task: "task", TurnID: newTurnID()})
+		_, err := d.Backlog.Ask(context.Background(), backlog.Seed{Task: "task", TurnID: turn.NewID()})
 		done <- err
 	}()
 	select {
@@ -162,7 +163,7 @@ func seedGetsItsOwnReply(t *testing.T, d *live.Session, toBridge, fromBridge cha
 	t.Helper()
 	got := make(chan string, 1)
 	go func() {
-		r, err := d.Backlog.Ask(context.Background(), backlog.Seed{Task: "task2", TurnID: newTurnID()})
+		r, err := d.Backlog.Ask(context.Background(), backlog.Seed{Task: "task2", TurnID: turn.NewID()})
 		if err != nil {
 			r = err.Error()
 		}

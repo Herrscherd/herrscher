@@ -7,12 +7,13 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestSessionArchivedWhileItsBridgeStartsIsNotLeftLive(t *testing.T) {
 	h := newTestHub(t)
-	name := "archived-mid-start-" + newTurnID()
+	name := "archived-mid-start-" + turn.NewID()
 	sess := state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}
 	if err := h.st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)

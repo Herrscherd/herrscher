@@ -50,7 +50,7 @@ func productionSessionLeaves() map[string]contracts.Command {
 	shown := sessioncmd.BoardCommands(names, sessioncmd.BoardNeeds{})
 	seen := shown[len(shown)-1]
 	return map[string]contracts.Command{
-		verbSeed:   seedLeaf(names, nil, nil, RuntimeLayout{}, "", nil, nil, usageLedger{}),
+		verbSeed:   sessioncmd.Seed(names, sessioncmd.SeedNeeds{Limit: oneShotLimit}),
 		verbSend:   sessionSendLeaf(names, sessions),
 		verbPick:   sessionPickLeaf(names, clitext.NewMessages(), fixedLanguage(i18n.English), nil, nil, sessions),
 		"seen":     seen,

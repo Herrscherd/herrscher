@@ -6,13 +6,14 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestSlowStartCannotResurrectAStoppedSession(t *testing.T) {
 	h := newTestHub(t)
 	h.teardownGrace = 20 * time.Millisecond
-	name := "slow-start-" + newTurnID()
+	name := "slow-start-" + turn.NewID()
 	sess := state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "only"}
 
 	entered := make(chan struct{})

@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -26,7 +27,7 @@ func addRefusalSession(t *testing.T, h *hub, name string) {
 
 func TestRefusedStartCreatesNoSocketAndStartsNoLoop(t *testing.T) {
 	h := newTestHub(t)
-	name := "refused-start-" + newTurnID()
+	name := "refused-start-" + turn.NewID()
 	addRefusalSession(t, h, name)
 	never := make(chan struct{})
 	t.Cleanup(func() { close(never) })
@@ -64,7 +65,7 @@ func TestRefusedStartCreatesNoSocketAndStartsNoLoop(t *testing.T) {
 func TestRefusedSessionJournalsOnlyItsTransitions(t *testing.T) {
 	var out bytes.Buffer
 	h := newTestHub(t, withWarnings(&out))
-	name := "journal-" + newTurnID()
+	name := "journal-" + turn.NewID()
 	addRefusalSession(t, h, name)
 	var refusing atomic.Bool
 	refusing.Store(true)
@@ -95,7 +96,7 @@ func TestRefusedSessionJournalsOnlyItsTransitions(t *testing.T) {
 
 func TestRefusedSessionComesLiveWhenItsOldBridgeSettles(t *testing.T) {
 	h := newTestHub(t)
-	name := "relaunch-" + newTurnID()
+	name := "relaunch-" + turn.NewID()
 	addRefusalSession(t, h, name)
 	settled := make(chan struct{})
 	var stillStopping atomic.Bool
@@ -123,7 +124,7 @@ func TestRefusedSessionComesLiveWhenItsOldBridgeSettles(t *testing.T) {
 
 func TestRefusedSessionIsNotRelaunchedAfterTheHubCloses(t *testing.T) {
 	h := newTestHub(t)
-	name := "closed-" + newTurnID()
+	name := "closed-" + turn.NewID()
 	addRefusalSession(t, h, name)
 	settled := make(chan struct{})
 	var stillStopping atomic.Bool

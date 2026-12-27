@@ -1,29 +1,12 @@
 package host
 
 import (
-	"io"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
-
-func TestOneShotDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		shared := newPersistWrites()
-		end := shared.Begin()
-		t.Cleanup(end)
-
-		oneShot := shared.Child()
-		messages := clitext.NewMessages()
-		started := time.Now()
-		awaitOneShotWrites(messages, oneShot, io.Discard, testLanguage())
-		if elapsed := time.Since(started); elapsed != 0 {
-			t.Fatalf("the one-shot waited %v for a daemon write it did not start, want none", elapsed)
-		}
-	})
-}
 
 func TestProductionOneShotRouteDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -33,7 +16,7 @@ func TestProductionOneShotRouteDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T
 
 		oneShot := sessions.oneShotPersists()
 		started := time.Now()
-		awaitOneShotWrites(sessions.messages, oneShot, io.Discard, testLanguage())
+		oneShot.Await(func(time.Duration) { t.Error("the handoff brief gave up on a daemon write") })
 		if elapsed := time.Since(started); elapsed != 0 {
 			t.Fatalf("the handoff brief waited %v for a daemon write it did not start, want none", elapsed)
 		}

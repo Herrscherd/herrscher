@@ -5,12 +5,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestStopLiveSharesOneGraceAcrossBlockedSessions(t *testing.T) {
 	var warnings warntest.Buffer
-	h := newInflightHub(t, "stuck-"+newTurnID(), blockedGrace, &warnings)
+	h := newInflightHub(t, "stuck-"+turn.NewID(), blockedGrace, &warnings)
 	stuck := make(chan struct{})
 	t.Cleanup(func() { close(stuck) })
 	names := []string{"stuck-a", "stuck-b", "stuck-c", "stuck-d", "stuck-e", "stuck-f"}

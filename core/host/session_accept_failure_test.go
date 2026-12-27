@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
@@ -49,7 +50,7 @@ func awaitWarning(t *testing.T, warnings *warntest.Buffer, want string) {
 
 func TestTerminalAcceptErrorRetiresTheSessionAndRebinds(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	name := "accept-failure-" + newTurnID()
+	name := "accept-failure-" + turn.NewID()
 	warnings := &warntest.Buffer{}
 	h := newHub(
 		state.NewState(filepath.Join(t.TempDir(), "state.json")),
@@ -101,7 +102,7 @@ func TestNormalStopReportsNothing(t *testing.T) {
 	for stop, run := range stops {
 		t.Run(stop, func(t *testing.T) {
 			layout := isolatedRuntimeDir(t)
-			name := "normal-stop-" + newTurnID()
+			name := "normal-stop-" + turn.NewID()
 			warnings := &warntest.Buffer{}
 			h := newHub(
 				state.NewState(filepath.Join(t.TempDir(), "state.json")),
@@ -130,7 +131,7 @@ func TestNormalStopReportsNothing(t *testing.T) {
 }
 
 func TestStaleAcceptFailureLeavesTheReplacementLive(t *testing.T) {
-	name := "stale-" + newTurnID()
+	name := "stale-" + turn.NewID()
 	current := make(chan struct{})
 	stale := make(chan struct{})
 	var warnings warntest.Buffer

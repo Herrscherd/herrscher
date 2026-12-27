@@ -12,13 +12,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
 
 func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	name := "golive-" + newTurnID()
+	name := "golive-" + turn.NewID()
 	if err := layout.Check(daemonlink.SessionCommandPath(layout, "", name)); err != nil {
 		t.Fatal(err)
 	}

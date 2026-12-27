@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -63,7 +64,7 @@ func TestGoDeadWaitsForRunSessionTeardown(t *testing.T) {
 
 func TestOldDriverCannotUnregisterSameNameReplacement(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	name := "registry-" + newTurnID()
+	name := "registry-" + turn.NewID()
 	oldDriver := testDriver(driverNeeds{name: name})
 	replacement := testDriver(driverNeeds{name: name})
 	sessionTab.register(oldDriver)
@@ -82,7 +83,7 @@ func TestSameNameSessionCanRebindAfterTeardown(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
-	name := "rebind-" + newTurnID()
+	name := "rebind-" + turn.NewID()
 	h := newHub(
 		state.NewState(filepath.Join(t.TempDir(), "state.json")),
 		nil,
@@ -131,7 +132,7 @@ func registeredIncarnation(sessionTab *sessionTable, name string) string {
 
 func TestSessionSocketOutlivesTheContextThatCreatedIt(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	name := "outlive-" + newTurnID()
+	name := "outlive-" + turn.NewID()
 	h := newHub(
 		state.NewState(filepath.Join(t.TempDir(), "state.json")),
 		nil,
@@ -186,7 +187,7 @@ func TestGoDeadWaitsForTheCommandSocketRelease(t *testing.T) {
 
 func TestGoDeadReleasesTheSocketsWhileHoldingTheLifecycle(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	name := "lifecycle-" + newTurnID()
+	name := "lifecycle-" + turn.NewID()
 	h := newHub(
 		state.NewState(filepath.Join(t.TempDir(), "state.json")),
 		nil,
@@ -217,7 +218,7 @@ func TestGoDeadReleasesTheSocketsWhileHoldingTheLifecycle(t *testing.T) {
 
 func TestRebindSurvivesAnOverrunTeardown(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	name := "overrun-" + newTurnID()
+	name := "overrun-" + turn.NewID()
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	h := newHub(
 		state.NewState(filepath.Join(t.TempDir(), "state.json")),
@@ -317,7 +318,7 @@ func TestReleasedCommandSocketIsUnreachableOnceGoDeadReturns(t *testing.T) {
 	h.runtime = layout
 	h.teardownGrace = 0
 	for range 3000 {
-		name := "released-" + newTurnID()
+		name := "released-" + turn.NewID()
 		if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation"}); err != nil {
 			t.Fatal(err)
 		}

@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -68,7 +69,7 @@ func startBlockedTranscriptWrite(t *testing.T, h *hub, name string) <-chan struc
 }
 
 func TestStopWaitsForAPersistentWriteInFlight(t *testing.T) {
-	name := "persist-" + newTurnID()
+	name := "persist-" + turn.NewID()
 	h := newInflightHub(t, name, time.Minute, io.Discard)
 	path := makeBlockingTranscript(t, h, name)
 	written := startBlockedTranscriptWrite(t, h, name)
@@ -101,7 +102,7 @@ func TestPersistWriteInFlightIsAwaitedByEveryStopPath(t *testing.T) {
 	}
 	for _, c := range stops {
 		t.Run(c.name, func(t *testing.T) {
-			name := "persist-" + newTurnID()
+			name := "persist-" + turn.NewID()
 			h := newInflightHub(t, name, time.Minute, io.Discard)
 			path := makeBlockingTranscript(t, h, name)
 			written := startBlockedTranscriptWrite(t, h, name)
@@ -123,7 +124,7 @@ func TestPersistWriteInFlightIsAwaitedByEveryStopPath(t *testing.T) {
 }
 
 func TestStopStaysBoundedWhenAPersistentWriteNeverEnds(t *testing.T) {
-	name := "persist-" + newTurnID()
+	name := "persist-" + turn.NewID()
 	warnings := &warntest.Buffer{}
 	h := newInflightHub(t, name, time.Minute, warnings)
 	path := makeBlockingTranscript(t, h, name)
@@ -146,7 +147,7 @@ func TestStopStaysBoundedWhenAPersistentWriteNeverEnds(t *testing.T) {
 }
 
 func TestStopAndSocketCloseShareOnePersistBudget(t *testing.T) {
-	name := "persist-" + newTurnID()
+	name := "persist-" + turn.NewID()
 	warnings := &warntest.Buffer{}
 	h := newInflightHub(t, name, time.Minute, warnings)
 	path := makeBlockingTranscript(t, h, name)
@@ -186,7 +187,7 @@ func (b *blockingCheckpoints) unblock() {
 }
 
 func TestStopWaitsForACheckpointInFlight(t *testing.T) {
-	name := "persist-" + newTurnID()
+	name := "persist-" + turn.NewID()
 	h := newInflightHub(t, name, time.Minute, io.Discard)
 	taking := newBlockingCheckpoints()
 	h.checkpoints = taking
@@ -211,7 +212,7 @@ func TestStopWaitsForACheckpointInFlight(t *testing.T) {
 }
 
 func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
-	name := "persist-" + newTurnID()
+	name := "persist-" + turn.NewID()
 	warnings := &warntest.Buffer{}
 	h := newInflightHub(t, name, time.Minute, warnings)
 	h.persists.Await(h.warnPersistOverrun)

@@ -36,7 +36,9 @@ func seedOrchestrator(ctx context.Context, memories memorylink.Source, sess stat
 	provisionSeedScope(ctx, mem, memProject, memAgent)
 	orch, found, err := buildLocalOrchestrator(ctx, obs.NewLogger(os.Stderr, slog.LevelInfo), sess, mem, memProject, memAgent, explicitProject, learnedSkills)
 	if err != nil {
-		closeAll([]io.Closer{release})
+		if release != nil {
+			obs.CloseRead(release)
+		}
 		return nil, nil, err
 	}
 	if !found {

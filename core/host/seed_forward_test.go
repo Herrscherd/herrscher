@@ -3,11 +3,28 @@ package host
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
+
+type answeringDaemon struct {
+	reply   string
+	failure error
+	path    string
+	argv    []string
+}
+
+func (d *answeringDaemon) forwarder() seedCommandForwarder {
+	return func(_ context.Context, path string, argv []string) (string, bool, error) {
+		d.path = path
+		d.argv = slices.Clone(argv)
+		return d.reply, true, d.failure
+	}
+}
 
 func TestAForwardedSeedLeavesTheTaskDoneMarkToTheDaemon(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
@@ -17,21 +34,18 @@ func TestAForwardedSeedLeavesTheTaskDoneMarkToTheDaemon(t *testing.T) {
 	if err := st.SetTaskDone("w1", true); err != nil {
 		t.Fatal(err)
 	}
-	var forwarded []string
-	forward := func(_ context.Context, _ string, argv []string) (string, bool, error) {
-		forwarded = argv
-		return "réponse du démon", true, nil
-	}
+	daemon := &answeringDaemon{reply: "réponse du démon"}
 
-	reply, err := runOneShotSeedCommand(context.Background(), st, "w1", "tâche", "turn-1", oneShotSeedRuntime{}, RuntimeLayout{}, "inst", forward)
+	desk := oneShotDesk{store: st, instID: "inst", forward: daemon.forwarder}
+	reply, err := desk.Ask(t.Context(), sessioncmd.OneShot{Session: "w1", Task: "tâche", TurnID: "turn-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if reply != "réponse du démon" {
 		t.Fatalf("reply = %q, want the daemon reply", reply)
 	}
-	if len(forwarded) < 3 || forwarded[0] != nsSession || forwarded[1] != verbSeed {
-		t.Fatalf("forwarded argv = %v, want the session seed command", forwarded)
+	if len(daemon.argv) < 3 || daemon.argv[0] != nsSession || daemon.argv[1] != verbSeed {
+		t.Fatalf("forwarded argv = %v, want the session seed command", daemon.argv)
 	}
 	sess, ok := st.FindSession("w1")
 	if !ok {

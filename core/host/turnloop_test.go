@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/participants"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 )
 
 type fanRecorder struct {
@@ -418,7 +419,7 @@ func TestSeedAndWaitReturnsReply(t *testing.T) {
 			from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: "j'ai appris X"}
 		}()
 
-		reply, err := d.Backlog.Ask(ctx, backlog.Seed{Task: "crée un ModuleScript Greeter", TurnID: newTurnID()})
+		reply, err := d.Backlog.Ask(ctx, backlog.Seed{Task: "crée un ModuleScript Greeter", TurnID: turn.NewID()})
 		if err != nil || reply != "j'ai appris X" {
 			t.Fatalf("SeedAndWait = %q, %v; want %q, nil", reply, err, "j'ai appris X")
 		}
@@ -436,7 +437,7 @@ func TestSeedAndWaitAbandonOnCancel(t *testing.T) {
 		cancel()
 	}()
 
-	if _, err := d.Backlog.Ask(ctx, backlog.Seed{Task: "tâche", TurnID: newTurnID()}); err == nil {
+	if _, err := d.Backlog.Ask(ctx, backlog.Seed{Task: "tâche", TurnID: turn.NewID()}); err == nil {
 		t.Fatal("expected an error on cancel")
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 )
 
 func TestHumanFrameSenderPerOrigin(t *testing.T) {
@@ -71,7 +72,7 @@ func seedingWith(handoff backlog.Handoff) func(context.Context, *live.Session) {
 
 func askingInBackground(ctx context.Context, d *live.Session) {
 	go func() {
-		if _, err := d.Backlog.Ask(ctx, backlog.Seed{Task: "task", TurnID: newTurnID()}); err != nil && ctx.Err() == nil {
+		if _, err := d.Backlog.Ask(ctx, backlog.Seed{Task: "task", TurnID: turn.NewID()}); err != nil && ctx.Err() == nil {
 			panic(err)
 		}
 	}()

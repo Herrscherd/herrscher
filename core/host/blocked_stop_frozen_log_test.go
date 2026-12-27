@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
@@ -12,7 +13,7 @@ func TestBlockedStopWithAFrozenJournalStaysWithinItsBound(t *testing.T) {
 	for _, c := range blockedWriterCases(fastWarningBudget) {
 		for _, path := range c.paths {
 			t.Run(c.name+"/"+path.name, func(t *testing.T) {
-				name := "inflight-" + newTurnID()
+				name := "inflight-" + turn.NewID()
 				frozen := warntest.FreezeLogOn(t, "")
 				frozenLine := warntest.Background(func() { slog.Warn("frozen line") })
 				warntest.Await(t, frozen.Entered, "the frozen journal never received a line")

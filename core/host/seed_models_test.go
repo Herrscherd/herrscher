@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -37,15 +38,15 @@ func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 	sessions.memories = memorylink.NewLocal(messages)
 	models := modelDiscoveryAt(messages, statePath)
 	ledger := localUsageLedger(dir, store, messages, io.Discard, slog.New(slog.DiscardHandler))
-	layout := RuntimeLayout{}
-	reg := sessionLeafRegistry(t, seedLeaf(testLeafNames(t), sessions, store, layout, "", &coordinatorSlot{}, models, ledger))
+	desk := oneShotDesk{sessions: sessions, store: store, forward: func() seedCommandForwarder { return nil }, models: models, ledger: ledger}
+	reg := sessionLeafRegistry(t, sessioncmd.Seed(testLeafNames(t), desk.needs()))
 	paths := map[string]func() error{
 		"seed": func() error {
 			_, err := reg.Run(principalCtx(t, authz.LocalPrincipal), []string{nsSession, verbSeed}, contracts.Input{Args: map[string]string{paramName: "alpha", "task": "hello"}})
 			return err
 		},
 		"handoff brief": func() error {
-			_, err := oneShotAsk(store, sessions, layout, "", &coordinatorSlot{}, models, ledger)(t.Context(), "alpha", "brief")
+			_, err := desk.brief(t.Context(), "alpha", "brief")
 			return err
 		},
 	}

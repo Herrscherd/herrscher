@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -45,7 +46,7 @@ func seedHumanFrom(ctx context.Context, t *testing.T, sess state.Session) string
 			events = append(events, event)
 		},
 	}
-	if _, err := runOneShotSeedWithIDRuntime(ctx, sess, "tâche", newTurnID(), nil, runtime); err != nil {
+	if _, err := runOneShotSeedWithIDRuntime(ctx, sess, "tâche", turn.NewID(), nil, runtime); err != nil {
 		t.Fatalf("runOneShotSeedWith: %v", err)
 	}
 	mu.Lock()

@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
+	"github.com/Herrscherd/herrscher/core/internal/session/oneshot"
 	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -78,7 +79,7 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 		"session fork":     sessionSpawnLimit,
 		"models refresh":   modelsRefreshLimit,
 		"mcp restart":      mcpregistry.SignInWait + provision.OperationTimeout,
-		"session seed":     seedLimit,
+		"session seed":     oneShotLimit,
 	}
 	for path, d := range want {
 		got := bounds[path]
@@ -111,7 +112,7 @@ func TestDeclaredBoundsAreTheSumOfTheirNamedTerms(t *testing.T) {
 		"session delegate": spawn,
 		"session fanout":   spawn,
 		"session fork":     spawn,
-		"session seed":     {seedMaxTurnTimeout, seedConsolidateTimeout, 2 * seedJoinGrace, persistWriteGrace},
+		"session seed":     {oneshot.MaxTimeout, oneshot.ConsolidationTimeout, 2 * oneshot.JoinGrace, persistWriteGrace},
 		"mcp restart":      {mcpregistry.SignInWait, provision.OperationTimeout},
 		"approve mode":     {provision.OperationTimeout, provision.RefreshMargin},
 		"approve ask":      {approval.MaxWait, approval.DeskMargin},

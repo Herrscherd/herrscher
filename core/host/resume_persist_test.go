@@ -11,13 +11,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func TestResumeWhoseArchiveFlagCannotBePersistedStartsNoBridge(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	name := "persist-fail-" + newTurnID()
+	name := "persist-fail-" + turn.NewID()
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(statePath)
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {

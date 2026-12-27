@@ -7,13 +7,14 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func TestRefusalSettledBeforeItsRetryStartsTheBridgeAtOnce(t *testing.T) {
 	h := newTestHub(t)
-	name := "settled-before-retry-" + newTurnID()
+	name := "settled-before-retry-" + turn.NewID()
 	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +48,7 @@ func TestRefusalSettledBeforeItsRetryStartsTheBridgeAtOnce(t *testing.T) {
 
 func TestRefusalWithNoStopInProgressIsNotRetriedInALoop(t *testing.T) {
 	h := newTestHub(t)
-	name := "refused-no-stop-" + newTurnID()
+	name := "refused-no-stop-" + turn.NewID()
 	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
 		t.Fatal(err)
 	}

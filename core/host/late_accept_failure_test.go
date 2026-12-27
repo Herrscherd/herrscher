@@ -5,12 +5,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestAcceptFailureAfterStopDoesNothing(t *testing.T) {
 	var out warntest.Buffer
-	name := "late-" + newTurnID()
+	name := "late-" + turn.NewID()
 	h := newInflightHub(t, name, time.Second, &out)
 	var halted atomic.Int32
 	h.stopBridge = func(string) error {

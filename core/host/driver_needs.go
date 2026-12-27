@@ -131,7 +131,7 @@ func newDriver(needs driverNeeds) *live.Session {
 		Mentions:    needs.mentions,
 		Project:     needs.sink.Project,
 		Begun:       needs.renewLease,
-		Identify:    newTurnID,
+		Identify:    turn.NewID,
 		Counters:    needs.metrics,
 		Warn:        needs.warn,
 		Now:         time.Now,

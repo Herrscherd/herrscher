@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/statesavestest"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
@@ -64,7 +65,7 @@ func TestAnnounceInterruptedTurnKeepsMarkWhenTranscriptFails(t *testing.T) {
 }
 
 func TestRestartWithResumeDoesNotAnnounceTheMarkOfTheOldConversation(t *testing.T) {
-	name := "restore-" + newTurnID()
+	name := "restore-" + turn.NewID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ResumeToken: "old", InterruptedTurn: "turn-1", Incarnation: "incarnation"}, nil); err != nil {
 		t.Fatal(err)
@@ -151,7 +152,7 @@ func TestAnnounceInterruptedTurnWarnsWhenTheMarkCannotBeCleared(t *testing.T) {
 }
 
 func TestResumeOfAnArchivedSessionAnnouncesItsMark(t *testing.T) {
-	name := "archived-" + newTurnID()
+	name := "archived-" + turn.NewID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, Archived: true, InterruptedTurn: "turn-1", Incarnation: "incarnation"}, nil); err != nil {
 		t.Fatal(err)

@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -18,7 +19,7 @@ import (
 
 func archivedReservedHub(t *testing.T, startErr error) (*hub, *state.State, string, string, *atomic.Int32) {
 	t.Helper()
-	name := "resume-claim-" + newTurnID()
+	name := "resume-claim-" + turn.NewID()
 	path := filepath.Join(t.TempDir(), ".herrscher-sessions", name, "tree")
 	if err := os.MkdirAll(path, 0o750); err != nil {
 		t.Fatal(err)

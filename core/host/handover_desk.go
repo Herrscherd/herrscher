@@ -17,7 +17,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/handover/handovercmd"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 type handoverAssembly struct {
@@ -43,14 +42,6 @@ func sessionHandoffCmd(name func(string) contracts.Name, assembly handoverAssemb
 		Language: languageOfSessions(assembly.store, assembly.lang),
 		Limit:    handoffLimit,
 	})
-}
-
-func oneShotAsk(store *state.State, sessions *sessionTable, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, models *modelcatalog.Discovery, ledger usageLedger) func(ctx context.Context, session, task string) (string, error) {
-	return func(ctx context.Context, session, task string) (string, error) {
-		input := contracts.Input{Args: map[string]string{paramName: session, "task": task, "timeout": handoffBriefWait.String()}}
-		outcome, err := runSeedVerb(ctx, sessions, input, store, layout, instID, seedCoord.seedForwarder(layout), models, ledger)
-		return outcome.text, err
-	}
 }
 
 type handedSessions struct {

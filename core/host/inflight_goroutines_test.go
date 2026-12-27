@@ -4,12 +4,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestRepeatedStopsDoNotAccumulateWaiters(t *testing.T) {
 	var out warntest.Buffer
-	h := newInflightHub(t, "stop-"+newTurnID(), 20*time.Millisecond, &out)
+	h := newInflightHub(t, "stop-"+turn.NewID(), 20*time.Millisecond, &out)
 	end := h.acceptFails.Begin()
 	defer end()
 

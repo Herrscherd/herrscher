@@ -93,7 +93,7 @@ func TestADeclaredUnreconciledLeafSkipsTheReconciliationAndAnOrdinaryLeafDoesNot
 		}
 	}
 	for args, want := range map[string]time.Duration{
-		nsSession + " " + verbSeed: seedLimit,
+		nsSession + " " + verbSeed: oneShotLimit,
 		nsSession + " fork":        sessionSpawnLimit,
 		nsSession + " handoff":     handoffLimit,
 		nsSession + " seal":        sessionMergeLimit,

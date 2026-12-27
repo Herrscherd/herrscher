@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
+	"github.com/Herrscherd/herrscher/core/internal/state/postureview"
 )
 
 type hookWriter func(ctx context.Context, session string) string
@@ -94,14 +95,7 @@ func (s approvedSessions) Language(session string) i18n.Language {
 }
 
 func (s approvedSessions) SetMode(session, mode string) error {
-	sess, err := sessionTakingMode(s.store, session, mode)
-	if err != nil {
-		return err
-	}
-	if err := s.gates.CheckSession(session, sess.Vendor, mode); err != nil {
-		return err
-	}
-	return s.store.SetSessionApprovals(session, mode)
+	return postureview.Modes{Store: s.store, Gates: s.gates}.SetSession(session, mode)
 }
 
 func (s approvedSessions) Refreshed(ctx context.Context, session string) string {

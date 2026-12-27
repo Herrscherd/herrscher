@@ -1,4 +1,4 @@
-package host
+package hostview
 
 import (
 	"context"
@@ -6,17 +6,17 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
-type hostRemotes struct {
-	placer hostPlacer
-	store  *state.State
+// Remotes lists and discards the worktrees the hosts of Placer hold.
+type Remotes struct {
+	Placer Placer
 }
 
-func (r hostRemotes) Names() []string {
-	hosts := r.store.SnapshotHosts()
+// Names returns the registered hosts in order.
+func (r Remotes) Names() []string {
+	hosts := r.Placer.Store.SnapshotHosts()
 	names := make([]string, 0, len(hosts))
 	for index := range hosts {
 		names = append(names, hosts[index].Name)
@@ -25,18 +25,20 @@ func (r hostRemotes) Names() []string {
 	return names
 }
 
-func (r hostRemotes) List(ctx context.Context, name string, held worktree.Holdings) ([]byte, error) {
+// List returns the worktrees of the host name, as its binary writes them.
+func (r Remotes) List(ctx context.Context, name string, held worktree.Holdings) ([]byte, error) {
 	bounded, cancel := context.WithTimeout(ctx, fleet.AccountsLimit)
 	defer cancel()
-	host, remote, err := r.placer.remoteOn(name)
+	host, remote, err := r.Placer.remoteOn(name)
 	if err != nil {
 		return nil, err
 	}
 	return remote.ListWorktrees(bounded, repoDirectories(host, held.Projects), held.Occupants)
 }
 
-func (r hostRemotes) Discard(ctx context.Context, name string, held worktree.Holdings, path string, force bool) error {
-	host, remote, err := r.placer.remoteOn(name)
+// Discard removes the worktree at path of the host name.
+func (r Remotes) Discard(ctx context.Context, name string, held worktree.Holdings, path string, force bool) error {
+	host, remote, err := r.Placer.remoteOn(name)
 	if err != nil {
 		return err
 	}

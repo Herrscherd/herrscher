@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/memory/recallfile"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 )
@@ -57,8 +58,8 @@ func TestASessionOutsideTheProjectIsRefusedTheList(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Name: "stray", Project: "shop", Repo: "api", Person: "max"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runMemoryAs(t, st, authz.Principal{ID: "chat:3", Session: "stray"}, "list"); !errors.Is(err, errProjectRoleTooLow) {
-		t.Fatalf("list from a session outside the governed project: err = %v, want errProjectRoleTooLow", err)
+	if _, err := runMemoryAs(t, st, authz.Principal{ID: "chat:3", Session: "stray"}, "list"); !errors.Is(err, projects.ErrSessionRole) {
+		t.Fatalf("list from a session outside the governed project: err = %v, want projects.ErrSessionRole", err)
 	}
 }
 

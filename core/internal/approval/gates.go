@@ -58,6 +58,19 @@ func (e *UnheldModeError) Phrase(messages *clitext.Messages, lang i18n.Language)
 
 func (e *UnheldModeError) Unwrap() error { return e.Why }
 
+// HookError reports a mode that is saved but that could not be written where the backend of the session reads it.
+type HookError struct {
+	Note string
+}
+
+func (e *HookError) Error() string { return e.Note }
+
+// MessageKey returns the catalogue key that renders HookError.
+func (*HookError) MessageKey() clitext.Key { return clitext.HostFaultPostureHook }
+
+// MessageParams returns the parameters of the message of HookError.
+func (*HookError) MessageParams() clitext.Params { return nil }
+
 // Gates answers why the tool calls of a provider's backend cannot be gated, nil when the host sees every one of them.
 type Gates func(vendor string) error
 

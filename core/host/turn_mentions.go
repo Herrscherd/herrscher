@@ -8,6 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
+	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
@@ -30,7 +31,7 @@ func (t *sessionTable) readMentions(ctx context.Context, session string, inbound
 	if !known {
 		return nil
 	}
-	workspaces := recordedWorkspaces{store: t.store}
+	workspaces := workplaceview.Workspaces{Store: t.store}
 	own := t.store.SessionProjectName(session)
 	return t.mentionReads.MentionFacts(reader, mentions, func(ctx context.Context, place string) (string, bool) {
 		target, ok := mentionTarget(workspaces.Projects(), own, place)

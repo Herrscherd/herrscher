@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/handover/handovercmd"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
 type handoverAssembly struct {
@@ -33,7 +34,7 @@ func sessionHandoffCmd(name func(string) contracts.Name, assembly handoverAssemb
 	return handovercmd.Leaf(name, handovercmd.Needs{
 		Messages: messages,
 		Desk: handover.New(handover.Needs{
-			Sessions: handedSessions{store: assembly.store, lang: assembly.lang},
+			Sessions: sessionstore.Handed{Store: assembly.store, Language: assembly.lang},
 			Openings: handoverOpenings{messages: messages, reg: assembly.reg, store: assembly.store, checkAccount: assembly.checkAccount},
 			Ask:      assembly.ask,
 			Send:     assembly.sessions.SendBetween,
@@ -42,33 +43,6 @@ func sessionHandoffCmd(name func(string) contracts.Name, assembly handoverAssemb
 		Language: languageOfSessions(assembly.store, assembly.lang),
 		Limit:    handoffLimit,
 	})
-}
-
-type handedSessions struct {
-	store *state.State
-	lang  languageSource
-}
-
-func (s handedSessions) Find(name string) (handover.Session, bool) {
-	session, found := s.store.FindSession(name)
-	if !found {
-		return handover.Session{}, false
-	}
-	return handover.Session{
-		Name:       session.Name,
-		Vendor:     session.Vendor,
-		Account:    session.Account,
-		Connection: session.Connection,
-		Language:   sessionLanguage(session, s.lang()),
-	}, true
-}
-
-func (s handedSessions) Root(name string) string {
-	return state.TreeRoot(s.store.SnapshotSessions(), name)
-}
-
-func (s handedSessions) UseConnection(name, connection string) error {
-	return s.store.SetSessionConnection(name, connection)
 }
 
 type handoverOpenings struct {

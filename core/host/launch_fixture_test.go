@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 	"github.com/Herrscherd/herrscher/core/internal/state/provisionview"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -23,7 +24,7 @@ func testChooser(options Options, st *state.State, agents *agent.Store) *launch.
 		messages:       clitext.NewMessages(),
 		store:          st,
 		agents:         agents,
-		placer:         placerOver(st, newPlacement(st, fleet.Dialer{}, unknownVersion)),
+		placer:         placerOver(st, hostview.NewPlacement(st, fleet.Dialer{}, unknownVersion)),
 		backendEnabled: options.backendEnabled(),
 		defaultCmd:     options.DefaultCmd,
 	})
@@ -45,7 +46,7 @@ func livingWith(t *testing.T, sessions *sessionTable, options Options, partDir s
 		Messages: clitext.NewMessages(),
 		Log:      discardLogger(),
 	})
-	placer := placerOver(st, newPlacement(st, fleet.Dialer{}, unknownVersion))
+	placer := placerOver(st, hostview.NewPlacement(st, fleet.Dialer{}, unknownVersion))
 	places := newWorkplaces(workplaceAssembly{
 		store:    st,
 		hosts:    stoppingHosts{placer},

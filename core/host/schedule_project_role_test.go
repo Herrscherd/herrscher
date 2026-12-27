@@ -14,8 +14,8 @@ import (
 func TestAReadOnlyMemberCannotScheduleInAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
 	err := addNightlyAs(t, st, "chat:2")
-	if !errors.Is(err, errProjectRoleTooLow) {
-		t.Fatalf("a lire member schedules: err = %v, want errProjectRoleTooLow", err)
+	if !errors.Is(err, projects.ErrSessionRole) {
+		t.Fatalf("a lire member schedules: err = %v, want projects.ErrSessionRole", err)
 	}
 	for _, sched := range st.SnapshotSchedules() {
 		if sched.Name == "nightly" {

@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
@@ -59,7 +60,7 @@ func mountApprovalModeHelp(t *testing.T, st *state.State) *cli.Registry {
 	if err != nil {
 		t.Fatalf("sessionLifecycleCommands: %v", err)
 	}
-	settings, err := sessionSettingsCommands(sessionTab, fixedLanguage(i18n.English), st, living, nil, newSessionBudget(st, sessionTab, transcriptLedger{store: st, folds: transcripts.NewCache(discardLogger()), partDir: t.TempDir()}, discardLogger()))
+	settings, err := sessionSettingsCommands(sessionTab, fixedLanguage(i18n.English), st, living, nil, newSessionBudget(st, sessionTab, sessionstore.Spending{Store: st, Tallies: transcripts.NewCache(discardLogger()), Journals: t.TempDir()}, discardLogger()))
 	if err != nil {
 		t.Fatalf("sessionSettingsCommands: %v", err)
 	}

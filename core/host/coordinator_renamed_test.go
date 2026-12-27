@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/coordinationview"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -17,7 +18,7 @@ import (
 
 func renamedWorld(lifecycle *fakeLifecycle, sessions ...state.Session) *coordinationWorld {
 	world := newCoordinationWorld(lifecycle, sessions...)
-	world.worktrees = coordinatedWorktrees{worktree.NewWorktreer(clitext.NewMessages(), "inst")}
+	world.worktrees = coordinationview.Worktrees{Worktreer: worktree.NewWorktreer(clitext.NewMessages(), "inst")}
 	return world
 }
 

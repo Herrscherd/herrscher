@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/coordinationview"
 )
 
 type fakeSessions struct{ list []state.Session }
@@ -104,13 +105,13 @@ func (j *workerJournal) setPosture(_ context.Context, worker, mode string) error
 type coordinationWorld struct {
 	sessions  []state.Session
 	agents    fakeAgents
-	lifecycle coordinatedLifecycle
+	lifecycle coordinationview.Lifecycle
 	worktrees coordination.Worktrees
 	journal   *workerJournal
 	inbox     coordination.Inbox
 }
 
-func newCoordinationWorld(lifecycle coordinatedLifecycle, sessions ...state.Session) *coordinationWorld {
+func newCoordinationWorld(lifecycle coordinationview.Lifecycle, sessions ...state.Session) *coordinationWorld {
 	journal := &workerJournal{}
 	return &coordinationWorld{
 		sessions:  sessions,
@@ -130,13 +131,12 @@ func (w *coordinationWorld) hire(agents ...agent.Agent) {
 }
 
 func (w *coordinationWorld) coordinator() *coordination.Coordinator {
-	messages := clitext.NewMessages()
 	return coordination.New(coordination.Needs{
-		Messages:  messages,
-		Sessions:  coordinatedSessions{recorded: fakeSessions{list: w.sessions}, lifecycle: w.lifecycle, setDone: w.journal.setDone},
-		Agents:    coordinatedAgents{agents: w.agents, messages: messages},
+		Messages:  clitext.NewMessages(),
+		Sessions:  coordinationview.Sessions{Recorded: fakeSessions{list: w.sessions}, Lifecycle: w.lifecycle, SetDone: w.journal.setDone},
+		Agents:    coordinationview.Agents{Roster: w.agents},
 		Worktrees: w.worktrees,
-		Postures:  workerPostures{gates: ungatedBackend, standing: func() string { return "bypass" }, set: w.journal.setPosture},
+		Postures:  coordinationview.Postures{Gates: ungatedBackend, Standing: func() string { return "bypass" }, Assign: w.journal.setPosture},
 		Inbox:     w.inbox,
 	})
 }

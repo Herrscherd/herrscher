@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
+	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
@@ -118,7 +119,7 @@ func forgeNeeds(messages *clitext.Messages, lang languageSource, store *state.St
 			return err
 		},
 		Clone: func(ctx context.Context, project, repository string) (string, error) {
-			dir, err := worktree.LocateRepository(ctx, recordedWorkspaces{store: store}, worktree.Target{Project: project, Repository: repository})
+			dir, err := worktree.LocateRepository(ctx, workplaceview.Workspaces{Store: store}, worktree.Target{Project: project, Repository: repository})
 			if err != nil {
 				return "", worktreecmd.Explain(messages, clitext.CallerLanguage(ctx, lang), err)
 			}

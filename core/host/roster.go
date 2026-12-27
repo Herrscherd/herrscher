@@ -45,12 +45,11 @@ func (r storeRoster) AgentsAndUnreadableWorkerRoles(lang i18n.Language) ([]contr
 	for i := range list {
 		entry := &list[i]
 		out = append(out, contracts.AgentInfo{Name: entry.Name, Backend: entry.Backend, Tags: entry.Tags})
-		if entry.WorkerModelsErr != nil {
+		if refusal := entry.RolesRefusal(); refusal != nil {
 			if unreadable == nil {
 				unreadable = make(map[string]string)
 			}
-			cause := &workerModelsError{messages: r.messages, Agent: entry.Name, Cause: entry.WorkerModelsErr}
-			unreadable[entry.Name] = cause.Phrase(r.messages, lang)
+			unreadable[entry.Name], _ = r.messages.ErrorText(lang, refusal)
 			continue
 		}
 		for _, role := range slices.Sorted(maps.Keys(entry.WorkerModels)) {

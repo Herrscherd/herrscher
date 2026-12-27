@@ -27,3 +27,11 @@ func (s Session) SpokenLanguage() i18n.Language {
 	}
 	return lang
 }
+
+// LanguageOr returns the language recorded for the session, or operator when none is.
+func (s Session) LanguageOr(operator i18n.Language) i18n.Language {
+	if lang := s.SpokenLanguage(); lang != 0 {
+		return lang
+	}
+	return operator
+}

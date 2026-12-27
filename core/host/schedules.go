@@ -93,12 +93,12 @@ type scheduleBook struct {
 
 func (b scheduleBook) RemoveSchedule(name string, actor authz.Actor) (bool, error) {
 	found, err := b.State.RemoveSchedule(name, actor)
-	return found, projectRoleFault(err)
+	return found, projects.RoleFault(err)
 }
 
 func (b scheduleBook) SetSchedulePaused(name string, paused bool, actor authz.Actor) (bool, error) {
 	found, err := b.State.SetSchedulePaused(name, paused, actor)
-	return found, projectRoleFault(err)
+	return found, projects.RoleFault(err)
 }
 
 type scheduleProjects struct {
@@ -118,7 +118,7 @@ func (p scheduleProjects) SessionProjectName(session string) string {
 }
 
 func (p scheduleProjects) RequireProjectWriter(project string, actor authz.Actor) error {
-	return projectRoleFault(p.store.RequireProjectRole(project, actor, projects.RoleWrite))
+	return projects.RoleFault(p.store.RequireProjectRole(project, actor, projects.RoleWrite))
 }
 
 type sessionOpener interface {

@@ -1,4 +1,4 @@
-package host
+package hostview
 
 import (
 	"context"
@@ -11,10 +11,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 )
 
-const agentReadLimit = fleet.AccountsLimit
-
-func (h moveHosts) AgentOn(ctx context.Context, session relocation.Session, host string) (relocation.Agent, bool) {
-	ctx, cancel := context.WithTimeout(ctx, agentReadLimit)
+// AgentOn tells what host holds of the agent of session, and reports false when its accounts cannot be read.
+func (h Moves) AgentOn(ctx context.Context, session relocation.Session, host string) (relocation.Agent, bool) {
+	ctx, cancel := context.WithTimeout(ctx, fleet.AccountsLimit)
 	defer cancel()
 	listed, answered := h.accountsOn(ctx, host)
 	if !answered {
@@ -23,16 +22,16 @@ func (h moveHosts) AgentOn(ctx context.Context, session relocation.Session, host
 	return agentReading(session, listed), true
 }
 
-func (h moveHosts) accountsOn(ctx context.Context, host string) (accountlist.List, bool) {
+func (h Moves) accountsOn(ctx context.Context, host string) (accountlist.List, bool) {
 	if host == "" {
-		store, err := accountStore(h.messages, "")
+		store, err := h.Placer.Profiles.Open()
 		if err != nil {
 			return nil, false
 		}
 		listed, err := store.Survey(ctx, accounts.OSRunner)
 		return listed, err == nil
 	}
-	read, err := h.accounts.AccountsOf(ctx, host)
+	read, err := h.Accounts.AccountsOf(ctx, host)
 	if err != nil || read.Fault != nil {
 		return nil, false
 	}
@@ -44,7 +43,7 @@ func agentReading(session relocation.Session, listed accountlist.List) relocatio
 	if slices.ContainsFunc(listed, func(row accountlist.Account) bool {
 		return row.Vendor == session.Backend && row.State != accountlist.Unknown
 	}) {
-		agent.Installed = boolOf(true)
+		agent.Installed = new(true)
 	}
 	row, found := chosenRow(listed, session.Backend, session.Account)
 	if found {
@@ -52,11 +51,11 @@ func agentReading(session relocation.Session, listed accountlist.List) relocatio
 	}
 	switch {
 	case !found:
-		agent.AccountAvailable = boolOf(false)
+		agent.AccountAvailable = new(false)
 	case listed[row].State == accountlist.Connected:
-		agent.AccountAvailable = boolOf(true)
+		agent.AccountAvailable = new(true)
 	case listed[row].State == accountlist.Disconnected:
-		agent.AccountAvailable = boolOf(false)
+		agent.AccountAvailable = new(false)
 	}
 	return agent
 }
@@ -74,8 +73,4 @@ func chosenRow(listed accountlist.List, vendor, account string) (int, bool) {
 func indexRow(listed accountlist.List, vendor string, match func(accountlist.Account) bool) (int, bool) {
 	index := slices.IndexFunc(listed, func(row accountlist.Account) bool { return row.Vendor == vendor && match(row) })
 	return index, index >= 0
-}
-
-func boolOf(value bool) *bool {
-	return &value
 }

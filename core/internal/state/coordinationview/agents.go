@@ -1,0 +1,43 @@
+package coordinationview
+
+import (
+	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
+)
+
+// Roster reads the agents kept on disk.
+type Roster interface {
+	Get(name string) (agent.Agent, bool)
+	List() ([]agent.Agent, error)
+}
+
+// Agents reads the agents a task can be given to.
+type Agents struct {
+	Roster Roster
+}
+
+// Get returns the agent called name.
+func (a Agents) Get(name string) (coordination.Agent, bool) {
+	found, ok := a.Roster.Get(name)
+	if !ok {
+		return coordination.Agent{}, false
+	}
+	return coordinated(&found), true
+}
+
+// List returns every agent.
+func (a Agents) List() ([]coordination.Agent, error) {
+	listed, err := a.Roster.List()
+	if err != nil {
+		return nil, err
+	}
+	agents := make([]coordination.Agent, len(listed))
+	for idx := range listed {
+		agents[idx] = coordinated(&listed[idx])
+	}
+	return agents, nil
+}
+
+func coordinated(read *agent.Agent) coordination.Agent {
+	return coordination.Agent{Name: read.Name, Backend: read.Backend, Cmd: read.Cmd, Tags: read.Tags, Roles: read.WorkerModels, RolesErr: read.RolesRefusal()}
+}

@@ -334,11 +334,11 @@ func TestE2EChangedHostKeyBlocksThePinnedHost(t *testing.T) {
 	}
 	layout := noMultiplexingLayout()
 	p := placerWithLayout(t, fleet.Host{AllProjects: true, Name: "build1", SSH: target, Workspace: "/srv/work", Bin: "/srv/bin/herrscher", HostKey: confirmed.Fingerprint, KnownHosts: pinned}, "", layout)
-	said, err := runHostVerb(t, hostRegistryAt(t, p.st, layout), "check", map[string]string{"name": "build1"})
+	said, err := runHostVerb(t, hostRegistryAt(t, p.Store, layout), "check", map[string]string{"name": "build1"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if checked, _ := p.st.FindHost("build1"); checked.KeyChanged != seen.Fingerprint {
+	if checked, _ := p.Store.FindHost("build1"); checked.KeyChanged != seen.Fingerprint {
 		t.Fatalf("host check must record the key it saw, got %q", checked.KeyChanged)
 	}
 	if !strings.Contains(said, seen.Fingerprint) {

@@ -31,6 +31,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
@@ -116,7 +117,7 @@ func TestE2ERemoteProvisionAndWorktree(t *testing.T) {
 	provisioned := provisionE2EHost(ctx, t, st, target, src)
 	initE2EProject(t, local)
 
-	p := placerOver(st, newPlacement(st, testHostDialer(noMultiplexingLayout()), func() string { return service.SourceVersion(ctx, src) }))
+	p := placerOver(st, hostview.NewPlacement(st, testHostDialer(noMultiplexingLayout()), func() string { return service.SourceVersion(ctx, src) }))
 	repo := provisioned.Workspace + "/app"
 	t.Cleanup(func() {
 		_, rmErr := captureOn(context.Background(), runnerForTest(t, provisioned), "rm", "-rf", repo)
@@ -190,7 +191,7 @@ func initE2EProject(t *testing.T, local string) {
 	mustGit(t, project, "push", "-q", "origin", "HEAD:master")
 }
 
-func assertProjectEnsuredTwice(ctx context.Context, t *testing.T, p hostPlacer, repo string) {
+func assertProjectEnsuredTwice(ctx context.Context, t *testing.T, p hostview.Placer, repo string) {
 	t.Helper()
 	if ensureErr := p.EnsureProject(ctx, "e2e", "app", repo); ensureErr != nil {
 		t.Fatalf("clone onto the host: %v", ensureErr)
@@ -219,7 +220,7 @@ func createE2EWorktree(ctx context.Context, t *testing.T, wt workplaceview.Workt
 	return path
 }
 
-func assertE2EMaterialized(ctx context.Context, t *testing.T, p hostPlacer, st *state.State, provisioned fleet.Host, path string) {
+func assertE2EMaterialized(ctx context.Context, t *testing.T, p hostview.Placer, st *state.State, provisioned fleet.Host, path string) {
 	t.Helper()
 	a, err := agent.NewStore(t.TempDir()).Create(agent.CreateSpec{Name: "e2e", Soul: "# E2E\n"})
 	if err != nil {

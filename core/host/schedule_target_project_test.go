@@ -3,6 +3,8 @@ package host
 import (
 	"errors"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 func TestAnAgentScheduleNamingAnUnknownProjectIsRefused(t *testing.T) {
@@ -19,8 +21,8 @@ func TestAnAgentScheduleNamingAnUnknownProjectIsRefused(t *testing.T) {
 func TestAReadOnlyMemberCannotScheduleAnAgentInAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
 	err := scheduleAs(t, st, "chat:2", "add", "--name", "nightly", "--agent", "scout", "--project", "shop", "--task", "build", "--every", "1h")
-	if !errors.Is(err, errProjectRoleTooLow) {
-		t.Fatalf("a lire member schedules an agent: err = %v, want errProjectRoleTooLow", err)
+	if !errors.Is(err, projects.ErrSessionRole) {
+		t.Fatalf("a lire member schedules an agent: err = %v, want projects.ErrSessionRole", err)
 	}
 	if _, stored := storedNightly(st); stored {
 		t.Fatal("the refused schedule was stored")

@@ -169,14 +169,6 @@ func TestHubDispatchSessionCoordinationAllowsCoordinatorReentry(t *testing.T) {
 	}
 }
 
-func TestTheLeadOfARecordedSessionSpeaksFrenchUnlessItChose(t *testing.T) {
-	recorded := coordinatedSessions{recorded: fakeSessions{list: []state.Session{{Name: "unset"}, {Name: "english", Language: "en"}}}}
-	all := recorded.All()
-	if all[0].Language != i18n.French || all[1].Language != i18n.English {
-		t.Fatalf("languages = %v and %v, want French by default and the one chosen", all[0].Language, all[1].Language)
-	}
-}
-
 func TestAReportReachesItsLeadEvenWhenTheDoneMarkCannotBeSaved(t *testing.T) {
 	world := newCoordinationWorld(&fakeLifecycle{}, leadSession(), state.Session{Name: "worker", Parent: "lead", Worktree: "/wt/worker"})
 	world.journal.doneErr = errors.New("state is read only")

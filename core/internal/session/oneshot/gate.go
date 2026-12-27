@@ -98,11 +98,11 @@ func (g *Gate) Tokens(keep func(token string)) func(token string) {
 }
 
 // Spending returns record held by the gate.
-func Spending[T any](gate *Gate, record func(context.Context, T)) func(context.Context, T) {
+func Spending[Spent any](gate *Gate, record func(context.Context, Spent)) func(context.Context, Spent) {
 	if record == nil {
 		return nil
 	}
-	return func(ctx context.Context, spent T) {
+	return func(ctx context.Context, spent Spent) {
 		gate.Admit(clitext.SeedLateUsage, func() { record(ctx, spent) })
 	}
 }

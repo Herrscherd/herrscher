@@ -160,16 +160,10 @@ func TestRunOneShotSeedWithConsolidatesAndCloses(t *testing.T) {
 }
 
 func TestAOneShotIsForwardedToTheLiveCoordinator(t *testing.T) {
-	var gotPath string
-	var gotArgv []string
 	layout := testRuntime(t)
-	forward := func(_ context.Context, path string, argv []string) (string, bool, error) {
-		gotPath = path
-		gotArgv = append([]string(nil), argv...)
-		return "réponse live", true, nil
-	}
+	daemon := &answeringDaemon{reply: "réponse live"}
 
-	desk := oneShotDesk{layout: layout, instID: "instance-test", forward: func() seedCommandForwarder { return forward }}
+	desk := oneShotDesk{layout: layout, instID: "instance-test", forward: daemon.forwarder}
 	got, err := desk.Ask(t.Context(), sessioncmd.OneShot{Session: "orchestrator", Task: "lecture seule", TurnID: "turn-test"})
 	if err != nil {
 		t.Fatalf("Ask: %v", err)
@@ -177,16 +171,16 @@ func TestAOneShotIsForwardedToTheLiveCoordinator(t *testing.T) {
 	if got != "réponse live" {
 		t.Fatalf("reply = %q, want %q", got, "réponse live")
 	}
-	if want := daemonlink.CommandPath(layout, "instance-test"); gotPath != want {
-		t.Fatalf("command path = %q, want %q", gotPath, want)
+	if want := daemonlink.CommandPath(layout, "instance-test"); daemon.path != want {
+		t.Fatalf("command path = %q, want %q", daemon.path, want)
 	}
 	wantArgv := []string{"session", "seed", "--name", "orchestrator", "--task", "lecture seule", "--turn-id", "turn-test"}
-	if len(gotArgv) != len(wantArgv) {
-		t.Fatalf("argv = %v, want %v", gotArgv, wantArgv)
+	if len(daemon.argv) != len(wantArgv) {
+		t.Fatalf("argv = %v, want %v", daemon.argv, wantArgv)
 	}
 	for i := range wantArgv {
-		if gotArgv[i] != wantArgv[i] {
-			t.Fatalf("argv = %v, want %v", gotArgv, wantArgv)
+		if daemon.argv[i] != wantArgv[i] {
+			t.Fatalf("argv = %v, want %v", daemon.argv, wantArgv)
 		}
 	}
 }

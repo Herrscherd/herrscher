@@ -14,6 +14,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -119,7 +120,7 @@ func TestUnjoinedBridgeClosesMemoryOnlyWhenItEnds(t *testing.T) {
 	returned := make(chan outcome, 1)
 	started := time.Now()
 	go func() {
-		reply, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), orch, runtime, mem)
+		reply, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", turn.NewID(), orch, runtime, mem)
 		returned <- outcome{reply: reply, err: err}
 	}()
 
@@ -190,7 +191,7 @@ func TestOneShotSeedClosesMemoryOnlyWhenTheBridgeEnds(t *testing.T) {
 
 	returned := make(chan error, 1)
 	go func() {
-		_, err := runOneShotSeedIDWithRuntime(context.Background(), store, "solo", "tâche", newTurnID(), runtime)
+		_, err := runOneShotSeedIDWithRuntime(context.Background(), store, "solo", "tâche", turn.NewID(), runtime)
 		returned <- err
 	}()
 
@@ -239,7 +240,7 @@ func TestOneShotSeedWithoutDeskOpensNothing(t *testing.T) {
 		messages: clitext.NewMessages(),
 		memories: memorylink.NewLocal(clitext.NewMessages()),
 	}
-	_, err := runOneShotSeedIDWithRuntime(t.Context(), store, "solo", "tâche", newTurnID(), runtime)
+	_, err := runOneShotSeedIDWithRuntime(t.Context(), store, "solo", "tâche", turn.NewID(), runtime)
 	if !errors.Is(err, errSeedWithoutApprovalDesk) {
 		t.Fatalf("err = %v, want %v", err, errSeedWithoutApprovalDesk)
 	}
@@ -251,7 +252,7 @@ func TestOneShotSeedWithoutDeskOpensNothing(t *testing.T) {
 func TestRefusedSeedClosesMemoryHandedToIt(t *testing.T) {
 	mem := newCloseGuardMemory()
 	runtime := oneShotSeedRuntime{persists: newPersistWrites(), messages: clitext.NewMessages()}
-	_, err := runOneShotSeedWithIDRuntime(t.Context(), state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime, mem)
+	_, err := runOneShotSeedWithIDRuntime(t.Context(), state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}, "tâche", turn.NewID(), nil, runtime, mem)
 	if !errors.Is(err, errSeedWithoutApprovalDesk) {
 		t.Fatalf("err = %v, want %v", err, errSeedWithoutApprovalDesk)
 	}
@@ -278,7 +279,7 @@ func TestLocalOneShotReportsAFailedLedgerWrite(t *testing.T) {
 	runtime.recordUsage = ledger.oneShotRecorder(runtime)
 	sink, gate := seedSink(state.Session{Person: authz.LocalPersonID, Name: "solo"}, runtime)
 	sink.Usage(t.Context(), []usage.Record{{In: 3, Out: 2}})
-	gate.shut()
+	gate.Shut()
 	if !strings.Contains(warnings.String(), "usage not recorded") || !strings.Contains(warnings.String(), "solo") {
 		t.Fatalf("warnings = %q, want the warn.session_usage line for session solo", warnings.String())
 	}

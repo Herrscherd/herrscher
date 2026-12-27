@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
@@ -53,7 +54,7 @@ func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.
 
 func startAcceptFailure(t *testing.T, grace time.Duration, warnings io.Writer) (*hub, string) {
 	t.Helper()
-	name := "inflight-" + newTurnID()
+	name := "inflight-" + turn.NewID()
 	h := newInflightHub(t, name, grace, warnings)
 	h.listen = brokenFirstListen()
 	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
@@ -218,7 +219,7 @@ func TestBlockedWarningWriterDoesNotHoldStopPastTheBudget(t *testing.T) {
 
 func runBlockedWriterCase(t *testing.T, c blockedWriterCase, path inflightPath) {
 	t.Helper()
-	name := "inflight-" + newTurnID()
+	name := "inflight-" + turn.NewID()
 	logs := warntest.CaptureDefaultLog(t)
 	warnings := warntest.NewGate(blockedWriterMarker(c, name))
 	t.Cleanup(warnings.Open)

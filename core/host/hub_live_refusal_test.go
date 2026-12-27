@@ -11,13 +11,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func TestRefusedBridgeLeavesAnAlreadyLiveSessionListening(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	name := "live-refusal-" + newTurnID()
+	name := "live-refusal-" + turn.NewID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)

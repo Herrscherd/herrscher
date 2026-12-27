@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -103,7 +104,7 @@ func (f *checkpointFixture) takeAlpha(text string) {
 	if !ok {
 		f.t.Fatal("no session alpha to take a checkpoint of")
 	}
-	f.hub.takeCheckpoint(f.t.Context(), sess, newTurnID(), text)
+	f.hub.takeCheckpoint(f.t.Context(), sess, turn.NewID(), text)
 	if f.warnings.Len() > 0 {
 		f.t.Fatalf("taking a checkpoint of alpha warned: %s", f.warnings)
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
@@ -31,7 +32,7 @@ func resumeHubWith(t *testing.T, sess state.Session) (*hub, *state.State) {
 }
 
 func TestResumeKeepsAnArchivedSessionArchivedWhenItCannotGoLive(t *testing.T) {
-	name := "resume-" + newTurnID()
+	name := "resume-" + turn.NewID()
 	h, st := resumeHubWith(t, state.Session{Person: authz.LocalPersonID, Name: name, Archived: true, Incarnation: "incarnation"})
 	if err := h.Resume(name); err == nil {
 		t.Fatal("Resume with a taken command socket succeeded")
@@ -42,7 +43,7 @@ func TestResumeKeepsAnArchivedSessionArchivedWhenItCannotGoLive(t *testing.T) {
 }
 
 func TestRestartWithResumeKeepsTheOldTokenWhenItCannotGoLive(t *testing.T) {
-	name := "restart-" + newTurnID()
+	name := "restart-" + turn.NewID()
 	h, st := resumeHubWith(t, state.Session{Person: authz.LocalPersonID, Name: name, ResumeToken: "old", Incarnation: "incarnation"})
 	if err := h.RestartWithResume(name, "new"); err == nil {
 		t.Fatal("RestartWithResume with a taken command socket succeeded")

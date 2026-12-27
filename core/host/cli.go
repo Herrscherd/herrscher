@@ -258,7 +258,16 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}
 
-	lot, err := addSessionVerbs(reg, sessions.messages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, access, seedCoord, models, options.Warnings, operatorLogger(options.Warnings))
+	oneShots := oneShotDesk{
+		sessions: sessions,
+		store:    hostState,
+		layout:   options.Runtime,
+		instID:   instID,
+		forward:  func() seedCommandForwarder { return seedCoord.seedForwarder(options.Runtime) },
+		models:   models,
+		ledger:   localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings)),
+	}
+	lot, err := addSessionVerbs(reg, sessions.messages, options.live.Get, hostState, approvals, sessions, access, seedCoord, oneShots, options.Warnings)
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -313,7 +322,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		reg:          reg,
 		store:        hostState,
 		sessions:     sessions,
-		ask:          oneShotAsk(hostState, sessions, options.Runtime, instID, seedCoord, models, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings))),
+		ask:          oneShots.brief,
 		checkAccount: living.CheckPayment,
 	})
 	err = errors.Join(handoffFailures...)

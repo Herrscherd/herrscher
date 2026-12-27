@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 )
@@ -117,7 +118,7 @@ func recallThroughAOneShotTurn(t *testing.T, source memorylink.Source) (string, 
 	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel", Incarnation: "solo"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	_, err := runOneShotSeedIDWithRuntime(t.Context(), store, "solo", "tâche", newTurnID(), oneShotSeedRuntime{
+	_, err := runOneShotSeedIDWithRuntime(t.Context(), store, "solo", "tâche", turn.NewID(), oneShotSeedRuntime{
 		asked:    seedDesk(t),
 		persists: newPersistWrites(),
 		messages: clitext.NewMessages(),

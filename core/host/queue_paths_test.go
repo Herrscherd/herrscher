@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -11,10 +10,10 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -60,7 +59,7 @@ func TestAFullQueueRefusingASeedAndWaitAnnouncesItOnceWhenItsSendIsCancelled(t *
 	driver, tap := fullQueueDriver(t, time.Minute)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := driver.Backlog.Ask(ctx, backlog.Seed{Task: "attendue", TurnID: newTurnID()}); err == nil {
+	if _, err := driver.Backlog.Ask(ctx, backlog.Seed{Task: "attendue", TurnID: turn.NewID()}); err == nil {
 		t.Fatal("SeedAndWait on a full queue with a cancelled context reported an answer")
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "attendue" {
@@ -86,20 +85,6 @@ func TestASeedRetriedAgainstAFullQueueIsAnnouncedOnceWhenItIsGivenUp(t *testing.
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || !strings.Contains(got[0], "tâche relancée") {
 		t.Fatalf("abandoned %q after the retries, want the task announced once and not per attempt", got)
-	}
-}
-
-func TestASeedGateRunsADeliveryOutsideItsLock(t *testing.T) {
-	gate := newSeedGate(clitext.NewMessages(), "api", io.Discard, fixedLanguage(i18n.English))
-	outsideLock := false
-	gate.admit(clitext.SeedLateEvent, func() {
-		outsideLock = gate.mu.TryLock()
-		if outsideLock {
-			gate.mu.Unlock()
-		}
-	})
-	if !outsideLock {
-		t.Fatal("the delivery ran while the gate lock was held: its writes would block every other admit")
 	}
 }
 
@@ -130,8 +115,13 @@ func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T
 			recordUsage: func(context.Context, state.Session, []usage.Record) {},
 		}
 		driver, gate := seedDriver(state.Session{Person: authz.LocalPersonID, Name: "seed-q"}, runtime)
-		gate.deliverMu.Lock()
-		defer gate.deliverMu.Unlock()
+		writing, written := make(chan struct{}), make(chan struct{})
+		defer close(written)
+		go gate.Admit(clitext.SeedLateTranscript, func() {
+			close(writing)
+			<-written
+		})
+		<-writing
 		done := make(chan struct{})
 		go func() {
 			driver.Publish(contracts.Event{T: eventwire.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueAdded}})
@@ -142,18 +132,4 @@ func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T
 			t.Fatalf("published %+v, want the queue event", got)
 		}
 	})
-}
-
-func TestASeedGateSerializesItsDeliveries(t *testing.T) {
-	gate := newSeedGate(clitext.NewMessages(), "api", io.Discard, fixedLanguage(i18n.English))
-	overlapped := false
-	gate.admit(clitext.SeedLateEvent, func() {
-		if gate.deliverMu.TryLock() {
-			gate.deliverMu.Unlock()
-			overlapped = true
-		}
-	})
-	if overlapped {
-		t.Fatal("a delivery ran without holding the delivery lock: two late deliveries could overlap")
-	}
 }

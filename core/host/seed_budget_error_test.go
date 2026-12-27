@@ -34,9 +34,7 @@ func runSeedOneTurn(t *testing.T, sess state.Session, runtime oneShotSeedRuntime
 	in <- contracts.Event{T: eventwire.EventInput, Text: "hello"}
 	close(in)
 	out := make(chan contracts.Event, 8)
-	bridgeErr := make(chan error, 1)
-	runOneShotBridge(context.Background(), func() {}, sess, nil, runtime, in, out, bridgeErr)
-	if err := <-bridgeErr; err != nil {
+	if err := runtime.answer(t.Context(), sess, nil, in, out); err != nil {
 		t.Fatalf("the seed must answer the turn rather than end with an error, got %v", err)
 	}
 	var events []contracts.Event

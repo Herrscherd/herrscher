@@ -1,4 +1,4 @@
-package host
+package usage
 
 import (
 	"testing"
@@ -30,8 +30,8 @@ func TestLimitsTimeoutReadsTheEnvironment(t *testing.T) {
 				}
 				return ""
 			}
-			if got := limitsTimeout(getenv); got != tt.want {
-				t.Fatalf("limitsTimeout(%q) = %s, want %s", tt.value, got, tt.want)
+			if got := LimitsTimeoutFrom(getenv); got != tt.want {
+				t.Fatalf("LimitsTimeoutFrom(%q) = %s, want %s", tt.value, got, tt.want)
 			}
 		})
 	}

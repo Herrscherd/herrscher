@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 	"github.com/Herrscherd/herrscher/core/memorylink"
@@ -261,7 +262,7 @@ func TestAOneShotTurnOfTheDaemonFailsWithoutItsRemoteMemory(t *testing.T) {
 	h.sessions.memories = unreachableRemoteMemory()
 	runtime := h.daemonSeedRuntime()
 	runtime.asked = seedDesk(t)
-	_, err := runOneShotSeedIDWithRuntime(t.Context(), st, "lead", "recall", newTurnID(), runtime)
+	_, err := runOneShotSeedIDWithRuntime(t.Context(), st, "lead", "recall", turn.NewID(), runtime)
 	if err == nil || !strings.Contains(err.Error(), "a NATS server off this machine needs") {
 		t.Fatalf("err = %v, want an error that names the remote memory", err)
 	}

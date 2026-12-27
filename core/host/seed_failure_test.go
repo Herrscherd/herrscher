@@ -12,8 +12,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,43 +24,13 @@ func (failingSeedBackend) Respond(context.Context, contracts.Prompt, func(contra
 }
 func (failingSeedBackend) Close() error { return nil }
 
-func TestTheOneShotBridgeCancelsTheSeedOnlyWhenNoReplyCame(t *testing.T) {
-	for _, tc := range []struct {
-		name       string
-		backend    error
-		turn       contracts.Backend
-		wantCancel bool
-	}{
-		{name: "a failed turn still hands its reply back", turn: failingSeedBackend{}, wantCancel: false},
-		{name: "a backend that cannot start hands no reply", backend: errors.New("no model"), wantCancel: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			cancelled := false
-			toBridge := make(chan contracts.Event, 1)
-			fromBridge := make(chan contracts.Event, bridgeEventBuffer)
-			bridgeErr := make(chan error, 1)
-			toBridge <- contracts.Event{T: eventwire.EventInput, Text: "tâche"}
-			runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: func(context.Context, state.Session) (contracts.Backend, error) {
-				return tc.turn, tc.backend
-			}}
-			runOneShotBridge(context.Background(), func() { cancelled = true }, state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}, nil, runtime, toBridge, fromBridge, bridgeErr)
-			if cancelled != tc.wantCancel {
-				t.Fatalf("cancelled = %t, want %t", cancelled, tc.wantCancel)
-			}
-			if err := <-bridgeErr; err == nil {
-				t.Fatal("bridge error = nil, want the failure")
-			}
-		})
-	}
-}
-
 func TestAFailedOneShotTurnDoesNotConsolidate(t *testing.T) {
 	backend := func(context.Context, state.Session) (contracts.Backend, error) {
 		return failingSeedBackend{}, nil
 	}
 	sess := state.Session{Person: authz.LocalPersonID, Name: "orchestrator", ChannelID: "channel"}
 	orch := &consolidateSpy{}
-	_, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "délègue", newTurnID(), orch, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend})
+	_, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "délègue", turn.NewID(), orch, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend})
 	if _, failed := errors.AsType[*bridge.TurnFailedError](err); !failed {
 		t.Fatalf("seed error = %v, want a failed turn", err)
 	}
@@ -73,7 +43,7 @@ func TestAFailedSeedTurnReadsInTheOperatorLanguage(t *testing.T) {
 	backend := func(context.Context, state.Session) (contracts.Backend, error) {
 		return failingSeedBackend{}, nil
 	}
-	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}, "tâche", newTurnID(), nil, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend, warnings: io.Discard})
+	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}, "tâche", turn.NewID(), nil, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend, warnings: io.Discard})
 	for _, tc := range []struct {
 		lang i18n.Language
 		want string

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -23,7 +24,8 @@ func TestAForwardedSeedLeavesTheTaskDoneMarkToTheDaemon(t *testing.T) {
 		return "réponse du démon", true, nil
 	}
 
-	reply, err := runOneShotSeedCommand(context.Background(), st, "w1", "tâche", "turn-1", oneShotSeedRuntime{}, RuntimeLayout{}, "inst", forward)
+	desk := oneShotDesk{store: st, instID: "inst", forward: func() seedCommandForwarder { return forward }}
+	reply, err := desk.Ask(t.Context(), sessioncmd.OneShot{Session: "w1", Task: "tâche", TurnID: "turn-1"})
 	if err != nil {
 		t.Fatal(err)
 	}

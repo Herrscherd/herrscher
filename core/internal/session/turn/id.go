@@ -1,4 +1,4 @@
-package host
+package turn
 
 import (
 	"crypto/rand"
@@ -8,45 +8,44 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-const maxTurnIDLength = 128
+const maxIDLength = 128
 
-// TurnIDError reports a supplied seed turn_id that cannot be carried safely
+// IDError reports a supplied turn_id that cannot be carried safely
 // through argv and JSON-line protocol surfaces.
-type TurnIDError struct {
+type IDError struct {
 	Reason string
 	key    clitext.Key
 	params clitext.Params
 }
 
-func (e *TurnIDError) Error() string {
+func (e *IDError) Error() string {
 	return "invalid turn-id: " + e.Reason
 }
 
 // MessageKey returns the catalog key of the refusal.
-func (e *TurnIDError) MessageKey() clitext.Key { return e.key }
+func (e *IDError) MessageKey() clitext.Key { return e.key }
 
 // MessageParams returns the values the message of the refusal carries.
-func (e *TurnIDError) MessageParams() clitext.Params { return e.params }
+func (e *IDError) MessageParams() clitext.Params { return e.params }
 
-func newTurnID() string {
+// NewID returns an identifier no other turn has.
+func NewID() string {
 	return "turn_" + rand.Text()
 }
 
-func resolveTurnID(value string, supplied bool) (string, error) {
-	if !supplied {
-		return newTurnID(), nil
-	}
+// ParseID returns the identifier a caller supplies, unchanged, or refuses it.
+func ParseID(value string) (string, error) {
 	if strings.TrimSpace(value) == "" {
-		return "", &TurnIDError{Reason: "must not be empty", key: clitext.HostErrTurnIDEmpty}
+		return "", &IDError{Reason: "must not be empty", key: clitext.HostErrTurnIDEmpty}
 	}
 	if strings.HasPrefix(value, "--") {
-		return "", &TurnIDError{Reason: "must not look like a command flag", key: clitext.HostErrTurnIDFlag}
+		return "", &IDError{Reason: "must not look like a command flag", key: clitext.HostErrTurnIDFlag}
 	}
-	if len(value) > maxTurnIDLength {
-		return "", &TurnIDError{
-			Reason: fmt.Sprintf("must be at most %d bytes", maxTurnIDLength),
+	if len(value) > maxIDLength {
+		return "", &IDError{
+			Reason: fmt.Sprintf("must be at most %d bytes", maxIDLength),
 			key:    clitext.HostErrTurnIDLength,
-			params: clitext.Params{clitext.ParamMax: maxTurnIDLength},
+			params: clitext.Params{clitext.ParamMax: maxIDLength},
 		}
 	}
 	for _, char := range value {
@@ -56,7 +55,7 @@ func resolveTurnID(value string, supplied bool) (string, error) {
 			char == '-' || char == '_' || char == '.' || char == '~' {
 			continue
 		}
-		return "", &TurnIDError{
+		return "", &IDError{
 			Reason: fmt.Sprintf("contains unsafe character %q", char),
 			key:    clitext.HostErrTurnIDUnsafe,
 			params: clitext.Params{clitext.ParamValue: fmt.Sprintf("%q", char)},

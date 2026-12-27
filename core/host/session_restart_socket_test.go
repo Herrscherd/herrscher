@@ -9,11 +9,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestRestartOnTheSameNameReclaimsTheCommandSocket(t *testing.T) {
-	name := "restart-" + newTurnID()
+	name := "restart-" + turn.NewID()
 	h := newInflightHub(t, name, time.Minute, io.Discard)
 	sess := state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}
 	if err := h.goLive(t.Context(), sess); err != nil {

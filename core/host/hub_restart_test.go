@@ -9,13 +9,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/statesavestest"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func TestRestartWithResumeKeepsOldTokenAndMarkOnDiskWhenPersistFails(t *testing.T) {
-	name := "restore-" + newTurnID()
+	name := "restore-" + turn.NewID()
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(path)
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ResumeToken: "old", InterruptedTurn: "turn-1", Incarnation: "incarnation"}, nil); err != nil {

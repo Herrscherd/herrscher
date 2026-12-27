@@ -8,12 +8,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestASessionBroughtBackListensInTheSalonOfItsGateway(t *testing.T) {
 	const salon = "S1"
-	name := "salon-restart-" + newTurnID()
+	name := "salon-restart-" + turn.NewID()
 	sess := state.Session{
 		Person:      authz.LocalPersonID,
 		Name:        name,

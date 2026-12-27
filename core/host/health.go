@@ -24,7 +24,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accountview"
 )
 
 var errHealthNotReady = localized.NewSentinel(clitext.HostFaultHealthNotReady, "health probes not ready")
@@ -40,7 +42,7 @@ type healthSources struct {
 	interfaces func() []healthcheck.RejectedInterface
 	connectors *connectorHost
 	compaction *compaction.Policy
-	turnWaits  *signInWaits
+	turnWaits  *signinwait.Failures
 	store      *state.State
 }
 
@@ -48,7 +50,7 @@ func (s healthSources) waitingSession(vendor string, account contracts.ProfileNa
 	if s.store == nil {
 		return nil
 	}
-	return s.turnWaits.waiting(s.store.SnapshotSessions(), vendor, account, isDefault)
+	return accountview.Waiting(s.turnWaits, s.store.SnapshotSessions(), vendor, string(account), isDefault)
 }
 
 func (options Options) healthNeeds(src healthSources) healthcheck.Needs {

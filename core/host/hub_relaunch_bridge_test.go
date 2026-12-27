@@ -10,13 +10,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestRefusedResumeIsRelaunchedByTheNextReconcile(t *testing.T) {
-	name := "refused-resume-" + newTurnID()
+	name := "refused-resume-" + turn.NewID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
@@ -56,7 +57,7 @@ func TestRefusedResumeIsRelaunchedByTheNextReconcile(t *testing.T) {
 
 func TestAcceptFailureRetiredBridgeIsRelaunchedByReconcile(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	name := "accept-relaunch-" + newTurnID()
+	name := "accept-relaunch-" + turn.NewID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)

@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/oneshot"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -62,13 +63,13 @@ func tableOf(drivers ...*live.Session) *sessionTable {
 	return table
 }
 
-func seedSink(sess state.Session, runtime oneShotSeedRuntime) (sessionSink, *seedGate) {
-	gate := newSeedGate(runtime.messages, sess.Name, runtime.warnings, runtime.languageOf(sess))
+func seedSink(sess state.Session, runtime oneShotSeedRuntime) (sessionSink, *oneshot.Gate) {
+	gate := oneshot.NewGate(sess.Name, runtime.warn(sess))
 	return runtime.sinkThrough(gate, sess), gate
 }
 
-func seedDriver(sess state.Session, runtime oneShotSeedRuntime) (*live.Session, *seedGate) {
-	gate := newSeedGate(runtime.messages, sess.Name, runtime.warnings, runtime.languageOf(sess))
+func seedDriver(sess state.Session, runtime oneShotSeedRuntime) (*live.Session, *oneshot.Gate) {
+	gate := oneshot.NewGate(sess.Name, runtime.warn(sess))
 	return testDriver(driverNeeds{
 		name:     sess.Name,
 		operator: fixedLanguageSource(i18n.English),

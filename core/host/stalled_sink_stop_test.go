@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 )
@@ -15,7 +16,7 @@ func TestStopLiveIsBoundedWhenTheWarningWriterStalls(t *testing.T) {
 	const grace = 5 * time.Second
 	warnings := warntest.NewGate("stalled-warning")
 	t.Cleanup(warnings.Open)
-	h := newInflightHub(t, "stalled-"+newTurnID(), grace, warnings)
+	h := newInflightHub(t, "stalled-"+turn.NewID(), grace, warnings)
 	if _, err := h.warnings.Write([]byte("stalled-warning\n")); !errors.Is(err, warnsink.ErrLate) {
 		t.Fatalf("write returned %v, want warnsink.ErrLate", err)
 	}
@@ -31,7 +32,7 @@ func TestStopWithAFrozenWriterLosesOrLogsTheHubOverrun(t *testing.T) {
 	logs := warntest.CaptureDefaultLog(t)
 	warnings := warntest.NewGate("stalled-warning")
 	t.Cleanup(warnings.Open)
-	h := newInflightHub(t, "stalled-"+newTurnID(), 5*time.Second, warnings)
+	h := newInflightHub(t, "stalled-"+turn.NewID(), 5*time.Second, warnings)
 	if _, err := h.warnings.Write([]byte("stalled-warning\n")); !errors.Is(err, warnsink.ErrLate) {
 		t.Fatalf("write returned %v, want warnsink.ErrLate", err)
 	}

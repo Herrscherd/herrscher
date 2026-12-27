@@ -228,7 +228,7 @@ func (a *usageAccounts) reportProfileEnv(vendor, profile string, err error) {
 }
 
 func newLimitsCache() *usage.LimitsCache {
-	return &usage.LimitsCache{Now: time.Now, Timeout: limitsTimeout(os.Getenv)}
+	return &usage.LimitsCache{Now: time.Now, Timeout: usage.LimitsTimeoutFrom(os.Getenv)}
 }
 
 func limitTarget(plugin contracts.Plugin, account contracts.ProfileName, isDefault bool, getenv func(string) string, models *modelcatalog.Discovery) usage.Target {

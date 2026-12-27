@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/session/oneshot"
 	"github.com/Herrscherd/herrscher/core/internal/session/queuecmd"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 )
@@ -17,7 +18,7 @@ import (
 func sessionSendLeaf(name func(string) contracts.Name, sessions *sessionTable) contracts.LeafNode {
 	return sessioncmd.Send(name, sessioncmd.SendNeeds{
 		Messages:    sessions.messages,
-		Limit:       seedMaxTurnTimeout,
+		Limit:       oneshot.MaxTimeout,
 		RunsGateway: sessions.runsGateway,
 		Submit:      sessions.SubmitFrom,
 	})

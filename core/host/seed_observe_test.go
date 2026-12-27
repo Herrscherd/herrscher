@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -41,7 +42,7 @@ func TestOneShotSeedReturnsOnlyAfterTheTurnIsObserved(t *testing.T) {
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
 	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend}
 
-	got, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), orch, runtime)
+	got, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", turn.NewID(), orch, runtime)
 	if err != nil {
 		t.Fatalf("runOneShotSeedWith: %v", err)
 	}
@@ -91,7 +92,7 @@ func TestOneShotSeedReturnsWithinItsGraceWhenObserveNeverReturns(t *testing.T) {
 	returned := make(chan outcome, 1)
 	started := time.Now()
 	go func() {
-		reply, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), orch, runtime)
+		reply, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", turn.NewID(), orch, runtime)
 		returned <- outcome{reply: reply, err: err}
 	}()
 
@@ -165,7 +166,7 @@ func TestOneShotSeedConsolidatesOnlyAfterTheBridgeReturns(t *testing.T) {
 
 	returned := make(chan error, 1)
 	go func() {
-		_, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), orch, runtime)
+		_, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", turn.NewID(), orch, runtime)
 		returned <- err
 	}()
 
@@ -190,31 +191,5 @@ func TestOneShotSeedConsolidatesOnlyAfterTheBridgeReturns(t *testing.T) {
 	}
 	if err := <-returned; err != nil {
 		t.Fatalf("runOneShotSeedWith: %v", err)
-	}
-}
-
-func TestBridgeEndWithinStopsWaitingWhenItsContextIsDone(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	bridgeErr := make(chan error)
-	type outcome struct {
-		ended bool
-		err   error
-	}
-	done := make(chan outcome, 1)
-	go func() {
-		ended, err := bridgeEndWithin(ctx, bridgeErr, time.Hour)
-		done <- outcome{ended: ended, err: err}
-	}()
-	select {
-	case got := <-done:
-		if got.ended {
-			t.Fatal("bridgeEndWithin reports the bridge ended, but it never did")
-		}
-		if got.err != nil {
-			t.Fatal(got.err)
-		}
-	case <-time.After(oneShotHandoffWait):
-		t.Fatal("bridgeEndWithin kept waiting after its context was done")
 	}
 }

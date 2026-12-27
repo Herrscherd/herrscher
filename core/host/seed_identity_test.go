@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -29,60 +28,6 @@ import (
 func textDispatch(reg *cli.Registry) daemontest.DispatcherFunc {
 	return func(ctx context.Context, argv []string) (string, error) {
 		return dispatchText(ctx, reg, argv)
-	}
-}
-
-func TestResolveTurnIDPreservesSuppliedValueExactly(t *testing.T) {
-	const supplied = "request-01_alpha.beta~v2"
-	got, err := resolveTurnID(supplied, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != supplied {
-		t.Fatalf("resolved turn id = %q, want exact %q", got, supplied)
-	}
-}
-
-func TestResolveTurnIDGeneratesUniqueSafeValuesWhenOmitted(t *testing.T) {
-	first, err := resolveTurnID("", false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := resolveTurnID("", false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if first == "" || second == "" || first == second {
-		t.Fatalf("generated ids = %q, %q; want non-empty distinct values", first, second)
-	}
-	if got, err := resolveTurnID(first, true); err != nil || got != first {
-		t.Fatalf("generated id is not accepted as safe: got=%q err=%v", got, err)
-	}
-}
-
-func TestResolveTurnIDRejectsInvalidSuppliedValues(t *testing.T) {
-	tests := []struct {
-		name  string
-		value string
-	}{
-		{name: "empty", value: ""},
-		{name: "blank", value: " \t "},
-		{name: "space", value: "two words"},
-		{name: "slash", value: "turn/one"},
-		{name: "looks like next flag", value: "--other"},
-		{name: "too long", value: strings.Repeat("a", 129)},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			_, err := resolveTurnID(tt.value, true)
-			var typed *TurnIDError
-			if !errors.As(err, &typed) {
-				t.Fatalf("resolveTurnID(%q) error = %T %v, want *TurnIDError", tt.value, err, err)
-			}
-			if !strings.Contains(err.Error(), "turn-id") {
-				t.Fatalf("error %q does not name turn-id", err)
-			}
-		})
 	}
 }
 

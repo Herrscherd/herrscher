@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 )
@@ -40,7 +41,7 @@ func (f *frozenWriter) unblock() {
 }
 
 func TestNoWarningWriteStartsAfterStopReturns(t *testing.T) {
-	name := "stderr-" + newTurnID()
+	name := "stderr-" + turn.NewID()
 	writer := newFrozenWriter()
 	t.Cleanup(writer.unblock)
 	h := newInflightHub(t, name, 2*time.Second, writer)

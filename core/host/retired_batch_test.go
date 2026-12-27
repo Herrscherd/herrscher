@@ -5,13 +5,14 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestRetireesGetAFreshWindowAfterTheInFlightWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var out warntest.Buffer
-		h := newInflightHub(t, "retiree-"+newTurnID(), time.Second, &out)
+		h := newInflightHub(t, "retiree-"+turn.NewID(), time.Second, &out)
 		batch := h.newBatch()
 		t.Cleanup(batch.cancel)
 

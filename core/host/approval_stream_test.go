@@ -280,7 +280,7 @@ func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing
 	pending := onlyPending(t, approvals)
 	readStreamedEvents(t, client, 2)
 
-	gate.shut()
+	gate.Shut()
 	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "seed", approvalview.Pick(pending.ID, approvaldesk.Refused), false); err != nil || !handled {
 		t.Fatal("the deny button must settle the pending call")
 	}

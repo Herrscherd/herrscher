@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
@@ -55,7 +56,7 @@ func TestStopDurationGrowsWithEachStuckPhase(t *testing.T) {
 
 func stopDuration(t *testing.T, window time.Duration, write, command, drain bool) time.Duration {
 	t.Helper()
-	name := "stop-" + newTurnID()
+	name := "stop-" + turn.NewID()
 	h := newInflightHub(t, name, window, io.Discard)
 	h.persists = inflight.NewWrites(window)
 	h.sessions.persists = h.persists

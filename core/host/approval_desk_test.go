@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -128,12 +129,11 @@ func TestSeedBridgeBuildsItsBackendWithTheSessionAsker(t *testing.T) {
 			return nil, failure
 		},
 	}
-	bridgeErr := make(chan error, 1)
-	runOneShotBridge(context.Background(), func() {}, state.Session{Person: authz.LocalPersonID, Name: "s1"}, nil, runtime, make(chan contracts.Event), make(chan contracts.Event, 1), bridgeErr)
+	err := runtime.answer(t.Context(), state.Session{Person: authz.LocalPersonID, Name: "s1"}, nil, make(chan contracts.Event), make(chan contracts.Event, 1))
 	if !<-seen {
 		t.Fatal("the backend was built without an approval asker in its context")
 	}
-	if err := <-bridgeErr; !errors.Is(err, failure) {
+	if !errors.Is(err, failure) {
 		t.Fatalf("bridge error %v, want the backend failure", err)
 	}
 }
@@ -147,7 +147,7 @@ func TestSeedWithoutADeskFailsBeforeItsBackendIsBuilt(t *testing.T) {
 			return nil, errors.New("stop")
 		},
 	}
-	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
+	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "channel"}, "tâche", turn.NewID(), nil, runtime)
 	if !errors.Is(err, errSeedWithoutApprovalDesk) {
 		t.Fatalf("error %v, want the seed without an approval desk", err)
 	}
@@ -171,7 +171,7 @@ func TestLocalSeedWithoutADeskStillRunsItsBackend(t *testing.T) {
 			return nil, failure
 		},
 	}
-	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
+	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "channel"}, "tâche", turn.NewID(), nil, runtime)
 	if !built {
 		t.Fatalf("the local seed never built its backend: %v", err)
 	}
@@ -231,7 +231,7 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "seed", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
+		_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "seed", ChannelID: "channel"}, "tâche", turn.NewID(), nil, runtime)
 		done <- err
 	}()
 	pending := awaitPendingLive(t, approvalTab, 1)

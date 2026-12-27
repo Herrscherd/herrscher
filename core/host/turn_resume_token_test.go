@@ -7,13 +7,14 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/oneshot"
 )
 
 func tokensKeptAfter(t *testing.T, reply contracts.Event) []string {
 	t.Helper()
 	agent := newStandInAgent()
 	var kept []string
-	marks := seedMarks{resume: func(token string) { kept = append(kept, token) }}
+	marks := oneshot.Marks{Resume: func(token string) { kept = append(kept, token) }}
 	driver := testDriver(driverNeeds{name: "s", link: agent.link(), sink: sessionSink{Marks: marks}})
 	agent.answers(t, driver, inputFrame("hello"), reply)
 	return kept

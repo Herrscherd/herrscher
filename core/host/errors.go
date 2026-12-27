@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -210,33 +209,4 @@ func workerModelKey(reason agent.WorkerModelsReason) (clitext.Key, bool) {
 		return clitext.WorkerModelsDuplicateRole, true
 	}
 	return "", false
-}
-
-type invalidDurationError struct {
-	Source string
-	Value  string
-}
-
-func (e *invalidDurationError) Error() string {
-	return fmt.Sprintf("%s %q is not a duration (try 90s or 30m)", e.Source, e.Value)
-}
-
-type nonPositiveDurationError struct {
-	Source   string
-	Duration time.Duration
-}
-
-func (e *nonPositiveDurationError) Error() string {
-	return fmt.Sprintf("%s must be positive, got %s", e.Source, e.Duration)
-}
-
-type durationOutOfRangeError struct {
-	Source   string
-	Duration time.Duration
-	Min      time.Duration
-	Max      time.Duration
-}
-
-func (e *durationOutOfRangeError) Error() string {
-	return fmt.Sprintf("%s must be between %s and %s, got %s", e.Source, e.Min, e.Max, e.Duration)
 }

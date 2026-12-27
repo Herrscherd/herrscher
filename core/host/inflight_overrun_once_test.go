@@ -5,12 +5,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestHubTeardownOverrunIsAnnouncedOncePerStop(t *testing.T) {
 	warnings := &warntest.Buffer{}
-	h := newInflightHub(t, "overrun-"+newTurnID(), time.Minute, warnings)
+	h := newInflightHub(t, "overrun-"+turn.NewID(), time.Minute, warnings)
 
 	h.warnHubOverrun()
 	h.warnHubOverrun()
@@ -22,7 +23,7 @@ func TestHubTeardownOverrunIsAnnouncedOncePerStop(t *testing.T) {
 
 func TestOperatorCommandOverrunIsNotAHubTeardownOverrun(t *testing.T) {
 	warnings := &warntest.Buffer{}
-	h := newInflightHub(t, "operator-"+newTurnID(), 200*time.Millisecond, warnings)
+	h := newInflightHub(t, "operator-"+turn.NewID(), 200*time.Millisecond, warnings)
 
 	h.warnCommandHandlerOverrun(h.teardownGrace)
 

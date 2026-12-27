@@ -36,7 +36,7 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 		t.Fatalf("while the seed runs the taps recorded %v, want %v", recorded, want)
 	}
 
-	gate.shut()
+	gate.Shut()
 	publish(contracts.Event{T: eventwire.EventReply})
 	obs.LogCleanup(sink.Transcript(transcripts.Entry{}))
 	sink.Usage(t.Context(), []usage.Record{{In: 1}})

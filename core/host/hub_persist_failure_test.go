@@ -7,12 +7,13 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestFailedPersistOfALiveSessionJoinsItsGoroutine(t *testing.T) {
 	h := newTestHub(t)
-	name := "failed-persist-" + newTurnID()
+	name := "failed-persist-" + turn.NewID()
 	sess := state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}
 	errPersist := errors.New("persist failed")
 	var done <-chan struct{}

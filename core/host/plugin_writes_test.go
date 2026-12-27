@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 )
 
 type chatVerbs struct {
@@ -101,15 +102,7 @@ func newDeclaredPluginWritesRig(t *testing.T, policy config.PluginWrites, declar
 		return contracts.DataResult("posted"), nil
 	}).Access(contracts.ResourceConnection))
 	gateway := declaredVerbsGateway{kind: "chat", cmds: []contracts.Command{contracts.Group(mustName(t, "channel"), post)}}
-	families, err := CollectCommands([]contracts.GatewaySet{{Gateway: gateway}})
-	if err != nil {
-		t.Fatalf("collect: %v", err)
-	}
-	for index := range families {
-		if err := rig.hub.reg.Mount(contracts.PluginRoot(), families[index].Node); err != nil {
-			t.Fatalf("mount: %v", err)
-		}
-	}
+	mountPlugins(t, rig.hub.reg, plugincmd.Needs{Gateways: plugincmd.Collect([]contracts.GatewaySet{{Gateway: gateway}})})
 	return rig, verbs
 }
 

@@ -32,6 +32,7 @@ func faultSources() []faultSource {
 		{pkg: "projects", pattern: "../internal/projects/errors.go"},
 		{pkg: "authz", pattern: "../internal/authz/actor.go"},
 		{pkg: "skilllibrary", pattern: "../internal/skilllibrary/activation.go"},
+		{pkg: "filelock", pattern: "../../internal/filelock/*.go"},
 	}
 }
 
@@ -40,18 +41,24 @@ func TestEveryExportedStoreSentinelHasItsTranslation(t *testing.T) {
 	translated := tableSentinelNames(t)
 	for _, name := range exported {
 		if !slices.Contains(translated, name) {
-			t.Errorf("%s is exported but has no row in stateFaults (core/host/state_faults.go)", name)
+			t.Errorf("%s is exported but has no row in foreignFaults (core/host/foreign_faults.go), nor a key of its own", name)
 		}
 	}
 	for _, name := range translated {
-		if !slices.Contains(exported, name) {
-			t.Errorf("stateFaults row %s names no exported sentinel of its package", name)
+		if scanned(name) && !slices.Contains(exported, name) {
+			t.Errorf("foreignFaults row %s names no exported sentinel of its package", name)
 		}
 	}
 }
 
-func TestEveryStateFaultRendersInFrench(t *testing.T) {
-	for _, fault := range stateFaults() {
+func scanned(sentinel string) bool {
+	return slices.ContainsFunc(faultSources(), func(source faultSource) bool {
+		return strings.HasPrefix(sentinel, source.pkg+".")
+	})
+}
+
+func TestEveryForeignFaultRendersInFrench(t *testing.T) {
+	for _, fault := range foreignFaults() {
 		out := LocalizeError(clitext.NewMessages(), i18n.French, fault.sentinel)
 		if _, localized := errors.AsType[cli.PhrasedError](out); !localized || out.Error() == fault.sentinel.Error() {
 			t.Errorf("%v reaches the operator without its French text: %q", fault.sentinel, out.Error())
@@ -128,9 +135,9 @@ func carriesItsTranslation(spec *ast.ValueSpec) bool {
 
 func tableSentinelNames(t *testing.T) []string {
 	t.Helper()
-	file, err := parser.ParseFile(token.NewFileSet(), "state_faults.go", nil, 0)
+	file, err := parser.ParseFile(token.NewFileSet(), "foreign_faults.go", nil, 0)
 	if err != nil {
-		t.Fatalf("parsing state_faults.go: %v", err)
+		t.Fatalf("parsing foreign_faults.go: %v", err)
 	}
 	var names []string
 	ast.Inspect(file, func(node ast.Node) bool {

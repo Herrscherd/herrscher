@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 )
 
 type talker struct{}
@@ -55,32 +56,28 @@ func (operatorTalker) WithdrawForOperator(context.Context, contracts.Conversatio
 func TestContributedCommandsSurviveDegrading(t *testing.T) {
 	sets := []host.Deps{{Gateway: talker{}}}
 
-	gws, _, extra, err := bindGateways(sets)
-	if err != nil {
-		t.Fatalf("bind: %v", err)
+	gws, _, commands := bindGateways(sets)
+	if len(commands.Refused) != 0 {
+		t.Fatalf("bind: %v", commands.Refused)
 	}
 
 	if _, ok := gws[0].Gateway.(contracts.CommandSource); ok {
 		t.Fatal("the wrapped gateway is expected to have lost Commands; this test proves nothing otherwise")
 	}
-	again, err := host.CollectCommands(gws)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(again) != 0 {
+	if again := plugincmd.Collect(gws); len(again.Families) != 0 || len(again.Refused) != 0 {
 		t.Fatal("collecting after wrapping is expected to yield nothing")
 	}
 
-	if len(extra) != 1 || extra[0].Kind != "fake" {
-		t.Fatalf("the plugin's family must reach the daemon named by its kind, got %v", extra)
+	if len(commands.Families) != 1 || commands.Families[0].Kind != "fake" {
+		t.Fatalf("the plugin's family must reach the daemon named by its kind, got %v", commands.Families)
 	}
 }
 
 func TestTheOperatorPortSurvivesTheGatewayBinding(t *testing.T) {
 	sets := []host.Deps{{Gateway: operatorTalker{}}, {Gateway: talker{}}}
-	gws, _, _, err := bindGateways(sets)
-	if err != nil {
-		t.Fatal(err)
+	gws, _, commands := bindGateways(sets)
+	if len(commands.Refused) != 0 {
+		t.Fatal(commands.Refused)
 	}
 	for index, want := range []bool{true, false} {
 		if _, got := contracts.OperatorPosterOf(gws[index].Gateway); got != want {

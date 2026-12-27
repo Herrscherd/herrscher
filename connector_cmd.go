@@ -255,7 +255,7 @@ func connectOAuth(ctx context.Context, messages *clitext.Messages, lang i18n.Lan
 	}
 	pages := connectors.OAuthPages{Success: translator.Text(clitext.ConnectorOAuthPageSuccess, nil), Failure: translator.Text(clitext.ConnectorOAuthPageFailure, nil)}
 	err := service.ConnectOAuth(ctx, instance, show, pages, commit)
-	if key, known := host.OAuthSignInKey(err); known {
+	if key, known := connectors.SignInFailureKey(err); known {
 		return renderError(messages, lang, err, key, nil)
 	}
 	return errors.Join(err, showErr)

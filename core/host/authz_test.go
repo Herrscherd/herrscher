@@ -112,7 +112,7 @@ func lifecycleHub(t *testing.T, st *state.State, approvals *approvaldesk.Desk) *
 	t.Cleanup(cancel)
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(t.TempDir(), "state.json"), DefaultCmd: "banyan"}
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, options, st, sup, nil, approvals, newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, options, st, sup, approvals, newSessionTable(clitext.NewMessages(), nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -459,7 +459,7 @@ func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector)
 	st := state.NewState(dir + "/state.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: dir + "/state.json", DefaultCmd: "banyan", Connectors: hosted}
-	reg, deps, err := buildTestRegistry(ctx, options, st, sup, nil, approvalTab, sessionTab)
+	reg, deps, err := buildTestRegistry(ctx, options, st, sup, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -113,7 +113,7 @@ func TestAConnectorRefusalIsFrench(t *testing.T) {
 			if !errors.Is(french, test.refusal) {
 				t.Fatal("the localized refusal lost its sentinel, which the journal reads")
 			}
-			if _, signIn := OAuthSignInKey(test.refusal); signIn {
+			if _, signIn := connectors.SignInFailureKey(test.refusal); signIn {
 				t.Fatal("a refusal of access is read as a failed browser sign in")
 			}
 		})

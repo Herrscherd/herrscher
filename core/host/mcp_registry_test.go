@@ -59,8 +59,8 @@ func TestTheMCPRegistryRefusesAnAgentThatDoesNotExist(t *testing.T) {
 	agents := mcpAgents{agents: singleAgent{name: "roled"}}
 	_, selecting := agents.SelectMCP("ghost", "", nil)
 	for _, err := range []error{agents.Known("ghost"), selecting} {
-		unknown, typed := errors.AsType[*UnknownError](err)
-		if !typed || unknown.Kind != kindAgent || unknown.Name != "ghost" {
+		unknown, typed := errors.AsType[*agent.UnknownError](err)
+		if !typed || unknown.Name != "ghost" {
 			t.Fatalf("err = %v, want the unknown agent ghost", err)
 		}
 	}

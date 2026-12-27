@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
@@ -72,7 +73,7 @@ func currentScheduleTime(messages *clitext.Messages) (time.Time, error) {
 
 func requireScheduledAgent(agents agentLookup, name string) error {
 	if _, ok := agents.Get(name); !ok {
-		return &UnknownError{Kind: kindAgent, Name: name}
+		return &agent.UnknownError{Name: name}
 	}
 	return nil
 }
@@ -108,7 +109,7 @@ type scheduleProjects struct {
 func (p scheduleProjects) ProjectNamed(name string) (scheduler.Project, error) {
 	project, ok := p.store.FindProject(name)
 	if !ok {
-		return scheduler.Project{}, &NotFoundError{Kind: kindProject, Name: name}
+		return scheduler.Project{}, &projects.NotFoundError{Name: name}
 	}
 	return scheduler.Project{Name: project.Name, ID: project.ID}, nil
 }

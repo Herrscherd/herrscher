@@ -45,7 +45,7 @@ type mcpAgents struct {
 
 func (a mcpAgents) Known(name string) error {
 	if _, ok := a.agents.Get(name); !ok {
-		return &UnknownError{Kind: kindAgent, Name: name}
+		return &agent.UnknownError{Name: name}
 	}
 	return nil
 }
@@ -53,7 +53,7 @@ func (a mcpAgents) Known(name string) error {
 func (a mcpAgents) SelectMCP(name, role string, declared []mcp.Server) (mcpregistry.Selection, error) {
 	found, ok := a.agents.Get(name)
 	if !ok {
-		return mcpregistry.Selection{}, &UnknownError{Kind: kindAgent, Name: name}
+		return mcpregistry.Selection{}, &agent.UnknownError{Name: name}
 	}
 	selected, err := found.SelectMCPFrom(role, provisionedServers(declared))
 	if err != nil {

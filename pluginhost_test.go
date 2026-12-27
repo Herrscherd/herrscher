@@ -29,6 +29,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	transport "github.com/Herrscherd/herrscher-transport"
+	"github.com/Herrscherd/herrscher/core/host"
 )
 
 func TestRunPluginHostFailsClosedOnHalfTLS(t *testing.T) {
@@ -67,6 +68,16 @@ func TestRunPluginHostLocalizesHalfTLSInFrench(t *testing.T) {
 	err := runPluginHost(context.Background(), testMessages(), nil)
 	if err == nil || !strings.HasPrefix(err.Error(), "plugin-host") || !strings.Contains(err.Error(), "configuré à moitié") || strings.Contains(err.Error(), "half-configured") {
 		t.Fatalf("want the French partial TLS error, got %v", err)
+	}
+}
+
+func TestThePluginServerTellsAnUnusableTLSSetupInTheLanguageOfTheOperator(t *testing.T) {
+	_, err := newPluginServer(testMessages(), i18n.French, transport.TLSConfig{KeyFile: "/k.pem"})
+	if err == nil {
+		t.Fatal("a half-configured TLS started a server")
+	}
+	if text := host.LocalizeError(testMessages(), i18n.French, err).Error(); strings.Count(text, "configuré à moitié") != 1 || strings.Contains(text, "half-configured") {
+		t.Fatalf("text = %q, want the French partial TLS error once", text)
 	}
 }
 

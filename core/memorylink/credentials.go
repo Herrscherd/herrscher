@@ -22,7 +22,7 @@ func TLSFromEnv() transport.TLSConfig {
 
 func remoteCredentials(cfg transport.TLSConfig) (credentials.TransportCredentials, error) {
 	if err := cfg.Validate(); err != nil {
-		return nil, err
+		return nil, ExplainTLS(err)
 	}
 	certificate, err := tls.LoadX509KeyPair(cfg.CertFile, cfg.KeyFile)
 	if err != nil {
@@ -34,7 +34,7 @@ func remoteCredentials(cfg transport.TLSConfig) (credentials.TransportCredential
 	}
 	pool := x509.NewCertPool()
 	if !pool.AppendCertsFromPEM(caPEM) {
-		return nil, &transport.CAFileError{File: cfg.CAFile}
+		return nil, ExplainTLS(&transport.CAFileError{File: cfg.CAFile})
 	}
 	policy := tlspolicy.Herrscher()
 	policy.Certificates = []tls.Certificate{certificate}

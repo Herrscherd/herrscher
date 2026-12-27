@@ -10,7 +10,7 @@ import (
 func TestAnAgentScheduleNamingAnUnknownProjectIsRefused(t *testing.T) {
 	st := governedMemoryState(t)
 	err := scheduleAs(t, st, "chat:1", "add", "--name", "nightly", "--agent", "scout", "--project", "ghost", "--task", "build", "--every", "1h")
-	if missing, ok := errors.AsType[*NotFoundError](err); !ok || missing.Kind != kindProject || missing.Name != "ghost" {
+	if missing, ok := errors.AsType[*projects.NotFoundError](err); !ok || missing.Name != "ghost" {
 		t.Fatalf("a schedule naming an unknown project: err = %v, want ghost not found", err)
 	}
 	if _, stored := storedNightly(st); stored {

@@ -1,16 +1,18 @@
 package authz
 
 import (
-	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // LocalPersonID is the person who runs this machine, created on the first start.
 const LocalPersonID = "local"
 
 // ErrCallerUnlinked reports a caller that is linked to no person and holds no project right.
-var ErrCallerUnlinked = errors.New("the caller is linked to no person and holds no project right")
+var ErrCallerUnlinked = localized.NewSentinel(clitext.HostFaultCallerUnlinked, "the caller is linked to no person and holds no project right")
 
 // Actor is the caller of an operation: its principal, the person it acts for (empty when it is linked to no person), and whether it is a guest. A session opened by a session of a guest is a guest too.
 type Actor struct {

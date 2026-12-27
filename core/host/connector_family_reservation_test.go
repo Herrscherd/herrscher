@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -22,7 +23,7 @@ func TestARefusedMemoryVerbDoesNotReserveTheFamilyOfAHealthyConnector(t *testing
 	keyed := contracts.Leaf(mustName(t, "keyed"), contracts.EffectRead, keyedRun).Access(contracts.ResourceConnection)
 	plugin := memoryPluginOf(contracts.Family(mustName(t, "alpha"), contracts.RoleOperator, keyed))
 	var warnings bytes.Buffer
-	reg, deps, err := buildRegistryWithConnectors(t, &warnings, []*contracts.Connector{healthy}, []contracts.Plugin{plugin}, nil)
+	reg, deps, err := buildRegistryWithConnectors(t, &warnings, []*contracts.Connector{healthy}, []contracts.Plugin{plugin}, plugincmd.Collected{})
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
@@ -86,13 +87,13 @@ func TestGatewayCommandsOfOneConnectorKindAreNoticedOnce(t *testing.T) {
 	}
 }
 
-func gatewayFamiliesOf(t *testing.T, kind string, leaves ...contracts.Command) []ContributedFamily {
+func gatewayFamiliesOf(t *testing.T, kind string, leaves ...contracts.Command) plugincmd.Collected {
 	t.Helper()
-	families, err := CollectCommands([]contracts.GatewaySet{{Gateway: declaredVerbsGateway{kind: kind, cmds: leaves}}})
-	if err != nil {
-		t.Fatalf("CollectCommands: %v", err)
+	collected := plugincmd.Collect([]contracts.GatewaySet{{Gateway: declaredVerbsGateway{kind: kind, cmds: leaves}}})
+	if len(collected.Refused) != 0 {
+		t.Fatalf("the commands of %s were refused: %v", kind, collected.Refused)
 	}
-	return families
+	return collected
 }
 
 func TestEachKnownConnectorRefusalIsNoticedWithItsOwnTextInBothLanguages(t *testing.T) {
@@ -167,7 +168,7 @@ func TestAConnectorRefusedForAReservedFamilyIsWarnedWithItsReasonInBothLanguages
 func TestTheLocalRegistryMountsEveryVerbOfAHostedConnector(t *testing.T) {
 	healthy := connectorstest.New(t, "alpha").Connector()
 	var warnings bytes.Buffer
-	reg, _, err := buildRegistryWithConnectors(t, &warnings, []*contracts.Connector{healthy}, nil, nil)
+	reg, _, err := buildRegistryWithConnectors(t, &warnings, []*contracts.Connector{healthy}, nil, plugincmd.Collected{})
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}

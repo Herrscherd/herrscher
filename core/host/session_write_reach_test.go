@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 )
 
 func TestSessionWritesAreRunFromTheInterfaceAndNeverReadByIt(t *testing.T) {
@@ -15,7 +16,7 @@ func TestSessionWritesAreRunFromTheInterfaceAndNeverReadByIt(t *testing.T) {
 	for _, verb := range []string{"commit", "push", "revert"} {
 		plugins = append(plugins, running("runs-"+verb, "session", verb), reading("reads-"+verb, "session", verb))
 	}
-	reg, _, err := buildRegistryWithConnectors(t, io.Discard, nil, plugins, nil)
+	reg, _, err := buildRegistryWithConnectors(t, io.Discard, nil, plugins, plugincmd.Collected{})
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}

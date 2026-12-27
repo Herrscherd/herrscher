@@ -11,33 +11,33 @@ import (
 
 var (
 	// ErrExists reports an add of an organisation name that is already registered.
-	ErrExists = errors.New("the organisation already exists")
+	ErrExists = localized.NewSentinel(clitext.StateFaultOrgExists, "the organisation already exists")
 	// ErrUnknown reports a reference to an organisation that the daemon does not hold.
-	ErrUnknown = errors.New("no such organisation")
+	ErrUnknown = localized.NewSentinel(clitext.StateFaultOrgUnknown, "no such organisation")
 	// ErrNotMember reports an action by a person who is not a member of the organisation.
-	ErrNotMember = errors.New("the person is not a member of the organisation")
+	ErrNotMember = localized.NewSentinel(clitext.StateFaultOrgNotMember, "the person is not a member of the organisation")
 	// ErrRole reports an action by a member whose role in the organisation is too low.
-	ErrRole = errors.New("the person's role in the organisation is too low for this action")
+	ErrRole = localized.NewSentinel(clitext.StateFaultOrgRole, "the person's role in the organisation is too low for this action")
 	// ErrRoleWord reports a word that names no role of an organisation.
 	ErrRoleWord = localized.NewSentinel(clitext.HostFaultOrgRoleWord, "herrscher: the organisation role is not a known role")
 	// ErrLastAdmin reports a departure that would leave an organisation with members and no admin.
-	ErrLastAdmin = errors.New("the last admin cannot leave while other members remain")
+	ErrLastAdmin = localized.NewSentinel(clitext.StateFaultOrgLastAdmin, "the last admin cannot leave while other members remain")
 	// ErrOwnsConnections reports a departure of the last member of an organisation that still owns connections.
-	ErrOwnsConnections = errors.New("the organisation still owns connections, so its last member cannot leave")
+	ErrOwnsConnections = localized.NewSentinel(clitext.StateFaultOrgOwnsConnections, "the organisation still owns connections, so its last member cannot leave")
 	// ErrOwnsSkills reports a departure of the last member of an organisation that may still hold skills of the library.
-	ErrOwnsSkills = errors.New("the organisation still holds skills, so its last member cannot leave")
+	ErrOwnsSkills = localized.NewSentinel(clitext.StateFaultOrgOwnsSkills, "the organisation still holds skills, so its last member cannot leave")
 	// ErrAlreadyOwns reports a move of a connection the organisation already owns.
-	ErrAlreadyOwns = errors.New("the connection already belongs to this organisation")
+	ErrAlreadyOwns = localized.NewSentinel(clitext.StateFaultConnectionAlreadyInOrg, "the connection already belongs to this organisation")
 	// ErrInviteUnknown reports an invitation that is not held, or was already used.
-	ErrInviteUnknown = errors.New("no such invitation, or it was already used")
+	ErrInviteUnknown = localized.NewSentinel(clitext.ProjectInviteUnknown, "no such invitation, or it was already used")
 	// ErrInviteExpired reports an invitation past its expiry, which is then dropped.
-	ErrInviteExpired = errors.New("the invitation has expired")
+	ErrInviteExpired = localized.NewSentinel(clitext.ProjectInviteExpired, "the invitation has expired")
 	// ErrPersonExists reports an add of a person identifier that is already registered.
-	ErrPersonExists = errors.New("the person is already registered")
+	ErrPersonExists = localized.NewSentinel(clitext.StateFaultPersonExists, "the person is already registered")
 	// ErrPersonUnknown reports a link to a person that is not registered.
-	ErrPersonUnknown = errors.New("no such person")
+	ErrPersonUnknown = localized.NewSentinel(clitext.StateFaultUnknownPerson, "no such person")
 	// ErrIdentityLinked reports an identity that another person already holds.
-	ErrIdentityLinked = errors.New("the identity is already linked to a person")
+	ErrIdentityLinked = localized.NewSentinel(clitext.StateFaultIdentityLinked, "the identity is already linked to a person")
 )
 
 // RefusalError is an action an organisation refuses, for the reason Cause gives. Person is the person refused, and Required the role they lack, when the reason is about one.

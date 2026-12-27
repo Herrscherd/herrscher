@@ -1,10 +1,12 @@
 package connection
 
 import (
-	"errors"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // The kind of target a share names, and the origins a share can carry: a command, an answer of "always" to an access question, or an accepted chat request.
@@ -17,13 +19,13 @@ const (
 
 var (
 	// ErrShareUnknown reports a share that no store holds.
-	ErrShareUnknown = errors.New("herrscher: no share of this connection with this target")
+	ErrShareUnknown = localized.NewSentinel(clitext.HostFaultConnectionShareUnknown, "herrscher: no share of this connection with this target")
 	// ErrShareTargetUnknown reports a share whose person no store holds.
-	ErrShareTargetUnknown = errors.New("herrscher: no person with that identifier: the share is not created")
+	ErrShareTargetUnknown = localized.NewSentinel(clitext.HostFaultConnectionShareTargetUnknown, "herrscher: no person with that identifier: the share is not created")
 	// ErrShareKindUnsupported reports a share toward a kind of target the daemon does not keep yet.
-	ErrShareKindUnsupported = errors.New("herrscher: the daemon only shares a connection with a person")
+	ErrShareKindUnsupported = localized.NewSentinel(clitext.HostFaultConnectionShareKind, "herrscher: the daemon only shares a connection with a person")
 	// ErrSharePermission reports a share refused because its writer does not hold the right the caller asked for.
-	ErrSharePermission = errors.New("herrscher: the share was refused: its writer does not hold the right on this connection")
+	ErrSharePermission = localized.NewSentinel(clitext.StateFaultSharePermission, "herrscher: the share was refused: its writer does not hold the right on this connection")
 )
 
 // Share lets a target use a connection at a level, within a scope. It is not a secret: it lives beside the connection marks.

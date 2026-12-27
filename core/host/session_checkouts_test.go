@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit/sessiongittest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -23,7 +24,7 @@ func checkoutsRegistry(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(t.TempDir(), "state.json"), DefaultCmd: "banyan"}
 	sup := supervisor.NewSupervisor(t.Context(), "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(t.Context(), options, st, sup, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(t.Context(), options, st, sup, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,8 +56,8 @@ func TestTheGitVerbsRefuseASessionThatIsNotRecorded(t *testing.T) {
 	argvs := [][]string{{"git"}, {"changes"}, {"commits"}, {"files"}, {"push"}, {"commit", "--message=change", "--all"}, {"revert", "--path=frame.go", "--hash=abc"}}
 	for _, argv := range argvs {
 		_, err := reg.Dispatch(WithLocalOperator(t.Context()), append([]string{nsSession, argv[0], "--name=ghost"}, argv[1:]...))
-		if _, found := errors.AsType[*NotFoundError](err); !found {
-			t.Errorf("session %s: err = %v, want NotFoundError", argv[0], err)
+		if _, found := errors.AsType[*roster.NotFoundError](err); !found {
+			t.Errorf("session %s: err = %v, want roster.NotFoundError", argv[0], err)
 		}
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 )
 
 func drawingPlugin(kind, declaration string) contracts.Plugin {
@@ -37,7 +38,7 @@ func reading(kind string, command ...string) contracts.Plugin {
 
 func TestTheInterfacesSeeTheConnectorsTheDaemonHosts(t *testing.T) {
 	hosted := connectorstest.New(t, "alpha").Connector()
-	reg, _, err := buildRegistryWithConnectors(t, io.Discard, []*contracts.Connector{hosted}, nil, nil)
+	reg, _, err := buildRegistryWithConnectors(t, io.Discard, []*contracts.Connector{hosted}, nil, plugincmd.Collected{})
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
@@ -65,7 +66,7 @@ func TestTheInterfacesSeeTheConnectorsTheDaemonHosts(t *testing.T) {
 }
 
 func TestTheTextsOfTheInterfacesFollowTheLanguageOfTheirCaller(t *testing.T) {
-	reg, _, err := buildRegistryWithConnectors(t, io.Discard, nil, []contracts.Plugin{drawingPlugin("album", `{}`)}, nil)
+	reg, _, err := buildRegistryWithConnectors(t, io.Discard, nil, []contracts.Plugin{drawingPlugin("album", `{}`)}, plugincmd.Collected{})
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
@@ -79,7 +80,7 @@ func TestTheTextsOfTheInterfacesFollowTheLanguageOfTheirCaller(t *testing.T) {
 }
 
 func TestARejectedInterfaceReachesTheHealthReport(t *testing.T) {
-	_, deps, err := buildRegistryWithConnectors(t, io.Discard, nil, []contracts.Plugin{drawingPlugin("album", `{`)}, nil)
+	_, deps, err := buildRegistryWithConnectors(t, io.Discard, nil, []contracts.Plugin{drawingPlugin("album", `{`)}, plugincmd.Collected{})
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}

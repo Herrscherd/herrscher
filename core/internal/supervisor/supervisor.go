@@ -15,6 +15,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -22,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
@@ -34,7 +36,7 @@ const remoteCleanupTimeout = 15 * time.Second
 // ErrStillStopping means a bridge loop has not returned within the grace the caller allowed:
 // a start was refused and no new bridge launched, a stop was reported unfinished while the
 // loop keeps stopping in the background, or a drain at shutdown ran out while a loop was still alive.
-var ErrStillStopping = errors.New("the previous bridge of this session is still stopping")
+var ErrStillStopping = localized.NewSentinel(clitext.HostFaultStillStopping, "the previous bridge of this session is still stopping")
 
 // ErrNoRemoteRunDir is returned when a remote session has no folder on its host to start its bridge in.
 var ErrNoRemoteRunDir = errors.New("the session has no folder on its host to start its bridge in")

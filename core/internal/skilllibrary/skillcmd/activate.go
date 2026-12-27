@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 )
 
@@ -64,7 +65,7 @@ func (c commands) useFailure(cause error, key clitext.Key, params clitext.Params
 }
 
 func (c commands) useFault(change skilllibrary.UseChange, err error) error {
-	var unknown *skilllibrary.UnknownAgentError
+	var unknown *agent.UnknownError
 	var unsaved *skilllibrary.UnsavedUseError
 	switch {
 	case errors.As(err, &unknown):

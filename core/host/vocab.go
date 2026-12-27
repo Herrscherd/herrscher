@@ -27,8 +27,6 @@ const (
 	nsConnection = connectioncmd.FamilyName
 	verbSeed     = "seed"
 	kindSession  = "session"
-	kindAgent    = "agent"
-	kindProject  = "project"
 	paramKey     = "key"
 	keySession   = "session"
 	keyStatus    = "status"

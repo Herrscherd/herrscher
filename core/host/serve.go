@@ -36,6 +36,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
@@ -98,8 +99,8 @@ type Options struct {
 	// platform kinds), so the manager package never names a gateway itself.
 	DefaultGateways []string
 
-	ContributedFamilies []ContributedFamily
-	ContributedRefusals error
+	// GatewayCommands is what plugincmd.Collect read from the gateways before the root wrapped them.
+	GatewayCommands plugincmd.Collected
 
 	// Connectors are the connectors the daemon hosts. Nil hosts every connector
 	// the build registers that passes its declaration check.

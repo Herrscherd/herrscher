@@ -43,6 +43,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
@@ -539,7 +540,7 @@ func (h *hub) keepResumeTokenWith(persists *inflight.Writes, session, token stri
 func (h *hub) Resume(name string) error {
 	sess, ok := h.st.FindSession(name)
 	if !ok {
-		return &NotFoundError{Kind: kindSession, Name: name}
+		return &roster.NotFoundError{Name: name}
 	}
 	if err := h.refuseClosingSession(sess); err != nil {
 		return err

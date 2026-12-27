@@ -22,8 +22,8 @@ func runStartGateways(t *testing.T, build func(context.Context) (*gateways.Hub, 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { closeQuietly(stderr) })
-	if _, startErr := startGatewaysWith(context.Background(), testMessages(), testLang(), stderr, build); startErr != nil {
-		t.Fatalf("startGatewaysWith: %v", startErr)
+	if started := startGatewaysWith(context.Background(), testMessages(), testLang(), stderr, build); len(started.gws) != 0 {
+		t.Fatalf("gateways = %v, want none", started.gws)
 	}
 	data, err := os.ReadFile(stderr.Name())
 	if err != nil {

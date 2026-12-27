@@ -9,7 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
 )
 
@@ -43,7 +43,7 @@ func memoryIsRemote(messages *clitext.Messages, lang i18n.Language) (bool, error
 	}
 }
 
-func servedRemoteMemory(messages *clitext.Messages, lang i18n.Language) (*host.RemoteMemory, error) {
+func servedRemoteMemory(messages *clitext.Messages, lang i18n.Language) (*memorylink.Remote, error) {
 	remote, err := memoryIsRemote(messages, lang)
 	if err != nil || !remote {
 		return nil, err
@@ -52,15 +52,15 @@ func servedRemoteMemory(messages *clitext.Messages, lang i18n.Language) (*host.R
 	if err != nil {
 		return nil, err
 	}
-	return host.NewRemoteMemory(messages, func() (*host.Resolver, error) { return resolver, nil }), nil
+	return memorylink.NewRemote(messages, func() (*memorylink.Resolver, error) { return resolver, nil }), nil
 }
 
-func commandRemoteMemory(messages *clitext.Messages, lang i18n.Language) *host.RemoteMemory {
+func commandRemoteMemory(messages *clitext.Messages, lang i18n.Language) *memorylink.Remote {
 	remote, err := memoryIsRemote(messages, lang)
 	if err == nil && !remote {
 		return nil
 	}
-	return host.NewRemoteMemory(messages, func() (*host.Resolver, error) {
+	return memorylink.NewRemote(messages, func() (*memorylink.Resolver, error) {
 		return newResolver(messages, slog.New(slog.DiscardHandler), startupsecret.AnnounceKey.Value(startupsecret.AnnounceKeyVar))
 	})
 }
@@ -76,24 +76,25 @@ func bindAddr() string {
 	return "127.0.0.1:0"
 }
 
-func newResolver(messages *clitext.Messages, log *slog.Logger, announceSecret string) (*host.Resolver, error) {
+func newResolver(messages *clitext.Messages, log *slog.Logger, announceSecret string) (*memorylink.Resolver, error) {
 	remote, err := memoryIsRemote(messages, clitext.ClientLanguage())
 	if err != nil {
 		return nil, err
 	}
-	resolver, err := host.NewResolverWithTLS(messages, remote, os.Getenv("HERRSCHER_NATS"), host.RemoteTLSFromEnv())
-	if err != nil {
-		return nil, err
+	var announce transport.AnnounceKey
+	if remote {
+		announce, err = announceKeyFromSecret(announceSecret, messages)
+		if err != nil {
+			return nil, err
+		}
 	}
-	resolver.SetLogger(log)
-	resolver.SetMemoryInstance(memoryInstance())
-	if !remote {
-		return resolver, nil
-	}
-	key, err := announceKeyFromSecret(announceSecret, messages)
-	if err != nil {
-		return nil, err
-	}
-	resolver.SetAnnounceKey(key)
-	return resolver, nil
+	return memorylink.NewResolver(memorylink.Settings{
+		Messages: messages,
+		Log:      log,
+		Remote:   remote,
+		Servers:  os.Getenv("HERRSCHER_NATS"),
+		TLS:      memorylink.TLSFromEnv(),
+		Announce: announce,
+		Instance: memoryInstance(),
+	})
 }

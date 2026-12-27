@@ -1,4 +1,4 @@
-package host
+package memorylink
 
 import (
 	"context"
@@ -11,12 +11,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	corehealth "github.com/Herrscherd/herrscher/core/health"
-	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-func assertReason(t *testing.T, got corehealth.RemoteMemory, want corehealth.Reason) {
+func assertReason(t *testing.T, got Serving, want Reason) {
 	t.Helper()
 	if got.Reason == nil || got.Reason.Key != want.Key || got.Reason.Cause != want.Cause || !maps.Equal(got.Reason.Params, want.Params) {
 		t.Fatalf("remote memory = %+v with reason %+v, want the reason %+v", got, got.Reason, want)
@@ -33,11 +31,10 @@ func TestHealthNamesTheServingMemoryOverTheConnectionTheDaemonKeeps(t *testing.T
 			if err != nil {
 				t.Fatal(err)
 			}
-			resolver.SetMemoryInstance(named)
-			needs := Options{RemoteMemory: remote.RemoteMemory}.healthNeeds(healthSources{messages: clitext.NewMessages(), compaction: &compaction.Policy{}})
-			first := needs.RemoteMemory(t.Context())
+			resolver.instance = named
+			first := remote.Serving(t.Context())
 			borrowOnce(t, remote)
-			again := needs.RemoteMemory(t.Context())
+			again := remote.Serving(t.Context())
 			if first != again || first.Reason != nil || first.Instance != localInstance || !strings.HasPrefix(first.Addr, "127.0.0.1:") {
 				t.Errorf("asked %+v then %+v, want %s at its address both times", first, again, localInstance)
 			}
@@ -51,34 +48,27 @@ func TestHealthNamesTheServingMemoryOverTheConnectionTheDaemonKeeps(t *testing.T
 	}
 }
 
-func TestADaemonWithItsLocalMemoryHasNoRemoteOneToAsk(t *testing.T) {
-	needs := Options{}.healthNeeds(healthSources{messages: clitext.NewMessages(), compaction: &compaction.Policy{}})
-	if needs.RemoteMemory != nil {
-		t.Fatal("a daemon that runs its own memory asks for a remote one")
-	}
-}
-
 func TestHealthTellsWhyTheRemoteMemoryDoesNotServe(t *testing.T) {
 	plain, named := quickResolver(t, ""), quickResolver(t, "")
-	named.SetMemoryInstance(farInstance)
+	named.instance = farInstance
 	first, second := announcer{instance: localInstance, addr: servedAddr}, announcer{instance: farInstance, addr: secondAddr}
 	cases := map[string]struct {
 		cause error
-		want  corehealth.Reason
+		want  Reason
 	}{
-		"two memories": {plain.rivalMemories(rivals{first: first, second: second}), corehealth.Reason{
+		"two memories": {plain.rivalMemories(rivals{first: first, second: second}), Reason{
 			Key:    clitext.RemoteRivalMemories,
 			Params: clitext.Params{clitext.ParamFirst: first.String(), clitext.ParamSecond: second.String()},
 		}},
-		"nobody announced":        {plain.noMemory(context.DeadlineExceeded), corehealth.Reason{Key: clitext.RemoteNoRemote}},
-		"named one not announced": {named.noMemory(context.DeadlineExceeded), corehealth.Reason{Key: clitext.RemoteNoInstance, Params: clitext.Params{clitext.ParamInstance: farInstance}}},
-		"plaintext far server":    {ErrNATSNeedsTLSURL, corehealth.Reason{Key: clitext.HostFaultNatsNeedsTLSURL}},
-		"unreachable":             {errors.New("connection refused"), corehealth.Reason{Key: clitext.HealthRemoteUnreachable, Cause: "connection refused"}},
+		"nobody announced":        {plain.noMemory(context.DeadlineExceeded), Reason{Key: clitext.RemoteNoRemote}},
+		"named one not announced": {named.noMemory(context.DeadlineExceeded), Reason{Key: clitext.RemoteNoInstance, Params: clitext.Params{clitext.ParamInstance: farInstance}}},
+		"plaintext far server":    {ErrNATSNeedsTLSURL, Reason{Key: clitext.HostFaultNatsNeedsTLSURL}},
+		"unreachable":             {errors.New("connection refused"), Reason{Key: clitext.HealthRemoteUnreachable, Cause: "connection refused"}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			registerLocalMemoryTrap(t)
-			assertReason(t, unreachableRemoteMemory(tc.cause).health(t.Context()), tc.want)
+			assertReason(t, unreachableRemoteMemory(t, tc.cause).Serving(t.Context()), tc.want)
 		})
 	}
 }
@@ -111,7 +101,7 @@ func TestHealthNamesTheMemoryThatStoppedAnswering(t *testing.T) {
 				daemon.link.speaker = daemonsMemory()
 				ctx, cancel := context.WithTimeout(t.Context(), tc.patience)
 				defer cancel()
-				assertReason(t, daemon.health(ctx), corehealth.Reason{Key: clitext.RemoteSilent, Params: daemonsMemory().params()})
+				assertReason(t, daemon.Serving(ctx), Reason{Key: clitext.RemoteSilent, Params: daemonsMemory().params()})
 				if redialled := daemon.opened > 0; redialled != tc.redialled {
 					t.Errorf("the silent memory was dialled again: %v, want %v", redialled, tc.redialled)
 				}
@@ -121,30 +111,30 @@ func TestHealthNamesTheMemoryThatStoppedAnswering(t *testing.T) {
 }
 
 func TestACallerThatGivesUpIsToldNothingOfTheMemory(t *testing.T) {
-	cases := map[string]func(t *testing.T) *RemoteMemory{
-		"over the kept connection": func(t *testing.T) *RemoteMemory {
+	cases := map[string]func(t *testing.T) *Remote{
+		"over the kept connection": func(t *testing.T) *Remote {
 			t.Helper()
 			slow := stalledMemory{remoteVault()}
 			daemon := newListeningDaemon(t, "", slow)
 			daemon.link = newMemoryLink(slow)
-			return daemon.RemoteMemory
+			return daemon.Remote
 		},
-		"while it opens": func(t *testing.T) *RemoteMemory {
+		"while it opens": func(t *testing.T) *Remote {
 			t.Helper()
-			return newListeningDaemon(t, "", stalledMemory{remoteVault()}).RemoteMemory
+			return newListeningDaemon(t, "", stalledMemory{remoteVault()}).Remote
 		},
-		"while another caller opens it": func(t *testing.T) *RemoteMemory {
+		"while another caller opens it": func(t *testing.T) *Remote {
 			t.Helper()
-			remote := unreachableRemoteMemory(errors.New("unused"))
+			remote := unreachableRemoteMemory(t, errors.New("unused"))
 			remote.turn.Lock()
 			t.Cleanup(remote.turn.Unlock)
 			return remote
 		},
-		"once it is heard": func(t *testing.T) *RemoteMemory {
+		"once it is heard": func(t *testing.T) *Remote {
 			t.Helper()
 			return remoteMemoryThatHeard(t, localInstance)
 		},
-		"before anyone is heard": func(t *testing.T) *RemoteMemory {
+		"before anyone is heard": func(t *testing.T) *Remote {
 			t.Helper()
 			return remoteMemoryThatHeard(t)
 		},
@@ -155,7 +145,7 @@ func TestACallerThatGivesUpIsToldNothingOfTheMemory(t *testing.T) {
 				remote := opened(t)
 				ctx, cancel := context.WithCancel(t.Context())
 				time.AfterFunc(time.Second, cancel)
-				_, _, err := remote.borrow(ctx)
+				_, _, err := remote.Borrow(ctx)
 				if !errors.Is(err, context.Canceled) {
 					t.Fatalf("borrow = %v, want the cancellation of its caller", err)
 				}
@@ -167,13 +157,13 @@ func TestACallerThatGivesUpIsToldNothingOfTheMemory(t *testing.T) {
 	}
 }
 
-func remoteMemoryThatHeard(t *testing.T, instances ...string) *RemoteMemory {
+func remoteMemoryThatHeard(t *testing.T, instances ...string) *Remote {
 	t.Helper()
 	registerLocalMemoryTrap(t)
 	resolver := quickResolver(t, "")
 	resolver.settle = AnnounceInterval
 	resolver.dialMemory = func(ctx context.Context) (contracts.Memory, error) {
-		watch := newRemoteWatch("", func(string) bool { return true }, func(error) {})
+		watch := newAnnouncedMemories("", func(string) bool { return true }, func(error) {})
 		for _, instance := range instances {
 			watch.record(announcedAt(instance, servedAddr))
 		}
@@ -199,12 +189,12 @@ func TestHealthTellsThatNewSessionsAreRefusedWhileTwoMemoriesAnnounceThemselves(
 				daemon := newListeningDaemon(t, "", remoteVault())
 				daemon.open(t)
 				daemon.hear(speech{served, tc.served}, speech{second, tc.second})
-				told := daemon.health(t.Context())
+				told := daemon.Serving(t.Context())
 				if told.Instance != localInstance || told.Addr != servedAddr {
 					t.Errorf("told %+v, want the memory that goes on serving the daemon", told)
 				}
 				if tc.refused {
-					assertReason(t, told, corehealth.Reason{Key: clitext.RemoteRivalMemories, Params: clitext.Params{
+					assertReason(t, told, Reason{Key: clitext.RemoteRivalMemories, Params: clitext.Params{
 						clitext.ParamFirst: announcerOf(served).String(), clitext.ParamSecond: announcerOf(second).String(),
 					}})
 				} else if told.Reason != nil {
@@ -219,12 +209,12 @@ func TestHealthTellsThatNewSessionsAreRefusedWhileTwoMemoriesAnnounceThemselves(
 func TestHealthTellsWhatTheConnectionWasWaitingForWhenTheTimeRanOut(t *testing.T) {
 	t.Run("another caller opens it", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			remote := unreachableRemoteMemory(errors.New("unused"))
+			remote := unreachableRemoteMemory(t, errors.New("unused"))
 			remote.turn.Lock()
 			defer remote.turn.Unlock()
 			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 			defer cancel()
-			assertReason(t, remote.health(ctx), corehealth.Reason{Key: clitext.RemoteWaiting})
+			assertReason(t, remote.Serving(ctx), Reason{Key: clitext.RemoteWaiting})
 		})
 	})
 	t.Run("a memory was heard and is not settled", func(t *testing.T) {
@@ -232,7 +222,7 @@ func TestHealthTellsWhatTheConnectionWasWaitingForWhenTheTimeRanOut(t *testing.T
 			remote := remoteMemoryThatHeard(t, localInstance)
 			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 			defer cancel()
-			assertReason(t, remote.health(ctx), corehealth.Reason{Key: clitext.RemoteTooLate, Params: daemonsMemory().params()})
+			assertReason(t, remote.Serving(ctx), Reason{Key: clitext.RemoteTooLate, Params: daemonsMemory().params()})
 		})
 	})
 }

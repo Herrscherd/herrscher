@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/singleturn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -33,7 +34,7 @@ type agentHost struct {
 	voices     *agent.Directory
 	models     *modelcatalog.Discovery
 	gateways   []string
-	memory     memorySource
+	memory     memorylink.Source
 	partDir    string
 	approvals  *approvaldesk.Desk
 	day        func(countSubscriptions bool) (float64, error)
@@ -118,7 +119,7 @@ func (h agentHost) memoriesOf(ctx context.Context, name string) (int, bool) {
 	bounded, cancel := context.WithTimeout(ctx, memoryCountWait)
 	defer cancel()
 	count := 0
-	_, err := lendMemory(h.memory)(bounded, func(held contracts.Memory) (contracts.Result, error) {
+	_, err := memorylink.Lend(h.memory)(bounded, func(held contracts.Memory) (contracts.Result, error) {
 		counted, err := memory.CountOfAgent(bounded, held, name)
 		count = counted
 		return contracts.Result{}, err

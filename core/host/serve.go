@@ -33,6 +33,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
@@ -88,7 +89,7 @@ type Options struct {
 
 	// RemoteMemory is the memory that runs in a process of its own, a plugin-host child
 	// that RunHub spawns and supervises. Nil opens the memory in this process.
-	RemoteMemory *RemoteMemory
+	RemoteMemory *memorylink.Remote
 
 	MemoryInstance string
 

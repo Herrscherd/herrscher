@@ -12,17 +12,18 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
-func TestErrorsIsSurvivesATypedNilRemoteResolveError(t *testing.T) {
-	var nilRemote *RemoteResolveError
+func TestErrorsIsSurvivesATypedNilResolveError(t *testing.T) {
+	var nilRemote *memorylink.ResolveError
 	var err error = nilRemote
 	if errors.Is(err, errors.New("cible")) {
-		t.Fatal("a typed nil RemoteResolveError matched a foreign target")
+		t.Fatal("a typed nil memorylink.ResolveError matched a foreign target")
 	}
 	if errors.Is(fmt.Errorf("contexte: %w", err), errors.New("cible")) {
-		t.Fatal("a typed nil RemoteResolveError inside a wrap matched a foreign target")
+		t.Fatal("a typed nil memorylink.ResolveError inside a wrap matched a foreign target")
 	}
 }
 
@@ -31,7 +32,7 @@ func typedNilLocalizables() []error {
 		(*localized.Error)(nil),
 		(*pluginKindReservedError)(nil),
 		(*pluginKindClaimedError)(nil),
-		(*RemoteResolveError)(nil),
+		(*memorylink.ResolveError)(nil),
 	}
 }
 

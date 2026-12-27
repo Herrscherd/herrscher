@@ -161,11 +161,11 @@ type heldMemory struct {
 	mem contracts.Memory
 }
 
-func (h heldMemory) borrow(context.Context) (contracts.Memory, io.Closer, error) {
+func (h heldMemory) Borrow(context.Context) (contracts.Memory, io.Closer, error) {
 	return h.mem, io.NopCloser(nil), nil
 }
 
-func (heldMemory) explain(cause error) error { return cause }
+func (heldMemory) Explain(cause error) error { return cause }
 
 func TestSkillPendingAnnouncesASkillCreatedBeforeTheFirstInterval(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

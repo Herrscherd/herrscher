@@ -1,4 +1,4 @@
-package host
+package memorylink
 
 import (
 	"crypto/tls"

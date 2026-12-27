@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/scope"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -202,7 +203,7 @@ func bridgeRequests(log *slog.Logger, messages *clitext.Messages, flags backendF
 	}
 }
 
-func buildMemory(ctx context.Context, resolver *host.Resolver, log *slog.Logger) contracts.Memory {
+func buildMemory(ctx context.Context, resolver *memorylink.Resolver, log *slog.Logger) contracts.Memory {
 	mem, _, err := resolver.Memory(ctx, contracts.Default.Memories(), os.Getenv)
 	if err != nil {
 		log.Debug("memory disabled", "err", err)

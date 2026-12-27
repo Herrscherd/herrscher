@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -33,7 +34,7 @@ func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 	}
 	messages := clitext.NewMessages()
 	sessions := newSessionTable(messages, nil, nil)
-	sessions.memories = localMemory{messages: messages}
+	sessions.memories = memorylink.NewLocal(messages)
 	models := modelDiscoveryAt(messages, statePath)
 	ledger := localUsageLedger(dir, store, messages, io.Discard, slog.New(slog.DiscardHandler))
 	layout := RuntimeLayout{}

@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/gateways"
 )
 
 func gatewayDeclaring(env ...string) contracts.Plugin {
@@ -108,14 +109,14 @@ func TestABackendPluginsSettingsAreNotTheCapturesBusiness(t *testing.T) {
 	}
 }
 
-func TestBuildHubStillBuildsAGatewayWhoseKeyTheCaptureEmptied(t *testing.T) {
+func TestStartupStillBuildsAGatewayWhoseKeyTheCaptureEmptied(t *testing.T) {
 	const key = "TEST_HUB_TOKEN"
 	t.Setenv(key, "s3cret")
 	plugins := []contracts.Plugin{gatewayDeclaring(key)}
 
 	CaptureGatewayConfig(plugins)
 
-	hub, err := BuildHub(context.Background(), plugins, os.Getenv)
+	hub, err := gateways.Build(context.Background(), plugins, os.Getenv)
 	if err != nil {
 		t.Fatalf("BuildHub failed on an environment its own capture emptied: %v", err)
 	}

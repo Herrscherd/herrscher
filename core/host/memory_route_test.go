@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 )
 
 type routeMem struct {
@@ -76,7 +77,7 @@ func useRouteMem(t *testing.T) *routeMem {
 func TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore(t *testing.T) {
 	mem := useRouteMem(t)
 	ctx := context.Background()
-	first, err := buildFirstMemory(ctx, clitext.NewMessages())
+	first, _, err := memorylink.BuildFirst(ctx, clitext.NewMessages())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,9 +1,6 @@
 package metrics
 
-import (
-	"testing"
-	"time"
-)
+import "testing"
 
 func TestCountersAccumulate(t *testing.T) {
 	r := NewRegistry()
@@ -12,9 +9,6 @@ func TestCountersAccumulate(t *testing.T) {
 	r.TurnCompleted()
 	r.TurnAbandoned()
 	r.BridgeRestart()
-	r.RemoteAttempt()
-	r.RemoteAttempt()
-	r.RemoteFailure()
 
 	s := r.Snapshot()
 	if s.TurnsStarted != 2 || s.TurnsCompleted != 1 || s.TurnsAbandoned != 1 {
@@ -22,33 +16,6 @@ func TestCountersAccumulate(t *testing.T) {
 	}
 	if s.BridgeRestarts != 1 {
 		t.Fatalf("bridge restarts = %d, want 1", s.BridgeRestarts)
-	}
-	if s.RemoteAttempts != 2 || s.RemoteFailures != 1 {
-		t.Fatalf("remote counters wrong: %+v", s)
-	}
-}
-
-func TestRemoteLatencyPercentiles(t *testing.T) {
-	r := NewRegistry()
-	for _, ms := range []int64{10, 20, 30, 40, 50} {
-		r.RemoteLatency(time.Duration(ms) * time.Millisecond)
-	}
-	s := r.Snapshot()
-	if s.RemoteLatency.Count != 5 {
-		t.Fatalf("latency count = %d, want 5", s.RemoteLatency.Count)
-	}
-	if s.RemoteLatency.P50MS != 30 {
-		t.Fatalf("p50 = %d, want 30", s.RemoteLatency.P50MS)
-	}
-	if s.RemoteLatency.P95MS != 50 {
-		t.Fatalf("p95 = %d, want 50", s.RemoteLatency.P95MS)
-	}
-}
-
-func TestEmptyLatencyIsZero(t *testing.T) {
-	s := NewRegistry().Snapshot()
-	if s.RemoteLatency.Count != 0 || s.RemoteLatency.P50MS != 0 || s.RemoteLatency.P95MS != 0 {
-		t.Fatalf("empty latency should be zero, got %+v", s.RemoteLatency)
 	}
 }
 
@@ -58,12 +25,9 @@ func TestNilRegistryIsNoOp(t *testing.T) {
 	r.TurnCompleted()
 	r.TurnAbandoned()
 	r.BridgeRestart()
-	r.RemoteAttempt()
-	r.RemoteFailure()
-	r.RemoteLatency(time.Second)
 	r.DeviceCommand("accepted", "owner")
 	got := r.Snapshot()
-	if got.TurnsStarted != 0 || got.TurnsCompleted != 0 || got.TurnsAbandoned != 0 || got.BridgeRestarts != 0 || got.RemoteAttempts != 0 || got.RemoteFailures != 0 || got.RemoteLatency != (Latency{}) || got.DeviceCommands != nil {
+	if got.TurnsStarted != 0 || got.TurnsCompleted != 0 || got.TurnsAbandoned != 0 || got.BridgeRestarts != 0 || got.DeviceCommands != nil {
 		t.Fatalf("nil registry snapshot should be zero, got %+v", got)
 	}
 }

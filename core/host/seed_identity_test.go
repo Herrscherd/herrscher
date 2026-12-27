@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 )
 
 func textDispatch(reg *cli.Registry) daemontest.DispatcherFunc {
@@ -118,7 +119,7 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 			asked:    seedDesk(t),
 			persists: newPersistWrites(),
 			messages: clitext.NewMessages(),
-			memories: localMemory{messages: clitext.NewMessages()},
+			memories: memorylink.NewLocal(clitext.NewMessages()),
 			backend: func(context.Context, state.Session) (contracts.Backend, error) {
 				return identitySeedBackend{}, nil
 			},

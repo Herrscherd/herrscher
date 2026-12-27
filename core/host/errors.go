@@ -20,9 +20,6 @@ var ErrStateLockBusy = localized.NewSentinel(clitext.HostFaultStateLockBusy, "th
 
 var (
 	errDaemonRequired      = localized.NewSentinel(clitext.HostFaultDaemonRequired, "this command needs the running herrscher daemon, and none answered on the command socket")
-	errNoGatewayPlugin     = localized.NewSentinel(clitext.HostFaultNoGatewayPlugin, "no gateway plugin registered")
-	errGatewayFactoryEmpty = localized.NewSentinel(clitext.HostFaultGatewayFactoryEmpty, "factory returned no gateway")
-	errNoMemoryPlugin      = localized.NewSentinel(clitext.HostFaultNoMemoryPlugin, "memory: no memory plugin registered")
 	errSeedArchivedSession = localized.NewSentinel(clitext.HostFaultSeedArchivedSession, "seed refused: the session is archived")
 )
 
@@ -166,14 +163,6 @@ func (e *pluginMemoryFamilyError) Phrase(messages *clitext.Messages, lang i18n.L
 	return messages.For(lang).Text(clitext.PluginMemoryFamilyClosed, map[string]any{clitext.ParamVaultPath: e.Path, clitext.ParamFamilies: e.Families})
 }
 
-type noGatewayError struct {
-	Reasons string
-}
-
-func (e *noGatewayError) Error() string {
-	return "no gateway available: " + e.Reasons
-}
-
 type workerModelsError struct {
 	messages *clitext.Messages
 	Agent    string
@@ -250,13 +239,4 @@ type durationOutOfRangeError struct {
 
 func (e *durationOutOfRangeError) Error() string {
 	return fmt.Sprintf("%s must be between %s and %s, got %s", e.Source, e.Min, e.Max, e.Duration)
-}
-
-// IsNoGateway reports whether err says that no gateway could be built.
-func IsNoGateway(err error) bool {
-	if errors.Is(err, errNoGatewayPlugin) {
-		return true
-	}
-	_, ok := errors.AsType[*noGatewayError](err)
-	return ok
 }

@@ -1,4 +1,4 @@
-package host
+package memorylink
 
 import (
 	"bytes"
@@ -14,7 +14,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -24,10 +23,10 @@ const (
 )
 
 type listeningDaemon struct {
-	*RemoteMemory
+	*Remote
 
 	resolver        *Resolver
-	watch           *remoteWatch
+	watch           *announcedMemories
 	logged          bytes.Buffer
 	opened, stopped int
 }
@@ -35,22 +34,22 @@ type listeningDaemon struct {
 func newListeningDaemon(t *testing.T, instance string, mem contracts.Memory) *listeningDaemon {
 	t.Helper()
 	registerLocalMemoryTrap(t)
-	daemon := &listeningDaemon{resolver: newResolver(clitext.NewMessages(), true, "")}
-	daemon.resolver.SetMemoryInstance(instance)
-	daemon.resolver.SetLogger(obs.NewLogger(&daemon.logged, slog.LevelInfo))
+	daemon := &listeningDaemon{resolver: testResolver(t, true, "")}
+	daemon.resolver.instance = instance
+	daemon.resolver.log = obs.NewLogger(&daemon.logged, slog.LevelInfo)
 	daemon.resolver.dialMemory = func(context.Context) (contracts.Memory, error) {
 		daemon.opened++
-		daemon.watch = newRemoteWatch(instance, func(string) bool { return true }, func(error) {})
+		daemon.watch = newAnnouncedMemories(instance, func(string) bool { return true }, func(error) {})
 		daemon.resolver.listenWhileServing(announcer{instance: localInstance, addr: servedAddr}, daemon.watch, func() { daemon.stopped++ })
 		return mem, nil
 	}
-	daemon.RemoteMemory = remoteMemoryOf(daemon.resolver)
+	daemon.Remote = remoteMemoryOf(daemon.resolver)
 	return daemon
 }
 
 func (d *listeningDaemon) open(t *testing.T) {
 	t.Helper()
-	borrowOnce(t, d.RemoteMemory)
+	borrowOnce(t, d.Remote)
 }
 
 func (d *listeningDaemon) close(t *testing.T) {
@@ -168,7 +167,7 @@ func TestAMemoryThatNeverAnswersLeavesNoListeningNorWarning(t *testing.T) {
 			daemon.hear(speech{served, every2Seconds(0, 8)}, speech{second, every2Seconds(1, 9)})
 			return time.After(0)
 		}
-		if _, _, err := daemon.borrow(t.Context()); err == nil {
+		if _, _, err := daemon.Borrow(t.Context()); err == nil {
 			t.Fatal("a silent memory was lent")
 		}
 		if daemon.opened != tries || daemon.stopped != tries {

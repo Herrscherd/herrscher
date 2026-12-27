@@ -1,4 +1,4 @@
-package host
+package memorylink
 
 import (
 	"bytes"
@@ -10,8 +10,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -32,7 +30,7 @@ func fastClock(r *Resolver, now func() time.Time) {
 }
 
 func TestRemoteResolveRetriesThenSucceeds(t *testing.T) {
-	r := newResolver(clitext.NewMessages(), true, "")
+	r := testResolver(t, true, "")
 	frozen := time.Unix(0, 0)
 	fastClock(r, func() time.Time { return frozen })
 
@@ -59,11 +57,11 @@ func TestRemoteResolveRetriesThenSucceeds(t *testing.T) {
 }
 
 func TestRemoteResolveExhaustsAttemptsAndWarns(t *testing.T) {
-	r := newResolver(clitext.NewMessages(), true, "")
+	r := testResolver(t, true, "")
 	frozen := time.Unix(0, 0)
 	fastClock(r, func() time.Time { return frozen })
 	var buf bytes.Buffer
-	r.SetLogger(obs.NewLogger(&buf, slog.LevelDebug))
+	r.log = obs.NewLogger(&buf, slog.LevelDebug)
 
 	var calls int
 	r.dialMemory = func(context.Context) (contracts.Memory, error) {
@@ -75,9 +73,9 @@ func TestRemoteResolveExhaustsAttemptsAndWarns(t *testing.T) {
 	if got != nil {
 		t.Fatalf("expected nil memory on give-up, got %v", got)
 	}
-	var rre *RemoteResolveError
+	var rre *ResolveError
 	if !errors.As(err, &rre) {
-		t.Fatalf("expected *RemoteResolveError, got %T: %v", err, err)
+		t.Fatalf("expected *ResolveError, got %T: %v", err, err)
 	}
 	if calls != r.retryAttempts {
 		t.Fatalf("expected %d attempts, got %d", r.retryAttempts, calls)
@@ -89,7 +87,7 @@ func TestRemoteResolveExhaustsAttemptsAndWarns(t *testing.T) {
 }
 
 func TestRemoteResolveStopsAtBudget(t *testing.T) {
-	r := newResolver(clitext.NewMessages(), true, "")
+	r := testResolver(t, true, "")
 	r.retryAttempts = 100
 	r.retryBudget = 10 * time.Second
 	tick := time.Unix(0, 0)
@@ -102,42 +100,17 @@ func TestRemoteResolveStopsAtBudget(t *testing.T) {
 	}
 
 	_, _, err := r.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
-	var rre *RemoteResolveError
+	var rre *ResolveError
 	if !errors.As(err, &rre) {
-		t.Fatalf("expected *RemoteResolveError, got %v", err)
+		t.Fatalf("expected *ResolveError, got %v", err)
 	}
 	if calls >= r.retryAttempts {
 		t.Fatalf("budget should stop retries well before the attempt cap, got %d calls", calls)
 	}
 }
 
-func TestRemoteResolveRecordsMetricsOnHealth(t *testing.T) {
-	h := health.NewHealth(time.Unix(0, 0))
-	r := newResolver(clitext.NewMessages(), true, "")
-	r.SetMetrics(h.Metrics())
-	frozen := time.Unix(0, 0)
-	fastClock(r, func() time.Time { return frozen })
-	r.dialMemory = func(context.Context) (contracts.Memory, error) {
-		return nil, context.DeadlineExceeded
-	}
-
-	_, _, memErr := r.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
-	obs.LogCleanup(memErr)
-
-	m := h.Snapshot(time.Unix(1, 0), 30*time.Second).Metrics
-	if m.RemoteAttempts != int64(r.retryAttempts) {
-		t.Fatalf("remote attempts = %d, want %d", m.RemoteAttempts, r.retryAttempts)
-	}
-	if m.RemoteFailures != 1 {
-		t.Fatalf("remote failures = %d, want 1", m.RemoteFailures)
-	}
-	if m.RemoteLatency.Count < 1 {
-		t.Fatalf("expected at least one remote latency sample, got %d", m.RemoteLatency.Count)
-	}
-}
-
 func TestLocalResolveSkipsRetrySeam(t *testing.T) {
-	r := newResolver(clitext.NewMessages(), false, "")
+	r := testResolver(t, false, "")
 	var calls int
 	r.dialMemory = func(context.Context) (contracts.Memory, error) {
 		calls++
@@ -157,8 +130,7 @@ func TestLocalResolveSkipsRetrySeam(t *testing.T) {
 }
 
 func TestRemoteResolveDoesNotTryAgainOnceItsCallerIsGone(t *testing.T) {
-	r := newResolver(clitext.NewMessages(), true, "")
-	r.SetLogger(slog.New(slog.DiscardHandler))
+	r := testResolver(t, true, "")
 	ctx, cancel := context.WithCancel(t.Context())
 	r.sleep = func(time.Duration) <-chan time.Time {
 		cancel()

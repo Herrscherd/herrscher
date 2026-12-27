@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/mention"
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
 
@@ -46,7 +47,7 @@ type sessionTable struct {
 	turnWaits     *signInWaits
 	ledger        *operatorpost.Ledger
 	recalls       *memory.Recalls
-	memories      memorySource
+	memories      memorylink.Source
 	keeper        *mcpregistry.Keeper
 	relay         relay.Hub
 	readAdmission func(ctx context.Context, session string) error

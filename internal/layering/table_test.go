@@ -89,6 +89,7 @@ func table() []shelf {
 			"core/identity",
 			"core/internal/authz",
 			"core/internal/checkout",
+			"core/internal/ctxlock",
 			"core/internal/dayfiles",
 			"core/internal/deadline",
 			"core/internal/gitref",
@@ -147,6 +148,7 @@ func table() []shelf {
 			"core/internal/sessionforge",
 		}},
 		{placement{layer: commands, context: "forge"}, []string{"core/internal/localreview/localreviewcmd", "core/internal/sessionforge/forgecmd"}},
+		{placement{layer: domain, context: "gateway"}, []string{"core/gateways"}},
 		{placement{layer: domain, context: "mcp"}, []string{
 			"core/internal/mcp",
 			"core/internal/mcp/mcpauth",
@@ -167,7 +169,7 @@ func table() []shelf {
 		{placement{layer: commands, context: "settings"}, []string{"core/internal/settings/settingscmd"}},
 		{placement{layer: domain, context: "ui"}, []string{"core/internal/ui"}},
 		{placement{layer: commands, context: "ui"}, []string{"core/internal/ui/uicmd"}},
-		{placement{layer: domain, context: "memory"}, []string{"core/internal/memory", "core/scope"}},
+		{placement{layer: domain, context: "memory"}, []string{"core/internal/memory", "core/memorylink", "core/scope"}},
 		{placement{layer: commands, context: "memory"}, []string{"core/internal/memory/memorycmd"}},
 		{placement{layer: domain, context: "session"}, []string{
 			"core/bridge",

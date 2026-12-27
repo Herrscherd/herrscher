@@ -28,6 +28,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/ctxlock"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
@@ -94,7 +95,7 @@ type hub struct {
 	instanceID string
 	runtime    runtimedir.Layout
 
-	dispatchMu ctxMutex
+	dispatchMu ctxlock.Mutex
 	lifecycle  sync.Mutex
 	mu         sync.Mutex
 	live       map[string]liveSession

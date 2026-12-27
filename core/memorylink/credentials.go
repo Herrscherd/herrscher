@@ -1,4 +1,4 @@
-package host
+package memorylink
 
 import (
 	"crypto/tls"
@@ -11,8 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
-// RemoteTLSFromEnv reads the mTLS settings of the remote plugins from HERRSCHER_TLS_CA, HERRSCHER_TLS_CERT and HERRSCHER_TLS_KEY.
-func RemoteTLSFromEnv() transport.TLSConfig {
+// TLSFromEnv reads the mTLS settings of the remote plugins from HERRSCHER_TLS_CA, HERRSCHER_TLS_CERT and HERRSCHER_TLS_KEY.
+func TLSFromEnv() transport.TLSConfig {
 	return transport.TLSConfig{
 		CAFile:   os.Getenv(transport.EnvTLSCA),
 		CertFile: os.Getenv(transport.EnvTLSCert),

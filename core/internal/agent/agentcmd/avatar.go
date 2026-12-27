@@ -60,7 +60,8 @@ func (c commands) avatarGroup() (contracts.GroupNode, error) {
 	leaf := func(verb string, effect contracts.Effect, run runner) contracts.LeafNode {
 		return contracts.Leaf(cli.TreeName(verb, &failures), effect, c.explained(run))
 	}
-	node := contracts.Group(cli.TreeName(verbAvatar, &failures),
+	node := contracts.Group(
+		cli.TreeName(verbAvatar, &failures),
 		leaf(verbStore, contracts.EffectWrite, c.avatarStore).Access(agentResource).
 			Param(paramName, clitext.CmdParamAgentShowName, true).Operand().
 			Param(paramFile, clitext.CmdParamAvatarFile, true),

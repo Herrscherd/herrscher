@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary/skillcmd"
 	"github.com/Herrscherd/herrscher/core/internal/skillrepo"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -53,7 +54,7 @@ func skillReviewRights(store *state.State) func() (skilllibrary.Permit, error) {
 	}
 }
 
-func skillFamily(messages *clitext.Messages, lang languageSource, store *state.State, source memorySource) (contracts.FamilyNode, error) {
+func skillFamily(messages *clitext.Messages, lang languageSource, store *state.State, source memorylink.Source) (contracts.FamilyNode, error) {
 	circles := skillCircles{store: store}
 	return skillcmd.Family(skillcmd.Needs{
 		Messages: messages,
@@ -63,7 +64,7 @@ func skillFamily(messages *clitext.Messages, lang languageSource, store *state.S
 			return actorOfPrincipal(store, authz.PrincipalFrom(ctx))
 		},
 		Sessions: skillSessions{statePath: statePathOf(store)},
-		Lend:     lendMemory(source),
+		Lend:     memorylink.Lend(source),
 		Settings: skillSettings,
 		Projects: circles,
 		Repos:    skillRepoService(store),

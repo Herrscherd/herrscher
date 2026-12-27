@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/ciloop"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/skills"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -93,13 +94,13 @@ func quotaNotice(low usage.LowQuota) contracts.Notice {
 }
 
 type skillWatch struct {
-	memories memorySource
+	memories memorylink.Source
 	notices  *sessionNotices
 	seen     map[string]struct{}
 	primed   bool
 }
 
-func newSkillWatch(memories memorySource, notices *sessionNotices) *skillWatch {
+func newSkillWatch(memories memorylink.Source, notices *sessionNotices) *skillWatch {
 	return &skillWatch{memories: memories, notices: notices, seen: make(map[string]struct{})}
 }
 
@@ -119,11 +120,11 @@ func (w *skillWatch) step(ctx context.Context) bool {
 	if ctx.Err() == nil {
 		slog.Warn("skill watch search failed", "err", err)
 	}
-	return !errors.Is(err, errNoMemoryPlugin)
+	return !errors.Is(err, memorylink.ErrNoPlugin)
 }
 
 func (w *skillWatch) search(ctx context.Context) ([]contracts.Node, error) {
-	mem, release, err := w.memories.borrow(ctx)
+	mem, release, err := w.memories.Borrow(ctx)
 	if err != nil {
 		return nil, err
 	}

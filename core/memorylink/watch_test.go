@@ -1,4 +1,4 @@
-package host
+package memorylink
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 )
 
 func TestAwaitMemoryWakesWhenAnAnnouncementArrives(t *testing.T) {
-	watch := newRemoteWatch("", func(string) bool { return true }, func(error) {})
+	watch := newAnnouncedMemories("", func(string) bool { return true }, func(error) {})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -42,7 +42,7 @@ func TestAwaitMemoryWakesWhenAnAnnouncementArrives(t *testing.T) {
 }
 
 func TestAnAnnouncementOfAnotherCategoryIsNotTheMemory(t *testing.T) {
-	watch := newRemoteWatch("", func(string) bool { return true }, func(error) {})
+	watch := newAnnouncedMemories("", func(string) bool { return true }, func(error) {})
 	watch.record(transport.Announcement{
 		InstanceID: "backend-0",
 		GrpcAddr:   "10.0.0.7:7000",
@@ -55,7 +55,7 @@ func TestAnAnnouncementOfAnotherCategoryIsNotTheMemory(t *testing.T) {
 }
 
 func TestRecordSignalsTheWaitingResolver(t *testing.T) {
-	watch := newRemoteWatch("", func(string) bool { return true }, func(error) {})
+	watch := newAnnouncedMemories("", func(string) bool { return true }, func(error) {})
 	watch.record(transport.Announcement{
 		InstanceID: "memory-1",
 		GrpcAddr:   "10.0.0.7:7000",
@@ -91,7 +91,7 @@ func TestRecordRefusesAnAnnouncementItCannotDial(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			var rejected error
-			watch := newRemoteWatch("", func(addr string) bool { return addr != refusedAddr }, func(err error) { rejected = err })
+			watch := newAnnouncedMemories("", func(addr string) bool { return addr != refusedAddr }, func(err error) { rejected = err })
 			announcement := usable
 			tc.spoil(&announcement)
 			watch.record(announcement)

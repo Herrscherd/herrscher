@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/gateways"
 )
 
-func noGatewayBuild(ctx context.Context) (*host.GatewayHub, error) {
-	return host.BuildHub(ctx, nil, func(string) string { return "" })
+func noGatewayBuild(ctx context.Context) (*gateways.Hub, error) {
+	return gateways.Build(ctx, nil, func(string) string { return "" })
 }
 
-func runStartGateways(t *testing.T, build func(context.Context) (*host.GatewayHub, error)) string {
+func runStartGateways(t *testing.T, build func(context.Context) (*gateways.Hub, error)) string {
 	t.Helper()
 	stderr, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
 	if err != nil {
@@ -47,7 +47,7 @@ func TestStartGatewaysSaysNoGatewayIsSetUp(t *testing.T) {
 
 func TestStartGatewaysReportsRealBuildFailure(t *testing.T) {
 	const boom = "gateway boom"
-	failing := func(context.Context) (*host.GatewayHub, error) { return nil, errors.New(boom) }
+	failing := func(context.Context) (*gateways.Hub, error) { return nil, errors.New(boom) }
 	want := gatewayUnavailableLine(testMessages(), testLang(), errors.New(boom)) + "\n"
 
 	got := runStartGateways(t, failing)

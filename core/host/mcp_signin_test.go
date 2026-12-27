@@ -81,21 +81,21 @@ type signInFixture struct {
 	tap      *socketTap
 }
 
-func newSignInFixture(t *testing.T, owner, person string, wait time.Duration) signInFixture {
+func newSignInFixture(t *testing.T, wait time.Duration) signInFixture {
 	t.Helper()
-	return newSpokenSignInFixture(t, owner, person, wait, 0)
+	return newSpokenSignInFixture(t, wait, 0)
 }
 
-func newSpokenSignInFixture(t *testing.T, owner, person string, wait time.Duration, spoken i18n.Language) signInFixture {
+func newSpokenSignInFixture(t *testing.T, wait time.Duration, spoken i18n.Language) signInFixture {
 	t.Helper()
 	store := state.NewState(t.TempDir() + "/state.json")
-	if err := store.AddMCPServers([]mcp.Record{{Name: signInTestServer, Transport: "http", URL: signInTestURL, Status: mcp.StatusPending, Owner: owner, Cause: mcpregistry.CauseOAuthExpired, OAuth: &mcp.OAuth{ClientID: "client"}}}); err != nil {
+	if err := store.AddMCPServers([]mcp.Record{{Name: signInTestServer, Transport: "http", URL: signInTestURL, Status: mcp.StatusPending, Owner: signInTestPerson, Cause: mcpregistry.CauseOAuthExpired, OAuth: &mcp.OAuth{ClientID: "client"}}}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
 	if err := store.SetMCPDefaultUse(signInTestServer, true); err != nil {
 		t.Fatalf("SetMCPDefaultUse: %v", err)
 	}
-	if err := store.AddSessionInSlot(state.Session{Name: "alpha", Person: person}, nil); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Name: "alpha", Person: signInTestPerson}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	notice := &recordedSignInNotice{announced: make(chan string, 8)}
@@ -158,7 +158,7 @@ func awaitAnnouncement(t *testing.T, notice *recordedSignInNotice) {
 }
 
 func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
-	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
+	fixture := newSignInFixture(t, signInTestWait)
 
 	if outcome := fixture.driver.SignIns.Await(context.Background()); outcome == signinwait.Ready {
 		t.Fatal("the turn resumed although the server is still to sign in")
@@ -195,7 +195,7 @@ func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 }
 
 func TestSignInNoticeFollowsTheConversationLanguage(t *testing.T) {
-	fixture := newSpokenSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait, i18n.French)
+	fixture := newSpokenSignInFixture(t, signInTestWait, i18n.French)
 	fixture.notice.lang = i18n.French
 
 	fixture.driver.SignIns.Await(context.Background())
@@ -208,7 +208,7 @@ func TestSignInNoticeFollowsTheConversationLanguage(t *testing.T) {
 }
 
 func TestSignInExpiryNamesEveryServerStillWaiting(t *testing.T) {
-	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
+	fixture := newSignInFixture(t, signInTestWait)
 	const second = "calendrier"
 	if err := fixture.store.AddMCPServers([]mcp.Record{{Name: second, Transport: "http", URL: "https://cal.example/mcp", Status: mcp.StatusPending, Owner: signInTestPerson, Cause: mcpregistry.CauseOAuthExpired, OAuth: &mcp.OAuth{ClientID: "client"}}}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
@@ -237,7 +237,7 @@ func TestSignInExpiryNamesEveryServerStillWaiting(t *testing.T) {
 }
 
 func TestSignInResumesTheTurnOnceTheServerIsConnected(t *testing.T) {
-	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInHoldWait)
+	fixture := newSignInFixture(t, signInHoldWait)
 
 	done := runAwaitSignIns(context.Background(), fixture.driver)
 	awaitAnnouncement(t, fixture.notice)
@@ -262,7 +262,7 @@ func TestSignInResumesTheTurnOnceTheServerIsConnected(t *testing.T) {
 }
 
 func TestUserInterruptEndsTheSuspendedTurn(t *testing.T) {
-	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInHoldWait)
+	fixture := newSignInFixture(t, signInHoldWait)
 
 	done := runAwaitSignIns(context.Background(), fixture.driver)
 	awaitAnnouncement(t, fixture.notice)
@@ -284,7 +284,7 @@ func setSignInServer(t *testing.T, fixture signInFixture, change func(*mcp.Recor
 }
 
 func TestAnOAuthServerWithoutTokenHoldsTheFirstTurn(t *testing.T) {
-	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
+	fixture := newSignInFixture(t, signInTestWait)
 	setSignInServer(t, fixture, func(server *mcp.Record) {
 		server.Cause, server.Status = "", mcp.StatusPending
 	})
@@ -297,7 +297,7 @@ func TestAnOAuthServerWithoutTokenHoldsTheFirstTurn(t *testing.T) {
 }
 
 func TestTurnPreparationWaitsForASignInBeforeItStarts(t *testing.T) {
-	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
+	fixture := newSignInFixture(t, signInTestWait)
 
 	fixture.agent.neverHears(t, fixture.driver, inputFrame("hello"), fixture.tap)
 
@@ -307,7 +307,7 @@ func TestTurnPreparationWaitsForASignInBeforeItStarts(t *testing.T) {
 }
 
 func TestShutdownAbandonsTheSuspendedMessageExplicitly(t *testing.T) {
-	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInHoldWait)
+	fixture := newSignInFixture(t, signInHoldWait)
 	stop := startDriver(t.Context(), t, fixture.driver)
 	mustPush(t, fixture.driver.Backlog, inputFrame("hello"))
 	awaitAnnouncement(t, fixture.notice)

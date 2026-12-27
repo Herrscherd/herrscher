@@ -96,14 +96,14 @@ func (j *Journal) Begin(who devicelink.Identity, args []string) (Call, error) {
 	return call, err
 }
 
-func (j *Journal) deviceName(id devices.DeviceID) string {
+func (j *Journal) deviceName(device devices.DeviceID) string {
 	if j.needs.Devices == nil {
 		return ""
 	}
 	name := ""
 	j.needs.Devices.ViewDevices(func(registry *devices.Registry) {
-		if device, found := registry.Find(id); found {
-			name = device.Name
+		if paired, found := registry.Find(device); found {
+			name = paired.Name
 		}
 	})
 	return name

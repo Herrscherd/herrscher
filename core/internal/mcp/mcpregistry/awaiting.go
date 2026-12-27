@@ -19,11 +19,11 @@ func (c *Catalog) AwaitingSignIn(ctx context.Context, holder Holder) []string {
 	records := c.store.SnapshotMCPServers()
 	var awaiting []string
 	for _, name := range c.store.ActiveMCPNames(holder.Scope.Agent, holder.Scope.Parent, holder.Scope.Session) {
-		at := slices.IndexFunc(records, func(record mcp.Record) bool { return record.Name == name })
-		if at < 0 || SignInOwner(records[at], authz.LocalPersonID) != holder.Person {
+		found := slices.IndexFunc(records, func(record mcp.Record) bool { return record.Name == name })
+		if found < 0 || SignInOwner(records[found], authz.LocalPersonID) != holder.Person {
 			continue
 		}
-		if AwaitsSignIn(records[at]) || c.keeper.LacksTokens(ctx, records[at]) {
+		if AwaitsSignIn(records[found]) || c.keeper.LacksTokens(ctx, records[found]) {
 			awaiting = append(awaiting, name)
 		}
 	}

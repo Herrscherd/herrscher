@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -14,11 +15,11 @@ import (
 func announcedArgs(notices []contracts.Notice) []string {
 	var lines []string
 	for _, notice := range notices {
-		line := fmt.Sprint(notice.Code)
+		words := []string{fmt.Sprint(notice.Code)}
 		for _, arg := range notice.Args {
-			line += fmt.Sprintf(" %s=%v", arg.Name(), arg.Value())
+			words = append(words, fmt.Sprintf("%s=%v", arg.Name(), arg.Value()))
 		}
-		lines = append(lines, line)
+		lines = append(lines, strings.Join(words, " "))
 	}
 	return lines
 }

@@ -5,10 +5,11 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/zalando/go-keyring"
+
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/zalando/go-keyring"
 )
 
 func awaitedBy(t *testing.T, person string, records ...mcp.Record) []string {

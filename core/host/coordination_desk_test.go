@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -142,13 +143,14 @@ type dispatchingLifecycle struct {
 }
 
 func (d *dispatchingLifecycle) CreateCoordinated(ctx context.Context, spec contracts.CreateSession, vendor, model string) (contracts.Result, error) {
-	d.h.dispatchMu.Lock()
-	defer d.h.dispatchMu.Unlock()
+	if err := d.h.presence.Reconciling(ctx, func(context.Context) error { return nil }); err != nil {
+		return contracts.Result{}, err
+	}
 	return d.fakeLifecycle.CreateCoordinated(ctx, spec, vendor, model)
 }
 
 func TestHubDispatchSessionCoordinationAllowsCoordinatorReentry(t *testing.T) {
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: state.NewState(filepath.Join(t.TempDir(), "state.json"))})
 	lifecycle := &dispatchingLifecycle{h: h}
 	h.reg = commandCoordination(t, newCoordinationWorld(lifecycle, leadSession()).coordinator(), "en").reg
 	ctx := authz.WithPrincipal(WithLocalOperator(t.Context()), authz.SessionPrincipal("lead"))
@@ -165,7 +167,7 @@ func TestHubDispatchSessionCoordinationAllowsCoordinatorReentry(t *testing.T) {
 			t.Fatalf("Dispatch err = %v with %d sessions created, want one and no error", err, lifecycle.created)
 		}
 	case <-time.After(10 * time.Second):
-		t.Fatal("session delegate held dispatchMu across coordinator re-entry")
+		t.Fatal("session delegate held the dispatch lock across coordinator re-entry")
 	}
 }
 
@@ -185,8 +187,8 @@ func TestForgettingASessionEmptiesItsCohort(t *testing.T) {
 	if _, err := coord.Seal(t.Context(), contracts.SealRequest{FromSession: "lead", Expected: 2}); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, coordinator: coord, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace})
-	h.goDead("lead")
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, coordinator: coord, teardownGrace: defaultTeardownGrace})
+	sessionSurroundings{hub: h}.Forget("lead")
 	if view, _ := (&coordinatorSlot{coord: coord}).view("lead"); view.Expected != 0 {
 		t.Fatalf("the ended session still expects %d reports", view.Expected)
 	}

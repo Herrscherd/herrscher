@@ -59,7 +59,7 @@ func skillTestHub(t *testing.T, st *state.State) *hub {
 	if err := reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg})
 }
 
 func skillTestRunCtx(ctx context.Context, t *testing.T, h *hub, args ...string) (string, error) {

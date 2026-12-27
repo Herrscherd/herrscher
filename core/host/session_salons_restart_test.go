@@ -28,13 +28,9 @@ func TestASessionBroughtBackListensInTheSalonOfItsGateway(t *testing.T) {
 	}
 	reader := newCursorReader(1)
 	gateways := []Deps{{Gateway: kindedGateway{kind: followProbeKind}, Reader: reader}}
-	h := newHub(store, nil, gateways, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
+	h := newHub(store, &stubBridges{}, gateways, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
-	t.Cleanup(func() { h.goDead(name) })
-
-	if err := h.goLive(t.Context(), sess); err != nil {
-		t.Fatal(err)
-	}
+	occupyRoom(t, h, sess)
 	awaitStopped(t, reader)
 
 	if got := reader.readCalls()[0].channel; got != salon {

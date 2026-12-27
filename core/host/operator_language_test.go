@@ -190,7 +190,7 @@ func TestOperatorCommandReplyFollowsALiveLanguageChange(t *testing.T) {
 	if err := mountScheduleFamily(reg, clitext.NewMessages(), operator.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, language: operator.Get, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, language: operator.Get})
 	disp := h.operatorCommands()
 	english := missingScheduleRemoval(t, disp, "digest")
 	operator.set(i18n.French)
@@ -223,7 +223,7 @@ func TestSessionCommandReplyFollowsTheOperatorUnlessItsLanguageIsRecorded(t *tes
 	if err := mountScheduleFamily(reg, clitext.NewMessages(), operator.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: operator.Get, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: operator.Get})
 	operator.set(i18n.French)
 	followed := missingScheduleRemoval(t, asSession{disp: reg, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, "weekly")
 	kept := missingScheduleRemoval(t, asSession{disp: reg, session: "s2", lang: h.sessionLanguageSource("s2"), messages: clitext.NewMessages()}, "daily")
@@ -264,7 +264,7 @@ func TestCompactionNoticeFollowsTheLiveSessionLanguage(t *testing.T) {
 		t.Fatalf("AddSession: %v", err)
 	}
 	operator := newOperatorLanguage(i18n.English)
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: operator.Get, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: operator.Get})
 	var printed bytes.Buffer
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event, 1)
@@ -300,7 +300,7 @@ func TestCompactionNoticeFollowsTheOperatorWithoutASessionLanguage(t *testing.T)
 		t.Fatalf("AddSession: %v", err)
 	}
 	operator := newOperatorLanguage(i18n.English)
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: operator.Get, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: operator.Get})
 	var printed bytes.Buffer
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event, 1)
@@ -366,18 +366,18 @@ func TestClosedHubReconcileOpensNoSessionQuietly(t *testing.T) {
 		}
 	}
 	var printed bytes.Buffer
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&printed))
+	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&printed))
 	h.runtime = isolatedRuntimeDir(t)
 	h.instanceID = "t18"
-	h.stopLive()
-	t.Cleanup(h.stopLive)
-	h.reconcile(context.Background())
+	h.presence.StopLive()
+	t.Cleanup(h.presence.StopLive)
+	h.presence.Reconcile(context.Background())
 	closeHubSink(t, h)
 	if printed.Len() != 0 {
 		t.Fatalf("a closed hub printed %q while its sessions were refused, want no warning", printed.String())
 	}
 	for _, name := range []string{"alpha", "beta"} {
-		if h.isLive(name) {
+		if isServed(t, h, name) {
 			t.Fatalf("a closed hub brought session %s live", name)
 		}
 	}
@@ -390,9 +390,9 @@ func TestSessionStartWarningFollowsTheSessionLanguage(t *testing.T) {
 	}
 	operator := newOperatorLanguage(i18n.French)
 	var printed bytes.Buffer
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&printed))
+	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&printed))
 	h.language = operator.Get
-	h.reconcile(context.Background())
+	h.presence.Reconcile(context.Background())
 	params := map[string]any{clitext.ParamName: "revue"}
 	want := clitext.NewMessages().CausedText(i18n.English, errNoRuntimeLayout, clitext.WarnSessionStart, params)
 	french := clitext.NewMessages().CausedText(i18n.French, errNoRuntimeLayout, clitext.WarnSessionStart, params)

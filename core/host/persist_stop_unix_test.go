@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -79,12 +81,12 @@ func TestStopWaitsForAPersistentWriteInFlight(t *testing.T) {
 		unblockTranscript(path)
 	})
 
-	h.stopLive()
+	h.presence.StopLive()
 
 	select {
 	case <-written:
 	case <-time.After(300 * time.Millisecond):
-		t.Fatal("stopLive returned while the transcript write was still in flight: the last entry is lost")
+		t.Fatal("StopLive returned while the transcript write was still in flight: the last entry is lost")
 	}
 }
 
@@ -93,11 +95,13 @@ func TestPersistWriteInFlightIsAwaitedByEveryStopPath(t *testing.T) {
 		name string
 		stop func(h *hub, name string)
 	}{
-		{name: "stopLive", stop: func(h *hub, _ string) { h.stopLive() }},
+		{name: "StopLive", stop: func(h *hub, _ string) { h.presence.StopLive() }},
 		{name: "closeAndRemoveSockets", stop: func(h *hub, _ string) { obs.LogCleanup(h.closeAndRemoveSockets()) }},
-		{name: "goDead then stopLive", stop: func(h *hub, name string) {
-			h.goDead(name)
-			h.stopLive()
+		{name: "the session leaves then StopLive", stop: func(h *hub, name string) {
+			_, err := h.st.RemoveSession(name)
+			obs.LogCleanup(err)
+			h.presence.Reconcile(context.Background())
+			h.presence.StopLive()
 		}},
 	}
 	for _, c := range stops {
@@ -132,17 +136,17 @@ func TestStopStaysBoundedWhenAPersistentWriteNeverEnds(t *testing.T) {
 	t.Cleanup(func() { unblockTranscript(path) })
 
 	started := time.Now()
-	returned := warntest.Background(h.stopLive)
+	returned := warntest.Background(h.presence.StopLive)
 	select {
 	case <-returned:
 	case <-time.After(persistWriteGrace + 10*time.Second):
-		t.Fatal("stopLive never returned while a persistent write never ended")
+		t.Fatal("StopLive never returned while a persistent write never ended")
 	}
 	if elapsed := time.Since(started); elapsed > persistWriteGrace+5*time.Second {
-		t.Fatalf("stopLive took %v with a stuck persistent write, want about %v", elapsed, persistWriteGrace)
+		t.Fatalf("StopLive took %v with a stuck persistent write, want about %v", elapsed, persistWriteGrace)
 	}
 	if !strings.Contains(warnings.String(), persistOverrunText(h)) {
-		t.Fatalf("stopLive went on without warning about the stuck write: %q", warnings.String())
+		t.Fatalf("StopLive went on without warning about the stuck write: %q", warnings.String())
 	}
 }
 
@@ -155,7 +159,7 @@ func TestStopAndSocketCloseShareOnePersistBudget(t *testing.T) {
 	t.Cleanup(func() { unblockTranscript(path) })
 
 	started := time.Now()
-	h.stopLive()
+	h.presence.StopLive()
 	obs.LogCleanup(h.closeAndRemoveSockets())
 	if elapsed := time.Since(started); elapsed >= persistWriteGrace+time.Second {
 		t.Fatalf("stop then socket close took %v with a stuck write: the persist budget was spent twice, want about %v", elapsed, persistWriteGrace)
@@ -202,12 +206,12 @@ func TestStopWaitsForACheckpointInFlight(t *testing.T) {
 	releaseTimer := time.AfterFunc(time.Second, taking.unblock)
 	t.Cleanup(func() { releaseTimer.Stop() })
 
-	h.stopLive()
+	h.presence.StopLive()
 
 	select {
 	case <-taken:
 	case <-time.After(300 * time.Millisecond):
-		t.Fatal("stopLive returned while the checkpoint was still being taken")
+		t.Fatal("StopLive returned while the checkpoint was still being taken")
 	}
 }
 
@@ -215,7 +219,7 @@ func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
 	name := "persist-" + turn.NewID()
 	warnings := &warntest.Buffer{}
 	h := newInflightHub(t, name, time.Minute, warnings)
-	h.sessions.persists.Await(h.warnPersistOverrun)
+	h.presence.StopLive()
 	h.sessions.persists.Stop()
 	if err := os.MkdirAll(filepath.Dir(transcripts.Path(h.partDir, name)), 0o700); err != nil {
 		t.Fatal(err)
@@ -241,4 +245,19 @@ func awaitPersistWriteInFlight(t *testing.T, h *hub) {
 	awaitSignal(t, pollEvery(t, time.Millisecond), "the write enters the persist group: its caller is wired to the write tracker", func() bool {
 		return h.sessions.persists.Pending() > 0
 	})
+}
+
+func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.Writer, opts ...hubOption) *hub {
+	t.Helper()
+	layout := isolatedRuntimeDir(t)
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), sessions, config.PluginWritesAllow, append([]hubOption{withWarnings(warnings), withTeardownGrace(grace)}, opts...)...)
+	h.runtime = layout
+	t.Cleanup(h.sink.Close)
+	t.Cleanup(h.presence.StopLive)
+	return h
 }

@@ -23,7 +23,7 @@ func managerChatHub(t *testing.T, st *state.State) *hub {
 	living := livingOver(t, Options{DefaultCmd: "banyan"}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
 	reg := lifecycleRegistry(t, living)
 	mountSessionSettingsForTest(t, reg, st, living)
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg})
 }
 
 func unroledGateway(t *testing.T, st *state.State) {

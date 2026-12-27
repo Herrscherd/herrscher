@@ -238,7 +238,7 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 	}
 	h := newHub(
 		store,
-		nil,
+		&stubBridges{},
 		nil,
 		t.TempDir(),
 		nil,
@@ -249,12 +249,7 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 	)
 	h.runtime = isolatedRuntimeDir(t)
 	h.lang = i18n.French
-	t.Cleanup(func() { h.goDead(name) })
-	ctx, cancel := context.WithCancel(t.Context())
-	t.Cleanup(cancel)
-	if err := h.goLive(ctx, state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation", Language: "en"}); err != nil {
-		t.Fatal(err)
-	}
+	occupyRoom(t, h, state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation", Language: "en"})
 	awaitRegisteredIncarnation(t, sessions, name, "incarnation")
 	if got := sessions.Lookup(name).Tongue.Language(); got != i18n.English {
 		t.Fatalf("driver language = %v, want the session language English over the operator French", got)

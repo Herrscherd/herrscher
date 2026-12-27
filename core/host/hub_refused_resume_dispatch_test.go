@@ -1,12 +1,14 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -29,26 +31,20 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountTestFamily(t, reg, "session", sessionListLeaf(t))
-	h := newHub(st, nil, nil, t.TempDir(), reg, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
-	h.runtime = layout
-	h.teardownGrace = time.Hour
 	settling := make(chan struct{})
 	var settled atomic.Bool
-	h.stopping = func(name string) <-chan struct{} {
+	bridges := &stubBridges{stopping: func(name string) <-chan struct{} {
 		if name == stuck && !settled.Load() {
 			return settling
 		}
 		return nil
-	}
-	h.stopBridge = func(string) error { return nil }
-	t.Cleanup(func() {
-		h.goDead(stuck)
-		h.goDead(other)
-	})
+	}}
+	h := newHub(st, bridges, nil, t.TempDir(), reg, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withTeardownGrace(time.Hour))
+	h.runtime = layout
+	t.Cleanup(h.presence.StopLive)
 	t.Cleanup(func() {
 		settled.Store(true)
 		close(settling)
-		warntest.Await(t, h.relaunches.Settled(), "the relaunch of the refused session outlived the test")
 	})
 
 	var resumeErr error
@@ -71,10 +67,17 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 	if out != "listed" {
 		t.Fatalf("Dispatch output = %q during a refused resume, want %q", out, "listed")
 	}
-	if !h.isLive(other) {
+	if !isServed(t, h, other) {
 		t.Fatal("the other session was not brought live by the dispatch")
 	}
-	if h.isLive(stuck) {
+	if isServed(t, h, stuck) {
 		t.Fatal("the refused session was marked live")
 	}
+}
+
+func sessionListLeaf(t *testing.T) contracts.Command {
+	t.Helper()
+	return contracts.Leaf(mustName(t, "list"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+		return contracts.DataResult("listed"), nil
+	}).Help(clitext.CmdParamHealthDeep)
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -30,18 +31,17 @@ func archivedReservedHub(t *testing.T, startErr error) (*hub, *state.State, stri
 	}
 	var starts atomic.Int32
 	var reserver worktree.Worktreer
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow,
-		withResumeClaims(func(sess state.Session) (func(), error) {
-			claim, err := reserver.Claim(sess.Worktree)
+	bridges := &stubBridges{start: func(supervisor.Session, time.Duration) error {
+		starts.Add(1)
+		return startErr
+	}}
+	h := newHub(st, bridges, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow,
+		withResumeClaims(func(sess lifecycle.Session) (func(), error) {
+			claim, err := reserver.Claim(sess.Folder)
 			return claim.Release, err
 		}))
 	h.runtime = isolatedRuntimeDir(t)
-	h.startBridge = func(state.Session, time.Duration) error {
-		starts.Add(1)
-		return startErr
-	}
-	h.stopBridge = func(string) error { return nil }
-	t.Cleanup(func() { h.goDead(name) })
+	t.Cleanup(h.presence.StopLive)
 	return h, st, name, path, &starts
 }
 
@@ -70,7 +70,7 @@ func TestResumeRefusesAnArchivedSessionWhoseFolderIsReservedElsewhere(t *testing
 	if sess, _ := st.FindSession(name); !sess.Archived {
 		t.Fatal("a refused resume must leave the session archived")
 	}
-	if starts.Load() != 0 || h.isLive(name) {
+	if starts.Load() != 0 || isServed(t, h, name) {
 		t.Fatalf("a refused resume started a bridge %d time(s)", starts.Load())
 	}
 }

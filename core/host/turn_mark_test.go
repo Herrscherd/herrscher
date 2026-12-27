@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -23,7 +22,7 @@ func newMarkHub(t *testing.T, partDir string, sess state.Session) (*hub, *state.
 	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, partDir: partDir, infos: testInfos(st, partDir), live: make(map[string]liveSession)}), st
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, partDir: partDir, infos: testInfos(st, partDir)}), st
 }
 
 func TestRestartWithResumeDoesNotAnnounceTheMarkOfTheOldConversation(t *testing.T) {
@@ -33,9 +32,8 @@ func TestRestartWithResumeDoesNotAnnounceTheMarkOfTheOldConversation(t *testing.
 		t.Fatal(err)
 	}
 	partDir := t.TempDir()
-	h := newHub(st, nil, nil, partDir, nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(io.Discard))
+	h := newHub(st, &stubBridges{}, nil, partDir, nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(io.Discard))
 	h.runtime = isolatedRuntimeDir(t)
-	h.startBridge = func(state.Session, time.Duration) error { return nil }
 
 	if err := h.RestartWithResume(name, "new"); err != nil {
 		t.Fatalf("RestartWithResume: %v", err)
@@ -54,9 +52,8 @@ func TestRestartWithResumeDoesNotAnnounceTheMarkOfTheOldConversation(t *testing.
 
 func hubWarningInto(t *testing.T, st *state.State, partDir string, warnings *warntest.Buffer) *hub {
 	t.Helper()
-	h := newHub(st, nil, nil, partDir, nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(warnings))
+	h := newHub(st, &stubBridges{}, nil, partDir, nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(warnings))
 	h.runtime = isolatedRuntimeDir(t)
-	h.startBridge = func(state.Session, time.Duration) error { return nil }
 	return h
 }
 

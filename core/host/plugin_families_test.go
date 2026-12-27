@@ -68,7 +68,7 @@ func skillApproveHub(t *testing.T, st *state.State) *hub {
 	}
 	approve := contracts.Family(mustName(t, "skill"), contracts.RoleOperator, contracts.Leaf(mustName(t, "approve"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection))
 	mountPlugins(t, reg, plugincmd.Needs{Plugins: []contracts.Plugin{memoryPluginOf(approve)}, Lend: memorylink.Lend(memorylink.NewLocal(clitext.NewMessages()))})
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg})
 }
 
 func TestAPluginSkillApproveIsRefusedToAStewardSession(t *testing.T) {
@@ -100,7 +100,7 @@ func memoryKindHub(t *testing.T, st *state.State, cmds ...contracts.Command) *hu
 	t.Helper()
 	reg := memoryRegistry(t)
 	mountPlugins(t, reg, plugincmd.Needs{Gateways: gatewayFamiliesOf(t, "memory", cmds...)})
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg})
 }
 
 func TestAGatewayOfKindMemoryMountsIntoTheOpenMemoryFamily(t *testing.T) {
@@ -142,7 +142,7 @@ func TestAGatewayVerbDeclaringItsAccessRunsForAStewardAndAnAgent(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountPlugins(t, reg, plugincmd.Needs{Gateways: gatewayFamiliesOf(t, "alpha", contracts.Group(channel, post))})
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "agent"}}, map[string]string{"session:revue": "steward"})
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg})
 	for _, session := range []string{"revue", "agent"} {
 		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), []string{"alpha", "channel", "post"}); err != nil {
 			t.Fatalf("%s was refused the declared gateway verb: %v", session, err)

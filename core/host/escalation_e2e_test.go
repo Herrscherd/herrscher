@@ -93,7 +93,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	desk := newConsent(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab)
 	events := &eventLog{}
 	sessionTab.notices = noticesHeardBy(events.publish)
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, asked: desk, approvals: approvalTab, sessions: sessionTab, live: make(map[string]liveSession), selfRestarts: newSelfRestarts(st)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, asked: desk, approvals: approvalTab, sessions: sessionTab, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	socket := testSocketPath(t, "s1.sock")
 	daemontest.ServeWith(t, isolatedRuntimeDir(t), socket, h.sessionServer("s1"))

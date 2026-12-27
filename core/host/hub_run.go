@@ -340,11 +340,10 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		turnWaits:  sessions.turnWaits,
 		store:      store,
 	})))
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors.families), withAccess(deps.access), withLifetime(ctx), withInfos(deps.infos), withResumeClaims(resumedWorkdirClaim(deps.lifecycle.Desk)), withModels(options.Models))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors.families), withAccess(deps.access), withLifetime(ctx), withInfos(deps.infos), withResumeClaims(deps.lifecycle.Desk.Reserve), withMachines(newHostPlacer(messages, store, hostview.NewPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces)), withModels(options.Models))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
-	runningHub.hosts = newHostPlacer(messages, store, hostview.NewPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces)
 	runningHub.seedBackend = boundSeedBackend(messages, store, deps.directory, keys, runningHub.models, limits, sessions, deps.access, sessionMCPConfigs(store, sessions.keeper))
 	runningHub.asked = deps.asked
 	runningHub.selfRestarts = newSelfRestarts(store)
@@ -406,7 +405,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	go func() {
 		defer close(liveStopped)
 		<-ctx.Done()
-		runningHub.stopLive()
+		runningHub.presence.StopLive()
 	}()
 	background.Go(func() { schedules.Run(ctx) })
 	background.Go(func() { issues.Run(ctx, tick) })
@@ -418,7 +417,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		defer close(forgeWatchStopped)
 		forgeWatcher.Run(WithLocalOperator(ctx))
 	}()
-	runningHub.startReconcile(ctx)
+	runningHub.presence.Reconcile(ctx)
 	resumesStopped := make(chan struct{})
 	go func() {
 		defer close(resumesStopped)

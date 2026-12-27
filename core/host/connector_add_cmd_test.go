@@ -376,10 +376,7 @@ func TestAnInstanceListsWhileASignInWaits(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("alpha ls waited on the sign in")
 	}
-	if !rig.hub.dispatchMu.TryLock() {
-		t.Fatal("the waiting sign in holds the hub's dispatch lock")
-	}
-	rig.hub.dispatchMu.Unlock()
+	requireDispatchFree(t, rig.hub, "the waiting sign in holds the hub's dispatch lock")
 	release()
 	if call := <-done; call.err != nil {
 		t.Fatalf("the sign in failed: %v", call.err)

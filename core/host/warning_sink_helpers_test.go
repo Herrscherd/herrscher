@@ -3,14 +3,12 @@ package host
 import (
 	"io"
 	"log/slog"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 )
 
@@ -57,7 +55,7 @@ func testHubLogged(t *testing.T, h *hub, logger *slog.Logger) *hub {
 	h.sink = warnsink.New(out, warnsink.Lines{Lost: englishLostLine(h.messages), StillRunning: func() string { return englishStillRunningLine(h.messages) }}, logger, h.warnBudget)
 	h.warnings = h.sink
 	t.Cleanup(func() { closeHubSink(t, h) })
-	t.Cleanup(h.stopLive)
+	seatTestPresence(t, h, &stubBridges{})
 	return h
 }
 
@@ -87,19 +85,4 @@ func awaitSinkQuiet(t *testing.T, sink *warnsink.Sink) {
 			}
 		})
 	})
-}
-
-func awaitLogged(t *testing.T, logs *warntest.Log, want string) {
-	t.Helper()
-	waitUntil(t, "the log to hold "+want, func() bool { return strings.Contains(logs.String(), want) })
-}
-
-func warnLinesOutsideBilan(messages *clitext.Messages, text string) []string {
-	var lines []string
-	for _, line := range strings.Split(text, "\n") {
-		if strings.Contains(line, "level=WARN") && !strings.Contains(line, "not all confirmed") && !strings.Contains(line, englishStillRunningLine(messages)) {
-			lines = append(lines, line)
-		}
-	}
-	return lines
 }

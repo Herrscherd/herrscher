@@ -90,9 +90,8 @@ func requireTheStopAwaitsTheWriteOf(t *testing.T, wired func(world wiredWrites) 
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	warnings := &warntest.Buffer{}
 	call := wired(wiredWrites{store: st, supervisor: sup, sessions: sessions, layout: layout})
-	h := newHub(st, sup, nil, t.TempDir(), nil, nil, testApprovals(t), sessions, config.PluginWritesAllow, withWarnings(warnings))
+	h := newHub(st, sup, nil, t.TempDir(), nil, nil, testApprovals(t), sessions, config.PluginWritesAllow, withWarnings(warnings), withTeardownGrace(grace))
 	h.runtime = layout
-	h.teardownGrace = grace
 
 	gate.armed.Store(true)
 	done := make(chan struct{})
@@ -109,7 +108,7 @@ func requireTheStopAwaitsTheWriteOf(t *testing.T, wired func(world wiredWrites) 
 	t.Cleanup(func() { release.Stop() })
 
 	started := time.Now()
-	h.stopLive()
+	h.presence.StopLive()
 	elapsed := time.Since(started)
 
 	if elapsed < 200*time.Millisecond {

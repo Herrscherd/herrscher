@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
+	"github.com/Herrscherd/herrscher/core/internal/session/presence"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
@@ -137,53 +139,35 @@ func TestInstanceStopRemovesItsOwnSocketFiles(t *testing.T) {
 	}
 }
 
-func TestStopLiveReleasesEachSessionSocket(t *testing.T) {
-	layout := isolatedRuntimeDir(t)
-	done := make(chan struct{})
-	close(done)
-	var cancelled, released int
-	h := testHub(t, &hub{messages: clitext.NewMessages(), runtime: layout, instanceID: "t11", teardownGrace: time.Second, live: map[string]liveSession{
-		"alpha": {
-			cancel:   func() { cancelled++ },
-			done:     done,
-			released: done,
-			release:  func() { released++ },
+func TestAStoppedDaemonOpensNoSession(t *testing.T) {
+	stops := map[string]func(*hub) error{
+		"StopLive": func(h *hub) error {
+			h.presence.StopLive()
+			return nil
 		},
-	}})
-	h.stopLive()
-	if cancelled != 1 || released != 1 {
-		t.Fatalf("stopLive cancelled %d and released %d sessions, want 1 and 1", cancelled, released)
+		"closeAndRemoveSockets": (*hub).closeAndRemoveSockets,
 	}
-}
-
-func TestGoLiveAfterStopLiveOpensNothing(t *testing.T) {
-	layout := isolatedRuntimeDir(t)
-	h := testHub(t, &hub{messages: clitext.NewMessages(), runtime: layout, instanceID: "t16", warnings: io.Discard, live: make(map[string]liveSession)})
-	h.stopLive()
-	err := h.goLive(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "alpha"})
-	if !errors.Is(err, errHubClosed) {
-		t.Fatalf("goLive after stopLive = %v, want errHubClosed", err)
+	for name, stop := range stops {
+		t.Run(name, func(t *testing.T) {
+			layout := isolatedRuntimeDir(t)
+			st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+			if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", ChannelID: "c1"}, nil); err != nil {
+				t.Fatal(err)
+			}
+			h := testHub(t, &hub{messages: clitext.NewMessages(), runtime: layout, instanceID: "t16", warnings: io.Discard, st: st})
+			if err := stop(h); err != nil {
+				t.Fatal(err)
+			}
+			if err := h.presence.Resume("alpha"); !errors.Is(err, presence.ErrClosed) {
+				t.Fatalf("Resume after the stop = %v, want presence.ErrClosed", err)
+			}
+			if err := h.closeAndRemoveSockets(); err != nil {
+				t.Fatalf("closeAndRemoveSockets: %v", err)
+			}
+			assertAbsent(t, control.SocketPath(layout, "t16", "alpha"))
+			assertAbsent(t, daemonlink.SessionCommandPath(layout, "t16", "alpha"))
+		})
 	}
-	assertAbsent(t, control.SocketPath(layout, "t16", "alpha"))
-	assertAbsent(t, daemonlink.SessionCommandPath(layout, "t16", "alpha"))
-	if err := h.closeAndRemoveSockets(); err != nil {
-		t.Fatalf("closeAndRemoveSockets: %v", err)
-	}
-	assertAbsent(t, control.SocketPath(layout, "t16", "alpha"))
-	assertAbsent(t, daemonlink.SessionCommandPath(layout, "t16", "alpha"))
-}
-
-func TestGoLiveAfterRemoveSocketsOpensNothing(t *testing.T) {
-	layout := isolatedRuntimeDir(t)
-	h := testHub(t, &hub{messages: clitext.NewMessages(), runtime: layout, instanceID: "t17", warnings: io.Discard, live: make(map[string]liveSession)})
-	if err := h.closeAndRemoveSockets(); err != nil {
-		t.Fatalf("closeAndRemoveSockets: %v", err)
-	}
-	err := h.goLive(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "alpha"})
-	if !errors.Is(err, errHubClosed) {
-		t.Fatalf("goLive after closeAndRemoveSockets = %v, want errHubClosed", err)
-	}
-	assertAbsent(t, control.SocketPath(layout, "t17", "alpha"))
 }
 
 func assertSocketFile(t *testing.T, path string) {
@@ -201,30 +185,5 @@ func assertAbsent(t *testing.T, path string) {
 	t.Helper()
 	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("%q is still on disk: %v", path, err)
-	}
-}
-
-type noopCloser struct{}
-
-func (noopCloser) Close() error { return nil }
-
-func TestReleaseCommandSocketsWaitsForTheAcceptorToStop(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
-	stopped, released := make(chan struct{}), make(chan struct{})
-	go func() {
-		releaseCommandSockets(noopCloser{}, noopCloser{}, cancel, stopped)
-		close(released)
-	}()
-	<-ctx.Done()
-	select {
-	case <-released:
-		t.Fatal("the release returned while the command listener was still closing")
-	default:
-	}
-	close(stopped)
-	select {
-	case <-released:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the release never returned after the command listener closed")
 	}
 }

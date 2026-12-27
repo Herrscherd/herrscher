@@ -63,7 +63,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	h := newHub(st, sup, nil, partDir, reg, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	sup.SetFailureSink(func(supervisor.Session, supervisor.Stage, error) {})
 	h.runtime = isolatedRuntimeDir(t)
-	t.Cleanup(h.stopLive)
+	t.Cleanup(h.presence.StopLive)
 	defer h.sessions.events.Close()
 	dispatch := func(args ...string) {
 		t.Helper()
@@ -75,7 +75,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	h.sessions.events.Publish("old", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	dispatch("session", "rename", "--name", "old", "--to", "new")
 	dispatch("session", "archive", "--name", "gone")
-	journal := h.eventJournal()
+	journal := h.sessions.journal
 	renamed := journal.CatchUp(protocol.EventCursor{Session: "new"}, journal.Current())
 	if !framestest.Same(renamed, "human:q", "caught_up:running") {
 		t.Fatalf("the renamed session must keep its events, got %v", framestest.Texts(renamed))

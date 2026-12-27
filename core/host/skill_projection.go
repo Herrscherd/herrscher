@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 )
 
 const (
@@ -69,7 +70,7 @@ type standingsReader func(lib *skilllibrary.Library, uses []skilllibrary.Activat
 
 func sessionStandings(read standingsReader, statePath, dir, session string, live *state.State) ([]skilllibrary.Standing, error) {
 	found, _ := live.FindSession(session)
-	actor, actorErr := actorOfPrincipal(live, authz.SessionPrincipal(session))
+	actor, actorErr := accessview.Of(live).Actor(authz.SessionPrincipal(session))
 	circles := skillCircles{store: live}
 	standings, err := read(skilllibrary.Open(skillLibraryRoot(statePath), nil), live.SkillActivationsFor(found.Agent, found.Parent), dir, func(owner skilllibrary.Owner) bool {
 		return actor.Linked() && circles.Reads(actor, owner)

@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -44,7 +45,7 @@ func projectJoin() []string {
 
 func hubRefusal(ctx context.Context, h *hub, args []string) (authz.RefusalKind, bool) {
 	_, err := h.authorize(ctx, args)
-	refusal, typed := errors.AsType[*accessDeniedError](err)
+	refusal, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed {
 		return authz.RefusalNone, false
 	}

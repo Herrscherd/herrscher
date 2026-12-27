@@ -1,20 +1,25 @@
-package host
+package admission
 
 import (
-	"io"
+	"errors"
+	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 const refusedVerb = "session send"
 
 func TestTheRefusedNoticeNamesOnlyTheVerbAndItsCause(t *testing.T) {
-	desk := newConsent(clitext.NewMessages(), fixedLanguage(i18n.French), io.Discard, nil, nil, nil)
+	broker := consent.New(consent.Needs{Messages: clitext.NewMessages(), Language: func() i18n.Language { return i18n.French }})
 	for _, tc := range []struct {
 		name   string
 		denial approvaldesk.Denial
@@ -28,7 +33,7 @@ func TestTheRefusedNoticeNamesOnlyTheVerbAndItsCause(t *testing.T) {
 		{name: "operator with a reason", denial: approvaldesk.Denial{Cause: approvaldesk.ByPerson, Reason: "utilise make clean"}, want: "session send a été refusé par l'opérateur : utilise make clean"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			assertRefusedNotice(t, selfToolsRefusedNotice(desk, tc.denial, refusedVerb), tc.want)
+			assertRefusedNotice(t, refusedNotice(broker, tc.denial, refusedVerb), tc.want)
 		})
 	}
 }
@@ -41,27 +46,12 @@ func assertRefusedNotice(t *testing.T, notice contracts.Notice, want string) {
 	if len(notice.Args) != 2 {
 		t.Fatalf("notice carries %d arguments, want the verb and the cause only", len(notice.Args))
 	}
-	if got := noticeArg(t, notice, clitext.ParamSubject); got != refusedVerb {
-		t.Fatalf("subject %q, want %q", got, refusedVerb)
+	if subject := notice.Args[0]; subject.Name() != clitext.ParamSubject || subject.Value() != refusedVerb {
+		t.Fatalf("%s is %v, want the subject %q", subject.Name(), subject.Value(), refusedVerb)
 	}
-	if got := noticeArg(t, notice, clitext.ParamDetail); got != want {
-		t.Fatalf("detail %q, want %q", got, want)
+	if detail := notice.Args[1]; detail.Name() != clitext.ParamDetail || detail.Value() != want {
+		t.Fatalf("%s is %v, want the detail %q", detail.Name(), detail.Value(), want)
 	}
-}
-
-func noticeArg(t *testing.T, notice contracts.Notice, name string) string {
-	t.Helper()
-	for _, arg := range notice.Args {
-		if arg.Name() != name {
-			continue
-		}
-		if value, ok := arg.Value().(string); ok {
-			return value
-		}
-		t.Fatalf("argument %s is not text", name)
-	}
-	t.Fatalf("the notice has no %s argument", name)
-	return ""
 }
 
 func TestTheRefusedCauseDropsTheHostHeadTheGatewayAlreadyWrites(t *testing.T) {
@@ -74,4 +64,47 @@ func TestTheRefusedCauseDropsTheHostHeadTheGatewayAlreadyWrites(t *testing.T) {
 			t.Fatalf("withoutHostHead(%q) = %q, want %q", text, got, want)
 		}
 	}
+}
+
+func TestASessionRunsWhatAPersonAllowed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		scene := newWorld(t)
+		scene.posture = asking("leo")
+		granted := make(chan Grant, 1)
+		go func() {
+			grant, err := scene.as(t, authz.SessionPrincipal("api"), "session create --name api")
+			if err != nil {
+				t.Errorf("an allowed call is refused: %v", err)
+			}
+			granted <- grant
+		}()
+		synctest.Wait()
+		if !scene.desk.Settle("a1", approvaldesk.Answer{Scope: approvaldesk.Once}) {
+			t.Fatal("nobody was asked")
+		}
+		if grant := <-granted; grant.Session != "api" || grant.Means != Asked || grant.Subject != "session create --name api" {
+			t.Errorf("grant = %+v, want the call told as asked", grant)
+		}
+		if len(scene.told) != 0 {
+			t.Errorf("an allowed call is announced as refused: %v", scene.told)
+		}
+	})
+}
+
+func TestARefusedCallIsToldToItsSession(t *testing.T) {
+	scene := newWorld(t)
+	scene.posture = consent.Posture{Policy: approval.Policy{{Decision: approval.Deny, Tool: "*"}}}
+	_, err := scene.as(t, authz.SessionPrincipal("api"), "session create --name api")
+	if denied, found := errors.AsType[*DeniedError](err); !found || !strings.Contains(denied.Reason, "session create --name api") {
+		t.Fatalf("refusal = %v, want the call named", err)
+	}
+	if len(scene.told) != 1 || scene.told[0].Code != contracts.CodeSelfToolsRefused {
+		t.Fatalf("told = %v, want one refusal", scene.told)
+	}
+}
+
+func TestNobodyIsAskedForACommandNoSessionRuns(t *testing.T) {
+	scene := newWorld(t)
+	scene.mustRefuseFor(t, authz.SessionPrincipal("api"), "role grant", authz.RefusalNeverForSession)
+	scene.mustRefuseFor(t, authz.SessionPrincipal("api"), "session close --name samshop", authz.RefusalOtherSession)
 }

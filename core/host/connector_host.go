@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -112,7 +113,7 @@ func (c *connectorHost) guard(ctx context.Context, session string, path []string
 	}
 	err := commands.Guard(ctx, session, path, input, args)
 	if refused, proposeOnly := errors.AsType[*connectorcmd.ProposeOnlyError](err); proposeOnly {
-		return true, &accessDeniedError{Reason: refused.Reason}
+		return true, &admission.DeniedError{Reason: refused.Reason}
 	}
 	return true, err
 }

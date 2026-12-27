@@ -7,6 +7,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
+	"github.com/Herrscherd/herrscher/core/internal/access/sessiontoken"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
@@ -59,8 +61,7 @@ type sessionTable struct {
 	gateways         []Deps
 	telemetry        otelexport.Exporter
 
-	tokens     map[string]string
-	seedLeases map[string]seedLease
+	tokens sessiontoken.Book
 
 	journal *eventjournal.Journal
 
@@ -132,9 +133,7 @@ func (t *sessionTable) Rebind(store sessionFinder, name string) bool {
 func (t *sessionTable) unregister(driver *live.Session) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.Unregister(driver) {
-		delete(t.tokens, driver.Name)
-	}
+	t.tokens.Forget(driver.Name, func() bool { return t.Unregister(driver) })
 	t.agreements.drop(driver)
 }
 
@@ -199,7 +198,7 @@ func (t *sessionTable) remindApproval(ctx context.Context, session, approvalID s
 
 func (t *sessionTable) admitRead(ctx context.Context, session string) error {
 	if t.readAdmission == nil {
-		return &accessDeniedError{}
+		return &admission.DeniedError{}
 	}
 	return t.readAdmission(ctx, session)
 }

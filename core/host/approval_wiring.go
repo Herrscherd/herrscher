@@ -51,13 +51,10 @@ func newRiskRater(messages *clitext.Messages) *riskmodel.Rater {
 
 func newConsent(messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, desk *approvaldesk.Desk) *consent.Broker {
 	return consent.New(consent.Needs{
-		Messages: messages,
-		Language: lang,
-		Desk:     desk,
-		PostureOf: func(session string) consent.Posture {
-			policy, mode := sessionPolicy(messages, lang, warn, store, agents, session)
-			return consent.Posture{Policy: policy, Mode: mode, Person: store.PersonOfSession(session), Wait: store.ApprovalWait()}
-		},
+		Messages:  messages,
+		Language:  lang,
+		Desk:      desk,
+		PostureOf: posturesOf(messages, lang, warn, store, agents).Of,
 	})
 }
 

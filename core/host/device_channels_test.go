@@ -36,6 +36,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -91,7 +92,7 @@ func mountTestDevices(t *testing.T, reg *cli.Registry, st *state.State, clock fu
 		Messages:    clitext.NewMessages(),
 		Lang:        fixedLanguage(i18n.English),
 		Desk:        devices.NewDesk(st, clock),
-		Assignments: func() (map[string]authz.Holder, error) { return assignmentsOf(st) },
+		Assignments: accessview.Of(st).Assignments,
 		Listening:   listening,
 	})
 	if err != nil {

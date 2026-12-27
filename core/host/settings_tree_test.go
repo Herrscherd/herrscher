@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -103,7 +104,7 @@ func TestASessionSettingAPluginSettingThroughTheHubWritesNothing(t *testing.T) {
 	}})
 	h := authzHubOver(t, authzState(t, []state.Session{{Name: "revue"}}, nil), reg)
 	_, err := h.Dispatch(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), settingsSet())
-	refusal, typed := errors.AsType[*accessDeniedError](err)
+	refusal, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed || refusal.Refusal.Kind != authz.RefusalNeverForSession {
 		t.Fatalf("a session setting a plugin setting through the hub: err = %v, want a never-for-session refusal", err)
 	}

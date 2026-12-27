@@ -103,7 +103,7 @@ func (f listControlFixture) sessionsWhere(ctx context.Context, t *testing.T, too
 }
 
 func holderCtx(principal authz.Principal, holder authz.Holder) context.Context {
-	return withCallerHolder(withPrincipal(principal), holder)
+	return authz.WithHolder(withPrincipal(principal), holder)
 }
 
 func TestApproveListShowsAnOperatorOnlyTheApprovalItCanAllow(t *testing.T) {

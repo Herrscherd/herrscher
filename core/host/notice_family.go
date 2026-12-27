@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 )
 
 const nsNotice = "notice"
@@ -72,14 +73,14 @@ func (f noticeFamily) listRun(ctx context.Context, _ contracts.Input) (contracts
 
 func (f noticeFamily) visible(ctx context.Context, entry recentNotice) bool {
 	principal := authz.PrincipalFrom(ctx)
-	holder := callerHolder(ctx)
+	holder := authz.HolderFrom(ctx)
 	if entry.session == "" {
 		return principal.Session == ""
 	}
-	if principal.Session != "" && !inSubtreeOf(f.store, principal.Session, entry.session) {
+	if principal.Session != "" && !accessview.Of(f.store).InSubtree(principal.Session, entry.session) {
 		return false
 	}
-	person := personOf(f.store, principal)
+	person := accessview.Of(f.store).Acting(principal)
 	if person != "" && entry.owner == person {
 		return true
 	}

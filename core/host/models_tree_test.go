@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -42,7 +43,7 @@ func TestOnlyAnOperatorRefreshesTheMountedModels(t *testing.T) {
 	refresh := []string{"models", "refresh", "--state", "s.json"}
 	for _, principal := range []string{"chat:1", "chat:2"} {
 		_, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), refresh)
-		refusal, typed := errors.AsType[*accessDeniedError](err)
+		refusal, typed := errors.AsType[*admission.DeniedError](err)
 		if !typed || refusal.Refusal.Kind != authz.RefusalNeedsRole {
 			t.Fatalf("%s refreshing the models: err = %v, want a needs-role refusal", principal, err)
 		}
@@ -65,7 +66,7 @@ func TestASessionRefreshesTheMountedModelsOnlyWhenTheOperatorAllowsIt(t *testing
 			t.Fatalf("a steward was refused models refresh through the hub: %v", err)
 		}
 		_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), refresh)
-		refusal, typed := errors.AsType[*accessDeniedError](err)
+		refusal, typed := errors.AsType[*admission.DeniedError](err)
 		if !typed || refusal.Refusal.Kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session refreshing the models without a desk: err = %v, want a session-alone refusal", err)
 		}

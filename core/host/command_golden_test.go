@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -473,7 +474,7 @@ func goldenVerdict(reg *cli.Registry, path []string, holder goldenHolder) string
 
 func goldenDaemonLine(reg *cli.Registry, key string, path []string) string {
 	routing, _ := reg.Index().Mounted(path)
-	sessionArg := sessionParamOf(reg.Index(), path)
+	sessionArg := routing.SessionParam
 	if sessionArg == "" {
 		sessionArg = "-"
 	}
@@ -528,7 +529,7 @@ func goldenRefusalName(kind authz.RefusalKind) string {
 func declaredOwnerMayWatch(t *testing.T) bool {
 	t.Helper()
 	h, _ := ownedHub(t)
-	return h.mayWatchEvents(h.identified(authz.Principal{ID: declaredOwner}))
+	return h.mayWatchEvents(h.gate().Identified(authz.Principal{ID: declaredOwner}))
 }
 
 func goldenParseLines(t *testing.T, reg *cli.Registry, keys []string, paths map[string][]string, byKey map[string]mountedCommand) []string {
@@ -734,12 +735,12 @@ type goldenRefusalSample struct {
 func goldenRefusalSamples(t *testing.T) []goldenRefusalSample {
 	t.Helper()
 	samples := []goldenRefusalSample{
-		{name: "other-person", err: &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherPerson}}},
-		{name: "needs-role", err: &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNeedsRole}}},
-		{name: "generic", err: &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNoRole}}},
-		{name: "reasoned", err: &accessDeniedError{Reason: "golden reason"}},
+		{name: "other-person", err: &admission.DeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherPerson}}},
+		{name: "needs-role", err: &admission.DeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNeedsRole}}},
+		{name: "generic", err: &admission.DeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNoRole}}},
+		{name: "reasoned", err: &admission.DeniedError{Reason: "golden reason"}},
 	}
-	for _, sentinel := range accessRefusalSentinels() {
+	for _, sentinel := range roleRefusals().Sentinels() {
 		samples = append(samples, goldenRefusalSample{name: refusalSentinelName(t, sentinel), err: sentinel})
 	}
 	return samples
@@ -759,7 +760,7 @@ func goldenRefusalLines(t *testing.T) []string {
 	var lines []string
 	messages := clitext.NewMessages()
 	for _, sample := range goldenRefusalSamples(t) {
-		key := accessRefusalKey(sample.err)
+		key := roleRefusals().ChatReason(sample.err)
 		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 			text, err := messages.Text(lang, key, nil)
 			lines = append(lines, fmt.Sprintf("refusal\t%s\t%s\t%s\t%s\terr=%s", sample.name, key, lang, text, goldenErrorType(err)))
@@ -779,9 +780,9 @@ func TestEveryRecognizedRefusalSentinelHasAGoldenLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	golden := strings.Split(string(raw), "\n")
-	for _, sentinel := range accessRefusalSentinels() {
-		if !isAccessRefusal(sentinel) {
-			t.Errorf("%v is listed as an access refusal but isAccessRefusal does not recognize it", sentinel)
+	for _, sentinel := range roleRefusals().Sentinels() {
+		if !roleRefusals().Contains(sentinel) {
+			t.Errorf("%v is listed as an access refusal but Contains does not recognize it", sentinel)
 		}
 		name := refusalSentinelName(t, sentinel)
 		for _, lang := range []i18n.Language{i18n.English, i18n.French} {

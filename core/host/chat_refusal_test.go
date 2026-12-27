@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
@@ -56,7 +57,7 @@ func TestDispatchGivesAChatIdentityTheAccessReasonWithoutNames(t *testing.T) {
 	if got := contracts.NoticeOf(err).Code; got != contracts.CodeAccessRefused {
 		t.Fatalf("the refusal notice is %v, want CodeAccessRefused", got)
 	}
-	if _, kept := errors.AsType[*accessDeniedError](err); !kept {
+	if _, kept := errors.AsType[*admission.DeniedError](err); !kept {
 		t.Fatalf("the refusal lost its cause: %v", err)
 	}
 }
@@ -95,7 +96,7 @@ func TestDispatchKeepsTheFullTextOfADeviceRefusal(t *testing.T) {
 func TestRefusedDispatchKeepsTheErrorOfTheLocalCommandLine(t *testing.T) {
 	st := authzState(t, nil, nil)
 	h := chatHub(t, st, []string{"session", "send"})
-	boom := &accessDeniedError{Reason: "the full text names revue and sam"}
+	boom := &admission.DeniedError{Reason: "the full text names revue and sam"}
 	ctx := WithLocalOperator(contracts.WithPrincipal(context.Background(), linkedChatIdentity))
 	got := h.refusedDispatch(ctx, []string{"session", "send", "--name=revue"}, boom)
 	if errors.Is(got, contracts.ErrAccessRefused) || !errors.Is(got, boom) {
@@ -107,7 +108,7 @@ func TestRefusedDispatchConvertsAnApprovalAddressedToAnotherPerson(t *testing.T)
 	st := authzState(t, nil, nil)
 	h := chatHub(t, st, []string{"session", "pick"})
 	ctx := contracts.WithPrincipal(context.Background(), linkedChatIdentity)
-	err := h.refusedDispatch(ctx, []string{"session", "pick", "--name=revue", "--value=oui"}, &approvalPersonError{person: "sam"})
+	err := h.refusedDispatch(ctx, []string{"session", "pick", "--name=revue", "--value=oui"}, &admission.PersonError{Person: "sam"})
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("an approval addressed to another person gave %v, want ErrAccessRefused", err)
 	}
@@ -229,7 +230,7 @@ func TestAccessRefusedConvertsOnlyForAChatPrincipal(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
 	linkedGateway(t, st, "viewer")
 	h := chatHub(t, st)
-	refusal := &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNeedsRole, Session: "revue", Principal: linkedChatIdentity}}
+	refusal := &admission.DeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNeedsRole, Session: "revue", Principal: linkedChatIdentity}}
 	chat := contracts.WithPrincipal(context.Background(), linkedChatIdentity)
 	cases := []struct {
 		name      string

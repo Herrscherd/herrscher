@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -42,6 +43,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionview"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -129,7 +131,7 @@ type hub struct {
 	sessions     *sessionTable
 	infos        *sessionview.Infos
 	asked        *consent.Broker
-	selfRestarts *selfRestarts
+	selfRestarts *admission.Restarts
 }
 
 type hubOption func(*hub)
@@ -274,50 +276,50 @@ func (h *hub) dispatchArgs(ctx context.Context, args []string) (contracts.Result
 	if err != nil {
 		return contracts.Result{}, h.refusedDispatch(ctx, args, err)
 	}
-	res, runErr := h.dispatchAuthorized(withCallerHolder(ctx, admitted.holder), args)
-	if admitted.session != "" {
+	res, runErr := h.dispatchAuthorized(authz.WithHolder(ctx, admitted.Holder), args)
+	if admitted.Session != "" {
 		h.announceSelfRun(admitted, runErr)
 	}
 	return res, h.refusedTakenName(ctx, runErr)
 }
 
-func (h *hub) announceSelfRun(admitted admission, runErr error) {
-	subject := clippedSubject(admitted.subject)
+func (h *hub) announceSelfRun(admitted admission.Grant, runErr error) {
+	subject := clippedSubject(admitted.Subject)
 	if runErr == nil {
-		h.announce(admitted.session, selfRanNotice(admitted.how, subject))
+		h.announce(admitted.Session, selfRanNotice(admitted.Means, subject))
 		return
 	}
-	if admitted.restarts && h.st != nil {
-		if err := h.st.ForgetRestartResume(admitted.session); err != nil {
-			slog.Warn("self restart: the resume of a failed restart was not dropped", "session", admitted.session, "err", err)
+	if admitted.Restarts && h.st != nil {
+		if err := h.st.ForgetRestartResume(admitted.Session); err != nil {
+			slog.Warn("self restart: the resume of a failed restart was not dropped", "session", admitted.Session, "err", err)
 		}
 	}
-	h.announce(admitted.session, selfFailedNotice(admitted.how, subject, runErr.Error()))
+	h.announce(admitted.Session, selfFailedNotice(admitted.Means, subject, runErr.Error()))
 }
 
-func selfRanNotice(how, subject string) contracts.Notice {
-	return contracts.Notice{Code: selfRanCode(how), Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, subject)}}
+func selfRanNotice(means admission.Means, subject string) contracts.Notice {
+	return contracts.Notice{Code: selfRanCode(means), Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, subject)}}
 }
 
-func selfFailedNotice(how, subject, detail string) contracts.Notice {
-	return contracts.Notice{Code: selfFailedCode(how), Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, subject), contracts.Text(clitext.ParamDetail, detail)}}
+func selfFailedNotice(means admission.Means, subject, detail string) contracts.Notice {
+	return contracts.Notice{Code: selfFailedCode(means), Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, subject), contracts.Text(clitext.ParamDetail, detail)}}
 }
 
-func selfRanCode(how string) contracts.Code {
-	switch how {
-	case admittedAsked:
+func selfRanCode(means admission.Means) contracts.Code {
+	switch means {
+	case admission.Asked:
 		return contracts.CodeSelfToolsRanAsked
-	case admittedSteward:
+	case admission.Steward:
 		return contracts.CodeSelfToolsRanSteward
 	}
 	return contracts.CodeSelfToolsRanDirect
 }
 
-func selfFailedCode(how string) contracts.Code {
-	switch how {
-	case admittedAsked:
+func selfFailedCode(means admission.Means) contracts.Code {
+	switch means {
+	case admission.Asked:
 		return contracts.CodeSelfToolsFailedAsked
-	case admittedSteward:
+	case admission.Steward:
 		return contracts.CodeSelfToolsFailedSteward
 	}
 	return contracts.CodeSelfToolsFailedDirect
@@ -414,14 +416,14 @@ func (h *hub) refusedTakenName(ctx context.Context, err error) error {
 		return err
 	}
 	taken, found := errors.AsType[*lifecycle.ExistsError](err)
-	if !found || !isChatPrincipal(ctx) {
+	if !found || !admission.FromChat(ctx) {
 		return err
 	}
 	owner := h.st.PersonOfSession(taken.Name)
-	if owner != "" && owner == personOf(h.st, authz.PrincipalFrom(ctx)) {
+	if owner != "" && owner == accessview.Of(h.st).Acting(authz.PrincipalFrom(ctx)) {
 		return err
 	}
-	return h.chatRefusal(ctx, taken.Name, clitext.AccessRefusalNameTaken, err)
+	return h.chat().Hidden(ctx, taken.Name, clitext.AccessRefusalNameTaken, err)
 }
 
 func guestSpec(spec contracts.CreateSession) contracts.CreateSession {
@@ -645,7 +647,7 @@ func (h *hub) deliver(ctx context.Context, name string, inbound contracts.Inboun
 }
 
 func (h *hub) Pick(name, value string) bool {
-	if strings.HasPrefix(value, accessPickPrefix) {
+	if connection.IsPick(value) {
 		return false
 	}
 	handled, err := approvalview.AnswerPick(h.messages, h.approvals, name, value, true)

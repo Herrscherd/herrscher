@@ -31,7 +31,7 @@ func TestAStewardsSessionLifecycleLeavesAreAnnouncedUnderTheirCaller(t *testing.
 			t.Errorf("session %s: the steward was refused through the hub: %v", verb, err)
 			continue
 		}
-		if admitted.session != "lead" {
+		if admitted.Session != "lead" {
 			t.Errorf("session %s: admitted as %+v, want a run announced to the caller lead", verb, admitted)
 		}
 	}

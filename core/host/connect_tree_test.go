@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -28,8 +29,8 @@ func TestEveryHumanRoleFromViewerUpRunsConnectStatusThroughTheHub(t *testing.T) 
 func TestAnUnlinkedIdentityIsRefusedConnectStatus(t *testing.T) {
 	reg := productionRegistry(t)
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:4": "viewer"}), reg)
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:9"), connectStatusPath()); !errors.Is(err, errIdentityUnlinked) {
-		t.Fatalf("an unlinked identity ran connect status or gave %v, want errIdentityUnlinked", err)
+	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:9"), connectStatusPath()); !errors.Is(err, admission.ErrIdentityUnlinked) {
+		t.Fatalf("an unlinked identity ran connect status or gave %v, want an unlinked identity refused", err)
 	}
 }
 

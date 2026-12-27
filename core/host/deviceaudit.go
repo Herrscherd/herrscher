@@ -9,8 +9,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/otelexport"
@@ -40,7 +42,7 @@ func (h *hub) instant() time.Time {
 
 func (h *hub) beginDeviceCall(who devicelink.Identity, args []string) (deviceCall, error) {
 	path := h.resolvedPath(args)
-	role, err := heldBy(who.Principal, h.st)
+	role, err := accessview.Of(h.st).Holder(who.Principal)
 	call := deviceCall{
 		who:     who,
 		name:    h.deviceName(who.Device),
@@ -126,7 +128,7 @@ func commandOutcomeOf(err error) otelexport.CommandOutcome {
 	switch {
 	case err == nil:
 		return otelexport.CommandAccepted
-	case errors.Is(err, errHumanAnswerRole):
+	case errors.Is(err, admission.ErrHumanAnswerRole):
 		return otelexport.CommandRefusedHuman
 	case isRoleRefusal(err):
 		return otelexport.CommandRefusedByRole
@@ -135,7 +137,7 @@ func commandOutcomeOf(err error) otelexport.CommandOutcome {
 }
 
 func isRoleRefusal(err error) bool {
-	_, denied := errors.AsType[*accessDeniedError](err)
-	_, notAddressed := errors.AsType[*approvalPersonError](err)
-	return denied || notAddressed || errors.Is(err, devicescmd.ErrNeedsRoles) || errors.Is(err, accesscmd.ErrNeedsLocal) || errors.Is(err, errScopedAnswerRole)
+	_, denied := errors.AsType[*admission.DeniedError](err)
+	_, notAddressed := errors.AsType[*admission.PersonError](err)
+	return denied || notAddressed || errors.Is(err, devicescmd.ErrNeedsRoles) || errors.Is(err, accesscmd.ErrNeedsLocal) || errors.Is(err, admission.ErrScopedAnswerRole)
 }

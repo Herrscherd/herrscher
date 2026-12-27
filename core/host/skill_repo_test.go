@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -89,7 +90,7 @@ func TestRepoVerbsNeedTheOperatorRoleForAMember(t *testing.T) {
 			{"skill", "repo", "check"},
 		} {
 			text, err := skillTestRunAs(t, h, principal, args...)
-			refused, typed := errors.AsType[*accessDeniedError](err)
+			refused, typed := errors.AsType[*admission.DeniedError](err)
 			if !typed || (refused.Refusal.Kind != authz.RefusalNeedsRole && refused.Refusal.Kind != authz.RefusalNeverForSession) {
 				t.Fatalf("%v as %q = %q, %v, want a refusal for the role", args, principal.ID, text, err)
 			}
@@ -108,7 +109,7 @@ func TestRepoListDoesNotShowTheOriginToAMember(t *testing.T) {
 	skillTestMustRun(t, h, authz.LocalPrincipal, "skill", "repo", "follow", repo, "--yes")
 
 	text, err := skillTestRun(t, h, skillTestAlice, "skill", "repo", "list")
-	refused, typed := errors.AsType[*accessDeniedError](err)
+	refused, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed || refused.Refusal.Kind != authz.RefusalNeedsRole {
 		t.Fatalf("a member's list = %q, %v, want a needs-role refusal", text, err)
 	}

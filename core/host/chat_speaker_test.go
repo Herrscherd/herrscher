@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -276,7 +277,7 @@ func TestSendFromAnUnlinkedIdentityOnAPersonsSessionKeepsItsCauseUnderAccessRefu
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("an unlinked identity's refusal gave %v, want ErrAccessRefused", err)
 	}
-	if !errors.Is(err, errIdentityUnlinked) {
+	if !errors.Is(err, admission.ErrIdentityUnlinked) {
 		t.Fatalf("the refusal lost its cause: %v", err)
 	}
 }
@@ -384,7 +385,7 @@ func TestAccessRefusedLeavesAnErrorOutsideAccessUnchanged(t *testing.T) {
 func TestAccessRefusalHidesAnEnglishGuardReasonBehindTheGenericText(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
 	h := chatHub(t, st)
-	guard := &accessDeniedError{Reason: `herrscher: session "sam" already restarted the daemon`}
+	guard := &admission.DeniedError{Reason: `herrscher: session "sam" already restarted the daemon`}
 	err := h.accessRefused(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", guard)
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("a guard refusal gave %v, want ErrAccessRefused", err)
@@ -424,7 +425,7 @@ func TestSendRefusalForAnUnlinkedIdentityGivesItsRemedy(t *testing.T) {
 func TestAccessRefusalWithAnUnmappedKindGivesTheGenericText(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
 	h := chatHub(t, st)
-	err := h.accessRefused(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNoRole, Verb: "session send"}})
+	err := h.accessRefused(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", &admission.DeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNoRole, Verb: "session send"}})
 	if got := err.Error(); got != accessGenericEN {
 		t.Fatalf("reason = %q, want the generic text %q", got, accessGenericEN)
 	}
@@ -434,8 +435,8 @@ func TestAccessRefusalIsNotConvertedWhenNoReasonRenders(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
 	linkedGateway(t, st, "member")
 	h := chatHub(t, st)
-	refusal := &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherPerson, Session: "revue", Owner: "sam", Principal: linkedChatIdentity, Person: "alex"}}
-	got := h.chatRefusal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", clitext.ExternalKey("access.refusal.absent"), refusal)
+	refusal := &admission.DeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherPerson, Session: "revue", Owner: "sam", Principal: linkedChatIdentity, Person: "alex"}}
+	got := h.chat().Hidden(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", clitext.ExternalKey("access.refusal.absent"), refusal)
 	if _, converted := errors.AsType[*cli.AccessRefusedError](got); converted || !errors.Is(got, refusal) {
 		t.Fatalf("with no reason rendered the refusal came back as %v, want the original cause kept", got)
 	}

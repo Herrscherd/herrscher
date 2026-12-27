@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary/skillcmd"
 	"github.com/Herrscherd/herrscher/core/internal/skillrepo"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -61,7 +62,7 @@ func skillFamily(messages *clitext.Messages, lang languageSource, store *state.S
 		Language: lang,
 		Desk:     skillDeskOf(store),
 		Acting: func(ctx context.Context) (authz.Actor, error) {
-			return actorOfPrincipal(store, authz.PrincipalFrom(ctx))
+			return accessview.Of(store).Actor(authz.PrincipalFrom(ctx))
 		},
 		Sessions: skillSessions{statePath: statePathOf(store)},
 		Lend:     memorylink.Lend(source),
@@ -181,7 +182,7 @@ func leaveOrgHoldingSkills(ctx context.Context, messages *clitext.Messages, stor
 }
 
 func isLocalOperator(ctx context.Context, store *state.State) bool {
-	actor, err := actorOfPrincipal(store, authz.PrincipalFrom(ctx))
+	actor, err := accessview.Of(store).Actor(authz.PrincipalFrom(ctx))
 	return err == nil && actor.IsLocal()
 }
 

@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -121,10 +122,10 @@ func TestAdmitTranscriptReadNeverOpensAQuestionToTheOperator(t *testing.T) {
 	h.asked = newConsent(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, h.st, nil, approvals)
 
 	err := h.admitTranscriptRead(contracts.WithPrincipal(context.Background(), "user:alex"), "revue")
-	if !isAccessRefusal(err) {
+	if !roleRefusals().Contains(err) {
 		t.Fatalf("admitTranscriptRead error = %v, want an access refusal", err)
 	}
-	var denied *accessDeniedError
+	var denied *admission.DeniedError
 	if errors.As(err, &denied) && denied.Reason != "" {
 		t.Fatalf("the refusal carries an operator decision (%q), so the desk was asked", denied.Reason)
 	}

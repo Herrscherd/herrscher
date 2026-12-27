@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
@@ -75,19 +76,19 @@ type connectionCallers struct {
 
 func (c connectionCallers) Caller(ctx context.Context) (connection.Caller, error) {
 	principal := authz.PrincipalFrom(ctx)
-	owner, err := isOwner(principal, c.store)
+	owner, err := accessview.Of(c.store).Owns(principal)
 	if err != nil {
 		return connection.Caller{}, err
 	}
-	operator, err := isOperatorPrincipal(c.store, principal)
+	operator, err := accessview.Of(c.store).Operates(principal)
 	if err != nil {
 		return connection.Caller{}, err
 	}
-	return connection.Caller{Person: personOf(c.store, principal), Session: principal.Session, Owner: owner, Operator: operator}, nil
+	return connection.Caller{Person: accessview.Of(c.store).Acting(principal), Session: principal.Session, Owner: owner, Operator: operator}, nil
 }
 
 func (c connectionCallers) Author(ctx context.Context) (string, error) {
-	return requiredPersonOf(c.store, authz.PrincipalFrom(ctx))
+	return accessview.Of(c.store).Required(authz.PrincipalFrom(ctx))
 }
 
 func (c connectionCallers) Known(person string) bool {

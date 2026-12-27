@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -109,7 +110,7 @@ func TestASessionPutsAPluginChangeToTheOperatorWhileAStewardRunsItAnnounced(t *t
 		if err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
-		if admitted.session != "lead" || admitted.how != admittedSteward {
+		if admitted.Session != "lead" || admitted.Means != admission.Steward {
 			t.Fatalf("the steward's %v was admitted as %+v, want a steward act announced under its name", args[:2], admitted)
 		}
 	}

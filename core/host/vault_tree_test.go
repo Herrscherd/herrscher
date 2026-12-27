@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
@@ -44,7 +45,7 @@ func TestOnlyTheOwnerRunsEveryVaultLeaf(t *testing.T) {
 func TestTheOperatorIsToldTheOwnerRoleForAVaultLeaf(t *testing.T) {
 	h := vaultHubFor(t)
 	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), vaultLeaves()[0].args)
-	refusal, typed := errors.AsType[*accessDeniedError](err)
+	refusal, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed || refusal.Refusal.Needed != authz.RoleOwner {
 		t.Fatalf("the operator running vault set: refusal = %v, want the owner role named", err)
 	}

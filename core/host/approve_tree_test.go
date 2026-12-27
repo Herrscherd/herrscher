@@ -7,6 +7,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -96,10 +97,10 @@ func TestApproveAllowDenyAndAskDoNotHoldTheDispatchLock(t *testing.T) {
 	if h.reconciles([]string{nsApprove, "ask"}) {
 		t.Fatal("approve ask reconciles: it would hold the dispatch lock for the whole wait for an answer")
 	}
-	if announcedRun(reg.Index(), []string{nsApprove, "ask"}) {
+	if admission.Announced(reg.Index(), []string{nsApprove, "ask"}) {
 		t.Fatal("approve ask is announced, but the hook asks at each tool call")
 	}
-	if !announcedRun(reg.Index(), []string{nsApprove, verbAllow}) {
+	if !admission.Announced(reg.Index(), []string{nsApprove, verbAllow}) {
 		t.Fatal("approve allow is not announced")
 	}
 }

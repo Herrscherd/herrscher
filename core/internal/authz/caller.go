@@ -12,6 +12,7 @@ const claimedPrefix = "unverified:"
 type (
 	principalKey struct{}
 	tokenKey     struct{}
+	holderKey    struct{}
 )
 
 // WithPrincipal carries the principal the entry point itself identified.
@@ -57,6 +58,20 @@ func CallerToken(ctx context.Context) string {
 		return ""
 	}
 	return token
+}
+
+// WithHolder carries what the caller was found to hold when the call was admitted.
+func WithHolder(ctx context.Context, holder Holder) context.Context {
+	return context.WithValue(ctx, holderKey{}, holder)
+}
+
+// HolderFrom returns what the caller holds, and a holder without any role when nothing admitted the call.
+func HolderFrom(ctx context.Context) Holder {
+	holder, admitted := ctx.Value(holderKey{}).(Holder)
+	if !admitted {
+		return Holder{}
+	}
+	return holder
 }
 
 func verifiedPrincipal(ctx context.Context) (Principal, bool) {

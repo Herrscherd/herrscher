@@ -7,6 +7,7 @@ import (
 	"testing/synctest"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -39,7 +40,7 @@ func TestAHumanMemberNeverRunsASessionLifecycleVerb(t *testing.T) {
 	h := lifecycleHub(t, st, testApprovals(t))
 	member := authz.Principal{ID: "chat:1"}
 	for _, verb := range []string{"close", "archive", "interrupt", "end"} {
-		if _, err := h.authorizeHeld(context.Background(), []string{"session", verb, "--name", "release"}, member, authz.Human(authz.RoleMember)); err == nil {
+		if _, err := h.gate().AuthorizeHeld(context.Background(), []string{"session", verb, "--name", "release"}, member, authz.Human(authz.RoleMember)); err == nil {
 			t.Fatalf("a member ran session %s", verb)
 		}
 	}
@@ -60,8 +61,8 @@ func TestEndAndCloseAreDecidedAlikeForTheOperatorAndAStewardOnItsSubtree(t *test
 	}
 	for _, c := range cases {
 		ctx := callerContext(c.session)
-		_, closeErr := h.authorizeHeld(ctx, []string{"session", "close", "--name", "worker"}, c.principal, c.holder)
-		_, endErr := h.authorizeHeld(ctx, []string{"session", "end", "--name", "worker"}, c.principal, c.holder)
+		_, closeErr := h.gate().AuthorizeHeld(ctx, []string{"session", "close", "--name", "worker"}, c.principal, c.holder)
+		_, endErr := h.gate().AuthorizeHeld(ctx, []string{"session", "end", "--name", "worker"}, c.principal, c.holder)
 		if (closeErr == nil) != (endErr == nil) {
 			t.Fatalf("%s: session end refused=%v, session close refused=%v", c.name, endErr != nil, closeErr != nil)
 		}
@@ -72,7 +73,7 @@ func TestAnAgentsSessionCreateIsRefusedWithItsReason(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}}, nil)
 	h := lifecycleHub(t, st, testApprovals(t))
 	_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "create", "--name", "fresh"})
-	refusal, typed := errors.AsType[*accessDeniedError](err)
+	refusal, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed || refusal.Refusal.Kind != authz.RefusalSessionCreate {
 		t.Fatalf("an agent's session create: err = %v, want a session create refusal", err)
 	}

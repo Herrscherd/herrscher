@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
@@ -109,7 +110,7 @@ func forgeNeeds(messages *clitext.Messages, lang languageSource, store *state.St
 		Language:        languageOfSessions(store, lang),
 		CallerLanguage:  lang,
 		UnknownSession:  func(session string) error { return &NotFoundError{Kind: kindSession, Name: session} },
-		Listed:          func(ctx context.Context, session string) bool { return listedForCaller(ctx, store, session) },
+		Listed:          accessview.Of(store).Listed,
 		Template:        func(session string) worktreerules.Template { return store.SessionWorktreeRules(session).Template() },
 		ProjectTemplate: func(project string) worktreerules.Template { return store.ProjectWorktreeRules(project).Template() },
 		Close: func(ctx context.Context, session string) error {

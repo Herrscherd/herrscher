@@ -104,34 +104,9 @@ func requireNoToken(t *testing.T, where, text string) {
 	}
 }
 
-func TestAnAccessAnswerIsParsedOnlyWithItsPrefixAndAKnownWord(t *testing.T) {
-	id, answer, ok := parseAccessPick(accessPickPrefix + "req1:always")
-	if !ok || id != "req1" || answer != connection.AnswerAlways {
-		t.Fatalf("parse = (%q, %v, %v), want (req1, always, true)", id, answer, ok)
-	}
-	for _, value := range []string{"req1:always", accessPickPrefix + "req1", accessPickPrefix + "req1:maybe"} {
-		if _, _, ok := parseAccessPick(value); ok {
-			t.Fatalf("parseAccessPick(%q) accepted", value)
-		}
-	}
-}
-
-func TestEveryChoiceOfAnAccessQuestionParsesBackToItsAnswer(t *testing.T) {
-	choices := accessChoices("req1")
-	answers := connection.Answers()
-	if len(choices) != len(answers) {
-		t.Fatalf("choices = %d, want %d", len(choices), len(answers))
-	}
-	for i, choice := range choices {
-		if id, answer, ok := parseAccessPick(choice.Value); !ok || id != "req1" || answer != answers[i] {
-			t.Fatalf("choice %q parses to (%q, %v, %v), want (req1, %v, true)", choice.Value, id, answer, ok, answers[i])
-		}
-	}
-}
-
 func TestAPickOnAnUnknownAccessQuestionHasNoPendingChoice(t *testing.T) {
 	rig := newAccessRig(t, shareTestStore(t, shareTestConnection))
-	for _, value := range []string{accessPickPrefix + "gone:once", accessPickPrefix + "gone:maybe"} {
+	for _, value := range []string{"herrscher-access:gone:once", "herrscher-access:gone:maybe"} {
 		if err := answerAccessPick(WithLocalOperator(t.Context()), rig.access, value); !errors.Is(err, live.ErrNoPendingChoice) {
 			t.Fatalf("pick %q err = %v, want live.ErrNoPendingChoice", value, err)
 		}
@@ -162,7 +137,7 @@ func TestAnAccessQuestionHasNoSessionScope(t *testing.T) {
 
 func TestAnAccessAnswerIsNotAHubPick(t *testing.T) {
 	h := &hub{}
-	if h.Pick("s1", accessPickPrefix+"req1:once") {
+	if h.Pick("s1", "herrscher-access:req1:once") {
 		t.Fatal("hub.Pick took an access answer")
 	}
 }

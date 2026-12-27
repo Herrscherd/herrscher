@@ -130,7 +130,7 @@ func TestASessionPutsTheOperatorMCPLeavesToTheOperatorWhileAStewardRunsThem(t *t
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
 		announced := args[1] != "list"
-		if (admitted.session == "lead") != announced {
+		if (admitted.Session == "lead") != announced {
 			t.Fatalf("the steward's %v was admitted as %+v, want announced=%v", args[:2], admitted, announced)
 		}
 	}

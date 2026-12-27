@@ -6,6 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/memory/memorycmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -94,7 +95,7 @@ func TestASessionReadsEnvAndRequestsAVariableWithoutAnAnnouncedRun(t *testing.T)
 		if err != nil {
 			t.Fatalf("session %q was refused env request through the hub: %v", session, err)
 		}
-		if admitted.session != "" {
+		if admitted.Session != "" {
 			t.Fatalf("session %q's env request was admitted as %+v, want a run the session is not told about", session, admitted)
 		}
 	}
@@ -115,7 +116,7 @@ func TestASessionRunningAnAnnouncedMountedWriteIsAdmittedUnderItsName(t *testing
 	if err != nil {
 		t.Fatalf("the session was refused memory record through the hub: %v", err)
 	}
-	if admitted.session != "revue" || admitted.how != admittedDirect {
+	if admitted.Session != "revue" || admitted.Means != admission.Direct {
 		t.Fatalf("the session's memory record was admitted as %+v, want a direct run announced under its name", admitted)
 	}
 }

@@ -10,7 +10,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -61,36 +60,6 @@ func (e *UnknownError) Notice() contracts.Notice {
 		return clitext.NamedNotice(contracts.CodeUnknownAgent, e.Name)
 	}
 	return contracts.Notice{Code: contracts.CodeEntityUnknown, Args: []contracts.Arg{contracts.Text("Kind", e.Kind), contracts.Text("Name", e.Name)}}
-}
-
-var (
-	errIdentityUnlinked = localized.NewSentinel(clitext.HostFaultIdentityUnlinked, "herrscher: this identity is not linked to a person, so it acts for nobody; link it with `herrscher person link <person> <identity>`")
-	errScopedAnswerRole = localized.NewSentinel(clitext.FaultScopedAnswerRole, "a standing answer, with --always or --session, needs the owner or the operator role")
-	errHumanAnswerRole  = localized.NewSentinel(clitext.FaultHumanAnswerRole, "a request about herrscher's devices or roles is answered by the owner only")
-)
-
-type approvalPersonError struct {
-	person string
-}
-
-func (e *approvalPersonError) Error() string {
-	return "this approval is addressed to " + e.person + "; only an owner, or an operator or device linked to " + e.person + ", may answer it"
-}
-
-func (e *approvalPersonError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
-	return messages.Line(lang, clitext.HostFaultApprovalPerson, clitext.Params{clitext.ParamPerson: e.person})
-}
-
-type accessDeniedError struct {
-	Reason  string
-	Refusal authz.Refusal
-}
-
-func (e *accessDeniedError) Error() string {
-	if e.Reason != "" {
-		return e.Reason
-	}
-	return "herrscher: `" + e.Refusal.Verb + "` is refused"
 }
 
 type pluginRefusedError struct {

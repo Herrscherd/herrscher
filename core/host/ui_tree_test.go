@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 
@@ -40,8 +41,8 @@ func TestAnUnlinkedGatewayGivenArgumentsForAMountedLeafGetsTheTreeRefusal(t *tes
 		if _, err := reg.Dispatch(context.Background(), args); err == nil {
 			t.Fatalf("%v parses, the test proves nothing about unparseable arguments", args)
 		}
-		if _, err := h.authorize(gateway, args); !errors.Is(err, errIdentityUnlinked) {
-			t.Fatalf("%v gave %v, want errIdentityUnlinked before its arguments are analysed", args, err)
+		if _, err := h.authorize(gateway, args); !errors.Is(err, admission.ErrIdentityUnlinked) {
+			t.Fatalf("%v gave %v, want an unlinked identity refused before its arguments are analysed", args, err)
 		}
 	}
 }
@@ -164,8 +165,8 @@ func TestTheStartupCheckAcceptsTheUIKeys(t *testing.T) {
 func TestAnUnlinkedGatewayIsRefusedAtTheHubForAMountedUILeaf(t *testing.T) {
 	_, h, _ := mountedUIRegistry(t)
 	gateway := contracts.WithPrincipal(context.Background(), "chat:9")
-	if _, err := h.Dispatch(gateway, []string{"ui", "catalog"}); !errors.Is(err, errIdentityUnlinked) {
-		t.Fatalf("an unlinked gateway ran ui catalog through the hub: %v, want errIdentityUnlinked", err)
+	if _, err := h.Dispatch(gateway, []string{"ui", "catalog"}); !errors.Is(err, admission.ErrIdentityUnlinked) {
+		t.Fatalf("an unlinked gateway ran ui catalog through the hub: %v, want an unlinked identity refused", err)
 	}
 }
 

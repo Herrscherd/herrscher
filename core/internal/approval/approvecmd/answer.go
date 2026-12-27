@@ -15,43 +15,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
-const flagGiven = "true"
-
-// AllowOperands reads the request an `approve allow` names, and how far its answer reaches.
-func AllowOperands(input contracts.Input) (string, approvaldesk.Scope, error) {
-	operands := append([]string{}, input.Rest...)
-	if requestID := input.Get(paramID); requestID != "" {
-		operands = append([]string{requestID}, operands...)
-	}
-	var scopes []approvaldesk.Scope
-	for _, flag := range []struct {
-		name  string
-		scope approvaldesk.Scope
-	}{{paramSession, approvaldesk.ForSession}, {paramAlways, approvaldesk.Always}} {
-		value := input.Get(flag.name)
-		if value == "" {
-			continue
-		}
-		scopes = append(scopes, flag.scope)
-		if value != flagGiven {
-			operands = append(operands, value)
-		}
-	}
-	if len(scopes) > 1 {
-		return "", 0, ErrScopeConflict
-	}
-	if len(operands) == 0 {
-		return "", 0, ErrRequestMissing
-	}
-	scope := approvaldesk.Once
-	if len(scopes) == 1 {
-		scope = scopes[0]
-	}
-	return operands[0], scope, nil
-}
-
 func (c commands) allow(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	requestID, scope, err := AllowOperands(input)
+	requestID, scope, err := approvalview.AllowOperands(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -61,7 +26,7 @@ func (c commands) allow(ctx context.Context, input contracts.Input) (contracts.R
 func (c commands) deny(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	requestID := cli.FirstOperand(input.Get(paramID), input.Rest)
 	if requestID == "" {
-		return contracts.Result{}, ErrRequestMissing
+		return contracts.Result{}, approvalview.ErrRequestMissing
 	}
 	answer := approvaldesk.Answer{Scope: approvaldesk.Refused, Reason: strings.TrimSpace(input.Get(paramReason))}
 	return c.settle(ctx, requestID, answer, clitext.HostApproveDenied)

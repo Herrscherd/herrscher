@@ -1285,7 +1285,7 @@ dispatch	approve mode	ran=true	restarter=true	err=-
 usage	approve mode	ran=false	en=approve mode: unknown flag --golden-unknown-flag	fr=approve mode : option inconnue --golden-unknown-flag
 dispatch	approve quiet	ran=true	restarter=true	err=-
 usage	approve quiet	ran=false	en=approve quiet: unknown flag --golden-unknown-flag	fr=approve quiet : option inconnue --golden-unknown-flag
-dispatch	approve rule	ran=false	restarter=false	err=localized.SentinelError
+dispatch	approve rule	ran=false	restarter=false	err=*cli.phrase
 usage	approve rule	ran=false	en=approve rule writes or removes a rule: name one, or list the rules with `approve rules`	fr=approve rule writes or removes a rule: name one, or list the rules with `approve rules`
 dispatch	approve rules	ran=true	restarter=true	err=-
 usage	approve rules	ran=false	en=approve rules: unknown flag --golden-unknown-flag	fr=approve rules : option inconnue --golden-unknown-flag
@@ -1924,8 +1924,8 @@ caller	approve mode	device	ran=false	err=*cli.phrase
 caller	approve quiet	session	ran=false	err=*cli.phrase
 caller	approve quiet	operator	ran=true	err=-
 caller	approve quiet	device	ran=false	err=*cli.phrase
-caller	approve rule	session	ran=false	err=localized.SentinelError
-caller	approve rule	operator	ran=false	err=localized.SentinelError
+caller	approve rule	session	ran=false	err=*cli.phrase
+caller	approve rule	operator	ran=false	err=*cli.phrase
 caller	approve rule	device	ran=false	err=*cli.phrase
 caller	approve rules	session	ran=true	err=-
 caller	approve rules	operator	ran=true	err=-
@@ -2014,10 +2014,10 @@ caller	env get	device	ran=false	err=*cli.phrase
 caller	env request	session	ran=false	err=cli.renderedError
 caller	env request	operator	ran=false	err=cli.renderedError
 caller	env request	device	ran=false	err=*cli.phrase
-caller	env set	session	ran=false	err=*host.accessDeniedError
+caller	env set	session	ran=false	err=*cli.phrase
 caller	env set	operator	ran=false	err=cli.renderedError
 caller	env set	device	ran=false	err=*cli.phrase
-caller	env unset	session	ran=false	err=*host.accessDeniedError
+caller	env unset	session	ran=false	err=*cli.phrase
 caller	env unset	operator	ran=false	err=cli.renderedError
 caller	env unset	device	ran=false	err=*cli.phrase
 caller	forge issues	session	ran=false	err=*cli.phrase

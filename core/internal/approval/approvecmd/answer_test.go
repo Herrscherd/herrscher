@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
@@ -48,9 +49,9 @@ func TestAnAnswerNamesARequestAndOneScope(t *testing.T) {
 		argv []string
 		want error
 	}{
-		{[]string{"allow"}, approvecmd.ErrRequestMissing},
-		{[]string{"deny"}, approvecmd.ErrRequestMissing},
-		{[]string{"allow", "a1", "--session", "--always"}, approvecmd.ErrScopeConflict},
+		{[]string{"allow"}, approvalview.ErrRequestMissing},
+		{[]string{"deny"}, approvalview.ErrRequestMissing},
+		{[]string{"allow", "a1", "--session", "--always"}, approvalview.ErrScopeConflict},
 	} {
 		if _, err := rig.run(t.Context(), i18n.English, refused.argv...); !errors.Is(err, refused.want) {
 			t.Errorf("%v: %v, want %v", refused.argv, err, refused.want)

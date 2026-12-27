@@ -43,7 +43,7 @@ func twoPersonState(t *testing.T) *state.State {
 }
 
 func anaAs(holder authz.Holder) context.Context {
-	return withCallerHolder(withPrincipal(authz.Principal{ID: "ana"}), holder)
+	return authz.WithHolder(withPrincipal(authz.Principal{ID: "ana"}), holder)
 }
 
 func inboxSessions(caller context.Context, t *testing.T) []string {

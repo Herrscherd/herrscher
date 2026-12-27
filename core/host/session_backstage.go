@@ -17,7 +17,7 @@ func (t *sessionTable) readable(ctx context.Context, session string) (bool, erro
 	if err == nil {
 		return true, nil
 	}
-	if isAccessRefusal(err) {
+	if roleRefusals().Contains(err) {
 		return false, nil
 	}
 	return false, err

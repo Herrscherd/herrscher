@@ -6,6 +6,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 )
 
 type stateDirectory struct {
@@ -44,7 +45,7 @@ func (c connectorCallers) Incarnation(session string) string {
 }
 
 func connectorCallerOf(store *state.State, principal authz.Principal) (connectors.Caller, error) {
-	operator, err := isOperatorPrincipal(store, principal)
+	operator, err := accessview.Of(store).Operates(principal)
 	if err != nil {
 		return connectors.Caller{}, err
 	}
@@ -68,14 +69,6 @@ func connectorCallerOf(store *state.State, principal authz.Principal) (connector
 	return caller, nil
 }
 
-func isOperatorPrincipal(store *state.State, principal authz.Principal) (bool, error) {
-	holder, err := heldBy(principal, store)
-	if err != nil {
-		return false, err
-	}
-	return holder == authz.Human(authz.RoleOwner) || holder == authz.Human(authz.RoleOperator), nil
-}
-
 type connectorOwnership struct {
 	family string
 	store  *state.State
@@ -85,7 +78,7 @@ func (o connectorOwnership) personOf(caller connectors.Caller) (string, error) {
 	if caller.Session == "" {
 		return authz.LocalPersonID, nil
 	}
-	return requiredPersonOf(o.store, authz.SessionPrincipal(caller.Session))
+	return accessview.Of(o.store).Required(authz.SessionPrincipal(caller.Session))
 }
 
 func (o connectorOwnership) CheckNew(caller connectors.Caller, instance string) error {

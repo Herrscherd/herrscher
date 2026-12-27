@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -28,7 +29,7 @@ func (c deviceChannels) ServeCommands(ctx context.Context, conn net.Conn, device
 }
 
 func (c deviceChannels) MayWatchEvents(principal authz.Principal) bool {
-	return c.hub.mayWatchEvents(c.hub.identified(principal))
+	return c.hub.mayWatchEvents(c.hub.gate().Identified(principal))
 }
 
 func (c deviceChannels) AttachEvents(conn net.Conn, lost func()) (func(), <-chan struct{}) {
@@ -54,7 +55,7 @@ func mountDevices(reg *cli.Registry, messages *clitext.Messages, options Options
 		Messages:    messages,
 		Lang:        options.live.Get,
 		Desk:        devices.NewDesk(store, time.Now),
-		Assignments: func() (map[string]authz.Holder, error) { return assignmentsOf(store) },
+		Assignments: accessview.Of(store).Assignments,
 		Listening:   deviceListenConfigured(messages),
 		Announcer:   options.announcer,
 	})

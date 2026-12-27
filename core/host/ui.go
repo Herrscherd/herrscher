@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/internal/ui"
 	"github.com/Herrscherd/herrscher/core/internal/ui/uicmd"
 )
@@ -34,7 +35,7 @@ func mountUI(reg *cli.Registry, options Options, store *state.State, stateDir st
 
 func personIn(store *state.State) ui.PersonOf {
 	return func(ctx context.Context) string {
-		actor, err := actorOfPrincipal(store, authz.PrincipalFrom(ctx))
+		actor, err := accessview.Of(store).Actor(authz.PrincipalFrom(ctx))
 		if err != nil {
 			return ""
 		}

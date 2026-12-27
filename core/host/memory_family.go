@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/memory/recallfile"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 )
 
@@ -43,7 +44,7 @@ func requireSessionMemoryRole(store *state.State, principal authz.Principal, req
 	if store == nil {
 		return nil
 	}
-	actor, err := actorOfPrincipal(store, principal)
+	actor, err := accessview.Of(store).Actor(principal)
 	if err != nil {
 		return err
 	}

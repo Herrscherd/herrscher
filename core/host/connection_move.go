@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -46,14 +47,14 @@ func moveConnection(ctx context.Context, messages *clitext.Messages, lang i18n.L
 }
 
 func requireMove(ctx context.Context, store *state.State, connID string) error {
-	owner, err := isOwner(authz.PrincipalFrom(ctx), store)
+	owner, err := accessview.Of(store).Owns(authz.PrincipalFrom(ctx))
 	if err != nil {
 		return err
 	}
 	if owner {
 		return nil
 	}
-	person := personOf(store, authz.PrincipalFrom(ctx))
+	person := accessview.Of(store).Acting(authz.PrincipalFrom(ctx))
 	if person == "" || !store.RightOn(connID, person).Manages {
 		return errConnectionMoveRight
 	}

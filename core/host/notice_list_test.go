@@ -35,7 +35,7 @@ func newNoticeListFixture(t *testing.T) noticeListFixture {
 }
 
 func (f noticeListFixture) asOperator() context.Context {
-	return authz.WithPrincipal(withCallerHolder(context.Background(), authz.Human(authz.RoleOwner)), authz.Principal{ID: authz.LocalPrincipal})
+	return authz.WithPrincipal(authz.WithHolder(context.Background(), authz.Human(authz.RoleOwner)), authz.Principal{ID: authz.LocalPrincipal})
 }
 
 func (f noticeListFixture) asPerson(person string) context.Context {

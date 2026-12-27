@@ -58,8 +58,8 @@ func stopDuration(t *testing.T, window time.Duration, write, command, drain bool
 	t.Helper()
 	name := "stop-" + turn.NewID()
 	h := newInflightHub(t, name, window, io.Discard)
-	h.persists = inflight.NewWrites(window)
-	h.sessions.persists = h.persists
+	h.sessions.persists = inflight.NewWrites(window)
+	h.trail = h.openTrail()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	if write {

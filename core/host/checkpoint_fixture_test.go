@@ -64,7 +64,7 @@ func newCheckpointFixture(t *testing.T) *checkpointFixture {
 		warnings: &bytes.Buffer{},
 	}
 	f.addSession("alpha", repo)
-	f.hub = &hub{st: st, checkpoints: newRewindDesk(st, f.sessions, nil), persists: newPersistWrites(), messages: messages, warnings: f.warnings}
+	f.hub = &hub{st: st, checkpoints: newRewindDesk(st, f.sessions, nil), sessions: f.sessions, messages: messages, warnings: f.warnings}
 	commands, err := sessionRepoCommands(messages, fixedLanguage(i18n.English), st, "", f.sessions, nil)
 	if err != nil {
 		t.Fatal(err)

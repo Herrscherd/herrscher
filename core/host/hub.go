@@ -43,6 +43,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/openshells"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+	"github.com/Herrscherd/herrscher/core/internal/session/trail"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
@@ -121,7 +122,7 @@ type hub struct {
 	relaunchStop     chan struct{}
 	relaunches       inflight.Group
 	acceptFails      inflight.Group
-	persists         *inflight.Writes
+	trail            *trail.Trail
 	checkpoints      checkpointTaker
 	seedBackend      func(context.Context, state.Session) (contracts.Backend, error)
 	models           *modelcatalog.Discovery
@@ -173,7 +174,7 @@ func noResumeClaim(state.Session) (func(), error) {
 }
 
 func (h *hub) bindSessionState() {
-	h.persists = h.sessions.persists
+	h.trail = h.openTrail()
 	h.checkpoints = newRewindDesk(h.st, h.sessions, h.models)
 	if h.st != nil {
 		h.st.OnSessionRenamed(func(oldName, newName string) {
@@ -351,7 +352,8 @@ func (h *hub) reconciles(args []string) bool {
 }
 
 func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
-	oneShot := h.persists.Child()
+	oneShot := h.sessions.oneShotPersists()
+	left := h.trail.Under(oneShot)
 	return oneShotSeedRuntime{
 		warnings:        h.warnings,
 		messages:        h.messages,
@@ -367,16 +369,10 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 		recordUsage: func(ctx context.Context, sess state.Session, records []usage.Record) {
 			h.recordUsageWith(ctx, oneShot, sess, records)
 		},
-		resume: func(session, token string) {
-			h.keepResumeTokenWith(oneShot, session, token)
-		},
-		clearTaskDone: func(session string) {
-			end := oneShot.Begin()
-			defer end()
-			clearTaskDoneIn(h.st)(session)
-		},
+		resume:        left.KeepToken,
+		clearTaskDone: left.ReopenTask,
 		record: func(session string, entry transcripts.Entry) error {
-			err := h.appendTranscriptWith(oneShot, session, entry)
+			err := left.Write(session, entry)
 			if err != nil {
 				warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionSeedTranscript, map[string]any{clitext.ParamName: session})
 			}
@@ -511,25 +507,6 @@ func (h *hub) Scrollback(name string) []contracts.ScrollbackLine {
 	return h.infos.Scrollback(name)
 }
 
-func (h *hub) keepResumeToken(session, token string) {
-	h.keepResumeTokenWith(h.persists, session, token)
-}
-
-func (h *hub) keepResumeTokenOf(origin state.Session, token string) {
-	if !h.sameRunAsStored(origin) {
-		return
-	}
-	h.keepResumeToken(origin.Name, token)
-}
-
-func (h *hub) keepResumeTokenWith(persists *inflight.Writes, session, token string) {
-	end := persists.Begin()
-	defer end()
-	if err := h.st.SetResumeToken(session, token); err != nil {
-		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionResumeToken, map[string]any{clitext.ParamName: session})
-	}
-}
-
 func (h *hub) Resume(name string) error {
 	sess, ok := h.st.FindSession(name)
 	if !ok {
@@ -560,7 +537,7 @@ func (h *hub) Resume(name string) error {
 		if !sess.Archived {
 			return nil
 		}
-		end := h.persists.Begin()
+		end := h.sessions.persists.Begin()
 		defer end()
 		return h.st.ResumeSessionInSlot(name, place)
 	})

@@ -103,7 +103,7 @@ func requireTheStopAwaitsTheWriteOf(t *testing.T, wired func(world wiredWrites) 
 	}()
 
 	awaitSignal(t, gate.entered, "the command entered the state writer", func() bool {
-		return h.persists.Pending() > 0
+		return h.sessions.persists.Pending() > 0
 	})
 	release := time.AfterFunc(300*time.Millisecond, gate.open)
 	t.Cleanup(func() { release.Stop() })

@@ -215,14 +215,14 @@ func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
 	name := "persist-" + turn.NewID()
 	warnings := &warntest.Buffer{}
 	h := newInflightHub(t, name, time.Minute, warnings)
-	h.persists.Await(h.warnPersistOverrun)
-	h.persists.Stop()
+	h.sessions.persists.Await(h.warnPersistOverrun)
+	h.sessions.persists.Stop()
 	if err := os.MkdirAll(filepath.Dir(transcripts.Path(h.partDir, name)), 0o700); err != nil {
 		t.Fatal(err)
 	}
 
 	for range 2 {
-		if err := h.appendTranscript(name, transcripts.Entry{Role: "user", Text: "tardive"}); err != nil {
+		if err := h.trail.Write(name, transcripts.Entry{Role: "user", Text: "tardive"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -239,6 +239,6 @@ func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
 func awaitPersistWriteInFlight(t *testing.T, h *hub) {
 	t.Helper()
 	awaitSignal(t, pollEvery(t, time.Millisecond), "the write enters the persist group: its caller is wired to the write tracker", func() bool {
-		return h.persists.Pending() > 0
+		return h.sessions.persists.Pending() > 0
 	})
 }

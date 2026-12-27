@@ -35,7 +35,7 @@ func usageDir(partDir string) string {
 }
 
 func (h *hub) recordUsage(ctx context.Context, sess state.Session, records []usage.Record) {
-	h.recordUsageWith(ctx, h.persists, sess, records)
+	h.recordUsageWith(ctx, h.sessions.persists, sess, records)
 }
 
 func (h *hub) recordUsageWith(ctx context.Context, persists *inflight.Writes, sess state.Session, records []usage.Record) {

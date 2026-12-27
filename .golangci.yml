@@ -250,7 +250,7 @@ linters:
       - path: ^core/internal/mcp/mcpweight/fake_test\.go$
         linters: [revive]
         text: "deep-exit"
-      - path: ^core/host/session_shell\.go$
+      - path: ^core/internal/session/shell/shell\.go$
         linters: [gosec]
         text: "^G204:"
       - path: ^core/service/service\.go$

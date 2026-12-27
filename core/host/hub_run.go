@@ -284,8 +284,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	defer stopTelemetry()
 	sessions.telemetry = telemetry
 	sessions.store = store
-	sessions.relief.oldest = options.usage.OldestDaySpend
-	go sessions.runDayRelief(ctx)
+	go sessions.relief.Run(ctx, options.usage.OldestDaySpend)
 	sessions.quiet = quietGateOf(store, time.Now, runAfter)
 	sessions.ledger = operatorLedgerIn(partDir)
 	sessions.recalls = openMemoryRecalls(options.StatePath, log)

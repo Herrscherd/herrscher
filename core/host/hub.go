@@ -41,6 +41,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/openshells"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -86,7 +87,7 @@ type hub struct {
 	resumeClaim func(state.Session) (func(), error)
 
 	coordinator *coordination.Coordinator
-	shells      openShells
+	shells      openshells.Shells
 
 	budget *budget.Budget
 
@@ -177,9 +178,9 @@ func (h *hub) bindSessionState() {
 	if h.st != nil {
 		h.st.OnSessionRenamed(func(oldName, newName string) {
 			h.closes.rename(oldName, newName)
-			h.shells.rename(oldName, newName)
+			h.shells.Rename(oldName, newName)
 		})
-		h.st.OnSessionRemoved(h.shells.forget)
+		h.st.OnSessionRemoved(h.shells.Forget)
 	}
 }
 

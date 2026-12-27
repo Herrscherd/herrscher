@@ -28,37 +28,6 @@ func tapShell(t *testing.T, h *hub, event contracts.Event) {
 	h.followShells(sess.Incarnation, event)
 }
 
-func TestOpenShellsFollowsACheckFromItsStartToItsResult(t *testing.T) {
-	var shells openShells
-	shells.observe("alpha", checkEvent("make check", contracts.ToolCallStarted))
-	if check, ok := shells.check("alpha"); !ok || check.Command != "make check" || check.State != "running" {
-		t.Fatalf("check while running = %+v ok=%v", check, ok)
-	}
-	shells.observe("alpha", checkEvent("", contracts.ToolCallSucceeded))
-	if check, _ := shells.check("alpha"); check.State != "passed" {
-		t.Fatalf("check after success = %+v, want passed", check)
-	}
-}
-
-func TestOpenShellsKeepsAFinishedCheckAfterItsTurnEnds(t *testing.T) {
-	var shells openShells
-	shells.observe("alpha", checkEvent("make check", contracts.ToolCallStarted))
-	shells.observe("alpha", checkEvent("", contracts.ToolCallSucceeded))
-	shells.observe("alpha", turnEnd())
-	if check, ok := shells.check("alpha"); !ok || check.State != "passed" {
-		t.Fatalf("check after the turn ended = %+v ok=%v, want passed", check, ok)
-	}
-}
-
-func TestOpenShellsDropsARunningCheckWhenItsTurnEnds(t *testing.T) {
-	var shells openShells
-	shells.observe("alpha", checkEvent("make check", contracts.ToolCallStarted))
-	shells.observe("alpha", turnEnd())
-	if _, ok := shells.check("alpha"); ok {
-		t.Fatal("running check still reported after the turn ended")
-	}
-}
-
 func TestPreReviewKeepsAPassedCheckAfterItsTurnEnds(t *testing.T) {
 	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
 	reg := checkoutsRegistry(t, st)
@@ -88,7 +57,7 @@ func TestPreReviewDropsARunningCheckWhenItsTurnEnds(t *testing.T) {
 func TestACheckFollowsItsSessionRenamedDuringTheTurn(t *testing.T) {
 	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
 	h := &hub{st: st}
-	st.OnSessionRenamed(h.shells.rename)
+	st.OnSessionRenamed(h.shells.Rename)
 	sess, ok := st.FindSession("alpha")
 	if !ok {
 		t.Fatal("no session alpha")

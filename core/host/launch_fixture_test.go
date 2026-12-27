@@ -66,7 +66,7 @@ func livingWith(t *testing.T, sessions *sessionTable, options Options, partDir s
 		homes:      channelAdmins{}.desk(clitext.NewMessages()),
 		places:     places,
 		launches:   chooser,
-		notices:    newGatewayNotices(nil, sessions.notices),
+		notices:    newHomeNotices(sessions),
 	})
 	return newLifecycleNeeds(clitext.NewMessages(), options.live.Get, desk)
 }

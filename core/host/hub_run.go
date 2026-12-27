@@ -422,9 +422,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	resumesStopped := make(chan struct{})
 	go func() {
 		defer close(resumesStopped)
-		resumeAfterSelfRestart(ctx, store, sessions.attemptSeeder(), func(session string) string {
-			return messages.For(runningHub.sessionLanguageSource(session)()).Text(clitext.DaemonRestartResumed, nil)
-		}, sessions.PostponeResume, log)
+		newSelfRestartResumption(runningHub, store, log).Run(ctx)
 	}()
 	monitor.SetSessions(len(store.SnapshotSessions()))
 	bindSessionControl(gws, runningHub)

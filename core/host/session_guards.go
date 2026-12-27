@@ -3,10 +3,7 @@ package host
 import (
 	"context"
 	"errors"
-	"log/slog"
-	"slices"
 	"strings"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -14,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/settings"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
@@ -71,41 +67,4 @@ func (h *hub) operatorChannel() operatorChannel {
 
 func (h *hub) announce(session string, notice contracts.Notice) {
 	h.sessions.notices.Announce(session, notice)
-}
-
-const (
-	resumeWait  = 2 * time.Minute
-	resumeRetry = 2 * time.Second
-)
-
-func resumeAfterSelfRestart(ctx context.Context, store *state.State, seed func(session, task string) bool, text func(session string) string, postpone func(session string), log *slog.Logger) {
-	pending, err := store.TakeRestartResumes()
-	if err != nil {
-		log.Warn("self restart: the sessions to resume were not read, they remain pending until the next start", "err", err)
-	}
-	deadline := time.Now().Add(resumeWait)
-	defer func() {
-		if len(pending) == 0 {
-			return
-		}
-		if keepErr := store.KeepRestartResumes(pending); keepErr != nil {
-			log.Error("self restart: the sessions not resumed could not be kept for the next start", "err", keepErr, "sessions", pending)
-			return
-		}
-		for _, session := range pending {
-			log.Warn("self restart: the session was not resumed in this run, it stays pending for the next start", "session", session)
-			postpone(session)
-		}
-	}()
-	for len(pending) > 0 {
-		pending = slices.DeleteFunc(pending, func(session string) bool { return seed(session, text(session)) })
-		if len(pending) == 0 || time.Now().After(deadline) {
-			break
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(resumeRetry):
-		}
-	}
 }

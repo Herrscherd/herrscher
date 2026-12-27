@@ -371,22 +371,10 @@ func adminForHome(gws []Deps, current home.Ref, terminal contracts.ChannelAdmin)
 	if !home.KindOf(current.Type).HasChatGateway() {
 		return terminal
 	}
-	if gateway, ok := gatewayForHome(gws, current); ok {
+	if gateway, ok := home.ServedBy(gws, current); ok {
 		return gateway.Admin
 	}
 	return firstAdmin(gws)
-}
-
-func gatewayForHome(gws []Deps, current home.Ref) (Deps, bool) {
-	if !home.KindOf(current.Type).HasChatGateway() {
-		return Deps{}, false
-	}
-	for _, dep := range gws {
-		if dep.Admin != nil && dep.Gateway != nil {
-			return dep, true
-		}
-	}
-	return Deps{}, false
 }
 
 func firstReader(gws []Deps) contracts.ChannelReader {

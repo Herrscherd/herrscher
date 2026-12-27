@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -113,43 +112,6 @@ func TestBalanceGivesUpAtItsTimeoutAndKeepsTheAccount(t *testing.T) {
 	}
 }
 
-type sendRecorder struct {
-	labeledAdmin
-
-	sent []string
-}
-
-func (r *sendRecorder) Send(_ context.Context, _, content string) error {
-	r.sent = append(r.sent, content)
-	return nil
-}
-
-func TestNoticeReachesTheGatewayOfTheHomeAsATypedNotice(t *testing.T) {
-	gateway := newNoticeGateway()
-	notices := newGatewayNotices([]Deps{{Gateway: gateway, Admin: labeledAdmin{"chat"}}}, nil)
-	notice := contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
-
-	notices.Notify(t.Context(), "", home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
-
-	record := awaitNotice(t, gateway)
-	if record.conv.ID != "chan-1" || record.notice.Code != contracts.CodeAccountFallback || record.lang != i18n.English {
-		t.Fatalf("delivered %+v, want the notice for chan-1 in English", record)
-	}
-}
-
-func TestNoticeIsDroppedWhenTheGatewayHasNoSink(t *testing.T) {
-	admin := &sendRecorder{}
-	notices := newGatewayNotices([]Deps{{Gateway: fakeGateway{}, Admin: admin}}, nil)
-	notice := contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
-
-	notices.Notify(t.Context(), "", home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
-	notices.Wait()
-
-	if len(admin.sent) != 0 {
-		t.Fatalf("sent %q, want no text: a gateway without a notice sink gets no account notice", admin.sent)
-	}
-}
-
 func TestAccountFallbackStaysOffWithoutTheConfigFlag(t *testing.T) {
 	reads := 0
 	paying := payingAccounts(t, func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
@@ -174,31 +136,6 @@ func TestAccountFallbackIsWiredWhenTheConfigFlagIsOn(t *testing.T) {
 	}
 }
 
-type fallbackPostedSink struct {
-	fakeGateway
-
-	calls int
-}
-
-func (s *fallbackPostedSink) Notify(context.Context, contracts.Conversation, i18n.Language, contracts.Notice) (contracts.MessageID, error) {
-	s.calls++
-	return "", contracts.ErrNoticeFallbackPosted
-}
-
-func TestNoticeIsNotResentWhenTheGatewayPostedItsFallback(t *testing.T) {
-	gateway := &fallbackPostedSink{}
-	admin := &sendRecorder{}
-	notices := newGatewayNotices([]Deps{{Gateway: gateway, Admin: admin}}, nil)
-	notice := contracts.Notice{Code: contracts.CodeAccountNoQuota, Args: []contracts.Arg{contracts.Text("Backend", backendfixture.Kind), contracts.Text("Account", "work")}}
-
-	notices.Notify(t.Context(), "", home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
-	notices.Wait()
-
-	if gateway.calls != 1 || len(admin.sent) != 0 {
-		t.Fatalf("notify calls %d, sent %q: the gateway's fallback counts as delivered, nothing is sent again", gateway.calls, admin.sent)
-	}
-}
-
 type stalledNoticeSink struct {
 	fakeGateway
 
@@ -211,26 +148,4 @@ func (s *stalledNoticeSink) Notify(ctx context.Context, _ contracts.Conversation
 	case <-ctx.Done():
 	}
 	return "", nil
-}
-
-func TestAStalledGatewayDoesNotHoldTheCallerOfAnAccountNotice(t *testing.T) {
-	gateway := &stalledNoticeSink{release: make(chan struct{})}
-	notices := newGatewayNotices([]Deps{{Gateway: gateway, Admin: &sendRecorder{}}}, nil)
-	t.Cleanup(func() {
-		close(gateway.release)
-		notices.Wait()
-	})
-	notice := contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
-	returned := make(chan struct{})
-
-	go func() {
-		notices.Notify(t.Context(), "", home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, notice)
-		close(returned)
-	}()
-
-	select {
-	case <-returned:
-	case <-time.After(2 * time.Second):
-		t.Fatal("Notify waited for a stalled gateway, the caller must not be held")
-	}
 }

@@ -21,7 +21,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -34,7 +33,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/ctxlock"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
-	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
@@ -87,10 +85,8 @@ type hub struct {
 	stopped     <-chan struct{}
 	resumeClaim func(state.Session) (func(), error)
 
-	coordinator    *coordination.Coordinator
-	eventPublisher func(session string, event contracts.Event)
-	eventSocket    *eventsocket.Socket
-	shells         openShells
+	coordinator *coordination.Coordinator
+	shells      openShells
 
 	budget *budget.Budget
 
@@ -228,10 +224,6 @@ func (h *hub) sessionServer(name string) daemonsocket.Server {
 }
 
 func (h *hub) reportSessionFailure(sess supervisor.Session, stage supervisor.Stage, cause error) {
-	if h.eventPublisher == nil {
-		slog.Warn("session failure not published, no event sink bound yet", "session", sess.Name, "stage", stage, "err", cause)
-		return
-	}
 	if stage == supervisor.StageWorkdir {
 		h.holdWorkdirGone(sess.Name)
 	}
@@ -239,7 +231,7 @@ func (h *hub) reportSessionFailure(sess supervisor.Session, stage supervisor.Sta
 	if !ok {
 		return
 	}
-	h.eventPublisher(sess.Name, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
+	h.sessions.notices.Announce(sess.Name, notice)
 }
 
 func sessionFailureCode(stage supervisor.Stage) contracts.Code {
@@ -363,7 +355,7 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 		warnings:        h.warnings,
 		messages:        h.messages,
 		sessionLanguage: h.sessionLanguageSource,
-		publish:         h.eventPublisher,
+		publish:         h.sessions.notices.Publish,
 		backend:         h.seedBackend,
 		models:          h.models,
 		sessions:        h.sessions,

@@ -12,9 +12,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
+	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
+	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
@@ -65,7 +67,9 @@ type sessionTable struct {
 
 	journal *eventjournal.Journal
 
-	notices *sessionNotices
+	events *eventsocket.Socket
+
+	notices *noticefeed.Feed
 
 	reviews *reviewloop.Loop
 
@@ -81,8 +85,22 @@ func (t *sessionTable) percentOfSession(name string) int {
 	return t.compaction.PercentFor(nil)
 }
 
-func newSessionTable(messages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
-	table := &sessionTable{messages: messages, persists: newPersistWrites(), clock: time.Now, journal: eventjournal.New(time.Now()), notices: &sessionNotices{}, arrivals: signinwait.NewArrivals(), turnWaits: &signinwait.Failures{}, compaction: &compaction.Policy{}}
+type tableStore interface {
+	reviewStore
+	PersonOfSession(session string) string
+}
+
+func sessionOwners(store tableStore) func(session string) string {
+	if store == nil {
+		return func(string) string { return "" }
+	}
+	return store.PersonOfSession
+}
+
+func newSessionTable(messages *clitext.Messages, lang languageSource, store tableStore) *sessionTable {
+	started := eventjournal.New(time.Now())
+	events := eventsocket.New(started, time.Now)
+	table := &sessionTable{messages: messages, persists: newPersistWrites(), clock: time.Now, journal: started, events: events, notices: noticefeed.New(events, sessionOwners(store)), arrivals: signinwait.NewArrivals(), turnWaits: &signinwait.Failures{}, compaction: &compaction.Policy{}}
 	table.reviews = newReviewLoop(messages, lang, store, table.Seed)
 	table.relief = newDayRelief()
 	return table

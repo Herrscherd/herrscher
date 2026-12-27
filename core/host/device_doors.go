@@ -33,7 +33,7 @@ func (c deviceChannels) MayWatchEvents(principal authz.Principal) bool {
 }
 
 func (c deviceChannels) AttachEvents(conn net.Conn, lost func()) (func(), <-chan struct{}) {
-	return c.hub.eventSocket.Attach(conn, lost)
+	return c.hub.sessions.events.Attach(conn, lost)
 }
 
 func deviceSettings(cfg config.Config) devicelink.Settings {

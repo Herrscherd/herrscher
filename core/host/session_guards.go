@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/settings"
@@ -71,10 +70,7 @@ func (h *hub) operatorChannel() operatorChannel {
 }
 
 func (h *hub) announce(session string, notice contracts.Notice) {
-	if h.eventPublisher == nil || session == "" {
-		return
-	}
-	h.eventPublisher(session, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
+	h.sessions.notices.Announce(session, notice)
 }
 
 const (

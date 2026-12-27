@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/fleet/fleetcmd"
+	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -100,10 +101,10 @@ func configuredTailnetPort(messages *clitext.Messages) (int, error) {
 	return cfg.DeviceTailscale.Port, nil
 }
 
-func newHostWatch(store *state.State, dialer fleet.Dialer, notices *sessionNotices) *fleet.Watch {
+func newHostWatch(store *state.State, dialer fleet.Dialer, notices *noticefeed.Feed) *fleet.Watch {
 	answers := func(ctx context.Context, host fleet.Host) bool { return fleet.Answers(ctx, dialer, host) }
 	return fleet.NewWatch(store, answers, func(name string) {
-		notices.fleet(contracts.Notice{Code: contracts.CodeHostOffline, Args: []contracts.Arg{contracts.Text("Host", name)}})
+		notices.Fleet(contracts.Notice{Code: contracts.CodeHostOffline, Args: []contracts.Arg{contracts.Text("Host", name)}})
 	})
 }
 

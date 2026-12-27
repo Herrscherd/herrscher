@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/ciloop"
+	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -43,7 +44,7 @@ func reviewTrust() reviewloop.Trust {
 	return reviewloop.NewTrust(envx.List(envx.Getenv(envReviewAuthors)))
 }
 
-func newCILoop(messages *clitext.Messages, lang languageSource, store *state.State, notices *sessionNotices, seed func(session, task string) bool, notify func(session string, notice contracts.Notice) bool) *ciloop.Loop {
+func newCILoop(messages *clitext.Messages, lang languageSource, store *state.State, notices *noticefeed.Feed, seed func(session, task string) bool, notify func(session string, notice contracts.Notice) bool) *ciloop.Loop {
 	return ciloop.New(ciloop.Needs{
 		Messages: messages,
 		Language: languageOfSessions(store, lang),
@@ -51,7 +52,7 @@ func newCILoop(messages *clitext.Messages, lang languageSource, store *state.Sta
 		Seed:     seed,
 		Notify:   notify,
 		Red: func(session string, pull contracts.PullRequest, red ciloop.Red) {
-			notices.fleetAbout(session, red.Notice(session, pull))
+			notices.FleetAbout(session, red.Notice(session, pull))
 		},
 		Entropy: cryptorand.Reader,
 		Limit:   forgeLimit,

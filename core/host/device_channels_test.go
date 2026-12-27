@@ -32,7 +32,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
-	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -80,7 +79,6 @@ func newDeviceFixture(t *testing.T, clock func() time.Time) deviceFixture {
 		t.Fatal(err)
 	}
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, live: make(map[string]liveSession)})
-	h.eventSocket = eventsocket.New(h.eventJournal(), time.Now)
 	return deviceFixture{t: t, st: st, reg: reg, hub: h, clock: clock}
 }
 
@@ -453,7 +451,7 @@ func awaitLiveEvents(t *testing.T, h *hub, conn net.Conn) {
 		arrived <- err
 	}()
 	waitForDevice(t, func() bool {
-		h.eventSocket.Publish("s1", contracts.Event{T: eventwire.EventStatus, Text: "live"})
+		h.sessions.events.Publish("s1", contracts.Event{T: eventwire.EventStatus, Text: "live"})
 		select {
 		case err := <-arrived:
 			if err != nil {

@@ -12,9 +12,8 @@ import (
 )
 
 func TestProjectChangesEmitsTheEventOnTheSocketAndTellsTheGateways(t *testing.T) {
-	notices := &sessionNotices{}
 	var events []contracts.Event
-	notices.bind(func(_ string, event contracts.Event) { events = append(events, event) })
+	notices := noticesHeardBy(func(_ string, event contracts.Event) { events = append(events, event) })
 	var told []contracts.Notice
 	changes := projectChanges{notices: notices, tell: func(_ string, notice contracts.Notice) { told = append(told, notice) }}
 	notice := contracts.Notice{Code: contracts.CodeSessionProjectSet, Args: []contracts.Arg{contracts.Text("Name", "demo"), contracts.Text("Project", "lib")}}
@@ -34,7 +33,7 @@ func TestProjectChangesEmitsTheEventOnTheSocketAndTellsTheGateways(t *testing.T)
 
 func TestProjectChangesWithoutASocketStillTellsTheGateways(t *testing.T) {
 	var told int
-	changes := projectChanges{notices: &sessionNotices{}, tell: func(string, contracts.Notice) { told++ }}
+	changes := projectChanges{notices: unheardNotices(), tell: func(string, contracts.Notice) { told++ }}
 	changes.ProjectChanged("demo", "lib", contracts.Notice{Code: contracts.CodeSessionProjectSet})
 	if told != 1 {
 		t.Fatalf("gateways told %d times, want once", told)
@@ -45,7 +44,7 @@ func TestProjectChangesRelaysTheProjectEventToTheSessionGateways(t *testing.T) {
 	var relayed []contracts.Event
 	var relayedTo []string
 	changes := projectChanges{
-		notices: &sessionNotices{},
+		notices: unheardNotices(),
 		relay: func(session string, event contracts.Event) {
 			relayedTo = append(relayedTo, session)
 			relayed = append(relayed, event)
@@ -129,8 +128,7 @@ func TestProjectEventStillReachesTheGatewaysWhenTheTurnSaidElsewhere(t *testing.
 func TestProjectChangeOfASessionWithoutALiveDriverReachesNoGateway(t *testing.T) {
 	table := &sessionTable{}
 	var socket []contracts.Event
-	notices := &sessionNotices{}
-	notices.bind(func(_ string, event contracts.Event) { socket = append(socket, event) })
+	notices := noticesHeardBy(func(_ string, event contracts.Event) { socket = append(socket, event) })
 	changes := projectChanges{notices: notices, tell: func(session string, notice contracts.Notice) { table.Tell(t.Context(), session, notice) }, relay: func(session string, event contracts.Event) { table.Relay(t.Context(), session, event) }}
 
 	changes.ProjectChanged("ghost", "lib", contracts.Notice{Code: contracts.CodeSessionProjectSet})

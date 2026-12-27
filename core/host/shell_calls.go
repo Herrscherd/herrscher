@@ -119,10 +119,7 @@ func movesShells(event contracts.Event) bool {
 }
 
 func (h *hub) shellTap(session, incarnation string) func(contracts.Event) {
-	publish := eventTap(h.eventPublisher, session)
-	if publish == nil {
-		return nil
-	}
+	publish := eventTap(h.sessions.notices.Publish, session)
 	return func(event contracts.Event) {
 		if movesShells(event) {
 			h.followShells(incarnation, event)

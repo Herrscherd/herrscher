@@ -80,7 +80,7 @@ func coordinationCommands(name func(string) contracts.Name, lang languageSource,
 		Messages:    messages,
 		Coordinator: seedCoord.commanded,
 		Language:    language,
-		Publish:     sessions.notices.emit,
+		Publish:     sessions.notices.Publish,
 		WarnRefused: func(session, refusal string, cause error) {
 			spoken := language(session)
 			warnToCaused(messages, warnings, spoken, LocalizeError(messages, spoken, cause), clitext.WarnCoordinationRefused, clitext.Params{

@@ -45,7 +45,6 @@ func TestDaemonSeedPersistsTheUserAndAssistantTurn(t *testing.T) {
 	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	h.asked = consentOver(st, approvalTab)
-	h.eventPublisher = func(string, contracts.Event) {}
 	h.seedBackend = func(context.Context, state.Session) (contracts.Backend, error) {
 		return plainSeedBackend{}, nil
 	}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -406,7 +407,7 @@ func workspaceWithLocalCheckout(t *testing.T) string {
 func TestReposWithForgeNotConnectedListsLocalCheckoutsWithoutWarning(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	registerOnlyForgePlugin(t, testForgePlugin(notConnectedForge{}))
-	logs := captureLogs(t)
+	logs := warntest.CaptureDefaultLog(t)
 	h := newTestHub(t)
 	if err := h.st.SetWorkspace(workspaceWithLocalCheckout(t)); err != nil {
 		t.Fatal(err)
@@ -427,7 +428,7 @@ func TestReposWithForgeNotConnectedListsLocalCheckoutsWithoutWarning(t *testing.
 func TestReposWhenTheForgeFailsLogsAWarning(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	registerOnlyForgePlugin(t, testForgePlugin(failingForge{}))
-	logs := captureLogs(t)
+	logs := warntest.CaptureDefaultLog(t)
 	h := newTestHub(t)
 	h.forges = testConnectorHost(t, "octo", "gh-octo")
 	if err := h.st.SetWorkspace(workspaceWithLocalCheckout(t)); err != nil {

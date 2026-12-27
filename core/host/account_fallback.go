@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
@@ -74,12 +75,12 @@ func gatewayOfSession(gws []Deps, current home.Ref, gateways []string) (Deps, bo
 
 type gatewayNotices struct {
 	gateways   []Deps
-	socket     *sessionNotices
+	socket     *noticefeed.Feed
 	quiet      quiet.Gate
 	delivering *sync.WaitGroup
 }
 
-func newGatewayNotices(gateways []Deps, socket *sessionNotices) gatewayNotices {
+func newGatewayNotices(gateways []Deps, socket *noticefeed.Feed) gatewayNotices {
 	return gatewayNotices{gateways: gateways, socket: socket, delivering: &sync.WaitGroup{}}
 }
 

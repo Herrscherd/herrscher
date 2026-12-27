@@ -64,9 +64,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	sup.SetFailureSink(func(supervisor.Session, supervisor.Stage, error) {})
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
-	events := eventsocket.New(h.eventJournal(), time.Now)
-	defer events.Close()
-	h.eventPublisher = events.Publish
+	defer h.sessions.events.Close()
 	dispatch := func(args ...string) {
 		t.Helper()
 		if _, err := h.Dispatch(WithLocalOperator(t.Context()), args); err != nil {
@@ -74,7 +72,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 		}
 	}
 	dispatch("session", "touch")
-	events.Publish("old", contracts.Event{T: eventwire.EventHuman, Text: "q"})
+	h.sessions.events.Publish("old", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	dispatch("session", "rename", "--name", "old", "--to", "new")
 	dispatch("session", "archive", "--name", "gone")
 	journal := h.eventJournal()

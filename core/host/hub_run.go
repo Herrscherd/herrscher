@@ -275,7 +275,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	stopFleet := startFleetWatches(
 		ctx,
 		newHostWatch(store, dialer, sessions.notices),
-		usage.NewQuotaWatch(options.usage.Limits, sessions.notices.fleet),
+		usage.NewQuotaWatch(options.usage.Limits, sessions.notices.Fleet),
 		newSkillWatch(options.memorySource(messages), sessions.notices),
 	)
 	defer stopFleet()
@@ -388,7 +388,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		Messages: messages,
 		Language: options.languageSource(),
 		Now:      clock,
-		Announce: sessions.notices.fleet,
+		Announce: sessions.notices.Fleet,
 		Log:      log,
 		Targets:  settings.issueTargets,
 	})

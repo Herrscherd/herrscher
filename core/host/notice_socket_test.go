@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
 
@@ -25,11 +26,21 @@ func (r *socketRecorder) record(session string, event contracts.Event) {
 	r.events = append(r.events, publishedEvent{session: session, event: event})
 }
 
-func (r *socketRecorder) sink() *sessionNotices {
-	socket := &sessionNotices{}
-	socket.bind(r.record)
-	return socket
+type noticeAudience func(session string, event contracts.Event)
+
+func (a noticeAudience) Publish(session string, event contracts.Event) { a(session, event) }
+
+func (noticeAudience) Listening() bool { return true }
+
+func noticesHeardBy(heard func(session string, event contracts.Event)) *noticefeed.Feed {
+	return noticefeed.New(noticeAudience(heard), sessionOwners(nil))
 }
+
+func unheardNotices() *noticefeed.Feed {
+	return noticesHeardBy(func(string, contracts.Event) {})
+}
+
+func (r *socketRecorder) sink() *noticefeed.Feed { return noticesHeardBy(r.record) }
 
 func assertNoticeOnSocket(t *testing.T, r *socketRecorder, code contracts.Code) {
 	t.Helper()

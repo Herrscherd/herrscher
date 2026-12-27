@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"maps"
 	"os"
@@ -12,9 +11,10 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/state/mcpview"
+	"github.com/Herrscherd/herrscher/core/memorylink"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -59,7 +59,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
-	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 	"github.com/Herrscherd/herrscher/core/language"
@@ -174,7 +173,7 @@ func mountStateFamilies(reg *cli.Registry, messages *clitext.Messages, options O
 	return reg.MountNative(worktreeNode, serviceNode, forgeNode)
 }
 
-func buildRegistry(ctx context.Context, admins channelAdmins, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []ContributedFamily, reg *cli.Registry, approvals *approvaldesk.Desk, sessions *sessionTable) (hostDeps, error) {
+func buildRegistry(ctx context.Context, admins channelAdmins, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, reg *cli.Registry, approvals *approvaldesk.Desk, sessions *sessionTable) (hostDeps, error) {
 	options = withOperatorLanguage(options).withModels(sessions.messages)
 	partDir := filepath.Dir(options.StatePath)
 	worktrees := worktree.NewWorktreer(sessions.messages, instID)
@@ -368,22 +367,8 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	if err != nil {
 		return hostDeps{}, err
 	}
-	err = admitPluginVerbs(options.ContributedRefusals, options, sessions)
-	if err != nil {
-		return hostDeps{}, err
-	}
-	err = admitPluginVerbs(mountPluginMemoryCommands(reg, sessions.messages, contracts.Default.Plugins(), sessions.memories), options, sessions)
-	if err != nil {
-		return hostDeps{}, err
-	}
-	families, claimedErr := setAsideConnectorFamilies(sessions.messages, extra, carried.families.Names())
-	err = admitPluginVerbs(claimedErr, options, sessions)
-	if err != nil {
-		return hostDeps{}, err
-	}
-	err = admitPluginVerbs(mountContributedFamilies(sessions.messages, reg, families), options, sessions)
-	if err != nil {
-		return hostDeps{}, err
+	for _, refusal := range plugincmd.Mount(reg, plugincmd.Needs{Gateways: options.GatewayCommands, Plugins: contracts.Default.Plugins(), Lend: memorylink.Lend(sessions.memories), ConnectorFamilies: carried.families.Names()}) {
+		warnHostError(options.Warnings, sessions.messages, options.languageSource(), refusal)
 	}
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
 	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, lifecycle: living, announced: announced, folders: folders, homes: homes, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, infos: infos, notices: notices, connectors: carried, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
@@ -423,40 +408,6 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 		return err
 	}
 	return mountOrganisations(reg, organisationHost{messages: sessions.messages, lang: options.live.Get, store: hostState, relay: &sessions.relay, ledger: options.ledger})
-}
-
-func mountContributedFamilies(messages *clitext.Messages, reg *cli.Registry, families []ContributedFamily) error {
-	var refused []error
-	for index := range families {
-		if err := reg.Mount(contracts.PluginRoot(), families[index].Node); err != nil {
-			refused = append(refused, pluginMountRefusal(messages, families[index].Kind, err))
-		}
-	}
-	return errors.Join(refused...)
-}
-
-func pluginMountRefusal(messages *clitext.Messages, kind string, err error) error {
-	if _, typed := errors.AsType[*pluginMemoryFamilyError](err); typed {
-		return err
-	}
-	if errors.Is(err, contracts.ErrPluginFamily) {
-		return &pluginKindReservedError{messages: messages, Kind: kind}
-	}
-	return &pluginRefusedError{Kind: kind, Reason: err}
-}
-
-func setAsideConnectorFamilies(messages *clitext.Messages, families []ContributedFamily, connectorFamilies []string) ([]ContributedFamily, error) {
-	var kept []ContributedFamily
-	var refused []error
-	for index := range families {
-		kind := families[index].Kind
-		if !slices.Contains(connectorFamilies, kind) {
-			kept = append(kept, families[index])
-			continue
-		}
-		refused = append(refused, &pluginKindClaimedError{messages: messages, Kind: kind})
-	}
-	return kept, errors.Join(refused...)
 }
 
 func newRegistry(messages *clitext.Messages) *cli.Registry {
@@ -533,7 +484,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	reg := newRegistry(messages)
 	sessions := newSessionTable(messages, options.live.Get, hostState)
 	approvals := newApprovals(messages, options.languageSource(), options.Warnings, hostState, sessions, reg.Index())
-	_, err = buildRegistry(ctx, channelAdminsOf(gws, hostState.Home), options, hostState, sup, instID, nil, reg, approvals, sessions)
+	_, err = buildRegistry(ctx, channelAdminsOf(gws, hostState.Home), options, hostState, sup, instID, reg, approvals, sessions)
 	if err != nil {
 		return nil, err
 	}
@@ -612,51 +563,6 @@ func pluginFamilies(reg *cli.Registry) []string {
 		families[leaves[index].Path[0]] = true
 	}
 	return slices.Sorted(maps.Keys(families))
-}
-
-func admitPluginVerbs(err error, options Options, sessions *sessionTable) error {
-	refusals, hard := splitPluginRefusals(err)
-	for _, refusal := range refusals {
-		warnPluginRefusal(options.Warnings, sessions.messages, options.languageSource(), refusal)
-	}
-	return hard
-}
-
-func warnPluginRefusal(out io.Writer, messages *clitext.Messages, lang languageSource, err error) {
-	refused, typed := errors.AsType[*pluginRefusedError](err)
-	if !typed {
-		warnHostError(out, messages, lang, err)
-		return
-	}
-	obs.LogWriteFailure(fmt.Fprintln(warnsink.Writer(out), refused.Phrase(messages, i18n.Resolve(lang()))))
-}
-
-func isPluginRefusal(err error) bool {
-	_, isReserved := errors.AsType[*pluginKindReservedError](err)
-	_, isClaimed := errors.AsType[*pluginKindClaimedError](err)
-	_, isMemoryFamily := errors.AsType[*pluginMemoryFamilyError](err)
-	_, isRefused := errors.AsType[*pluginRefusedError](err)
-	return isReserved || isClaimed || isMemoryFamily || isRefused
-}
-
-func splitPluginRefusals(err error) ([]error, error) {
-	if err == nil {
-		return nil, nil
-	}
-	joined, isJoin := err.(interface{ Unwrap() []error })
-	if !isJoin {
-		if isPluginRefusal(err) {
-			return []error{err}, nil
-		}
-		return nil, err
-	}
-	var refusals, hard []error
-	for _, branch := range joined.Unwrap() {
-		branchRefusals, branchHard := splitPluginRefusals(branch)
-		refusals = append(refusals, branchRefusals...)
-		hard = append(hard, branchHard)
-	}
-	return refusals, errors.Join(hard...)
 }
 
 func (options Options) configuredLanguage() func() (string, error) {

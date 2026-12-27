@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"slices"
+
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
 // Refresh writes again the folder of the session named name from the MCP registry, under the scope the session has now.
@@ -30,7 +32,7 @@ func (d *Desk) refresh(ctx context.Context, name string) error {
 	}
 	profile, known := d.needs.Agents.Get(session.Agent)
 	if !known {
-		return &UnknownAgentError{Name: session.Agent}
+		return &agent.UnknownError{Name: session.Agent}
 	}
 	launch, err := d.needs.Sessions.Launch(ctx, name)
 	if err != nil {

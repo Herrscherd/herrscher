@@ -27,6 +27,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 	"github.com/Herrscherd/herrscher/core/memorylink"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 )
 
 const sharedProjectKey = "projects/shop/api"
@@ -52,9 +53,7 @@ func memoryCommandRegistry(t *testing.T, st *state.State, source memorylink.Sour
 	}
 	memory := contracts.Family(mustName(t, "memory"), contracts.RoleOperator,
 		contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))
-	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{memoryPluginOf(memory)}, source); err != nil {
-		t.Fatal(err)
-	}
+	mountPlugins(t, reg, plugincmd.Needs{Plugins: []contracts.Plugin{memoryPluginOf(memory)}, Lend: memorylink.Lend(source)})
 	return reg
 }
 

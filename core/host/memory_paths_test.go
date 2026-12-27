@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/memorylink"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 )
 
 const remoteSkillKey = "skill/from-the-remote-vault"
@@ -85,9 +86,7 @@ func probingPlugin(t *testing.T) contracts.Plugin {
 func searchThroughAPluginVerb(t *testing.T, source memorylink.Source) (string, error) {
 	t.Helper()
 	reg := memoryRegistry(t)
-	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{probingPlugin(t)}, source); err != nil {
-		t.Fatal(err)
-	}
+	mountPlugins(t, reg, plugincmd.Needs{Plugins: []contracts.Plugin{probingPlugin(t)}, Lend: memorylink.Lend(source)})
 	return dispatchText(t.Context(), reg, []string{"memory", "probe"})
 }
 

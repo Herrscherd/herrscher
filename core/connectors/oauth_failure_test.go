@@ -1,4 +1,4 @@
-package host
+package connectors_test
 
 import (
 	"fmt"
@@ -28,16 +28,16 @@ func TestEveryOAuthSignInFailureHasItsOwnCatalogKey(t *testing.T) {
 	}
 	seen := make(map[clitext.Key]bool)
 	for _, tc := range cases {
-		key, known := OAuthSignInKey(fmt.Errorf("wrapped: %w", tc.sentinel))
+		key, known := connectors.SignInFailureKey(fmt.Errorf("wrapped: %w", tc.sentinel))
 		if !known || key != tc.key {
-			t.Fatalf("OAuthSignInKey(%v) = %q, %v, want %q", tc.sentinel, key, known, tc.key)
+			t.Fatalf("connectors.SignInFailureKey(%v) = %q, %v, want %q", tc.sentinel, key, known, tc.key)
 		}
 		if seen[key] {
 			t.Fatalf("key %q is shared by two sentinels", key)
 		}
 		seen[key] = true
 	}
-	if _, known := OAuthSignInKey(connectors.ErrNotOAuthKind); known {
+	if _, known := connectors.SignInFailureKey(connectors.ErrNotOAuthKind); known {
 		t.Fatal("an error that is not a browser sign in failure got a key")
 	}
 }

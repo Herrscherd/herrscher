@@ -24,7 +24,7 @@ var (
 	// ErrNotApprover reports a caller who answers an access question without managing its connection.
 	ErrNotApprover = localized.NewSentinel(clitext.HostFaultAccessNotOwner, "herrscher: only the owner of this connection, or a holder of the manage right, answers its access question")
 	// ErrNoQuestion reports an answer to a question that is not waiting for one.
-	ErrNoQuestion = errors.New("herrscher: no access question waits under that identifier")
+	ErrNoQuestion = localized.NewSentinel(clitext.HostFaultNoPendingChoice, "herrscher: no access question waits under that identifier")
 )
 
 // AccessLedger keeps the answers to access questions. TakeOnceGrant spends a single use and returns it, RestoreOnceGrant gives it back, and ConnectionApprovers are the persons who answer for a connection.

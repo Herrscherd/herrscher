@@ -13,24 +13,25 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 )
 
-func pluginKindFamily(t *testing.T, kind string) ContributedFamily {
+func pluginKindFamily(t *testing.T, kind string) plugincmd.Family {
 	t.Helper()
 	read := contracts.Leaf(mustName(t, "read"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.DataResult("ok"), nil
 	}).Access(contracts.ResourceConnection)
-	return ContributedFamily{Kind: kind, Node: contracts.Family(mustName(t, kind), contracts.RoleOperator, read)}
+	return plugincmd.Family{Kind: kind, Node: contracts.Family(mustName(t, kind), contracts.RoleOperator, read)}
 }
 
-func buildRegistryWithPluginFamilies(t *testing.T, warnings io.Writer, families ...ContributedFamily) (*cli.Registry, error) {
+func buildRegistryWithPluginFamilies(t *testing.T, warnings io.Writer, families ...plugincmd.Family) (*cli.Registry, error) {
 	t.Helper()
 	ctx := t.Context()
 	dir := t.TempDir()
 	store := state.NewState(filepath.Join(dir, "state.json"))
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan", Language: i18n.English, Warnings: warnings}
-	reg, _, err := buildTestRegistry(ctx, options, store, sup, families, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan", Language: i18n.English, Warnings: warnings, GatewayCommands: plugincmd.Collected{Families: families}}
+	reg, _, err := buildTestRegistry(ctx, options, store, sup, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
 	return reg, err
 }
 

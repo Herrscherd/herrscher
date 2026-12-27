@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -111,7 +112,7 @@ func forgeNeeds(messages *clitext.Messages, lang languageSource, store *state.St
 		Desk:            desk,
 		Language:        languageOfSessions(store, lang),
 		CallerLanguage:  lang,
-		UnknownSession:  func(session string) error { return &NotFoundError{Kind: kindSession, Name: session} },
+		UnknownSession:  func(session string) error { return &roster.NotFoundError{Name: session} },
 		Listed:          accessview.Of(store).Listed,
 		Template:        func(session string) worktreerules.Template { return store.SessionWorktreeRules(session).Template() },
 		ProjectTemplate: func(project string) worktreerules.Template { return store.ProjectWorktreeRules(project).Template() },

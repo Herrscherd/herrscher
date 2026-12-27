@@ -22,9 +22,9 @@ func (c *closingTalker) Close(context.Context) error {
 func TestBindingKeepsTheRawGatewayAsItsCloser(t *testing.T) {
 	gateway := &closingTalker{}
 
-	gws, closers, _, err := bindGateways([]host.Deps{{Gateway: gateway}})
-	if err != nil {
-		t.Fatalf("bind: %v", err)
+	gws, closers, commands := bindGateways([]host.Deps{{Gateway: gateway}})
+	if len(commands.Refused) != 0 {
+		t.Fatalf("bind: %v", commands.Refused)
 	}
 	if _, ok := gws[0].Gateway.(contracts.GatewayCloser); ok {
 		t.Fatal("the degraded gateway is expected to hide Close; the test proves nothing otherwise")

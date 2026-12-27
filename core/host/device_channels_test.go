@@ -255,7 +255,7 @@ func TestAStuckTailscaledIsNamedWithItsRemedyAndItsDeadline(t *testing.T) {
 	stuck := &tailscale.TimeoutError{After: 5 * time.Second, Err: tailscale.ErrTimeout}
 	err := messages.CausedFailure(i18n.English, stuck, clitext.ServeDeviceTailscale, nil)
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		text := localizeResolvedHostError(messages, lang, err).Error()
+		text := LocalizeError(messages, lang, err).Error()
 		for _, want := range []string{"tailscale status", "deviceTailscale", clitext.FormatDuration(lang, stuck.After)} {
 			if !strings.Contains(text, want) {
 				t.Errorf("%s text for a silent tailscaled = %q, want %q", lang, text, want)

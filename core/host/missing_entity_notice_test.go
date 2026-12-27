@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
 
@@ -31,7 +32,7 @@ func renderAcrossSocket(t *testing.T, serverErr error, lang i18n.Language) strin
 }
 
 func TestSessionNotFoundCrossesTheSocketInTheCallerLanguage(t *testing.T) {
-	notFound := &NotFoundError{Kind: kindSession, Name: "revue"}
+	notFound := &roster.NotFoundError{Name: "revue"}
 	if got, want := renderAcrossSocket(t, notFound, i18n.French), "session « revue » introuvable"; got != want {
 		t.Fatalf("fr = %q, want %q", got, want)
 	}
@@ -50,68 +51,10 @@ func TestSessionLimitCrossesTheSocketInTheCallerLanguage(t *testing.T) {
 	}
 }
 
-func TestNotFoundKindsRouteToTheirDedicatedCodes(t *testing.T) {
-	cases := []struct {
-		kind string
-		want contracts.Code
-	}{
-		{kindSession, contracts.CodeSessionNotFound},
-		{kindAgent, contracts.CodeAgentNotFound},
-		{kindProject, contracts.CodeEntityNotFound},
-	}
-	for _, tc := range cases {
-		if got := (&NotFoundError{Kind: tc.kind, Name: "x"}).Notice().Code; got != tc.want {
-			t.Fatalf("kind %q routed to %s, want %s", tc.kind, got.Key(), tc.want.Key())
-		}
-	}
-}
-
 func describeNoticeArgs(args []contracts.Arg) []string {
 	out := make([]string, 0, len(args))
 	for _, a := range args {
 		out = append(out, fmt.Sprintf("%s/%d=%v", a.Name(), a.Kind(), a.Value()))
 	}
 	return out
-}
-
-func TestNotFoundAndUnknownNoticesCarryTheirArgsAndEnglishText(t *testing.T) {
-	cases := []struct {
-		name     string
-		err      *NotFoundError
-		text     string
-		wantCode contracts.Code
-		wantArgs []string
-	}{
-		{"session", &NotFoundError{Kind: kindSession, Name: "revue"}, `no session named "revue"`, contracts.CodeSessionNotFound, []string{"Name/1=revue"}},
-		{"agent", &NotFoundError{Kind: kindAgent, Name: "revue"}, `no agent named "revue"`, contracts.CodeAgentNotFound, []string{"Name/1=revue"}},
-		{"generic", &NotFoundError{Kind: kindProject, Name: "x"}, `no project named "x"`, contracts.CodeEntityNotFound, []string{"Kind/1=project", "Name/1=x"}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := tc.err.Error(); got != tc.text {
-				t.Fatalf("Error() = %q, want %q", got, tc.text)
-			}
-			notice := tc.err.Notice()
-			if notice.Code != tc.wantCode {
-				t.Fatalf("code = %s, want %s", notice.Code.Key(), tc.wantCode.Key())
-			}
-			if fmt.Sprint(describeNoticeArgs(notice.Args)) != fmt.Sprint(tc.wantArgs) {
-				t.Fatalf("args = %v, want %v", describeNoticeArgs(notice.Args), tc.wantArgs)
-			}
-		})
-	}
-}
-
-func TestUnknownNoticesCarryTheirArgsAndEnglishText(t *testing.T) {
-	agent := &UnknownError{Kind: kindAgent, Name: "revue"}
-	if got, want := agent.Error(), `unknown agent "revue"`; got != want {
-		t.Fatalf("Error() = %q, want %q", got, want)
-	}
-	if notice := agent.Notice(); notice.Code != contracts.CodeUnknownAgent || fmt.Sprint(describeNoticeArgs(notice.Args)) != fmt.Sprint([]string{"Name/1=revue"}) {
-		t.Fatalf("agent notice = %s %v", notice.Code.Key(), describeNoticeArgs(notice.Args))
-	}
-	other := &UnknownError{Kind: kindProject, Name: "w1"}
-	if notice := other.Notice(); notice.Code != contracts.CodeEntityUnknown || fmt.Sprint(describeNoticeArgs(notice.Args)) != fmt.Sprint([]string{"Kind/1=project", "Name/1=w1"}) {
-		t.Fatalf("generic notice = %s %v", notice.Code.Key(), describeNoticeArgs(notice.Args))
-	}
 }

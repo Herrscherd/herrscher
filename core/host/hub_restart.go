@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -12,7 +13,7 @@ import (
 func (h *hub) RestartBridge(name string) error {
 	sess, ok := h.st.FindSession(name)
 	if !ok {
-		return &NotFoundError{Kind: kindSession, Name: name}
+		return &roster.NotFoundError{Name: name}
 	}
 	if !h.isLive(name) || h.restartBridge == nil {
 		return nil
@@ -26,7 +27,7 @@ func (h *hub) RestartBridge(name string) error {
 func (h *hub) RestartWithResume(name, token string) error {
 	sess, ok := h.st.FindSession(name)
 	if !ok {
-		return &NotFoundError{Kind: kindSession, Name: name}
+		return &roster.NotFoundError{Name: name}
 	}
 	if err := h.refuseClosingSession(sess); err != nil {
 		return err

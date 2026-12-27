@@ -5,8 +5,10 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
@@ -43,6 +45,7 @@ func TestNewResolverFailsClosedOnHalfConfig(t *testing.T) {
 	if len(half.Missing) != 2 {
 		t.Fatalf("missing = %v, want the CA and the certificate", half.Missing)
 	}
+	requireFrench(t, err, "configuré à moitié", transport.EnvTLSCA)
 }
 
 func setTLSEnvEmpty(t *testing.T) {
@@ -63,5 +66,26 @@ func TestNewResolverNamesTheCAFileItCannotUse(t *testing.T) {
 	var refused *transport.CAFileError
 	if !errors.As(err, &refused) || refused.File != unusable {
 		t.Fatalf("NewResolver = %v, want a *CAFileError naming %s", err, unusable)
+	}
+	requireFrench(t, err, "ne contient aucun certificat utilisable", unusable)
+}
+
+func requireFrench(t *testing.T, err error, wants ...string) {
+	t.Helper()
+	text, translated := clitext.NewMessages().ErrorText(i18n.French, err)
+	if !translated {
+		t.Fatalf("%v has no French text", err)
+	}
+	for _, want := range wants {
+		if !strings.Contains(text, want) {
+			t.Errorf("told %q, want it to name %q", text, want)
+		}
+	}
+}
+
+func TestExplainTLSLeavesEveryOtherErrorAsItIs(t *testing.T) {
+	other := errors.New("port already bound")
+	if got := ExplainTLS(other); !errors.Is(got, other) || got.Error() != other.Error() {
+		t.Fatalf("ExplainTLS = %v, want the error untouched", got)
 	}
 }

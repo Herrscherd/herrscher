@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/internal/state/postureview"
@@ -41,7 +42,7 @@ func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, lang lang
 		},
 		RatesRisk:      newRiskRater(messages).Configured,
 		LearnedSkills:  learnedSkillsEnvironment,
-		UnknownSession: func(session string) error { return &NotFoundError{Kind: kindSession, Name: session} },
+		UnknownSession: func(session string) error { return &roster.NotFoundError{Name: session} },
 		Resume:         sessions.resumeParkedTurns,
 		Now:            time.Now,
 		Log:            hostState.Log(),

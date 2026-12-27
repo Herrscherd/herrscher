@@ -36,7 +36,7 @@ func TestARefusedSessionIsNamedInEachLanguage(t *testing.T) {
 
 func TestAnUnknownAgentIsRefused(t *testing.T) {
 	_, err := newBench(t, "").desk().Provision(t.Context(), provision.Request{Session: provision.Session{Name: "demo", Agent: "ghost", Folder: t.TempDir()}, Launch: launchingBanyan})
-	if unknown, ok := errors.AsType[*provision.UnknownAgentError](err); !ok || unknown.Name != "ghost" {
+	if unknown, ok := errors.AsType[*agent.UnknownError](err); !ok || unknown.Name != "ghost" {
 		t.Fatalf("Provision = %v, want the unknown agent named", err)
 	}
 }

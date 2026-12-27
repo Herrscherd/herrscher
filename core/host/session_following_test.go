@@ -68,7 +68,7 @@ func followedRegistry(t *testing.T, recorded state.Session, onArchive func(sessi
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(t.TempDir(), "state.json"), DefaultCmd: "banyan"}
 	sup := supervisor.NewSupervisor(t.Context(), "/nonexistent/herrscher", testRuntime(t), nil)
 	reg := newRegistry(clitext.NewMessages())
-	if _, err := buildRegistry(t.Context(), channelAdminsOf(sessions.gateways, home.Ref{}), options, st, sup, "", nil, reg, testApprovals(t), sessions); err != nil {
+	if _, err := buildRegistry(t.Context(), channelAdminsOf(sessions.gateways, home.Ref{}), options, st, sup, "", reg, testApprovals(t), sessions); err != nil {
 		t.Fatal(err)
 	}
 	return reg, st

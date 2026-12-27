@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/checkpointcmd"
 	"github.com/Herrscherd/herrscher/core/internal/localreview/localreviewcmd"
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit/gitcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -28,7 +29,7 @@ func sessionRepoCommands(messages *clitext.Messages, lang languageSource, store 
 		return nil, err
 	}
 	reviews := newLocalReviews(store)
-	unknownSession := func(session string) error { return &NotFoundError{Kind: kindSession, Name: session} }
+	unknownSession := func(session string) error { return &roster.NotFoundError{Name: session} }
 	checkouts, err := gitcmd.SessionCommands(gitcmd.Needs{
 		Messages:       messages,
 		Language:       lang,

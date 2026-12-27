@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -15,20 +14,6 @@ import (
 
 // ErrBusy is returned when another MCP change keeps the folders of the sessions until the operation deadline.
 var ErrBusy = localized.NewSentinel(clitext.HostErrMCPBusy, "another MCP change is still running: wait for it to finish, then run the command again")
-
-// UnknownAgentError reports a session whose agent is not registered.
-type UnknownAgentError struct {
-	Name string
-}
-
-func (e *UnknownAgentError) Error() string {
-	return fmt.Sprintf("unknown agent %q: create it with `agent create %s`", e.Name, e.Name)
-}
-
-// Notice returns the notice that renders UnknownAgentError in the caller's language.
-func (e *UnknownAgentError) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeUnknownAgent, Args: []contracts.Arg{contracts.Text("Name", e.Name)}}
-}
 
 // RefreshError reports a session whose folder could not be written again after a change of the MCP sets.
 type RefreshError struct {

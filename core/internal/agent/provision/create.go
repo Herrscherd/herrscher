@@ -40,7 +40,7 @@ func (d *Desk) provisionAgent(ctx context.Context, request Request) (Outcome, er
 	session := request.Session
 	profile, known := d.needs.Agents.Get(session.Agent)
 	if !known {
-		return Outcome{}, &UnknownAgentError{Name: session.Agent}
+		return Outcome{}, &agent.UnknownError{Name: session.Agent}
 	}
 	launch, err := request.Launch(ctx, profile)
 	if err != nil {

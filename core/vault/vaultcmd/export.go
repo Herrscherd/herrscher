@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
@@ -24,7 +25,7 @@ const (
 const maxExportBytes = 4 << 20
 
 // ErrExportOut reports a vault export the daemon was asked to write to a file.
-var ErrExportOut = errors.New("the export file is written by the client; the daemon does not write files for vault export --out")
+var ErrExportOut = localized.NewSentinel(clitext.HostFaultVaultExportOut, "the export file is written by the client; the daemon does not write files for vault export --out")
 
 func exportLeaf(path contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
 	return contracts.Leaf(path, contracts.EffectAdmin, run).Role(contracts.RoleOwner).HumanDecides(cli.AlwaysHuman).Access(resource).

@@ -305,7 +305,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	options.keys = keys
 	options.fallback = accountFallbackFor(cfg, options.usage, tokenDefaultOf(store))
 	sessions.gateways = gws
-	deps, err := buildRegistry(ctx, channelAdminsOf(gws, store.Home), options, store, sup, instID, options.ContributedFamilies, reg, approvals, sessions)
+	deps, err := buildRegistry(ctx, channelAdminsOf(gws, store.Home), options, store, sup, instID, reg, approvals, sessions)
 	if err != nil {
 		return messages.CausedFailure(i18n.English, err, clitext.ServeRegistry, nil)
 	}

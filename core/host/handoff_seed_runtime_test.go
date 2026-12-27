@@ -60,7 +60,7 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 		t.Fatal(err)
 	}
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: statePath}, st, sup, nil, approvalTab, sessionTab)
+	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: statePath}, st, sup, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}

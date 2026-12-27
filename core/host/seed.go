@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/oneshot"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -82,7 +83,7 @@ func oneShotSeedRuntimeFrom(ctx context.Context, sessions *sessionTable) oneShot
 func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, task, turnID string, runtime oneShotSeedRuntime) (string, error) {
 	sess, ok := store.FindSession(name)
 	if !ok {
-		return "", &NotFoundError{Kind: kindSession, Name: name}
+		return "", &roster.NotFoundError{Name: name}
 	}
 	if sess.Archived {
 		return "", errSeedArchivedSession

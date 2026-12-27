@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -561,8 +562,8 @@ func goldenParseLines(t *testing.T, reg *cli.Registry, keys []string, paths map[
 		lines = append(lines, fmt.Sprintf("export-file\t%s\tto=%q out=%q rest=%q\terr=%s", strings.Join(argv, " "), input.Get(vaultcmd.ParamTo), input.Get(vaultcmd.ParamOut), input.Rest, goldenErrorType(err)))
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		claimed := &pluginKindClaimedError{messages: clitext.NewMessages(), Kind: "golden-kind"}
-		lines = append(lines, fmt.Sprintf("plugin-kind\t%s\t%s", lang, claimed.Phrase(claimed.messages, lang)))
+		claimed := &plugincmd.KindClaimedError{Kind: "golden-kind"}
+		lines = append(lines, fmt.Sprintf("plugin-kind\t%s\t%s", lang, claimed.Phrase(clitext.NewMessages(), lang)))
 	}
 	return lines
 }

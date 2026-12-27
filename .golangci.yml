@@ -319,6 +319,9 @@ linters:
       - path: ^core/(internal/devices/devicescmd/family|host/device_refusal_text)_test\.go$
         linters: [misspell]
         text: "^`appareil` is a misspelling"
+      - path: ^core/plugincmd/errors_test\.go$
+        linters: [misspell]
+        text: "^`commandes` is a misspelling"
       - path: ^core/startupsecret/startupsecret\.go$
         linters: [gosec]
         text: "^G101:"

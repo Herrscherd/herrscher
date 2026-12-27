@@ -30,8 +30,6 @@ func TestErrorsIsSurvivesATypedNilResolveError(t *testing.T) {
 func typedNilLocalizables() []error {
 	return []error{
 		(*localized.Error)(nil),
-		(*pluginKindReservedError)(nil),
-		(*pluginKindClaimedError)(nil),
 		(*memorylink.ResolveError)(nil),
 	}
 }

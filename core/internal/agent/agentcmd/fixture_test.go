@@ -26,7 +26,9 @@ const (
 	stoppedGateway = "other"
 
 	cedarModel = "gw-cedar-1"
-	knownHost  = "vps-1"
+
+	pendingApprovals = 2
+	knownHost        = "vps-1"
 )
 
 var (
@@ -73,10 +75,11 @@ func newDesk(t *testing.T, tokenHolders ...string) *desk {
 		lang:     i18n.English,
 	}
 	err := agentcmd.Mount(opened.reg, agentcmd.Needs{
-		Messages: clitext.NewMessages(),
-		Language: func() i18n.Language { return opened.lang },
-		Plugin:   opened.invoke,
-		Soul:     opened.drafter,
+		Messages:   clitext.NewMessages(),
+		Language:   func() i18n.Language { return opened.lang },
+		Plugin:     opened.invoke,
+		BotPending: func(string, string) int { return pendingApprovals },
+		Soul:       opened.drafter,
 		Memories: func(_ context.Context, name string) (int, bool) {
 			count, known := opened.memories[name]
 			return count, known

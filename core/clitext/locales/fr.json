@@ -17115,5 +17115,85 @@
     "id": "cli.session.no_turn",
     "description": "Refus de session interrupt : Name nomme une session qui n'a aucun tour en cours",
     "other": "la session « {{.Name}} » n'a aucun tour en cours"
+  },
+  {
+    "id": "cli.usage.bot.verbs",
+    "description": "Ligne d'aide : les verbes de bot",
+    "other": "règles de réponse des agents par passerelle (list, set)"
+  },
+  {
+    "id": "cli.help.cmd.bot.list",
+    "description": "Aide de la commande bot list",
+    "other": "liste les bots de chaque agent et la réponse de chacun sur chaque passerelle"
+  },
+  {
+    "id": "cli.help.cmd.bot.set",
+    "description": "Aide de la commande bot set",
+    "other": "règle la réponse d'un agent sur une passerelle ; un réglage omis garde sa valeur"
+  },
+  {
+    "id": "cli.help.param.bot.set.name",
+    "description": "Aide du paramètre --name de la commande bot set",
+    "other": "l'agent"
+  },
+  {
+    "id": "cli.help.param.bot.set.gateway",
+    "description": "Aide du paramètre --gateway de la commande bot set",
+    "other": "la passerelle du bot"
+  },
+  {
+    "id": "cli.help.param.bot.set.active",
+    "description": "Aide du paramètre --active de la commande bot set",
+    "other": "{{.Choices}} ; off reste muet devant chaque message"
+  },
+  {
+    "id": "cli.help.param.bot.set.answers_to",
+    "description": "Aide du paramètre --answers-to de la commande bot set",
+    "other": "{{.Choices}}, séparés par des virgules ; vide ne répond à rien"
+  },
+  {
+    "id": "cli.help.param.bot.set.hourly",
+    "description": "Aide du paramètre --hourly de la commande bot set",
+    "other": "messages acceptés par heure pour chaque personne ; 0 retire la limite"
+  },
+  {
+    "id": "cli.help.param.bot.set.per_minute",
+    "description": "Aide du paramètre --per-minute de la commande bot set",
+    "other": "messages acceptés par minute, toutes personnes confondues ; 0 retire la limite"
+  },
+  {
+    "id": "cli.help.param.bot.set.daily",
+    "description": "Aide du paramètre --daily de la commande bot set",
+    "other": "dollars que le bot peut dépenser par jour, compté depuis minuit local ; 0 retire le plafond"
+  },
+  {
+    "id": "cli.host.bot.set",
+    "description": "Réponse d'une commande de l'hôte, règle de bot fixée",
+    "other": "bot de {{.Name}} sur {{.Gateway}} mis à jour."
+  },
+  {
+    "id": "cli.host.err.bot_value",
+    "description": "Réponse d'une commande de l'hôte, valeur de bot refusée",
+    "other": "{{.Field}} accepte {{.Choices}}, pas {{.Value}}"
+  },
+  {
+    "id": "cli.host.err.bot_gateway",
+    "description": "Réponse d'une commande de l'hôte, passerelle de bot inconnue",
+    "other": "la passerelle {{.Gateway}} ne tourne pas ici, utilise {{.Choices}}"
+  },
+  {
+    "id": "cli.host.err.bot_nothing",
+    "description": "Réponse d'une commande de l'hôte, rien à régler",
+    "other": "rien à régler : donne --active, --answers-to, --hourly, --per-minute ou --daily"
+  },
+  {
+    "id": "cli.host.err.bot_whole",
+    "description": "Réponse d'une commande de l'hôte, limite de bot qui n'est pas un entier à partir de 0, Field nomme l'option, Value le texte donné",
+    "other": "{{.Field}} accepte un nombre entier à partir de 0, pas {{.Value}}"
+  },
+  {
+    "id": "cli.host.err.bot_amount",
+    "description": "Réponse d'une commande de l'hôte, plafond journalier de bot qui n'est pas un montant en dollars à partir de 0, Field nomme l'option, Value le texte donné",
+    "other": "{{.Field}} accepte un montant en dollars à partir de 0, pas {{.Value}}"
   }
 ]

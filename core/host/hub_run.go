@@ -372,6 +372,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	runningHub.runtime = options.Runtime
 	runningHub.budget = deps.budget
 	runningHub.voices = deps.voices
+	runningHub.agents = deps.agents
 	wireCoordination(runningHub, deps, store, sessions)
 
 	var background sync.WaitGroup

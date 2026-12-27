@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/agentcmd"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
@@ -34,16 +35,18 @@ type agentHost struct {
 	gateways   []string
 	memory     memorySource
 	partDir    string
+	approvals  *approvaldesk.Desk
 	day        func(countSubscriptions bool) (float64, error)
 	mcpServers func(ctx context.Context, name string) agent.MCPSource
 }
 
 func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 	return agentcmd.Mount(reg, agentcmd.Needs{
-		Messages: host.messages,
-		Language: host.lang,
-		Memories: host.memoriesOf,
-		Plugin:   reg.Dispatch,
+		Messages:   host.messages,
+		Language:   host.lang,
+		Memories:   host.memoriesOf,
+		BotPending: host.botPending,
+		Plugin:     reg.Dispatch,
 		Soul: soulDrafter{
 			turns:   singleturn.New(singleturn.Needs{Backends: contracts.Default.Backends, Getenv: os.Getenv}),
 			store:   host.store,
@@ -102,6 +105,10 @@ func (h agentHost) sessionsOf(agentName string) []string {
 		}
 	}
 	return names
+}
+
+func (h agentHost) botPending(name, gateway string) int {
+	return botPending(h.store, h.approvals, name, gateway)
 }
 
 func (h agentHost) memoriesOf(ctx context.Context, name string) (int, bool) {

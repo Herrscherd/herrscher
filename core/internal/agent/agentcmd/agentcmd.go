@@ -51,14 +51,15 @@ type SoulDrafter interface {
 	Draft(ctx context.Context, prompt string) (string, error)
 }
 
-// Needs is everything the commands are built from. Language is the language of the operator. Memories counts what an agent remembers, and answers false when the count is not known or the caller may not have it. Plugin dispatches a command as the caller, which is how the picture of a connector is read. Soul writes drafts of souls.
+// Needs is everything the commands are built from. Language is the language of the operator. Memories counts what an agent remembers, and answers false when the count is not known or the caller may not have it. Plugin dispatches a command as the caller, which is how the picture of a connector is read. Soul writes drafts of souls. BotPending counts the approvals waiting in the sessions an agent runs on a gateway.
 type Needs struct {
-	Messages *clitext.Messages
-	Language func() i18n.Language
-	Agents   *agent.Roster
-	Memories func(ctx context.Context, name string) (int, bool)
-	Plugin   func(ctx context.Context, args []string) (contracts.Result, error)
-	Soul     SoulDrafter
+	Messages   *clitext.Messages
+	Language   func() i18n.Language
+	Agents     *agent.Roster
+	Memories   func(ctx context.Context, name string) (int, bool)
+	BotPending func(name, gateway string) int
+	Plugin     func(ctx context.Context, args []string) (contracts.Result, error)
+	Soul       SoulDrafter
 }
 
 type commands struct {
@@ -72,10 +73,11 @@ func Mount(reg *cli.Registry, needs Needs) error {
 	agents := commands{Needs: needs}
 	node, nodeErr := agents.family()
 	soul, soulErr := agents.soulFamily()
-	if err := errors.Join(nodeErr, soulErr); err != nil {
+	bot, botErr := agents.botFamily()
+	if err := errors.Join(nodeErr, soulErr, botErr); err != nil {
 		return err
 	}
-	return errors.Join(reg.MountNative(node), reg.MountNative(soul))
+	return errors.Join(reg.MountNative(node), reg.MountNative(soul), reg.MountNative(bot))
 }
 
 func (c commands) family() (contracts.FamilyNode, error) {

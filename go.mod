@@ -10,9 +10,9 @@ require (
 	github.com/Herrscherd/herrscher-calendar v0.12.0
 	github.com/Herrscherd/herrscher-claude-backend v0.37.0
 	github.com/Herrscherd/herrscher-codex-backend v0.24.0
-	github.com/Herrscherd/herrscher-contracts v0.140.0
+	github.com/Herrscherd/herrscher-contracts v0.141.0
 	github.com/Herrscherd/herrscher-cursor-backend v0.18.0
-	github.com/Herrscherd/herrscher-discord-gateway v0.53.3
+	github.com/Herrscherd/herrscher-discord-gateway v0.54.0
 	github.com/Herrscherd/herrscher-github-forge v0.21.0
 	github.com/Herrscherd/herrscher-grok-backend v0.11.0
 	github.com/Herrscherd/herrscher-imagebank v0.1.0
@@ -55,7 +55,7 @@ require (
 require (
 	filippo.io/hpke v0.4.0 // indirect
 	github.com/BurntSushi/toml v1.6.0 // indirect
-	github.com/Herrscherd/dctl v1.13.0 // indirect
+	github.com/Herrscherd/dctl v1.14.0 // indirect
 	github.com/Herrscherd/herrscher-backend-kit v0.3.0 // indirect
 	github.com/Herrscherd/herrscher-mail/mailapi v0.1.0 // indirect
 	github.com/Herrscherd/tgctl v0.3.0 // indirect

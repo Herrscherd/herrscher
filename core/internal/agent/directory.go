@@ -8,6 +8,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
 )
 
 const voiceCacheTTL = 5 * time.Second
@@ -27,6 +29,7 @@ type Directory struct {
 	loaded   bool
 	loadedAt time.Time
 	rules    []voiceRule
+	bots     map[string]botSnapshot
 	warned   map[string]bool
 }
 
@@ -34,6 +37,11 @@ type voiceRule struct {
 	agent    string
 	reply    contracts.ReplyRule
 	channels []Channel
+}
+
+type botSnapshot struct {
+	loadedAt time.Time
+	rules    map[string]bots.Rule
 }
 
 // NewDirectory builds the directory of store. environ is the environment of the
@@ -49,6 +57,7 @@ func NewDirectory(store *Store, environ []string, log *slog.Logger) *Directory {
 		log:    log,
 		now:    time.Now,
 		ttl:    voiceCacheTTL,
+		bots:   make(map[string]botSnapshot),
 		warned: make(map[string]bool),
 	}
 }
@@ -74,13 +83,17 @@ func (d *Directory) AgentVoices(gateway string) []contracts.AgentVoice {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	rules := d.currentLocked()
+	botRules := d.botRulesLocked(gateway, rules)
 	voices := make([]contracts.AgentVoice, 0, len(rules))
 	for _, rule := range rules {
+		bot := botRules[rule.agent]
 		voices = append(voices, contracts.AgentVoice{
 			Agent:    rule.agent,
 			Token:    d.tokenLocked(gateway, rule.agent, rules),
 			Reply:    rule.reply,
 			Channels: channelsOn(gateway, rule.channels),
+			Paused:   !bot.Active,
+			Ignores:  bot.Ignores(),
 		})
 	}
 	slices.SortFunc(voices, func(a, b contracts.AgentVoice) int { return strings.Compare(a.Agent, b.Agent) })
@@ -95,6 +108,7 @@ func (d *Directory) InvalidateVoices() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.loaded = false
+	d.bots = make(map[string]botSnapshot)
 }
 
 // HasToken reports whether an agent has its own bot token on the gateway of
@@ -168,6 +182,26 @@ func (d *Directory) currentLocked() []voiceRule {
 	d.loaded = true
 	d.loadedAt = now
 	return d.rules
+}
+
+func (d *Directory) botRulesLocked(gateway string, rules []voiceRule) map[string]bots.Rule {
+	now := d.now()
+	if snapshot, held := d.bots[gateway]; held && now.Sub(snapshot.loadedAt) < d.ttl {
+		return snapshot.rules
+	}
+	read := make(map[string]bots.Rule, len(rules))
+	for _, rule := range rules {
+		bot, err := d.store.BotRule(rule.agent, gateway)
+		if err != nil {
+			if d.firstTime("bot:" + rule.agent + "\x00" + gateway + err.Error()) {
+				d.log.Warn("agent bot rule unreadable, the agent is treated as paused", "agent", rule.agent, "gateway", gateway, "err", err)
+			}
+			bot = bots.Rule{}
+		}
+		read[rule.agent] = bot
+	}
+	d.bots[gateway] = botSnapshot{loadedAt: now, rules: read}
+	return read
 }
 
 func (d *Directory) readLocked() []voiceRule {

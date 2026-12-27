@@ -6,6 +6,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/checkpointcmd"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
@@ -19,6 +20,8 @@ import (
 func addListHelp(reg *cli.Registry) {
 	setChoices(reg, clitext.ParamChoices, language.Settings(), clitext.CommandHelpKey([]string{nsSession, "lang"}), clitext.CmdParamSessionLangLang, clitext.CmdParamSetLangLang)
 	setChoices(reg, clitext.ParamChoices, agent.ReplyRuleNames(), clitext.CommandHelpKey([]string{nsAgent, "set-reply"}), clitext.CmdParamAgentSetReplyRule)
+	setChoices(reg, clitext.ParamChoices, bots.SwitchNames(), clitext.CommandHelpKey([]string{nsBot, "set"}), clitext.CmdParamBotActive)
+	setChoices(reg, clitext.ParamChoices, bots.TriggerNames(), clitext.CommandHelpKey([]string{nsBot, "set"}), clitext.CmdParamBotAnswersTo)
 	setChoices(reg, clitext.ParamChoices, connectors.AccessNames(), clitext.ConnectorHelpKey(connectorcmd.VerbGrant), clitext.CmdParamConnectorAccess, clitext.CmdParamConnectorAgents)
 	setChoices(reg, clitext.ParamChoices, checkpointcmd.ScopeNames(), clitext.CmdParamSessionRewindWhat)
 	setChoices(reg, clitext.ParamChoices, connection.LevelNames(), clitext.CmdParamConnectionAccess)

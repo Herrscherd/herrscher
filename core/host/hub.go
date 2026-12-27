@@ -89,6 +89,7 @@ type hub struct {
 	budget *budget.Budget
 
 	voices *agent.Directory
+	agents *agent.Store
 
 	instanceID string
 	runtime    runtimedir.Layout
@@ -598,11 +599,30 @@ func (h *hub) Interrupt(name string) bool {
 	return h.sessions.Interrupt(name)
 }
 
-func (h *hub) Submit(name string, in contracts.Inbound) bool {
-	return h.sessions.Submit(context.Background(), name, in) == nil
+func (h *hub) Submit(name string, inbound contracts.Inbound) bool {
+	ctx, authored := asAuthor(context.Background(), inbound)
+	if !authored {
+		return false
+	}
+	reservation, err := h.admitBot(ctx, name, inbound)
+	if err != nil {
+		return false
+	}
+	return giveBackBot(reservation, h.sessions.Submit(context.WithoutCancel(ctx), name, inbound)) == nil
 }
 
 func (h *hub) Send(ctx context.Context, name string, inbound contracts.Inbound) error {
+	reservation, err := h.admitBot(ctx, name, inbound)
+	if err != nil {
+		return err
+	}
+	if err := h.deliver(ctx, name, inbound); err != nil {
+		return giveBackBot(reservation, err)
+	}
+	return nil
+}
+
+func (h *hub) deliver(ctx context.Context, name string, inbound contracts.Inbound) error {
 	route, routed, err := h.routeMention(ctx, name, inbound.Text, len(inbound.Attachments) > 0)
 	if err != nil {
 		return err

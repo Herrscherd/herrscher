@@ -104,8 +104,9 @@ func (f *Families) AwaitSyncs(stopped <-chan struct{}, wait time.Duration) []err
 	case <-timer.C:
 	}
 	var stuck []error
-	for _, service := range f.Services() {
-		for _, instance := range service.SyncingInstances() {
+	services := f.Services()
+	for index := range services {
+		for _, instance := range services[index].SyncingInstances() {
 			stuck = append(stuck, &connectors.SyncStopError{Instance: instance})
 		}
 	}

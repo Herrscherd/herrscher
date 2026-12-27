@@ -61,7 +61,8 @@ func (m *Mounted) owner(path []string) (*Commands, bool) {
 		return nil, false
 	}
 	commands := m.byFamily[path[0]]
-	return commands, commands.Owns(path)
+	owned := commands.Owns(path)
+	return commands, owned
 }
 
 // Subject names what a call at path acts on, and false when path is none of these commands.

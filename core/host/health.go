@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"maps"
 	"os"
 	"runtime/debug"
-	"slices"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -21,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/localized"
 
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
@@ -40,7 +39,7 @@ type healthSources struct {
 	forges     []connectors.ForgeConnection
 	selfTools  func() health.SelfTools
 	interfaces func() []healthcheck.RejectedInterface
-	connectors *connectorHost
+	connectors *hosted.Families
 	compaction *compaction.Policy
 	turnWaits  *signinwait.Failures
 	store      *state.State
@@ -73,7 +72,7 @@ func (options Options) healthNeeds(src healthSources) healthcheck.Needs {
 		},
 		Interfaces:     src.interfaces,
 		RTK:            measuredRTK,
-		Connectors:     src.connectors.checked(),
+		Connectors:     checkedConnectors(src.connectors),
 		RemoteMemory:   options.askedRemoteMemory(),
 		Compactors:     src.compaction.Stack(),
 		Compactions:    func() healthcheck.CompactionHistory { return lastCompactions(options.ledger) },
@@ -134,13 +133,11 @@ func checkedForges(connections []connectors.ForgeConnection) []healthcheck.Forge
 	return forges
 }
 
-func (c *connectorHost) checked() []healthcheck.Connector {
-	if c == nil {
-		return nil
-	}
-	checked := make([]healthcheck.Connector, 0, len(c.families))
-	for _, family := range slices.Sorted(maps.Keys(c.families)) {
-		checked = append(checked, checkedConnector(c.families[family].service))
+func checkedConnectors(families *hosted.Families) []healthcheck.Connector {
+	services := families.Services()
+	checked := make([]healthcheck.Connector, 0, len(services))
+	for index := range services {
+		checked = append(checked, checkedConnector(services[index]))
 	}
 	return checked
 }

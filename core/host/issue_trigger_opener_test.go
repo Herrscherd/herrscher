@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/connectors"
@@ -12,7 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 )
 
-func issueTriggerForges(t *testing.T, agents map[string]connectors.Access) *connectorHost {
+func issueTriggerForges(t *testing.T, agents map[string]connectors.Access) *hosted.Families {
 	t.Helper()
 	registerOnlyForgePlugin(t, testForgePlugin(nil))
 	catalog := connectors.Open(t.TempDir(), sessionforgetest.ForgeKind)
@@ -48,7 +50,7 @@ func TestTheIssueTriggerOpenerSendsNoForgeRequestWithoutTheRight(t *testing.T) {
 func TestTheIssueTriggerOpenerHandsTheTokenOnlyWithTheTargetAgentsRight(t *testing.T) {
 	forges := issueTriggerForges(t, map[string]connectors.Access{"karamon": connectors.AccessRead})
 	target := issueTriggerTarget(t, "karamon")
-	service, ok := forges.forgeService()
+	service, ok := forges.Forge()
 	if !ok {
 		t.Fatal("no forge service")
 	}

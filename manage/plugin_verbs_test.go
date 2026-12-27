@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
@@ -31,7 +32,7 @@ func TestPluginRmIsAnAutonomousAliasOfRemove(t *testing.T) {
 	const module = "example.test/acme/beta"
 	dir := hostDir(t, module, "example.test/acme/keep")
 
-	code, _, errText := runPluginHost(t, verbRemove, inputWith([]string{module}, host.HostFlagParam, dir, host.NoBuildParam, "true"))
+	code, _, errText := runPluginHost(t, verbRemove, inputWith([]string{module}, terminalcmd.HostFlagParam, dir, terminalcmd.NoBuildParam, "true"))
 	if code != 0 {
 		t.Fatalf("plugin rm exited %d, want 0; stderr: %s", code, errText)
 	}

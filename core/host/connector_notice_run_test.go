@@ -33,7 +33,7 @@ func (w *markerWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func runNoticeHost(t *testing.T, notices *noticeSlot, sessions []string, acknowledged chan []string) (*markerWriter, func()) {
+func runNoticeHost(t *testing.T, notices *noticeSlot, acknowledged chan []string) (*markerWriter, func()) {
 	t.Helper()
 	heldBack := newMarkerWriter("connector notice held back")
 	fake := connectorstest.New(t, noticeRunFamily)
@@ -48,14 +48,12 @@ func runNoticeHost(t *testing.T, notices *noticeSlot, sessions []string, acknowl
 	if err := catalog.Add(t.Context(), connectors.Instance{Name: "bravo", Kind: connectorstest.KindKeyed}, map[string]string{"secret": "topsecret"}, "secret"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	family := remindingFamily(nil, notices)
-	family.service = connectors.NewService(catalog, fake.Connector())
-	host := hostOfFamily(noticeRunFamily, family)
+	families := familiesOf(remindingOver(connectors.NewService(catalog, fake.Connector()), nil, notices))
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		host.runNotifies(ctx, slog.New(slog.NewTextHandler(heldBack, nil)), notices, func() []string { return sessions }, func() []Deps { return nil })
+		families.RunNotifies(ctx, slog.New(slog.NewTextHandler(heldBack, nil)), func() []contracts.Gateway { return nil })
 	}()
 	halt := func() {
 		stop()
@@ -67,7 +65,7 @@ func runNoticeHost(t *testing.T, notices *noticeSlot, sessions []string, acknowl
 
 func TestAnAcknowledgedNoticeIsSentWhenThePostLanded(t *testing.T) {
 	acknowledged := make(chan []string, 8)
-	runNoticeHost(t, operatorReaching("alpha"), []string{"alpha"}, acknowledged)
+	runNoticeHost(t, operatorReaching("alpha"), acknowledged)
 	select {
 	case ids := <-acknowledged:
 		if len(ids) != 1 || ids[0] != "notice-1" {
@@ -80,7 +78,7 @@ func TestAnAcknowledgedNoticeIsSentWhenThePostLanded(t *testing.T) {
 
 func TestANoticeHeldBackIsNeverAcknowledged(t *testing.T) {
 	acknowledged := make(chan []string, 8)
-	heldBack, halt := runNoticeHost(t, operatorReaching(), []string{"alpha"}, acknowledged)
+	heldBack, halt := runNoticeHost(t, operatorReaching(), acknowledged)
 	select {
 	case <-heldBack.seen:
 	case <-time.After(5 * time.Second):

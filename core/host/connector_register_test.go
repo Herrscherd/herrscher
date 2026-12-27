@@ -10,15 +10,14 @@ import (
 )
 
 func TestARegisteredConnectorFamilyTakesItsKeysFromItsCatalog(t *testing.T) {
-	hosted := newConnectorHost(clitext.NewMessages(), testLanguage(), nil, nil, connectorServices(t.TempDir(), nil, []*contracts.Connector{deskOperations(&memoryRemote{})}))
 	messages, err := clitext.MessagesWithCatalogs(map[string]fs.FS{deskFamily: deskCatalog()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(messages)
 	addListHelp(reg)
-	hosted.register(reg)
-	if hosted.families[deskFamily] == nil {
+	carried := mountConnectors(reg, nil, connectorServices(t.TempDir(), nil, []*contracts.Connector{deskOperations(&memoryRemote{})}))
+	if !carried.commands.Has(deskFamily) {
 		t.Fatal("the connector family was refused at registration")
 	}
 	texts, err := clitext.LoadHostTexts()

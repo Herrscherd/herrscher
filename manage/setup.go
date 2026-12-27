@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
+
 	tea "github.com/charmbracelet/bubbletea"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -63,24 +65,24 @@ func SetupRun(ctx context.Context, messages *clitext.Messages, input contracts.I
 }
 
 func setupHost(ctx context.Context, messages *clitext.Messages, available setupModules, out, errOut *errwriter.Writer, terminal bool, input contracts.Input) int {
-	if input.Bool(host.ListParam) {
+	if input.Bool(terminalcmd.ListParam) {
 		writeCatalog(messages, out, available)
 		return 0
 	}
-	hostDir := input.Get(host.HostFlagParam)
+	hostDir := input.Get(terminalcmd.HostFlagParam)
 	if hostDir != "" {
 		if _, err := resolveHost(messages, hostDir); err != nil {
 			errOut.Println(err)
 			return exitUsage
 		}
 	}
-	stack := input.Bool(host.YesParam) || stackFlagsSet(input)
+	stack := input.Bool(terminalcmd.YesParam) || stackFlagsSet(input)
 	if err := checkSetupMode(messages, input, stack); err != nil {
 		errOut.Println(err)
 		return exitUsage
 	}
 	if stack {
-		return composeStack(ctx, messages, out, errOut, stackOptions{modules: available, hostDir: hostDir, noBuild: input.Bool(host.NoBuildParam), noTrial: input.Bool(host.NoTrialParam), choices: setupChoices(available, input), extras: withModules(input)})
+		return composeStack(ctx, messages, out, errOut, stackOptions{modules: available, hostDir: hostDir, noBuild: input.Bool(terminalcmd.NoBuildParam), noTrial: input.Bool(terminalcmd.NoTrialParam), choices: setupChoices(available, input), extras: withModules(input)})
 	}
 	screen, err := setupEntry(messages, available, input.Rest)
 	if err != nil {
@@ -108,7 +110,7 @@ func setupChoices(available setupModules, input contracts.Input) map[string]stri
 
 func withModules(input contracts.Input) []string {
 	var modules []string
-	for _, module := range strings.Split(input.Get(host.WithParam), ",") {
+	for _, module := range strings.Split(input.Get(terminalcmd.WithParam), ",") {
 		if module = strings.TrimSpace(module); module != "" {
 			modules = append(modules, module)
 		}
@@ -123,7 +125,7 @@ func checkSetupMode(messages *clitext.Messages, input contracts.Input, stack boo
 		}
 		return nil
 	}
-	for _, name := range []string{host.NoBuildParam, host.NoTrialParam} {
+	for _, name := range []string{terminalcmd.NoBuildParam, terminalcmd.NoTrialParam} {
 		if _, given := input.Lookup(name); given {
 			return failure(messages, errStackFlagNeedsYes, clitext.SetupStackFlagNeedsYes, clitext.Params{clitext.ParamName: name})
 		}

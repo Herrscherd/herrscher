@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 func TestATerminalSignInRefusedByADeclarationLeavesNothingAndKeepsTheDeclaration(t *testing.T) {
@@ -119,7 +120,7 @@ func connectionLockIsHeld(t *testing.T, statePath string) bool {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
-	unlock, err := lockConnectionIDs(ctx, statePath)
+	unlock, err := connectionview.LockIDs(ctx, statePath)
 	if err != nil {
 		return true
 	}

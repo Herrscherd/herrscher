@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/accounts"
@@ -23,9 +25,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 )
 
-func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages) host.TerminalRuns {
-	runs := host.TerminalRuns{
-		host.TerminalKey("account", "list"): accountListRun(
+func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages) terminalcmd.Runs {
+	runs := terminalcmd.Runs{
+		terminalcmd.Key("account", "list"): accountListRun(
 			func(ctx context.Context) (contracts.Result, error) {
 				return host.AccountNeeds(messages, clitext.ClientLanguage, nil).List(ctx)
 			},
@@ -33,15 +35,15 @@ func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages) hos
 				return forwardWithin(ctx, accountListDaemonWait, layout, argv)
 			}),
 		),
-		host.TerminalKey("account", "add"):                               accountAddRun(layout, messages),
-		host.TerminalKey("account", "remove"):                            accountRemoveRun(messages),
-		host.TerminalKey("account", "default"):                           accountDefaultRun(messages),
-		host.TerminalKey("account", "label"):                             accountLabelRun(messages),
-		host.TerminalKey(connectVerb, connectSubStatus):                  connectTerminalRun(messages, connectVerb, connectSubStatus),
-		host.TerminalKey(connectVerb, connectSubLogin):                   connectTerminalRun(messages, connectVerb, connectSubLogin),
-		host.TerminalKey(connectVerb, connectSubLogout):                  connectTerminalRun(messages, connectVerb, connectSubLogout),
-		host.TerminalKey(daemonproxy.Verb, daemonproxy.Command.String()): proxyTerminalRun(layout, messages, daemonproxy.Command),
-		host.TerminalKey(daemonproxy.Verb, daemonproxy.Events.String()):  proxyTerminalRun(layout, messages, daemonproxy.Events),
+		terminalcmd.Key("account", "add"):                               accountAddRun(layout, messages),
+		terminalcmd.Key("account", "remove"):                            accountRemoveRun(messages),
+		terminalcmd.Key("account", "default"):                           accountDefaultRun(messages),
+		terminalcmd.Key("account", "label"):                             accountLabelRun(messages),
+		terminalcmd.Key(connectVerb, connectSubStatus):                  connectTerminalRun(messages, connectVerb, connectSubStatus),
+		terminalcmd.Key(connectVerb, connectSubLogin):                   connectTerminalRun(messages, connectVerb, connectSubLogin),
+		terminalcmd.Key(connectVerb, connectSubLogout):                  connectTerminalRun(messages, connectVerb, connectSubLogout),
+		terminalcmd.Key(daemonproxy.Verb, daemonproxy.Command.String()): proxyTerminalRun(layout, messages, daemonproxy.Command),
+		terminalcmd.Key(daemonproxy.Verb, daemonproxy.Events.String()):  proxyTerminalRun(layout, messages, daemonproxy.Events),
 	}
 	maps.Copy(runs, manageTerminalRuns(messages))
 	return runs
@@ -51,7 +53,7 @@ const accountListDaemonWait = 5 * time.Second
 
 type accountListSource func(ctx context.Context) (accountlist.List, bool)
 
-func accountListRun(local func(ctx context.Context) (contracts.Result, error), daemon accountListSource) host.TerminalRun {
+func accountListRun(local func(ctx context.Context) (contracts.Result, error), daemon accountListSource) terminalcmd.Run {
 	return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 		if listed, ok := daemon(ctx); ok {
 			return contracts.DataResult(listed), nil
@@ -71,14 +73,14 @@ func daemonAccountList(forward func(ctx context.Context, argv []string) (string,
 	}
 }
 
-func accountAddRun(layout host.RuntimeLayout, messages *clitext.Messages) host.TerminalRun {
+func accountAddRun(layout host.RuntimeLayout, messages *clitext.Messages) terminalcmd.Run {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
 			vendor, name, err := accountArgs(messages, input.Rest)
 			if err != nil {
 				return err
 			}
-			if remote := input.Get(host.ParamAccountHost); remote != "" {
+			if remote := input.Get(terminalcmd.AccountHostParam); remote != "" {
 				return addAccountOn(ctx, layout, messages, remote, vendor, name)
 			}
 			return addAccount(ctx, messages, store, vendor, name, modelReload(messages), os.Stdin, os.Stdout)
@@ -86,7 +88,7 @@ func accountAddRun(layout host.RuntimeLayout, messages *clitext.Messages) host.T
 	}
 }
 
-func accountRemoveRun(messages *clitext.Messages) host.TerminalRun {
+func accountRemoveRun(messages *clitext.Messages) terminalcmd.Run {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		vendor, name, err := accountArgs(messages, input.Rest)
 		if err != nil {
@@ -96,7 +98,7 @@ func accountRemoveRun(messages *clitext.Messages) host.TerminalRun {
 	}
 }
 
-func accountDefaultRun(messages *clitext.Messages) host.TerminalRun {
+func accountDefaultRun(messages *clitext.Messages) terminalcmd.Run {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		vendor, name, err := accountArgs(messages, input.Rest)
 		if err != nil {
@@ -110,7 +112,7 @@ func accountDefaultRun(messages *clitext.Messages) host.TerminalRun {
 	}
 }
 
-func accountLabelRun(messages *clitext.Messages) host.TerminalRun {
+func accountLabelRun(messages *clitext.Messages) terminalcmd.Run {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		text, err := host.AccountNeeds(messages, clitext.ClientLanguage, nil).LabelRest(ctx, input.Rest)
 		if err != nil {

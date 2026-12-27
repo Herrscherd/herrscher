@@ -269,9 +269,10 @@ func (d *desk) registry() *cli.Registry {
 		Messages: messages,
 		Language: func() i18n.Language { return d.language },
 		Secret:   func() (string, error) { return d.secret() },
-		Move: func(_ context.Context, connID, target string) (string, error) {
-			return "move " + connID + " " + target, nil
-		},
+		Transfers: connection.NewTransfers(connection.TransfersNeeds{
+			Messages: messages, Rights: rights, Leases: d.leases,
+			Recipients: organisation.NewRecipients(organisation.RecipientsNeeds{Messages: messages, Holdings: d.store, Acting: callers{store: d.store}.Author}),
+		}),
 		Access: connection.NewAccess(connection.AccessNeeds{
 			Messages: messages, Directory: directory, Rights: rights, Ledger: d.store, Leases: d.leases,
 			Desk: d.asked, Clock: noon, NewID: func() string { return "question" },

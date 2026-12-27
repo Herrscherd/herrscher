@@ -1,35 +1,69 @@
 package host
 
 import (
-	"context"
-	"errors"
 	"io"
-	"log/slog"
-	"maps"
+	"path/filepath"
 	"slices"
-	"sync"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
-	"github.com/Herrscherd/herrscher/core/internal/access/admission"
-	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
-type connectorFamily struct {
-	name      string
-	service   connectors.Service
-	commands  *connectorcmd.Commands
-	operator  connectorOperator
-	reminders *connectors.Reminders
+type connectorWiring struct {
+	messages *clitext.Messages
+	lang     languageSource
+	store    *state.State
+	notices  *noticeSlot
 }
 
-type connectorHost struct {
-	families map[string]*connectorFamily
+type hostedConnectors struct {
+	families *hosted.Families
+	commands *connectorcmd.Mounted
+}
+
+func (w connectorWiring) mount(reg *cli.Registry, services []connectors.Service) hostedConnectors {
+	built := make([]*hosted.Family, 0, len(services))
+	needs := make([]connectorcmd.Needs, 0, len(services))
+	for index := range services {
+		family := w.family(services[index])
+		built = append(built, family)
+		needs = append(needs, w.commandNeeds(family))
+	}
+	commands := connectorcmd.Mount(reg, needs)
+	refused := func(family *hosted.Family) bool { return !commands.Has(family.Name()) }
+	return hostedConnectors{families: hosted.NewFamilies(slices.DeleteFunc(built, refused)), commands: commands}
+}
+
+func (w connectorWiring) family(service connectors.Service) *hosted.Family {
+	return hosted.NewFamily(hosted.Needs{
+		Service:     service,
+		Voice:       connectorVoice{notices: w.notices},
+		Posts:       connectorPosts{notices: w.notices, ledger: operatorLedgerIn(service.Catalog().Dir())},
+		Reminders:   connectors.NewReminders(),
+		Sessions:    func() []string { return sessionNames(w.store) },
+		Texts:       w.messages.External,
+		TerminalAdd: connectorcmd.TerminalAdd,
+	})
+}
+
+func (w connectorWiring) commandNeeds(family *hosted.Family) connectorcmd.Needs {
+	return connectorcmd.Needs{
+		Service:    family.Service(),
+		Enrolment:  family.Enrolment(connectionview.Ownership{Family: family.Name(), Store: w.store}),
+		Retirement: family.Retirement(),
+		Callers:    connectionview.ConnectorCallers{Store: w.store},
+		Reconnect:  family.Reconnect,
+		Messages:   w.messages,
+		Language:   w.lang,
+	}
 }
 
 func connectorServices(partDir string, store *state.State, declared []*contracts.Connector) []connectors.Service {
@@ -40,192 +74,41 @@ func connectorServices(partDir string, store *state.State, declared []*contracts
 	return services
 }
 
-func newConnectorHost(messages *clitext.Messages, lang languageSource, store *state.State, notices *noticeSlot, services []connectors.Service) *connectorHost {
-	host := &connectorHost{families: make(map[string]*connectorFamily, len(services))}
-	for index := range services {
-		name := services[index].Connector().Family()
-		family, err := newConnectorFamily(messages, lang, store, notices, services[index])
-		if err != nil {
-			slog.Warn("a connector plugin was refused", "family", name, "err", err)
-			continue
-		}
-		host.families[name] = family
+func connectorService(partDir string, store *state.State, connector *contracts.Connector) connectors.Service {
+	catalog := connectors.Open(partDir, connector.Family())
+	service := connectors.NewService(catalog, connector).Protecting(agent.ControlPaths())
+	if store == nil {
+		return service
 	}
-	return host
+	return service.Tracking(connectionview.Sessions{Store: store}).Planned(connectionview.Agenda{Store: store})
 }
 
-func newConnectorFamily(messages *clitext.Messages, lang languageSource, store *state.State, notices *noticeSlot, service connectors.Service) (*connectorFamily, error) {
-	name := service.Connector().Family()
-	operator := connectorOperator{family: name, notices: notices, ledger: operatorLedgerIn(service.Catalog().Dir()), messages: messages}
-	reminders := connectors.NewReminders()
-	commands, err := connectorcmd.New(connectorcmd.Needs{
-		Service:    service,
-		Enrolment:  connectors.NewEnrolment(service, operator, connectorOwnership{family: name, store: store}),
-		Retirement: connectors.NewRetirement(service, reminders, func(instance string) { operator.reminderStuck(sessionNames(store), instance) }),
-		Callers:    connectorCallers{store: store},
-		Reconnect:  operator.reconnect,
-		Messages:   messages,
-		Language:   lang,
-	})
-	if err != nil {
-		return nil, err
+func (o Options) acceptedConnectors(families []string, messages *clitext.Messages) []*contracts.Connector {
+	declared := o.Connectors
+	if declared == nil {
+		declared = pluginConnectors()
 	}
-	return &connectorFamily{name: name, service: service, commands: commands, operator: operator, reminders: reminders}, nil
+	reserved := slices.Concat(families, connectorcmd.ReservedFamilies())
+	return hosted.Accept(declared, connectorGround(o.StatePath, reserved), warnRefusedConnector(o.Warnings, messages, o.languageSource()))
 }
 
-func (c *connectorHost) register(reg *cli.Registry) {
-	if c == nil {
-		return
-	}
-	for _, name := range slices.Sorted(maps.Keys(c.families)) {
-		if err := reg.Mount(contracts.Native(), c.families[name].commands.Node()); err != nil {
-			slog.Warn("a connector plugin was refused", "family", name, "err", err)
-			delete(c.families, name)
-			continue
-		}
-		reg.MarkCatalogFamily(name)
-	}
+func connectorGround(statePath string, reserved []string) hosted.Ground {
+	return hosted.Ground{Dir: filepath.Dir(statePath), Neighbours: stateNeighbours(statePath), Reserved: reserved}
 }
 
-func (c *connectorHost) commandsOf(path []string) (*connectorcmd.Commands, bool) {
-	if c == nil || len(path) == 0 {
-		return nil, false
-	}
-	family, ok := c.families[path[0]]
-	if !ok || !family.commands.Owns(path) {
-		return nil, false
-	}
-	return family.commands, true
-}
-
-func (c *connectorHost) subject(path []string, input contracts.Input) (string, bool) {
-	commands, ok := c.commandsOf(path)
-	if !ok {
-		return "", false
-	}
-	return commands.Subject(path, input)
-}
-
-func (c *connectorHost) guard(ctx context.Context, session string, path []string, input contracts.Input, args []string) (bool, error) {
-	commands, ok := c.commandsOf(path)
-	if !ok {
-		return false, nil
-	}
-	err := commands.Guard(ctx, session, path, input, args)
-	if refused, proposeOnly := errors.AsType[*connectorcmd.ProposeOnlyError](err); proposeOnly {
-		return true, &admission.DeniedError{Reason: refused.Reason}
-	}
-	return true, err
-}
-
-func (c *connectorHost) runSyncs(ctx context.Context, log *slog.Logger) {
-	if c == nil {
-		return
-	}
-	var running sync.WaitGroup
-	for _, family := range c.families {
-		running.Go(func() {
-			family.service.RunSyncs(ctx, func(instance string, err error) {
-				log.Warn("connector sync failed", "family", family.name, "instance", instance, "err", err)
-			})
-		})
-	}
-	running.Wait()
-}
-
-const syncStopWait = 30 * time.Second
-
-func awaitSyncStop(syncStopped <-chan struct{}, wait time.Duration, hosted *connectorHost) []error {
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
-	select {
-	case <-syncStopped:
-		return nil
-	case <-timer.C:
-		return hosted.stuckSyncs()
-	}
-}
-
-func (c *connectorHost) stuckSyncs() []error {
-	if c == nil {
-		return nil
-	}
-	var stuck []error
-	for _, family := range slices.Sorted(maps.Keys(c.families)) {
-		for _, instance := range c.families[family].service.SyncingInstances() {
-			stuck = append(stuck, &connectors.SyncStopError{Instance: instance})
+func pluginConnectors() []*contracts.Connector {
+	plugins := contracts.Default.Connectors()
+	declared := make([]*contracts.Connector, 0, len(plugins))
+	for index := range plugins {
+		if plugins[index].Connector != nil {
+			declared = append(declared, plugins[index].Connector)
 		}
 	}
-	return stuck
-}
-
-func (c *connectorHost) withdrawLeft(ctx context.Context, gateways func() []Deps, unreadable, undrawn func(family string)) {
-	if c == nil {
-		return
-	}
-	for _, family := range c.families {
-		restored, err := family.operator.ledger.WithdrawLeft(ctx, operatorpost.Restart{Gateways: gatewaysAmong(gateways()), Undrawn: func() {
-			if undrawn != nil {
-				undrawn(family.name)
-			}
-		}})
-		if err != nil && unreadable != nil {
-			unreadable(family.name)
-		}
-		for idx := range restored {
-			family.reminders.Retain(connectors.ReminderKey{Instance: restored[idx].Instance, NoticeID: restored[idx].NoticeID}, family.operator.ledger.WithdrawRecord(currentGateways(gateways), restored[idx]))
-		}
-	}
-}
-
-func (o Options) hostedConnectors(families []string, messages *clitext.Messages) []*contracts.Connector {
-	reserved := slices.Concat(families, ReservedFamilies())
-	refused := warnRefusedConnector(o.Warnings, messages, o.languageSource())
-	if o.Connectors == nil {
-		return Connectors(o.StatePath, reserved, refused)
-	}
-	return acceptedConnectors(o.Connectors, o.StatePath, reserved, refused)
+	return declared
 }
 
 func warnRefusedConnector(out io.Writer, messages *clitext.Messages, lang languageSource) func(family string, err error) {
 	return func(family string, err error) {
-		warnCatalog(out, messages, lang, refusedConnectorKey(err), clitext.Params{clitext.ParamFamily: family})
+		warnCatalog(out, messages, lang, hosted.RefusalKey(err), clitext.Params{clitext.ParamFamily: family})
 	}
-}
-
-type connectorRefusal struct {
-	cause error
-	key   clitext.Key
-}
-
-func connectorRefusals() []connectorRefusal {
-	return []connectorRefusal{
-		{contracts.ErrMissingResource, clitext.HostWarnRefusedConnector},
-		{contracts.ErrInvalidConnectorWord, clitext.HostWarnConnectorWord},
-		{contracts.ErrReservedFamily, clitext.HostWarnConnectorReserved},
-		{contracts.ErrFamilyTaken, clitext.HostWarnConnectorTaken},
-		{connectors.ErrFamilyFile, clitext.HostWarnConnectorFile},
-		{connectors.ErrFamilyDir, clitext.HostWarnConnectorDir},
-	}
-}
-
-func refusedConnectorKey(err error) clitext.Key {
-	for _, refusal := range connectorRefusals() {
-		if errors.Is(err, refusal.cause) {
-			return refusal.key
-		}
-	}
-	return clitext.HostWarnConnectorDeclared
-}
-
-// ReservedFamilies names the words no connector can take: the native families, and the words the client reads outside the tree.
-func ReservedFamilies() []string {
-	return append(clitext.CommandFamilies(), "bridge", "help", "install", "plugin-host", "serve", "update", "version")
-}
-
-func (c *connectorHost) familyNames() []string {
-	if c == nil {
-		return nil
-	}
-	return slices.Sorted(maps.Keys(c.families))
 }

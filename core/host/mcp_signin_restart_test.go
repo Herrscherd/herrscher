@@ -40,24 +40,25 @@ func TestTheFifthRefusalOfATurnMessageWarnsTheOperatorOnceAtTheRestart(t *testin
 	notices.bind(func(_ string, notice contracts.Notice) {
 		if notice.Code == contracts.CodeOperatorPostUndrawn {
 			warnings++
-			if !slices.Contains(notice.Args, contracts.Text(noticeParamFamily, noticeRunFamily)) {
+			if !slices.Contains(notice.Args, contracts.Text("Family", noticeRunFamily)) {
 				t.Fatalf("warning args = %v, want the family %s", notice.Args, noticeRunFamily)
 			}
 		}
 	})
-	undrawn := undrawnLedgerNotice(notices, func() []string { return []string{"alpha"} })
-	gateways := func() []Deps { return []Deps{{Gateway: operator}} }
+	restart := func() {
+		familiesOf(remindingFamily(t, operatorLedgerIn(dir), notices)).WithdrawLeft(context.Background(), func() []contracts.Gateway { return []contracts.Gateway{operator} })
+	}
 	for range operatorpost.MaxLeftAttempts - 1 {
-		hostOfFamily(noticeRunFamily, remindingFamily(operatorLedgerIn(dir), nil)).withdrawLeft(context.Background(), gateways, nil, undrawn)
+		restart()
 	}
 	if warnings != 0 {
 		t.Fatalf("warnings before the fifth refusal = %d, want none", warnings)
 	}
-	hostOfFamily(noticeRunFamily, remindingFamily(operatorLedgerIn(dir), nil)).withdrawLeft(context.Background(), gateways, nil, undrawn)
+	restart()
 	if warnings != 1 {
 		t.Fatalf("warnings at the fifth refusal = %d, want exactly one", warnings)
 	}
-	hostOfFamily(noticeRunFamily, remindingFamily(operatorLedgerIn(dir), nil)).withdrawLeft(context.Background(), gateways, nil, undrawn)
+	restart()
 	if warnings != 1 {
 		t.Fatalf("warnings after the record was dropped = %d, want still one", warnings)
 	}

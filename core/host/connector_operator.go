@@ -5,44 +5,47 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
-	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
+	"github.com/Herrscherd/herrscher/core/internal/quiet"
 )
 
-const (
-	noticeParamFamily   = "Family"
-	noticeParamInstance = "Instance"
-	noticeParamKind     = "Kind"
-	noticeParamLink     = "Link"
-	noticeParamCommand  = "Command"
-)
-
-type connectorOperator struct {
-	family   string
-	notices  *noticeSlot
-	ledger   *operatorpost.Ledger
-	messages *clitext.Messages
+type connectorVoice struct {
+	notices *noticeSlot
 }
 
-func (o connectorOperator) notice(code contracts.Code, instance string, args ...contracts.Arg) contracts.Notice {
-	named := []contracts.Arg{contracts.Text(noticeParamFamily, o.family), contracts.Text(noticeParamInstance, instance)}
-	return contracts.Notice{Code: code, Args: append(named, args...)}
+func (v connectorVoice) Reaches(session string) bool { return v.notices.reachesOperator(session) }
+
+func (v connectorVoice) Language(session string) i18n.Language { return v.notices.languageOf(session) }
+
+func (v connectorVoice) Tell(ctx context.Context, session string, notice contracts.Notice) {
+	v.notices.tellOperator(ctx, session, notice)
 }
 
-func (o connectorOperator) Reaches(session string) bool { return o.notices.reachesOperator(session) }
-
-func (o connectorOperator) Ready() error { return o.ledger.Verify() }
-
-func (o connectorOperator) SendLink(ctx context.Context, session string, link connectors.SignInLink) (connectors.Withdrawal, error) {
-	code := contracts.CodeConnectorSignIn
-	if link.Browser {
-		code = contracts.CodeConnectorSignInOAuth
+func (v connectorVoice) Ask(session string, notice contracts.Notice) error {
+	if !v.notices.send(session, notice) {
+		return errEnvRequestUnheard
 	}
-	notice := o.notice(code, link.Instance.Name, contracts.Text(noticeParamKind, link.Instance.Kind), contracts.Text(noticeParamLink, link.URL))
-	withdraw, posted, err := o.notices.postToOperator(ctx, session, notice, o.ledger)
+	return nil
+}
+
+func (v connectorVoice) Raise(sessions func() []string, notice contracts.Notice) {
+	v.notices.hold(notice)
+	v.notices.deliverHeldTo(sessions())
+}
+
+type connectorPosts struct {
+	notices *noticeSlot
+	ledger  *operatorpost.Ledger
+}
+
+func (p connectorPosts) Ready() error { return p.ledger.Verify() }
+
+func (p connectorPosts) Link(ctx context.Context, session string, notice contracts.Notice) (connectors.Withdrawal, error) {
+	withdraw, posted, err := p.notices.postToOperator(ctx, session, notice, p.ledger)
 	switch {
 	case posted:
 		return withdraw, nil
@@ -52,29 +55,24 @@ func (o connectorOperator) SendLink(ctx context.Context, session string, link co
 	return withdraw, connectors.ErrSignInNowhere
 }
 
-func (o connectorOperator) LinkStays(ctx context.Context, session, instance string) {
-	o.notices.tellOperator(ctx, session, o.notice(contracts.CodeConnectorSignInLinkStays, instance))
-}
-
-func (o connectorOperator) Ask(session string, request connectors.AddRequest) error {
-	command := connectorcmd.TerminalAdd(o.family, request)
-	if !o.notices.send(session, o.notice(contracts.CodeConnectorAddRequested, request.Name.String(), contracts.Text(noticeParamKind, request.Kind.Name), contracts.Text(noticeParamCommand, command))) {
-		return errEnvRequestUnheard
+func (p connectorPosts) Remind(ctx context.Context, session string, key connectors.ReminderKey, notice contracts.Notice) (connectors.Withdrawal, bool, error) {
+	withdraw, posted, err := p.notices.postToOperator(ctx, session, notice, p.ledger.VisibleOnly(operatorpost.Reminder(key)))
+	if errors.Is(err, quiet.ErrHeld) {
+		return withdraw, posted, hosted.ErrQuietHours
 	}
-	return nil
+	return withdraw, posted, err
 }
 
-func (o connectorOperator) Texts(session string) func(key string, params map[string]any) string {
-	return o.messages.External(o.notices.languageOf(session))
+func (p connectorPosts) Withdrawal(key connectors.ReminderKey, gateways hosted.Gateways) connectors.Withdrawal {
+	return p.ledger.WithdrawReminder(operatorpost.Reminder(key), gateways)
 }
 
-func (o connectorOperator) reconnect(ctx context.Context, session string, instance connectors.Instance) {
-	o.notices.tellOperator(ctx, session, o.notice(contracts.CodeConnectorReconnect, instance.Name, contracts.Text(noticeParamKind, instance.Kind)))
-}
-
-func (o connectorOperator) reminderStuck(sessions []string, instance string) {
-	o.notices.hold(o.notice(contracts.CodeConnectorWithdrawStuck, instance))
-	if session, reached := operatorSession(o.notices, sessions); reached {
-		o.notices.deliverHeldTo([]string{session})
+func (p connectorPosts) TakeBackLeft(ctx context.Context, gateways hosted.Gateways, undrawn func()) ([]hosted.LeftReminder, error) {
+	records, err := p.ledger.WithdrawLeft(ctx, operatorpost.Restart{Gateways: gateways(), Undrawn: undrawn})
+	left := make([]hosted.LeftReminder, 0, len(records))
+	for idx := range records {
+		key := connectors.ReminderKey{Instance: records[idx].Instance, NoticeID: records[idx].NoticeID}
+		left = append(left, hosted.LeftReminder{Key: key, Withdraw: p.ledger.WithdrawRecord(gateways, records[idx])})
 	}
+	return left, err
 }

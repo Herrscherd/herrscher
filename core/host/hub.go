@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -28,6 +29,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/ctxlock"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
@@ -62,13 +64,13 @@ type resumedHosts interface {
 
 type hub struct {
 	turnPushes  *sessiongit.TurnPushes
-	forges      *connectorHost
+	forges      *hosted.Families
 	lang        i18n.Language
 	language    languageSource
 	st          *state.State
 	sup         *supervisor.Supervisor
 	gws         []Deps
-	connectors  *connectorHost
+	connectors  *connectorcmd.Mounted
 	writes      config.PluginWrites
 	partDir     string
 	reg         *cli.Registry
@@ -148,7 +150,7 @@ func withLifetime(ctx context.Context) hubOption {
 	return func(h *hub) { h.stopped = ctx.Done() }
 }
 
-func withForges(forges *connectorHost) hubOption {
+func withForges(forges *hosted.Families) hubOption {
 	return func(h *hub) { h.forges = forges }
 }
 
@@ -662,7 +664,7 @@ func (h *hub) Pick(name, value string) bool {
 
 func (h *hub) Repos(ctx context.Context) ([]contracts.RepoRef, error) {
 	out := workspaceRepos(h.st.WorkspaceRoot())
-	connections, err := h.forges.forgeConnections(ctx)
+	connections, err := h.forges.ForgeConnections(ctx)
 	if err != nil {
 		slog.Warn("repos unavailable", "err", err)
 		return out, nil

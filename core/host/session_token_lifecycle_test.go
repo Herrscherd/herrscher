@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 )
 
 func TestArchivingThroughDispatchRevokesTheSessionsTokens(t *testing.T) {
@@ -40,8 +41,8 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 	keptToken := sessionTab.tokens.Issue("kept")
 	seedCtx, endSeed := context.WithCancel(t.Context())
 	t.Cleanup(endSeed)
-	doomedSeedToken := sessionTab.tokens.Lend(seedCtx, "doomed", liveSessionAllowed(st))
-	keptSeedToken := sessionTab.tokens.Lend(seedCtx, "kept", liveSessionAllowed(st))
+	doomedSeedToken := sessionTab.tokens.Lend(seedCtx, "doomed", sessionstore.Open(st))
+	keptSeedToken := sessionTab.tokens.Lend(seedCtx, "kept", sessionstore.Open(st))
 
 	reg := cli.NewRegistry(clitext.NewMessages())
 	command := contracts.Leaf(mustName(t, verb), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {

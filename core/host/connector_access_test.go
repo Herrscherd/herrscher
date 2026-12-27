@@ -74,6 +74,6 @@ func mountedConnectorRegistry(t *testing.T, connector *contracts.Connector) *cli
 	if err := reg.Mount(contracts.Native(), node); err != nil {
 		t.Fatal(err)
 	}
-	reg.MarkCatalogFamily(family.name)
+	reg.MarkCatalogFamily(family.family)
 	return reg
 }

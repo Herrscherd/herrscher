@@ -28,6 +28,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
@@ -65,6 +66,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/service/servicecmd"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 	"github.com/Herrscherd/herrscher/core/usage/usagecmd"
 	"github.com/Herrscherd/herrscher/core/vault"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
@@ -84,7 +86,7 @@ type hostDeps struct {
 	schedSlot  *schedulerSlot
 	infos      *sessionview.Infos
 	notices    *noticeSlot
-	connectors *connectorHost
+	connectors hostedConnectors
 	directory  *connection.Directory
 	access     *connection.Access
 	moves      *relocation.Mover
@@ -98,12 +100,12 @@ func applyUserBudget(agents *agent.Store) {
 	}
 }
 
-func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, notices *noticeSlot, directory *connection.Directory, access *connection.Access) (*connectorHost, error) {
-	hosted, err := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices, directory, access)
+func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, notices *noticeSlot, directory *connection.Directory, access *connection.Access) (hostedConnectors, error) {
+	carried, err := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices, directory, access)
 	if err != nil {
-		return nil, err
+		return hostedConnectors{}, err
 	}
-	return hosted, accesscmd.Mount(reg, roleNeeds(reg, sessions.messages, options, hostState))
+	return carried, accesscmd.Mount(reg, roleNeeds(reg, sessions.messages, options, hostState))
 }
 
 func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, notices *noticeSlot, daemon *settings.Daemon) error {
@@ -186,8 +188,8 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	sessions.keeper = keeper
 	sessions.memories = options.memorySource(sessions.messages)
 	folds := transcripts.NewCache(operatorLogger(options.Warnings))
-	var hosted *connectorHost
-	directory := connectionSources{configPath: options.ConfigPath, partDir: partDir, families: func() []string { return hosted.familyNames() }}.directory(sessions.messages, hostState)
+	var carried hostedConnectors
+	directory := connectionSources{configPath: options.ConfigPath, partDir: partDir, families: func() []string { return carried.families.Names() }}.directory(sessions.messages, hostState)
 	placer := newHostPlacer(sessions.messages, hostState, hostview.NewPlacement(hostState, hostDialer(sessions.messages, options.live.Get, options.Warnings, options.Runtime, options.sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, options.workspaces)
 	chooser := newLaunchChooser(launchAssembly{
 		messages:       sessions.messages,
@@ -218,7 +220,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	places := newWorkplaces(workplaceAssembly{
 		store:    hostState,
 		hosts:    placer,
-		forge:    forgeCloner{forges: func() *connectorHost { return hosted }, store: hostState},
+		forge:    forgeCloner{forges: func() *hosted.Families { return carried.families }, store: hostState},
 		warnings: options.Warnings,
 	})
 	warnMCPPending(options.Warnings, sessions.messages, options.live.Get, hostState)
@@ -313,7 +315,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	lot = append(lot, recordedLeaves...)
 	projectService := newProjects(projectHost{messages: sessions.messages, lang: options.live.Get, store: hostState, writes: sessions.persists})
 	err = errors.Join(
-		mountTerminalFamilies(reg, daemonTerminalRuns(AccountNeeds(sessions.messages, options.live.Get, options.usage))),
+		terminalcmd.Mount(reg, daemonRuns(AccountNeeds(sessions.messages, options.live.Get, options.usage))),
 		mountStateFamilies(reg, sessions.messages, options, hostState, inventory, hostview.Remotes{Placer: placer}, desk, daemon, projectService),
 		mountAgents(ctx, reg, agentHost{messages: sessions.messages, lang: options.languageSource(), warnings: options.Warnings, store: hostState, agents: agents, voices: voices, models: models, gateways: options.gatewayKinds, memory: sessions.memories, partDir: partDir, approvals: approvals, day: options.usage.DaySpend, mcpServers: agentMCPServers(mcpregistry.NewCatalog(hostState, keeper))}),
 	)
@@ -356,11 +358,11 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	if err != nil {
 		return hostDeps{}, err
 	}
-	interfaces, err := mountUI(reg, options, hostState, partDir, func() []string { return hosted.familyNames() })
+	interfaces, err := mountUI(reg, options, hostState, partDir, func() []string { return carried.families.Names() })
 	if err != nil {
 		return hostDeps{}, err
 	}
-	hosted, err = addHostedVerbs(reg, sessions, options, hostState, partDir, notices, directory, access)
+	carried, err = addHostedVerbs(reg, sessions, options, hostState, partDir, notices, directory, access)
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -372,7 +374,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	if err != nil {
 		return hostDeps{}, err
 	}
-	families, claimedErr := setAsideConnectorFamilies(sessions.messages, extra, hosted.familyNames())
+	families, claimedErr := setAsideConnectorFamilies(sessions.messages, extra, carried.families.Names())
 	err = admitPluginVerbs(claimedErr, options, sessions)
 	if err != nil {
 		return hostDeps{}, err
@@ -382,7 +384,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		return hostDeps{}, err
 	}
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
-	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, lifecycle: living, announced: announced, folders: folders, homes: homes, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, infos: infos, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
+	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, lifecycle: living, announced: announced, folders: folders, homes: homes, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, infos: infos, notices: notices, connectors: carried, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
 }
 
 func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, asked *consent.Broker, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hosts *fleet.Desk, living sessioncmd.LifecycleNeeds, commands []contracts.Command, accountDesk *account.Desk, budgets *budget.Budget) error {
@@ -592,13 +594,13 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	return mountSessionFamily(reg, slices.Concat(repo, forge, commands)...)
 }
 
-func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot, directory *connection.Directory, access *connection.Access) (*connectorHost, error) {
-	hosted := newConnectorHost(sessions.messages, options.live.Get, hostState, notices, connectorServices(partDir, hostState, options.hostedConnectors(pluginFamilies(reg), sessions.messages)))
-	hosted.register(reg)
+func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot, directory *connection.Directory, access *connection.Access) (hostedConnectors, error) {
+	services := connectorServices(partDir, hostState, options.acceptedConnectors(pluginFamilies(reg), sessions.messages))
+	carried := connectorWiring{messages: sessions.messages, lang: options.live.Get, store: hostState, notices: notices}.mount(reg, services)
 	if err := mountConnectionFamily(reg, connectionFamily{messages: sessions.messages, lang: options.live.Get, store: hostState, directory: directory, relay: &sessions.relay, access: access, secrets: vaultcmd.StandardConsole(), tokens: storedTokens()}); err != nil {
-		return nil, err
+		return hostedConnectors{}, err
 	}
-	return hosted, nil
+	return carried, nil
 }
 
 func pluginFamilies(reg *cli.Registry) []string {

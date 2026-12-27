@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 func (t *sessionTable) equip(needs driverNeeds) driverNeeds {
@@ -24,7 +25,7 @@ func (t *sessionTable) equip(needs driverNeeds) driverNeeds {
 	needs.quiet = t.quiet
 	needs.files = outfiles.NewBox(outfiles.Needs{Root: t.outboxRoot, MaxBytes: t.outboundMaxBytes, Log: slog.Default()})
 	needs.fileSenders = t.fileSenders
-	needs.keepsAccess = sessionKeepsAccess(t.store, needs.name)
+	needs.keepsAccess = connectionview.KeepsAccess(t.store, needs.name)
 	needs.signInDesk = t.signIns()
 	needs.policy, needs.percent = t.compactionOf(needs.name)
 	needs.persists = t.persists

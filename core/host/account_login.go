@@ -6,6 +6,8 @@ import (
 	"io"
 	"os/exec"
 
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
@@ -28,5 +30,5 @@ func AccountLoginOn(ctx context.Context, layout RuntimeLayout, messages *clitext
 	if err != nil {
 		return nil, err
 	}
-	return transport.Terminal(ctx, host.Bin, nsAccount, verbAdd, vendor, string(name)), nil
+	return transport.Terminal(ctx, host.Bin, terminalcmd.FamilyAccount, terminalcmd.VerbAdd, vendor, string(name)), nil
 }

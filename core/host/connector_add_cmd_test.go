@@ -593,12 +593,10 @@ func TestAStartupFindingAnUnreadableLedgerReportsItsFamily(t *testing.T) {
 	rig, _ := newOAuthAddRig(t, provider)
 	writeTokenlessLedger(t, rig.catalog.Dir())
 
-	var reported []string
-	rig.hub.connectors.withdrawLeft(t.Context(), func() []Deps { return nil }, func(family string) {
-		reported = append(reported, family)
-	}, nil)
-	if !slices.Equal(reported, []string{"alpha"}) {
-		t.Fatalf("the startup reported %v, want the alpha family once", reported)
+	rig.families.WithdrawLeft(t.Context(), func() []contracts.Gateway { return nil })
+	want := []string{"s1: " + renderNoticeIn(t, i18n.English, ledgerUnreadable())}
+	if reported := rig.events.all(); !slices.Equal(reported, want) {
+		t.Fatalf("the startup reported %q, want the alpha family once: %q", reported, want)
 	}
 }
 
@@ -642,7 +640,7 @@ func TestALinkThatCannotBeRecordedIsStillWithdrawnAndTheOperatorIsTold(t *testin
 func TestASessionNoticeStaysOnTheEventStreamAndNeverReachesAGateway(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, _ := newOAuthAddRig(t, provider)
-	rig.hub.connectors.families["alpha"].operator.notices.send("s1", ledgerUnreadable())
+	rig.notices.send("s1", ledgerUnreadable())
 	if !strings.Contains(strings.Join(rig.events.all(), "\n"), "unreadable") {
 		t.Fatalf("the event stream does not carry the notice: %q", rig.events.all())
 	}
@@ -716,11 +714,10 @@ func TestNoConversationOfAnyGatewayReceivesAHostNotice(t *testing.T) {
 		watchers = append(watchers, watcher)
 		rig.sessions.register(startedSessionDriver(t, name, []contracts.GatewaySet{{Gateway: watcher}}))
 	}
-	notices := rig.hub.connectors.families["alpha"].operator.notices
 	sessions := []string{"s1", "watch0", "watch1"}
 	for _, name := range sessions {
-		notices.send(name, ledgerUnreadable())
-		notices.send(name, contracts.Notice{Code: contracts.CodeConnectorLinkUnrecorded})
+		rig.notices.send(name, ledgerUnreadable())
+		rig.notices.send(name, contracts.Notice{Code: contracts.CodeConnectorLinkUnrecorded})
 	}
 	if got := len(rig.events.all()); got != 2*len(sessions) {
 		t.Fatalf("the event stream carried %d notices, want %d: the notices did not go through hub.announce", got, 2*len(sessions))

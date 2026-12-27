@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 const (
@@ -51,7 +52,7 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 		name:        choiceSession,
 		link:        agent.link(),
 		publish:     tap.record,
-		keepsAccess: sessionKeepsAccess(st, choiceSession),
+		keepsAccess: connectionview.KeepsAccess(st, choiceSession),
 	})
 	stop := startDriver(t.Context(), t, d)
 

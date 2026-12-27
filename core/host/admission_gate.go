@@ -46,7 +46,7 @@ func (h *hub) gate() *admission.Gate {
 		},
 		Refusals:  roleRefusals(),
 		Check:     h.checkCall,
-		Canonical: h.connectors.subject,
+		Canonical: h.connectors.Subject,
 		Choices:   choiceVerbs(),
 		Questions: connectionQuestions{asked: h.accessAsked},
 		Consent:   h.asked,

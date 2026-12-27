@@ -14,7 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
-func connectStatusPath() []string { return []string{nsConnect, verbStatus} }
+func connectStatusPath() []string { return []string{"connect", "status"} }
 
 func TestEveryHumanRoleFromViewerUpRunsConnectStatusThroughTheHub(t *testing.T) {
 	reg := productionRegistry(t)

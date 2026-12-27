@@ -1,4 +1,4 @@
-package host
+package terminalcmd
 
 import (
 	"context"

@@ -9,40 +9,68 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
-	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func openConnectorFamily(t *testing.T, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) *connectorFamily {
+type commandedConnector struct {
+	family   string
+	commands *connectorcmd.Commands
+}
+
+func openConnectorFamily(t *testing.T, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) commandedConnector {
 	t.Helper()
-	family, err := newConnectorFamily(clitext.NewMessages(), lang, store, notices, connectorService(partDir, store, connector))
+	wiring := connectorWiring{messages: clitext.NewMessages(), lang: lang, store: store, notices: notices}
+	commands, err := connectorcmd.New(wiring.commandNeeds(wiring.family(connectorService(partDir, store, connector))))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return family
+	return commandedConnector{family: connector.Family(), commands: commands}
 }
 
-func hostOfFamily(name string, family *connectorFamily) *connectorHost {
-	return &connectorHost{families: map[string]*connectorFamily{name: family}}
-}
-
-func hostOfService(service connectors.Service) *connectorHost {
-	return hostOfFamily(sessionforgetest.ForgeKind, &connectorFamily{name: sessionforgetest.ForgeKind, service: service})
-}
-
-func remindingFamily(ledger *operatorpost.Ledger, notices *noticeSlot) *connectorFamily {
-	return &connectorFamily{
-		name:      noticeRunFamily,
-		reminders: connectors.NewReminders(),
-		operator:  connectorOperator{family: noticeRunFamily, notices: notices, ledger: ledger, messages: clitext.NewMessages()},
-	}
-}
-
-func (f *connectorFamily) run(ctx context.Context, verb string, input contracts.Input) (contracts.Result, error) {
+func (c commandedConnector) run(ctx context.Context, verb string, input contracts.Input) (contracts.Result, error) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Mount(contracts.Native(), f.commands.Node()); err != nil {
+	if err := reg.Mount(contracts.Native(), c.commands.Node()); err != nil {
 		return contracts.Result{}, err
 	}
-	return reg.Run(ctx, []string{f.name, verb}, input)
+	return reg.Run(ctx, []string{c.family, verb}, input)
+}
+
+func mountConnectors(reg *cli.Registry, store *state.State, services []connectors.Service) hostedConnectors {
+	return connectorWiring{messages: clitext.NewMessages(), lang: testLanguage(), store: store, notices: &noticeSlot{}}.mount(reg, services)
+}
+
+type remindingConnector struct {
+	*hosted.Family
+
+	reminders *connectors.Reminders
+}
+
+func remindingFamily(t *testing.T, ledger *operatorpost.Ledger, notices *noticeSlot) remindingConnector {
+	t.Helper()
+	catalog := connectors.Open(t.TempDir(), noticeRunFamily)
+	return remindingOver(connectors.NewService(catalog, connectorstest.New(t, noticeRunFamily).Connector()), ledger, notices)
+}
+
+func remindingOver(service connectors.Service, ledger *operatorpost.Ledger, notices *noticeSlot) remindingConnector {
+	reminders := connectors.NewReminders()
+	return remindingConnector{reminders: reminders, Family: hosted.NewFamily(hosted.Needs{
+		Service:   service,
+		Voice:     connectorVoice{notices: notices},
+		Posts:     connectorPosts{notices: notices, ledger: ledger},
+		Reminders: reminders,
+		Sessions:  func() []string { return []string{"alpha"} },
+		Texts:     clitext.NewMessages().External,
+	})}
+}
+
+func familiesOf(connector remindingConnector) *hosted.Families {
+	return hosted.NewFamilies([]*hosted.Family{connector.Family})
+}
+
+func hostOfService(service connectors.Service) *hosted.Families {
+	return hosted.NewFamilies([]*hosted.Family{hosted.NewFamily(hosted.Needs{Service: service})})
 }

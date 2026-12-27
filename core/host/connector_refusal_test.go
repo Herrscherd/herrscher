@@ -51,7 +51,7 @@ func TestARefusedConnectorIsLeftOutAndTheDaemonStillStarts(t *testing.T) {
 			t.Errorf("family %q was registered, want it refused", refused)
 		}
 	}
-	if !families["alpha"] || deps.connectors.families["alpha"] == nil || len(deps.connectors.families) != 1 {
+	if !families["alpha"] || !deps.connectors.commands.Has("alpha") || !slices.Equal(deps.connectors.families.Names(), []string{"alpha"}) {
 		t.Fatalf("hosted families = %v, want alpha alone", families)
 	}
 }
@@ -62,10 +62,9 @@ func TestAConnectorWhoseVerbIsTakenIsDroppedWhole(t *testing.T) {
 	if err := reg.Mount(contracts.Native(), taken); err != nil {
 		t.Fatal(err)
 	}
-	hosted := newConnectorHost(clitext.NewMessages(), testLanguage(), nil, &noticeSlot{}, connectorServices(t.TempDir(), nil, []*contracts.Connector{connectorstest.New(t, "alpha").Connector(), connectorstest.New(t, "beta").Connector()}))
-	hosted.register(reg)
-	if want := []string{"beta"}; !slices.Equal(hosted.familyNames(), want) {
-		t.Fatalf("families = %v, want the clashing connector dropped and %v kept", hosted.familyNames(), want)
+	carried := mountConnectors(reg, nil, connectorServices(t.TempDir(), nil, []*contracts.Connector{connectorstest.New(t, "alpha").Connector(), connectorstest.New(t, "beta").Connector()}))
+	if want := []string{"beta"}; !slices.Equal(carried.families.Names(), want) {
+		t.Fatalf("families = %v, want the clashing connector dropped and %v kept", carried.families.Names(), want)
 	}
 	_, _, dropped := reg.Index().Resolve([]string{"alpha", "read"})
 	if dropped {

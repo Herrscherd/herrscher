@@ -7,10 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
@@ -23,7 +26,7 @@ func TestARefusedMemoryVerbDoesNotReserveTheFamilyOfAHealthyConnector(t *testing
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
-	if !slices.Contains(deps.connectors.familyNames(), "alpha") {
+	if !slices.Contains(deps.connectors.families.Names(), "alpha") {
 		t.Fatalf("the healthy connector alpha was left out because a refused memory verb reserved its family: %q", warnings.String())
 	}
 	if !mountedFamilies(reg)["alpha"] {
@@ -45,7 +48,7 @@ func TestAGatewayCommandInAConnectorFamilyIsSetAsideAndTheConnectorStaysHosted(t
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
-	if !slices.Contains(deps.connectors.familyNames(), "alpha") {
+	if !slices.Contains(deps.connectors.families.Names(), "alpha") {
 		t.Fatalf("the connector alpha was left out because a gateway command claimed its family: %q", warnings.String())
 	}
 	if reg.Contributed([]string{"alpha", "keyed"}) {
@@ -68,7 +71,7 @@ func TestGatewayCommandsOfOneConnectorKindAreNoticedOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
-	if !slices.Contains(deps.connectors.familyNames(), "alpha") {
+	if !slices.Contains(deps.connectors.families.Names(), "alpha") {
 		t.Fatalf("the connector alpha was left out: %q", warnings.String())
 	}
 	if reg.Contributed([]string{"alpha", "keyed"}) || reg.Contributed([]string{"alpha", "other"}) {
@@ -104,11 +107,8 @@ func TestEachKnownConnectorRefusalIsNoticedWithItsOwnTextInBothLanguages(t *test
 		{connectors.ErrFamilyFile, clitext.HostWarnConnectorFile},
 		{connectors.ErrFamilyDir, clitext.HostWarnConnectorDir},
 	}
-	if len(oracle) != len(connectorRefusals()) {
-		t.Fatalf("the refusal table has %d causes, the test knows %d: a new cause needs its own key and a line here", len(connectorRefusals()), len(oracle))
-	}
 	for _, want := range oracle {
-		if got := refusedConnectorKey(want.cause); got != want.key {
+		if got := hosted.RefusalKey(want.cause); got != want.key {
 			t.Fatalf("the cause %q is noticed with key %q, want %q", want.cause, got, want.key)
 		}
 		assertNoticeIsKeyText(t, want.cause, want.key, i18n.English)
@@ -118,7 +118,7 @@ func TestEachKnownConnectorRefusalIsNoticedWithItsOwnTextInBothLanguages(t *test
 
 func TestAnUnlistedConnectorRefusalGetsTheGenericNotice(t *testing.T) {
 	cause := errors.New("the declaration has no operation")
-	if got := refusedConnectorKey(cause); got != clitext.HostWarnConnectorDeclared {
+	if got := hosted.RefusalKey(cause); got != clitext.HostWarnConnectorDeclared {
 		t.Fatalf("an unlisted cause is noticed with key %q, want the generic %q", got, clitext.HostWarnConnectorDeclared)
 	}
 	assertNoticeIsKeyText(t, cause, clitext.HostWarnConnectorDeclared, i18n.French)
@@ -152,8 +152,8 @@ func TestAConnectorRefusedForAReservedFamilyIsWarnedWithItsReasonInBothLanguages
 	for _, tc := range cases {
 		var warn bytes.Buffer
 		options := Options{Connectors: []*contracts.Connector{connectorstest.New(t, "help").Connector()}, Warnings: &warn, Language: tc.lang, DefaultLanguage: tc.lang}
-		if hosted := options.hostedConnectors(nil, clitext.NewMessages()); len(hosted) != 0 {
-			t.Fatalf("the connector in a reserved family was hosted in %v: %d", tc.lang, len(hosted))
+		if accepted := options.acceptedConnectors(nil, clitext.NewMessages()); len(accepted) != 0 {
+			t.Fatalf("the connector in a reserved family was hosted in %v: %d", tc.lang, len(accepted))
 		}
 		if !strings.Contains(warn.String(), tc.want) {
 			t.Fatalf("no notice naming the connector in %v: %q", tc.lang, warn.String())
@@ -188,7 +188,7 @@ func TestTheLocalRegistryMountsEveryVerbOfAHostedConnector(t *testing.T) {
 
 func TestEveryNativeFamilyIsReservedFromConnectors(t *testing.T) {
 	h := lifecycleHub(t, authzState(t, nil, nil), testApprovals(t))
-	reserved := ReservedFamilies()
+	reserved := connectorcmd.ReservedFamilies()
 	verbs := h.reg.Index().Verbs()
 	if len(verbs) == 0 {
 		t.Fatal("the daemon mounts no verb")

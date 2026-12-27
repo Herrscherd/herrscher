@@ -1,4 +1,4 @@
-package host
+package terminalcmd
 
 import (
 	"slices"
@@ -18,7 +18,7 @@ func TestPluginArgvNoBuildIsAParameter(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			argv, err := pluginArgv(contracts.Input{Args: tc.args, Rest: []string{"example.test/acme/beta"}}, verbAdd)
+			argv, err := pluginArgv(contracts.Input{Args: tc.args, Rest: []string{"example.test/acme/beta"}}, VerbAdd)
 			if err != nil {
 				t.Fatal(err)
 			}

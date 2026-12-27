@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -130,7 +132,7 @@ func (model *setupModel) checksUnattended(mod *setupModule) bool {
 
 // SetupCheck runs the setup check and returns its report with the exit code.
 func SetupCheck(ctx context.Context, messages *clitext.Messages, input contracts.Input) (contracts.Result, int) {
-	report := CheckSetup(ctx, messages, input.Bool(host.ProbeParam))
+	report := CheckSetup(ctx, messages, input.Bool(terminalcmd.ProbeParam))
 	code := 0
 	if report.Broken() {
 		code = 1

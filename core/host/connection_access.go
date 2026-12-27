@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -30,7 +31,7 @@ func newConnectionAccess(messages *clitext.Messages, store *state.State, directo
 	return connection.NewAccess(connection.AccessNeeds{
 		Messages:  messages,
 		Directory: directory,
-		Rights:    connectionRights(store),
+		Rights:    connectionview.Rights(store),
 		Ledger:    store,
 		Leases:    &sessions.relay,
 		Desk:      accessDesk{store: store, sessions: sessions, activeAt: activeAt},

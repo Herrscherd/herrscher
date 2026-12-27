@@ -311,6 +311,7 @@ func selfRanCode(means admission.Means) contracts.Code {
 		return contracts.CodeSelfToolsRanAsked
 	case admission.Steward:
 		return contracts.CodeSelfToolsRanSteward
+	case admission.Direct:
 	}
 	return contracts.CodeSelfToolsRanDirect
 }
@@ -321,6 +322,7 @@ func selfFailedCode(means admission.Means) contracts.Code {
 		return contracts.CodeSelfToolsFailedAsked
 	case admission.Steward:
 		return contracts.CodeSelfToolsFailedSteward
+	case admission.Direct:
 	}
 	return contracts.CodeSelfToolsFailedDirect
 }

@@ -3,6 +3,7 @@ package postureview
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -13,10 +14,11 @@ import (
 )
 
 type desk struct {
+	Reader
+
 	store    *state.State
 	agents   string
 	troubles []Trouble
-	Reader
 }
 
 func seatedDesk(t *testing.T, locked ...string) *desk {
@@ -137,17 +139,18 @@ func TestWhatCannotBeReadIsReportedAndLeftOut(t *testing.T) {
 	if posture := seated.Of("s1"); len(posture.Policy) != 0 {
 		t.Errorf("policy = %v, want nothing readable", posture.Policy)
 	}
-	want := map[TroubleKind]Trouble{
-		TroubleLockedRule: {Rule: "locked nonsense"},
-		TroubleStoredRule: {Rule: "stored nonsense"},
-		TroubleAgentRule:  {Path: path},
+	want := []Trouble{
+		{Kind: TroubleLockedRule, Rule: "locked nonsense"},
+		{Kind: TroubleStoredRule, Rule: "stored nonsense"},
+		{Kind: TroubleAgentRule, Path: path},
 	}
 	if len(seated.troubles) != len(want) {
 		t.Fatalf("troubles = %+v, want %d", seated.troubles, len(want))
 	}
 	for _, trouble := range seated.troubles {
-		if expected := want[trouble.Kind]; trouble.Rule != expected.Rule || trouble.Path != expected.Path || trouble.Cause == nil {
-			t.Errorf("trouble = %+v, want %+v and its cause", trouble, expected)
+		told := Trouble{Kind: trouble.Kind, Rule: trouble.Rule, Path: trouble.Path}
+		if !slices.Contains(want, told) || trouble.Cause == nil {
+			t.Errorf("trouble = %+v, want one of %+v and its cause", trouble, want)
 		}
 	}
 }

@@ -9,7 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-// People reads who the stored people and sessions are. Without a store it knows nobody.
+// People reads who the stored people and sessions are. Without a store it knows nobody and links nobody.
 type People struct {
 	store *state.State
 }
@@ -61,6 +61,9 @@ func (p People) Linked(identity string) (string, bool) {
 
 // LinkOwner makes an identity one of the local person's.
 func (p People) LinkOwner(identity string) error {
+	if p.store == nil {
+		return nil
+	}
 	_, err := p.store.LinkIdentities(authz.LocalPersonID, []string{identity})
 	return err
 }

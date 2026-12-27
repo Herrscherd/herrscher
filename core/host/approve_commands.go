@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/internal/state/postureview"
+	"github.com/Herrscherd/herrscher/core/scope"
 )
 
 type hookWriter func(ctx context.Context, session string) string
@@ -41,7 +42,7 @@ func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, lang lang
 			return asked.DecideWithin(ctx, consent.HookBound, session, request)
 		},
 		RatesRisk:      newRiskRater(messages).Configured,
-		LearnedSkills:  learnedSkillsEnvironment,
+		LearnedSkills:  scope.LearnedSkillsVariable,
 		UnknownSession: func(session string) error { return &roster.NotFoundError{Name: session} },
 		Resume:         sessions.resumeParkedTurns,
 		Now:            time.Now,
@@ -60,8 +61,8 @@ func (q accessQuestions) Asked(id string) bool {
 	return q.access.Asked(id)
 }
 
-func (q accessQuestions) Answer(ctx context.Context, id string, scope approvaldesk.Scope) error {
-	return answerAccessFromApprove(ctx, q.access, id, scope)
+func (q accessQuestions) Answer(ctx context.Context, id string, reach approvaldesk.Scope) error {
+	return answerAccessFromApprove(ctx, q.access, id, reach)
 }
 
 func (q accessQuestions) Pending(ctx context.Context, now time.Time) []approvecmd.Pending {

@@ -1,7 +1,6 @@
-package host
+package condensecmd
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,25 +15,24 @@ const exitNotStartedForTest = 127
 func condenseEnv(t *testing.T) string {
 	t.Helper()
 	stateDir := t.TempDir()
-	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
 	t.Setenv(envx.SessionVar, "s1")
 	return stateDir
 }
 
-func runCondenseArgs(t *testing.T, args ...string) (int, string, string) {
+func runCondense(t *testing.T, stateDir string, args ...string) (int, string, string) {
 	t.Helper()
 	var out, errOut strings.Builder
-	code := RunCondense(context.Background(), clitext.NewMessages(), &out, &errOut, args)
+	code := Run(t.Context(), Needs{Messages: clitext.NewMessages(), StateDir: stateDir, Stdout: &out, Stderr: &errOut}, args)
 	return code, out.String(), errOut.String()
 }
 
 func TestCondenseRefusesWithoutASession(t *testing.T) {
-	condenseEnv(t)
+	stateDir := condenseEnv(t)
 	t.Setenv(envx.SessionVar, "  ")
 	marker := filepath.Join(t.TempDir(), "ran")
-	code, out, _ := runCondenseArgs(t, "--filter", "rg", "--", "touch", marker)
-	if code != condenseExitUsage {
-		t.Fatalf("exit = %d, want %d", code, condenseExitUsage)
+	code, out, _ := runCondense(t, stateDir, "--filter", "rg", "--", "touch", marker)
+	if code != exitUsage {
+		t.Fatalf("exit = %d, want %d", code, exitUsage)
 	}
 	if out != "" {
 		t.Fatalf("stdout = %q, want nothing", out)
@@ -45,7 +43,7 @@ func TestCondenseRefusesWithoutASession(t *testing.T) {
 }
 
 func TestCondenseUsageErrorsRunNothing(t *testing.T) {
-	condenseEnv(t)
+	stateDir := condenseEnv(t)
 	marker := filepath.Join(t.TempDir(), "ran")
 	cases := map[string][]string{
 		"no arguments":     nil,
@@ -56,9 +54,9 @@ func TestCondenseUsageErrorsRunNothing(t *testing.T) {
 	}
 	for name, args := range cases {
 		t.Run(name, func(t *testing.T) {
-			code, _, _ := runCondenseArgs(t, args...)
-			if code != condenseExitUsage {
-				t.Fatalf("exit = %d, want %d", code, condenseExitUsage)
+			code, _, _ := runCondense(t, stateDir, args...)
+			if code != exitUsage {
+				t.Fatalf("exit = %d, want %d", code, exitUsage)
 			}
 			if _, err := os.Stat(marker); err == nil {
 				t.Fatal("the command ran on a usage error")
@@ -70,7 +68,7 @@ func TestCondenseUsageErrorsRunNothing(t *testing.T) {
 func TestCondenseKeepsTheCompleteOutputAndNamesItsFile(t *testing.T) {
 	stateDir := condenseEnv(t)
 	t.Setenv("PATH", t.TempDir())
-	code, out, _ := runCondenseArgs(t, "--filter", "rg", "--", "/bin/sh", "-c", "echo kept; echo second; exit 3")
+	code, out, _ := runCondense(t, stateDir, "--filter", "rg", "--", "/bin/sh", "-c", "echo kept; echo second; exit 3")
 	if code != 3 {
 		t.Fatalf("exit = %d, want 3", code)
 	}
@@ -100,7 +98,7 @@ func TestCondenseShowsTheRTKFilterAndKeepsTheRawFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin)
-	_, out, _ := runCondenseArgs(t, "--filter", "rg", "--", "/bin/sh", "-c", "echo raw-line")
+	_, out, _ := runCondense(t, stateDir, "--filter", "rg", "--", "/bin/sh", "-c", "echo raw-line")
 	if !strings.Contains(out, "FILTERED") || strings.Contains(out, "raw-line") {
 		t.Fatalf("stdout = %q, want only the filtered output and the marker", out)
 	}
@@ -118,9 +116,9 @@ func TestCondenseShowsTheRTKFilterAndKeepsTheRawFile(t *testing.T) {
 }
 
 func TestCondenseReportsAFailedCommandWithItsExitCode(t *testing.T) {
-	condenseEnv(t)
+	stateDir := condenseEnv(t)
 	t.Setenv("PATH", t.TempDir())
-	code, _, errOut := runCondenseArgs(t, "--filter", "rg", "--", "herrscher-no-such-command-336")
+	code, _, errOut := runCondense(t, stateDir, "--filter", "rg", "--", "herrscher-no-such-command-336")
 	if code != exitNotStartedForTest {
 		t.Fatalf("exit = %d, want %d", code, exitNotStartedForTest)
 	}

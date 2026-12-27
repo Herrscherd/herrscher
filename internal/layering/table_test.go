@@ -160,6 +160,7 @@ func table() []shelf {
 		}},
 		{placement{layer: domain, context: "settings"}, []string{"core/internal/settings"}},
 		{placement{layer: commands, context: "session"}, []string{
+			"core/condensecmd",
 			"core/internal/checkpoint/checkpointcmd",
 			"core/internal/schedule/schedulecmd", "core/internal/sessionmove/movecmd",
 			"core/internal/session/coordination/coordinationcmd",

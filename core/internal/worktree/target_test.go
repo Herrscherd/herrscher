@@ -160,3 +160,35 @@ func TestLocateRepositoryRefusesWhenGitIsTooOldForPathFormat(t *testing.T) {
 	_, err := shop.locate(t, Target{Project: "work"})
 	requireRefusal(t, err, RefusedProjectFolder, "work")
 }
+
+func TestATargetReadsAPlaceTheWayTheInterfaceWritesIt(t *testing.T) {
+	known := []Project{
+		{Name: "shop", Repositories: []string{"api", "site"}},
+		{Name: "game", Repositories: []string{"engine"}},
+	}
+	cases := []struct {
+		name  string
+		own   string
+		place string
+		want  Target
+		found bool
+	}{
+		{name: "own project", own: "game", want: Target{Project: "game"}, found: true},
+		{name: "first repository of an own project that holds several", own: "shop", want: Target{Project: "shop", Repository: "api"}, found: true},
+		{name: "own project not recorded", own: "tool", want: Target{Project: "tool"}, found: true},
+		{name: "another project", own: "shop", place: "game", want: Target{Project: "game"}, found: true},
+		{name: "repository of another project", own: "shop", place: "engine", want: Target{Project: "game"}, found: true},
+		{name: "one repository among several", own: "game", place: "site", want: Target{Project: "shop", Repository: "site"}, found: true},
+		{name: "project that holds several repositories", own: "game", place: "shop"},
+		{name: "unknown place", own: "shop", place: "elsewhere"},
+		{name: "session without a project"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, found := TargetAt(known, tc.own, tc.place)
+			if got != tc.want || found != tc.found {
+				t.Fatalf("TargetAt = %+v, %v, want %+v, %v", got, found, tc.want, tc.found)
+			}
+		})
+	}
+}

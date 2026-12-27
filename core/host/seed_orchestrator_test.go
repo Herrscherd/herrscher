@@ -6,8 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/scope"
 )
 
 type seedRecallingOrchestrator struct {
@@ -37,7 +36,7 @@ func TestSeedOrchestratorRecallLeavesOutAnEmptyPrivateSkill(t *testing.T) {
 			return seedRecallingOrchestrator{memory: mem}, nil
 		},
 	})
-	orch, found, err := buildLocalOrchestrator(context.Background(), slog.New(slog.DiscardHandler), state.Session{}, seedSharedTwinMemory{}, "p", "alpha", false, "")
+	orch, found, err := buildLocalOrchestrator(context.Background(), slog.New(slog.DiscardHandler), seedSharedTwinMemory{}, scope.Work{Project: "p", Agent: "alpha"}, scope.LearnedSkills{})
 	if err != nil {
 		t.Fatalf("buildLocalOrchestrator: %v", err)
 	}
@@ -76,17 +75,17 @@ func TestBuildLocalOrchestratorHandsThePluginTheDaemonLearnedSkills(t *testing.T
 	for _, tc := range []struct {
 		name   string
 		env    string
-		daemon string
+		daemon scope.LearnedSkills
 		want   string
 	}{
-		{name: "daemon on", daemon: approval.SwitchOn, want: "true"},
-		{name: "daemon off", daemon: approval.SwitchOff, want: "false"},
+		{name: "daemon on", daemon: scope.LearnedSkills{Chosen: true, Enabled: true}, want: "true"},
+		{name: "daemon off", daemon: scope.LearnedSkills{Chosen: true}, want: "false"},
 		{name: "no daemon default", want: ""},
-		{name: "environment beats the daemon", env: "false", daemon: approval.SwitchOn, want: "false"},
+		{name: "environment beats the daemon", env: "false", daemon: scope.LearnedSkills{Chosen: true, Enabled: true}, want: "false"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("MEMORY_LEARNED_SKILLS", tc.env)
-			if _, _, err := buildLocalOrchestrator(context.Background(), slog.New(slog.DiscardHandler), state.Session{}, seedSharedTwinMemory{}, "p", "alpha", false, tc.daemon); err != nil {
+			if _, _, err := buildLocalOrchestrator(context.Background(), slog.New(slog.DiscardHandler), seedSharedTwinMemory{}, scope.Work{Project: "p", Agent: "alpha"}, tc.daemon); err != nil {
 				t.Fatal(err)
 			}
 			if got := received.Get("learned-skills"); got != tc.want {

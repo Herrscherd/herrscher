@@ -3,19 +3,20 @@ package main
 import (
 	"context"
 	"os"
+	"path/filepath"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/condensecmd"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
 const hookBlockingExit = 2
 
-const condenseVerb = "condense"
-
 func runCondense(ctx context.Context, messages *clitext.Messages, args []string) error {
-	if code := host.RunCondense(ctx, messages, os.Stdout, os.Stderr, args); code != 0 {
+	needs := condensecmd.Needs{Messages: messages, StateDir: filepath.Dir(host.DefaultStatePath()), Stdout: os.Stdout, Stderr: os.Stderr}
+	if code := condensecmd.Run(ctx, needs, args); code != 0 {
 		return exitStatusError{code: code}
 	}
 	return nil

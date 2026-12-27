@@ -106,8 +106,11 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 		defer closeLogged(log, "memory", mem)
 		provisionScope(ctx, mem, *project, *agent, log)
 	}
-	orch := buildOrchestrator(ctx, mem, *session, *project, *agent,
-		learnConfig{extractor: *extractor, journal: *journal, consolidateEvery: *consolidateEvery, explicitProject: projectGoverned(*statePath, *project, log), learnedSkills: learnedSkillsDefault(*statePath, log)}, log)
+	work := scope.Work{
+		Session: *session, Project: *project, ProjectExplicit: projectGoverned(*statePath, *project, log), Agent: *agent,
+		Extractor: *extractor, Journal: *journal, ConsolidateEvery: *consolidateEvery,
+	}
+	orch := buildOrchestrator(ctx, mem, work, learnedSkillsDefault(*statePath, log), log)
 	if orch != nil {
 		defer closeLogged(log, "orchestrator", orch)
 	}
@@ -256,20 +259,12 @@ func (r vaultScopeResolver) Resolve(ctx context.Context, prompt string) string {
 	return chosen
 }
 
-type learnConfig struct {
-	extractor        string
-	journal          string
-	consolidateEvery int
-	explicitProject  bool
-	learnedSkills    string
-}
-
-func learnedSkillsDefault(statePath string, log *slog.Logger) string {
-	value, err := host.LearnedSkillsDefault(statePath)
+func learnedSkillsDefault(statePath string, log *slog.Logger) scope.LearnedSkills {
+	chosen, err := host.LearnedSkillsDefault(statePath)
 	if err != nil {
 		log.Debug("learned-skills default unreadable, keeping the plugin default", "err", err)
 	}
-	return value
+	return chosen
 }
 
 func projectGoverned(statePath, project string, log *slog.Logger) bool {
@@ -289,7 +284,7 @@ func sessionMayPin(statePath, session, project string, log *slog.Logger) bool {
 	return allowed
 }
 
-func buildOrchestrator(ctx context.Context, mem contracts.Memory, session, project, agent string, learn learnConfig, log *slog.Logger) contracts.Orchestrator {
+func buildOrchestrator(ctx context.Context, mem contracts.Memory, work scope.Work, learnedSkills scope.LearnedSkills, log *slog.Logger) contracts.Orchestrator {
 	disabled := func(kind string, err error) contracts.Orchestrator {
 		log.Debug("orchestrator disabled", "kind", kind, "err", err)
 		return nil
@@ -304,8 +299,8 @@ func buildOrchestrator(ctx context.Context, mem contracts.Memory, session, proje
 		if err != nil {
 			return disabled(plugin.Manifest.Kind, err)
 		}
-		host.ApplyOrchestratorScope(&cfg, session, project, agent, learn.extractor, learn.journal, learn.consolidateEvery, learn.explicitProject)
-		host.ApplyLearnedSkillsDefault(&cfg, learn.learnedSkills)
+		work.Configure(&cfg)
+		learnedSkills.Configure(&cfg)
 		orch, err := host.NewLocalOrchestrator(ctx, log, *plugin, cfg, mem)
 		if err != nil {
 			return disabled(plugin.Manifest.Kind, err)

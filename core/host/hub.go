@@ -173,11 +173,11 @@ func (h *hub) bindSessionState() {
 	}
 }
 
-func newHub(st *state.State, bridges presence.Bridges, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvaldesk.Desk, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
-	created := &hub{log: slog.Default(), st: st, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, listenedSessions: make(map[string]struct{}), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, writes: writes, turnPushes: sessiongit.NewTurnPushes(sessionCheckouts{store: st}, sessionRemoteLimit, slog.Default())}
+func newHub(store *state.State, bridges presence.Bridges, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvaldesk.Desk, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
+	created := &hub{log: slog.Default(), st: store, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, listenedSessions: make(map[string]struct{}), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, writes: writes, turnPushes: sessiongit.NewTurnPushes(sessionCheckouts{store: store}, sessionRemoteLimit, slog.Default())}
 	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
-	created.languages.store = st
+	created.languages.store = store
 	setup := &hubSetup{hub: created, recorded: sessionstore.Presence{Claim: noResumeClaim}}
 	for _, opt := range opts {
 		opt(setup)

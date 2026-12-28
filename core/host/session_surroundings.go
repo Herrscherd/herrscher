@@ -4,18 +4,22 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
+	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 )
 
 type sessionSurroundings struct {
-	hub *hub
+	pushes   *sessiongit.TurnPushes
+	sessions *sessionTable
+	cohorts  *coordination.Cohorts
 }
 
 func (s sessionSurroundings) HoldPushes(session string) func() {
-	return s.hub.turnPushes.Hold(session)
+	return s.pushes.Hold(session)
 }
 
 func (s sessionSurroundings) SealBacklog(session string) func() {
-	driver := s.hub.sessions.Lookup(session)
+	driver := s.sessions.Lookup(session)
 	if driver == nil {
 		return func() {}
 	}
@@ -23,20 +27,18 @@ func (s sessionSurroundings) SealBacklog(session string) func() {
 }
 
 func (s sessionSurroundings) Forget(session string) {
-	if s.hub.coordinator != nil {
-		s.hub.coordinator.Forget(session)
-	}
+	s.cohorts.Forget(session)
 }
 
 func (s sessionSurroundings) Closed(session, renamedTo string) {
 	closed := contracts.Event{T: eventwire.EventClosed}
 	if renamedTo != "" {
-		s.hub.sessions.journal.Rename(session, renamedTo)
+		s.sessions.journal.Rename(session, renamedTo)
 		closed.Value, closed.Text = eventwire.ClosedRenamed, renamedTo
 	}
-	s.hub.sessions.notices.Publish(session, closed)
+	s.sessions.notices.Publish(session, closed)
 }
 
 func (s sessionSurroundings) KeepTokens(live func(session string) bool) {
-	s.hub.sessions.tokens.RevokeExcept(live)
+	s.sessions.tokens.RevokeExcept(live)
 }

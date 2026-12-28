@@ -19,7 +19,7 @@ func TestAFailedOrdinaryTurnWaitsUntilTheSessionRunsAgain(t *testing.T) {
 		name: "main",
 		link: agent.link(),
 		gate: noBudgetGate{},
-		sink: h.liveSink(sess),
+		sink: h.records.liveSink(sess),
 	})
 	agent.answers(t, d, inputFrame("question"), contracts.Event{T: eventwire.EventReply, Done: true, Outcome: contracts.TurnFailed})
 	if got := accountview.Waiting(h.sessions.turnWaits, st.SnapshotSessions(), backendfixture.Kind, "", true); got == nil || got.Session != "main" {
@@ -30,7 +30,7 @@ func TestAFailedOrdinaryTurnWaitsUntilTheSessionRunsAgain(t *testing.T) {
 		name: "main",
 		link: next.link(),
 		gate: noBudgetGate{},
-		sink: h.liveSink(sess),
+		sink: h.records.liveSink(sess),
 	})
 	next.answers(t, again, inputFrame("again"), contracts.Event{T: eventwire.EventReply, Text: "ok", Done: true})
 	if got := accountview.Waiting(h.sessions.turnWaits, st.SnapshotSessions(), backendfixture.Kind, "", true); got != nil {

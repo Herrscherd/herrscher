@@ -35,7 +35,7 @@ func TestOnlyAnOperatorConfiguresTheDaemonThroughTheMountedSetLeaves(t *testing.
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "member", "chat:4": "viewer"}), reg)
 	for _, args := range setVerbs() {
 		for _, principal := range []string{"chat:1", "chat:2"} {
-			if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
+			if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
 				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 			}
 		}
@@ -63,7 +63,7 @@ func TestASessionPutsASetLeafToTheOperatorAndAStewardRunsIt(t *testing.T) {
 		if !authz.Escalable(request, authz.Agent()) {
 			t.Fatalf("a session's %v is not put to the operator", args[:2])
 		}
-		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args); err != nil {
+		if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args); err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
 	}

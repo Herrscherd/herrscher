@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
@@ -28,14 +27,14 @@ func (c heldCheckouts) Session(string) (sessiongit.Session, bool) {
 	return c.session, true
 }
 
-func turnEndHub(t *testing.T, dir string) *hub {
+func turnEndHub(t *testing.T, dir string, adjustments ...func(*hubNeeds)) *hub {
 	t.Helper()
 	st := sessionforgetest.StateWith(t, &state.Session{Dir: dir, Project: "app"})
 	update := worktreerules.Update{Push: new(worktreerules.PushTurnEnd)}
 	if err := st.SetProjectWorktreeRules("app", update, authz.PersonActor(authz.LocalPersonID), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	return testHub(t, &hub{st: st, messages: clitext.NewMessages()})
+	return testHub(t, adjusted(hubNeeds{store: st}, adjustments))
 }
 
 func TestATurnEndPushFollowsTheRulesOfTheProject(t *testing.T) {
@@ -43,8 +42,8 @@ func TestATurnEndPushFollowsTheRulesOfTheProject(t *testing.T) {
 	h := turnEndHub(t, work)
 	sessiongittest.StartWip(t, work)
 
-	h.turnPushes.AtTurnEnd("alpha")
-	<-h.turnPushes.Stop()
+	h.records.turnPushes.AtTurnEnd("alpha")
+	<-h.records.turnPushes.Stop()
 
 	if sessiongittest.BranchHead(t, bare, "wip") == "" {
 		t.Fatal("the rule of the project did not push the branch of the turn")
@@ -57,8 +56,8 @@ func TestAClosingSessionGetsNoTurnEndPush(t *testing.T) {
 	sessiongittest.StartWip(t, work)
 
 	settle := h.presence.BeginClose("alpha")
-	h.turnPushes.AtTurnEnd("alpha")
-	<-h.turnPushes.Stop()
+	h.records.turnPushes.AtTurnEnd("alpha")
+	<-h.records.turnPushes.Stop()
 	settle(nil)
 
 	if sessiongittest.BranchHead(t, bare, "wip") != "" {
@@ -68,11 +67,12 @@ func TestAClosingSessionGetsNoTurnEndPush(t *testing.T) {
 
 func TestACloseWaitsForTheRunningTurnEndPush(t *testing.T) {
 	work, _ := sessiongittest.Pushed(t)
-	h := turnEndHub(t, work)
-	session, _ := sessionCheckouts{store: h.st}.Session("alpha")
-	held := heldCheckouts{session: session, asked: make(chan struct{}, 1), release: make(chan struct{})}
-	h.turnPushes = sessiongit.NewTurnPushes(held, sessionRemoteLimit, discardLogger())
-	h.turnPushes.AtTurnEnd("alpha")
+	held := heldCheckouts{asked: make(chan struct{}, 1), release: make(chan struct{})}
+	h := turnEndHub(t, work, func(needs *hubNeeds) {
+		held.session, _ = sessionCheckouts{store: needs.store}.Session("alpha")
+		needs.turnPushes = sessiongit.NewTurnPushes(held, sessionRemoteLimit, discardLogger())
+	})
+	h.records.turnPushes.AtTurnEnd("alpha")
 	begun := make(chan func(error))
 	go func() { begun <- h.presence.BeginClose("alpha") }()
 

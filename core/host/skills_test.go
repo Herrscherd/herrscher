@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -59,12 +58,12 @@ func skillTestHub(t *testing.T, st *state.State) *hub {
 	if err := reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg})
+	return testHub(t, hubNeeds{store: st, reg: reg})
 }
 
 func skillTestRunCtx(ctx context.Context, t *testing.T, h *hub, args ...string) (string, error) {
 	t.Helper()
-	if _, err := h.authorize(ctx, args); err != nil {
+	if _, err := h.door.authorize(ctx, args); err != nil {
 		return "", err
 	}
 	return dispatchText(ctx, h.reg, args)
@@ -194,16 +193,16 @@ func TestASessionNeverWritesAndReadsOnlyWhatItsPersonSees(t *testing.T) {
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--body="+skillTestBody("notes", "one"))
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("s1"))
-	if _, err := h.authorize(ctx, []string{"skill", "create", "other", "--body=" + skillTestBody("other", "x")}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"skill", "create", "other", "--body=" + skillTestBody("other", "x")}); err == nil {
 		t.Fatal("a session may create a skill")
 	}
-	if _, err := h.authorize(ctx, []string{"skill", "edit", "notes", "--body=x"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"skill", "edit", "notes", "--body=x"}); err == nil {
 		t.Fatal("a session may edit a skill")
 	}
-	if _, err := h.authorize(ctx, []string{"skill", "revert", "notes", "--to", "1"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"skill", "revert", "notes", "--to", "1"}); err == nil {
 		t.Fatal("a session may revert a skill")
 	}
-	if _, err := h.authorize(ctx, []string{"skill", "share", "notes", "--owner", "me"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"skill", "share", "notes", "--owner", "me"}); err == nil {
 		t.Fatal("a session may share a skill")
 	}
 }
@@ -218,7 +217,7 @@ func TestAStewardNeverWritesTheLibrary(t *testing.T) {
 		{"skill", "revert", "notes", "--to", "1"},
 		{"skill", "share", "notes", "--owner", "me"},
 	} {
-		if _, err := h.authorize(ctx, args); err == nil {
+		if _, err := h.door.authorize(ctx, args); err == nil {
 			t.Fatalf("a steward session may run %v", args)
 		}
 	}

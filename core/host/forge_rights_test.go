@@ -33,14 +33,14 @@ func TestReviewVerbsReachAnAgentOnItsOwnSessionOnly(t *testing.T) {
 	ctx := authz.WithPrincipal(t.Context(), authz.SessionPrincipal("revue"))
 	for _, verb := range reviews {
 		own := append(append([]string{}, verb...), "--name", "revue")
-		if _, err := h.authorize(ctx, own); err != nil {
+		if _, err := h.door.authorize(ctx, own); err != nil {
 			t.Fatalf("an agent was refused %v on its own pull request, although the agent role reaches it as it reaches a reply: %v", verb, err)
 		}
 		other := append(append([]string{}, verb...), "--name", "release")
-		if _, err := h.authorize(ctx, other); err == nil {
+		if _, err := h.door.authorize(ctx, other); err == nil {
 			t.Fatalf("a session was admitted to %v on another session", verb)
 		}
-		if _, err := h.authorize(WithLocalOperator(t.Context()), other); err != nil {
+		if _, err := h.door.authorize(WithLocalOperator(t.Context()), other); err != nil {
 			t.Fatalf("the operator socket was refused %v: %v", verb, err)
 		}
 	}

@@ -72,10 +72,34 @@ func remindedAfter(delay time.Duration) func(*approvaldesk.Needs) {
 	}
 }
 
-func buildTestRegistry(ctx context.Context, options Options, hostState *state.State, approvals *approvaldesk.Desk, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
+func buildTestRegistry(ctx context.Context, options Options, hostState *state.State, approvals *approvaldesk.Desk, sessions *sessionTable) (*cli.Registry, *hostEngines, error) {
+	return servedTestRegistry(ctx, options, hostState, approvals, sessions, serving{})
+}
+
+func servedTestHub(ctx context.Context, t *testing.T, options Options, needs hubNeeds) *hub {
+	t.Helper()
+	giveLocalSources(needs.sessions, options)
+	needs.reg = newRegistry(clitext.NewMessages())
+	engines := newHostEngines(ctx, registryAssembly{
+		options:   options,
+		store:     needs.store,
+		registry:  needs.reg,
+		approvals: needs.approvals,
+		sessions:  needs.sessions,
+		line:      offlineLine{},
+		bridges:   idleBridges(options.Runtime),
+	})
+	served := newHub(needs)
+	if err := mountCommandTree(ctx, engines, served.serving(nil, nil, nil)); err != nil {
+		t.Fatal(err)
+	}
+	return served
+}
+
+func servedTestRegistry(ctx context.Context, options Options, hostState *state.State, approvals *approvaldesk.Desk, sessions *sessionTable, live serving) (*cli.Registry, *hostEngines, error) {
 	giveLocalSources(sessions, options)
 	reg := newRegistry(clitext.NewMessages())
-	built, err := buildRegistry(ctx, registryAssembly{
+	engines := newHostEngines(ctx, registryAssembly{
 		options:   options,
 		store:     hostState,
 		registry:  reg,
@@ -84,7 +108,8 @@ func buildTestRegistry(ctx context.Context, options Options, hostState *state.St
 		line:      offlineLine{},
 		bridges:   idleBridges(options.Runtime),
 	})
-	return reg, built, err
+	err := mountCommandTree(ctx, engines, live)
+	return reg, engines, err
 }
 
 func askDesk(ctx context.Context, approvals *approvaldesk.Desk, session string, req approval.Request, pol approval.Policy, mode approval.Mode, wait time.Duration) (approval.Decision, string) {

@@ -16,7 +16,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -47,7 +46,6 @@ func postQuantumRecipient(t *testing.T) string {
 func vaultHub(t *testing.T, stdin string) (*hub, *[]contracts.Event) {
 	t.Helper()
 	h := newTestHub(t)
-	h.reg = cli.NewRegistry(clitext.NewMessages())
 	node, err := vaultcmd.Family(vaultcmd.Needs{
 		Messages: clitext.NewMessages(),
 		Language: func() i18n.Language { return i18n.English },

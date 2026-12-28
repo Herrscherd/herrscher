@@ -23,13 +23,13 @@ type deviceChannels struct {
 }
 
 func (c deviceChannels) ServeCommands(ctx context.Context, conn net.Conn, device devicelink.Identity) {
-	malformed := func(ctx context.Context) { c.hub.deviceJournal().Malformed(ctx, device) }
+	malformed := func(ctx context.Context) { c.hub.devices.Malformed(ctx, device) }
 	server := daemonsocket.Server{Commands: c.hub.deviceCommands(device), CancelOnHangUp: true, OnMalformed: malformed}
 	server.Answer(ctx, conn)
 }
 
 func (c deviceChannels) MayWatchEvents(principal authz.Principal) bool {
-	return c.hub.mayWatchEvents(c.hub.gate().Identified(principal))
+	return c.hub.door.mayWatchEvents(c.hub.door.gate().Identified(principal))
 }
 
 func (c deviceChannels) AttachEvents(conn net.Conn, lost func()) (func(), <-chan struct{}) {

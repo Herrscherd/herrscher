@@ -48,8 +48,7 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 		return contracts.Result{}, remove(st)
 	}).Help(clitext.CmdParamHealthDeep)
 	mountTestFamily(t, reg, "session", command)
-	h := newHub(st, &stubBridges{}, nil, t.TempDir(), reg, nil, testApprovals(t), sessionTab, config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
+	h := newHub(hubNeeds{store: st, bridges: &stubBridges{}, partDir: t.TempDir(), reg: reg, approvals: testApprovals(t), sessions: sessionTab, writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t)})
 	t.Cleanup(h.presence.StopLive)
 
 	if !sessionTab.tokens.Matches("doomed", doomedToken) {

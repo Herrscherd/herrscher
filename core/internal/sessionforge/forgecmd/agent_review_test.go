@@ -69,9 +69,10 @@ func (d *gatedDelegate) delegate(_ context.Context, _ contracts.DelegateRequest,
 
 func delegatingRegistry(t *testing.T, st *state.State, client contracts.Forge, start delegation) *cli.Registry {
 	t.Helper()
-	needs := sessionforgetest.Needs(st, client)
+	sessionforgetest.RegisterForgeHost(t)
+	needs := commandNeeds(sessionforgetest.Needs(st, client))
 	needs.Delegate = start
-	return deskRegistry(t, needs)
+	return mounted(t, needs)
 }
 
 func askReview(t *testing.T, reg *cli.Registry, agent string) error {

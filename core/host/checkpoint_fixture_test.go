@@ -64,8 +64,8 @@ func newCheckpointFixture(t *testing.T) *checkpointFixture {
 		warnings: &bytes.Buffer{},
 	}
 	f.addSession("alpha", repo)
-	f.hub = &hub{st: st, checkpoints: newRewindDesk(st, f.sessions, nil), sessions: f.sessions, messages: messages, warnings: f.warnings}
-	commands, err := sessionRepoCommands(messages, fixedLanguage(i18n.English), st, "", f.sessions, nil)
+	f.hub = testHub(t, hubNeeds{store: st, sessions: f.sessions, warnings: f.warnings})
+	commands, err := sessionRepoCommands(messages, fixedLanguage(i18n.English), st, newRewindDesk(st, f.sessions, nil, f), newBackstage(st, "", nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func (f *checkpointFixture) takeAlpha(text string) {
 	if !ok {
 		f.t.Fatal("no session alpha to take a checkpoint of")
 	}
-	f.hub.takeCheckpoint(f.t.Context(), sess, turn.NewID(), text)
+	f.hub.records.takeCheckpoint(f.t.Context(), sess, turn.NewID(), text)
 	if f.warnings.Len() > 0 {
 		f.t.Fatalf("taking a checkpoint of alpha warned: %s", f.warnings)
 	}
@@ -112,7 +112,7 @@ func (f *checkpointFixture) takeAlpha(text string) {
 
 func (f *checkpointFixture) run(args ...string) (string, error) {
 	f.t.Helper()
-	return dispatchText(withLauncher(f.t.Context(), f), f.reg, append([]string{nsSession}, args...))
+	return dispatchText(f.t.Context(), f.reg, append([]string{nsSession}, args...))
 }
 
 type listedCheckpoint struct {

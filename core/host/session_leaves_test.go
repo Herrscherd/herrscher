@@ -8,6 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
@@ -33,6 +34,10 @@ func sessionLeafRegistry(t *testing.T, leaves ...contracts.Command) *cli.Registr
 		t.Fatal(err)
 	}
 	return reg
+}
+
+func watchNeedsOf(st *state.State, journal *eventjournal.Journal) sessioncmd.WatchNeeds {
+	return sessioncmd.WatchNeeds{Messages: clitext.NewMessages(), Recorded: recordedIn(st), Events: journal}
 }
 
 func mountSessionSettingsForTest(t *testing.T, reg *cli.Registry, st *state.State, living sessioncmd.LifecycleNeeds) {

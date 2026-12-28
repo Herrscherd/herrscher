@@ -3,8 +3,8 @@ package host
 import (
 	"context"
 	"errors"
-	"time"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/devices/audit"
@@ -17,35 +17,34 @@ type commandExporter interface {
 	ExportCommand(context.Context, otelexport.Command)
 }
 
-func (h *hub) deviceJournal() *audit.Journal {
+func newDeviceJournal(hub hubNeeds) *audit.Journal {
 	needs := audit.Needs{
-		Now:     h.now,
-		Holder:  accessview.Of(h.st).Holder,
-		Resolve: h.resolvedPath,
+		Now:     hub.now,
+		Holder:  accessview.Of(hub.store).Holder,
+		Resolve: resolvedPathIn(hub.reg),
 		Judge:   commandOutcomeOf,
-		Metrics: h.metrics,
+		Metrics: hub.metrics,
 	}
-	if needs.Now == nil {
-		needs.Now = time.Now
+	if hub.store != nil {
+		needs.Devices = hub.store
 	}
-	if h.st != nil {
-		needs.Devices = h.st
-	}
-	if h.deviceSpans != nil {
-		needs.Export = exportTo(h.deviceSpans)
+	if hub.deviceSpans != nil {
+		needs.Export = exportTo(hub.deviceSpans)
 	}
 	return audit.New(needs)
 }
 
-func (h *hub) resolvedPath(args []string) []string {
-	if h.reg == nil {
-		return nil
+func resolvedPathIn(reg *cli.Registry) func(args []string) []string {
+	return func(args []string) []string {
+		if reg == nil {
+			return nil
+		}
+		path, _, ok := reg.Index().Resolve(args)
+		if !ok {
+			return nil
+		}
+		return path
 	}
-	path, _, ok := h.reg.Index().Resolve(args)
-	if !ok {
-		return nil
-	}
-	return path
 }
 
 func exportTo(spans commandExporter) func(context.Context, audit.Record) {

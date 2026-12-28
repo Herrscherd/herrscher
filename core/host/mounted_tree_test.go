@@ -78,7 +78,7 @@ func mountedRoute(t *testing.T, reg *cli.Registry, path []string) leafRoute {
 }
 
 func TestADeclaredUnreconciledLeafSkipsTheReconciliationAndAnOrdinaryLeafDoesNot(t *testing.T) {
-	h := &hub{reg: productionRegistry(t)}
+	h := testHub(t, hubNeeds{reg: productionRegistry(t)})
 	if h.reconciles([]string{mcpcmd.FamilyName, "weight", "--agent", "scout"}) {
 		t.Fatal("mcp weight reconciles, but it is declared unreconciled")
 	}

@@ -44,7 +44,7 @@ func TestOnlyTheOwnerRunsEveryVaultLeaf(t *testing.T) {
 
 func TestTheOperatorIsToldTheOwnerRoleForAVaultLeaf(t *testing.T) {
 	h := vaultHubFor(t)
-	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), vaultLeaves()[0].args)
+	_, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), vaultLeaves()[0].args)
 	refusal, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed || refusal.Refusal.Needed != authz.RoleOwner {
 		t.Fatalf("the operator running vault set: refusal = %v, want the owner role named", err)

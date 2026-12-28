@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
+	"github.com/Herrscherd/herrscher/core/internal/session/mention"
 	"github.com/Herrscherd/herrscher/core/internal/session/queuecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -36,8 +37,13 @@ func mustTake(t *testing.T, waiting *backlog.Backlog) backlog.Item {
 
 func runQueue(ctx context.Context, t *testing.T, sessions *sessionTable, args ...string) (string, error) {
 	t.Helper()
+	return runRoutedQueue(ctx, t, sessions, nil, args...)
+}
+
+func runRoutedQueue(ctx context.Context, t *testing.T, sessions *sessionTable, mentions mention.Resolver, args ...string) (string, error) {
+	t.Helper()
 	store := languageStore(t, state.Session{Person: authz.LocalPersonID, Name: "api"}, state.Session{Person: authz.LocalPersonID, Name: "lead"})
-	family, err := queuecmd.Family(queueNeeds(clitext.NewMessages(), fixedLanguage(i18n.English), store, sessions))
+	family, err := queuecmd.Family(queueNeeds(clitext.NewMessages(), fixedLanguage(i18n.English), store, sessions, mentions))
 	if err != nil {
 		t.Fatal(err)
 	}

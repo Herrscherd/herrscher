@@ -67,13 +67,13 @@ func skillApproveHub(t *testing.T, st *state.State) *hub {
 	}
 	approve := contracts.Family(mustName(t, "skill"), contracts.RoleOperator, contracts.Leaf(mustName(t, "approve"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection))
 	mountPlugins(t, reg, plugincmd.Needs{Plugins: []contracts.Plugin{memoryPluginOf(approve)}, Lend: memorylink.Lend(memorylink.NewLocal(clitext.NewMessages()))})
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg})
+	return testHub(t, hubNeeds{store: st, reg: reg})
 }
 
 func TestAPluginSkillApproveIsRefusedToAStewardSession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"session:revue": "steward"})
 	h := skillApproveHub(t, st)
-	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"skill", "approve"}); err == nil {
+	if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"skill", "approve"}); err == nil {
 		t.Fatal("a plugin skill approve ran for a steward session")
 	}
 }
@@ -81,7 +81,7 @@ func TestAPluginSkillApproveIsRefusedToAStewardSession(t *testing.T) {
 func TestAPluginSkillApproveIsRefusedToAnAgentSession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
 	h := skillApproveHub(t, st)
-	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"skill", "approve"}); err == nil {
+	if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"skill", "approve"}); err == nil {
 		t.Fatal("a plugin skill approve ran for an agent session")
 	}
 }
@@ -90,7 +90,7 @@ func TestAPluginSkillApproveIsAdmittedToAnOperator(t *testing.T) {
 	st := authzState(t, nil, map[string]string{"chat:1": "operator"})
 	h := skillApproveHub(t, st)
 	ctx := authz.WithPrincipal(context.Background(), authz.Principal{ID: "chat:1"})
-	if _, err := h.authorize(ctx, []string{"skill", "approve"}); err != nil {
+	if _, err := h.door.authorize(ctx, []string{"skill", "approve"}); err != nil {
 		t.Fatalf("an operator was refused a plugin skill approve: %v", err)
 	}
 }
@@ -99,7 +99,7 @@ func memoryKindHub(t *testing.T, st *state.State, cmds ...contracts.Command) *hu
 	t.Helper()
 	reg := memoryRegistry(t)
 	mountPlugins(t, reg, plugincmd.Needs{Gateways: gatewayFamiliesOf(t, "memory", cmds...)})
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg})
+	return testHub(t, hubNeeds{store: st, reg: reg})
 }
 
 func TestAGatewayOfKindMemoryMountsIntoTheOpenMemoryFamily(t *testing.T) {
@@ -114,7 +114,7 @@ func TestAMemoryAdminLeafWithAccessIsRefusedToASession(t *testing.T) {
 	sync := contracts.Leaf(mustName(t, "sync"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection)
 	h := memoryKindHub(t, st, sync)
 	for _, session := range []string{"revue", "agent"} {
-		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), []string{"memory", "sync"}); err == nil {
+		if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), []string{"memory", "sync"}); err == nil {
 			t.Fatalf("a memory admin leaf ran for the session %s", session)
 		}
 	}
@@ -125,7 +125,7 @@ func TestAMemoryLeafWithAccessIsAdmittedToAnOperator(t *testing.T) {
 	sync := contracts.Leaf(mustName(t, "sync"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection)
 	h := memoryKindHub(t, st, sync)
 	ctx := authz.WithPrincipal(context.Background(), authz.Principal{ID: "chat:1"})
-	if _, err := h.authorize(ctx, []string{"memory", "sync"}); err != nil {
+	if _, err := h.door.authorize(ctx, []string{"memory", "sync"}); err != nil {
 		t.Fatalf("an operator was refused a memory leaf with an Access: %v", err)
 	}
 }
@@ -141,9 +141,9 @@ func TestAGatewayVerbDeclaringItsAccessRunsForAStewardAndAnAgent(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountPlugins(t, reg, plugincmd.Needs{Gateways: gatewayFamiliesOf(t, "alpha", contracts.Group(channel, post))})
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "agent"}}, map[string]string{"session:revue": "steward"})
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg})
+	h := testHub(t, hubNeeds{store: st, reg: reg})
 	for _, session := range []string{"revue", "agent"} {
-		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), []string{"alpha", "channel", "post"}); err != nil {
+		if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), []string{"alpha", "channel", "post"}); err != nil {
 			t.Fatalf("%s was refused the declared gateway verb: %v", session, err)
 		}
 	}
@@ -200,7 +200,7 @@ func TestAPluginMemoryVerbFailureReachesTheFrenchNotice(t *testing.T) {
 	}
 }
 
-func buildRegistryWithConnectors(t *testing.T, warnings io.Writer, connectors []*contracts.Connector, plugins []contracts.Plugin, commands plugincmd.Collected) (*cli.Registry, hostDeps, error) {
+func buildRegistryWithConnectors(t *testing.T, warnings io.Writer, connectors []*contracts.Connector, plugins []contracts.Plugin, commands plugincmd.Collected) (*cli.Registry, *hostEngines, error) {
 	t.Helper()
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })

@@ -140,7 +140,7 @@ func TestAnAccessQuestionHasNoSessionScope(t *testing.T) {
 }
 
 func TestAnAccessAnswerIsNotAHubPick(t *testing.T) {
-	h := &hub{}
+	h := testHub(t, hubNeeds{})
 	if h.Pick("s1", "herrscher-access:req1:once") {
 		t.Fatal("hub.Pick took an access answer")
 	}

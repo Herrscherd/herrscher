@@ -26,7 +26,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
-func backstageRulesHub(t *testing.T) (*hub, string) {
+func backstageRulesHub(t *testing.T, adjustments ...func(*hubNeeds)) (*hub, string) {
 	t.Helper()
 	sessions := []state.Session{
 		{Name: "revue", Person: "person-user:sam", ChannelID: "c-revue"},
@@ -38,9 +38,7 @@ func backstageRulesHub(t *testing.T) (*hub, string) {
 	if err := mountSessionFamily(reg, sessionLogTestLeaf(t)); err != nil {
 		t.Fatal(err)
 	}
-	h := authzHubOver(t, st, reg)
-	h.sessions = idleTable()
-	h.sessions.readAdmission = h.admitTranscriptRead
+	h := authzHubOver(t, st, reg, adjustments...)
 	partDir := t.TempDir()
 	for _, name := range []string{"revue", "release", "w1"} {
 		appendBackstage(t, st, partDir, name, transcripts.Entry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: name + " entry", From: "lead", Genre: exchange.Brief})
@@ -101,7 +99,7 @@ func TestBackstageAdmissionFollowsTheRealRules(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			h, partDir := backstageRulesHub(t)
-			view, err := newBackstage(h.st, partDir, h.sessions).Read(tc.ctx(context.Background()), tc.target, 10)
+			view, err := newBackstage(h.st, partDir, h.door.admitTranscriptRead).Read(tc.ctx(context.Background()), tc.target, 10)
 			if err != nil {
 				t.Fatalf("backstage: %v", err)
 			}
@@ -116,12 +114,13 @@ func TestBackstageAdmissionFollowsTheRealRules(t *testing.T) {
 }
 
 func TestAdmitTranscriptReadNeverOpensAQuestionToTheOperator(t *testing.T) {
-	h, _ := backstageRulesHub(t)
 	approvals := testApprovals(t)
 	waiting := fillPendingApprovals(t, approvals)
-	h.asked = newConsent(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, h.st, nil, approvals)
+	h, _ := backstageRulesHub(t, func(needs *hubNeeds) {
+		needs.asked = newConsent(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, needs.store, nil, approvals)
+	})
 
-	err := h.admitTranscriptRead(contracts.WithPrincipal(context.Background(), "user:alex"), "revue")
+	err := h.door.admitTranscriptRead(contracts.WithPrincipal(context.Background(), "user:alex"), "revue")
 	if !roleRefusals().Contains(err) {
 		t.Fatalf("admitTranscriptRead error = %v, want an access refusal", err)
 	}

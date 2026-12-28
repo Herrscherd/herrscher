@@ -27,8 +27,7 @@ func TestASessionBroughtBackListensInTheSalonOfItsGateway(t *testing.T) {
 	}
 	reader := newCursorReader(1)
 	gateways := []Deps{{Gateway: kindedGateway{kind: followProbeKind}, Reader: reader}}
-	h := newHub(store, &stubBridges{}, gateways, t.TempDir(), nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
+	h := newHub(hubNeeds{store: store, bridges: &stubBridges{}, gateways: gateways, partDir: t.TempDir(), approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t)})
 	occupyRoom(t, h, sess)
 	awaitStopped(t, reader)
 

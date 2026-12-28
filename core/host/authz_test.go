@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -63,9 +62,7 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvaldes
 			t.Fatal(err)
 		}
 	}
-	h := authzHubOver(t, st, reg)
-	h.approvals = approvals
-	return h
+	return testHub(t, hubNeeds{store: st, reg: reg, approvals: approvals})
 }
 
 func sessionLeafOfPath(path []string) (contracts.Command, bool) {
@@ -100,12 +97,12 @@ func testVerbRun(context.Context, contracts.Input) (contracts.Result, error) {
 	return contracts.DataResult("ran"), nil
 }
 
-func authzHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
+func authzHubOver(t *testing.T, st *state.State, reg *cli.Registry, adjustments ...func(*hubNeeds)) *hub {
 	t.Helper()
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg})
+	return testHub(t, adjusted(hubNeeds{store: st, reg: reg}, adjustments))
 }
 
-func lifecycleHub(t *testing.T, st *state.State, approvals *approvaldesk.Desk) *hub {
+func lifecycleHub(t *testing.T, st *state.State, approvals *approvaldesk.Desk, adjustments ...func(*hubNeeds)) *hub {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -114,9 +111,7 @@ func lifecycleHub(t *testing.T, st *state.State, approvals *approvaldesk.Desk) *
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := authzHubOver(t, st, reg)
-	h.approvals = approvals
-	return h
+	return testHub(t, adjusted(hubNeeds{store: st, reg: reg, approvals: approvals}, adjustments))
 }
 
 func authzState(t *testing.T, sessions []state.Session, roles map[string]string) *state.State {
@@ -148,7 +143,7 @@ func authzState(t *testing.T, sessions []state.Session, roles map[string]string)
 func TestASessionMayNotRewriteThePolicyItIsBoundBy(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
 	h := authzHubWithApprovals(t, st, testApprovals(t))
-	_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"approve", "rule", "allow Bash(*)"})
+	_, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"approve", "rule", "allow Bash(*)"})
 	if err == nil {
 		t.Fatal("a session must not widen the rules that decide its own tool calls")
 	}
@@ -161,7 +156,7 @@ func TestTheOperatorSocketMayRunAnything(t *testing.T) {
 	st := authzState(t, nil, nil)
 	h := authzHubWithApprovals(t, st, testApprovals(t), []string{"vault", "rm"})
 	for _, argv := range [][]string{{"approve", "rule", "allow Read(*)"}, {"vault", "rm"}} {
-		if _, err := h.authorize(WithLocalOperator(context.Background()), argv); err != nil {
+		if _, err := h.door.authorize(WithLocalOperator(context.Background()), argv); err != nil {
 			t.Fatalf("the operator socket was refused %v: %v", argv, err)
 		}
 	}
@@ -171,10 +166,10 @@ func TestASessionMayNotSpeakForAnother(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}}, nil)
 	h := authzHubWithApprovals(t, st, testApprovals(t))
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue"))
-	if _, err := h.authorize(ctx, []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}); err != nil {
+	if _, err := h.door.authorize(ctx, []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}); err != nil {
 		t.Fatalf("a session must ask for itself: %v", err)
 	}
-	_, err := h.authorize(ctx, []string{"approve", "ask", "--session", "release", "--tool", "Bash"})
+	_, err := h.door.authorize(ctx, []string{"approve", "ask", "--session", "release", "--tool", "Bash"})
 	if err == nil {
 		t.Fatal("a session must not open an approval in another session's name")
 	}
@@ -193,7 +188,7 @@ func TestASessionAttachesItselfToAProjectButNotAnother(t *testing.T) {
 	}
 	h := authzHubOver(t, st, reg)
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue"))
-	adm, err := h.authorize(ctx, []string{"session", "open-project", "--name", "revue", "--project", "p"})
+	adm, err := h.door.authorize(ctx, []string{"session", "open-project", "--name", "revue", "--project", "p"})
 	if err != nil {
 		t.Fatalf("a session must attach itself to a project: %v", err)
 	}
@@ -201,7 +196,7 @@ func TestASessionAttachesItselfToAProjectButNotAnother(t *testing.T) {
 		t.Fatalf("the attach of a session to a project is announced to %q, want its own session revue", adm.Session)
 	}
 	for _, other := range []string{"release", "worker"} {
-		_, err := h.authorize(ctx, []string{"session", "open-project", "--name", other, "--project", "p"})
+		_, err := h.door.authorize(ctx, []string{"session", "open-project", "--name", other, "--project", "p"})
 		if err == nil {
 			t.Fatalf("a session must not attach %q to a project", other)
 		}
@@ -213,7 +208,7 @@ func TestASessionAttachesItselfToAProjectButNotAnother(t *testing.T) {
 
 func TestSessionWatchAndAttachNeedAnIdentity(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
-	names, needs := testSessionLeafNames(), watchNeeds(clitext.NewMessages(), st, eventjournal.New(time.Now()))
+	names, needs := testSessionLeafNames(), watchNeedsOf(st, eventjournal.New(time.Now()))
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := mountSessionFamily(reg, sessioncmd.Watch(names, needs)); err != nil {
 		t.Fatal(err)
@@ -223,7 +218,7 @@ func TestSessionWatchAndAttachNeedAnIdentity(t *testing.T) {
 	}
 	h := authzHubOver(t, st, reg)
 	for _, path := range [][]string{{"session", "watch", "--name", "revue"}, {"attach", "--name", "revue"}} {
-		if _, err := h.authorize(context.Background(), path); err == nil {
+		if _, err := h.door.authorize(context.Background(), path); err == nil {
 			t.Fatalf("%v ran without an identity", path)
 		}
 	}
@@ -239,11 +234,11 @@ func TestASessionReachesTheSessionsItDelegated(t *testing.T) {
 	h := authzHub(t, st, []string{"session", "send"})
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
 	for _, target := range []string{"lead", "worker", "grandchild"} {
-		if _, err := h.authorize(ctx, []string{"session", "send", "--name", target}); err != nil {
+		if _, err := h.door.authorize(ctx, []string{"session", "send", "--name", target}); err != nil {
 			t.Fatalf("lead was refused its own subtree at %q: %v", target, err)
 		}
 	}
-	if _, err := h.authorize(ctx, []string{"session", "send", "--name", "stranger"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"session", "send", "--name", "stranger"}); err == nil {
 		t.Fatal("lead must not alpha a session it did not delegate")
 	}
 }
@@ -254,7 +249,7 @@ func TestASessionClosesArchivesAndInterruptsItsDelegatesDirectly(t *testing.T) {
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
 	for _, verb := range []string{"close", "archive", "interrupt"} {
 		for _, target := range []string{"lead", "worker"} {
-			adm, err := h.authorize(ctx, []string{"session", verb, "--name", target})
+			adm, err := h.door.authorize(ctx, []string{"session", verb, "--name", target})
 			if err != nil {
 				t.Fatalf("lead was refused session %s on %q: %v", verb, target, err)
 			}
@@ -270,7 +265,7 @@ func TestAStewardsLifecycleActsOnItsSubtreeAreAnnouncedAsSteward(t *testing.T) {
 	h := lifecycleHub(t, st, testApprovals(t))
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
 	for _, verb := range []string{"close", "archive", "interrupt", "end"} {
-		adm, err := h.authorize(ctx, []string{"session", verb, "--name", "worker"})
+		adm, err := h.door.authorize(ctx, []string{"session", verb, "--name", "worker"})
 		if err != nil {
 			t.Fatalf("steward was refused session %s on its worker: %v", verb, err)
 		}
@@ -283,7 +278,7 @@ func TestAStewardsLifecycleActsOnItsSubtreeAreAnnouncedAsSteward(t *testing.T) {
 func TestASessionCannotCloseAnotherSessionWithoutTheOperatorsSay(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
 	h := lifecycleHub(t, st, testApprovals(t))
-	_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "close", "--name", "release"})
+	_, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "close", "--name", "release"})
 	refusal, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed || refusal.Refusal.Kind != authz.RefusalOtherSession {
 		t.Fatalf("closing a session outside the subtree without a desk: err = %v, want an other-session refusal", err)
@@ -295,11 +290,10 @@ func TestASessionClosesAnotherSessionWhenTheOperatorAllowsIt(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
 		sessionTab := idleTable()
 		approvalTab := testApprovals(t, servedTo(sessionTab))
-		h := lifecycleHub(t, st, approvalTab)
-		h.asked = consentOver(st, approvalTab)
+		h := lifecycleHub(t, st, approvalTab, askingThrough(consentOver(st, approvalTab)))
 		results := make(chan error, 1)
 		go func() {
-			_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "close", "--name", "release"})
+			_, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "close", "--name", "release"})
 			results <- err
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID
@@ -317,11 +311,10 @@ func TestASessionCannotCloseASessionOfAnotherPersonEvenWithTheOperator(t *testin
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release", Person: "sam"}}, nil)
 		sessionTab := idleTable()
 		approvalTab := testApprovals(t, servedTo(sessionTab))
-		h := lifecycleHub(t, st, approvalTab)
-		h.asked = consentOver(st, approvalTab)
+		h := lifecycleHub(t, st, approvalTab, askingThrough(consentOver(st, approvalTab)))
 		results := make(chan error, 1)
 		go func() {
-			_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "close", "--name", "release"})
+			_, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "close", "--name", "release"})
 			results <- err
 		}()
 		synctest.Wait()
@@ -342,7 +335,7 @@ func TestASessionCannotCloseASessionOfAnotherPersonEvenWithTheOperator(t *testin
 func TestANamelessSessionCloseIsRefusedAsUnnamed(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}}, nil)
 	h := lifecycleHub(t, st, testApprovals(t))
-	_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "close"})
+	_, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "close"})
 	refusal, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed || refusal.Refusal.Kind != authz.RefusalSessionUnnamed {
 		t.Fatalf("session close without a name: err = %v, want an unnamed refusal", err)
@@ -362,11 +355,11 @@ func TestASessionReadsTheContextOfItsSubtreeOnly(t *testing.T) {
 	h := authzHubOver(t, st, reg)
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
 	for _, target := range []string{"lead", "worker"} {
-		if _, err := h.authorize(ctx, []string{"session", "context", "--name", target}); err != nil {
+		if _, err := h.door.authorize(ctx, []string{"session", "context", "--name", target}); err != nil {
 			t.Fatalf("lead was refused the context of its subtree at %q: %v", target, err)
 		}
 	}
-	if _, err := h.authorize(ctx, []string{"session", "context", "--name", "stranger"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"session", "context", "--name", "stranger"}); err == nil {
 		t.Fatal("lead must not read the context of a session it did not delegate")
 	}
 }
@@ -378,7 +371,7 @@ func TestASubtreeWalkTerminatesOnACycle(t *testing.T) {
 	}, nil)
 	h := authzHub(t, st, []string{"session", "send"})
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("outsider"))
-	if _, err := h.authorize(ctx, []string{"session", "send", "--name", "a"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"session", "send", "--name", "a"}); err == nil {
 		t.Fatal("a cycle that reaches nobody must refuse")
 	}
 }
@@ -386,10 +379,10 @@ func TestASubtreeWalkTerminatesOnACycle(t *testing.T) {
 func TestTheFirstGrantMakesEveryOtherAccountAViewer(t *testing.T) {
 	st := authzState(t, nil, map[string]string{"chat:1": "owner"})
 	h := authzHub(t, st, []string{"vault", "rm"})
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"vault", "rm"}); err != nil {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"vault", "rm"}); err != nil {
 		t.Fatalf("the owner was refused: %v", err)
 	}
-	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), []string{"vault", "rm"})
+	_, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), []string{"vault", "rm"})
 	if err == nil {
 		t.Fatal("an unnamed account must be a viewer once the table holds anything")
 	}
@@ -400,7 +393,7 @@ func TestAGatewayCannotClaimToBeTheOperatorSocketOrASession(t *testing.T) {
 	h := authzHub(t, st, []string{"vault", "rm"})
 	for _, claim := range []string{authz.LocalPrincipal, authz.SessionPrefix + "revue"} {
 		ctx := contracts.WithPrincipal(context.Background(), claim)
-		if _, err := h.authorize(ctx, []string{"vault", "rm"}); err == nil {
+		if _, err := h.door.authorize(ctx, []string{"vault", "rm"}); err == nil {
 			t.Fatalf("a gateway claiming %q was believed", claim)
 		}
 	}
@@ -417,7 +410,7 @@ func TestDispatchRefusesBeforeReachingTheRegistry(t *testing.T) {
 	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, "approve"), contracts.RoleOperator, approveRule)); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg})
+	h := testHub(t, hubNeeds{store: st, reg: reg})
 	if _, err := h.Dispatch(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"approve", "rule", "allow Bash(*)"}); err == nil {
 		t.Fatal("Dispatch must refuse")
 	}
@@ -436,7 +429,7 @@ func TestAnUnknownVerbIsDispatchsErrorAndNotARefusal(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
 	h := authzHub(t, st, []string{"session", "send"})
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue"))
-	if _, err := h.authorize(ctx, []string{"quantum", "entangle"}); err != nil {
+	if _, err := h.door.authorize(ctx, []string{"quantum", "entangle"}); err != nil {
 		t.Fatalf("an unregistered verb must fall through to Dispatch, which names it: %v", err)
 	}
 }
@@ -447,7 +440,7 @@ func operatorRegistryForTest(t *testing.T) *cli.Registry {
 	return reg
 }
 
-func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector) (*cli.Registry, hostDeps) {
+func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector) (*cli.Registry, *hostEngines) {
 	t.Helper()
 	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
@@ -504,27 +497,27 @@ func TestASessionReachesOnlyItsOwnPullRequests(t *testing.T) {
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue"))
 	for _, verb := range verbs {
 		own := append(slices.Clone(verb), "--name", "revue")
-		if _, err := h.authorize(ctx, own); err != nil {
+		if _, err := h.door.authorize(ctx, own); err != nil {
 			t.Fatalf("a session was refused its own %v: %v", verb, err)
 		}
 		other := append(slices.Clone(verb), "--name", "release")
-		if _, err := h.authorize(ctx, other); err == nil {
+		if _, err := h.door.authorize(ctx, other); err == nil {
 			t.Fatalf("a session may not run %v on another session", verb)
 		}
-		if _, err := h.authorize(WithLocalOperator(context.Background()), other); err != nil {
+		if _, err := h.door.authorize(WithLocalOperator(context.Background()), other); err != nil {
 			t.Fatalf("the operator socket was refused %v: %v", verb, err)
 		}
 	}
 	for _, verb := range verdicts {
 		own := append(slices.Clone(verb), "--name", "revue")
-		if _, err := h.authorize(ctx, own); err == nil {
+		if _, err := h.door.authorize(ctx, own); err == nil {
 			t.Fatalf("a session was admitted to %v on its own pull request, which the agent role does not reach", verb)
 		}
 		other := append(slices.Clone(verb), "--name", "release")
-		if _, err := h.authorize(ctx, other); err == nil {
+		if _, err := h.door.authorize(ctx, other); err == nil {
 			t.Fatalf("a session was admitted to %v on another session", verb)
 		}
-		if _, err := h.authorize(WithLocalOperator(context.Background()), other); err != nil {
+		if _, err := h.door.authorize(WithLocalOperator(context.Background()), other); err != nil {
 			t.Fatalf("the operator socket was refused %v: %v", verb, err)
 		}
 	}
@@ -534,7 +527,7 @@ func TestAGatewayCannotClaimTheIdentityOfAPairedDevice(t *testing.T) {
 	st := authzState(t, nil, map[string]string{"device:0123": "owner", "chat:1": "owner"})
 	h := authzHub(t, st, []string{"vault", "rm"})
 	ctx := contracts.WithPrincipal(context.Background(), "device:0123")
-	if _, err := h.authorize(ctx, []string{"vault", "rm"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"vault", "rm"}); err == nil {
 		t.Fatal("a gateway claiming the identity of an owner device was believed")
 	}
 }
@@ -542,13 +535,13 @@ func TestAGatewayCannotClaimTheIdentityOfAPairedDevice(t *testing.T) {
 func TestWithNoRoleTableAnUnlinkedGatewayRunsNoVerbAndTheLocalOperatorRunsConnectionVerbs(t *testing.T) {
 	h := authzHubOver(t, authzState(t, nil, nil), productionRegistry(t))
 	gateway := contracts.WithPrincipal(context.Background(), "chat:1")
-	if _, err := h.authorize(gateway, []string{nsConnection, "list"}); err == nil {
+	if _, err := h.door.authorize(gateway, []string{nsConnection, "list"}); err == nil {
 		t.Fatal("with no role table a gateway account must not run a connection verb")
 	}
-	if _, err := h.authorize(gateway, []string{"session", "list"}); !errors.Is(err, admission.ErrIdentityUnlinked) {
+	if _, err := h.door.authorize(gateway, []string{"session", "list"}); !errors.Is(err, admission.ErrIdentityUnlinked) {
 		t.Fatalf("with no role table an unlinked gateway ran a verb or gave %v, want an unlinked identity refused", err)
 	}
-	if _, err := h.authorize(WithLocalOperator(context.Background()), []string{nsConnection, "list"}); err != nil {
+	if _, err := h.door.authorize(WithLocalOperator(context.Background()), []string{nsConnection, "list"}); err != nil {
 		t.Fatalf("the local operator must run a connection verb with no role table: %v", err)
 	}
 }
@@ -568,23 +561,23 @@ func answerHub(t *testing.T, roles map[string]string, pending map[string]approva
 func TestOnlyOwnerAndOperatorLeaveAStandingAnswer(t *testing.T) {
 	h := answerHub(t, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "member"}, nil)
 	args := []string{"approve", "allow", "abc", "--session", "revue"}
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), args); err == nil {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), args); err == nil {
 		t.Fatal("a member must not leave a standing answer with --session")
 	}
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), args); err != nil {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), args); err != nil {
 		t.Fatalf("an operator may leave a standing answer: %v", err)
 	}
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args); err != nil {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args); err != nil {
 		t.Fatalf("an owner may leave a standing answer: %v", err)
 	}
-	if _, err := h.authorize(WithLocalOperator(context.Background()), args); err != nil {
+	if _, err := h.door.authorize(WithLocalOperator(context.Background()), args); err != nil {
 		t.Fatalf("the local operator may leave a standing answer: %v", err)
 	}
 }
 
 func TestAMemberAnswersNoApproval(t *testing.T) {
 	h := answerHub(t, map[string]string{"chat:3": "member"}, nil)
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), []string{"approve", "allow", "abc"}); err == nil {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), []string{"approve", "allow", "abc"}); err == nil {
 		t.Fatal("a member must not answer an approval")
 	}
 }
@@ -594,28 +587,28 @@ func TestOnlyTheOwnerAnswersARequestAboutDevicesOrRoles(t *testing.T) {
 	h := answerHub(t, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "operator"}, pending)
 	for _, claim := range []string{"chat:2", "chat:3"} {
 		ctx := contracts.WithPrincipal(context.Background(), claim)
-		if _, err := h.authorize(ctx, []string{"approve", "deny", "abc"}); err == nil {
+		if _, err := h.door.authorize(ctx, []string{"approve", "deny", "abc"}); err == nil {
 			t.Fatalf("%s must not decide a request about herrscher's roles", claim)
 		}
-		if _, err := h.authorize(ctx, []string{"approve", "allow", "abc"}); err == nil {
+		if _, err := h.door.authorize(ctx, []string{"approve", "allow", "abc"}); err == nil {
 			t.Fatalf("%s must not allow a request about herrscher's roles", claim)
 		}
 	}
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"approve", "allow", "abc"}); err != nil {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"approve", "allow", "abc"}); err != nil {
 		t.Fatalf("the owner decides a request about herrscher's roles: %v", err)
 	}
 }
 
 func TestOnlyTheOwnerPicksTheAnswerOfARequestAboutDevicesOrRoles(t *testing.T) {
 	pending := map[string]approval.Request{"abc": {Tool: "Bash", Subject: "herrscher device approve ABCDE-FGHJK"}}
-	h := answerHub(t, map[string]string{"chat:1": "owner", "chat:2": "operator"}, pending)
-	h.reg = productionRegistry(t)
+	waiting := answerHub(t, map[string]string{"chat:1": "owner", "chat:2": "operator"}, pending)
+	h := testHub(t, hubNeeds{store: waiting.st, reg: productionRegistry(t), approvals: waiting.approvals})
 	for _, scope := range []approvaldesk.Scope{approvaldesk.Once, approvaldesk.Refused} {
 		args := []string{nsSession, "pick", "--name", "revue", "--value", approvalview.Pick("abc", scope)}
-		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), args); err == nil {
+		if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), args); err == nil {
 			t.Fatalf("an operator must not send %v about herrscher's devices through session pick", args)
 		}
-		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args); err != nil {
+		if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args); err != nil {
 			t.Fatalf("the owner picks the answer of a request about herrscher's devices: %v", err)
 		}
 	}
@@ -623,7 +616,7 @@ func TestOnlyTheOwnerPicksTheAnswerOfARequestAboutDevicesOrRoles(t *testing.T) {
 
 func TestAGatewayWithoutARoleTableCannotAnswerOnBehalfOfThePerson(t *testing.T) {
 	h := answerHub(t, nil, nil)
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"approve", "allow", "abc", "--session", "revue"}); err == nil {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"approve", "allow", "abc", "--session", "revue"}); err == nil {
 		t.Fatal("with no role table a gateway must not leave a standing answer")
 	}
 }
@@ -660,7 +653,7 @@ func TestAnUnnamedCallIsRefusedOnDeclaredSessionVerbs(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
 	h := declaredSessionHub(t, st)
 	for _, args := range [][]string{{nsSession, "send", "--name", "release"}, {nsSession, "close", "--name", "release"}} {
-		_, err := h.authorize(context.Background(), args)
+		_, err := h.door.authorize(context.Background(), args)
 		denied, typed := errors.AsType[*admission.DeniedError](err)
 		if !typed || denied.Refusal.Kind != authz.RefusalNoPrincipal {
 			t.Fatalf("%v with no identity: err = %v, want a no-principal refusal", args, err)
@@ -672,7 +665,7 @@ func TestTheLocalOperatorStillRunsDeclaredSessionVerbs(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
 	h := declaredSessionHub(t, st)
 	for _, args := range [][]string{{nsSession, "send", "--name", "release"}, {nsSession, "close", "--name", "release"}} {
-		if _, err := h.authorize(WithLocalOperator(context.Background()), args); err != nil {
+		if _, err := h.door.authorize(WithLocalOperator(context.Background()), args); err != nil {
 			t.Fatalf("the local operator's internal call %v was refused: %v", args, err)
 		}
 	}
@@ -682,7 +675,7 @@ func TestAnUnnamedCloseAndArchiveAreRefusedOnTheProductionRegistry(t *testing.T)
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
 	h := authzHubOver(t, st, operatorRegistryForTest(t))
 	for _, verb := range []string{"close", "archive"} {
-		_, err := h.authorize(context.Background(), []string{nsSession, verb, "--name", "release"})
+		_, err := h.door.authorize(context.Background(), []string{nsSession, verb, "--name", "release"})
 		denied, typed := errors.AsType[*admission.DeniedError](err)
 		if !typed || denied.Refusal.Kind != authz.RefusalNoPrincipal {
 			t.Fatalf("session %s with no identity: err = %v, want a no-principal refusal", verb, err)
@@ -701,7 +694,7 @@ func roleLessInstallWithLinkedHuman(t *testing.T) *state.State {
 
 func assertRefusedBeforeRunning(t *testing.T, h *hub, args []string, want error) {
 	t.Helper()
-	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args)
+	_, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args)
 	if !errors.Is(err, want) {
 		t.Fatalf("%v by a linked human on a role-less install: err = %v, want %v", args, err, want)
 	}
@@ -714,14 +707,14 @@ func TestRoleLessInstallRefusesALinkedHumanOnConnectionVerbs(t *testing.T) {
 
 func TestRoleLessInstallAdmitsALinkedHumanOnAMutatingVerb(t *testing.T) {
 	h := authzHub(t, roleLessInstallWithLinkedHuman(t), []string{"vault", "rm"})
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"vault", "rm"}); err != nil {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), []string{"vault", "rm"}); err != nil {
 		t.Fatalf("a linked human on a role-less install was refused a plain verb: %v", err)
 	}
 }
 
 func TestAnUnnamedCallOnAnIdentityVerbIsRefusedBeforeDecide(t *testing.T) {
 	h := authzHubOver(t, authzState(t, nil, nil), productionRegistry(t))
-	_, err := h.authorize(context.Background(), []string{nsConnection, "list"})
+	_, err := h.door.authorize(context.Background(), []string{nsConnection, "list"})
 	if !errors.Is(err, connectioncmd.ErrNeedsOperator) {
 		t.Fatalf("connection list with no identity: err = %v, want %v", err, connectioncmd.ErrNeedsOperator)
 	}

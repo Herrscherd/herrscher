@@ -39,8 +39,7 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 		}
 		return nil
 	}}
-	h := newHub(st, bridges, nil, t.TempDir(), reg, nil, testApprovals(t), idleTable(), config.PluginWritesAllow, withTeardownGrace(time.Hour))
-	h.runtime = layout
+	h := newHub(hubNeeds{store: st, bridges: bridges, partDir: t.TempDir(), reg: reg, approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, teardownGrace: time.Hour, runtime: layout})
 	t.Cleanup(h.presence.StopLive)
 	t.Cleanup(func() {
 		settled.Store(true)

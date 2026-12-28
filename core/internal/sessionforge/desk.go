@@ -80,7 +80,6 @@ type Needs struct {
 	SpawnLimit   time.Duration
 	Reviews      *reviewloop.Loop
 	Announcer    Announcer
-	Delegate     Delegate
 }
 
 // Desk serves the work of the sessions at the forge.

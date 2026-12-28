@@ -42,7 +42,7 @@ func scheduleRolesHub(t *testing.T) (*hub, *cli.Registry) {
 func TestEveryRoleListsTheMountedSchedulesWhereItIsCalled(t *testing.T) {
 	h, reg := scheduleRolesHub(t)
 	for _, principal := range []string{"chat:1", "chat:2", "chat:3", "chat:4"} {
-		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), scheduleList()); err != nil {
+		if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), principal), scheduleList()); err != nil {
 			t.Fatalf("%s was refused schedule list through the hub: %v", principal, err)
 		}
 	}
@@ -55,7 +55,7 @@ func TestOnlyAnOperatorChangesSchedulesThroughTheMountedLeaves(t *testing.T) {
 	h, reg := scheduleRolesHub(t)
 	for _, args := range scheduleWrites() {
 		for _, principal := range []string{"chat:1", "chat:2"} {
-			if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
+			if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
 				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 			}
 		}
@@ -79,7 +79,7 @@ func scheduleSessionsHub(t *testing.T) *hub {
 func TestASessionListsSchedulesAndPutsAChangeToTheOperatorWhileAStewardMakesIt(t *testing.T) {
 	h := scheduleSessionsHub(t)
 	for _, session := range []string{"revue", "lead"} {
-		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), scheduleList()); err != nil {
+		if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), scheduleList()); err != nil {
 			t.Fatalf("session %q was refused schedule list through the hub: %v", session, err)
 		}
 	}
@@ -94,7 +94,7 @@ func TestASessionListsSchedulesAndPutsAChangeToTheOperatorWhileAStewardMakesIt(t
 		}
 	}
 	for _, args := range append(scheduleWrites()[1:], scheduleAddFor("lead")) {
-		admitted, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
+		admitted, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
 		if err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
@@ -115,7 +115,7 @@ func TestOnlyTheSessionParameterOfScheduleAddNamesASession(t *testing.T) {
 	}
 	for _, args := range scheduleWrites()[1:] {
 		named := []string{schedulecmd.FamilyName, args[1], "--name", "revue"}
-		if _, err := h.authorize(steward, named); err != nil {
+		if _, err := h.door.authorize(steward, named); err != nil {
 			t.Fatalf("the steward's %v on a schedule named like a session was refused: %v, a schedule name is not a session", args[:2], err)
 		}
 	}
@@ -140,7 +140,7 @@ func TestTheErrorOfAMountedScheduleLeafSpeaksTheLanguageOfTheSessionItsParameter
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountScheduleFamily(reg, clitext.NewMessages(), testLanguage(), st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
+	if err := mountScheduleFamily(reg, clitext.NewMessages(), testLanguage(), st, fakeAgents{known: map[string]bool{"scout": true}}, serving{}.fireSchedule); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
 	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.English))

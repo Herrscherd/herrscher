@@ -27,7 +27,7 @@ func TestAViewerReadsTheMountedEnvAndAMemberOnlyRequestsAVariable(t *testing.T) 
 	reg := productionRegistry(t)
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "viewer", "chat:2": "member"}), reg)
 	viewer, member := contracts.WithPrincipal(context.Background(), "chat:1"), contracts.WithPrincipal(context.Background(), "chat:2")
-	if _, err := h.authorize(viewer, envGet()); err != nil {
+	if _, err := h.door.authorize(viewer, envGet()); err != nil {
 		t.Fatalf("a viewer was refused env get through the hub: %v", err)
 	}
 	if routing := mountedRoute(t, reg, envGet()); routing.writes || routing.daemon != contracts.DaemonNone {
@@ -36,7 +36,7 @@ func TestAViewerReadsTheMountedEnvAndAMemberOnlyRequestsAVariable(t *testing.T) 
 	if kind, typed := hubRefusal(viewer, h, envRequest()); !typed || kind != authz.RefusalNeedsRole {
 		t.Fatalf("a viewer requesting a variable: refusal = %v, want needs-role", kind)
 	}
-	if _, err := h.authorize(member, envRequest()); err != nil {
+	if _, err := h.door.authorize(member, envRequest()); err != nil {
 		t.Fatalf("a member was refused env request through the hub: %v", err)
 	}
 	for _, args := range envOperatorWrites() {
@@ -51,7 +51,7 @@ func TestOnlyAnOperatorSetsAndUnsetsAVariableThroughTheMountedEnvLeaves(t *testi
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "owner", "chat:2": "operator"}), reg)
 	for _, args := range envOperatorWrites() {
 		for _, principal := range []string{"chat:1", "chat:2"} {
-			if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
+			if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
 				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 			}
 		}
@@ -88,10 +88,10 @@ func TestASessionReadsEnvAndRequestsAVariableWithoutAnAnnouncedRun(t *testing.T)
 	h := authzHubOver(t, st, reg)
 	for _, session := range []string{"revue", "lead"} {
 		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session))
-		if _, err := h.authorize(ctx, envGet()); err != nil {
+		if _, err := h.door.authorize(ctx, envGet()); err != nil {
 			t.Fatalf("session %q was refused env get through the hub: %v", session, err)
 		}
-		admitted, err := h.authorize(ctx, envRequest())
+		admitted, err := h.door.authorize(ctx, envRequest())
 		if err != nil {
 			t.Fatalf("session %q was refused env request through the hub: %v", session, err)
 		}
@@ -112,7 +112,7 @@ func TestASessionRunningAnAnnouncedMountedWriteIsAdmittedUnderItsName(t *testing
 	if _, mounted := reg.Index().Mounted(record[:2]); !mounted {
 		t.Fatal("memory record is not a mounted leaf, the test proves nothing about mounted writes")
 	}
-	admitted, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), record)
+	admitted, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), record)
 	if err != nil {
 		t.Fatalf("the session was refused memory record through the hub: %v", err)
 	}

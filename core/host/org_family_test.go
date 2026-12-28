@@ -89,7 +89,7 @@ func TestOrgVerbsAreDecidedByTheirLeafThroughTheHub(t *testing.T) {
 			ctx = authz.WithPrincipal(context.Background(), authz.SessionPrincipal(strings.TrimPrefix(tc.who, "session:")))
 		}
 		ctx = contracts.WithPrincipalGroups(ctx, tc.groups)
-		_, err := h.authorize(ctx, tc.args)
+		_, err := h.door.authorize(ctx, tc.args)
 		if refused := err != nil; refused != tc.refused {
 			t.Errorf("%s: refused = %v (%v), want %v", tc.name, refused, err, tc.refused)
 		}
@@ -167,7 +167,7 @@ func TestOrgVerbsAreNeverForSessionsAndNeverEscalated(t *testing.T) {
 	h := authzHubOver(t, st, productionRegistry(t))
 	for _, who := range []string{"revue", "lead"} {
 		for _, args := range orgLeafArgv() {
-			_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(who)), args)
+			_, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(who)), args)
 			refusal, typed := errors.AsType[*admission.DeniedError](err)
 			if !typed || refusal.Refusal.Kind != authz.RefusalNeverForSession {
 				t.Errorf("session %s on %v: err = %v, want a never-for-session refusal, not an escalation", who, args, err)

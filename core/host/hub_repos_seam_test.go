@@ -37,15 +37,14 @@ func connectedHubWithForge(t *testing.T, listed []contracts.ForgeRepo, folders .
 	t.Helper()
 	t.Setenv("PATH", t.TempDir())
 	registerOnlyForgePlugin(t, testForgePlugin(listingForge{repos: listed}))
-	h := newTestHub(t)
-	if err := h.st.SetWorkspace(t.TempDir()); err != nil {
-		t.Fatal(err)
-	}
 	service, ok := coveringGate(t, folders...).(connectors.Service)
 	if !ok {
 		t.Fatal("the covering gate is not a connectors.Service")
 	}
-	h.forges = hostOfService(service)
+	h := newTestHub(t, func(needs *hubNeeds) { needs.forges = hostOfService(service) })
+	if err := h.st.SetWorkspace(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
 	return h
 }
 

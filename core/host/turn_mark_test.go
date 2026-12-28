@@ -22,7 +22,7 @@ func newMarkHub(t *testing.T, partDir string, sess state.Session) (*hub, *state.
 	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, partDir: partDir, infos: testInfos(st, partDir)}), st
+	return testHub(t, hubNeeds{store: st, partDir: partDir, infos: testInfos(st, partDir)}), st
 }
 
 func TestRestartWithResumeDoesNotAnnounceTheMarkOfTheOldConversation(t *testing.T) {
@@ -32,8 +32,7 @@ func TestRestartWithResumeDoesNotAnnounceTheMarkOfTheOldConversation(t *testing.
 		t.Fatal(err)
 	}
 	partDir := t.TempDir()
-	h := newHub(st, &stubBridges{}, nil, partDir, nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow, withWarnings(io.Discard))
-	h.runtime = isolatedRuntimeDir(t)
+	h := newHub(hubNeeds{store: st, bridges: &stubBridges{}, partDir: partDir, approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, warnings: io.Discard, runtime: isolatedRuntimeDir(t)})
 
 	if err := h.RestartWithResume(name, "new"); err != nil {
 		t.Fatalf("RestartWithResume: %v", err)
@@ -52,8 +51,7 @@ func TestRestartWithResumeDoesNotAnnounceTheMarkOfTheOldConversation(t *testing.
 
 func hubWarningInto(t *testing.T, st *state.State, partDir string, warnings *warntest.Buffer) *hub {
 	t.Helper()
-	h := newHub(st, &stubBridges{}, nil, partDir, nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow, withWarnings(warnings))
-	h.runtime = isolatedRuntimeDir(t)
+	h := newHub(hubNeeds{store: st, bridges: &stubBridges{}, partDir: partDir, approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, warnings: warnings, runtime: isolatedRuntimeDir(t)})
 	return h
 }
 
@@ -85,7 +83,7 @@ func TestTurnEndWarnsWithTheReviewKeyWhenTheReviewCannotFail(t *testing.T) {
 	warnings := &warntest.Buffer{}
 	h := hubWarningInto(t, st, t.TempDir(), warnings)
 	reviewer, _ := st.FindSession(reviewerSession)
-	h.liveSink(reviewer).Marks.Finished("turn-1", "")
+	h.records.liveSink(reviewer).Marks.Finished("turn-1", "")
 	awaitSinkQuiet(t, h.sink)
 	want, err := h.messages.Text(h.languages.ofSession(reviewerSession), clitext.WarnSessionReviewFailed, map[string]any{clitext.ParamName: reviewerSession})
 	if err != nil {

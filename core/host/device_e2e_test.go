@@ -12,10 +12,9 @@ import (
 
 func deviceRigWithPendingApproval(t *testing.T) (deviceRig, <-chan settledRequest) {
 	t.Helper()
-	rig := newDeviceRig(t)
 	approvals := testApprovals(t, named("abc"))
+	rig := newDeviceRig(t, func(needs *hubNeeds) { needs.approvals = approvals })
 	asked := askAndWait(t, approvals, "", approval.Request{Tool: "Bash", Subject: "ls"})
-	rig.hub.approvals = approvals
 	lang := fixedLanguage(i18n.English)
 	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), lang, rig.st, approvals, consentOver(rig.st, approvals), nil, accessOver(t, rig.st, newSessionTable(tableNeeds{messages: clitext.NewMessages(), language: fixedLanguageSource(i18n.English)})), nil); err != nil {
 		t.Fatal(err)

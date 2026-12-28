@@ -9,7 +9,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -22,7 +21,7 @@ func exitOf(t *testing.T, script string) error {
 
 func exitHub(t *testing.T) *hub {
 	t.Helper()
-	return testHub(t, &hub{st: &state.State{}, messages: clitext.NewMessages(), languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
+	return testHub(t, hubNeeds{store: &state.State{}, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
 }
 
 func TestASigkillWithoutACeilingKeepsTheExitedNotice(t *testing.T) {
@@ -91,7 +90,7 @@ func ceilingOpenDuringShell(t *testing.T, events ...contracts.Event) contracts.N
 	t.Helper()
 	h := exitHub(t)
 	for i := range events {
-		h.shells.open.Observe("alpha", events[i])
+		h.rooms.shells.open.Observe("alpha", events[i])
 	}
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$")}
 	notice, ok := failuresOf(h).exitNotice(supervisor.Session{Name: "alpha"}, cause)
@@ -111,7 +110,7 @@ func TestACeilingNamesTheShellCommandRunningWhenItStopped(t *testing.T) {
 
 func TestACeilingWithALimitNamesTheShellCommandToo(t *testing.T) {
 	h := exitHub(t)
-	h.shells.open.Observe("alpha", shellStarted("c1", "go test -count=1 ./core/..."))
+	h.rooms.shells.open.Observe("alpha", shellStarted("c1", "go test -count=1 ./core/..."))
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$"), Limit: 4096, Bounded: true}
 	notice, ok := failuresOf(h).exitNotice(supervisor.Session{Name: "alpha"}, cause)
 	if !ok {

@@ -14,7 +14,7 @@ import (
 )
 
 func TestSessionPickReportsAnApprovalAlreadySettled(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 	mustAnswerApprovalPick(t, approvalTab, "alpha", approvalview.Pick(p.id, approvaldesk.Refused))
@@ -27,7 +27,7 @@ func TestSessionPickReportsAnApprovalAlreadySettled(t *testing.T) {
 }
 
 func TestHubPickRefusesAnApprovalAlreadySettled(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	alpha := testDriver(driverNeeds{name: "alpha", queueCapacity: 1, enqueueTimeout: time.Second})
 	sessionTab.register(alpha)
@@ -44,7 +44,7 @@ func TestHubPickRefusesAnApprovalAlreadySettled(t *testing.T) {
 }
 
 func TestHubPickRefusesAMalformedApprovalPick(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	alpha := testDriver(driverNeeds{name: "alpha", queueCapacity: 1, enqueueTimeout: time.Second})
 	sessionTab.register(alpha)

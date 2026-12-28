@@ -198,9 +198,7 @@ func buildRegistry(ctx context.Context, assembled registryAssembly) (hostDeps, e
 	applyUserBudget(agents)
 	models := options.Models
 	voices := agent.NewDirectory(agents, os.Environ(), operatorLogger(options.Warnings))
-	keeper := mcpregistry.NewKeeper(vault.DefaultDir())
-	sessions.keeper = keeper
-	sessions.memories = options.memorySource(sessions.messages)
+	keeper := sessions.keeper
 	folds := transcripts.NewCache(operatorLogger(options.Warnings))
 	var carried hostedConnectors
 	directory := connectionSources{configPath: options.ConfigPath, partDir: partDir, families: func() []string { return carried.families.Names() }}.directory(sessions.messages, hostState)
@@ -256,7 +254,6 @@ func buildRegistry(ctx context.Context, assembled registryAssembly) (hostDeps, e
 		Log:        operatorLogger(options.Warnings),
 	})
 	desk := newForgeDesk(sessions, options, hostState, seedCoord)
-	sessions.mentionReads = desk
 	announced := newHomeNotices(sessions)
 	living := newLifecycleNeeds(sessions.messages, options.live.Get, newLifecycleDesk(ctx, lifecycleAssembly{
 		messages:   sessions.messages,
@@ -419,7 +416,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := mountProjects(reg, projectHost{messages: sessions.messages, lang: options.live.Get, store: hostState, writes: sessions.persists}); err != nil {
 		return err
 	}
-	return mountOrganisations(reg, organisationHost{messages: sessions.messages, lang: options.live.Get, store: hostState, relay: &sessions.relay, ledger: options.ledger})
+	return mountOrganisations(reg, organisationHost{messages: sessions.messages, lang: options.live.Get, store: hostState, relay: sessions.relay, ledger: options.ledger})
 }
 
 func newRegistry(messages *clitext.Messages) *cli.Registry {
@@ -476,7 +473,13 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	options.gatewayKinds = kindsOf(gws)
 	options.pluginWrites = resolvePluginWrites(envx.Getenv, cfg).policy
 	reg := newRegistry(messages)
-	sessions := newSessionTable(messages, options.live.Get, hostState)
+	sessions := newSessionTable(tableNeeds{
+		messages: messages,
+		language: options.live.Get,
+		store:    hostState,
+		keeper:   mcpregistry.NewKeeper(vault.DefaultDir()),
+		memories: options.memorySource(messages),
+	})
 	approvals := newApprovals(messages, options.languageSource(), options.Warnings, hostState, sessions, reg.Index())
 	_, err = buildRegistry(ctx, registryAssembly{
 		admins:    channelAdminsOf(gws, hostState.Home),
@@ -554,7 +557,7 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, line operatorLine, directory *connection.Directory, access *connection.Access) (hostedConnectors, error) {
 	services := connectorServices(partDir, hostState, options.acceptedConnectors(pluginFamilies(reg), sessions.messages))
 	carried := connectorWiring{messages: sessions.messages, lang: options.live.Get, store: hostState, line: line}.mount(reg, services)
-	if err := mountConnectionFamily(reg, connectionFamily{messages: sessions.messages, lang: options.live.Get, store: hostState, directory: directory, relay: &sessions.relay, access: access, secrets: vaultcmd.StandardConsole(), tokens: storedTokens()}); err != nil {
+	if err := mountConnectionFamily(reg, connectionFamily{messages: sessions.messages, lang: options.live.Get, store: hostState, directory: directory, relay: sessions.relay, access: access, secrets: vaultcmd.StandardConsole(), tokens: storedTokens()}); err != nil {
 		return hostedConnectors{}, err
 	}
 	return carried, nil

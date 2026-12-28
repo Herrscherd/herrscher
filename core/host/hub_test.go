@@ -37,7 +37,7 @@ func hubWith(t *testing.T, path []string, got *contracts.Input) *hub {
 
 func hubRunning(t *testing.T, path []string, run func(context.Context, contracts.Input) (contracts.Result, error)) *hub {
 	t.Helper()
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -54,7 +54,7 @@ func hubRunning(t *testing.T, path []string, run func(context.Context, contracts
 }
 
 func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -188,7 +188,7 @@ func TestHubCloseOmitsForceWhenFalse(t *testing.T) {
 }
 
 func TestHubDispatchSetSource(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -212,7 +212,7 @@ func TestHubDispatchSetSource(t *testing.T) {
 
 func newTestHub(t *testing.T) *hub {
 	t.Helper()
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)

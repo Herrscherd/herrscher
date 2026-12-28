@@ -125,7 +125,7 @@ func TestEverySecretParamOfTheRealRegistryIsMarked(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	st := state.NewState(t.TempDir() + "/s.json")
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}, st, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}, st, testApprovals(t), idleTable())
 	if err != nil {
 		t.Fatal(err)
 	}

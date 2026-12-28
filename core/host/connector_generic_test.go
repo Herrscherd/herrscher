@@ -214,7 +214,7 @@ func TestRoleShowOnTheLocalPathClassesHostedReadAndWriteVerbs(t *testing.T) {
 	}
 	st := state.NewState(statePath)
 	options := Options{Runtime: testRuntime(t), StatePath: statePath, DefaultCmd: "banyan", Connectors: []*contracts.Connector{notes}}
-	reg, _, err := buildTestRegistry(ctx, options, st, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, options, st, testApprovals(t), idleTable())
 	if err != nil {
 		t.Fatal(err)
 	}

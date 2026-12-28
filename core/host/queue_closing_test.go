@@ -34,7 +34,7 @@ func assertClosedError(t *testing.T, err error) {
 
 func TestASessionSendAfterTheClosingIsRefusedWithTheClosingNotNotFound(t *testing.T) {
 	driver, tap := closingDriver(t)
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	sessions.register(driver)
 	driver.Backlog.Close(t.Context())
 	err := sessions.Submit(t.Context(), "api", contracts.Inbound{Author: "leo", Text: "passerelle"})

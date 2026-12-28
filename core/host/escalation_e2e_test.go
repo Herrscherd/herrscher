@@ -75,7 +75,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 		t.Fatal(err)
 	}
 	reg := newRegistry(clitext.NewMessages())
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	if publish != nil {
 		sessionTab.register(newApprovalStreamDriver(publish))

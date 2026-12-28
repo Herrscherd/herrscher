@@ -45,7 +45,7 @@ func sessionAuthzLeaf(verb string) (contracts.Command, bool) {
 
 func productionSessionLeaves() map[string]contracts.Command {
 	names := testSessionLeafNames()
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	follows := sessioncmd.Follows(names, sessioncmd.FollowNeeds{})
 	shown := sessioncmd.BoardCommands(names, sessioncmd.BoardNeeds{})
 	seen := shown[len(shown)-1]

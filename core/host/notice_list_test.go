@@ -42,7 +42,7 @@ func listedNotices(t *testing.T, reg *cli.Registry, person string) []noticeRow {
 
 func TestAnAnnouncementReachesTheListOfTheOwnerOfItsSessionOnly(t *testing.T) {
 	store := twoPersonState(t)
-	sessions := newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), store)
+	sessions := newSessionTable(tableNeeds{messages: clitext.NewMessages(), language: fixedLanguageSource(i18n.English), store: store})
 	reg, _, err := buildTestRegistry(t.Context(), Options{Runtime: testRuntime(t), StatePath: filepath.Join(t.TempDir(), "state.json")}, store, testApprovals(t), sessions)
 	if err != nil {
 		t.Fatal(err)

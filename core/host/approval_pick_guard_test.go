@@ -15,7 +15,7 @@ import (
 )
 
 func TestSessionPickRefusesAnotherSessionsApproval(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
@@ -28,7 +28,7 @@ func TestSessionPickRefusesAnotherSessionsApproval(t *testing.T) {
 }
 
 func TestHubPickRefusesAnotherSessionsApprovalEvenWhenItsDriverAccepts(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	beta := testDriver(driverNeeds{name: "beta", queueCapacity: 1, enqueueTimeout: time.Second})
 	sessionTab.register(beta)

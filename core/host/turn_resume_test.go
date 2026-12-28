@@ -23,8 +23,7 @@ func TestClosedSessionNoticesItsKeptTurns(t *testing.T) {
 	st := openParkingState(t, path, "s1")
 	gate := &lockedGate{reason: pause.Cost}
 	d, sink := recordedParkingDriver(st, gate)
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
-	table.store = st
+	table := newSessionTable(tableNeeds{messages: clitext.NewMessages(), store: st})
 	table.register(d)
 	keepRefusedTurn(t, d, "hello", pause.Cost)
 
@@ -82,8 +81,7 @@ func TestTableResumesParkedTurnOnlyForLiveSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.Sessions = []state.Session{{Name: "s1", Archived: true}}
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
-	table.store = st
+	table := newSessionTable(tableNeeds{messages: clitext.NewMessages(), store: st})
 	d, _, _ := newParkingDriver(t, &lockedGate{})
 	table.register(d)
 	keepRefusedTurn(t, d, "hello", pause.Cost)
@@ -97,7 +95,7 @@ func TestTableResumesParkedTurnOnlyForLiveSessions(t *testing.T) {
 }
 
 func TestTableResumesEveryParkedTurnAfterADayCapChange(t *testing.T) {
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
+	table := idleTable()
 	first, _, _ := newNamedParkingDriver(t, "a", &lockedGate{})
 	second, _, _ := newNamedParkingDriver(t, "b", &lockedGate{})
 	table.register(first)

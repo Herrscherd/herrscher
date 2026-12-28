@@ -13,7 +13,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -23,7 +22,7 @@ import (
 )
 
 func TestApproveDefaultsPersistsBoundedValues(t *testing.T) {
-	reg, st := approveReg(t, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, st := approveReg(t, testApprovals(t), idleTable())
 	argv := []string{"approve", "defaults", "--wait", "10m", "--mode", "accept-edits", "--session-cost", "12.5"}
 	if _, err := reg.Dispatch(context.Background(), argv); err != nil {
 		t.Fatalf("%v: %v", argv, err)
@@ -37,7 +36,7 @@ func TestApproveDefaultsPersistsBoundedValues(t *testing.T) {
 
 func TestApproveDefaultsWriteSurvivesAReload(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	reg, _ := approveRegOn(t, path, i18n.English, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _ := approveRegOn(t, path, i18n.English, testApprovals(t), idleTable())
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--wait", "10m", "--mode", "accept-edits", "--session-cost", "12.5"}); err != nil {
 		t.Fatalf("approve defaults: %v", err)
 	}
@@ -52,7 +51,7 @@ func TestApproveDefaultsWriteSurvivesAReload(t *testing.T) {
 }
 
 func TestApproveDefaultsJSONAnswersTheDaemonDefaults(t *testing.T) {
-	reg, _ := approveReg(t, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _ := approveReg(t, testApprovals(t), idleTable())
 	if _, err := dispatchText(context.Background(), reg, []string{"approve", "defaults", "--session-cost", "12.5", "--day-cost", "40"}); err != nil {
 		t.Fatalf("approve defaults --session-cost --day-cost: %v", err)
 	}
@@ -75,7 +74,7 @@ func TestApproveDefaultsRefusesOutOfBoundsValuesInEachLanguage(t *testing.T) {
 		{i18n.French, "invalide"},
 	}
 	for _, c := range cases {
-		reg, st := approveRegIn(t, c.lang, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+		reg, st := approveRegIn(t, c.lang, testApprovals(t), idleTable())
 		refused := [][]string{
 			{"approve", "defaults", "--wait", "2s"},
 			{"approve", "defaults", "--wait", "90h"},
@@ -100,7 +99,7 @@ func TestApproveDefaultsRefusesOutOfBoundsValuesInEachLanguage(t *testing.T) {
 }
 
 func TestApproveDefaultsAcceptsTheCeilingAndRefusesOneSecondMore(t *testing.T) {
-	reg, st := approveReg(t, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, st := approveReg(t, testApprovals(t), idleTable())
 	ceiling := approval.MaxWait
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--wait", ceiling.String()}); err != nil {
 		t.Fatalf("the ceiling %v must be accepted: %v", ceiling, err)
@@ -115,7 +114,7 @@ func TestApproveDefaultsAcceptsTheCeilingAndRefusesOneSecondMore(t *testing.T) {
 }
 
 func TestApproveDefaultsIsRefusedToASession(t *testing.T) {
-	reg, st := approveReg(t, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, st := approveReg(t, testApprovals(t), idleTable())
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("s1"))
 	if _, err := reg.Dispatch(ctx, []string{"approve", "defaults", "--session-cost", "3"}); err == nil {
 		t.Fatal("a session must not change the daemon defaults")
@@ -126,7 +125,7 @@ func TestApproveDefaultsIsRefusedToASession(t *testing.T) {
 }
 
 func TestApproveDefaultsRefusesAnUnknownModeWithoutChangingIt(t *testing.T) {
-	reg, st := approveReg(t, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, st := approveReg(t, testApprovals(t), idleTable())
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--mode", "loose"}); err == nil {
 		t.Fatal("an unknown mode must be refused")
 	}
@@ -139,7 +138,7 @@ func TestApproveDefaultsWarnsWhenSmartHasNoBackend(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
-	reg, _ := approveReg(t, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _ := approveReg(t, testApprovals(t), idleTable())
 	out, err := dispatchText(context.Background(), reg, []string{"approve", "defaults", "--mode", "smart"})
 	if err != nil {
 		t.Fatalf("approve defaults --mode smart: %v", err)
@@ -154,7 +153,7 @@ func TestApproveDefaultsLogsEveryChange(t *testing.T) {
 	previous := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
-	reg, _ := approveReg(t, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _ := approveReg(t, testApprovals(t), idleTable())
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--mode", "accept-edits"}); err != nil {
 		t.Fatalf("approve defaults: %v", err)
 	}
@@ -168,7 +167,7 @@ func TestApproveDefaultsLogsNothingForAnIdenticalChange(t *testing.T) {
 	previous := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
-	reg, _ := approveReg(t, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _ := approveReg(t, testApprovals(t), idleTable())
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--mode", "accept-edits"}); err != nil {
 		t.Fatalf("approve defaults: %v", err)
 	}
@@ -182,7 +181,7 @@ func TestApproveDefaultsLogsNothingForAnIdenticalChange(t *testing.T) {
 }
 
 func TestApproveDefaultsResumesAParkedTurnWhenTheDayCapRises(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	d, _, _ := newParkingDriver(t, &lockedGate{})
 	sessions.register(d)
 	d.Backlog.RefuseTurn(t.Context(), backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "hello"}}, pause.Cost)
@@ -196,7 +195,7 @@ func TestApproveDefaultsResumesAParkedTurnWhenTheDayCapRises(t *testing.T) {
 }
 
 func TestApproveDefaultsSetsTheDaemonLearnedSkillsDefault(t *testing.T) {
-	reg, st := approveReg(t, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, st := approveReg(t, testApprovals(t), idleTable())
 	if _, err := dispatchText(context.Background(), reg, []string{"approve", "defaults", "--learned-skills", "on"}); err != nil {
 		t.Fatalf("approve defaults --learned-skills on: %v", err)
 	}
@@ -212,7 +211,7 @@ func TestApproveDefaultsSetsTheDaemonLearnedSkillsDefault(t *testing.T) {
 }
 
 func TestApproveDefaultsRefusesAnUnknownLearnedSkillsValueWithoutChangingIt(t *testing.T) {
-	reg, st := approveReg(t, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, st := approveReg(t, testApprovals(t), idleTable())
 	if _, err := dispatchText(context.Background(), reg, []string{"approve", "defaults", "--learned-skills", "on"}); err != nil {
 		t.Fatalf("approve defaults --learned-skills on: %v", err)
 	}
@@ -271,7 +270,7 @@ func TestApproveDefaultsNamesTheSourceOfTheLearnedSkillsValue(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			registerLearnedSkillsPlugin(t)
 			t.Setenv("MEMORY_LEARNED_SKILLS", tc.env)
-			reg, _ := approveReg(t, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+			reg, _ := approveReg(t, testApprovals(t), idleTable())
 			if tc.daemon != "" {
 				plainApprove(t, reg, "--learned-skills", tc.daemon)
 			}

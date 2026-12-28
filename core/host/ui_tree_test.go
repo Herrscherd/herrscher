@@ -25,7 +25,7 @@ func mountedUIRegistry(t *testing.T) (*cli.Registry, *hub, *state.State) {
 	ctx := t.Context()
 	st := authzState(t, nil, map[string]string{"chat:2": "operator"})
 	options := Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}
-	reg, _, err := buildTestRegistry(ctx, options, st, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, options, st, testApprovals(t), idleTable())
 	if err != nil {
 		t.Fatal(err)
 	}

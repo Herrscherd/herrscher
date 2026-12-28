@@ -57,10 +57,8 @@ func accountNotice() contracts.Notice {
 func TestQuietWindowHoldsAccountNoticesOffTheGatewayButKeepsThemOnTheSocket(t *testing.T) {
 	recorder := &socketRecorder{}
 	gateway := newNoticeGateway()
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.gateways = []Deps{{Gateway: gateway, Admin: labeledAdmin{"chat"}}}
+	sessions := newSessionTable(tableNeeds{messages: clitext.NewMessages(), gateways: []Deps{{Gateway: gateway, Admin: labeledAdmin{"chat"}}}, quiet: quietAtNoon(t, windowAroundNoon())})
 	sessions.notices = recorder.sink()
-	sessions.quiet = quietAtNoon(t, windowAroundNoon())
 	notices := newHomeNotices(sessions)
 
 	notices.Notify(t.Context(), testSession, home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, accountNotice())
@@ -76,9 +74,7 @@ func TestQuietWindowHoldsAccountNoticesOffTheGatewayButKeepsThemOnTheSocket(t *t
 
 func TestOutsideTheQuietWindowAccountNoticesReachTheGateway(t *testing.T) {
 	gateway := newNoticeGateway()
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.gateways = []Deps{{Gateway: gateway, Admin: labeledAdmin{"chat"}}}
-	sessions.quiet = quietAtNoon(t, windowAfterNoon())
+	sessions := newSessionTable(tableNeeds{messages: clitext.NewMessages(), gateways: []Deps{{Gateway: gateway, Admin: labeledAdmin{"chat"}}}, quiet: quietAtNoon(t, windowAfterNoon())})
 	notices := newHomeNotices(sessions)
 
 	notices.Notify(t.Context(), "", home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, accountNotice())
@@ -90,7 +86,7 @@ func TestOutsideTheQuietWindowAccountNoticesReachTheGateway(t *testing.T) {
 
 func quietDriver(t *testing.T, window approval.QuietHours, gateway contracts.Gateway) (*sessionTable, *live.Session) {
 	t.Helper()
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
+	table := idleTable()
 	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway}), quiet: quietAtNoon(t, window)})
 	table.register(driver)
 	return table, driver

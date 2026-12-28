@@ -32,7 +32,7 @@ func testChooser(options Options, st *state.State, agents *agent.Store) *launch.
 
 func livingOver(t *testing.T, options Options, partDir string, st *state.State, sup *supervisor.Supervisor, agents *agent.Store) sessioncmd.LifecycleNeeds {
 	t.Helper()
-	return livingWith(t, newSessionTable(clitext.NewMessages(), nil, nil), options, partDir, st, sup, agents)
+	return livingWith(t, idleTable(), options, partDir, st, sup, agents)
 }
 
 func livingWith(t *testing.T, sessions *sessionTable, options Options, partDir string, st *state.State, sup *supervisor.Supervisor, agents *agent.Store) sessioncmd.LifecycleNeeds {

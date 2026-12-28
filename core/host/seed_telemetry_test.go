@@ -22,7 +22,7 @@ func TestSeedTurnIsExportedAsASpan(t *testing.T) {
 		persists: newPersistWrites(),
 		messages: clitext.NewMessages(),
 		backend:  backend,
-		sessions: &sessionTable{telemetry: exporter},
+		sessions: newSessionTable(tableNeeds{messages: clitext.NewMessages(), telemetry: exporter}),
 	}
 	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", turn.NewID(), nil, runtime); err != nil {
 		t.Fatalf("runOneShotSeedWithIDRuntime: %v", err)

@@ -366,7 +366,7 @@ func TestClosedHubReconcileOpensNoSessionQuietly(t *testing.T) {
 		}
 	}
 	var printed bytes.Buffer
-	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&printed))
+	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow, withWarnings(&printed))
 	h.runtime = isolatedRuntimeDir(t)
 	h.instanceID = "t18"
 	h.presence.StopLive()
@@ -390,7 +390,7 @@ func TestSessionStartWarningFollowsTheSessionLanguage(t *testing.T) {
 	}
 	operator := newOperatorLanguage(i18n.French)
 	var printed bytes.Buffer
-	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&printed), withLanguages(spokenLanguages{fallback: operator.Get, store: st}))
+	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow, withWarnings(&printed), withLanguages(spokenLanguages{fallback: operator.Get, store: st}))
 	h.presence.Reconcile(context.Background())
 	params := map[string]any{clitext.ParamName: "revue"}
 	want := clitext.NewMessages().CausedText(i18n.English, errNoRuntimeLayout, clitext.WarnSessionStart, params)

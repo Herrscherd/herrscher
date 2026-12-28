@@ -59,7 +59,7 @@ func moveRegistry(t *testing.T, st *state.State) *cli.Registry {
 		messages:   messages,
 		lang:       testLanguage(),
 		store:      st,
-		sessions:   newSessionTable(messages, testLanguage(), st),
+		sessions:   newSessionTable(tableNeeds{messages: messages, language: testLanguage(), store: st}),
 		supervisor: unusedRestarts{},
 		placer:     placerOver(st, hostview.NewPlacement(st, testHostDialer(noMultiplexingLayout()), unknownVersion)),
 		accounts:   unreadAccounts{},

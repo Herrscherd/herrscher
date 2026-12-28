@@ -57,7 +57,7 @@ func newListControlFixture(t *testing.T, toolPerson string) listControlFixture {
 func newListControlFixtureFor(t *testing.T, waiting approval.Request) listControlFixture {
 	t.Helper()
 	store := listControlState(t)
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions), named("beta"))
 	askAndWait(t, approvals, "beta", waiting)
 	access := connection.NewAccess(connection.AccessNeeds{

@@ -6,12 +6,11 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 )
 
 func TestOldDriverCannotUnregisterSameNameReplacement(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	name := "registry-" + turn.NewID()
 	oldDriver := testDriver(driverNeeds{name: name})
 	replacement := testDriver(driverNeeds{name: name})

@@ -10,7 +10,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
@@ -22,7 +21,7 @@ import (
 func checkoutsRegistry(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(t.TempDir(), "state.json"), DefaultCmd: "banyan"}
-	reg, _, err := buildTestRegistry(t.Context(), options, st, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(t.Context(), options, st, testApprovals(t), idleTable())
 	if err != nil {
 		t.Fatal(err)
 	}

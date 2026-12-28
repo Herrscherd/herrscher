@@ -37,7 +37,7 @@ func sessionLeafRegistry(t *testing.T, leaves ...contracts.Command) *cli.Registr
 
 func mountSessionSettingsForTest(t *testing.T, reg *cli.Registry, st *state.State, living sessioncmd.LifecycleNeeds) {
 	t.Helper()
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	commands, err := sessionSettingsCommands(sessions, fixedLanguage(i18n.English), st, living, nil, newSessionBudget(st, sessions, sessionstore.Spending{Store: st, Tallies: transcripts.NewCache(discardLogger()), Journals: t.TempDir()}, discardLogger()))
 	if err != nil {
 		t.Fatal(err)

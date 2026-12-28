@@ -70,8 +70,12 @@ func newAccessRig(t *testing.T, store *state.State) *accessRig {
 }
 
 func newAccessRigOver(store *state.State, catalog connectionSources) *accessRig {
+	return newAccessRigLending(store, catalog, nil)
+}
+
+func newAccessRigLending(store *state.State, catalog connectionSources, leases *relay.Hub) *accessRig {
 	rig := &accessRig{store: store, now: time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)}
-	rig.sessions = newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
+	rig.sessions = newSessionTable(tableNeeds{messages: clitext.NewMessages(), language: fixedLanguageSource(i18n.English), relay: leases})
 	rig.access = newConnectionAccess(clitext.NewMessages(), store, catalog.over(store), rig.sessions, neverActive, func() time.Time { return rig.now })
 	return rig
 }
@@ -143,9 +147,8 @@ func TestAnAccessAnswerIsNotAHubPick(t *testing.T) {
 }
 
 func TestADenyEndsTheLeasesThePersonAlreadyHolds(t *testing.T) {
-	rig := newAccessRig(t, shareTestStore(t, shareTestConnection))
 	proxy := relayTestProxy(t)
-	rig.sessions.relay.Attach(proxy, nil)
+	rig := newAccessRigLending(shareTestStore(t, shareTestConnection), connectionTestCatalog(t), relay.New(proxy, nil))
 	grantAna(t, proxy)
 	id := rig.ask(t, contracts.LevelRead).ID
 

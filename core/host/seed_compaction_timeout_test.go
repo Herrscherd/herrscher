@@ -44,10 +44,9 @@ func (b countingCompactBackend) Compact(context.Context, contracts.CompactReques
 
 func seedWithAutomaticCompactionAndPublish(t *testing.T, backend contracts.Backend, timeout time.Duration, publish func(string, contracts.Event)) (string, error) {
 	t.Helper()
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	settings := compactSettings(50)
 	settings.ContextLimits = map[string]int{backendfixture.Kind: 1000}
-	table.compaction = policyOf(t, settings)
+	table := newSessionTable(tableNeeds{messages: clitext.NewMessages(), compaction: policyOf(t, settings)})
 	runtime := oneShotSeedRuntime{
 		asked:    stubSeedDesk(t),
 		persists: newPersistWrites(),

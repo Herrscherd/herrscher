@@ -12,7 +12,7 @@ import (
 )
 
 func TestOneShotSeedForgetsItsApprovalDriverOnReturn(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	backend := func(context.Context, state.Session) (contracts.Backend, error) {
 		return seedBackend{reply: "réponse"}, nil
 	}

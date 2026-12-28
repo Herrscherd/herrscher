@@ -34,36 +34,42 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
+type tableNeeds struct {
+	messages *clitext.Messages
+	language languageSource
+	store    *state.State
+
+	keeper     *mcpregistry.Keeper
+	memories   memorylink.Source
+	recalls    *memory.Recalls
+	compaction *compaction.Policy
+	telemetry  otelexport.Exporter
+
+	gateways []Deps
+	quiet    quiet.Gate
+	ledger   *operatorpost.Ledger
+	relay    *relay.Hub
+
+	outboxRoot       string
+	outboundMaxBytes int64
+	fileSenders      map[string]contracts.FileSender
+}
+
 type sessionTable struct {
 	live.Table
+	tableNeeds
 
 	mu         sync.Mutex
 	rebindMu   sync.Mutex
 	agreements agreementBook
-	messages   *clitext.Messages
 	clock      func() time.Time
 
 	checkpoints   checkpoint.Store
 	persists      *inflight.Writes
-	compaction    *compaction.Policy
-	store         *state.State
-	quiet         quiet.Gate
-	outboxRoot    string
 	arrivals      *signinwait.Arrivals
 	turnWaits     *signinwait.Failures
-	ledger        *operatorpost.Ledger
-	recalls       *memory.Recalls
-	memories      memorylink.Source
-	keeper        *mcpregistry.Keeper
-	relay         relay.Hub
 	readAdmission func(ctx context.Context, session string) error
 	routes        mention.Resolver
-	mentionReads  mentionFacts
-
-	outboundMaxBytes int64
-	fileSenders      map[string]contracts.FileSender
-	gateways         []Deps
-	telemetry        otelexport.Exporter
 
 	tokens sessiontoken.Book
 
@@ -88,23 +94,31 @@ func (t *sessionTable) percentOfSession(name string) int {
 	return t.compaction.PercentFor(nil)
 }
 
-type tableStore interface {
-	reviewStore
-	PersonOfSession(session string) string
-}
-
-func sessionOwners(store tableStore) func(session string) string {
+func sessionOwners(store *state.State) func(session string) string {
 	if store == nil {
 		return func(string) string { return "" }
 	}
 	return store.PersonOfSession
 }
 
-func newSessionTable(messages *clitext.Messages, lang languageSource, store tableStore) *sessionTable {
+func (needs tableNeeds) reviewed() reviewStore {
+	if needs.store == nil {
+		return nil
+	}
+	return needs.store
+}
+
+func newSessionTable(needs tableNeeds) *sessionTable {
+	if needs.compaction == nil {
+		needs.compaction = &compaction.Policy{}
+	}
+	if needs.relay == nil {
+		needs.relay = relay.New(nil, nil)
+	}
 	started := eventjournal.New(time.Now())
 	events := eventsocket.New(started, time.Now)
-	table := &sessionTable{messages: messages, persists: newPersistWrites(), clock: time.Now, journal: started, events: events, notices: noticefeed.New(events, sessionOwners(store)), arrivals: signinwait.NewArrivals(), turnWaits: &signinwait.Failures{}, compaction: &compaction.Policy{}}
-	table.reviews = newReviewLoop(messages, lang, store, table.Seed)
+	table := &sessionTable{tableNeeds: needs, persists: newPersistWrites(), clock: time.Now, journal: started, events: events, notices: noticefeed.New(events, sessionOwners(needs.store)), arrivals: signinwait.NewArrivals(), turnWaits: &signinwait.Failures{}}
+	table.reviews = newReviewLoop(needs.messages, needs.language, needs.reviewed(), table.Seed)
 	table.relief = dayrelief.New(table.dayReliefNeeds())
 	return table
 }
@@ -119,12 +133,12 @@ func (t *sessionTable) dayReliefNeeds() dayrelief.Needs {
 	}
 }
 
-func sessionTableAfterRestart(messages *clitext.Messages, lang languageSource, store *state.State) (*sessionTable, error) {
-	if _, err := store.FailRunningAgentReviews(); err != nil {
+func sessionTableAfterRestart(needs tableNeeds) (*sessionTable, error) {
+	if _, err := needs.store.FailRunningAgentReviews(); err != nil {
 		return nil, err
 	}
-	sessions := newSessionTable(messages, lang, store)
-	store.SetSessionLiveness(sessions.Live)
+	sessions := newSessionTable(needs)
+	needs.store.SetSessionLiveness(sessions.Live)
 	return sessions, nil
 }
 

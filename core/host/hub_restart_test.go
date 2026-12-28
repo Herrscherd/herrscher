@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
@@ -23,7 +22,7 @@ func TestRestartWithResumeKeepsOldTokenAndMarkOnDiskWhenPersistFails(t *testing.
 	}
 	statesavestest.Block(t, path)
 	partDir := t.TempDir()
-	h := newHub(st, &stubBridges{}, nil, partDir, nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(io.Discard))
+	h := newHub(st, &stubBridges{}, nil, partDir, nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow, withWarnings(io.Discard))
 	h.runtime = isolatedRuntimeDir(t)
 
 	if err := h.RestartWithResume(name, "new"); err == nil {

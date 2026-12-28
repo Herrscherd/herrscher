@@ -113,8 +113,7 @@ func shareTestRelay(t *testing.T) (*relay.Hub, *keyproxy.Proxy) {
 	t.Helper()
 	proxy := relayTestProxy(t)
 	grantRelayed(t, proxy, shareTestConnection)
-	leases := &relay.Hub{}
-	leases.Attach(proxy, nil)
+	leases := relay.New(proxy, nil)
 	return leases, proxy
 }
 

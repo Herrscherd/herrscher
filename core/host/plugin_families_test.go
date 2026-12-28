@@ -212,5 +212,5 @@ func buildRegistryWithConnectors(t *testing.T, warnings io.Writer, connectors []
 	dir := t.TempDir()
 	store := state.NewState(filepath.Join(dir, "state.json"))
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan", Language: i18n.English, Warnings: warnings, Connectors: connectors, GatewayCommands: commands}
-	return buildTestRegistry(ctx, options, store, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	return buildTestRegistry(ctx, options, store, testApprovals(t), idleTable())
 }

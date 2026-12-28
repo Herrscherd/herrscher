@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
@@ -254,7 +253,7 @@ func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), sessions, config.PluginWritesAllow, append([]hubOption{withWarnings(warnings), withTeardownGrace(grace)}, opts...)...)
 	h.runtime = layout
 	t.Cleanup(h.sink.Close)

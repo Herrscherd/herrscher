@@ -55,6 +55,7 @@ const defaultTeardownGrace = service.StopTeardownGrace
 type hub struct {
 	turnPushes  *sessiongit.TurnPushes
 	forges      *hosted.Families
+	mentions    mentionReader
 	languages   spokenLanguages
 	st          *state.State
 	gws         []Deps
@@ -127,6 +128,10 @@ func withLifetime(ctx context.Context) hubOption {
 
 func withForges(forges *hosted.Families) hubOption {
 	return func(s *hubSetup) { s.hub.forges = forges }
+}
+
+func withMentions(mentions mentionReader) hubOption {
+	return func(s *hubSetup) { s.hub.mentions = mentions }
 }
 
 func withAccess(access *connection.Access) hubOption {

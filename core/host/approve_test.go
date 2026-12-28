@@ -123,7 +123,7 @@ func TestSessionDriverAskApproval(t *testing.T) {
 
 func TestPickRoutesApprovalValuesAwayFromTheBackend(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+		sessionTab := idleTable()
 		approvalTab := testApprovals(t, servedTo(sessionTab))
 		pol := approval.Policy{{Decision: approval.Ask, Tool: "*", Pattern: ""}}
 		done := make(chan approval.Decision, 1)

@@ -232,7 +232,7 @@ func approveErrorIn(t *testing.T, operator i18n.Language, sessions []state.Sessi
 	t.Helper()
 	st := authzState(t, sessions, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
+	table := idleTable()
 	approvals := testApprovals(t)
 	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(operator), st, approvals, consentOver(st, approvals), table, accessOver(t, st, table), nil); err != nil {
 		t.Fatal(err)

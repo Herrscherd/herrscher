@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
@@ -16,7 +15,7 @@ func TestBashSecretNeverReachesApproveList(t *testing.T) {
 	req := approval.Request{Tool: "Bash", Subject: bearerCommand}
 	approvals := testApprovals(t)
 	askAndWait(t, approvals, "s1", req)
-	pending := listedApprovals(WithLocalOperator(t.Context()), t, pendingList(t, approvals, newSessionTable(clitext.NewMessages(), nil, nil)))
+	pending := listedApprovals(WithLocalOperator(t.Context()), t, pendingList(t, approvals, idleTable()))
 	if len(pending) != 1 {
 		t.Fatalf("approve list = %d entries, want 1", len(pending))
 	}

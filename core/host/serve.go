@@ -159,16 +159,15 @@ func claimInstance(ctx context.Context, layout runtimedir.Layout, instID string)
 	return release, nil
 }
 
-func prepareTurnOutboxes(log *slog.Logger, sessions *sessionTable, statePath string) error {
+func prepareTurnOutboxes(messages *clitext.Messages, log *slog.Logger, statePath string) (string, error) {
 	outboxRoot, err := OutboxRoot(statePath)
 	if err != nil {
-		return sessions.messages.CausedFailure(i18n.English, err, clitext.ServeOutbox, nil)
+		return "", messages.CausedFailure(i18n.English, err, clitext.ServeOutbox, nil)
 	}
-	sessions.outboxRoot = outboxRoot
 	if purgeErr := outbox.Purge(outboxRoot, time.Now()); purgeErr != nil {
 		log.Warn("stale turn outboxes not purged", "err", purgeErr)
 	}
-	return nil
+	return outboxRoot, nil
 }
 
 type bridgeDrainer interface {

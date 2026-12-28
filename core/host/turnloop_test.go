@@ -355,7 +355,7 @@ func TestDriverPickForwardsWithoutOpeningTurn(t *testing.T) {
 }
 
 func TestPickRegistryRoutesToLiveSession(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	a := &fanRecorder{}
 	a.feed("ping")
@@ -385,7 +385,7 @@ func TestPickRegistryRoutesToLiveSession(t *testing.T) {
 }
 
 func TestSeedEnqueuesInput(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	d := testDriver(driverNeeds{name: "beta", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1))})
 	sessionTab.register(d)
 	defer sessionTab.unregister(d)
@@ -560,7 +560,7 @@ func requireSettled(t *testing.T, cond func() bool, what string) {
 }
 
 func TestRunSessionReconnectsAndResumes(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	a := &fanRecorder{}
 	a.feed("q1")
 	sock := tmpSock(t)
@@ -589,7 +589,7 @@ func TestRunSessionReconnectsAndResumes(t *testing.T) {
 }
 
 func TestRunSessionReconnectsAfterCompletedTurn(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	a := &fanRecorder{}
 	a.feed("q1")
 	sock := tmpSock(t)
@@ -708,7 +708,7 @@ func (r *routedRec) EmitTo(c contracts.Conversation, _ contracts.Event) {
 }
 
 func TestSubmitEnqueuesAnInputFrame(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	d := testDriver(driverNeeds{name: "s1"})
 	sessionTab.register(d)
 	defer sessionTab.unregister(d)
@@ -726,14 +726,14 @@ func TestSubmitEnqueuesAnInputFrame(t *testing.T) {
 }
 
 func TestSubmitOnUnknownSessionReportsFalse(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	if sessionTab.Submit(t.Context(), "nobody-home", contracts.Inbound{Text: "hi"}) == nil {
 		t.Fatal("Submit reported success for an unregistered session")
 	}
 }
 
 func TestSubmitJournalsTheAuthor(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	dir := t.TempDir()
 	journal := filepath.Join(dir, "participants")
 	d := testDriver(driverNeeds{name: "s2", sink: sessionSink{Participant: participantJournal(t, journal)}})

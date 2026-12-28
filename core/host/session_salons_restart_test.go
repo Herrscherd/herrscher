@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
@@ -28,7 +27,7 @@ func TestASessionBroughtBackListensInTheSalonOfItsGateway(t *testing.T) {
 	}
 	reader := newCursorReader(1)
 	gateways := []Deps{{Gateway: kindedGateway{kind: followProbeKind}, Reader: reader}}
-	h := newHub(store, &stubBridges{}, gateways, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
+	h := newHub(store, &stubBridges{}, gateways, t.TempDir(), nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	occupyRoom(t, h, sess)
 	awaitStopped(t, reader)

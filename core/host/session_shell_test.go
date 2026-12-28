@@ -9,7 +9,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -90,7 +89,7 @@ func TestAnOperatorOfAnotherPersonCannotAnswerASessionShellApproval(t *testing.T
 	if _, err := st.SetRole("chat:2", "operator", ""); err != nil {
 		t.Fatal(err)
 	}
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions))
 	h := authzHubWithApprovals(t, st, approvals)
 

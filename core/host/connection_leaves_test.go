@@ -150,8 +150,7 @@ func TestConnectionLogLeafRendersTheRecordedCalls(t *testing.T) {
 	if _, err := journal.Append(shareTestConnection, call); err != nil {
 		t.Fatal(err)
 	}
-	leases := &relay.Hub{}
-	leases.Attach(nil, journal)
+	leases := relay.New(nil, journal)
 	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), leases, nil)
 	text := connectionLeafRun(t, reg, authz.LocalPrincipal, "log", contracts.Input{JSON: true, Args: map[string]string{"ref": shareTestConnection}})
 	if !strings.Contains(text, "/connection-leaf-log") {

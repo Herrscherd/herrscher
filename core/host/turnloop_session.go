@@ -26,7 +26,6 @@ func (t *sessionTable) equip(needs driverNeeds) driverNeeds {
 	needs.recalls = t.recalls
 	needs.telemetry = t.telemetry
 	needs.relay = t.relayFrom(needs.name)
-	needs.mentions = t.mentionsOf(needs.name)
 	needs.renewLease = func() { t.renewLease(needs.name) }
 	needs.onDayCapParked = t.relief.Wake
 	if t.store != nil {

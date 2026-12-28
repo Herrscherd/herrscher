@@ -88,6 +88,7 @@ func (h *hub) driverNeedsOf(sess state.Session) driverNeeds {
 		terms:       liveModelTerms(h.st, h.models, sess.Name),
 		sink:        h.liveSink(sess),
 		metrics:     h.metrics,
+		mentions:    h.mentions.of(sess.Name),
 	}
 }
 

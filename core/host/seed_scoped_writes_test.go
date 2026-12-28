@@ -10,7 +10,7 @@ import (
 
 func TestProductionOneShotRouteDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+		sessions := idleTable()
 		end := sessions.persists.Begin()
 		t.Cleanup(end)
 
@@ -24,7 +24,7 @@ func TestProductionOneShotRouteDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T
 }
 
 func TestOneShotPersistsIsAChildOfTheDaemonTracker(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	oneShot := sessions.oneShotPersists()
 	t.Cleanup(oneShot.Begin())
 	if sessions.persists.Pending() != 1 || oneShot == sessions.persists {

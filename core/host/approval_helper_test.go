@@ -25,7 +25,7 @@ func testApprovals(t *testing.T, change ...func(*approvaldesk.Needs)) *approvald
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	needs := approvalNeeds(messages, testLanguage(), io.Discard, store, newSessionTable(messages, nil, nil), cli.NewRegistry(messages).Index())
+	needs := approvalNeeds(messages, testLanguage(), io.Discard, store, newSessionTable(tableNeeds{messages: messages}), cli.NewRegistry(messages).Index())
 	for _, apply := range change {
 		apply(&needs)
 	}
@@ -73,6 +73,7 @@ func remindedAfter(delay time.Duration) func(*approvaldesk.Needs) {
 }
 
 func buildTestRegistry(ctx context.Context, options Options, hostState *state.State, approvals *approvaldesk.Desk, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
+	giveLocalSources(sessions, options)
 	reg := newRegistry(clitext.NewMessages())
 	built, err := buildRegistry(ctx, registryAssembly{
 		options:   options,

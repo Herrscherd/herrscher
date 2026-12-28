@@ -12,7 +12,7 @@ import (
 )
 
 func TestAStartupNoticeWithoutASessionIsKeptForTheFirstSessionOnce(t *testing.T) {
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
+	table := idleTable()
 	var delivered []string
 	table.notices = noticesHeardBy(func(session string, event contracts.Event) {
 		delivered = append(delivered, session+" "+event.Notice.Code.Key())
@@ -26,7 +26,7 @@ func TestAStartupNoticeWithoutASessionIsKeptForTheFirstSessionOnce(t *testing.T)
 }
 
 func TestTheFirstRegisteredSessionReceivesTheHeldNotice(t *testing.T) {
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
+	table := idleTable()
 	var delivered []string
 	table.notices = noticesHeardBy(func(session string, _ contracts.Event) {
 		delivered = append(delivered, session)
@@ -60,7 +60,7 @@ func TestTheRemovalAdviceNamesWhatRemovingTheFileForgets(t *testing.T) {
 }
 
 func TestASessionRegisteredWhileTheNoticeIsHeldReceivesIt(t *testing.T) {
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
+	table := idleTable()
 	var delivered []string
 	table.notices = noticesHeardBy(func(session string, _ contracts.Event) {
 		delivered = append(delivered, session)

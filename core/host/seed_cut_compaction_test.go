@@ -119,10 +119,9 @@ func seedWithHistoryStage(t *testing.T, backend contracts.Backend, budget time.D
 
 func seedWithStage(t *testing.T, stage contracts.Compactor, backend contracts.Backend, budget time.Duration, emissions *seedEmissions) (string, error) {
 	t.Helper()
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	settings := withStage(compactSettings(50, "oak"), "oak", stage)
 	settings.ContextLimits = map[string]int{backendfixture.Kind: 1000}
-	table.compaction = policyOf(t, settings)
+	table := newSessionTable(tableNeeds{messages: clitext.NewMessages(), compaction: policyOf(t, settings)})
 	runtime := oneShotSeedRuntime{
 		asked:    stubSeedDesk(t),
 		persists: newPersistWrites(),

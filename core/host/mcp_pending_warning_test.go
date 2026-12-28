@@ -13,7 +13,7 @@ import (
 )
 
 func TestBuildRegistryWarnsOfAnInterruptedMCPChange(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

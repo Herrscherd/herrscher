@@ -114,7 +114,7 @@ type sessionRows []state.Session
 func (r sessionRows) SnapshotSessions() []state.Session { return r }
 
 func TestScheduleVerbsAreInTheRealRegistry(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(WithLocalOperator(context.Background()))
 	defer cancel()

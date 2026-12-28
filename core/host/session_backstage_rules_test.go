@@ -39,7 +39,7 @@ func backstageRulesHub(t *testing.T) (*hub, string) {
 		t.Fatal(err)
 	}
 	h := authzHubOver(t, st, reg)
-	h.sessions = newSessionTable(clitext.NewMessages(), nil, nil)
+	h.sessions = idleTable()
 	h.sessions.readAdmission = h.admitTranscriptRead
 	partDir := t.TempDir()
 	for _, name := range []string{"revue", "release", "w1"} {
@@ -162,7 +162,7 @@ func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
 		link:      agent.link(),
 	})
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	sessions.register(d)
 	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "corrige X"}}
 
@@ -189,7 +189,7 @@ func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
 		link:      bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 1)),
 	})
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	sessions.register(d)
 	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "bonjour"}}
 

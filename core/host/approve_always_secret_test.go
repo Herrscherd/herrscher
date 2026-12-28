@@ -22,7 +22,7 @@ func envSecretRequest(t *testing.T) approval.Request {
 func TestAlwaysOnASecretAllowsOnceWithoutWritingARule(t *testing.T) {
 	var warn bytes.Buffer
 	rules := &recordingRules{}
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions), reportedTo(testLanguage(), &warn), ruledIn(rules))
 	out := askInBackground(approvals, "s1", envSecretRequest(t), askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
@@ -46,7 +46,7 @@ func TestAlwaysOnASecretAllowsOnceWithoutWritingARule(t *testing.T) {
 func TestAlwaysOnACloneURLWithCredentialsWritesNoRule(t *testing.T) {
 	var warn bytes.Buffer
 	rules := &recordingRules{}
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions), reportedTo(testLanguage(), &warn), ruledIn(rules))
 	req := secretVerbRequest(t, "session", "create", "--name", "s2", "--clone", "https://u:hunter2@example.com/o/r.git")
 	allowAlways(t, approvals, req)
@@ -63,7 +63,7 @@ func TestAlwaysOnACloneURLWithCredentialsWritesNoRule(t *testing.T) {
 
 func TestAlwaysOnAPlainSubjectWritesItsRule(t *testing.T) {
 	rules := &recordingRules{}
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions), reportedTo(testLanguage(), io.Discard), ruledIn(rules))
 	req := approval.Request{Tool: "Bash", Subject: "git push"}
 	rule, ok := approval.RuleFor(req.Tool, req.Subject)
@@ -89,7 +89,7 @@ func TestNoWarningOnASecretRequestCarriesTheSecret(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var warn bytes.Buffer
 			rules := &recordingRules{}
-			sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+			sessions := idleTable()
 			approvals := testApprovals(t, servedTo(sessions), reportedTo(testLanguage(), &warn), ruledIn(rules))
 			askAndSettle(t, approvals, envSecretRequest(t), tt.scope)
 			got := warn.String()
@@ -109,7 +109,7 @@ func TestNoWarningOnASecretRequestCarriesTheSecret(t *testing.T) {
 func TestAlwaysOnAMaskedCommandAllowsOnceAndWarns(t *testing.T) {
 	var warn bytes.Buffer
 	rules := &recordingRules{}
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions), reportedTo(testLanguage(), &warn), ruledIn(rules))
 	req := approval.Request{Tool: "Bash", Subject: "curl -H 'Authorization: Bearer hunter2' https://x.example"}
 	allowAlways(t, approvals, req)

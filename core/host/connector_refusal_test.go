@@ -39,7 +39,7 @@ func TestARefusedConnectorIsLeftOutAndTheDaemonStillStarts(t *testing.T) {
 	t.Cleanup(cancel)
 	st := state.NewState(dir + "/state.json")
 	options := Options{Runtime: testRuntime(t), StatePath: dir + "/state.json", DefaultCmd: "banyan", Connectors: []*contracts.Connector{shadowing, ledger, transcripts, agents, participants, good}}
-	reg, deps, err := buildTestRegistry(ctx, options, st, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, deps, err := buildTestRegistry(ctx, options, st, testApprovals(t), idleTable())
 	if err != nil {
 		t.Fatalf("buildRegistry = %v, want the daemon to start without the refused connectors", err)
 	}

@@ -31,6 +31,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
@@ -45,6 +46,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 	"github.com/Herrscherd/herrscher/core/usage"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 func startTelemetry(ctx context.Context, messages *clitext.Messages, lang i18n.Language, log *slog.Logger, off bool) (otelexport.Exporter, func()) {
@@ -247,7 +249,37 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	partDir := filepath.Dir(options.StatePath)
 
 	reg := newRegistry(messages)
-	sessions, err := sessionTableAfterRestart(messages, options.languageSource(), store)
+	telemetry, stopTelemetry := startTelemetryForConfig(ctx, messages, options.operatorLanguage(), log, cfg)
+	defer stopTelemetry()
+	recalls := openMemoryRecalls(options.StatePath, log)
+	go recalls.Run(ctx)
+	defer recalls.FlushLogged(context.WithoutCancel(ctx))
+	outboxRoot, err := prepareTurnOutboxes(messages, log, options.StatePath)
+	if err != nil {
+		return err
+	}
+	keys, leases, err := serveKeyProxy(ctx, messages, log, loadedKeys, partDir)
+	if err != nil {
+		return err
+	}
+	defer CloseKeyProxy(ctx, log, keys)
+	sessions, err := sessionTableAfterRestart(tableNeeds{
+		messages:         messages,
+		language:         options.languageSource(),
+		store:            store,
+		keeper:           mcpregistry.NewKeeper(vault.DefaultDir()),
+		memories:         options.memorySource(messages),
+		recalls:          recalls,
+		compaction:       settings.compaction,
+		telemetry:        telemetry,
+		gateways:         gws,
+		quiet:            quietGateOf(store, time.Now, runAfter),
+		ledger:           operatorLedgerIn(partDir),
+		relay:            leases,
+		outboxRoot:       outboxRoot,
+		outboundMaxBytes: cfg.EffectiveOutboundMaxBytes(),
+		fileSenders:      outfiles.SendersOf(closers),
+	})
 	if err != nil {
 		return err
 	}
@@ -277,34 +309,15 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		ctx,
 		newHostWatch(store, dialer, sessions.notices),
 		usage.NewQuotaWatch(options.usage.Limits, sessions.notices.Fleet),
-		newSkillWatch(options.memorySource(messages), sessions.notices),
+		newSkillWatch(sessions.memories, sessions.notices),
 	)
 	defer stopFleet()
-	sessions.compaction = settings.compaction
-	telemetry, stopTelemetry := startTelemetryForConfig(ctx, messages, options.operatorLanguage(), log, cfg)
-	defer stopTelemetry()
-	sessions.telemetry = telemetry
-	sessions.store = store
 	go sessions.relief.Run(ctx, options.usage.OldestDaySpend)
-	sessions.quiet = quietGateOf(store, time.Now, runAfter)
-	sessions.ledger = operatorLedgerIn(partDir)
-	sessions.recalls = openMemoryRecalls(options.StatePath, log)
-	go sessions.recalls.Run(ctx)
-	defer sessions.recalls.FlushLogged(context.WithoutCancel(ctx))
-	if outboxErr := prepareTurnOutboxes(log, sessions, options.StatePath); outboxErr != nil {
-		return outboxErr
-	}
 	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
 	options.gatewayKinds = kindsOf(gws)
 	options.pluginWrites = settings.pluginWrites.policy
-	keys, err := serveKeyProxy(ctx, messages, log, loadedKeys, partDir, sessions)
-	if err != nil {
-		return err
-	}
-	defer CloseKeyProxy(ctx, log, keys)
 	options.keys = keys
 	options.fallback = accountFallbackFor(cfg, options.usage, tokenDefaultOf(store))
-	sessions.gateways = gws
 	drift := bindSelfToolsDrift(store)
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv, drift)
 	verbOf := func(path []string) authz.Verb { return verbFacts(reg.Index(), options.pluginWrites, path) }
@@ -345,8 +358,6 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		return messages.CausedFailure(i18n.English, err, clitext.ServeRegistry, nil)
 	}
 	retireOrphanSkillProjections(ctx, store, options.StatePath, log)
-	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
-	sessions.fileSenders = outfiles.SendersOf(closers)
 	defer deps.announced.Wait()
 	forges, err := deps.connectors.families.ForgeConnections(ctx)
 	if err != nil {
@@ -366,7 +377,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		turnWaits:  sessions.turnWaits,
 		store:      store,
 	})))
-	runningHub := newHub(store, deps.supervisor, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withLanguages(languages), withShells(shells), withForges(deps.connectors.families), withAccess(deps.access), withLifetime(ctx), withInfos(deps.infos), withResumeClaims(deps.lifecycle.Desk.Reserve), withMachines(newHostPlacer(messages, store, hostview.NewPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces)), withModels(options.Models))
+	runningHub := newHub(store, deps.supervisor, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withLanguages(languages), withShells(shells), withForges(deps.connectors.families), withMentions(mentionReader{facts: deps.forge, store: store}), withAccess(deps.access), withLifetime(ctx), withInfos(deps.infos), withResumeClaims(deps.lifecycle.Desk.Reserve), withMachines(newHostPlacer(messages, store, hostview.NewPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces)), withModels(options.Models))
 	runningHub.deviceSpans = telemetry
 	runningHub.seedBackend = boundSeedBackend(messages, store, deps.directory, keys, runningHub.models, limits, sessions, deps.access, sessionMCPConfigs(store, sessions.keeper))
 	runningHub.asked = deps.asked
@@ -498,19 +509,17 @@ func openConnectionJournal(messages *clitext.Messages, partDir string) (*connlog
 	return journal, nil
 }
 
-func serveKeyProxy(ctx context.Context, messages *clitext.Messages, log *slog.Logger, loadedKeys keyproxy.Loaded, partDir string, sessions *sessionTable) (*keyproxy.Proxy, error) {
-	var disabled *keyproxy.Proxy
+func serveKeyProxy(ctx context.Context, messages *clitext.Messages, log *slog.Logger, loadedKeys keyproxy.Loaded, partDir string) (*keyproxy.Proxy, *relay.Hub, error) {
 	if !loadedKeys.Enabled() {
-		return disabled, nil
+		return nil, relay.New(nil, nil), nil
 	}
 	journal, err := openConnectionJournal(messages, partDir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	keys, err := loadedKeys.Serve(ctx, log, relay.NewRecorder(journal, log))
 	if err != nil {
-		return nil, messages.CausedFailure(i18n.English, err, clitext.ServeKeyProxy, nil)
+		return nil, nil, messages.CausedFailure(i18n.English, err, clitext.ServeKeyProxy, nil)
 	}
-	sessions.relay.Attach(keys, journal)
-	return keys, nil
+	return keys, relay.New(keys, journal), nil
 }

@@ -317,7 +317,7 @@ func TestASendThroughTheGatewayPathIsRoutedToTheChild(t *testing.T) {
 
 func wireRoutedTable(t *testing.T, h *hub) (*live.Session, *live.Session) {
 	t.Helper()
-	table := newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
+	table := newSessionTable(tableNeeds{messages: clitext.NewMessages(), language: fixedLanguageSource(i18n.English)})
 	table.routes = h.routeMention
 	lead := testDriver(driverNeeds{name: "lead", relay: table.relayFrom("lead")})
 	worker := testDriver(driverNeeds{name: "worker", relay: table.relayFrom("worker")})

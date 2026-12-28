@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
@@ -35,7 +34,7 @@ func archivedReservedHub(t *testing.T, startErr error) (*hub, *state.State, stri
 		starts.Add(1)
 		return startErr
 	}}
-	h := newHub(st, bridges, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow,
+	h := newHub(st, bridges, nil, t.TempDir(), nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow,
 		withResumeClaims(func(sess lifecycle.Session) (func(), error) {
 			claim, err := reserver.Claim(sess.Folder)
 			return claim.Release, err

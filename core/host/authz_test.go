@@ -39,7 +39,7 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvaldes
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if approvals != nil {
-		sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+		sessions := idleTable()
 		if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, approvals, consentOver(st, approvals), sessions, accessOver(t, st, sessions), nil); err != nil {
 			t.Fatal(err)
 		}
@@ -110,7 +110,7 @@ func lifecycleHub(t *testing.T, st *state.State, approvals *approvaldesk.Desk) *
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(t.TempDir(), "state.json"), DefaultCmd: "banyan"}
-	reg, _, err := buildTestRegistry(ctx, options, st, approvals, newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, options, st, approvals, idleTable())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func TestASessionCannotCloseAnotherSessionWithoutTheOperatorsSay(t *testing.T) {
 func TestASessionClosesAnotherSessionWhenTheOperatorAllowsIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
-		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+		sessionTab := idleTable()
 		approvalTab := testApprovals(t, servedTo(sessionTab))
 		h := lifecycleHub(t, st, approvalTab)
 		h.asked = consentOver(st, approvalTab)
@@ -315,7 +315,7 @@ func TestASessionClosesAnotherSessionWhenTheOperatorAllowsIt(t *testing.T) {
 func TestASessionCannotCloseASessionOfAnotherPersonEvenWithTheOperator(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release", Person: "sam"}}, nil)
-		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+		sessionTab := idleTable()
 		approvalTab := testApprovals(t, servedTo(sessionTab))
 		h := lifecycleHub(t, st, approvalTab)
 		h.asked = consentOver(st, approvalTab)
@@ -449,7 +449,7 @@ func operatorRegistryForTest(t *testing.T) *cli.Registry {
 
 func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector) (*cli.Registry, hostDeps) {
 	t.Helper()
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)

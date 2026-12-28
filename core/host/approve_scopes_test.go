@@ -87,7 +87,7 @@ func TestEveryScopeSettlesTheCallItWasAskedFor(t *testing.T) {
 	}
 	for _, tc := range scopes {
 		t.Run(tc.name, func(t *testing.T) {
-			sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+			sessions := idleTable()
 			approvals := testApprovals(t, servedTo(sessions))
 			out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "git status"}, askPolicy(), approval.ModeAsk, time.Minute)
 			p := onlyPending(t, approvals)
@@ -102,7 +102,7 @@ func TestEveryScopeSettlesTheCallItWasAskedFor(t *testing.T) {
 }
 
 func TestDenyPassesTheOperatorsReasonToTheAgent(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, time.Minute)
 	p := onlyPending(t, approvals)
@@ -114,7 +114,7 @@ func TestDenyPassesTheOperatorsReasonToTheAgent(t *testing.T) {
 }
 
 func TestDenyWithoutAReasonSaysTheOperatorRefused(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, time.Minute)
 	p := onlyPending(t, approvals)
@@ -126,7 +126,7 @@ func TestDenyWithoutAReasonSaysTheOperatorRefused(t *testing.T) {
 }
 
 func TestAllowForSessionPassesTheSameCallUntilTheSessionEnds(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions))
 	driver := testDriver(driverNeeds{name: "s1"})
 	sessions.register(driver)
@@ -157,7 +157,7 @@ func TestAllowForSessionPassesTheSameCallUntilTheSessionEnds(t *testing.T) {
 }
 
 func TestTheDeadlineReachesTheGatewayAsASemanticEvent(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions))
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{channel: "chan1"}}
 	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})
@@ -200,7 +200,7 @@ func TestApproveAllowCarriesTheScopeFromTheCommandLine(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+			sessions := idleTable()
 			approvals := testApprovals(t, servedTo(sessions))
 			reg, _ := approveReg(t, approvals, sessions)
 			p := askAndWait(t, approvals, "s1", approval.Request{Tool: "Bash"})
@@ -222,7 +222,7 @@ func TestApproveAllowCarriesTheScopeFromTheCommandLine(t *testing.T) {
 }
 
 func TestApproveDenyCarriesTheReasonFromTheCommandLine(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions))
 	reg, _ := approveReg(t, approvals, sessions)
 	p := askAndWait(t, approvals, "s1", approval.Request{Tool: "Bash"})
@@ -237,7 +237,7 @@ func TestApproveDenyCarriesTheReasonFromTheCommandLine(t *testing.T) {
 
 func TestSmartRatesEachSubjectOncePerSession(t *testing.T) {
 	calls := 0
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions), ratedBy(func(context.Context, approval.Request) (approval.Risk, error) {
 		calls++
 		return approval.RiskMedium, nil
@@ -256,7 +256,7 @@ func TestSmartRatesEachSubjectOncePerSession(t *testing.T) {
 }
 
 func TestTheRiskReachesTheGatewayAsASemanticEvent(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions), ratedBy(func(context.Context, approval.Request) (approval.Risk, error) { return approval.RiskHigh, nil }))
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{channel: "chan1"}}
 	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})

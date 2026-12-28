@@ -32,7 +32,7 @@ func TestRestartWithResumeDoesNotAnnounceTheMarkOfTheOldConversation(t *testing.
 		t.Fatal(err)
 	}
 	partDir := t.TempDir()
-	h := newHub(st, &stubBridges{}, nil, partDir, nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(io.Discard))
+	h := newHub(st, &stubBridges{}, nil, partDir, nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow, withWarnings(io.Discard))
 	h.runtime = isolatedRuntimeDir(t)
 
 	if err := h.RestartWithResume(name, "new"); err != nil {
@@ -52,7 +52,7 @@ func TestRestartWithResumeDoesNotAnnounceTheMarkOfTheOldConversation(t *testing.
 
 func hubWarningInto(t *testing.T, st *state.State, partDir string, warnings *warntest.Buffer) *hub {
 	t.Helper()
-	h := newHub(st, &stubBridges{}, nil, partDir, nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(warnings))
+	h := newHub(st, &stubBridges{}, nil, partDir, nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow, withWarnings(warnings))
 	h.runtime = isolatedRuntimeDir(t)
 	return h
 }

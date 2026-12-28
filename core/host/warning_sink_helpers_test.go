@@ -36,7 +36,7 @@ func testHub(t *testing.T, h *hub) *hub {
 func testHubLogged(t *testing.T, h *hub, logger *slog.Logger) *hub {
 	t.Helper()
 	if h.sessions == nil {
-		h.sessions = newSessionTable(h.messages, nil, nil)
+		h.sessions = newSessionTable(tableNeeds{messages: h.messages})
 	}
 	h.languages.store = h.st
 	h.bindSessionState()

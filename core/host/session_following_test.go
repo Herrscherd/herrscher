@@ -53,7 +53,7 @@ func followedRegistry(t *testing.T, recorded state.Session, onArchive func(sessi
 	t.Helper()
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	for _, kind := range []string{followProbeKind, followTargetKind} {
 		contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryGateway}})
 		admin := salonAdmin{labeledAdmin: labeledAdmin{kind}, onArchive: func(salon string) { onArchive(sessions, salon) }}
@@ -65,6 +65,7 @@ func followedRegistry(t *testing.T, recorded state.Session, onArchive func(sessi
 	}
 	sessions.register(testDriver(driverNeeds{name: recorded.Name}))
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(t.TempDir(), "state.json"), DefaultCmd: "banyan"}
+	giveLocalSources(sessions, options)
 	reg := newRegistry(clitext.NewMessages())
 	_, err := buildRegistry(t.Context(), registryAssembly{
 		admins:    channelAdminsOf(sessions.gateways, home.Ref{}),

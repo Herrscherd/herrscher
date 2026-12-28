@@ -75,7 +75,7 @@ func reportingTo(sessions *sessionTable) *coordination.Coordinator {
 
 func TestASeedRetriedAgainstAFullQueueIsAnnouncedOnceWhenItIsGivenUp(t *testing.T) {
 	driver, tap := fullQueueDriver(t, 10*time.Millisecond)
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	sessions.register(driver)
 	c := reportingTo(sessions)
 	ctx, cancel := context.WithTimeout(t.Context(), 400*time.Millisecond)
@@ -91,7 +91,7 @@ func TestASeedRetriedAgainstAFullQueueIsAnnouncedOnceWhenItIsGivenUp(t *testing.
 func TestASeedRetriedUntilItsAttemptsRunOutIsAnnouncedOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		driver, tap := fullQueueDriver(t, 10*time.Millisecond)
-		sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+		sessions := idleTable()
 		sessions.register(driver)
 		c := reportingTo(sessions)
 		if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "worker", Summary: "tâche épuisée"}); err == nil {

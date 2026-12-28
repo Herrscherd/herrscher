@@ -231,7 +231,7 @@ Guarantees:
   the destination and restarts it there, and only then is the origin removed
   (`TestRunMovesTheWorkAndRetiresTheOriginLast`).
 - A failure at any step before the switch leaves the session on its origin, untouched and usable, and
-  empties the destination (`TestMoveFailureLeavesTheSessionOnItsOrigin`, and over ssh
+  empties the destination (`TestAMoveThatStopsLeavesTheSessionOnItsOrigin`, and over ssh
   `TestE2EAnInterruptedMoveLeavesTheSessionOnItsOrigin`). The error names the step and its cause.
 - If the destination cannot be emptied, the error says it may hold a partial copy, and the operator
   removes it by hand.
@@ -243,16 +243,16 @@ Guarantees:
 - If the daemon cannot switch the session back to the origin after the destination failed to restart
   it, the destination is kept and nothing is removed on either side. The session stays registered on the
   destination, the origin is intact, and the error says so: the operator repairs the entry by hand
-  (`TestMoveRevertFailureKeepsTheDestinationAndSaysSo`).
+  (`TestAMoveThatCannotBeTakenBackKeepsTheDestination`).
 
 Limits:
 
 - A vendor that can resume keeps its conversation: the move carries the transcript and resumes it. Any
   other vendor restarts without a resume token, and the daemon re-seeds the recorded turns of the session
   into it, so the work goes on in substance but not as the same backend conversation
-  (`TestMoveBackendWithoutTranscriptDeliversTheHandoffOnTheDestination`).
+  (`TestASessionThatCannotResumeIsHandedItsConversation`).
   If the destination does not take the seed, the move is refused and the session stays on its origin
-  (`TestMoveRefusedHandoffLeavesTheSessionOnItsOrigin`).
+  (`TestAMoveThatStopsLeavesTheSessionOnItsOrigin`).
 - A bundle larger than 1 GiB is refused while it is received, and the move stops before the switch.
 - The conversation token must be a single file name. A token with a separator or `..` is refused
   before any path is built (`TestTokenMustBeASingleFileName`).
@@ -784,7 +784,7 @@ reaches the daemon's own socket, which is always `owner`.
 | Never grants | A listening port: `herrscher proxy` relays its standard input and output to a socket |
 | Not consulted | The device roles |
 
-Tests: `TestRoleOfLocalIsAlwaysOwner`, `TestGrantRefusesTheStructuralRoleAndTheStructuralPrincipals`,
+Tests: `TestHolderOfLocalIsAlwaysOwner`, `TestGrantRefusesTheStructuralRoleAndTheStructuralPrincipals`,
 `TestProxyCommandCarriesOneRequestAndItsAnswer`, `TestProxyEventsStreamUntilTheDaemonCloses`. No test
 checks that the ssh route opens no port: the proxy has no code that listens.
 
@@ -848,7 +848,7 @@ Covered, with the test that checks each one:
   candidate (`TestTheDiscoveryProposesAnAddCommandForEachCandidate`).
 - **A changed ssh host key.** The host is blocked and nothing repairs the pin on its own
   (`TestE2EChangedHostKeyBlocksThePinnedHost`,
-  `TestPlacerRefusesAChangedHostKeyBeforeAnyConnection`).
+  `TestAdmitRefusesAChangedKeyBeforeAnyCheckOnTheHost`).
 
 Not covered. These are the limits of this model:
 

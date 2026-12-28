@@ -248,7 +248,7 @@ behalf: only you run it.
 `approve allow`, `approve deny`, `approve rule`, `approve mode`, `approve defaults` and
 `approve quiet` go to the command socket the CLI resolves. That is the one named by `HERRSCHER_COMMAND_SOCKET`
 when the variable is set, and the operator's socket otherwise
-(`CommandTarget` in `core/daemonlink/command.go`). With the variable set, they reach the session's
+(`CommandTarget` in `core/daemonlink/path.go`). With the variable set, they reach the session's
 own socket, where the agent role refuses `approve allow` and `approve deny` and
 puts `approve rule` and `approve mode` to the operator as a question
 ([Self tools](self-tools.md#what-it-may-change)). Without it, they reach the
@@ -337,7 +337,7 @@ reads the variable). Without the variable, any
 `herrscher` subcommand on sessions, approvals, hosts or roles reaches the
 operator's socket as `owner` while a daemon runs, `herrscher approve allow <id>`
 included (`forwardDaemonOwnedCommands` in `core/host/operator.go`, through
-`CommandTarget` in `core/daemonlink/command.go`). The hook sees a
+`CommandTarget` in `core/daemonlink/path.go`). The hook sees a
 command string, not what the command does, so it cannot tell those calls from
 any other.
 
@@ -351,11 +351,12 @@ itself and the sessions B delegated for every verb that names a session, and
 `session close`, `session archive` and `session interrupt` on any other session
 of the same person once the operator allows each one; a session of another
 person is refused and never put to the operator. The verbs that name none, such
-as `session info` (`sessionInfoVerb` in `core/host/session_cmd.go`) and
+as `session info` (`info` in `core/internal/session/sessioncmd/board.go`) and
 `session list` (`list` in `core/internal/session/sessioncmd/reads.go`),
-show every session. The check runs in `subjectOf` over the verbs of
-`sessionArgs`, through `inSubtree`, all three in `core/host/authz.go`, and
-`Decide` and `Escalable` in `core/internal/authz/authz.go` enforce it. The
+show every session. The check runs in `subjectOf`
+(`core/internal/access/admission/gate.go`) over the parameter each command
+declares as the name of a session, through `InSubtree`
+(`core/internal/state/accessview/people.go`), and `Decide` and `Escalable` in `core/internal/authz/authz.go` enforce it. The
 daemon checks no credential on a session socket except the token that
 `approve ask` requires, and only for that verb.
 

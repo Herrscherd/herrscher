@@ -14,12 +14,12 @@ import (
 )
 
 func TestSessionBridgeExitIsPublishedAsUnexpectedWithTheCause(t *testing.T) {
-	h := testHub(t, &hub{st: &state.State{}, messages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
+	h := testHub(t, &hub{st: &state.State{}, messages: clitext.NewMessages(), warnings: io.Discard, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
 	var published []contracts.Event
 	h.sessions.notices = noticesHeardBy(func(_ string, event contracts.Event) {
 		published = append(published, event)
 	})
-	h.reportSessionFailure(supervisor.Session{Name: "revue"}, supervisor.StageExited, errors.New("signal: killed"))
+	failuresOf(h).report(supervisor.Session{Name: "revue"}, supervisor.StageExited, errors.New("signal: killed"))
 	if len(published) != 1 || published[0].Notice == nil {
 		t.Fatalf("published = %+v, want one notice", published)
 	}

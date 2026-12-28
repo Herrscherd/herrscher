@@ -19,10 +19,10 @@ type Placement struct {
 }
 
 func (s *Supervisor) placementFor(sess Session) (Placement, error) {
-	if s.hosts == nil {
+	if s.needs.Hosts == nil {
 		return Placement{}, fmt.Errorf("session %q wants host %q: %w", sess.Name, sess.Host, errUnknownHost)
 	}
-	hostPlacement, ok := s.hosts(sess.Host)
+	hostPlacement, ok := s.needs.Hosts(sess.Host)
 	if !ok {
 		return Placement{}, fmt.Errorf("session %q wants host %q: %w", sess.Name, sess.Host, errUnknownHost)
 	}

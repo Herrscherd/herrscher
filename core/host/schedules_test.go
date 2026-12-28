@@ -19,7 +19,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/schedule/schedulecmd"
 	"github.com/Herrscherd/herrscher/core/internal/schedule/scheduler"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func testScheduleRegistry(t *testing.T, st *state.State, slot *schedulerSlot) *cli.Registry {
@@ -121,8 +120,7 @@ func TestScheduleVerbsAreInTheRealRegistry(t *testing.T) {
 	defer cancel()
 	dir := t.TempDir()
 	st := state.NewState(filepath.Join(dir, "s.json"))
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "s.json"), DefaultCmd: "banyan"}, st, sup, approvalTab, sessionTab)
+	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "s.json"), DefaultCmd: "banyan"}, st, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}

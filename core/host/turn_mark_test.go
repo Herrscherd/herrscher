@@ -87,7 +87,7 @@ func TestTurnEndWarnsWithTheReviewKeyWhenTheReviewCannotFail(t *testing.T) {
 	reviewer, _ := st.FindSession(reviewerSession)
 	h.liveSink(reviewer).Marks.Finished("turn-1", "")
 	awaitSinkQuiet(t, h.sink)
-	want, err := h.messages.Text(h.sessionLanguageSource(reviewerSession)(), clitext.WarnSessionReviewFailed, map[string]any{clitext.ParamName: reviewerSession})
+	want, err := h.messages.Text(h.languages.ofSession(reviewerSession), clitext.WarnSessionReviewFailed, map[string]any{clitext.ParamName: reviewerSession})
 	if err != nil {
 		t.Fatal(err)
 	}

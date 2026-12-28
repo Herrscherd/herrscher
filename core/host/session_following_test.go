@@ -14,7 +14,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 const (
@@ -66,9 +65,17 @@ func followedRegistry(t *testing.T, recorded state.Session, onArchive func(sessi
 	}
 	sessions.register(testDriver(driverNeeds{name: recorded.Name}))
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(t.TempDir(), "state.json"), DefaultCmd: "banyan"}
-	sup := supervisor.NewSupervisor(t.Context(), "/nonexistent/herrscher", testRuntime(t), nil)
 	reg := newRegistry(clitext.NewMessages())
-	if _, err := buildRegistry(t.Context(), channelAdminsOf(sessions.gateways, home.Ref{}), options, st, sup, "", reg, testApprovals(t), sessions); err != nil {
+	_, err := buildRegistry(t.Context(), registryAssembly{
+		admins:    channelAdminsOf(sessions.gateways, home.Ref{}),
+		options:   options,
+		store:     st,
+		registry:  reg,
+		approvals: testApprovals(t),
+		sessions:  sessions,
+		bridges:   idleBridges(options.Runtime),
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	return reg, st

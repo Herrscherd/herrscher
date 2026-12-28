@@ -78,7 +78,7 @@ func newDeviceFixture(t *testing.T, clock func() time.Time) deviceFixture {
 	if err = mountSessionFamily(reg, watch); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
 	return deviceFixture{t: t, st: st, reg: reg, hub: h, clock: clock}
 }
 

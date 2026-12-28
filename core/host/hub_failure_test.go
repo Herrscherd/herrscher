@@ -15,12 +15,12 @@ import (
 )
 
 func TestSessionFailureNoticeCarriesTheCodeAndTheCause(t *testing.T) {
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
 	var published []contracts.Event
 	h.sessions.notices = noticesHeardBy(func(_ string, event contracts.Event) {
 		published = append(published, event)
 	})
-	h.reportSessionFailure(supervisor.Session{Name: "revue"}, supervisor.StagePrepare, errors.New("boom"))
+	failuresOf(h).report(supervisor.Session{Name: "revue"}, supervisor.StagePrepare, errors.New("boom"))
 	if len(published) != 1 || published[0].Notice == nil {
 		t.Fatalf("published = %+v, want one notice", published)
 	}
@@ -35,8 +35,8 @@ func TestSessionFailureNoticeCarriesTheCodeAndTheCause(t *testing.T) {
 }
 
 func TestASessionFailureBeforeTheSocketsOpenIsKeptByTheJournal(t *testing.T) {
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
-	h.reportSessionFailure(supervisor.Session{Name: "revue"}, supervisor.StageLaunch, errors.New("boom"))
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
+	failuresOf(h).report(supervisor.Session{Name: "revue"}, supervisor.StageLaunch, errors.New("boom"))
 
 	journal := h.sessions.journal
 	kept := journal.CatchUp(protocol.EventCursor{Session: "revue"}, journal.Current())

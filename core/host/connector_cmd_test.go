@@ -136,7 +136,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 		t.Fatal(err)
 	}
 	server := &daemonsocket.Server{
-		Commands:   asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()},
+		Commands:   asSession{disp: h, session: "s1", lang: h.languages.session("s1"), messages: clitext.NewMessages()},
 		JoinBudget: commandGuard,
 		OnOverrun:  func(budget time.Duration) { t.Errorf("command handler overran its join budget of %v", budget) },
 	}

@@ -25,7 +25,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func hubWith(t *testing.T, path []string, got *contracts.Input) *hub {
@@ -43,7 +42,7 @@ func hubRunning(t *testing.T, path []string, run func(context.Context, contracts
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
+	sup := idleSupervisor(ctx, t)
 	r := cli.NewRegistry(clitext.NewMessages())
 	if len(path) != 2 {
 		t.Fatalf("hubRunning mounts a family and a verb, got %v", path)
@@ -74,7 +73,7 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 	}
 	mountTestFamily(t, r, "session", quick)
 	h := newHub(state.NewState(t.TempDir()+"/s.json"),
-		supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil), nil, t.TempDir(), r, nil, approvalTab, sessionTab, config.PluginWritesAllow)
+		idleSupervisor(ctx, t), nil, t.TempDir(), r, nil, approvalTab, sessionTab, config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 
 	defer close(release)
@@ -194,9 +193,9 @@ func TestHubDispatchSetSource(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	st := state.NewState(t.TempDir() + "/s.json")
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
+	sup := idleSupervisor(ctx, t)
 	o := Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan"}
-	reg, _, err := buildTestRegistry(ctx, o, st, sup, approvalTab, sessionTab)
+	reg, _, err := buildTestRegistry(ctx, o, st, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +217,7 @@ func newTestHub(t *testing.T) *hub {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
+	sup := idleSupervisor(ctx, t)
 	partDir := t.TempDir()
 	h := newHub(st, sup, nil, partDir, cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, config.PluginWritesAllow, withInfos(testInfos(st, partDir)))
 	h.runtime = isolatedRuntimeDir(t)

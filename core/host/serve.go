@@ -30,7 +30,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -218,17 +217,8 @@ func applyHubDefaults(store *state.State, opts Options) {
 	store.ApplyDefaults(seed, opts.Workspace, opts.Source)
 }
 
-func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, sshVersion *runner.SSHVersion, base *slog.Logger, host *health.Health, partDir, statePath string) *supervisor.Supervisor {
-	sup := supervisor.NewSupervisor(ctx, self, layout, sshVersion)
-	sup.SetStatePath(statePath)
-	sup.SetLogger(base)
-	sup.SetMetrics(host.Metrics())
-	sup.SetAgentsRoot(filepath.Join(partDir, agentsDirName))
-	return sup
-}
-
 func hubBridgeEnv(specs []contracts.Spec, verbOf func(path []string) authz.Verb, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
-	bridgeEnv := append(startupsecret.Gateway.EnvPairs(), startupsecret.AnnounceKey.EnvPairs()...)
+	bridgeEnv := startupSecretEnv()
 	if pair := CapabilityEnvPair(specs, verbOf); pair != "" {
 		bridgeEnv = append(bridgeEnv, pair)
 	}

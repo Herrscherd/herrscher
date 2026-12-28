@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
@@ -56,7 +55,7 @@ func (h *hub) operatorChannel() operatorChannel {
 			}
 			return h.sessions.postToOperator(ctx, session, notice, operatorpost.Wait{}, ledger)
 		},
-		language: func(session string) i18n.Language { return h.sessionLanguageSource(session)() },
+		language: h.languages.ofSession,
 		tell: func(ctx context.Context, session string, notice contracts.Notice) {
 			if h.sessions != nil {
 				h.sessions.Tell(ctx, session, notice)

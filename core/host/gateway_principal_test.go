@@ -57,7 +57,7 @@ func TestASessionAgentReachesAGatewayVerbAsItsSession(t *testing.T) {
 	h := gatewayVerbHub(t, &seen)
 	for _, verb := range gatewayVerbs() {
 		seen = ""
-		caller := asSession{disp: h, session: "lead", lang: h.sessionLanguageSource("lead"), messages: clitext.NewMessages()}
+		caller := asSession{disp: h, session: "lead", lang: h.languages.session("lead"), messages: clitext.NewMessages()}
 		if _, err := caller.Dispatch(t.Context(), verb.argv); err != nil {
 			t.Fatalf("session %v: %v", verb.argv, err)
 		}
@@ -72,7 +72,7 @@ func TestTheOperatorReachesAGatewayVerbAsLocal(t *testing.T) {
 	h := gatewayVerbHub(t, &seen)
 	for _, verb := range gatewayVerbs() {
 		seen = ""
-		operator := asOperator{disp: h, lang: h.textLanguage(), messages: clitext.NewMessages()}
+		operator := asOperator{disp: h, lang: h.languages.operator, messages: clitext.NewMessages()}
 		if _, err := operator.Dispatch(t.Context(), verb.argv); err != nil {
 			t.Fatalf("operator %v: %v", verb.argv, err)
 		}

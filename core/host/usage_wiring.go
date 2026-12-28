@@ -39,7 +39,7 @@ func (h *hub) recordUsage(ctx context.Context, sess state.Session, records []usa
 }
 
 func (h *hub) recordUsageWith(ctx context.Context, persists *inflight.Writes, sess state.Session, records []usage.Record) {
-	h.usageLedger().record(ctx, persists, h.sessionLanguageSource(sess.Name), sess, records)
+	h.usageLedger().record(ctx, persists, h.languages.session(sess.Name), sess, records)
 }
 
 func (h *hub) usageLedger() usageLedger {

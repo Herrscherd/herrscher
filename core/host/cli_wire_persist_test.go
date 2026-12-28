@@ -86,7 +86,7 @@ func requireTheStopAwaitsTheWriteOf(t *testing.T, wired func(world wiredWrites) 
 	gate := newGatedStateWriter()
 	t.Cleanup(gate.open)
 	st := state.NewStateWith(filepath.Join(t.TempDir(), "state.json"), gate.write)
-	sup := supervisor.NewSupervisor(t.Context(), filepath.Join(t.TempDir(), "no-such-bridge"), layout, nil)
+	sup := supervisor.New(t.Context(), supervisor.Needs{Bin: filepath.Join(t.TempDir(), "no-such-bridge"), Layout: layout})
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	warnings := &warntest.Buffer{}
 	call := wired(wiredWrites{store: st, supervisor: sup, sessions: sessions, layout: layout})

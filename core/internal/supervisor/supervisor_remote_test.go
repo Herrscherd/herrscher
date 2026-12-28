@@ -14,14 +14,17 @@ import (
 
 func remoteSupervisor(t *testing.T) *Supervisor {
 	t.Helper()
-	s := NewSupervisor(context.Background(), "/usr/local/bin/herrscher", testLayout(t), nil)
-	s.SetInstanceID("inst")
-	s.SetCommandSocket(func(session string) string { return "/tmp/herrscher-command-inst-s-" + session + ".sock" })
-	s.SetHostLookup(func(name string) (Placement, bool) {
-		if name == "build1" {
-			return Placement{SSH: "me@build1", Bin: "/home/me/.herrscher/bin/herrscher"}, true
-		}
-		return Placement{}, false
+	s := New(context.Background(), Needs{
+		Bin:           "/usr/local/bin/herrscher",
+		Layout:        testLayout(t),
+		InstanceID:    "inst",
+		CommandSocket: func(session string) string { return "/tmp/herrscher-command-inst-s-" + session + ".sock" },
+		Hosts: func(name string) (Placement, bool) {
+			if name == "build1" {
+				return Placement{SSH: "me@build1", Bin: "/home/me/.herrscher/bin/herrscher"}, true
+			}
+			return Placement{}, false
+		},
 	})
 	s.remoteDirOf = func(context.Context, runner.SSH) (string, error) { return remoteDirForTest, nil }
 	s.verifyBinary = func(context.Context, runner.SSH, string, string) error { return nil }
@@ -74,7 +77,9 @@ func TestRemoteBridgeRunsOverSSHWithTheRemoteBinary(t *testing.T) {
 
 func TestRemoteBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 	s := remoteSupervisor(t)
-	s.SetBridgeEnv([]string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken})
+	s.needs.BridgeEnv = func() []string {
+		return []string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken}
+	}
 	cmd, err := s.bridgeCommand(context.Background(), Session{Name: "s1", ChannelID: "c1", Command: "banyan", Host: "build1", Dir: "/srv/work/s1"})
 	if err != nil {
 		t.Fatal(err)
@@ -89,7 +94,9 @@ func TestRemoteBridgeArgvNeverCarriesTheGatewayToken(t *testing.T) {
 
 func TestRemoteBridgeSendsItsEnvironmentOnStdin(t *testing.T) {
 	s := remoteSupervisor(t)
-	s.SetBridgeEnv([]string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken})
+	s.needs.BridgeEnv = func() []string {
+		return []string{gatewayURLVar + "=https://gw", gatewayTokenVar + "=" + secretToken}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	cmd, err := s.bridgeCommand(ctx, Session{Name: "s1", ChannelID: "c1", Command: "banyan", Host: "build1", Dir: "/srv/work/s1"})

@@ -14,7 +14,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/plugincmd"
 )
@@ -212,7 +211,6 @@ func buildRegistryWithConnectors(t *testing.T, warnings io.Writer, connectors []
 	ctx := t.Context()
 	dir := t.TempDir()
 	store := state.NewState(filepath.Join(dir, "state.json"))
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan", Language: i18n.English, Warnings: warnings, Connectors: connectors, GatewayCommands: commands}
-	return buildTestRegistry(ctx, options, store, sup, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	return buildTestRegistry(ctx, options, store, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
 }

@@ -248,7 +248,7 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 		config.PluginWritesAllow,
 	)
 	h.runtime = isolatedRuntimeDir(t)
-	h.lang = i18n.French
+	h.languages.fallback = fixedLanguageSource(i18n.French)
 	occupyRoom(t, h, state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation", Language: "en"})
 	awaitRegisteredIncarnation(t, sessions, name, "incarnation")
 	if got := sessions.Lookup(name).Tongue.Language(); got != i18n.English {

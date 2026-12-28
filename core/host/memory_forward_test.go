@@ -176,7 +176,7 @@ func eachWayToASession(t *testing.T, h *hub, name string, check func(t *testing.
 func projectHub(t *testing.T, st *state.State, source memorylink.Source) *hub {
 	t.Helper()
 	h := authzHubOver(t, st, memoryCommandRegistry(t, st, source))
-	h.lang = i18n.English
+	h.languages.fallback = fixedLanguageSource(i18n.English)
 	return h
 }
 

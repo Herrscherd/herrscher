@@ -16,7 +16,7 @@ func TestRestartWithinReturnsStillStoppingAfterTheGrace(t *testing.T) {
 		defer close(release)
 		started := make(chan struct{})
 		var runs atomic.Int32
-		s := NewSupervisor(context.Background(), "/bin/herrscher", testLayout(t), nil)
+		s := New(context.Background(), Needs{Bin: "/bin/herrscher", Layout: testLayout(t)})
 		s.run = func(ctx context.Context, _ Session) {
 			if runs.Add(1) > 1 {
 				return

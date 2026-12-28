@@ -16,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func testApprovals(t *testing.T, change ...func(*approvaldesk.Needs)) *approvaldesk.Desk {
@@ -73,9 +72,16 @@ func remindedAfter(delay time.Duration) func(*approvaldesk.Needs) {
 	}
 }
 
-func buildTestRegistry(ctx context.Context, options Options, hostState *state.State, sup *supervisor.Supervisor, approvals *approvaldesk.Desk, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
+func buildTestRegistry(ctx context.Context, options Options, hostState *state.State, approvals *approvaldesk.Desk, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
 	reg := newRegistry(clitext.NewMessages())
-	built, err := buildRegistry(ctx, channelAdmins{}, options, hostState, sup, "", reg, approvals, sessions)
+	built, err := buildRegistry(ctx, registryAssembly{
+		options:   options,
+		store:     hostState,
+		registry:  reg,
+		approvals: approvals,
+		sessions:  sessions,
+		bridges:   idleBridges(options.Runtime),
+	})
 	return reg, built, err
 }
 

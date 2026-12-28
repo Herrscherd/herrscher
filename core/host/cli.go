@@ -67,7 +67,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/service/servicecmd"
-	"github.com/Herrscherd/herrscher/core/startupsecret"
 	"github.com/Herrscherd/herrscher/core/terminalcmd"
 	"github.com/Herrscherd/herrscher/core/usage/usagecmd"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -75,6 +74,7 @@ import (
 )
 
 type hostDeps struct {
+	supervisor *supervisor.Supervisor
 	wt         *worktree.Worktreer
 	agents     *agent.Store
 	voices     *agent.Directory
@@ -174,8 +174,20 @@ func mountStateFamilies(reg *cli.Registry, messages *clitext.Messages, options O
 	return reg.MountNative(worktreeNode, serviceNode, forgeNode)
 }
 
-func buildRegistry(ctx context.Context, admins channelAdmins, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, reg *cli.Registry, approvals *approvaldesk.Desk, sessions *sessionTable) (hostDeps, error) {
-	options = withOperatorLanguage(options).withModels(sessions.messages)
+type registryAssembly struct {
+	admins    channelAdmins
+	options   Options
+	store     *state.State
+	instID    string
+	registry  *cli.Registry
+	approvals *approvaldesk.Desk
+	sessions  *sessionTable
+	bridges   func(*provision.Desk) supervisor.Needs
+}
+
+func buildRegistry(ctx context.Context, assembled registryAssembly) (hostDeps, error) {
+	admins, hostState, instID, reg, approvals, sessions := assembled.admins, assembled.store, assembled.instID, assembled.registry, assembled.approvals, assembled.sessions
+	options := withOperatorLanguage(assembled.options).withModels(sessions.messages)
 	partDir := filepath.Dir(options.StatePath)
 	worktrees := worktree.NewWorktreer(sessions.messages, instID)
 	serviceConfig, cfgErr := ServiceConfig(sessions.messages)
@@ -226,7 +238,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		warnings: options.Warnings,
 	})
 	warnMCPPending(options.Warnings, sessions.messages, options.live.Get, hostState)
-	wireSupervisor(sup, options.Runtime, hostState, instID, sessions)
+	sup := supervisor.New(ctx, wiredBridges(assembled.bridges(folders), options.Runtime, hostState, instID, sessions))
 	infos := sessionview.NewInfos(sessionview.InfoNeeds{
 		Store:      hostState,
 		Tallies:    folds,
@@ -372,7 +384,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		warnHostError(options.Warnings, sessions.messages, options.languageSource(), refusal)
 	}
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
-	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, lifecycle: living, announced: announced, folders: folders, homes: homes, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, infos: infos, notices: notices, connectors: carried, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
+	return hostDeps{supervisor: sup, wt: worktrees, agents: agents, voices: voices, asked: asked, lifecycle: living, announced: announced, folders: folders, homes: homes, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, infos: infos, notices: notices, connectors: carried, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
 }
 
 func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, asked *consent.Broker, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hosts *fleet.Desk, living sessioncmd.LifecycleNeeds, commands []contracts.Command, accountDesk *account.Desk, budgets *budget.Budget) error {
@@ -423,20 +435,6 @@ func warnMCPPending(warn io.Writer, messages *clitext.Messages, lang languageSou
 	}
 }
 
-func wireSupervisor(sup *supervisor.Supervisor, layout RuntimeLayout, store *state.State, instID string, sessions *sessionTable) {
-	sup.SetInstanceID(instID)
-	sup.SetCommandSocket(func(session string) string { return daemonlink.SessionCommandPath(layout, instID, session) })
-	sup.SetSessionToken(sessions.tokens.Issue)
-	sup.SetHostLookup(func(name string) (supervisor.Placement, bool) {
-		host, ok := store.FindHost(name)
-		if !ok {
-			return supervisor.Placement{}, false
-		}
-		return supervisor.Placement{SSH: host.SSH, Bin: host.Bin, HostKey: host.HostKey, KnownHosts: host.KnownHosts, BinSHA256: host.BinSHA256}, true
-	})
-	sup.SetGates(ungatedBackend)
-}
-
 // NewRegistry builds the operator CLI registry: it loads its own state +
 // supervisor (the operator invocation is a short-lived process) and registers
 // the session/service handler's commands. The returned registry dispatches argv
@@ -471,10 +469,6 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 
 	self, execErr := os.Executable()
 	obs.LogCleanup(execErr)
-	sup := supervisor.NewSupervisor(ctx, self, options.Runtime, options.sshVersion)
-	sup.SetStatePath(options.StatePath)
-	sup.SetBridgeEnv(append(startupsecret.Gateway.EnvPairs(), startupsecret.AnnounceKey.EnvPairs()...))
-	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
 	cfg, err := loadHubConfig(messages, options.ConfigPath)
 	if err != nil {
 		return nil, err
@@ -485,7 +479,16 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	reg := newRegistry(messages)
 	sessions := newSessionTable(messages, options.live.Get, hostState)
 	approvals := newApprovals(messages, options.languageSource(), options.Warnings, hostState, sessions, reg.Index())
-	_, err = buildRegistry(ctx, channelAdminsOf(gws, hostState.Home), options, hostState, sup, instID, reg, approvals, sessions)
+	_, err = buildRegistry(ctx, registryAssembly{
+		admins:    channelAdminsOf(gws, hostState.Home),
+		options:   options,
+		store:     hostState,
+		instID:    instID,
+		registry:  reg,
+		approvals: approvals,
+		sessions:  sessions,
+		bridges:   func(*provision.Desk) supervisor.Needs { return operatorBridges(self, options) },
+	})
 	if err != nil {
 		return nil, err
 	}

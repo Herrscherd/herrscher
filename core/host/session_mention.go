@@ -47,7 +47,7 @@ func (h *hub) mentionRefused(ctx context.Context, parent string, err error) erro
 	if !ambiguous && !empty {
 		return err
 	}
-	return LocalizeError(h.messages, clitext.CallerLanguage(ctx, h.sessionLanguageSource(parent)), err)
+	return LocalizeError(h.messages, clitext.CallerLanguage(ctx, h.languages.session(parent)), err)
 }
 
 func (h *hub) childrenOf(parent string) []mention.Child {
@@ -103,7 +103,7 @@ func (t *sessionTable) mentionOf(ctx context.Context, parent, text string, attac
 }
 
 func (h *hub) mentionAck(ctx context.Context, child string) contracts.Result {
-	text, err := h.messages.Text(clitext.CallerLanguage(ctx, h.textLanguage()), clitext.MentionRouted, localized.Params{clitext.ParamName: child})
+	text, err := h.messages.Text(clitext.CallerLanguage(ctx, h.languages.operator), clitext.MentionRouted, localized.Params{clitext.ParamName: child})
 	if err != nil {
 		slog.Warn("mention acknowledgement not rendered, the message was sent", "child", child, "err", err)
 		return contracts.Result{}

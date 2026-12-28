@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
@@ -37,6 +38,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
+	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -243,7 +245,6 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	obs.LogCleanup(execErr)
 	startRemoteMemoryHost(ctx, self, options, base)
 	partDir := filepath.Dir(options.StatePath)
-	sup := newHubSupervisor(ctx, self, options.Runtime, options.sshVersion, base, monitor, partDir, options.StatePath)
 
 	reg := newRegistry(messages)
 	sessions, err := sessionTableAfterRestart(messages, options.languageSource(), store)
@@ -304,21 +305,45 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	options.keys = keys
 	options.fallback = accountFallbackFor(cfg, options.usage, tokenDefaultOf(store))
 	sessions.gateways = gws
-	deps, err := buildRegistry(ctx, channelAdminsOf(gws, store.Home), options, store, sup, instID, reg, approvals, sessions)
+	drift := bindSelfToolsDrift(store)
+	selfTools := measuredSelfTools(reg, cfg, envx.Getenv, drift)
+	verbOf := func(path []string) authz.Verb { return verbFacts(reg.Index(), options.pluginWrites, path) }
+	languages := spokenLanguages{fallback: options.languageSource(), store: store}
+	shells := newShellWatch(store)
+	bridges := supervisor.Needs{
+		Bin:        self,
+		Layout:     options.Runtime,
+		SSHVersion: options.sshVersion,
+		Log:        base,
+		Metrics:    monitor.Metrics(),
+		AgentsRoot: filepath.Join(partDir, agentsDirName),
+		StatePath:  options.StatePath,
+		BridgeEnv: sync.OnceValue(func() []string {
+			measured := selfTools()
+			return hubBridgeEnv(renderedSpecs(reg, options.Language, log), verbOf, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix)
+		}),
+		RemoteEnv: remoteBridgeEnvNames(),
+		Failed:    newSessionFailures(store, sessions, languages, shells).report,
+	}
+	deps, err := buildRegistry(ctx, registryAssembly{
+		admins:    channelAdminsOf(gws, store.Home),
+		options:   options,
+		store:     store,
+		instID:    instID,
+		registry:  reg,
+		approvals: approvals,
+		sessions:  sessions,
+		bridges: func(folders *provision.Desk) supervisor.Needs {
+			bridges.LocalPrepare = selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, folders.Refresh), log, drift, func(session, path string) {
+				warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnSelfToolsHandEdited, map[string]any{clitext.ParamName: session, clitext.ParamVaultPath: path})
+			})
+			return bridges
+		},
+	})
 	if err != nil {
 		return messages.CausedFailure(i18n.English, err, clitext.ServeRegistry, nil)
 	}
-	specs := renderedSpecs(reg, options.Language, log)
-	drift := bindSelfToolsDrift(store)
 	retireOrphanSkillProjections(ctx, store, options.StatePath, log)
-	selfTools := measuredSelfTools(reg, cfg, envx.Getenv, drift)
-	measured := selfTools()
-	verbOf := func(path []string) authz.Verb { return verbFacts(reg.Index(), options.pluginWrites, path) }
-	sup.SetBridgeEnv(hubBridgeEnv(specs, verbOf, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
-	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
-	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, deps.folders.Refresh), log, drift, func(session, path string) {
-		warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnSelfToolsHandEdited, map[string]any{clitext.ParamName: session, clitext.ParamVaultPath: path})
-	}))
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = outfiles.SendersOf(closers)
 	defer deps.announced.Wait()
@@ -340,10 +365,8 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		turnWaits:  sessions.turnWaits,
 		store:      store,
 	})))
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors.families), withAccess(deps.access), withLifetime(ctx), withInfos(deps.infos), withResumeClaims(deps.lifecycle.Desk.Reserve), withMachines(newHostPlacer(messages, store, hostview.NewPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces)), withModels(options.Models))
+	runningHub := newHub(store, deps.supervisor, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withLanguages(languages), withShells(shells), withForges(deps.connectors.families), withAccess(deps.access), withLifetime(ctx), withInfos(deps.infos), withResumeClaims(deps.lifecycle.Desk.Reserve), withMachines(newHostPlacer(messages, store, hostview.NewPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces)), withModels(options.Models))
 	runningHub.deviceSpans = telemetry
-	runningHub.lang = options.Language
-	runningHub.language = options.languageSource()
 	runningHub.seedBackend = boundSeedBackend(messages, store, deps.directory, keys, runningHub.models, limits, sessions, deps.access, sessionMCPConfigs(store, sessions.keeper))
 	runningHub.asked = deps.asked
 	runningHub.selfRestarts = newSelfRestarts(store)
@@ -431,7 +454,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	startHubProbes(ctx, messages, gws, options, store, monitor, instID)
 
 	log.Info("hub up; supervising sessions", "gateways", strings.Join(kindsOf(gws), ","))
-	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
+	stopErr := awaitHubStop(ctx, runningHub, deps.supervisor, liveStopped, allReleased(sockets, devicesReleased), log)
 	movesStopped := deps.moves.Stopped()
 	for _, unfinished := range awaitStopsWithin(runningHub.teardownGrace, namedStop{name: "session PR watcher", done: forgeWatchStopped}, namedStop{name: "resume after self-restart", done: resumesStopped}, namedStop{name: "session moves", done: movesStopped}, namedStop{name: "turn-end pushes", done: runningHub.turnPushes.Stop()}) {
 		log.Warn("hub task still running at shutdown, shutdown goes on", "task", unfinished)

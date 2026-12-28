@@ -38,6 +38,7 @@ func testHubLogged(t *testing.T, h *hub, logger *slog.Logger) *hub {
 	if h.sessions == nil {
 		h.sessions = newSessionTable(h.messages, nil, nil)
 	}
+	h.languages.store = h.st
 	h.bindSessionState()
 	if h.accessAsked == nil {
 		h.accessAsked = func(string) bool { return false }

@@ -18,7 +18,7 @@ func TestRestartWithinSpawnsTheBridgeWithTheNewAccountAndToken(t *testing.T) {
 	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	sup := NewSupervisor(context.Background(), bin, testLayout(t), nil)
+	sup := New(context.Background(), Needs{Bin: bin, Layout: testLayout(t)})
 	t.Cleanup(func() {
 		if err := sup.Stop("alpha"); err != nil {
 			t.Error(err)

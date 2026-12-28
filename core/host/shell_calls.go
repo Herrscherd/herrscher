@@ -5,34 +5,54 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/localreview"
 	"github.com/Herrscherd/herrscher/core/internal/session/openshells"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func (h *hub) shellTap(session, incarnation string) func(contracts.Event) {
-	publish := eventTap(h.sessions.notices.Publish, session)
+type shellWatch struct {
+	store *state.State
+	open  openshells.Shells
+}
+
+func newShellWatch(store *state.State) *shellWatch {
+	watch := &shellWatch{store: store}
+	if store != nil {
+		store.OnSessionRenamed(watch.open.Rename)
+		store.OnSessionRemoved(watch.open.Forget)
+	}
+	return watch
+}
+
+func (w *shellWatch) tap(incarnation string, publish func(contracts.Event)) func(contracts.Event) {
 	return func(event contracts.Event) {
 		if openshells.Follows(event) {
-			h.followShells(incarnation, event)
+			w.follow(incarnation, event)
 		}
 		publish(event)
 	}
 }
 
-func (h *hub) followShells(incarnation string, event contracts.Event) {
+func (w *shellWatch) follow(incarnation string, event contracts.Event) {
 	var name string
-	present := h.st.WhileSessionPresent(incarnation, func(current string) {
+	present := w.store.WhileSessionPresent(incarnation, func(current string) {
 		name = current
-		h.shells.Observe(current, event)
+		w.open.Observe(current, event)
 	})
 	if present {
-		h.syncCheck(name)
+		w.syncCheck(name)
 	}
 }
 
-func (h *hub) syncCheck(session string) {
-	check, ok := h.shells.Check(session)
+func (w *shellWatch) syncCheck(session string) {
+	check, ok := w.open.Check(session)
 	if !ok {
-		h.st.ClearCheckRun(session)
+		w.store.ClearCheckRun(session)
 		return
 	}
-	h.st.SetCheckRun(session, localreview.Check{Command: check.Command, State: string(check.State)})
+	w.store.SetCheckRun(session, localreview.Check{Command: check.Command, State: string(check.State)})
+}
+
+func (w *shellWatch) interrupted(session string) string {
+	command := w.open.Take(session)
+	w.store.ClearCheckRun(session)
+	return command
 }

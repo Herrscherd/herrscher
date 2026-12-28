@@ -7,7 +7,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -42,7 +41,7 @@ func (h *hub) gate() *admission.Gate {
 		People:        accessview.Of(h.st),
 		DeclaresOwner: h.declaresOwner,
 		LinkFailed: func(identity string, err error) {
-			warnLiveCaused(h.messages, h.warnings, h.textLanguage(), err, clitext.WarnOwnerLinkFailed, map[string]any{clitext.ParamName: identity})
+			warnLiveCaused(h.messages, h.warnings, h.languages.operator, err, clitext.WarnOwnerLinkFailed, map[string]any{clitext.ParamName: identity})
 		},
 		Refusals:  roleRefusals(),
 		Check:     h.checkCall,
@@ -123,11 +122,11 @@ func (h *hub) accessRefused(ctx context.Context, session string, err error) erro
 func (h *hub) chat() admission.Chat {
 	return admission.Chat{
 		Messages: h.messages,
-		Language: func(session string) i18n.Language { return h.sessionLanguageSource(session)() },
+		Language: h.languages.ofSession,
 		Refusals: roleRefusals(),
 	}
 }
 
 func (h *hub) localized(err error) error {
-	return LocalizeError(h.messages, h.textLanguage()(), err)
+	return LocalizeError(h.messages, h.languages.operator(), err)
 }

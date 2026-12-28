@@ -1,9 +1,12 @@
 package host
 
 import (
+	"context"
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
+	"github.com/Herrscherd/herrscher/core/internal/session/presence"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -39,9 +42,7 @@ func (b *stubBridges) Stopping(name string) <-chan struct{} {
 	return b.stopping(name)
 }
 
-func (*stubBridges) SetFailureSink(func(supervisor.Session, supervisor.Stage, error)) {}
-
-func seatTestPresence(t *testing.T, h *hub, bridges sessionBridges) {
+func seatTestPresence(t *testing.T, h *hub, bridges presence.Bridges) {
 	t.Helper()
 	if h.listenedSessions == nil {
 		h.listenedSessions = make(map[string]struct{})
@@ -51,4 +52,21 @@ func seatTestPresence(t *testing.T, h *hub, bridges sessionBridges) {
 	}
 	h.presence = h.newPresence(bridges, sessionstore.Presence{Claim: noResumeClaim}, nil)
 	t.Cleanup(h.presence.StopLive)
+}
+
+const absentBridge = "/nonexistent/herrscher"
+
+func idleBridges(layout RuntimeLayout) func(*provision.Desk) supervisor.Needs {
+	return func(*provision.Desk) supervisor.Needs {
+		return supervisor.Needs{Bin: absentBridge, Layout: layout}
+	}
+}
+
+func idleSupervisor(ctx context.Context, t *testing.T) *supervisor.Supervisor {
+	t.Helper()
+	return supervisor.New(ctx, supervisor.Needs{Bin: absentBridge, Layout: testRuntime(t)})
+}
+
+func failuresOf(h *hub) sessionFailures {
+	return newSessionFailures(h.st, h.sessions, h.languages, h.shells)
 }

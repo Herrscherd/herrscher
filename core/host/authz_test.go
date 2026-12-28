@@ -28,7 +28,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func authzHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
@@ -111,8 +110,7 @@ func lifecycleHub(t *testing.T, st *state.State, approvals *approvaldesk.Desk) *
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(t.TempDir(), "state.json"), DefaultCmd: "banyan"}
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, options, st, sup, approvals, newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, options, st, approvals, newSessionTable(clitext.NewMessages(), nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -457,9 +455,8 @@ func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector)
 	t.Cleanup(cancel)
 	dir := t.TempDir()
 	st := state.NewState(dir + "/state.json")
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: dir + "/state.json", DefaultCmd: "banyan", Connectors: hosted}
-	reg, deps, err := buildTestRegistry(ctx, options, st, sup, approvalTab, sessionTab)
+	reg, deps, err := buildTestRegistry(ctx, options, st, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}

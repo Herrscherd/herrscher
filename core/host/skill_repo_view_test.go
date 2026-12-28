@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
 )
 
 func TestRepoListShowsEachFollowsStateAndItsCheck(t *testing.T) {
@@ -20,7 +21,7 @@ func TestRepoListShowsEachFollowsStateAndItsCheck(t *testing.T) {
 	if !strings.Contains(list, repo) {
 		t.Fatalf("list lacks the origin: %q", list)
 	}
-	lib := skilllibrary.Open(skillLibraryRoot(statePathOf(st)), nil)
+	lib := skilllibrary.Open(skillview.LibraryRoot(st.Path()), nil)
 	follows, err := lib.Follows()
 	if err != nil || len(follows) != 1 {
 		t.Fatalf("follows = %v, %v", follows, err)
@@ -37,7 +38,7 @@ func TestRepoListKeepsAFollowWhoseOwnerOrgIsGone(t *testing.T) {
 	st := skillTestStore(t)
 	h := skillTestHub(t, st)
 	repo := skillRepoUpstream(t)
-	lib := skilllibrary.Open(skillLibraryRoot(statePathOf(st)), nil)
+	lib := skilllibrary.Open(skillview.LibraryRoot(st.Path()), nil)
 	owner, err := skilllibrary.NewOwner(skilllibrary.OwnerOrg, "gone")
 	if err != nil {
 		t.Fatal(err)

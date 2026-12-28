@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
 	"github.com/Herrscherd/herrscher/core/internal/lease"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -155,14 +156,14 @@ func setIfPresent(settings map[string]string, key, value string) {
 }
 
 func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, token string, mcpConfig provision.SessionConfig, holder launchenv.Holder) (contracts.Backend, error) {
-	dir := seedBackendDir(sess)
+	dir := launchcmd.Folder(sess.Dir, sess.Worktree)
 	return buildBackendFor(ctx, messages, BackendRequest{
 		Vendor:       sess.Vendor,
 		Cmd:          sess.Cmd,
 		Kind:         sess.Backend,
 		Dir:          dir,
-		SkillRoot:    learnedHomeOf(seedRunDir(sess)),
-		LibraryRoot:  EnsureSkillProjectionRoot(Logger(false).With("component", "backend"), statedir.DefaultStatePath(), sess.Name),
+		SkillRoot:    learnedHomeOf(launchcmd.RunFolder(sess.Dir, sess.Worktree)),
+		LibraryRoot:  skillview.EnsureProjectionRoot(Logger(false).With("component", "backend"), statedir.DefaultStatePath(), sess.Name),
 		Resume:       sess.ResumeToken,
 		ModelID:      sess.ModelID,
 		Account:      sess.Account,
@@ -176,21 +177,6 @@ func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, se
 		mcpConfig:    mcpConfig,
 		holder:       holder,
 	})
-}
-
-func seedBackendDir(sess state.Session) string {
-	return launchcmd.Folder(sess.Dir, sess.Worktree)
-}
-
-func seedRunDir(sess state.Session) string {
-	if dir := seedBackendDir(sess); dir != "" {
-		return dir
-	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		return "."
-	}
-	return cwd
 }
 
 func learnedHomeOf(dir string) string {

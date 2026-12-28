@@ -1,4 +1,4 @@
-package host
+package skillview
 
 import (
 	"errors"
@@ -10,7 +10,7 @@ import (
 
 func TestSkillProjectionRootRefusesAHiddenSessionAsTheProjectionDoes(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	if _, err := skillProjectionRoot(statePath, ".kept"); !errors.Is(err, skilllibrary.ErrHiddenSession) {
+	if _, err := projectionRoot(statePath, ".kept"); !errors.Is(err, skilllibrary.ErrHiddenSession) {
 		t.Fatalf("err = %v, want ErrHiddenSession", err)
 	}
 }

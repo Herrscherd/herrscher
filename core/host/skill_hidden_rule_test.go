@@ -9,6 +9,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/skilltest"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -32,7 +34,7 @@ func writeHostLearnedSkill(t *testing.T, root, name string) {
 
 func TestLibraryCopyWithoutACitingSetLeavesTheLearnedSkillInTheMenu(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	createHostLibrarySkill(t, skillLibraryRoot(statePath), "deploy")
+	skilltest.Create(t, skillview.LibraryRoot(statePath), "deploy")
 	st := state.NewState(statePath)
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
@@ -40,7 +42,7 @@ func TestLibraryCopyWithoutACitingSetLeavesTheLearnedSkillInTheMenu(t *testing.T
 	learned := t.TempDir()
 	writeHostLearnedSkill(t, learned, "deploy")
 	engine := skills.NewEngine([]string{learned})
-	hidden, err := SkillsHiddenReader(statePath, t.TempDir(), "lead")()
+	hidden, err := skillview.Hidden(statePath, t.TempDir(), "lead")()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +54,7 @@ func TestLibraryCopyWithoutACitingSetLeavesTheLearnedSkillInTheMenu(t *testing.T
 
 func TestLibraryCopyCitedByAnAgentHidesTheLearnedSkillOutsideIt(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	createHostLibrarySkill(t, skillLibraryRoot(statePath), "deploy")
+	skilltest.Create(t, skillview.LibraryRoot(statePath), "deploy")
 	st := state.NewState(statePath)
 	for _, sess := range []state.Session{
 		{Person: authz.LocalPersonID, Name: "builder-lead", ChannelID: "c1", Agent: "builder"},
@@ -69,7 +71,7 @@ func TestLibraryCopyCitedByAnAgentHidesTheLearnedSkillOutsideIt(t *testing.T) {
 	writeHostLearnedSkill(t, learned, "deploy")
 
 	withAgent := skills.NewEngine([]string{learned})
-	hidden, err := SkillsHiddenReader(statePath, t.TempDir(), "builder-lead")()
+	hidden, err := skillview.Hidden(statePath, t.TempDir(), "builder-lead")()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +81,7 @@ func TestLibraryCopyCitedByAnAgentHidesTheLearnedSkillOutsideIt(t *testing.T) {
 	}
 
 	withoutAgent := skills.NewEngine([]string{learned})
-	hidden, err = SkillsHiddenReader(statePath, t.TempDir(), "free")()
+	hidden, err = skillview.Hidden(statePath, t.TempDir(), "free")()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +94,7 @@ func TestLibraryCopyCitedByAnAgentHidesTheLearnedSkillOutsideIt(t *testing.T) {
 func menuBesideTheLibrary(t *testing.T, st *state.State, installed string) string {
 	t.Helper()
 	engine := skills.NewEngine([]string{installed})
-	hidden, err := SkillsHiddenReader(st.Path(), t.TempDir(), "free")()
+	hidden, err := skillview.Hidden(st.Path(), t.TempDir(), "free")()
 	if err != nil {
 		t.Fatal(err)
 	}

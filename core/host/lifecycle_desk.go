@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
+	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
@@ -67,7 +68,7 @@ func newLifecycleDesk(ctx context.Context, assembly lifecycleAssembly) *lifecycl
 		Claims:           sessionClaims{table: assembly.sessions},
 		Courier:          courierOf(assembly.sessions),
 		PlanRetirement:   forgecmd.Retirements{Messages: assembly.messages, Desk: assembly.forge, Language: lang, Wanted: records.RetiresAfterMerge, Log: log}.Plan,
-		RetireProjection: skillProjectionRetirer(assembly.options.StatePath),
+		RetireProjection: skillview.ProjectionRetirer(assembly.options.StatePath),
 		ProjectChanged:   projectChangesOf(ctx, assembly.sessions).ProjectChanged,
 		Agents:           sessionstore.Agents{Profiles: assembly.agents},
 		Projects:         owned,

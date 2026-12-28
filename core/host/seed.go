@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
+	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
@@ -197,7 +198,7 @@ func (r oneShotSeedRuntime) answer(ctx context.Context, sess state.Session, orch
 	if r.asked != nil {
 		ctx = contracts.WithApprovalAsker(ctx, r.asked.Asker(sess.Name, consent.HookBound))
 	}
-	dir := seedRunDir(sess)
+	dir := launchcmd.RunFolder(sess.Dir, sess.Worktree)
 	session := bridge.Session{
 		Channel: sess.ChannelID,
 		Dir:     dir,

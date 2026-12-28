@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -39,8 +40,8 @@ func bridgeBudgetError(err error) error {
 func BridgeSkills(ctx context.Context, statePath, dir, session string) bridge.Skills {
 	return bridge.Skills{
 		Open:           openSkills,
-		Hidden:         SkillsHiddenReader(statePath, dir, session),
-		Projection:     SkillProjectionOf(ctx, statePath, dir, session),
+		Hidden:         skillview.Hidden(statePath, dir, session),
+		Projection:     skillview.ProjectionOf(ctx, statePath, dir, session),
 		ProjectLearned: skills.ProjectLearned,
 	}
 }

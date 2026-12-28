@@ -41,6 +41,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
+	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
@@ -415,7 +416,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	if err != nil {
 		return messages.CausedFailure(i18n.English, err, clitext.ServeRegistry, nil)
 	}
-	retireOrphanSkillProjections(ctx, store, options.StatePath, log)
+	skillview.RetireOrphans(ctx, store, options.StatePath, log)
 	resolveGateways := options.gatewayResolver(gws)
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, connectors.WithdrawWait)
 	deps.connectors.families.WithdrawLeft(withdrawCtx, currentGateways(resolveGateways))
@@ -464,7 +465,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	}()
 	background.Go(func() { schedules.Run(ctx) })
 	background.Go(func() { issues.Run(ctx, tick) })
-	background.Go(func() { skillRepoService(store).Keep(ctx, log, skillReviewRights(store)) })
+	background.Go(func() { skillview.Repos(store).Keep(ctx, log, skillview.ReviewRights(store)) })
 	checks := newCILoop(sessions.messages, options.languageSource(), store, sessions.notices, sessions.Seed, func(session string, notice contracts.Notice) bool { return sessions.Notify(ctx, session, notice) })
 	forgeWatcher := sessionforge.NewWatcher(deps.forge, checks)
 	forgeWatchStopped := make(chan struct{})

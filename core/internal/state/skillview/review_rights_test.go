@@ -1,18 +1,22 @@
-package host
+package skillview
 
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 	"testing/fstest"
 
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestReviewRightsLetTheLocalOperatorChangeItsOwnSkillsButNotAGoneOrgs(t *testing.T) {
-	skillImportHome(t)
-	st := skillTestStore(t)
-	lib := skillLibraryOf(st)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	lib := LibraryOf(st)
 	author, err := skilllibrary.NewAuthor("tester")
 	if err != nil {
 		t.Fatal(err)
@@ -28,7 +32,7 @@ func TestReviewRightsLetTheLocalOperatorChangeItsOwnSkillsButNotAGoneOrgs(t *tes
 	mine := reviewSkillCreated(t, lib, author, "mine", local)
 	theirs := reviewSkillCreated(t, lib, author, "theirs", gone)
 
-	permit, err := skillReviewRights(st)()
+	permit, err := ReviewRights(st)()
 	if err != nil {
 		t.Fatal(err)
 	}

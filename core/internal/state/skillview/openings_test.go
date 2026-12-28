@@ -1,4 +1,4 @@
-package host
+package skillview
 
 import (
 	"path/filepath"
@@ -19,11 +19,11 @@ func TestAnOpeningIsKeptWithTheSessionAndTheProjectOfItsBridge(t *testing.T) {
 		t.Fatal(err)
 	}
 	opened := time.Now().UTC()
-	sink := SkillOpeningsOf(statePath, "lead")
+	sink := OpeningsOf(statePath, "lead")
 	if err := sink.Record(t.Context(), []bridge.SkillOpening{{Time: opened, Skill: "web", Version: 3, Agent: "builder", Turn: "t1"}}); err != nil {
 		t.Fatal(err)
 	}
-	got, unreadable, err := SkillOpeningsReader(statePath)(opened.Add(-time.Hour), opened.Add(time.Hour))
+	got, unreadable, err := OpeningsReader(statePath)(opened.Add(-time.Hour), opened.Add(time.Hour))
 	if err != nil || len(unreadable) != 0 {
 		t.Fatalf("read back = %v, unreadable %v", err, unreadable)
 	}

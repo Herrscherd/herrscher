@@ -1,6 +1,7 @@
-package host
+package skillview
 
 import (
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/skilltest"
 )
 
 func providedTestState(t *testing.T, dir string) (*state.State, string) {
@@ -23,9 +25,9 @@ func providedTestState(t *testing.T, dir string) (*state.State, string) {
 			t.Fatal(err)
 		}
 	}
-	library := skillLibraryRoot(statePath)
-	createHostLibrarySkill(t, library, "web")
-	createHostLibrarySkill(t, library, "cond")
+	library := LibraryRoot(statePath)
+	skilltest.Create(t, library, "web")
+	skilltest.Create(t, library, "cond")
 	return st, statePath
 }
 
@@ -53,7 +55,7 @@ func TestProvidedKeepsAHealthySkillBesideAnUnknownCondition(t *testing.T) {
 	dir := t.TempDir()
 	locked := lockedConditionDir(t, dir)
 	_, statePath := providedTestState(t, dir)
-	sync := SkillProjectionSync(t.Context(), statePath, dir, "lead")
+	sync := ProjectionSync(t.Context(), statePath, dir, "lead")
 	first, err := sync()
 	if err != nil {
 		t.Fatalf("first sync = %v, want none", err)
@@ -77,11 +79,11 @@ func TestProvidedLeavesOutAHandModifiedCopy(t *testing.T) {
 	dir := t.TempDir()
 	lockedConditionDir(t, dir)
 	_, statePath := providedTestState(t, dir)
-	sync := SkillProjectionSync(t.Context(), statePath, dir, "lead")
+	sync := ProjectionSync(t.Context(), statePath, dir, "lead")
 	if _, err := sync(); err != nil {
 		t.Fatal(err)
 	}
-	copyOf := projectedSkillFile(t, EnsureSkillProjectionRoot(discardLogger(), statePath, "lead"))
+	copyOf := projectedSkillFile(t, EnsureProjectionRoot(slog.New(slog.DiscardHandler), statePath, "lead"))
 	if err := os.WriteFile(copyOf, []byte("changed by hand"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -107,11 +109,11 @@ func TestProvidedLeavesOutAHandModifiedCopyWhoseConditionIsUnknown(t *testing.T)
 	dir := t.TempDir()
 	locked := lockedConditionDir(t, dir)
 	_, statePath := providedTestState(t, dir)
-	sync := SkillProjectionSync(t.Context(), statePath, dir, "lead")
+	sync := ProjectionSync(t.Context(), statePath, dir, "lead")
 	if _, err := sync(); err != nil {
 		t.Fatal(err)
 	}
-	root := EnsureSkillProjectionRoot(discardLogger(), statePath, "lead")
+	root := EnsureProjectionRoot(slog.New(slog.DiscardHandler), statePath, "lead")
 	edited := filepath.Join(root, declaration.SkillsDirs()[0], "cond", "SKILL.md")
 	if err := os.WriteFile(edited, []byte("changed by hand"), 0o600); err != nil {
 		t.Fatal(err)

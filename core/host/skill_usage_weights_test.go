@@ -2,12 +2,15 @@ package host
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/skilltest"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -48,7 +51,16 @@ func usageWeights(t *testing.T, st *state.State) []menuWeight {
 
 func TestUsageWeightsAreTheMenusTheStateGivesASession(t *testing.T) {
 	dir := t.TempDir()
-	st, _ := providedTestState(t, dir)
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c1", Agent: "builder", Dir: dir}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, activation := range []skilllibrary.Activation{{Name: "web"}, {Name: "cond", Condition: "locked/ready.txt"}} {
+		if _, err := st.SetSkillAgentUse("builder", activation, true); err != nil {
+			t.Fatal(err)
+		}
+		skilltest.Create(t, skillview.LibraryRoot(st.Path()), activation.Name)
+	}
 	if err := st.SetSkillDefaultUse(skilllibrary.Activation{Name: "web"}, true); err != nil {
 		t.Fatal(err)
 	}

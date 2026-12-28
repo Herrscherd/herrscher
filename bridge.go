@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -204,7 +205,7 @@ func bridgeRequests(log *slog.Logger, messages *clitext.Messages, flags backendF
 	models := host.BridgeModelDiscovery(messages, statePath)
 	skillRoot := workingSkillRoot()
 	return func() host.BackendRequest {
-		return flags.request(models, skillRoot, host.EnsureSkillProjectionRoot(log, statePath, session))
+		return flags.request(models, skillRoot, skillview.EnsureProjectionRoot(log, statePath, session))
 	}
 }
 

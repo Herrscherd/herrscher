@@ -1,4 +1,4 @@
-package host
+package skillview
 
 import (
 	"bytes"
@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"testing/fstest"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/declaration"
@@ -17,24 +16,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/skilltest"
 )
-
-func createHostSkillOwnedBy(t *testing.T, libraryDir, name, person string) {
-	t.Helper()
-	by, err := skilllibrary.NewAuthor("local")
-	if err != nil {
-		t.Fatal(err)
-	}
-	owner, err := skilllibrary.NewOwner(skilllibrary.OwnerPerson, person)
-	if err != nil {
-		t.Fatal(err)
-	}
-	content := fstest.MapFS{"SKILL.md": {Data: []byte("---\nname: " + name + "\ndescription: " + name + " skill\n---\nbody\n")}}
-	spec := skilllibrary.Spec{Name: name, Owner: owner, Source: skilllibrary.SourceCreated}
-	if _, _, err := skilllibrary.Open(libraryDir, nil).Create(t.Context(), spec, by, content, "", nil); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func projectedSkillFile(t *testing.T, root string) string {
 	t.Helper()
@@ -60,23 +43,23 @@ func newProjectionState(t *testing.T) (string, string) {
 
 func TestSkillProjectionSyncProjectsTheActiveSkillOfTheSession(t *testing.T) {
 	statePath, sessionDir := newProjectionState(t)
-	createHostLibrarySkill(t, skillLibraryRoot(statePath), "web")
-	if _, err := SkillProjectionSync(t.Context(), statePath, sessionDir, "lead")(); err != nil {
+	skilltest.Create(t, LibraryRoot(statePath), "web")
+	if _, err := ProjectionSync(t.Context(), statePath, sessionDir, "lead")(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(projectedSkillFile(t, EnsureSkillProjectionRoot(discardLogger(), statePath, "lead"))); err != nil {
+	if _, err := os.Stat(projectedSkillFile(t, EnsureProjectionRoot(slog.New(slog.DiscardHandler), statePath, "lead"))); err != nil {
 		t.Fatalf("active skill not projected: %v", err)
 	}
 }
 
 func TestSkillProjectionSyncNeverProjectsASkillTheSessionCannotSee(t *testing.T) {
 	statePath, sessionDir := newProjectionState(t)
-	createHostSkillOwnedBy(t, skillLibraryRoot(statePath), "web", "someone-else")
-	report, err := SkillProjectionSync(t.Context(), statePath, sessionDir, "lead")()
+	skilltest.CreateOwned(t, LibraryRoot(statePath), "web", skilllibrary.OwnerPerson, "someone-else")
+	report, err := ProjectionSync(t.Context(), statePath, sessionDir, "lead")()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(projectedSkillFile(t, EnsureSkillProjectionRoot(discardLogger(), statePath, "lead"))); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(projectedSkillFile(t, EnsureProjectionRoot(slog.New(slog.DiscardHandler), statePath, "lead"))); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("skill the session cannot see was projected, stat err = %v", err)
 	}
 	if !slices.Equal(report.Unseen, []string{"web"}) {
@@ -86,12 +69,12 @@ func TestSkillProjectionSyncNeverProjectsASkillTheSessionCannotSee(t *testing.T)
 
 func TestSkillProjectionSyncSetsAsideACopyChangedByHandWhenItsSkillStops(t *testing.T) {
 	statePath, sessionDir := newProjectionState(t)
-	createHostLibrarySkill(t, skillLibraryRoot(statePath), "web")
-	sync := SkillProjectionSync(t.Context(), statePath, sessionDir, "lead")
+	skilltest.Create(t, LibraryRoot(statePath), "web")
+	sync := ProjectionSync(t.Context(), statePath, sessionDir, "lead")
 	if _, err := sync(); err != nil {
 		t.Fatal(err)
 	}
-	root := EnsureSkillProjectionRoot(discardLogger(), statePath, "lead")
+	root := EnsureProjectionRoot(slog.New(slog.DiscardHandler), statePath, "lead")
 	copied := projectedSkillFile(t, root)
 	if err := os.WriteFile(copied, []byte("by hand"), 0o600); err != nil {
 		t.Fatal(err)
@@ -113,14 +96,14 @@ func TestSkillProjectionSyncSetsAsideACopyChangedByHandWhenItsSkillStops(t *test
 	if _, err := os.Stat(copied); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("hand-changed copy still in the provider directory, stat err = %v", err)
 	}
-	if data, err := os.ReadFile(filepath.Join(skillProjectionBase(statePath), ".kept", "lead", "web-1", "SKILL.md")); err != nil || string(data) != "by hand" {
+	if data, err := os.ReadFile(filepath.Join(ProjectionBase(statePath), ".kept", "lead", "web-1", "SKILL.md")); err != nil || string(data) != "by hand" {
 		t.Fatalf("set-aside copy is not the hand-changed one: %q, %v", data, err)
 	}
 }
 
 func TestEnsureSkillProjectionRootCreatesTheDeclaredSkillDirectories(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	root := EnsureSkillProjectionRoot(discardLogger(), statePath, "lead")
+	root := EnsureProjectionRoot(slog.New(slog.DiscardHandler), statePath, "lead")
 	if root == "" {
 		t.Fatal("no projection root for a local session name")
 	}
@@ -133,12 +116,12 @@ func TestEnsureSkillProjectionRootCreatesTheDeclaredSkillDirectories(t *testing.
 
 func TestEnsureSkillProjectionRootLogsTheCauseWhenItCannotBeMade(t *testing.T) {
 	stateDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(stateDir, skillProjectionDir), []byte("a file"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(stateDir, projectionDir), []byte("a file"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var logged bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&logged, nil))
-	if root := EnsureSkillProjectionRoot(log, filepath.Join(stateDir, "state.json"), "lead"); root != "" {
+	if root := EnsureProjectionRoot(log, filepath.Join(stateDir, "state.json"), "lead"); root != "" {
 		t.Fatalf("root = %q when the projection directory is a file", root)
 	}
 	if !strings.Contains(logged.String(), "not a directory") {
@@ -147,33 +130,8 @@ func TestEnsureSkillProjectionRootLogsTheCauseWhenItCannotBeMade(t *testing.T) {
 }
 
 func TestEnsureSkillProjectionRootRefusesASessionNameThatIsNotLocal(t *testing.T) {
-	if root := EnsureSkillProjectionRoot(discardLogger(), filepath.Join(t.TempDir(), "state.json"), "../escape"); root != "" {
+	if root := EnsureProjectionRoot(slog.New(slog.DiscardHandler), filepath.Join(t.TempDir(), "state.json"), "../escape"); root != "" {
 		t.Fatalf("root = %q for a session name that leaves the projection directory", root)
-	}
-}
-
-func TestApplyBackendRequestHandsTheLibraryRootToTheBackend(t *testing.T) {
-	settings := make(map[string]string)
-	applyBackendRequest(settings, BackendRequest{LibraryRoot: "/state/skill-projection/lead"}, "", nil)
-	if got := settings["library-root"]; got != "/state/skill-projection/lead" {
-		t.Fatalf("library-root = %q, want the session's projection root", got)
-	}
-}
-
-func createHostSkillOwnedByOrg(t *testing.T, libraryDir, name, org string) {
-	t.Helper()
-	by, err := skilllibrary.NewAuthor("local")
-	if err != nil {
-		t.Fatal(err)
-	}
-	owner, err := skilllibrary.NewOwner(skilllibrary.OwnerOrg, org)
-	if err != nil {
-		t.Fatal(err)
-	}
-	content := fstest.MapFS{"SKILL.md": {Data: []byte("---\nname: " + name + "\ndescription: " + name + " skill\n---\nbody\n")}}
-	spec := skilllibrary.Spec{Name: name, Owner: owner, Source: skilllibrary.SourceCreated}
-	if _, _, err := skilllibrary.Open(libraryDir, nil).Create(t.Context(), spec, by, content, "", nil); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -193,12 +151,12 @@ func TestSkillProjectionSyncDropsTheCopyOfASkillWhosePersonLeftTheOrganisation(t
 	if _, _, err = live.AcceptInvite(digest, "second-admin", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	createHostSkillOwnedByOrg(t, skillLibraryRoot(statePath), "web", "vsk")
-	sync := SkillProjectionSync(t.Context(), statePath, sessionDir, "lead")
+	skilltest.CreateOwned(t, LibraryRoot(statePath), "web", skilllibrary.OwnerOrg, "vsk")
+	sync := ProjectionSync(t.Context(), statePath, sessionDir, "lead")
 	if _, err = sync(); err != nil {
 		t.Fatal(err)
 	}
-	copied := projectedSkillFile(t, EnsureSkillProjectionRoot(discardLogger(), statePath, "lead"))
+	copied := projectedSkillFile(t, EnsureProjectionRoot(slog.New(slog.DiscardHandler), statePath, "lead"))
 	if _, err = os.Stat(copied); err != nil {
 		t.Fatalf("org skill not projected before the departure: %v", err)
 	}

@@ -260,6 +260,7 @@ func table() []shelf {
 			"core/internal/state/provisionview",
 			"core/internal/state/sessionstore",
 			"core/internal/state/sessionview",
+			"core/internal/state/skillview",
 			"core/internal/state/workplaceview",
 		}},
 		{placement{layer: assembly}, []string{
@@ -287,6 +288,7 @@ func table() []shelf {
 			"core/internal/testsupport/launchtest",
 			"core/internal/testsupport/livetest",
 			"core/internal/testsupport/runtimetest",
+			"core/internal/testsupport/skilltest",
 			"core/internal/testsupport/sshtest",
 			"core/internal/testsupport/statesavestest",
 			"core/internal/testsupport/stagingtest",

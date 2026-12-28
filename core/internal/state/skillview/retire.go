@@ -1,4 +1,4 @@
-package host
+package skillview
 
 import (
 	"context"
@@ -10,8 +10,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func skillProjectionRetirer(statePath string) func(ctx context.Context, session string) ([]string, error) {
-	base := skillProjectionBase(statePath)
+// ProjectionRetirer returns what sets aside the projection of a session the state file at statePath no longer has.
+func ProjectionRetirer(statePath string) func(ctx context.Context, session string) ([]string, error) {
+	base := ProjectionBase(statePath)
 	dirs := declaration.SkillsDirs()
 	return func(ctx context.Context, session string) ([]string, error) {
 		report, err := skilllibrary.RetireProjection(ctx, skilllibrary.Projection{Base: base, Session: session, Dirs: dirs, Live: sessionLive(statePath, session)})
@@ -19,8 +20,9 @@ func skillProjectionRetirer(statePath string) func(ctx context.Context, session 
 	}
 }
 
-func retireOrphanSkillProjections(ctx context.Context, store *state.State, statePath string, log *slog.Logger) {
-	outcomes, err := skilllibrary.RetireAbandoned(ctx, skillProjectionBase(statePath), declaration.SkillsDirs(), store.SessionNamed, lifecycle.ProjectionRetireBound)
+// RetireOrphans sets aside the projections of the sessions gone while the daemon was stopped, and logs each outcome.
+func RetireOrphans(ctx context.Context, store *state.State, statePath string, log *slog.Logger) {
+	outcomes, err := skilllibrary.RetireAbandoned(ctx, ProjectionBase(statePath), declaration.SkillsDirs(), store.SessionNamed, lifecycle.ProjectionRetireBound)
 	for _, outcome := range outcomes {
 		if outcome.Err != nil {
 			log.Warn("skill projection of a session gone while the daemon was stopped not fully retired; the copies it could not set aside stay in place", "session", outcome.Session, "set_aside", outcome.Report.SetAside, "err", outcome.Err)

@@ -1,4 +1,4 @@
-package host
+package skillview
 
 import (
 	"context"
@@ -11,15 +11,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
-const skillOpeningsDir = "openings"
+const openingsDir = "openings"
 
-func skillOpeningStore(statePath string) skillopening.Store {
-	return skillopening.Store{Dir: filepath.Join(statedir.Usage(statePath), skillOpeningsDir), Now: time.Now}
+func openingStore(statePath string) skillopening.Store {
+	return skillopening.Store{Dir: filepath.Join(statedir.Usage(statePath), openingsDir), Now: time.Now}
 }
 
-// SkillOpeningsOf is the sink where the bridge of the session named session records the skills it opens. Each opening gets the session and the project the state gives it.
-func SkillOpeningsOf(statePath, session string) bridge.SkillOpeningSink {
-	return sessionOpenings{store: skillOpeningStore(statePath), statePath: statePath, session: session}
+// OpeningsOf is the sink where the bridge of the session named session records the skills it opens. Each opening gets the session and the project the state gives it.
+func OpeningsOf(statePath, session string) bridge.SkillOpeningSink {
+	return sessionOpenings{store: openingStore(statePath), statePath: statePath, session: session}
 }
 
 type sessionOpenings struct {
@@ -49,8 +49,8 @@ func (s sessionOpenings) Record(ctx context.Context, opened []bridge.SkillOpenin
 	return s.store.Record(ctx, openings)
 }
 
-// SkillOpeningsReader reads the skill openings written at since or later, up to now, with the names of the day files it could not read.
-func SkillOpeningsReader(statePath string) func(since, now time.Time) ([]skillopening.Opening, []string, error) {
-	store := skillOpeningStore(statePath)
+// OpeningsReader reads the skill openings written at since or later, up to now, with the names of the day files it could not read.
+func OpeningsReader(statePath string) func(since, now time.Time) ([]skillopening.Opening, []string, error) {
+	store := openingStore(statePath)
 	return store.Openings
 }

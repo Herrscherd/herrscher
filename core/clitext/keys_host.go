@@ -122,6 +122,8 @@ const (
 	HostFaultApproveModeUsage       = "cli.host.fault.approve_mode_usage"
 	HostFaultApproveRuleLocked      = "cli.host.fault.approve_rule_locked"
 	HostFaultApproveRuleUnknown     = "cli.host.fault.approve_rule_unknown"
+	HostFaultApproveRuleMalformed   = "cli.host.fault.approve_rule_malformed"
+	HostFaultApproveRuleDecision    = "cli.host.fault.approve_rule_decision"
 	HostFaultConnectionAuthConflict = "cli.host.fault.connection_auth_conflict"
 	HostFaultApproveModeUnknown     = "cli.host.fault.approve_mode_unknown"
 	HostServiceRestartFailed        = "cli.host.service.restart_failed"

@@ -4143,6 +4143,16 @@
     "other": "no such rule: {{.Rule}}"
   },
   {
+    "id": "cli.host.fault.approve_rule_malformed",
+    "description": "Refusal of an approval rule that does not read as one. Rule is the rule as it was typed",
+    "other": "malformed rule \"{{.Rule}}\": expected `<allow|ask|deny> <Tool>[(<pattern>)]`"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_decision",
+    "description": "Refusal of an approval rule that starts with a word that is no decision. Decision is that word, Rule the rule as it was typed",
+    "other": "unknown decision \"{{.Decision}}\" in rule \"{{.Rule}}\": use allow, ask or deny"
+  },
+  {
     "id": "cli.host.fault.approve_rule_locked",
     "description": "Removal of a rule locked by the configuration (approvals, Rule line)",
     "other": "approve rule: the rule \"{{.Rule}}\" is locked by the configuration (approvals.locked) and cannot be removed"

@@ -4143,6 +4143,16 @@
     "other": "cette règle n'existe pas : {{.Rule}}"
   },
   {
+    "id": "cli.host.fault.approve_rule_malformed",
+    "description": "Refus d'une règle d'approbation mal formée. Rule est la règle telle qu'elle a été écrite",
+    "other": "règle mal formée « {{.Rule}} » : attendu `<allow|ask|deny> <Outil>[(<motif>)]`"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_decision",
+    "description": "Refus d'une règle d'approbation qui commence par un mot qui n'est pas une décision. Decision est ce mot, Rule la règle telle qu'elle a été écrite",
+    "other": "décision inconnue « {{.Decision}} » dans la règle « {{.Rule}} » : utilisez allow, ask ou deny"
+  },
+  {
     "id": "cli.host.fault.approve_rule_locked",
     "description": "Erreur de suppression d une règle verrouillée par la configuration (approbations, ligne Rule)",
     "other": "approve rule : la règle \"{{.Rule}}\" est verrouillée par la configuration (approvals.locked), elle ne peut pas être retirée"

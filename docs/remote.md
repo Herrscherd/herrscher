@@ -848,7 +848,8 @@ Covered, with the test that checks each one:
   candidate (`TestTheDiscoveryProposesAnAddCommandForEachCandidate`).
 - **A changed ssh host key.** The host is blocked and nothing repairs the pin on its own
   (`TestE2EChangedHostKeyBlocksThePinnedHost`,
-  `TestAdmitRefusesAChangedKeyBeforeAnyCheckOnTheHost`).
+  `TestAdmitRefusesAChangedKeyBeforeAnyCheckOnTheHost`,
+  `TestCheckNeverUnblocksAPinnedHost`).
 
 Not covered. These are the limits of this model:
 

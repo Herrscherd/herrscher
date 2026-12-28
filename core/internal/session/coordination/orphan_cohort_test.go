@@ -163,7 +163,7 @@ func TestRecreatedWorkerUnderAnOrphanedNameIsCounted(t *testing.T) {
 func TestForgottenOrphanLeavesNoMarkBehind(t *testing.T) {
 	world := newCohortWorld()
 	world.leaveOrphan(t)
-	world.coordinator.Forget("lead-scripter")
+	world.coordinator.Cohorts.Forget("lead-scripter")
 	world.recreateByHand("lead-scripter", "")
 
 	world.assertSoleWorkerDelivers(t, "lead-scripter")

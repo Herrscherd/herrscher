@@ -235,19 +235,7 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation", Language: "en"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	h := newHub(
-		store,
-		&stubBridges{},
-		nil,
-		t.TempDir(),
-		nil,
-		nil,
-		testApprovals(t),
-		sessions,
-		config.PluginWritesAllow,
-	)
-	h.runtime = isolatedRuntimeDir(t)
-	h.languages.fallback = fixedLanguageSource(i18n.French)
+	h := newHub(hubNeeds{store: store, bridges: &stubBridges{}, partDir: t.TempDir(), approvals: testApprovals(t), sessions: sessions, writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t), languages: spokenLanguages{fallback: fixedLanguageSource(i18n.French)}})
 	occupyRoom(t, h, state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation", Language: "en"})
 	awaitRegisteredIncarnation(t, sessions, name, "incarnation")
 	if got := sessions.Lookup(name).Tongue.Language(); got != i18n.English {

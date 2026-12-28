@@ -3,7 +3,6 @@ package host
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"path/filepath"
 	"testing"
 
@@ -47,7 +46,7 @@ func TestAnAnnouncementReachesTheListOfTheOwnerOfItsSessionOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{st: store, sessions: sessions, messages: clitext.NewMessages(), warnings: io.Discard, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
+	h := testHub(t, hubNeeds{store: store, sessions: sessions, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
 	ceiling := &supervisor.MemoryCeilingError{Cause: errors.New("signal: killed")}
 
 	failuresOf(h).report(supervisor.Session{Name: "alpha", Host: "box"}, supervisor.StageExited, ceiling)

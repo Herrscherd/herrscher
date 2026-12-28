@@ -20,7 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/ui"
 )
 
-func mountedUIRegistry(t *testing.T) (*cli.Registry, *hub, *state.State) {
+func mountedUIRegistry(t *testing.T, adjustments ...func(*hubNeeds)) (*cli.Registry, *hub, *state.State) {
 	t.Helper()
 	ctx := t.Context()
 	st := authzState(t, nil, map[string]string{"chat:2": "operator"})
@@ -29,7 +29,7 @@ func mountedUIRegistry(t *testing.T) (*cli.Registry, *hub, *state.State) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return reg, authzHubOver(t, st, reg), st
+	return reg, authzHubOver(t, st, reg, adjustments...), st
 }
 
 func TestAnUnlinkedGatewayGivenArgumentsForAMountedLeafGetsTheTreeRefusal(t *testing.T) {
@@ -39,26 +39,24 @@ func TestAnUnlinkedGatewayGivenArgumentsForAMountedLeafGetsTheTreeRefusal(t *tes
 		if _, err := reg.Dispatch(context.Background(), args); err == nil {
 			t.Fatalf("%v parses, the test proves nothing about unparseable arguments", args)
 		}
-		if _, err := h.authorize(gateway, args); !errors.Is(err, admission.ErrIdentityUnlinked) {
+		if _, err := h.door.authorize(gateway, args); !errors.Is(err, admission.ErrIdentityUnlinked) {
 			t.Fatalf("%v gave %v, want an unlinked identity refused before its arguments are analysed", args, err)
 		}
 	}
 }
 
 func TestTheDeviceAuditKeepsTheVerbOfAMountedLeafGivenArgumentsItCannotParse(t *testing.T) {
-	reg, h, _ := mountedUIRegistry(t)
+	spans := &recordedCommands{}
+	reg, h, _ := mountedUIRegistry(t, func(needs *hubNeeds) { needs.deviceSpans = spans })
 	args := []string{"ui", "prefs", "set", "--bogus"}
 	if _, err := reg.Dispatch(context.Background(), args); err == nil {
 		t.Fatal("the arguments parse, the test proves nothing about unparseable arguments")
 	}
-	spans := &recordedCommands{}
-	h.deviceSpans = spans
-	journal := h.deviceJournal()
-	call, err := journal.Begin(devicelink.Identity{Principal: authz.Principal{ID: "chat:2"}, Route: devices.RouteLocal}, args)
+	call, err := h.devices.Begin(devicelink.Identity{Principal: authz.Principal{ID: "chat:2"}, Route: devices.RouteLocal}, args)
 	if err != nil {
 		t.Fatalf("Begin: %v", err)
 	}
-	journal.End(t.Context(), call, nil)
+	h.devices.End(t.Context(), call, nil)
 	if command := requireOneCommand(t, spans); command.Verb != "ui" || command.Subverb != "prefs" {
 		t.Fatalf("the device audit recorded %q %q for a mounted leaf, want ui prefs", command.Verb, command.Subverb)
 	}

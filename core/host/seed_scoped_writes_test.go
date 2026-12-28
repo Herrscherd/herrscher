@@ -32,14 +32,13 @@ func TestOneShotPersistsIsAChildOfTheDaemonTracker(t *testing.T) {
 	}
 }
 
-func TestContextRuntimeNeverCreatesAOneShotChild(t *testing.T) {
+func TestAServedOneShotKeepsTheTrackerItIsGiven(t *testing.T) {
 	daemon := newPersistWrites()
-	fromContext := daemon.Child()
-	ctx := withOneShotSeedRuntime(t.Context(), func() oneShotSeedRuntime {
-		return oneShotSeedRuntime{asked: seedDesk(t), persists: fromContext, messages: clitext.NewMessages()}
-	})
-	runtime := oneShotSeedRuntimeFrom(ctx, nil)
-	if runtime.persists != fromContext {
-		t.Fatal("a call carrying a runtime in its context must keep the runtime's own tracker")
+	given := daemon.Child()
+	desk := oneShotDesk{sessions: idleTable(), served: func() oneShotSeedRuntime {
+		return oneShotSeedRuntime{asked: seedDesk(t), persists: given, messages: clitext.NewMessages()}
+	}}
+	if desk.runtime().persists != given {
+		t.Fatal("a one-shot served by the daemon must keep the daemon's own tracker")
 	}
 }

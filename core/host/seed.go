@@ -66,20 +66,6 @@ func (r oneShotSeedRuntime) backendFactory() func(context.Context, state.Session
 	}
 }
 
-type oneShotSeedRuntimeKey struct{}
-
-func withOneShotSeedRuntime(ctx context.Context, provide func() oneShotSeedRuntime) context.Context {
-	return context.WithValue(ctx, oneShotSeedRuntimeKey{}, provide)
-}
-
-func oneShotSeedRuntimeFrom(ctx context.Context, sessions *sessionTable) oneShotSeedRuntime {
-	provide, ok := ctx.Value(oneShotSeedRuntimeKey{}).(func() oneShotSeedRuntime)
-	if !ok {
-		return oneShotSeedRuntime{messages: sessions.messages, persists: sessions.oneShotPersists(), memories: sessions.memories, localRun: true, turnWaits: sessions.turnWaits}
-	}
-	return provide()
-}
-
 func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, task, turnID string, runtime oneShotSeedRuntime) (string, error) {
 	sess, ok := store.FindSession(name)
 	if !ok {

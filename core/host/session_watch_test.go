@@ -59,8 +59,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	mountSessionSettingsForTest(t, reg, st, living)
-	h := newHub(st, sup, nil, partDir, reg, nil, testApprovals(t), idleTable(), config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
+	h := newHub(hubNeeds{store: st, bridges: sup, partDir: partDir, reg: reg, approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t)})
 	t.Cleanup(h.presence.StopLive)
 	defer h.sessions.events.Close()
 	dispatch := func(args ...string) {

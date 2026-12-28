@@ -83,13 +83,12 @@ func connectorService(partDir string, store *state.State, connector *contracts.C
 	return service.Tracking(connectionview.Sessions{Store: store}).Planned(connectionview.Agenda{Store: store})
 }
 
-func (o Options) acceptedConnectors(families []string, messages *clitext.Messages) []*contracts.Connector {
+func (o Options) acceptedConnectors(messages *clitext.Messages) []*contracts.Connector {
 	declared := o.Connectors
 	if declared == nil {
 		declared = pluginConnectors()
 	}
-	reserved := slices.Concat(families, connectorcmd.ReservedFamilies())
-	return hosted.Accept(declared, connectorGround(o.StatePath, reserved), warnRefusedConnector(o.Warnings, messages, o.languageSource()))
+	return hosted.Accept(declared, connectorGround(o.StatePath, connectorcmd.ReservedFamilies()), warnRefusedConnector(o.Warnings, messages, o.languageSource()))
 }
 
 func connectorGround(statePath string, reserved []string) hosted.Ground {

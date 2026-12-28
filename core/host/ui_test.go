@@ -84,7 +84,7 @@ func TestARejectedInterfaceReachesTheHealthReport(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
-	rejected := deps.uiRejected()
+	rejected := rejectedInterfaces(deps.ui.Interfaces)()
 	if len(rejected) != 1 || rejected[0].Kind != "album" || rejected[0].Code != contracts.CodeHealthInterfaceDeclaration {
 		t.Fatalf("rejected = %+v, want album and its unreadable declaration", rejected)
 	}

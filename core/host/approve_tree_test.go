@@ -88,7 +88,7 @@ func TestApproveRoutesAreDeclaredByTheTree(t *testing.T) {
 func TestApproveAllowDenyAndAskDoNotHoldTheDispatchLock(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountApproveForTest(t, reg)
-	h := &hub{reg: reg}
+	h := testHub(t, hubNeeds{reg: reg})
 	for _, verb := range []string{verbAllow, verbDeny} {
 		if h.reconciles([]string{nsApprove, verb}) {
 			t.Fatalf("approve %s reconciles: an answer must not wait behind a long command", verb)

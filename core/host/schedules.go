@@ -32,18 +32,7 @@ func schedulerSettings(messages *clitext.Messages) (func() time.Time, time.Durat
 	return clock, tick, nil
 }
 
-type schedulerSlot struct {
-	sched *scheduler.Scheduler
-}
-
-func (s *schedulerSlot) fire(ctx context.Context, name string) error {
-	if s.sched == nil {
-		return &scheduler.NoDaemonError{Name: name}
-	}
-	return s.sched.Fire(ctx, name)
-}
-
-func mountScheduleFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup, slot *schedulerSlot) error {
+func mountScheduleFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup, fire func(ctx context.Context, name string) error) error {
 	node, err := schedulecmd.Family(schedulecmd.Needs{
 		Messages: messages,
 		Lang:     lang,
@@ -53,7 +42,7 @@ func mountScheduleFamily(reg *cli.Registry, messages *clitext.Messages, lang lan
 			ActorOf:      store.ActorOfPrincipal,
 			RequireAgent: func(name string) error { return requireScheduledAgent(agents, name) },
 			SessionLive:  func(name string) bool { return liveSessionNamed(store, name) },
-			Fire:         slot.fire,
+			Fire:         fire,
 		}),
 		Now: func() (time.Time, error) { return currentScheduleTime(messages) },
 	})

@@ -40,7 +40,7 @@ type occupiedRoom struct {
 func occupyRoom(t *testing.T, h *hub, sess state.Session) occupiedRoom {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
-	room, err := h.openSession(ctx, sess)
+	room, err := h.rooms.open(ctx, sess)
 	if err != nil {
 		cancel()
 		t.Fatal(err)
@@ -64,5 +64,5 @@ func (o occupiedRoom) leave(t *testing.T) {
 
 func isServed(t *testing.T, h *hub, session string) bool {
 	t.Helper()
-	return socketAnswers(t, h.runtime, daemonlink.SessionCommandPath(h.runtime, h.instanceID, session))
+	return socketAnswers(t, h.rooms.runtime, daemonlink.SessionCommandPath(h.rooms.runtime, h.rooms.instanceID, session))
 }

@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -58,16 +59,11 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 		t.Fatal(err)
 	}
 	sup := idleSupervisor(ctx, t)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: statePath}, st, approvalTab, sessionTab)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
+	var asked *consent.Broker
 	if withDesk {
-		h.asked = consentOver(st, approvalTab)
+		asked = consentOver(st, approvalTab)
 	}
-	return h
+	return servedTestHub(ctx, t, Options{Runtime: testRuntime(t), StatePath: statePath}, hubNeeds{store: st, bridges: sup, partDir: partDir, approvals: approvalTab, sessions: sessionTab, writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t), asked: asked})
 }
 
 func daemonHandoffArgs() []string {
@@ -78,7 +74,7 @@ func TestDaemonHandoffBriefRunsWithTheDaemonsApprovalAsker(t *testing.T) {
 	h := daemonHandoffHub(t, true)
 	failure := errors.New("stop after the backend was built")
 	seen := make(chan bool, 1)
-	h.seedBackend = func(ctx context.Context, _ state.Session) (contracts.Backend, error) {
+	h.seeds.backend = func(ctx context.Context, _ state.Session) (contracts.Backend, error) {
 		_, ok := contracts.ApprovalAskerFrom(ctx)
 		seen <- ok
 		return nil, failure
@@ -99,7 +95,7 @@ func TestDaemonHandoffBriefRunsWithTheDaemonsApprovalAsker(t *testing.T) {
 func TestDaemonHandoffWithoutADeskFailsBeforeItsBackendIsBuilt(t *testing.T) {
 	h := daemonHandoffHub(t, false)
 	built := false
-	h.seedBackend = func(context.Context, state.Session) (contracts.Backend, error) {
+	h.seeds.backend = func(context.Context, state.Session) (contracts.Backend, error) {
 		built = true
 		return nil, errors.New("stop")
 	}

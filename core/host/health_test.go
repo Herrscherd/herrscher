@@ -16,14 +16,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 )
 
-func TestHealthSourceRefusesBeforeItIsBound(t *testing.T) {
-	var unbound healthSource
-	if _, err := unbound.check(t.Context(), healthcheck.Request{}); !errors.Is(err, errHealthNotReady) {
-		t.Errorf("check() error = %v, want %v", err, errHealthNotReady)
-	}
-	var missing *healthSource
-	if _, err := missing.check(t.Context(), healthcheck.Request{}); !errors.Is(err, errHealthNotReady) {
-		t.Errorf("nil check() error = %v, want %v", err, errHealthNotReady)
+func TestHealthIsRefusedOutsideTheDaemon(t *testing.T) {
+	if _, err := (serving{}).checkHealth(t.Context(), healthcheck.Request{}); !errors.Is(err, errHealthNotReady) {
+		t.Errorf("checkHealth() error = %v, want %v", err, errHealthNotReady)
 	}
 }
 

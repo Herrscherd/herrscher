@@ -71,7 +71,6 @@ func Needs(store *state.State, client contracts.Forge) sessionforge.Needs {
 		AccountLimit: exchangeLimit,
 		SpawnLimit:   exchangeLimit,
 		Announcer:    silence{},
-		Delegate:     refuseDelegation,
 	}
 }
 
@@ -98,10 +97,6 @@ func (testCredentials) Token(context.Context, contracts.ForgeHost) (contracts.Fo
 }
 
 func (testCredentials) Invalidate(context.Context, contracts.ForgeHost) {}
-
-func refuseDelegation(context.Context, contracts.DelegateRequest, func(string) error) (string, error) {
-	return "", sessionforge.ErrNoCoordinator
-}
 
 type silence struct{}
 

@@ -45,7 +45,7 @@ func takenNameHub(t *testing.T, sessions ...state.Session) *hub {
 func TestDispatchGivesAChatIdentityTheAccessReasonWithoutNames(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
 	linkedGateway(t, st, "viewer")
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	_, err := h.Dispatch(contracts.WithPrincipal(context.Background(), linkedChatIdentity), []string{"session", "send", "--name=revue"})
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("a viewer's slash command gave %v, want ErrAccessRefused", err)
@@ -65,7 +65,7 @@ func TestDispatchGivesAChatIdentityTheAccessReasonWithoutNames(t *testing.T) {
 func TestDispatchGivesAChatIdentityTheReasonInTheLanguageOfTheSessionItNames(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "fr"}}, nil)
 	linkedGateway(t, st, "viewer")
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	_, err := h.Dispatch(contracts.WithPrincipal(context.Background(), linkedChatIdentity), []string{"session", "send", "--name=revue"})
 	if got := err.Error(); got != accessNeedsRoleFR {
 		t.Fatalf("reason = %q, want the French reason of the named session %q", got, accessNeedsRoleFR)
@@ -77,10 +77,10 @@ func TestDispatchKeepsTheFullTextOfADeviceRefusal(t *testing.T) {
 	if _, err := st.SetRole("device:laptop", "viewer", ""); err != nil {
 		t.Fatal(err)
 	}
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	ctx := authz.WithPrincipal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), authz.DevicePrincipal("laptop"))
 	args := []string{"session", "send", "--name=revue"}
-	_, full := h.authorize(ctx, args)
+	_, full := h.door.authorize(ctx, args)
 	if full == nil {
 		t.Fatal("setup: the viewer device was admitted to send")
 	}
@@ -95,10 +95,10 @@ func TestDispatchKeepsTheFullTextOfADeviceRefusal(t *testing.T) {
 
 func TestRefusedDispatchKeepsTheErrorOfTheLocalCommandLine(t *testing.T) {
 	st := authzState(t, nil, nil)
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	boom := &admission.DeniedError{Reason: "the full text names revue and sam"}
 	ctx := WithLocalOperator(contracts.WithPrincipal(context.Background(), linkedChatIdentity))
-	got := h.refusedDispatch(ctx, []string{"session", "send", "--name=revue"}, boom)
+	got := h.door.refusedDispatch(ctx, []string{"session", "send", "--name=revue"}, boom)
 	if errors.Is(got, contracts.ErrAccessRefused) || !errors.Is(got, boom) {
 		t.Fatalf("the local command line got %v, want its own error unchanged", got)
 	}
@@ -106,9 +106,9 @@ func TestRefusedDispatchKeepsTheErrorOfTheLocalCommandLine(t *testing.T) {
 
 func TestRefusedDispatchConvertsAnApprovalAddressedToAnotherPerson(t *testing.T) {
 	st := authzState(t, nil, nil)
-	h := chatHub(t, st, []string{"session", "pick"})
+	h := authzHub(t, st, []string{"session", "pick"})
 	ctx := contracts.WithPrincipal(context.Background(), linkedChatIdentity)
-	err := h.refusedDispatch(ctx, []string{"session", "pick", "--name=revue", "--value=oui"}, &admission.PersonError{Person: "sam"})
+	err := h.door.refusedDispatch(ctx, []string{"session", "pick", "--name=revue", "--value=oui"}, &admission.PersonError{Person: "sam"})
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("an approval addressed to another person gave %v, want ErrAccessRefused", err)
 	}
@@ -194,12 +194,12 @@ func viewerDeviceHub(t *testing.T) (*hub, context.Context) {
 		t.Fatal(err)
 	}
 	ctx := authz.WithPrincipal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), authz.DevicePrincipal("laptop"))
-	return chatHub(t, st, []string{"session", "send"}), ctx
+	return authzHub(t, st, []string{"session", "send"}), ctx
 }
 
 func TestSendFromADeviceKeepsTheFullTextOfARefusal(t *testing.T) {
 	h, ctx := viewerDeviceHub(t)
-	_, full := h.admitSpeaker(ctx, "send", "revue")
+	_, full := h.door.admitSpeaker(ctx, "send", "revue")
 	if full == nil {
 		t.Fatal("setup: the viewer device was admitted to send")
 	}
@@ -216,7 +216,7 @@ func TestCreateFromADeviceKeepsTheFullTextOfARefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := authz.WithPrincipal(context.Background(), authz.DevicePrincipal("laptop"))
-	_, full := h.admitSpeaker(ctx, "create", "revue")
+	_, full := h.door.admitSpeaker(ctx, "create", "revue")
 	if full == nil {
 		t.Fatal("setup: the viewer device was admitted to create")
 	}
@@ -229,7 +229,7 @@ func TestCreateFromADeviceKeepsTheFullTextOfARefusal(t *testing.T) {
 func TestAccessRefusedConvertsOnlyForAChatPrincipal(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
 	linkedGateway(t, st, "viewer")
-	h := chatHub(t, st)
+	h := authzHub(t, st)
 	refusal := &admission.DeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNeedsRole, Session: "revue", Principal: linkedChatIdentity}}
 	chat := contracts.WithPrincipal(context.Background(), linkedChatIdentity)
 	cases := []struct {
@@ -245,7 +245,7 @@ func TestAccessRefusedConvertsOnlyForAChatPrincipal(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := h.accessRefused(tc.principal(chat), "revue", refusal)
+			got := h.door.accessRefused(tc.principal(chat), "revue", refusal)
 			if errors.Is(got, contracts.ErrAccessRefused) != tc.converted {
 				t.Fatalf("converted = %v, want %v: %v", !tc.converted, tc.converted, got)
 			}
@@ -261,7 +261,7 @@ func TestRefusedTakenNameReturnsAnAlreadyConvertedRefusalUnchanged(t *testing.T)
 	ctx := contracts.WithPrincipal(context.Background(), linkedChatIdentity)
 	taken := &lifecycle.ExistsError{Name: "revue"}
 	once := &cli.AccessRefusedError{Reason: accessNameTakenEN, Cause: taken}
-	got := h.refusedTakenName(ctx, once)
+	got := h.door.refusedTakenName(ctx, once)
 	converted, ok := errors.AsType[*cli.AccessRefusedError](got)
 	if !ok {
 		t.Fatalf("the refusal came back as %v, want the converted refusal", got)

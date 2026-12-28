@@ -15,20 +15,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func chatHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
-	t.Helper()
-	h := authzHub(t, st, verbs...)
-	h.sessions = idleTable()
-	return h
-}
-
-func chatHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
-	t.Helper()
-	h := authzHubOver(t, st, reg)
-	h.sessions = idleTable()
-	return h
-}
-
 const linkedChatIdentity = "chat:1"
 
 func linkedGateway(t *testing.T, st *state.State, role string) {
@@ -47,7 +33,7 @@ func linkedGateway(t *testing.T, st *state.State, role string) {
 func TestSendRefusesAGatewayWhoseRoleMayNotSend(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
 	linkedGateway(t, st, "viewer")
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:1"), "revue", contracts.Inbound{Text: "salut"})
 	if err == nil || errors.Is(err, contracts.ErrNoSession) {
 		t.Fatalf("a viewer's message was let through to the session: %v", err)
@@ -57,7 +43,7 @@ func TestSendRefusesAGatewayWhoseRoleMayNotSend(t *testing.T) {
 func TestSendRefusesAGatewayIdentityOnAnotherPersonsSession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
 	linkedGateway(t, st, "operator")
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:1"), "revue", contracts.Inbound{Text: "salut"})
 	if err == nil || errors.Is(err, contracts.ErrNoSession) {
 		t.Fatalf("an identity linked to alex wrote into sam's session: %v", err)
@@ -69,7 +55,7 @@ func TestSendAdmitsAnUnlinkedIdentityEvenWhenRolesExist(t *testing.T) {
 	if _, err := st.SetRole("chat:9", "viewer", ""); err != nil {
 		t.Fatal(err)
 	}
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "support", contracts.Inbound{Text: "bonjour"})
 	if !errors.Is(err, contracts.ErrNoSession) {
 		t.Fatalf("an unlinked identity was not admitted to talk: %v", err)
@@ -78,7 +64,7 @@ func TestSendAdmitsAnUnlinkedIdentityEvenWhenRolesExist(t *testing.T) {
 
 func TestSendToAnAbsentSessionGivesErrNoSession(t *testing.T) {
 	st := authzState(t, nil, nil)
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	err := h.Send(WithLocalOperator(context.Background()), "absente", contracts.Inbound{Text: "x"})
 	if !errors.Is(err, contracts.ErrNoSession) {
 		t.Fatalf("a message to an absent session gave %v, want ErrNoSession", err)
@@ -87,7 +73,7 @@ func TestSendToAnAbsentSessionGivesErrNoSession(t *testing.T) {
 
 func TestSendWithoutAPrincipalTrustsTheCallerAndGivesErrNoSessionWhenAbsent(t *testing.T) {
 	st := authzState(t, nil, nil)
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	if err := h.Send(context.Background(), "absente", contracts.Inbound{Text: "x"}); !errors.Is(err, contracts.ErrNoSession) {
 		t.Fatalf("a call without a principal gave %v, want ErrNoSession", err)
 	}
@@ -147,7 +133,7 @@ func TestCreateArgsOmitsUnsetHostModelAccountAndEffort(t *testing.T) {
 
 func TestSendRefusesAnUnlinkedIdentityOnAPersonsSession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "revue", contracts.Inbound{Text: "salut"})
 	if err == nil || errors.Is(err, contracts.ErrNoSession) {
 		t.Fatalf("an identity nobody holds wrote into sam's session: %v", err)
@@ -156,7 +142,7 @@ func TestSendRefusesAnUnlinkedIdentityOnAPersonsSession(t *testing.T) {
 
 func TestSendRefusesAReservedPrincipalForgedByAGateway(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	for _, forged := range []string{"local", "session:autre"} {
 		err := h.Send(contracts.WithPrincipal(context.Background(), forged), "revue", contracts.Inbound{Text: "salut"})
 		if err == nil || errors.Is(err, contracts.ErrNoSession) {
@@ -209,7 +195,7 @@ func TestCreateCoordinatedFromAnUnlinkedIdentityDropsTheCoordinatedModel(t *test
 
 func TestSendAdmitsAnUnlinkedIdentityOnALocalSession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "support", Person: authz.LocalPersonID}}, nil)
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "support", contracts.Inbound{Text: "bonjour"})
 	if !errors.Is(err, contracts.ErrNoSession) {
 		t.Fatalf("an unlinked identity was refused on a session of local: %v", err)
@@ -220,10 +206,10 @@ func TestAPlainChoiceFromAnUnlinkedIdentityReachesOnlyALocalSession(t *testing.T
 	st := authzState(t, []state.Session{{Name: "support"}, {Name: "revue", Person: "sam"}}, nil)
 	h := authzHub(t, st, []string{"session", "pick"})
 	ctx := contracts.WithPrincipal(context.Background(), "chat:9")
-	if _, err := h.authorize(ctx, []string{"session", "pick", "--name=support", "--value=oui"}); err != nil {
+	if _, err := h.door.authorize(ctx, []string{"session", "pick", "--name=support", "--value=oui"}); err != nil {
 		t.Fatalf("a plain choice on a session of local was refused: %v", err)
 	}
-	if _, err := h.authorize(ctx, []string{"session", "pick", "--name=revue", "--value=oui"}); err == nil {
+	if _, err := h.door.authorize(ctx, []string{"session", "pick", "--name=revue", "--value=oui"}); err == nil {
 		t.Fatal("an identity nobody holds answered a choice in sam's session")
 	}
 }
@@ -232,7 +218,7 @@ func TestAPlainChoiceFromAForgedReservedPrincipalIsRefused(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "support"}}, nil)
 	h := authzHub(t, st, []string{"session", "pick"})
 	for _, forged := range []string{"local", "session:autre", "device:phone"} {
-		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), forged), []string{"session", "pick", "--name=support", "--value=oui"}); err == nil {
+		if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), forged), []string{"session", "pick", "--name=support", "--value=oui"}); err == nil {
 			t.Fatalf("a gateway claiming %q answered a choice", forged)
 		}
 	}
@@ -241,7 +227,7 @@ func TestAPlainChoiceFromAForgedReservedPrincipalIsRefused(t *testing.T) {
 func TestSendRefusedToAGatewayGivesAccessRefusedWithAReason(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
 	linkedGateway(t, st, "viewer")
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:1"), "revue", contracts.Inbound{Text: "salut"})
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("a viewer's refused message gave %v, want ErrAccessRefused", err)
@@ -272,7 +258,7 @@ func TestCreateRefusedToAGatewayGivesAccessRefusedWithAReason(t *testing.T) {
 
 func TestSendFromAnUnlinkedIdentityOnAPersonsSessionKeepsItsCauseUnderAccessRefused(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "revue", contracts.Inbound{Text: "salut"})
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("an unlinked identity's refusal gave %v, want ErrAccessRefused", err)
@@ -285,7 +271,7 @@ func TestSendFromAnUnlinkedIdentityOnAPersonsSessionKeepsItsCauseUnderAccessRefu
 func TestSendToAnAbsentSessionByALinkedOperatorGivesErrNoSession(t *testing.T) {
 	st := authzState(t, nil, nil)
 	linkedGateway(t, st, "operator")
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:1"), "absente", contracts.Inbound{Text: "x"})
 	if !errors.Is(err, contracts.ErrNoSession) {
 		t.Fatalf("a message to an absent session gave %v, want ErrNoSession", err)
@@ -308,7 +294,7 @@ const (
 func TestSendRefusalForAnotherPersonsSessionNamesNoOneAndGivesItsRemedy(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
 	linkedGateway(t, st, "member")
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", contracts.Inbound{Text: "salut"})
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("a refusal of another person's session gave %v, want ErrAccessRefused", err)
@@ -327,7 +313,7 @@ func TestSendRefusalForAnotherPersonsSessionNamesNoOneAndGivesItsRemedy(t *testi
 func TestSendRefusalForARoleNamesNoRoleNorPrincipal(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "alex", Language: "en"}}, nil)
 	linkedGateway(t, st, "viewer")
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", contracts.Inbound{Text: "salut"})
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("a viewer's refused message gave %v, want ErrAccessRefused", err)
@@ -349,7 +335,7 @@ func TestAccessRefusalReasonFollowsTheSessionLanguage(t *testing.T) {
 		{Name: "revue-en", Person: "sam", Language: "en"},
 	}, nil)
 	linkedGateway(t, st, "operator")
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	ctx := contracts.WithPrincipal(context.Background(), linkedChatIdentity)
 	for session, want := range map[string]string{"revue-fr": accessOtherPersonFR, "revue-en": accessOtherPersonEN} {
 		err := h.Send(ctx, session, contracts.Inbound{Text: "salut"})
@@ -362,7 +348,7 @@ func TestAccessRefusalReasonFollowsTheSessionLanguage(t *testing.T) {
 func TestAccessRefusalReasonInFrenchForARoleRefusal(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "alex", Language: "fr"}}, nil)
 	linkedGateway(t, st, "viewer")
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", contracts.Inbound{Text: "salut"})
 	if got := err.Error(); got != accessNeedsRoleFR {
 		t.Fatalf("reason = %q, want %q", got, accessNeedsRoleFR)
@@ -371,9 +357,9 @@ func TestAccessRefusalReasonInFrenchForARoleRefusal(t *testing.T) {
 
 func TestAccessRefusedLeavesAnErrorOutsideAccessUnchanged(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Language: "en"}}, nil)
-	h := chatHub(t, st)
+	h := authzHub(t, st)
 	boom := errors.New("the session store is closed")
-	got := h.accessRefused(context.Background(), "revue", boom)
+	got := h.door.accessRefused(context.Background(), "revue", boom)
 	if !errors.Is(got, boom) {
 		t.Fatalf("a non-access error came back as %v, want it unchanged", got)
 	}
@@ -384,9 +370,9 @@ func TestAccessRefusedLeavesAnErrorOutsideAccessUnchanged(t *testing.T) {
 
 func TestAccessRefusalHidesAnEnglishGuardReasonBehindTheGenericText(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
-	h := chatHub(t, st)
+	h := authzHub(t, st)
 	guard := &admission.DeniedError{Reason: `herrscher: session "sam" already restarted the daemon`}
-	err := h.accessRefused(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", guard)
+	err := h.door.accessRefused(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", guard)
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("a guard refusal gave %v, want ErrAccessRefused", err)
 	}
@@ -400,7 +386,7 @@ func TestAccessRefusalHidesAnEnglishGuardReasonBehindTheGenericText(t *testing.T
 
 func TestSendRefusalForAnUnlinkedIdentityInFrenchGivesItsRemedy(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "fr"}}, nil)
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "revue", contracts.Inbound{Text: "salut"})
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("an unlinked identity's refusal gave %v, want ErrAccessRefused", err)
@@ -412,7 +398,7 @@ func TestSendRefusalForAnUnlinkedIdentityInFrenchGivesItsRemedy(t *testing.T) {
 
 func TestSendRefusalForAnUnlinkedIdentityGivesItsRemedy(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "revue", contracts.Inbound{Text: "salut"})
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("an unlinked identity's refusal gave %v, want ErrAccessRefused", err)
@@ -424,8 +410,8 @@ func TestSendRefusalForAnUnlinkedIdentityGivesItsRemedy(t *testing.T) {
 
 func TestAccessRefusalWithAnUnmappedKindGivesTheGenericText(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
-	h := chatHub(t, st)
-	err := h.accessRefused(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", &admission.DeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNoRole, Verb: "session send"}})
+	h := authzHub(t, st)
+	err := h.door.accessRefused(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", &admission.DeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNoRole, Verb: "session send"}})
 	if got := err.Error(); got != accessGenericEN {
 		t.Fatalf("reason = %q, want the generic text %q", got, accessGenericEN)
 	}
@@ -434,9 +420,9 @@ func TestAccessRefusalWithAnUnmappedKindGivesTheGenericText(t *testing.T) {
 func TestAccessRefusalIsNotConvertedWhenNoReasonRenders(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
 	linkedGateway(t, st, "member")
-	h := chatHub(t, st)
+	h := authzHub(t, st)
 	refusal := &admission.DeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherPerson, Session: "revue", Owner: "sam", Principal: linkedChatIdentity, Person: "alex"}}
-	got := h.chat().Hidden(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", clitext.ExternalKey("access.refusal.absent"), refusal)
+	got := h.door.chat().Hidden(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", clitext.ExternalKey("access.refusal.absent"), refusal)
 	if _, converted := errors.AsType[*cli.AccessRefusedError](got); converted || !errors.Is(got, refusal) {
 		t.Fatalf("with no reason rendered the refusal came back as %v, want the original cause kept", got)
 	}

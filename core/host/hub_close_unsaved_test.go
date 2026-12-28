@@ -36,8 +36,7 @@ func closeTestHub(t *testing.T, st *state.State, closeFn func(name string) error
 		*starts = append(*starts, session.Name)
 		return nil
 	}}
-	h := newHub(st, bridges, nil, t.TempDir(), closeTestRegistry(t, closeFn), nil, testApprovals(t), idleTable(), config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
+	h := newHub(hubNeeds{store: st, bridges: bridges, partDir: t.TempDir(), reg: closeTestRegistry(t, closeFn), approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t)})
 	t.Cleanup(h.presence.StopLive)
 	return h
 }

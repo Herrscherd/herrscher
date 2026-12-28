@@ -25,8 +25,7 @@ func resumeHubWith(t *testing.T, sess state.Session) (*hub, *state.State) {
 		t.Fatal(err)
 	}
 	daemontest.Handle(t, daemonlink.SessionCommandPath(layout, "", sess.Name), hangUp)
-	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow)
-	h.runtime = layout
+	h := newHub(hubNeeds{store: st, bridges: &stubBridges{}, partDir: t.TempDir(), approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, runtime: layout})
 	return h, st
 }
 

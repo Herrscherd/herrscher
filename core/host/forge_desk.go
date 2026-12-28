@@ -77,7 +77,7 @@ func openForge(ctx context.Context, forgeHost contracts.ForgeHost, credentials c
 	return forgeport.Open(ctx, forgeport.Family(), forgeHost, credentials)
 }
 
-func newForgeDesk(sessions *sessionTable, options Options, store *state.State, coord *coordinatorSlot) *sessionforge.Desk {
+func newForgeDesk(sessions *sessionTable, options Options, store *state.State) *sessionforge.Desk {
 	return sessionforge.NewDesk(sessionforge.Needs{
 		Messages:     sessions.messages,
 		Language:     languageOfSessions(store, options.languageSource()),
@@ -91,22 +91,21 @@ func newForgeDesk(sessions *sessionTable, options Options, store *state.State, c
 		SpawnLimit:   sessionSpawnLimit,
 		Reviews:      sessions.reviews,
 		Announcer:    sessions.notices,
-		Delegate:     coord.delegateReview,
 	})
 }
 
-func (s *coordinatorSlot) delegateReview(ctx context.Context, request contracts.DelegateRequest, beforeSeed func(reviewer string) error) (string, error) {
-	if s.coord == nil {
+func (s serving) delegateReview(ctx context.Context, request contracts.DelegateRequest, beforeSeed func(reviewer string) error) (string, error) {
+	if s.coordinator == nil {
 		return "", sessionforge.ErrNoCoordinator
 	}
-	reviewer, err := s.coord.DelegateRecording(ctx, request, beforeSeed)
+	reviewer, err := s.coordinator.DelegateRecording(ctx, request, beforeSeed)
 	if _, unknown := errors.AsType[*coordination.UnknownAgentError](err); unknown {
 		return "", sessionforge.ErrUnknownAgent
 	}
 	return reviewer, err
 }
 
-func forgeNeeds(messages *clitext.Messages, lang languageSource, store *state.State, desk *sessionforge.Desk, reg *cli.Registry) forgecmd.Needs {
+func forgeNeeds(messages *clitext.Messages, lang languageSource, store *state.State, desk *sessionforge.Desk, delegate sessionforge.Delegate, reg *cli.Registry) forgecmd.Needs {
 	return forgecmd.Needs{
 		Messages:        messages,
 		Desk:            desk,
@@ -128,6 +127,7 @@ func forgeNeeds(messages *clitext.Messages, lang languageSource, store *state.St
 			return dir, nil
 		},
 		Trust:      reviewTrust,
+		Delegate:   delegate,
 		Limit:      forgeLimit,
 		SpawnLimit: sessionSpawnLimit,
 	}

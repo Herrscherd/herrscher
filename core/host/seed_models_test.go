@@ -37,7 +37,7 @@ func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 	sessions := newSessionTable(tableNeeds{messages: messages, memories: memorylink.NewLocal(messages)})
 	models := modelDiscoveryAt(messages, statePath)
 	ledger := localUsageLedger(dir, store, messages, io.Discard, slog.New(slog.DiscardHandler))
-	desk := oneShotDesk{sessions: sessions, store: store, forward: func() seedCommandForwarder { return nil }, models: models, ledger: ledger}
+	desk := oneShotDesk{sessions: sessions, store: store, models: models, ledger: ledger}
 	reg := sessionLeafRegistry(t, sessioncmd.Seed(testLeafNames(t), desk.needs()))
 	paths := map[string]func() error{
 		"seed": func() error {

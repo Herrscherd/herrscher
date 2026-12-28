@@ -20,7 +20,7 @@ func completeTurnThenCrash(t *testing.T, text string) (*hub, *state.State, strin
 	t.Helper()
 	partDir := t.TempDir()
 	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main"})
-	sink := h.liveSink(state.Session{Person: authz.LocalPersonID, Name: "main"})
+	sink := h.records.liveSink(state.Session{Person: authz.LocalPersonID, Name: "main"})
 	sink.Marks = crashBeforeSettling{sink.Marks}
 	agent := newStandInAgent()
 	d := testDriver(driverNeeds{
@@ -36,7 +36,7 @@ func completeTurnThenCrash(t *testing.T, text string) (*hub, *state.State, strin
 func TestCompletedTurnWithReplyAnnouncesNothingAfterACrashBeforeSettling(t *testing.T) {
 	h, st, partDir := completeTurnThenCrash(t, "fini")
 	sess, _ := st.FindSession("main")
-	h.trail.Announce(sess.Name, sessionstore.MarksOf(sess))
+	h.records.trail.Announce(sess.Name, sessionstore.MarksOf(sess))
 
 	entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10)
 	if len(entries) != 2 || entries[1].Role != "assistant" || entries[1].Text != "fini" {
@@ -50,7 +50,7 @@ func TestCompletedTurnWithReplyAnnouncesNothingAfterACrashBeforeSettling(t *test
 func TestCompletedTurnWithoutOutputAnnouncesNothingAfterACrashBeforeSettling(t *testing.T) {
 	h, st, partDir := completeTurnThenCrash(t, "")
 	sess, _ := st.FindSession("main")
-	h.trail.Announce(sess.Name, sessionstore.MarksOf(sess))
+	h.records.trail.Announce(sess.Name, sessionstore.MarksOf(sess))
 
 	if entries := transcripts.Read(discardLogger(), transcripts.Path(partDir, "main"), 10); len(entries) != 1 || entries[0].Role != "user" {
 		t.Fatalf("transcript = %+v, want the question and no notice for a completed turn", entries)

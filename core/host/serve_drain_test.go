@@ -6,8 +6,6 @@ import (
 	"log/slog"
 	"testing"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 const (
@@ -31,7 +29,7 @@ func TestAwaitHubStopDrainsBridgesAfterSessionsStop(t *testing.T) {
 	sockets := make(chan struct{})
 	close(sockets)
 	drainer := &recordingDrainer{called: make(chan struct{}, 4)}
-	runningHub := testHub(t, &hub{messages: clitext.NewMessages(), runtime: testRuntime(t)})
+	runningHub := testHub(t, hubNeeds{runtime: testRuntime(t)})
 
 	returned := make(chan error, 1)
 	go func() {

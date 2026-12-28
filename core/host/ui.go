@@ -20,17 +20,16 @@ const (
 	uiProfilesDir = "interface"
 )
 
-func mountUI(reg *cli.Registry, options Options, store *state.State, stateDir string, connectors func() []string) (*ui.Interfaces, error) {
+func newInterfaceNeeds(reg *cli.Registry, options Options, store *state.State, stateDir string, connectors func() []string) uicmd.Needs {
 	installed := ui.NewInstalled(contracts.Default.Plugins, connectors, func() []contracts.Facts { return reg.Index().Leaves() })
 	log := operatorLogger(options.Warnings)
 	apps := ui.NewApps(filepath.Join(stateDir, uiAppsDir), personIn(store), installed, log)
-	interfaces := ui.NewInterfaces(installed, apps, log)
-	return interfaces, uicmd.Mount(reg, uicmd.Needs{
+	return uicmd.Needs{
 		Language:   options.operatorLanguage,
-		Interfaces: interfaces,
+		Interfaces: ui.NewInterfaces(installed, apps, log),
 		Apps:       apps,
 		Profiles:   ui.NewProfiles(filepath.Join(stateDir, uiProfilesDir), personIn(store)),
-	})
+	}
 }
 
 func personIn(store *state.State) ui.PersonOf {

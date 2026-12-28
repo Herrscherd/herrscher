@@ -51,13 +51,8 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("solo")
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: path}, st, approvalTab, sessionTab)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	var events []contracts.Event
-	ctx = withOneShotSeedRuntime(ctx, func() oneShotSeedRuntime {
+	live := serving{seeds: func() oneShotSeedRuntime {
 		return oneShotSeedRuntime{
 			asked:    seedDesk(t),
 			persists: newPersistWrites(),
@@ -68,7 +63,11 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 			},
 			publish: func(_ string, event contracts.Event) { events = append(events, event) },
 		}
-	})
+	}}
+	reg, _, err := servedTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: path}, st, approvalTab, sessionTab, live)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return reg, sess, &events, ctx
 }
 

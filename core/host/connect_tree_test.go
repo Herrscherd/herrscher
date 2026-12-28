@@ -20,7 +20,7 @@ func TestEveryHumanRoleFromViewerUpRunsConnectStatusThroughTheHub(t *testing.T) 
 	reg := productionRegistry(t)
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "member", "chat:4": "viewer"}), reg)
 	for _, principal := range []string{"chat:1", "chat:2", "chat:3", "chat:4"} {
-		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), connectStatusPath()); err != nil {
+		if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), principal), connectStatusPath()); err != nil {
 			t.Fatalf("%s was refused connect status through the hub: %v", principal, err)
 		}
 	}
@@ -29,17 +29,17 @@ func TestEveryHumanRoleFromViewerUpRunsConnectStatusThroughTheHub(t *testing.T) 
 func TestAnUnlinkedIdentityIsRefusedConnectStatus(t *testing.T) {
 	reg := productionRegistry(t)
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:4": "viewer"}), reg)
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:9"), connectStatusPath()); !errors.Is(err, admission.ErrIdentityUnlinked) {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:9"), connectStatusPath()); !errors.Is(err, admission.ErrIdentityUnlinked) {
 		t.Fatalf("an unlinked identity ran connect status or gave %v, want an unlinked identity refused", err)
 	}
 }
 
 func TestASessionAndAStewardRunConnectStatusDirectly(t *testing.T) {
 	h, _ := sessionAndSteward(t)
-	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), connectStatusPath()); err != nil {
+	if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), connectStatusPath()); err != nil {
 		t.Fatalf("a session was refused connect status through the hub: %v", err)
 	}
-	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), connectStatusPath()); err != nil {
+	if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), connectStatusPath()); err != nil {
 		t.Fatalf("a steward was refused connect status through the hub: %v", err)
 	}
 }

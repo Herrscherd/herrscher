@@ -149,8 +149,8 @@ func TestFanOutRollbackFailureDoesNotSealTheCohort(t *testing.T) {
 	if len(spawned) != 0 {
 		t.Fatalf("fan-out reported %v as delivered workers", spawned)
 	}
-	if _, sealed := c.cohorts.expected["lead"]; sealed {
-		t.Fatalf("the cohort was sealed to %d although no worker was spawned", c.cohorts.expected["lead"])
+	if _, sealed := c.Cohorts.expected["lead"]; sealed {
+		t.Fatalf("the cohort was sealed to %d although no worker was spawned", c.Cohorts.expected["lead"])
 	}
 	assertOrphanedSession(t, err, "lead-scripter")
 }

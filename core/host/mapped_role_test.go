@@ -21,12 +21,12 @@ func mappingHub(t *testing.T) (*hub, *state.State) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &hub{st: st}, st
+	return testHub(t, hubNeeds{store: st}), st
 }
 
 func roleOfHub(t *testing.T, h *hub, principal authz.Principal) authz.Holder {
 	t.Helper()
-	holder, err := h.gate().HolderOf(principal)
+	holder, err := h.door.gate().HolderOf(principal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func roleOfHub(t *testing.T, h *hub, principal authz.Principal) authz.Holder {
 
 func unlinkedOf(t *testing.T, h *hub, principal authz.Principal) bool {
 	t.Helper()
-	unlinked, err := h.gate().Unlinked(principal)
+	unlinked, err := h.door.gate().Unlinked(principal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestMappedIdentityStaysOutOfAnotherPersonsSession(t *testing.T) {
 	if err := st.SetRoleMapping(chatnetGroup, "member"); err != nil {
 		t.Fatal(err)
 	}
-	h := chatHub(t, st, []string{"session", "send"})
+	h := authzHub(t, st, []string{"session", "send"})
 	ctx := contracts.WithPrincipalGroups(contracts.WithPrincipal(context.Background(), "chat:9"), []string{chatnetGroup})
 	err := h.Send(ctx, "revue", contracts.Inbound{Text: "salut"})
 	if err == nil || errors.Is(err, contracts.ErrNoSession) {

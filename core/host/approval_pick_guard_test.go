@@ -34,7 +34,7 @@ func TestHubPickRefusesAnotherSessionsApprovalEvenWhenItsDriverAccepts(t *testin
 	sessionTab.register(beta)
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
-	h := &hub{approvals: approvalTab, sessions: sessionTab}
+	h := testHub(t, hubNeeds{approvals: approvalTab, sessions: sessionTab})
 	if h.Pick("beta", approvalview.Pick(p.id, approvaldesk.Once)) {
 		t.Fatal("hub.Pick accepted another session's approval")
 	}

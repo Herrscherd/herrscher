@@ -15,7 +15,7 @@ import (
 
 func redactionHub(t *testing.T) *hub {
 	t.Helper()
-	return &hub{reg: realRegistry(t)}
+	return testHub(t, hubNeeds{reg: realRegistry(t)})
 }
 
 func shownFor(t *testing.T, h *hub, args ...string) string {
@@ -24,7 +24,7 @@ func shownFor(t *testing.T, h *hub, args ...string) string {
 	if !ok {
 		t.Fatalf("%v does not resolve to a command", args)
 	}
-	return h.gate().Shown(admission.Call{Path: path, Input: input, Args: args})
+	return h.door.gate().Shown(admission.Call{Path: path, Input: input, Args: args})
 }
 
 func TestSecretValuesAreNeverDisplayed(t *testing.T) {
@@ -91,7 +91,7 @@ func TestSessionSwitchShowsItsCommand(t *testing.T) {
 	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, nsSession), contracts.RoleOperator, switching)); err != nil {
 		t.Fatal(err)
 	}
-	h := &hub{reg: reg}
+	h := testHub(t, hubNeeds{reg: reg})
 	if got := shownFor(t, h, "session", "switch", "--cmd", "banyan"); got != "session switch --cmd banyan" {
 		t.Fatalf("displayed subject = %q, want the command whole", got)
 	}

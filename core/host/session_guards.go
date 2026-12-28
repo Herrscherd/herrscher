@@ -17,8 +17,8 @@ const (
 	verbSetBudget = "session set-budget"
 )
 
-func (h *hub) guardSessionCall(ctx context.Context, session string, path []string, input contracts.Input, args []string) error {
-	if guarded, err := h.connectors.Guard(ctx, session, path, input, args); guarded {
+func (d *frontDoor) guardSessionCall(ctx context.Context, session string, path []string, input contracts.Input, args []string) error {
+	if guarded, err := d.connectors.Guard(ctx, session, path, input, args); guarded {
 		if refused, proposeOnly := errors.AsType[*connectorcmd.ProposeOnlyError](err); proposeOnly {
 			return admission.Denied(refused.Reason)
 		}
@@ -30,7 +30,7 @@ func (h *hub) guardSessionCall(ctx context.Context, session string, path []strin
 			return admission.Denied(err.Error())
 		}
 	case verbSetBudget:
-		return withinParentBudget(h.budget, session, input)
+		return withinParentBudget(d.budget, session, input)
 	}
 	return nil
 }
@@ -45,6 +45,6 @@ func clippedSubject(subject string) string {
 	return string(runes[:announcedSubjectRunes]) + "…"
 }
 
-func (h *hub) announce(session string, notice contracts.Notice) {
-	h.sessions.notices.Announce(session, notice)
+func (d *frontDoor) announce(session string, notice contracts.Notice) {
+	d.sessions.notices.Announce(session, notice)
 }

@@ -22,8 +22,7 @@ func TestRestartWithResumeKeepsOldTokenAndMarkOnDiskWhenPersistFails(t *testing.
 	}
 	statesavestest.Block(t, path)
 	partDir := t.TempDir()
-	h := newHub(st, &stubBridges{}, nil, partDir, nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow, withWarnings(io.Discard))
-	h.runtime = isolatedRuntimeDir(t)
+	h := newHub(hubNeeds{store: st, bridges: &stubBridges{}, partDir: partDir, approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, warnings: io.Discard, runtime: isolatedRuntimeDir(t)})
 
 	if err := h.RestartWithResume(name, "new"); err == nil {
 		t.Fatal("RestartWithResume succeeded although the state could not be saved")

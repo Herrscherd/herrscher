@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -11,7 +10,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -132,7 +130,7 @@ func TestPickRoutesApprovalValuesAwayFromTheBackend(t *testing.T) {
 			done <- d
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID
-		if !testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, approvals: approvalTab, sessions: sessionTab}).Pick("s-no-driver", approvalview.Pick(id, approvaldesk.Refused)) {
+		if !testHub(t, hubNeeds{approvals: approvalTab, sessions: sessionTab}).Pick("s-no-driver", approvalview.Pick(id, approvaldesk.Refused)) {
 			t.Fatal("an approval pick must be handled even with no live driver")
 		}
 		if d := <-done; d != approval.Deny {

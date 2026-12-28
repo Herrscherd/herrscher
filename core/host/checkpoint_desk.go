@@ -13,18 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
-type launcherKey struct{}
-
-func withLauncher(ctx context.Context, launcher sessionstore.Launcher) context.Context {
-	return context.WithValue(ctx, launcherKey{}, launcher)
-}
-
-func launcherFrom(ctx context.Context) (sessionstore.Launcher, bool) {
-	launcher, ok := ctx.Value(launcherKey{}).(sessionstore.Launcher)
-	return launcher, ok && launcher != nil
-}
-
-func newRewindDesk(store *state.State, sessions *sessionTable, models *modelcatalog.Discovery) *rewind.Desk {
+func newRewindDesk(store *state.State, sessions *sessionTable, models *modelcatalog.Discovery, launcher sessionstore.Launcher) *rewind.Desk {
 	return rewind.NewDesk(rewind.Needs{
 		Messages:  sessions.messages,
 		Store:     &sessions.checkpoints,
@@ -33,9 +22,8 @@ func newRewindDesk(store *state.State, sessions *sessionTable, models *modelcata
 		Conversations: func(session rewind.Session) (conversation.Store, error) {
 			return conversationsOf(models, session)
 		},
-		Daemon: func(ctx context.Context) (rewind.Daemon, bool) {
-			launcher, running := launcherFrom(ctx)
-			return sessionstore.Rewinder{Store: store, Launcher: launcher}, running
+		Daemon: func(context.Context) (rewind.Daemon, bool) {
+			return sessionstore.Rewinder{Store: store, Launcher: launcher}, launcher != nil
 		},
 	})
 }
@@ -57,14 +45,14 @@ type checkpointTaker interface {
 	Take(ctx context.Context, session rewind.Session, turn, text string) error
 }
 
-func (h *hub) takeCheckpoint(ctx context.Context, sess state.Session, turnID, text string) {
+func (r *turnRecords) takeCheckpoint(ctx context.Context, sess state.Session, turnID, text string) {
 	session := sessionstore.RewoundOf(sess)
 	if !session.Checkpointable() {
 		return
 	}
-	end := h.sessions.persists.Begin()
+	end := r.sessions.persists.Begin()
 	defer end()
-	if err := h.checkpoints.Take(ctx, session, turnID, text); err != nil {
-		warnLiveCaused(h.messages, h.warnings, h.languages.session(sess.Name), err, clitext.WarnSessionCheckpoint, map[string]any{clitext.ParamName: sess.Name})
+	if err := r.checkpoints.Take(ctx, session, turnID, text); err != nil {
+		warnLiveCaused(r.messages, r.warnings, r.languages.session(sess.Name), err, clitext.WarnSessionCheckpoint, map[string]any{clitext.ParamName: sess.Name})
 	}
 }

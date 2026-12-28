@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"path/filepath"
 	"testing"
 	"time"
@@ -37,7 +36,7 @@ func mcpRouteRegistry(t *testing.T) *cli.Registry {
 func mcpRouteHub(t *testing.T) *hub {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: mcpCommandsOver(t, st)})
+	return testHub(t, hubNeeds{store: st, reg: mcpCommandsOver(t, st)})
 }
 
 func TestMCPWeightDoesNotWaitForTheDispatchLock(t *testing.T) {

@@ -7,7 +7,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/access/sessiontoken"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
@@ -25,7 +24,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/dayrelief"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
-	"github.com/Herrscherd/herrscher/core/internal/session/mention"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -64,12 +62,10 @@ type sessionTable struct {
 	agreements agreementBook
 	clock      func() time.Time
 
-	checkpoints   checkpoint.Store
-	persists      *inflight.Writes
-	arrivals      *signinwait.Arrivals
-	turnWaits     *signinwait.Failures
-	readAdmission func(ctx context.Context, session string) error
-	routes        mention.Resolver
+	checkpoints checkpoint.Store
+	persists    *inflight.Writes
+	arrivals    *signinwait.Arrivals
+	turnWaits   *signinwait.Failures
 
 	tokens sessiontoken.Book
 
@@ -236,11 +232,4 @@ func (t *sessionTable) remindApproval(ctx context.Context, session, approvalID s
 	if driver := t.Asking(session); driver != nil {
 		remindApproval(ctx, driver, approvalID)
 	}
-}
-
-func (t *sessionTable) admitRead(ctx context.Context, session string) error {
-	if t.readAdmission == nil {
-		return &admission.DeniedError{}
-	}
-	return t.readAdmission(ctx, session)
 }

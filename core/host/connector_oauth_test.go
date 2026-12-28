@@ -304,7 +304,7 @@ func TestAnOAuthAddIsRefusedForAHumanWhoMayNotAsk(t *testing.T) {
 			t.Fatal(err)
 		}
 		ctx := contracts.WithPrincipal(t.Context(), claim.principal)
-		if _, err := rig.hub.authorize(ctx, []string{"alpha", "add", "box", "--kind", "oauth", "--agents", "read"}); err == nil {
+		if _, err := rig.hub.door.authorize(ctx, []string{"alpha", "add", "box", "--kind", "oauth", "--agents", "read"}); err == nil {
 			t.Fatalf("%s as %s: an oauth add was admitted", claim.principal, claim.role)
 		}
 		if pending := rig.approvals.Waiting(); len(pending) != 0 {

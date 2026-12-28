@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -38,7 +37,7 @@ func TestInterruptedTurnWithoutOutputShowsTheNoticeInHistory(t *testing.T) {
 	partDir := t.TempDir()
 	finishTurn(t, transcriptOnly(partDir), "", contracts.TurnInterrupted)
 
-	h := testHub(t, &hub{messages: clitext.NewMessages(), partDir: partDir, infos: testInfos(nil, partDir)})
+	h := testHub(t, hubNeeds{partDir: partDir, infos: testInfos(nil, partDir)})
 	lines := h.Scrollback("main")
 	if len(lines) != 2 || lines[1].Notice == nil || lines[1].Notice.Code != contracts.CodeTurnInterrupted {
 		t.Fatalf("scrollback = %+v, want the question then the interruption notice", lines)
@@ -53,7 +52,7 @@ func TestInterruptedTurnWithPartialOutputKeepsItAndRecordsTheInterruption(t *tes
 	if len(entries) != 3 || entries[1].Role != "assistant" || entries[1].Text != "half a thought" || entries[2].Kind != transcripts.KindTurnInterrupted {
 		t.Fatalf("transcript = %+v, want the question, the partial reply then the interruption", entries)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), partDir: partDir, infos: testInfos(nil, partDir)})
+	h := testHub(t, hubNeeds{partDir: partDir, infos: testInfos(nil, partDir)})
 	lines := h.Scrollback("main")
 	if len(lines) != 3 || lines[1].Text != "half a thought" || lines[2].Notice == nil {
 		t.Fatalf("scrollback = %+v, want the question, the partial reply then the interruption notice", lines)

@@ -23,19 +23,8 @@ func TestOpeningASessionReportsACommandSocketItCannotOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	daemontest.Handle(t, daemonlink.SessionCommandPath(layout, "", name), hangUp)
-	h := newHub(
-		state.NewState(filepath.Join(t.TempDir(), "state.json")),
-		&stubBridges{},
-		nil,
-		t.TempDir(),
-		nil,
-		nil,
-		testApprovals(t),
-		idleTable(),
-		config.PluginWritesAllow,
-	)
-	h.runtime = layout
-	_, err := h.openSession(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation"})
+	h := newHub(hubNeeds{store: state.NewState(filepath.Join(t.TempDir(), "state.json")), bridges: &stubBridges{}, partDir: t.TempDir(), approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, runtime: layout})
+	_, err := h.rooms.open(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation"})
 	if !isTaken(err) {
 		t.Fatalf("opening with a taken command socket = %v, want the socket another daemon serves", err)
 	}

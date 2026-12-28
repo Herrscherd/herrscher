@@ -44,7 +44,7 @@ func projectJoin() []string {
 }
 
 func hubRefusal(ctx context.Context, h *hub, args []string) (authz.RefusalKind, bool) {
-	_, err := h.authorize(ctx, args)
+	_, err := h.door.authorize(ctx, args)
 	refusal, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed {
 		return authz.RefusalNone, false
@@ -57,7 +57,7 @@ func TestAViewerReadsTheMountedProjectsAndWritesNothing(t *testing.T) {
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "viewer", "chat:2": "member"}), reg)
 	for _, args := range projectReads() {
 		for _, principal := range []string{"chat:1", "chat:2"} {
-			if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
+			if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
 				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 			}
 		}
@@ -76,7 +76,7 @@ func TestAViewerReadsTheMountedProjectsAndWritesNothing(t *testing.T) {
 func TestAViewerJoinsAProjectThroughTheMountedLeaf(t *testing.T) {
 	reg := productionRegistry(t)
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "viewer"}), reg)
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), projectJoin()); err != nil {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), projectJoin()); err != nil {
 		t.Fatalf("a viewer was refused project join through the hub: %v", err)
 	}
 	if routing := mountedRoute(t, reg, projectJoin()[:2]); !routing.writes || routing.daemon != contracts.DaemonIfRunning {
@@ -89,7 +89,7 @@ func TestAMemberChangesAProjectButOnlyAnOperatorCreatesOneOrMovesItsRepositories
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "member", "chat:2": "operator"}), reg)
 	member := contracts.WithPrincipal(context.Background(), "chat:1")
 	for _, args := range projectMemberWrites() {
-		if _, err := h.authorize(member, args); err != nil {
+		if _, err := h.door.authorize(member, args); err != nil {
 			t.Fatalf("a member was refused %v through the hub: %v", args[:2], err)
 		}
 	}
@@ -98,7 +98,7 @@ func TestAMemberChangesAProjectButOnlyAnOperatorCreatesOneOrMovesItsRepositories
 		if !typed || kind != authz.RefusalNeedsRole {
 			t.Fatalf("a member running %v: refusal = %v, want needs-role", args[:2], kind)
 		}
-		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), args); err != nil {
+		if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), args); err != nil {
 			t.Fatalf("an operator was refused %v through the hub: %v", args[:2], err)
 		}
 		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != contracts.DaemonIfRunning {
@@ -112,7 +112,7 @@ func TestASessionListsTheMountedProjectsAndNeverRunsAnotherProjectVerb(t *testin
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHubOver(t, st, reg)
 	list := []string{"project", "list"}
-	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), list); err != nil {
+	if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), list); err != nil {
 		t.Fatalf("a session was refused project list through the hub: %v", err)
 	}
 	if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), h, list); !typed || kind != authz.RefusalNeverForSession {

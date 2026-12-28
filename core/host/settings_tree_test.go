@@ -41,7 +41,7 @@ func TestEachHumanRoleReachesTheSettingsLeavesItsRoleCovers(t *testing.T) {
 	}
 	for _, tc := range cases {
 		ctx := contracts.WithPrincipal(context.Background(), tc.principal)
-		if _, err := h.authorize(ctx, settingsDescribe()); err != nil {
+		if _, err := h.door.authorize(ctx, settingsDescribe()); err != nil {
 			t.Fatalf("%s was refused settings describe through the hub: %v", tc.principal, err)
 		}
 		wantSettingsDecision(ctx, t, h, settingsGet(), tc.reads)
@@ -79,7 +79,7 @@ func TestNoSessionNorStewardReadsOrSetsAPluginSettingEvenByApproval(t *testing.T
 		holder authz.Holder
 	}{{"revue", authz.Agent()}, {"lead", authz.Steward()}} {
 		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session.name))
-		if _, err := h.authorize(ctx, settingsDescribe()); err != nil {
+		if _, err := h.door.authorize(ctx, settingsDescribe()); err != nil {
 			t.Fatalf("session %q was refused settings describe through the hub: %v", session.name, err)
 		}
 		for _, args := range [][]string{settingsGet(), settingsSet()} {

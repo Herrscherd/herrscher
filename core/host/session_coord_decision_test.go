@@ -44,7 +44,7 @@ func judgedByTheTree(ctx context.Context, t *testing.T, h *hub, args []string) (
 	if _, _, ok := h.reg.Index().Resolve(args); !ok {
 		t.Fatalf("%v does not resolve in the mounted tree, the decision would be vacuous", args)
 	}
-	return h.authorize(ctx, args)
+	return h.door.authorize(ctx, args)
 }
 
 func admittedWithoutAQuestion(ctx context.Context, t *testing.T, h *hub, args []string) error {

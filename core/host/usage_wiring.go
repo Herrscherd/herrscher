@@ -34,16 +34,16 @@ func usageDir(partDir string) string {
 	return filepath.Join(partDir, "usage")
 }
 
-func (h *hub) recordUsage(ctx context.Context, sess state.Session, records []usage.Record) {
-	h.recordUsageWith(ctx, h.sessions.persists, sess, records)
+func (r *turnRecords) recordUsage(ctx context.Context, sess state.Session, records []usage.Record) {
+	r.recordUsageWith(ctx, r.sessions.persists, sess, records)
 }
 
-func (h *hub) recordUsageWith(ctx context.Context, persists *inflight.Writes, sess state.Session, records []usage.Record) {
-	h.usageLedger().record(ctx, persists, h.languages.session(sess.Name), sess, records)
+func (r *turnRecords) recordUsageWith(ctx context.Context, persists *inflight.Writes, sess state.Session, records []usage.Record) {
+	r.usageLedger().record(ctx, persists, r.languages.session(sess.Name), sess, records)
 }
 
-func (h *hub) usageLedger() usageLedger {
-	return usageLedger{partDir: h.partDir, current: h.st, messages: h.messages, warnings: h.warnings, log: h.log}
+func (r *turnRecords) usageLedger() usageLedger {
+	return usageLedger{partDir: r.partDir, current: r.store, messages: r.messages, warnings: r.warnings, log: r.log}
 }
 
 type usageLedger struct {

@@ -62,7 +62,7 @@ func TestHubResumeRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 		t.Fatal(err)
 	}
 	hosts := &resumeHosts{allowed: "app"}
-	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow, withMachines(hosts))
+	h := newHub(hubNeeds{store: st, bridges: &stubBridges{}, partDir: t.TempDir(), approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, machines: hosts})
 	if err := h.Resume("api"); !errors.Is(err, errResumeProject) {
 		t.Fatalf("a resume of a session whose project the host no longer takes must be refused, got %v", err)
 	}
@@ -80,7 +80,7 @@ func TestHubResumeWaitingForARoomEndsWhenTheHubStops(t *testing.T) {
 		t.Fatal(err)
 	}
 	lifetime, stop := context.WithCancel(t.Context())
-	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow, withLifetime(lifetime), withMachines(stallHosts{}))
+	h := newHub(hubNeeds{store: st, bridges: &stubBridges{}, partDir: t.TempDir(), approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, stopped: lifetime.Done(), machines: stallHosts{}})
 	stop()
 	if err := h.Resume("parked"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("a resume waiting for a place must end when the hub stops, got %v", err)

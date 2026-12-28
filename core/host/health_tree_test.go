@@ -19,10 +19,10 @@ func TestAViewerRunsTheMountedHealthLeafAndWritesNothing(t *testing.T) {
 	}
 	viewer := contracts.WithPrincipal(context.Background(), "chat:1")
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "viewer"}), reg)
-	if _, err := h.authorize(viewer, []string{"health"}); err != nil {
+	if _, err := h.door.authorize(viewer, []string{"health"}); err != nil {
 		t.Fatalf("a viewer was refused health through the hub: %v", err)
 	}
-	if _, err := h.authorize(viewer, []string{"session", "send"}); err == nil {
+	if _, err := h.door.authorize(viewer, []string{"session", "send"}); err == nil {
 		t.Fatal("a viewer sent into a session through the hub")
 	}
 	if route := mountedRoute(t, reg, []string{"health"}); route.writes {

@@ -109,12 +109,14 @@ type coordinationWorld struct {
 	worktrees coordination.Worktrees
 	journal   *workerJournal
 	inbox     coordination.Inbox
+	cohorts   *coordination.Cohorts
 }
 
 func newCoordinationWorld(lifecycle coordinationview.Lifecycle, sessions ...state.Session) *coordinationWorld {
 	journal := &workerJournal{}
 	return &coordinationWorld{
 		sessions:  sessions,
+		cohorts:   coordination.NewCohorts(),
 		agents:    fakeAgents{known: map[string]bool{"scripter": true}},
 		lifecycle: lifecycle,
 		worktrees: fakeWorktrees{},
@@ -138,6 +140,7 @@ func (w *coordinationWorld) coordinator() *coordination.Coordinator {
 		Worktrees: w.worktrees,
 		Postures:  coordinationview.Postures{Gates: ungatedBackend, Standing: func() string { return "bypass" }, Assign: w.journal.setPosture},
 		Inbox:     w.inbox,
+		Cohorts:   w.cohorts,
 	})
 }
 

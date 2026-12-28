@@ -55,7 +55,7 @@ func requireDecision(t *testing.T, reg *cli.Registry, argv []string, holder auth
 		ctx, roles = authz.WithPrincipal(context.Background(), authz.SessionPrincipal("alpha")), nil
 	}
 	st := authzState(t, []state.Session{{Name: "alpha"}}, roles)
-	_, err := authzHubOver(t, st, reg).authorize(ctx, argv)
+	_, err := authzHubOver(t, st, reg).door.authorize(ctx, argv)
 	if _, refused := errors.AsType[*admission.DeniedError](err); !admitted && !refused {
 		t.Fatalf("%s on %v: not an access refusal: %v", holder, argv, err)
 	}

@@ -463,9 +463,9 @@ func TestReportCancelledWhileTheDeliveryGateIsHeldLeavesNoMark(t *testing.T) {
 		t.Fatal("the cancelled report waited for the gate instead of giving up")
 	}
 
-	c.cohorts.mu.Lock()
-	marked := c.cohorts.reported["lead"]["w2"]
-	c.cohorts.mu.Unlock()
+	c.Cohorts.mu.Lock()
+	marked := c.Cohorts.reported["lead"]["w2"]
+	c.Cohorts.mu.Unlock()
 	if marked {
 		t.Fatal("w2 is marked as delivered although its report was cancelled")
 	}

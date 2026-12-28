@@ -6,8 +6,6 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
-	"github.com/Herrscherd/herrscher/core/internal/session/presence"
-	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
@@ -42,18 +40,6 @@ func (b *stubBridges) Stopping(name string) <-chan struct{} {
 	return b.stopping(name)
 }
 
-func seatTestPresence(t *testing.T, h *hub, bridges presence.Bridges) {
-	t.Helper()
-	if h.listenedSessions == nil {
-		h.listenedSessions = make(map[string]struct{})
-	}
-	if h.teardownGrace == 0 {
-		h.teardownGrace = defaultTeardownGrace
-	}
-	h.presence = h.newPresence(bridges, sessionstore.Presence{Claim: noResumeClaim}, nil)
-	t.Cleanup(h.presence.StopLive)
-}
-
 const absentBridge = "/nonexistent/herrscher"
 
 func idleBridges(layout RuntimeLayout) func(*provision.Desk) supervisor.Needs {
@@ -68,5 +54,5 @@ func idleSupervisor(ctx context.Context, t *testing.T) *supervisor.Supervisor {
 }
 
 func failuresOf(h *hub) sessionFailures {
-	return newSessionFailures(h.st, h.sessions, h.languages, h.shells)
+	return newSessionFailures(h.st, h.sessions, h.languages, h.rooms.shells)
 }

@@ -19,10 +19,10 @@ func (c *Coordinator) Seal(_ context.Context, req contracts.SealRequest) (string
 	if req.Expected <= 0 {
 		return "", errSealExpectedPositive
 	}
-	if cohort := c.cohorts.size(sessions, req.FromSession); req.Expected < cohort {
+	if cohort := c.Cohorts.size(sessions, req.FromSession); req.Expected < cohort {
 		return "", c.failure(&sealBelowCohortError{Expected: req.Expected, Cohort: cohort}, clitext.SealRefused)
 	}
-	c.cohorts.seal(req.FromSession, req.Expected)
+	c.Cohorts.seal(req.FromSession, req.Expected)
 	return req.FromSession, nil
 }
 
@@ -34,7 +34,7 @@ func (c *Coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 	if !found {
 		return "", c.failure(&unknownWorkerError{Name: req.FromSession}, clitext.ReportWrap)
 	}
-	if c.cohorts.holdsOrphan(worker.Name, worker.Incarnation) {
+	if c.Cohorts.holdsOrphan(worker.Name, worker.Incarnation) {
 		return "", c.failure(&OrphanReportError{Session: worker.Name}, clitext.ReportWrap)
 	}
 	if worker.Parent == "" {
@@ -51,15 +51,15 @@ func (c *Coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 	if err != nil {
 		return "", c.failure(err, clitext.ReportWrap)
 	}
-	leave, err := c.cohorts.deliveryTo(lead.Name).enter(ctx)
+	leave, err := c.Cohorts.deliveryTo(lead.Name).enter(ctx)
 	if err != nil {
 		return "", c.failure(&deliveryTimeoutError{Role: roleParent, Name: lead.Name}, clitext.ReportWrap)
 	}
 	defer leave()
 
-	standing := c.cohorts.report(lead.Name, worker.Name)
+	standing := c.Cohorts.report(lead.Name, worker.Name)
 	if !standing.sealed {
-		standing.expected = c.cohorts.size(sessions, lead.Name)
+		standing.expected = c.Cohorts.size(sessions, lead.Name)
 	}
 	text := c.reportText(lead, clitext.Params{
 		clitext.ParamWorker:  worker.Name,
@@ -70,7 +70,7 @@ func (c *Coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 	}, standing)
 	if !c.deliver(ctx, lead.Name, text, messageFrom(worker.Name, exchange.Report)) {
 		if !standing.again {
-			c.cohorts.takeBackReport(lead.Name, worker.Name)
+			c.Cohorts.takeBackReport(lead.Name, worker.Name)
 		}
 		return "", c.failure(&deliveryTimeoutError{Role: roleParent, Name: lead.Name}, clitext.ReportWrap)
 	}

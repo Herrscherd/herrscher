@@ -45,8 +45,8 @@ func TestFanOutSealsToCohortSize(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("fanout: %v", err)
 	}
-	if c.cohorts.expected["lead"] != 3 {
-		t.Fatalf("cohorte devrait être scellée à 3, got %d", c.cohorts.expected["lead"])
+	if c.Cohorts.expected["lead"] != 3 {
+		t.Fatalf("cohorte devrait être scellée à 3, got %d", c.Cohorts.expected["lead"])
 	}
 }
 
@@ -63,7 +63,7 @@ func TestFanOutUnknownAgent(t *testing.T) {
 	if cr.spec.Name != "" {
 		t.Fatal("aucune session ne devrait être créée")
 	}
-	if _, ok := c.cohorts.expected["lead"]; ok {
+	if _, ok := c.Cohorts.expected["lead"]; ok {
 		t.Fatal("aucun scellage sur agent inconnu")
 	}
 }
@@ -105,7 +105,7 @@ func TestFanOutDirtyLeadSpawnsNone(t *testing.T) {
 	if len(spawned) != 0 {
 		t.Fatalf("aucun worker sur lead sale, got %v", spawned)
 	}
-	if _, ok := c.cohorts.expected["lead"]; ok {
+	if _, ok := c.Cohorts.expected["lead"]; ok {
 		t.Fatal("aucun scellage quand rien n'est spawné")
 	}
 }
@@ -127,8 +127,8 @@ func TestFanOutPartialSealsToSpawned(t *testing.T) {
 	if len(spawned) != 1 {
 		t.Fatalf("un seul worker devrait survivre, got %v", spawned)
 	}
-	if c.cohorts.expected["lead"] != 1 {
-		t.Fatalf("scellage devrait suivre le réel (1), got %d", c.cohorts.expected["lead"])
+	if c.Cohorts.expected["lead"] != 1 {
+		t.Fatalf("scellage devrait suivre le réel (1), got %d", c.Cohorts.expected["lead"])
 	}
 }
 
@@ -146,7 +146,7 @@ func TestFanOutIncludesPreexistingCohort(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("fanout: %v", err)
 	}
-	if c.cohorts.expected["lead"] != 3 {
-		t.Fatalf("cohort sealed to %d, want 3 (the one already there and the two launched)", c.cohorts.expected["lead"])
+	if c.Cohorts.expected["lead"] != 3 {
+		t.Fatalf("cohort sealed to %d, want 3 (the one already there and the two launched)", c.Cohorts.expected["lead"])
 	}
 }

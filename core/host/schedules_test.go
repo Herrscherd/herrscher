@@ -21,10 +21,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func testScheduleRegistry(t *testing.T, st *state.State, slot *schedulerSlot) *cli.Registry {
+func testScheduleRegistry(t *testing.T, st *state.State, live serving) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountScheduleFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, fakeAgents{known: map[string]bool{"scout": true}}, slot); err != nil {
+	if err := mountScheduleFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, fakeAgents{known: map[string]bool{"scout": true}}, live.fireSchedule); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
 	return reg
@@ -32,7 +32,7 @@ func testScheduleRegistry(t *testing.T, st *state.State, slot *schedulerSlot) *c
 
 func scheduleAs(t *testing.T, st *state.State, principal string, args ...string) error {
 	t.Helper()
-	_, err := testScheduleRegistry(t, st, &schedulerSlot{}).Dispatch(withPrincipal(authz.Principal{ID: principal}), append([]string{schedulecmd.FamilyName}, args...))
+	_, err := testScheduleRegistry(t, st, serving{}).Dispatch(withPrincipal(authz.Principal{ID: principal}), append([]string{schedulecmd.FamilyName}, args...))
 	return err
 }
 
@@ -84,8 +84,8 @@ func TestScheduleRunReachesTheSchedulerOfTheDaemon(t *testing.T) {
 		handed = append(handed, session+"|"+task)
 		return true
 	}
-	slot := &schedulerSlot{sched: newHostScheduler(st, creator, seed, time.Now, time.Minute, slog.New(slog.DiscardHandler))}
-	if _, err := testScheduleRegistry(t, st, slot).Dispatch(WithLocalOperator(t.Context()), []string{"schedule", "run", "--name", "digest"}); err != nil {
+	live := serving{schedules: newHostScheduler(st, creator, seed, time.Now, time.Minute, slog.New(slog.DiscardHandler))}
+	if _, err := testScheduleRegistry(t, st, live).Dispatch(WithLocalOperator(t.Context()), []string{"schedule", "run", "--name", "digest"}); err != nil {
 		t.Fatalf("schedule run: %v", err)
 	}
 	if len(creator.specs) != 1 || creator.specs[0].Name != "schedule-digest" || creator.specs[0].Agent != "scout" || creator.specs[0].Project != "shop" {

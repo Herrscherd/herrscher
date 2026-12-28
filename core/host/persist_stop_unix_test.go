@@ -25,7 +25,7 @@ import (
 
 func makeBlockingTranscript(t *testing.T, h *hub, name string) string {
 	t.Helper()
-	path := transcripts.Path(h.partDir, name)
+	path := transcripts.Path(h.records.partDir, name)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func unblockTranscript(path string) {
 
 func startBlockedTranscriptWrite(t *testing.T, h *hub, name string) <-chan struct{} {
 	t.Helper()
-	sink := h.liveSink(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"})
+	sink := h.records.liveSink(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"})
 	written := make(chan struct{})
 	go func() {
 		defer close(written)
@@ -193,10 +193,10 @@ func TestStopWaitsForACheckpointInFlight(t *testing.T) {
 	name := "persist-" + turn.NewID()
 	h := newInflightHub(t, name, time.Minute, io.Discard)
 	taking := newBlockingCheckpoints()
-	h.checkpoints = taking
+	h.records.checkpoints = taking
 	t.Cleanup(taking.unblock)
 	sess := state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "inc_test", ChannelID: "c1", Worktree: t.TempDir()}
-	taken := warntest.Background(func() { h.takeCheckpoint(t.Context(), sess, "turn-1", "texte") })
+	taken := warntest.Background(func() { h.records.takeCheckpoint(t.Context(), sess, "turn-1", "texte") })
 	select {
 	case <-taking.entered:
 	case <-time.After(5 * time.Second):
@@ -220,12 +220,12 @@ func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
 	h := newInflightHub(t, name, time.Minute, warnings)
 	h.presence.StopLive()
 	h.sessions.persists.Stop()
-	if err := os.MkdirAll(filepath.Dir(transcripts.Path(h.partDir, name)), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(transcripts.Path(h.records.partDir, name)), 0o700); err != nil {
 		t.Fatal(err)
 	}
 
 	for range 2 {
-		if err := h.trail.Write(name, transcripts.Entry{Role: "user", Text: "tardive"}); err != nil {
+		if err := h.records.trail.Write(name, transcripts.Entry{Role: "user", Text: "tardive"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -233,7 +233,7 @@ func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
 	if got := strings.Count(warnings.String(), persistOverrunText(h)); got != 1 {
 		t.Fatalf("a write started after the deadline was announced %d times, want exactly once: %q", got, warnings.String())
 	}
-	landed := transcripts.Read(discardLogger(), transcripts.Path(h.partDir, name), 10)
+	landed := transcripts.Read(discardLogger(), transcripts.Path(h.records.partDir, name), 10)
 	if len(landed) != 2 {
 		t.Fatalf("the writes started after the deadline left %d entries in the transcript, want 2: they are performed, not cut", len(landed))
 	}
@@ -246,16 +246,17 @@ func awaitPersistWriteInFlight(t *testing.T, h *hub) {
 	})
 }
 
-func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.Writer, opts ...hubOption) *hub {
+func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.Writer, opts ...func(*hubNeeds)) *hub {
 	t.Helper()
 	layout := isolatedRuntimeDir(t)
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	sessions := idleTable()
-	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), sessions, config.PluginWritesAllow, append([]hubOption{withWarnings(warnings), withTeardownGrace(grace)}, opts...)...)
-	h.runtime = layout
+	h := newHub(adjusted(hubNeeds{
+		store: st, bridges: &stubBridges{}, partDir: t.TempDir(), approvals: testApprovals(t), sessions: idleTable(),
+		writes: config.PluginWritesAllow, warnings: warnings, teardownGrace: grace, runtime: layout,
+	}, opts))
 	t.Cleanup(h.sink.Close)
 	t.Cleanup(h.presence.StopLive)
 	return h

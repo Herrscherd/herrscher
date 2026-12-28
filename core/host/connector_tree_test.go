@@ -70,7 +70,7 @@ func TestConnectorLeavesAdmitTheirHoldersThroughTheHub(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := h.authorize(tc.who(), []string{deskFamily, tc.verb})
+			_, err := h.door.authorize(tc.who(), []string{deskFamily, tc.verb})
 			if tc.admitted {
 				if err != nil {
 					t.Fatalf("%s %s: refused: %v", tc.name, tc.verb, err)

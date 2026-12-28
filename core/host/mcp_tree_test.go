@@ -51,7 +51,7 @@ func mcpRolesHub(t *testing.T) (*hub, *cli.Registry) {
 func checkLeafRoles(t *testing.T, h *hub, args, allowed, refused []string) {
 	t.Helper()
 	for _, principal := range allowed {
-		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
+		if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
 			t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 		}
 	}
@@ -125,7 +125,7 @@ func TestASessionPutsTheOperatorMCPLeavesToTheOperatorWhileAStewardRunsThem(t *t
 		if !authz.Escalable(request, authz.Agent()) {
 			t.Fatalf("a session's %v is not put to the operator", args[:2])
 		}
-		admitted, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
+		admitted, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
 		if err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}

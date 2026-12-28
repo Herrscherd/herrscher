@@ -80,21 +80,6 @@ func (options Options) healthNeeds(src healthSources) healthcheck.Needs {
 	}
 }
 
-type healthSource struct {
-	suite *healthcheck.Suite
-}
-
-func (s *healthSource) bind(suite *healthcheck.Suite) {
-	s.suite = suite
-}
-
-func (s *healthSource) check(ctx context.Context, request healthcheck.Request) (health.Snapshot, error) {
-	if s == nil || s.suite == nil {
-		return health.Snapshot{}, errHealthNotReady
-	}
-	return s.suite.Run(ctx, request), nil
-}
-
 func servedDaemon(layout runtimedir.Layout, instanceID string) health.Daemon {
 	return health.Daemon{PID: os.Getpid(), Started: time.Now(), Socket: daemonlink.CommandPath(layout, instanceID), Version: daemonVersion()}
 }

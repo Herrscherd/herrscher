@@ -8,7 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 )
 
@@ -28,36 +28,41 @@ func discardLogger() *slog.Logger {
 	return slog.New(slog.DiscardHandler)
 }
 
-func testHub(t *testing.T, h *hub) *hub {
-	t.Helper()
-	return testHubLogged(t, h, discardLogger())
+func adjusted(needs hubNeeds, adjustments []func(*hubNeeds)) hubNeeds {
+	for _, adjust := range adjustments {
+		adjust(&needs)
+	}
+	return needs
 }
 
-func testHubLogged(t *testing.T, h *hub, logger *slog.Logger) *hub {
+func askingThrough(asked *consent.Broker) func(*hubNeeds) {
+	return func(needs *hubNeeds) { needs.asked = asked }
+}
+
+func testHub(t *testing.T, needs hubNeeds) *hub {
 	t.Helper()
-	if h.sessions == nil {
-		h.sessions = newSessionTable(tableNeeds{messages: h.messages})
+	return testHubLogged(t, needs, discardLogger())
+}
+
+func testHubLogged(t *testing.T, needs hubNeeds, logger *slog.Logger) *hub {
+	t.Helper()
+	if needs.sessions == nil {
+		needs.sessions = idleTable()
 	}
-	h.languages.store = h.st
-	h.bindSessionState()
-	if h.accessAsked == nil {
-		h.accessAsked = func(string) bool { return false }
+	if needs.warnings == nil {
+		needs.warnings = io.Discard
 	}
-	if h.turnPushes == nil {
-		h.turnPushes = sessiongit.NewTurnPushes(sessionCheckouts{store: h.st}, sessionRemoteLimit, logger)
+	if needs.bridges == nil {
+		needs.bridges = &stubBridges{}
 	}
-	if h.warnBudget == 0 {
-		h.warnBudget = warnsink.WriteBudget
+	if needs.runtime == (RuntimeLayout{}) {
+		needs.runtime = isolatedRuntimeDir(t)
 	}
-	out := h.warnings
-	if out == nil {
-		out = io.Discard
-	}
-	h.sink = warnsink.New(out, warnsink.Lines{Lost: englishLostLine(h.messages), StillRunning: func() string { return englishStillRunningLine(h.messages) }}, logger, h.warnBudget)
-	h.warnings = h.sink
-	t.Cleanup(func() { closeHubSink(t, h) })
-	seatTestPresence(t, h, &stubBridges{})
-	return h
+	needs.log = logger
+	created := newHub(needs)
+	t.Cleanup(func() { closeHubSink(t, created) })
+	t.Cleanup(created.presence.StopLive)
+	return created
 }
 
 func closeHubSink(t *testing.T, h *hub) {

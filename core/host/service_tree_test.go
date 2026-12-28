@@ -27,7 +27,7 @@ func TestOnlyAnOperatorRestartsOrRebuildsTheDaemonThroughTheMountedServiceLeaves
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "member", "chat:4": "viewer"}), reg)
 	for _, args := range serviceVerbs() {
 		for _, principal := range []string{"chat:1", "chat:2"} {
-			if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
+			if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
 				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 			}
 		}
@@ -50,7 +50,7 @@ func TestASessionAloneIsRefusedAServiceLeafAndAStewardRunsIt(t *testing.T) {
 		if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), h, args); !typed || kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session running %v: refusal = %v, want session-alone", args[:2], kind)
 		}
-		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args); err != nil {
+		if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args); err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
 	}
@@ -65,25 +65,23 @@ func stewardsHub(t *testing.T, stewards ...string) (*hub, *state.State) {
 		roles[authz.SessionPrefix+name] = "steward"
 	}
 	st := authzState(t, sessions, roles)
-	h := authzHubOver(t, st, productionRegistry(t))
-	h.selfRestarts = newSelfRestarts(st)
-	return h, st
+	return authzHubOver(t, st, productionRegistry(t), func(needs *hubNeeds) { needs.selfRestarts = newSelfRestarts(st) }), st
 }
 
 func TestAStewardRestartsTheDaemonOncePerWindowThroughEitherServiceLeaf(t *testing.T) {
 	for _, args := range serviceVerbs() {
 		h, _ := stewardsHub(t, "lead")
 		steward := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
-		if _, err := h.authorize(steward, args); err != nil {
+		if _, err := h.door.authorize(steward, args); err != nil {
 			t.Fatalf("the steward's first %v was refused: %v", args[:2], err)
 		}
 		for _, again := range serviceVerbs() {
 			var denied *admission.DeniedError
-			if _, err := h.authorize(steward, again); !errors.As(err, &denied) {
+			if _, err := h.door.authorize(steward, again); !errors.As(err, &denied) {
 				t.Fatalf("after %v, the steward's %v inside the window gave %v, want a refusal", args[:2], again[:2], err)
 			}
 		}
-		if _, err := h.authorize(steward, []string{"set", "lang", "--lang", "fr"}); err != nil {
+		if _, err := h.door.authorize(steward, []string{"set", "lang", "--lang", "fr"}); err != nil {
 			t.Fatalf("set lang, which does not restart the daemon, was held to the restart window: %v", err)
 		}
 	}
@@ -91,7 +89,7 @@ func TestAStewardRestartsTheDaemonOncePerWindowThroughEitherServiceLeaf(t *testi
 
 func TestAFailedServiceUpdateDropsTheResumeOfTheRestartItAskedFor(t *testing.T) {
 	h, st := stewardsHub(t, "lead", "other")
-	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("other")), serviceRestart()); err != nil {
+	if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("other")), serviceRestart()); err != nil {
 		t.Fatalf("another steward's restart was refused: %v", err)
 	}
 	if _, err := h.Dispatch(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), serviceUpdate()); err == nil {
@@ -109,10 +107,11 @@ func TestAFailedServiceUpdateDropsTheResumeOfTheRestartItAskedFor(t *testing.T) 
 func approvedSessionHub(t *testing.T) (*hub, *state.State, *approvaldesk.Desk) {
 	t.Helper()
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "other"}}, map[string]string{authz.SessionPrefix + "other": "steward"})
-	h := authzHubOver(t, st, productionRegistry(t))
-	h.selfRestarts = newSelfRestarts(st)
 	approvals := testApprovals(t)
-	h.asked = consentOver(st, approvals)
+	h := authzHubOver(t, st, productionRegistry(t), func(needs *hubNeeds) {
+		needs.selfRestarts = newSelfRestarts(st)
+		needs.asked = consentOver(st, approvals)
+	})
 	return h, st, approvals
 }
 
@@ -132,7 +131,7 @@ func authorizeAllowed(t *testing.T, h *hub, approvals *approvaldesk.Desk, args [
 	}
 	results := make(chan outcome, 1)
 	go func() {
-		admitted, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), args)
+		admitted, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), args)
 		results <- outcome{admitted, err}
 	}()
 	allowNextApproval(t, approvals)
@@ -164,7 +163,7 @@ func TestASessionTheOperatorAllowsToRestartTheDaemonIsHeldToTheRestartWindow(t *
 func TestAFailedServiceUpdateTheOperatorAllowedDropsItsResume(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, st, approvals := approvedSessionHub(t)
-		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("other")), serviceRestart()); err != nil {
+		if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("other")), serviceRestart()); err != nil {
 			t.Fatalf("the steward's restart was refused: %v", err)
 		}
 		results := make(chan error, 1)

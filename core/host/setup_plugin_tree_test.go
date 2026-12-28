@@ -32,7 +32,7 @@ func TestAViewerReadsTheSetupCheckAndThePluginListWhereTheyAreCalled(t *testing.
 	reg := productionRegistry(t)
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:4": "viewer"}), reg)
 	for _, args := range hostVerbReads() {
-		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:4"), args); err != nil {
+		if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:4"), args); err != nil {
 			t.Fatalf("a viewer was refused %v through the hub: %v", args, err)
 		}
 		if routing := mountedRoute(t, reg, args); routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
@@ -46,7 +46,7 @@ func TestOnlyAnOperatorAddsOrRemovesAPluginThroughTheMountedLeaves(t *testing.T)
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "owner", "chat:2": "operator", "chat:3": "member", "chat:4": "viewer"}), reg)
 	for _, args := range pluginChanges() {
 		for _, principal := range []string{"chat:1", "chat:2"} {
-			if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
+			if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
 				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 			}
 		}
@@ -81,7 +81,7 @@ func TestASessionAndAStewardRunTheSetupCheckAndThePluginList(t *testing.T) {
 	h, _ := sessionAndSteward(t)
 	for _, args := range hostVerbReads() {
 		for _, session := range []string{"revue", "lead"} {
-			if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), args); err != nil {
+			if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), args); err != nil {
 				t.Fatalf("session %q was refused %v through the hub: %v", session, args, err)
 			}
 		}
@@ -108,7 +108,7 @@ func TestASessionPutsAPluginChangeToTheOperatorWhileAStewardRunsItAnnounced(t *t
 		if !authz.Escalable(request, authz.Agent()) {
 			t.Fatalf("a session's %v is not put to the operator", args[:2])
 		}
-		admitted, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
+		admitted, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
 		if err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
@@ -186,7 +186,7 @@ func TestTheDaemonRefusesTheHostFlagForASessionAndAnOperator(t *testing.T) {
 	}
 	for _, tc := range cases {
 		ctx := tc.principal(context.Background())
-		if _, err := h.authorize(ctx, tc.args); err != nil {
+		if _, err := h.door.authorize(ctx, tc.args); err != nil {
 			t.Fatalf("%v was refused before the daemon ran it: %v", tc.args, err)
 		}
 		if _, err := reg.Run(ctx, tc.args, host); !errors.Is(err, terminalcmd.ErrHostFlagOnDaemon) {

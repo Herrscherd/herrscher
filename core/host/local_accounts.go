@@ -29,20 +29,25 @@ func userHome(messages *clitext.Messages) (string, error) {
 	return home, nil
 }
 
-func newAccountDesk(messages *clitext.Messages, store *state.State, sessions *sessionTable, placer hostview.Placer) *account.Desk {
+type bridgeRestarter interface {
+	RestartBridge(name string) error
+}
+
+func newAccountDesk(messages *clitext.Messages, store *state.State, sessions *sessionTable, placer hostview.Placer, bridges bridgeRestarter) *account.Desk {
 	return account.New(account.Needs{
 		Sessions: sessionstore.Accounts{Store: store},
 		Profiles: localProfiles(messages),
 		Claim:    sessions.ClaimTurnSlot,
 		Ends:     placer.AccountEnd,
-		Restart:  restartBridge,
+		Restart:  restartOf(bridges),
 	})
 }
 
-func restartBridge(ctx context.Context, name string) error {
-	restarter, running := restarterFrom(ctx)
-	if !running {
-		return nil
+func restartOf(bridges bridgeRestarter) func(ctx context.Context, name string) error {
+	return func(_ context.Context, name string) error {
+		if bridges == nil {
+			return nil
+		}
+		return bridges.RestartBridge(name)
 	}
-	return restarter.RestartBridge(name)
 }

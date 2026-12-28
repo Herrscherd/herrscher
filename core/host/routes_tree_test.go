@@ -19,7 +19,7 @@ func TestAViewerRunsTheMountedRoutesAndWritesNothing(t *testing.T) {
 	reg := productionRegistry(t)
 	viewer := contracts.WithPrincipal(context.Background(), "chat:1")
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "viewer"}), reg)
-	if _, err := h.authorize(viewer, []string{devicescmd.RoutesName}); err != nil {
+	if _, err := h.door.authorize(viewer, []string{devicescmd.RoutesName}); err != nil {
 		t.Fatalf("a viewer was refused routes through the hub: %v", err)
 	}
 	if route := mountedRoute(t, reg, []string{devicescmd.RoutesName}); route.writes {
@@ -33,19 +33,19 @@ func TestAStewardReadsTheMountedRoutesAndASessionOnlyWhenTheOperatorAllowsIt(t *
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 		h := authzHubOver(t, st, reg)
-		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), routes); err != nil {
+		if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), routes); err != nil {
 			t.Fatalf("a steward was refused routes through the hub: %v", err)
 		}
-		_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), routes)
+		_, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), routes)
 		refusal, typed := errors.AsType[*admission.DeniedError](err)
 		if !typed || refusal.Refusal.Kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session reading the routes without a desk: err = %v, want a session-alone refusal", err)
 		}
 		approvalTab := testApprovals(t)
-		h.asked = consentOver(st, approvalTab)
+		h = authzHubOver(t, st, reg, askingThrough(consentOver(st, approvalTab)))
 		results := make(chan error, 1)
 		go func() {
-			_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), routes)
+			_, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), routes)
 			results <- err
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID

@@ -48,8 +48,7 @@ func hubRunning(t *testing.T, path []string, run func(context.Context, contracts
 		t.Fatalf("hubRunning mounts a family and a verb, got %v", path)
 	}
 	mountTestFamily(t, r, path[0], contracts.Leaf(mustName(t, path[1]), contracts.EffectWrite, run).Param("name", clitext.CmdParamSessionName, true).Help(clitext.CmdParamHealthDeep))
-	h := newHub(st, sup, nil, t.TempDir(), r, nil, approvalTab, sessionTab, config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
+	h := newHub(hubNeeds{store: st, bridges: sup, partDir: t.TempDir(), reg: r, approvals: approvalTab, sessions: sessionTab, writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t)})
 	return h
 }
 
@@ -72,9 +71,7 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 		t.Fatal(err)
 	}
 	mountTestFamily(t, r, "session", quick)
-	h := newHub(state.NewState(t.TempDir()+"/s.json"),
-		idleSupervisor(ctx, t), nil, t.TempDir(), r, nil, approvalTab, sessionTab, config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
+	h := newHub(hubNeeds{store: state.NewState(t.TempDir() + "/s.json"), bridges: idleSupervisor(ctx, t), partDir: t.TempDir(), reg: r, approvals: approvalTab, sessions: sessionTab, writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t)})
 
 	defer close(release)
 	go func() {
@@ -199,8 +196,7 @@ func TestHubDispatchSetSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, sup, nil, t.TempDir(), reg, nil, approvalTab, sessionTab, config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
+	h := newHub(hubNeeds{store: st, bridges: sup, partDir: t.TempDir(), reg: reg, approvals: approvalTab, sessions: sessionTab, writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t)})
 
 	if _, err := h.Dispatch(WithLocalOperator(ctx), []string{"set", "source", "--path", "/src/x"}); err != nil {
 		t.Fatal(err)
@@ -210,7 +206,7 @@ func TestHubDispatchSetSource(t *testing.T) {
 	}
 }
 
-func newTestHub(t *testing.T) *hub {
+func newTestHub(t *testing.T, adjustments ...func(*hubNeeds)) *hub {
 	t.Helper()
 	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
@@ -219,8 +215,7 @@ func newTestHub(t *testing.T) *hub {
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := idleSupervisor(ctx, t)
 	partDir := t.TempDir()
-	h := newHub(st, sup, nil, partDir, cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, config.PluginWritesAllow, withInfos(testInfos(st, partDir)))
-	h.runtime = isolatedRuntimeDir(t)
+	h := newHub(adjusted(hubNeeds{store: st, bridges: sup, partDir: partDir, reg: cli.NewRegistry(clitext.NewMessages()), approvals: approvalTab, sessions: sessionTab, writes: config.PluginWritesAllow, infos: testInfos(st, partDir), runtime: isolatedRuntimeDir(t)}, adjustments))
 	t.Cleanup(func() { closeHubSink(t, h) })
 	t.Cleanup(h.presence.StopLive)
 	return h
@@ -378,8 +373,7 @@ func TestReposWhenTheForgeFailsLogsAWarning(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	registerOnlyForgePlugin(t, testForgePlugin(failingForge{}))
 	logs := warntest.CaptureDefaultLog(t)
-	h := newTestHub(t)
-	h.forges = testConnectorHost(t, "octo", "gh-octo")
+	h := newTestHub(t, func(needs *hubNeeds) { needs.forges = testConnectorHost(t, "octo", "gh-octo") })
 	if err := h.st.SetWorkspace(workspaceWithLocalCheckout(t)); err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -40,7 +39,7 @@ func commandCoordination(t *testing.T, coord *coordination.Coordinator, language
 			commanded.statuses = append(commanded.statuses, event.Text)
 		}
 	})
-	commands := coordinationCommands(testSessionLeafNames(), fixedLanguageSource(i18n.English), spokenSessions{language}, sessions, commanded.warnings, &coordinatorSlot{coord: coord})
+	commands := coordinationCommands(testSessionLeafNames(), fixedLanguageSource(i18n.English), spokenSessions{language}, sessions, commanded.warnings, serving{coordinator: coord}.commandedCoordinator)
 	if err := mountSessionFamily(commanded.reg, commands...); err != nil {
 		t.Fatal(err)
 	}
@@ -150,9 +149,12 @@ func (d *dispatchingLifecycle) CreateCoordinated(ctx context.Context, spec contr
 }
 
 func TestHubDispatchSessionCoordinationAllowsCoordinatorReentry(t *testing.T) {
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: state.NewState(filepath.Join(t.TempDir(), "state.json"))})
-	lifecycle := &dispatchingLifecycle{h: h}
-	h.reg = commandCoordination(t, newCoordinationWorld(lifecycle, leadSession()).coordinator(), "en").reg
+	lifecycle := &dispatchingLifecycle{}
+	h := testHub(t, hubNeeds{
+		store: state.NewState(filepath.Join(t.TempDir(), "state.json")),
+		reg:   commandCoordination(t, newCoordinationWorld(lifecycle, leadSession()).coordinator(), "en").reg,
+	})
+	lifecycle.h = h
 	ctx := authz.WithPrincipal(WithLocalOperator(t.Context()), authz.SessionPrincipal("lead"))
 
 	done := make(chan error, 1)
@@ -183,13 +185,14 @@ func TestAReportReachesItsLeadEvenWhenTheDoneMarkCannotBeSaved(t *testing.T) {
 }
 
 func TestForgettingASessionEmptiesItsCohort(t *testing.T) {
-	coord := newCoordinationWorld(&fakeLifecycle{}, leadSession()).coordinator()
+	world := newCoordinationWorld(&fakeLifecycle{}, leadSession())
+	coord := world.coordinator()
 	if _, err := coord.Seal(t.Context(), contracts.SealRequest{FromSession: "lead", Expected: 2}); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, coordinator: coord, teardownGrace: defaultTeardownGrace})
-	sessionSurroundings{hub: h}.Forget("lead")
-	if view, _ := (&coordinatorSlot{coord: coord}).view("lead"); view.Expected != 0 {
+	h := testHub(t, hubNeeds{cohorts: world.cohorts})
+	sessionSurroundings{pushes: h.records.turnPushes, sessions: h.sessions, cohorts: world.cohorts}.Forget("lead")
+	if view, _ := (serving{coordinator: coord}).coordination("lead"); view.Expected != 0 {
 		t.Fatalf("the ended session still expects %d reports", view.Expected)
 	}
 }

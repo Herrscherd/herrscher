@@ -1,7 +1,6 @@
 package host
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -212,7 +211,7 @@ func TestHubDispatchSetSource(t *testing.T) {
 	}
 }
 
-func newTestHub(t *testing.T, opts ...hubOption) *hub {
+func newTestHub(t *testing.T) *hub {
 	t.Helper()
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
@@ -221,10 +220,10 @@ func newTestHub(t *testing.T, opts ...hubOption) *hub {
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	partDir := t.TempDir()
-	h := newHub(st, sup, nil, partDir, cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, config.PluginWritesAllow, append([]hubOption{withInfos(testInfos(st, partDir))}, opts...)...)
+	h := newHub(st, sup, nil, partDir, cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, config.PluginWritesAllow, withInfos(testInfos(st, partDir)))
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(func() { closeHubSink(t, h) })
-	t.Cleanup(h.stopLive)
+	t.Cleanup(h.presence.StopLive)
 	return h
 }
 
@@ -246,55 +245,6 @@ func TestHubSessionsSnapshot(t *testing.T) {
 	}
 	if len(got[0].Gateways) != 1 || got[0].Gateways[0] != "chat" {
 		t.Fatalf("gateways not surfaced: %+v", got[0].Gateways)
-	}
-}
-
-func TestReconcileStaysSilentOnceTheHubIsClosed(t *testing.T) {
-	var printed bytes.Buffer
-	h := newTestHub(t, withWarnings(&printed))
-	for _, name := range []string{"alpha", "beta"} {
-		if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: name}, nil); err != nil {
-			t.Fatal(err)
-		}
-	}
-	h.stopLive()
-	h.reconcile(t.Context())
-	closeHubSink(t, h)
-	if printed.Len() != 0 {
-		t.Fatalf("reconcile on a closed hub printed %q, want no warning", printed.String())
-	}
-}
-
-func TestHubReconcileGoLiveGoDead(t *testing.T) {
-	h := newTestHub(t)
-	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "live1", ChannelID: "c1", Type: "text"}, nil); err != nil {
-		t.Fatal(err)
-	}
-	h.reconcile(t.Context())
-	h.mu.Lock()
-	_, up := h.live["live1"]
-	h.mu.Unlock()
-	if !up {
-		t.Fatal("reconcile did not bring the persisted session live")
-	}
-
-	h.reconcile(t.Context())
-	h.mu.Lock()
-	n := len(h.live)
-	h.mu.Unlock()
-	if n != 1 {
-		t.Fatalf("reconcile not idempotent; live=%d", n)
-	}
-
-	if _, err := h.st.RemoveSession("live1"); err != nil {
-		t.Fatal(err)
-	}
-	h.reconcile(t.Context())
-	h.mu.Lock()
-	_, stillUp := h.live["live1"]
-	h.mu.Unlock()
-	if stillUp {
-		t.Fatal("reconcile did not tear down the removed session")
 	}
 }
 
@@ -473,4 +423,25 @@ func testConnectorHost(t *testing.T, name, secret string) *hosted.Families {
 	fake := connectorstest.New(t, sessionforgetest.ForgeKind)
 	fake.UseKeyedHost("forge.example.test")
 	return hostOfService(connectors.NewService(catalog, fake.Connector()))
+}
+
+func TestReconcilingServesTheRecordedSessionsAndNoOther(t *testing.T) {
+	h := newTestHub(t)
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "live1", ChannelID: "c1", Type: "text"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		h.presence.Reconcile(t.Context())
+		if !isServed(t, h, "live1") {
+			t.Fatal("reconciling did not bring the recorded session live")
+		}
+	}
+
+	if _, err := h.st.RemoveSession("live1"); err != nil {
+		t.Fatal(err)
+	}
+	h.presence.Reconcile(t.Context())
+	if isServed(t, h, "live1") {
+		t.Fatal("reconciling did not end the removed session")
+	}
 }

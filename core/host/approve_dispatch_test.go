@@ -9,10 +9,7 @@ import (
 
 func TestAnApprovalAnswerIsNotHeldBehindALongCommand(t *testing.T) {
 	h := answerHub(t, nil, nil)
-	if err := h.dispatchMu.LockContext(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	defer h.dispatchMu.Unlock()
+	holdDispatch(t, h)
 	done := make(chan error, 1)
 	go func() {
 		_, err := h.dispatchAuthorized(t.Context(), []string{nsApprove, verbAllow, "abc"})
@@ -30,10 +27,7 @@ func TestAnApprovalAnswerIsNotHeldBehindALongCommand(t *testing.T) {
 
 func TestApproveListDoesNotWaitBehindALongCommand(t *testing.T) {
 	h := answerHub(t, nil, nil)
-	if err := h.dispatchMu.LockContext(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	defer h.dispatchMu.Unlock()
+	holdDispatch(t, h)
 	done := make(chan error, 1)
 	go func() {
 		_, err := h.dispatchAuthorized(t.Context(), []string{nsApprove, "list"})

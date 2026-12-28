@@ -255,7 +255,7 @@ func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID strin
 		return nil, err
 	}
 	eventsReleased := hubCore.sessions.events.Serve(ctx, eventsListener)
-	server := daemonsocket.Server{Commands: hubCore.operatorCommands(), JoinBudget: hubCore.teardownGrace, OnOverrun: hubCore.warnCommandHandlerOverrun}
+	server := daemonsocket.Server{Commands: hubCore.operatorCommands(), JoinBudget: hubCore.teardownGrace, OnOverrun: hubCore.presence.WarnCommandOverrun}
 	return allReleased(eventsReleased, server.Serve(ctx, commandsListener).Released), nil
 }
 

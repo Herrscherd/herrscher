@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -30,11 +29,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/control"
-	"github.com/Herrscherd/herrscher/core/internal/ctxlock"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
-	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
-	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
@@ -42,11 +38,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/openshells"
-	"github.com/Herrscherd/herrscher/core/internal/session/roster"
+	"github.com/Herrscherd/herrscher/core/internal/session/presence"
 	"github.com/Herrscherd/herrscher/core/internal/session/trail"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
+	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionview"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -58,18 +55,12 @@ import (
 
 const defaultTeardownGrace = service.StopTeardownGrace
 
-type resumedHosts interface {
-	CheckProject(host, project string) error
-	Ready(ctx context.Context, host string) (*state.HostSlot, error)
-}
-
 type hub struct {
 	turnPushes  *sessiongit.TurnPushes
 	forges      *hosted.Families
 	lang        i18n.Language
 	language    languageSource
 	st          *state.State
-	sup         *supervisor.Supervisor
 	gws         []Deps
 	connectors  *connectorcmd.Mounted
 	writes      config.PluginWrites
@@ -82,10 +73,8 @@ type hub struct {
 	messages    *clitext.Messages
 	log         *slog.Logger
 
-	sink        *warnsink.Sink
-	hosts       resumedHosts
-	stopped     <-chan struct{}
-	resumeClaim func(state.Session) (func(), error)
+	sink     *warnsink.Sink
+	presence *presence.Keeper
 
 	coordinator *coordination.Coordinator
 	shells      openshells.Shells
@@ -98,30 +87,11 @@ type hub struct {
 	instanceID string
 	runtime    runtimedir.Layout
 
-	dispatchMu ctxlock.Mutex
-	lifecycle  sync.Mutex
-	mu         sync.Mutex
-	live       map[string]liveSession
-	startups   map[<-chan struct{}]startupRun
-
+	mu               sync.Mutex
 	listenedSessions map[string]struct{}
-	closed           bool
-	deferred         []warnsink.Await
-
 	teardownGrace    time.Duration
 	warnBudget       time.Duration
-	hubOverrunWarned atomic.Bool
 	listen           func(ctx context.Context, path string) (net.Listener, error)
-	startBridge      func(sess state.Session, grace time.Duration) error
-	stopBridge       func(name string) error
-	restartBridge    func(sess state.Session, grace time.Duration) error
-	stopping         func(name string) <-chan struct{}
-	refused          map[string]string
-	closes           closeMarks
-	relaunching      map[string]struct{}
-	relaunchStop     chan struct{}
-	relaunches       inflight.Group
-	acceptFails      inflight.Group
 	trail            *trail.Trail
 	checkpoints      checkpointTaker
 	seedBackend      func(context.Context, state.Session) (contracts.Backend, error)
@@ -135,41 +105,51 @@ type hub struct {
 	selfRestarts *admission.Restarts
 }
 
-type hubOption func(*hub)
-
-func withWarnBudget(limit time.Duration) hubOption {
-	return func(h *hub) { h.warnBudget = limit }
+type hubSetup struct {
+	hub      *hub
+	stopped  <-chan struct{}
+	recorded sessionstore.Presence
 }
 
+type hubOption func(*hubSetup)
+
 func withWarnings(w io.Writer) hubOption {
-	return func(h *hub) { h.warnings = w }
+	return func(s *hubSetup) { s.hub.warnings = w }
 }
 
 func withLifetime(ctx context.Context) hubOption {
-	return func(h *hub) { h.stopped = ctx.Done() }
+	return func(s *hubSetup) { s.stopped = ctx.Done() }
 }
 
 func withForges(forges *hosted.Families) hubOption {
-	return func(h *hub) { h.forges = forges }
+	return func(s *hubSetup) { s.hub.forges = forges }
 }
 
 func withAccess(access *connection.Access) hubOption {
-	return func(h *hub) { h.accessAsked = access.Asked }
+	return func(s *hubSetup) { s.hub.accessAsked = access.Asked }
 }
 
 func withInfos(infos *sessionview.Infos) hubOption {
-	return func(h *hub) { h.infos = infos }
+	return func(s *hubSetup) { s.hub.infos = infos }
 }
 
-func withResumeClaims(claim func(state.Session) (func(), error)) hubOption {
-	return func(h *hub) { h.resumeClaim = claim }
+func withResumeClaims(claim func(lifecycle.Session) (func(), error)) hubOption {
+	return func(s *hubSetup) { s.recorded.Claim = claim }
 }
 
 func withModels(models *modelcatalog.Discovery) hubOption {
-	return func(h *hub) { h.models = models }
+	return func(s *hubSetup) { s.hub.models = models }
 }
 
-func noResumeClaim(state.Session) (func(), error) {
+func withMachines(machines sessionstore.Machines) hubOption {
+	return func(s *hubSetup) { s.recorded.Machines = machines }
+}
+
+func withTeardownGrace(grace time.Duration) hubOption {
+	return func(s *hubSetup) { s.hub.teardownGrace = grace }
+}
+
+func noResumeClaim(lifecycle.Session) (func(), error) {
 	return func() {}, nil
 }
 
@@ -178,30 +158,26 @@ func (h *hub) bindSessionState() {
 	h.checkpoints = newRewindDesk(h.st, h.sessions, h.models)
 	if h.st != nil {
 		h.st.OnSessionRenamed(func(oldName, newName string) {
-			h.closes.rename(oldName, newName)
+			h.presence.Renamed(oldName, newName)
 			h.shells.Rename(oldName, newName)
 		})
 		h.st.OnSessionRemoved(h.shells.Forget)
 	}
 }
 
-func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvaldesk.Desk, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
-	created := &hub{log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes, resumeClaim: noResumeClaim, turnPushes: sessiongit.NewTurnPushes(sessionCheckouts{store: st}, sessionRemoteLimit, slog.Default())}
+func newHub(st *state.State, bridges sessionBridges, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvaldesk.Desk, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
+	created := &hub{log: slog.Default(), st: st, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, listenedSessions: make(map[string]struct{}), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, writes: writes, turnPushes: sessiongit.NewTurnPushes(sessionCheckouts{store: st}, sessionRemoteLimit, slog.Default())}
 	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
+	setup := &hubSetup{hub: created, recorded: sessionstore.Presence{Claim: noResumeClaim}}
 	for _, opt := range opts {
-		opt(created)
+		opt(setup)
 	}
 	created.bindSessionState()
 	created.sink = warnsink.New(created.warnings, warnsink.Lines{Lost: created.lostWarningLine, StillRunning: created.writeStillRunningLine}, slog.Default(), created.warnBudget)
 	created.warnings = created.sink
-	if sup != nil {
-		sup.SetFailureSink(created.reportSessionFailure)
-		created.startBridge = supervisedBridge(sup.StartWithin)
-		created.stopBridge = sup.Stop
-		created.restartBridge = supervisedBridge(sup.RestartWithin)
-		created.stopping = sup.Stopping
-	}
+	created.presence = created.newPresence(bridges, setup.recorded, setup.stopped)
+	bridges.SetFailureSink(created.reportSessionFailure)
 	return created
 }
 
@@ -222,12 +198,12 @@ func (h *hub) sessionCommands(name string) asSession {
 }
 
 func (h *hub) sessionServer(name string) daemonsocket.Server {
-	return daemonsocket.Server{Commands: h.sessionCommands(name), CancelOnHangUp: true, JoinBudget: h.teardownGrace / teardownLateShare, OnOverrun: h.warnCommandHandlerOverrun}
+	return daemonsocket.Server{Commands: h.sessionCommands(name), CancelOnHangUp: true, JoinBudget: presence.LateShare(h.teardownGrace), OnOverrun: h.presence.WarnCommandOverrun}
 }
 
 func (h *hub) reportSessionFailure(sess supervisor.Session, stage supervisor.Stage, cause error) {
 	if stage == supervisor.StageWorkdir {
-		h.holdWorkdirGone(sess.Name)
+		h.presence.HoldWorkdirGone(sess.Name)
 	}
 	notice, ok := h.failureNotice(sess, stage, cause)
 	if !ok {
@@ -327,7 +303,7 @@ func selfFailedCode(means admission.Means) contracts.Code {
 func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.Result, error) {
 	ctx = withOneShotSeedRuntime(ctx, h.daemonSeedRuntime)
 	ctx = withLauncher(ctx, h)
-	ctx = lifecycle.WithCloseGuard(withRestarter(ctx, h), h)
+	ctx = lifecycle.WithCloseGuard(withRestarter(ctx, h.presence), h.presence)
 
 	if !h.reconciles(args) {
 		return h.dispatchBounded(ctx, args)
@@ -483,7 +459,7 @@ func createArgs(spec contracts.CreateSession, vendor, model string) map[string]s
 }
 
 func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Result, error) {
-	ctx = lifecycle.WithCloseGuard(ctx, h)
+	ctx = lifecycle.WithCloseGuard(ctx, h.presence)
 	args := map[string]string{paramName: name}
 	if force {
 		args["force"] = valueTrue
@@ -508,69 +484,11 @@ func (h *hub) Scrollback(name string) []contracts.ScrollbackLine {
 }
 
 func (h *hub) Resume(name string) error {
-	sess, ok := h.st.FindSession(name)
-	if !ok {
-		return &roster.NotFoundError{Name: name}
-	}
-	if err := h.refuseClosingSession(sess); err != nil {
-		return err
-	}
-	release, err := h.resumeClaim(sess)
-	if err != nil {
-		return err
-	}
-	defer release()
-	err = h.admitWorkdir(sess)
-	if err != nil {
-		return err
-	}
-	waiting, stopWaiting := h.untilStopped()
-	defer stopWaiting()
-	place, err := h.resumeSlot(waiting, sess)
-	if err != nil {
-		return err
-	}
-	defer place.Release()
-	resumed := sess
-	resumed.Archived = false
-	return h.goLiveStarted(context.Background(), resumed, func() error {
-		if !sess.Archived {
-			return nil
-		}
-		end := h.sessions.persists.Begin()
-		defer end()
-		return h.st.ResumeSessionInSlot(name, place)
-	})
+	return h.localized(h.presence.Resume(name))
 }
 
-func (h *hub) untilStopped() (context.Context, context.CancelFunc) {
-	ctx, cancel := context.WithCancel(context.Background())
-	if h.stopped == nil {
-		return ctx, cancel
-	}
-	exited := make(chan struct{})
-	go func() {
-		defer close(exited)
-		select {
-		case <-h.stopped:
-			cancel()
-		case <-ctx.Done():
-		}
-	}()
-	return ctx, func() {
-		cancel()
-		<-exited
-	}
-}
-
-func (h *hub) resumeSlot(ctx context.Context, sess state.Session) (*state.HostSlot, error) {
-	if !sess.Archived || sess.Host == "" || h.hosts == nil {
-		return state.NoHostSlot(), nil
-	}
-	if err := h.hosts.CheckProject(sess.Host, sess.Project); err != nil {
-		return nil, err
-	}
-	return h.hosts.Ready(ctx, sess.Host)
+func (h *hub) RestartWithResume(name, conversation string) error {
+	return h.presence.RestartWithResume(name, conversation)
 }
 
 func (h *hub) Interrupt(name string) bool {
@@ -707,11 +625,4 @@ var (
 
 func (h *hub) AgentVoices(gateway string) []contracts.AgentVoice {
 	return h.voices.AgentVoices(gateway)
-}
-
-func (h *hub) eventJournal() *eventjournal.Journal {
-	if h.sessions == nil || h.sessions.journal == nil {
-		return eventjournal.New(time.Now())
-	}
-	return h.sessions.journal
 }

@@ -17,7 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
 
-func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
+func TestOpeningASessionReportsACommandSocketItCannotOpen(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	name := "golive-" + turn.NewID()
 	if err := layout.Check(daemonlink.SessionCommandPath(layout, "", name)); err != nil {
@@ -26,7 +26,7 @@ func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 	daemontest.Handle(t, daemonlink.SessionCommandPath(layout, "", name), hangUp)
 	h := newHub(
 		state.NewState(filepath.Join(t.TempDir(), "state.json")),
-		nil,
+		&stubBridges{},
 		nil,
 		t.TempDir(),
 		nil,
@@ -36,12 +36,9 @@ func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 		config.PluginWritesAllow,
 	)
 	h.runtime = layout
-	err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation"})
+	_, err := h.openSession(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation"})
 	if !isTaken(err) {
-		t.Fatalf("goLive with a taken command socket = %v, want the socket another daemon serves", err)
-	}
-	if _, live := h.live[name]; live {
-		t.Fatal("a session whose command socket is taken was reported live")
+		t.Fatalf("opening with a taken command socket = %v, want the socket another daemon serves", err)
 	}
 	if conn, dialErr := control.Dial(control.SocketPath(layout, "", name)); dialErr == nil {
 		obs.LogCleanup(conn.Close())

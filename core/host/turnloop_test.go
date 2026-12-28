@@ -749,3 +749,11 @@ func TestSubmitJournalsTheAuthor(t *testing.T) {
 		t.Fatalf("author id not journalled: %q err=%v", b, err)
 	}
 }
+
+func acceptCtl(sock string) (*control.Acceptor, error) {
+	listener, err := control.Listen(context.Background(), sock)
+	if err != nil {
+		return nil, err
+	}
+	return control.Serve(context.Background(), listener), nil
+}

@@ -2,9 +2,7 @@ package host
 
 import (
 	"errors"
-	"io"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
@@ -76,29 +74,4 @@ func TestDriverEnqueueIsBounded(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestGoDeadDoesNotHoldTheHubLockWhileWaiting(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		stuck := make(chan struct{})
-		h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, live: make(map[string]liveSession), teardownGrace: 100 * time.Millisecond})
-		h.live["wedged"] = liveSession{cancel: func() {}, done: stuck, release: func() {}}
-
-		returned := make(chan struct{})
-		go func() { h.goDead("wedged"); close(returned) }()
-
-		synctest.Wait()
-		if !h.mu.TryLock() {
-			t.Fatal("h.mu held while waiting for a wedged teardown")
-		}
-		h.mu.Unlock()
-
-		<-returned
-		h.mu.Lock()
-		_, still := h.live["wedged"]
-		h.mu.Unlock()
-		if still {
-			t.Fatal("wedged session name never released")
-		}
-	})
 }

@@ -4,7 +4,6 @@ import (
 	"io"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -24,9 +23,8 @@ func TestRestartWithResumeKeepsOldTokenAndMarkOnDiskWhenPersistFails(t *testing.
 	}
 	statesavestest.Block(t, path)
 	partDir := t.TempDir()
-	h := newHub(st, nil, nil, partDir, nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(io.Discard))
+	h := newHub(st, &stubBridges{}, nil, partDir, nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(io.Discard))
 	h.runtime = isolatedRuntimeDir(t)
-	h.startBridge = func(state.Session, time.Duration) error { return nil }
 
 	if err := h.RestartWithResume(name, "new"); err == nil {
 		t.Fatal("RestartWithResume succeeded although the state could not be saved")

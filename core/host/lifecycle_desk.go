@@ -94,10 +94,6 @@ func courierOf(sessions *sessionTable) lifecycle.Courier {
 	return lifecycle.Courier{Seed: sessions.attemptSeeder(), Refuse: sessions.refuser(), After: time.After}
 }
 
-func resumedWorkdirClaim(desk *lifecycle.Desk) func(session state.Session) (func(), error) {
-	return func(session state.Session) (func(), error) { return desk.Reserve(sessionstore.SessionOf(session)) }
-}
-
 func projectChangesOf(ctx context.Context, sessions *sessionTable) projectChanges {
 	return projectChanges{
 		notices: sessions.notices,

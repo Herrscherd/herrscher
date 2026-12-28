@@ -103,7 +103,7 @@ func testVerbRun(context.Context, contracts.Input) (contracts.Result, error) {
 
 func authzHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
 	t.Helper()
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg})
 }
 
 func lifecycleHub(t *testing.T, st *state.State, approvals *approvaldesk.Desk) *hub {
@@ -419,7 +419,7 @@ func TestDispatchRefusesBeforeReachingTheRegistry(t *testing.T) {
 	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, "approve"), contracts.RoleOperator, approveRule)); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg})
 	if _, err := h.Dispatch(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"approve", "rule", "allow Bash(*)"}); err == nil {
 		t.Fatal("Dispatch must refuse")
 	}

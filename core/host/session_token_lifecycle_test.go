@@ -4,7 +4,6 @@ import (
 	"context"
 	"path/filepath"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -49,11 +48,9 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 		return contracts.Result{}, remove(st)
 	}).Help(clitext.CmdParamHealthDeep)
 	mountTestFamily(t, reg, "session", command)
-	h := newHub(st, nil, nil, t.TempDir(), reg, nil, testApprovals(t), sessionTab, config.PluginWritesAllow)
+	h := newHub(st, &stubBridges{}, nil, t.TempDir(), reg, nil, testApprovals(t), sessionTab, config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
-	h.startBridge = func(state.Session, time.Duration) error { return nil }
-	h.stopBridge = func(string) error { return nil }
-	t.Cleanup(h.stopLive)
+	t.Cleanup(h.presence.StopLive)
 
 	if !sessionTab.tokens.Matches("doomed", doomedToken) {
 		t.Fatal("the session token is refused before the session is removed, the check below would prove nothing")

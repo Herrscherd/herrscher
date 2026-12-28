@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
+	"github.com/Herrscherd/herrscher/core/internal/session/presence"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/memorylink"
@@ -80,7 +81,7 @@ func assertTypedNilRendersAsNilText(t *testing.T, owner *clitext.Messages, lang 
 func TestLocalizeHostErrorTranslatesASentinelBesideATypedNil(t *testing.T) {
 	owner := clitext.NewMessages()
 	var nilWrap *localized.Error
-	err := errors.Join(fmt.Errorf("a: %w", errHubClosed), nilWrap)
+	err := errors.Join(fmt.Errorf("a: %w", presence.ErrClosed), nilWrap)
 	if got, want := LocalizeError(owner, i18n.French, err).Error(), "a: le démon s'arrête et ne démarre plus de session\n<nil>"; got != want {
 		t.Fatalf("a sentinel beside a typed nil rendered %q in French, want %q", got, want)
 	}

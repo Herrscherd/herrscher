@@ -376,10 +376,7 @@ func TestAnInstanceListsWhileASignInWaits(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("alpha ls waited on the sign in")
 	}
-	if !rig.hub.dispatchMu.TryLock() {
-		t.Fatal("the waiting sign in holds the hub's dispatch lock")
-	}
-	rig.hub.dispatchMu.Unlock()
+	requireDispatchFree(t, rig.hub, "the waiting sign in holds the hub's dispatch lock")
 	release()
 	if call := <-done; call.err != nil {
 		t.Fatalf("the sign in failed: %v", call.err)
@@ -732,5 +729,14 @@ func TestNoConversationOfAnyGatewayReceivesAHostNotice(t *testing.T) {
 	}
 	if private, _ := rig.gateway.operatorPosts(); len(private) != 0 {
 		t.Fatalf("the operator channel received a host notice that never went through it: %q", private)
+	}
+}
+
+func requireDispatchFree(t *testing.T, h *hub, held string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if err := h.presence.Reconciling(ctx, func(context.Context) error { return nil }); err != nil {
+		t.Fatalf("%s: %v", held, err)
 	}
 }

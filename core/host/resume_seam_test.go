@@ -24,7 +24,7 @@ func TestHubScrollbackAndResume(t *testing.T) {
 	partDir := t.TempDir()
 	h := newHub(st, sup, nil, partDir, cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, config.PluginWritesAllow, withInfos(testInfos(st, partDir)))
 	h.runtime = isolatedRuntimeDir(t)
-	t.Cleanup(h.stopLive)
+	t.Cleanup(h.presence.StopLive)
 
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "seam", ChannelID: "c", Type: "text", Archived: true, ResumeToken: "tok", Vendor: "banyan", Project: "alpha"}, nil); err != nil {
 		t.Fatal(err)
@@ -55,10 +55,7 @@ func TestHubScrollbackAndResume(t *testing.T) {
 	if got.Archived {
 		t.Fatalf("resume should unarchive")
 	}
-	h.mu.Lock()
-	_, up := h.live["seam"]
-	h.mu.Unlock()
-	if !up {
+	if !isServed(t, h, "seam") {
 		t.Fatalf("resume should bring the session live")
 	}
 

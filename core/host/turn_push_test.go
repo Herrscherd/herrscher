@@ -35,7 +35,7 @@ func turnEndHub(t *testing.T, dir string) *hub {
 	if err := st.SetProjectWorktreeRules("app", update, authz.PersonActor(authz.LocalPersonID), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	return &hub{st: st, messages: clitext.NewMessages(), turnPushes: sessiongit.NewTurnPushes(sessionCheckouts{store: st}, sessionRemoteLimit, discardLogger())}
+	return testHub(t, &hub{st: st, messages: clitext.NewMessages()})
 }
 
 func TestATurnEndPushFollowsTheRulesOfTheProject(t *testing.T) {
@@ -56,7 +56,7 @@ func TestAClosingSessionGetsNoTurnEndPush(t *testing.T) {
 	h := turnEndHub(t, work)
 	sessiongittest.StartWip(t, work)
 
-	settle := h.BeginClose("alpha")
+	settle := h.presence.BeginClose("alpha")
 	h.turnPushes.AtTurnEnd("alpha")
 	<-h.turnPushes.Stop()
 	settle(nil)
@@ -74,7 +74,7 @@ func TestACloseWaitsForTheRunningTurnEndPush(t *testing.T) {
 	h.turnPushes = sessiongit.NewTurnPushes(held, sessionRemoteLimit, discardLogger())
 	h.turnPushes.AtTurnEnd("alpha")
 	begun := make(chan func(error))
-	go func() { begun <- h.BeginClose("alpha") }()
+	go func() { begun <- h.presence.BeginClose("alpha") }()
 
 	select {
 	case <-begun:

@@ -38,7 +38,7 @@ func TestASessionFailureBeforeTheSocketsOpenIsKeptByTheJournal(t *testing.T) {
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
 	h.reportSessionFailure(supervisor.Session{Name: "revue"}, supervisor.StageLaunch, errors.New("boom"))
 
-	journal := h.eventJournal()
+	journal := h.sessions.journal
 	kept := journal.CatchUp(protocol.EventCursor{Session: "revue"}, journal.Current())
 	if len(kept) == 0 || kept[0].Notice == nil || kept[0].Notice.Code != contracts.CodeSessionLaunchFailed {
 		t.Fatalf("kept %v, want the failure of the session", framestest.Texts(kept))

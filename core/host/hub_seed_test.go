@@ -3,22 +3,23 @@ package host
 import (
 	"context"
 	"io"
+	"path/filepath"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestHubDispatchSeedAllowsCoordinatorReentry(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, reg: reg, st: state.NewState(filepath.Join(t.TempDir(), "state.json"))})
 	var failures []error
-	seed := contracts.Leaf(sessionLeafNames(&failures)(verbSeed), contracts.EffectSend, func(context.Context, contracts.Input) (contracts.Result, error) {
-		h.dispatchMu.Lock()
-		defer h.dispatchMu.Unlock()
-		return contracts.DataResult("seeded"), nil
+	seed := contracts.Leaf(sessionLeafNames(&failures)(verbSeed), contracts.EffectSend, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+		return contracts.DataResult("seeded"), h.presence.Reconciling(ctx, func(context.Context) error { return nil })
 	}).Bound(oneShotLimit).Reconciled(false)
 	if err := reg.MountNative(contracts.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, seed)); err != nil {
 		t.Fatal(err)

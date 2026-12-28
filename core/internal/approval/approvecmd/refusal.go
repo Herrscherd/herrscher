@@ -54,6 +54,12 @@ func phrase(err error) (clitext.Key, clitext.Params) {
 	if unknown, ok := errors.AsType[*approval.UnknownRuleError](err); ok {
 		return clitext.HostFaultApproveRuleUnknown, clitext.Params{clitext.ParamRule: unknown.Rule}
 	}
+	if malformed, ok := errors.AsType[*approval.MalformedRuleError](err); ok {
+		return clitext.HostFaultApproveRuleMalformed, clitext.Params{clitext.ParamRule: malformed.Rule}
+	}
+	if unknown, ok := errors.AsType[*approval.UnknownDecisionError](err); ok {
+		return clitext.HostFaultApproveRuleDecision, clitext.Params{clitext.ParamDecision: unknown.Decision, clitext.ParamRule: unknown.Rule}
+	}
 	if refused, ok := errors.AsType[*approval.SettingError](err); ok {
 		return settingPhrase(refused)
 	}

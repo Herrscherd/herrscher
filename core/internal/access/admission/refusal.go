@@ -34,9 +34,10 @@ func (e *PersonError) Phrase(messages *clitext.Messages, lang i18n.Language) str
 	return messages.Line(lang, clitext.HostFaultApprovalPerson, clitext.Params{clitext.ParamPerson: e.Person})
 }
 
-// DeniedError refuses a command, for a reason in words or for a rule on the caller's role.
+// DeniedError refuses a command, for a reason in words, for a cause that says it in every language, or for a rule on the caller's role.
 type DeniedError struct {
 	Reason  string
+	Cause   error
 	Refusal authz.Refusal
 }
 
@@ -45,11 +46,23 @@ func Denied(reason string) error {
 	return &DeniedError{Reason: reason}
 }
 
+// DeniedBecause refuses a command for cause.
+func DeniedBecause(cause error) error {
+	return &DeniedError{Cause: cause}
+}
+
 func (e *DeniedError) Error() string {
 	if e.Reason != "" {
 		return e.Reason
 	}
+	if e.Cause != nil {
+		return e.Cause.Error()
+	}
 	return "herrscher: `" + e.Refusal.Verb + "` is refused"
+}
+
+func (e *DeniedError) Unwrap() error {
+	return e.Cause
 }
 
 // Phrase writes the refusal in lang.
@@ -57,11 +70,21 @@ func (e *DeniedError) Phrase(messages *clitext.Messages, lang i18n.Language) str
 	if e.Reason != "" {
 		return e.Reason
 	}
+	if e.Cause != nil {
+		return causePhrase(messages, lang, e.Cause)
+	}
 	key, params, known := refusalMessage(e.Refusal)
 	if !known {
 		return e.Error()
 	}
 	return messages.Line(lang, key, params)
+}
+
+func causePhrase(messages *clitext.Messages, lang i18n.Language, cause error) string {
+	if text, translated := messages.ErrorText(lang, cause); translated {
+		return text
+	}
+	return cause.Error()
 }
 
 // UnknownRefusalError reports a command that declares a refusal nobody knows.

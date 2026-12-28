@@ -304,7 +304,7 @@ func TestStaleNoticeSurvivesTheSettlingOfTheTurnThatCouldNotOpen(t *testing.T) {
 func TestALateTurnEndOnTheOldAccountDoesNotRewriteTheCarriedToken(t *testing.T) {
 	left, st := opened(t, t.TempDir(), state.Session{Vendor: "banyan", Account: "perso", ResumeToken: "old"})
 	origin, _ := st.FindSession("main")
-	if _, err := st.SetAccountCarried("main", state.AccountRecordOf(origin), "pro", "carried"); err != nil {
+	if _, err := st.SetAccountCarried("main", state.AccountRecord{Host: origin.Host, Account: origin.Account, ResumeToken: origin.ResumeToken}, "pro", "carried"); err != nil {
 		t.Fatal(err)
 	}
 

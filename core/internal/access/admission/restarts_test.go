@@ -40,8 +40,9 @@ func TestASessionRestartsTheDaemonOncePerWindow(t *testing.T) {
 		t.Errorf("restarts before %v are forgotten, want %v", kept.forgets, want)
 	}
 	now = now.Add(RestartWindow - time.Second)
-	if _, err := scene.as(t, api, "daemon restart"); !isDenied(err) {
-		t.Fatalf("a second restart inside the window = %v, want a refusal", err)
+	_, again := scene.as(t, api, "daemon restart")
+	if soon, found := errors.AsType[*RestartTooSoonError](again); !isDenied(again) || !found || *soon != (RestartTooSoonError{Session: "api", Ago: RestartWindow - time.Second}) {
+		t.Fatalf("a second restart inside the window = %v, want a refusal that tells how long ago the first one was", again)
 	}
 	scene.mustAdmit(t, authz.SessionPrincipal("worker"), "daemon restart")
 	now = now.Add(time.Second)

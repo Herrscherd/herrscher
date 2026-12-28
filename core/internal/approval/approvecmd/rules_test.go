@@ -2,6 +2,7 @@ package approvecmd_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -53,5 +54,20 @@ func TestARuleCommandNamesARuleAndAKnownSession(t *testing.T) {
 	}
 	if _, err := rig.run(t.Context(), i18n.English, "rule", "allow Read(*)", "--session", "ghost"); !errors.Is(err, errUnknownSession) {
 		t.Errorf("unknown session: %v", err)
+	}
+}
+
+func TestARuleThatDoesNotReadIsRefusedInTheLanguageOfTheCaller(t *testing.T) {
+	malformed := "règle mal formée « %s » : attendu `<allow|ask|deny> <Outil>[(<motif>)]`"
+	for spec, want := range map[string]string{
+		"allow":           fmt.Sprintf(malformed, "allow"),
+		"allow Bash(ls":   fmt.Sprintf(malformed, "allow Bash(ls"),
+		"allow (ls)":      fmt.Sprintf(malformed, "allow (ls)"),
+		"maybe Bash(ls*)": "décision inconnue « maybe » dans la règle « maybe Bash(ls*) » : utilisez allow, ask ou deny",
+	} {
+		rig := newRig(t, i18n.French)
+		if _, err := rig.run(t.Context(), i18n.French, "rule", spec); err == nil || err.Error() != want {
+			t.Errorf("approve rule %q = %v, want %q", spec, err, want)
+		}
 	}
 }

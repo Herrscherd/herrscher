@@ -33,8 +33,16 @@ func TestASessionIsRefusedABudgetAboveItsParent(t *testing.T) {
 	}
 	refused, found := errors.AsType[*admission.DeniedError](ask("cost-cap", "6"))
 	want := `herrscher: session "lead" may not set cost-cap of "worker" to 6: its parent "lead" is capped at 5, and a session never goes above its parent.`
-	if !found || refused.Reason != want {
+	if !found || refused.Error() != want {
 		t.Fatalf("refusal = %v, want %q", refused, want)
+	}
+	messages := clitext.NewMessages()
+	if english, _ := messages.ErrorText(i18n.English, refused); english != want {
+		t.Fatalf("in English = %q, want %q", english, want)
+	}
+	french, _ := messages.ErrorText(i18n.French, refused)
+	if inFrench := `herrscher : la session « lead » ne peut pas fixer cost-cap de « worker » à 6 : son parent « lead » est plafonné à 5, et une session ne dépasse jamais son parent.`; french != inFrench {
+		t.Fatalf("in French = %q, want %q", french, inFrench)
 	}
 	if err := ask("token-cap", "beaucoup"); err == nil {
 		t.Fatal("a cap that cannot be read was let through")

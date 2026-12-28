@@ -3853,6 +3853,11 @@
     "other": "Agents :"
   },
   {
+    "id": "cli.host.agent.hint_name",
+    "description": "Indication d'un nom d'agent invalide",
+    "other": "utilisez des lettres, des chiffres, - ou _ (64 au plus)"
+  },
+  {
     "id": "cli.host.fault.conversation_account",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation account)",
     "other": "la session a une conversation sous un autre compte : relancez avec fresh pour démarrer une nouvelle conversation, ou annulez"
@@ -4136,6 +4141,16 @@
     "id": "cli.host.fault.approve_rule_unknown",
     "description": "Refus quand la règle à retirer ne figure pas parmi les règles d'approbation. Rule est la règle telle qu'elle a été écrite",
     "other": "cette règle n'existe pas : {{.Rule}}"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_malformed",
+    "description": "Refus d'une règle d'approbation mal formée. Rule est la règle telle qu'elle a été écrite",
+    "other": "règle mal formée « {{.Rule}} » : attendu `<allow|ask|deny> <Outil>[(<motif>)]`"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_decision",
+    "description": "Refus d'une règle d'approbation qui commence par un mot qui n'est pas une décision. Decision est ce mot, Rule la règle telle qu'elle a été écrite",
+    "other": "décision inconnue « {{.Decision}} » dans la règle « {{.Rule}} » : utilisez allow, ask ou deny"
   },
   {
     "id": "cli.host.fault.approve_rule_locked",
@@ -11197,6 +11212,16 @@
     "id": "cli.host.fault.approval_person",
     "description": "Erreur d'une commande de l'hôte : une réponse à une approbation adressée à une personne, donnée par une identité ou un appareil lié à une autre personne, ou par aucune",
     "other": "herrscher : cette approbation est adressée à {{.Person}} ; seul un propriétaire, ou un opérateur ou un appareil lié à {{.Person}}, peut y répondre"
+  },
+  {
+    "id": "cli.host.fault.cap_above_parent",
+    "description": "Erreur de session set-budget : une session demande un plafond au-dessus de celui de son parent ; OwnSession demande, Cap est l'option, Value la valeur demandée et Limit le plafond de Parent",
+    "other": "herrscher : la session « {{.OwnSession}} » ne peut pas fixer {{.Cap}} de « {{.Session}} » à {{.Value}} : son parent « {{.Parent}} » est plafonné à {{.Limit}}, et une session ne dépasse jamais son parent."
+  },
+  {
+    "id": "cli.host.fault.restart_too_soon",
+    "description": "Erreur d'une commande de l'hôte : une session demande un redémarrage du démon trop tôt après son dernier ; Elapsed est le temps écoulé depuis et Window le temps entre deux",
+    "other": "herrscher : la session « {{.Session}} » a déjà redémarré le démon il y a {{.Elapsed}} ; une session ne le redémarre qu'une fois toutes les {{.Window}}."
   },
   {
     "id": "cli.host.fault.refusal_other_session",

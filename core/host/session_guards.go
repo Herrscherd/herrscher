@@ -27,7 +27,7 @@ func (d *frontDoor) guardSessionCall(ctx context.Context, session string, path [
 	switch strings.Join(path, " ") {
 	case verbEnvSet, verbEnvUnset:
 		if err := settings.CheckSessionWrites(input.Get(paramKey)); err != nil {
-			return admission.Denied(err.Error())
+			return admission.DeniedBecause(err)
 		}
 	case verbSetBudget:
 		return withinParentBudget(d.budget, session, input)

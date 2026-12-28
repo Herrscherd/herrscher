@@ -3853,6 +3853,11 @@
     "other": "Agents:"
   },
   {
+    "id": "cli.host.agent.hint_name",
+    "description": "Hint of an invalid agent name",
+    "other": "use letters, digits, - or _ (max 64)"
+  },
+  {
     "id": "cli.host.fault.conversation_account",
     "description": "Host command error shown to the operator (conversation account)",
     "other": "the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel"
@@ -4136,6 +4141,16 @@
     "id": "cli.host.fault.approve_rule_unknown",
     "description": "Refusal when the rule to remove from the approval rules is not among them. Rule is the rule as it was typed",
     "other": "no such rule: {{.Rule}}"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_malformed",
+    "description": "Refusal of an approval rule that does not read as one. Rule is the rule as it was typed",
+    "other": "malformed rule \"{{.Rule}}\": expected `<allow|ask|deny> <Tool>[(<pattern>)]`"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_decision",
+    "description": "Refusal of an approval rule that starts with a word that is no decision. Decision is that word, Rule the rule as it was typed",
+    "other": "unknown decision \"{{.Decision}}\" in rule \"{{.Rule}}\": use allow, ask or deny"
   },
   {
     "id": "cli.host.fault.approve_rule_locked",
@@ -11212,6 +11227,16 @@
     "id": "cli.host.fault.approval_person",
     "description": "Error of a host command: an answer to an approval addressed to a person, given by an identity or a device linked to another person, or by none",
     "other": "herrscher: this approval is addressed to {{.Person}}; only an owner, or an operator or device linked to {{.Person}}, may answer it"
+  },
+  {
+    "id": "cli.host.fault.cap_above_parent",
+    "description": "Error of session set-budget: a session asks for a cap above the one its parent lives under; OwnSession asks, Cap is the option, Value what it asked and Limit the cap of Parent",
+    "other": "herrscher: session \"{{.OwnSession}}\" may not set {{.Cap}} of \"{{.Session}}\" to {{.Value}}: its parent \"{{.Parent}}\" is capped at {{.Limit}}, and a session never goes above its parent."
+  },
+  {
+    "id": "cli.host.fault.restart_too_soon",
+    "description": "Error of a host command: a session asks to restart the daemon too soon after its last restart; Elapsed is the time since that one and Window the time between two",
+    "other": "herrscher: session \"{{.Session}}\" already restarted the daemon {{.Elapsed}} ago; a session restarts it once every {{.Window}}."
   },
   {
     "id": "cli.host.fault.refusal_other_session",

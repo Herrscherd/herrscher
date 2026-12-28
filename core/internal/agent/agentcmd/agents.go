@@ -10,7 +10,7 @@ import (
 )
 
 func (c commands) create(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	spec, err := newAgent(input)
+	spec, err := c.newAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}

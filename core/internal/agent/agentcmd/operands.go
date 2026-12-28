@@ -24,8 +24,6 @@ const (
 	paramSoul    = "soul"
 	paramTags    = "tags"
 	paramValue   = "value"
-
-	nameHint = "use letters, digits, - or _ (max 64)"
 )
 
 var (
@@ -43,14 +41,14 @@ func namedAgent(input contracts.Input) (string, error) {
 	return slug.Of(name), nil
 }
 
-func newAgent(input contracts.Input) (agent.CreateSpec, error) {
+func (c commands) newAgent(input contracts.Input) (agent.CreateSpec, error) {
 	text, given := input.Lookup(paramName)
 	if !given {
 		return agent.CreateSpec{}, errMissingName
 	}
 	name := slug.Of(text)
 	if name == "" {
-		return agent.CreateSpec{}, &cli.InvalidValueError{Field: paramName, Value: text, Hint: nameHint}
+		return agent.CreateSpec{}, &cli.InvalidValueError{Field: paramName, Value: text, Hint: c.text(clitext.HostAgentHintName, nil)}
 	}
 	if servers, _ := input.Lookup(paramMCP); strings.TrimSpace(servers) != "" {
 		return agent.CreateSpec{}, errMCPRemoved

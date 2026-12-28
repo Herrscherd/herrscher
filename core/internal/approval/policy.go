@@ -11,11 +11,7 @@ import (
 	"strings"
 )
 
-var (
-	errMalformedRule   = errors.New("malformed rule")
-	errUnknownDecision = errors.New("unknown decision")
-	errUnknownRisk     = errors.New("unknown risk")
-)
+var errUnknownRisk = errors.New("unknown risk")
 
 // Decision is one verdict on a tool call, on a severity ladder: a stricter
 // decision always wins, whatever order the rules were written in. That is what
@@ -101,23 +97,23 @@ func ParseRule(spec string) (Rule, error) {
 	spec = strings.TrimSpace(spec)
 	head, rest, ok := strings.Cut(spec, " ")
 	if !ok {
-		return Rule{}, fmt.Errorf("%w %q: expected `<allow|ask|deny> <Tool>[(<pattern>)]`", errMalformedRule, spec)
+		return Rule{}, &MalformedRuleError{Rule: spec, Detail: "expected `<allow|ask|deny> <Tool>[(<pattern>)]`"}
 	}
 	decision, ok := ParseDecision(head)
 	if !ok {
-		return Rule{}, fmt.Errorf("%w %q in rule %q", errUnknownDecision, head, spec)
+		return Rule{}, &UnknownDecisionError{Decision: head, Rule: spec}
 	}
 	rest = strings.TrimSpace(rest)
 	rule := Rule{Decision: decision, Tool: rest}
 	if open := strings.Index(rest, "("); open >= 0 {
 		if !strings.HasSuffix(rest, ")") {
-			return Rule{}, fmt.Errorf("%w %q: unclosed pattern", errMalformedRule, spec)
+			return Rule{}, &MalformedRuleError{Rule: spec, Detail: "unclosed pattern"}
 		}
 		rule.Tool = strings.TrimSpace(rest[:open])
 		rule.Pattern = rest[open+1 : len(rest)-1]
 	}
 	if rule.Tool == "" {
-		return Rule{}, fmt.Errorf("%w %q: names no tool", errMalformedRule, spec)
+		return Rule{}, &MalformedRuleError{Rule: spec, Detail: "names no tool"}
 	}
 	return rule, nil
 }

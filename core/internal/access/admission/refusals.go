@@ -66,7 +66,7 @@ func (r Refusals) ChatReason(err error) clitext.Key {
 		return clitext.AccessRefusalNeedsRole
 	}
 	denied, found := errors.AsType[*DeniedError](err)
-	if !found || denied.Reason != "" {
+	if !found || denied.Reason != "" || denied.Cause != nil {
 		return clitext.AccessRefusalGeneric
 	}
 	if denied.Refusal.Kind == authz.RefusalOtherPerson {

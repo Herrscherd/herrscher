@@ -279,6 +279,8 @@ func hostErrKeys() map[Key][]string {
 		HostFaultApproveModeUsage:             {ParamModes},
 		HostFaultApproveRuleLocked:            {ParamRule},
 		HostFaultApproveRuleUnknown:           {ParamRule},
+		HostFaultApproveRuleMalformed:         {ParamRule},
+		HostFaultApproveRuleDecision:          {ParamDecision, ParamRule},
 		HostFaultConnectionAuthConflict:       nil,
 		HostFaultApproveModeUnknown:           {ParamMode, ParamModes},
 		HostFaultApproveRuleUsesRules:         nil,

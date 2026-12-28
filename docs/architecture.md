@@ -23,7 +23,7 @@ Every production package has one place, declared in `internal/layering/table_tes
 | domain | one bounded context (`worktree`, `mcp`, `device`, ...) and its rules | common, its own context |
 | commands | the commands of one context: they read arguments, ask the domain and render its answer | common, the domain of its context |
 | storage | the state store | common, domain, storage |
-| assembly | `core/host`, which builds the domains and wires them | everything except edge and tooling |
+| assembly | `core/host` and the few packages beside it, which build the domains and wire them | everything except edge and tooling |
 | edge | the binary and `manage` | everything except tooling |
 | tooling | test support and checkers | everything |
 
@@ -31,6 +31,40 @@ A domain must not import another domain or the store. It declares the port it ne
 in its own words, and the host gives it the implementation. It never imports its
 own commands either: what a command refuses or renders is decided in the domain,
 and only put into words by the command.
+
+### How a domain is laid out
+
+- A domain lives in `core/internal/<domain>`. It is public, in `core/<domain>`,
+  only when the binary or `manage` uses it too.
+- Its commands live in a `<domain>cmd` package below it. They take everything they
+  need at creation, in a `Needs` struct, and give back their part of the command
+  tree. No package registers itself in an `init`, and nothing is set later.
+- What a domain asks of the store is written once in `core/internal/state/<name>view`,
+  which turns the stored records into the words of the domain.
+- Its tests move with it, and the fakes several packages share live in
+  `core/internal/testsupport` or in a `<name>test` package.
+
+### The assembly
+
+`core/host` builds the domains, gives each one its ports and mounts their commands.
+A rule that decides something for a person, a session or a gateway belongs to a
+domain, and the host only hands over what the rule reads. What the daemon shares with
+another process of the same binary sits beside it, so that this process does not
+import the host for it:
+
+| Package | Holds |
+|---|---|
+| `core/agentlaunch` | how the backend of a session or of a one-shot turn is chosen and started |
+| `core/agenttools` | what the agent CLI runs of herrscher: the MCP server of its worktree, and the hooks, headers, relay and worktree orders it calls |
+| `core/daemonclient` | which daemon serves a state file, and how to hand it a command |
+| `core/operatorterminal` | what the terminal of the operator runs without a daemon: connectors, accounts, setup |
+| `core/errortext` | the words of an error for the person who reads it |
+| `core/internal/commandregistry` | the command registry, whose help names every value a parameter accepts |
+| `core/internal/usagefeed` | the accounts, limits and session facts the usage reports read |
+
+Where the daemon keeps its files is said once, in `core/statedir`, a common package.
+
+### The boundary test
 
 `internal/layering` reads the imports of the production files and fails when a
 package breaks its row, has no place, or is placed but no longer exists. No
@@ -60,8 +94,6 @@ herrscher-contracts.
 A change that needs a plugin-specific line in herrscher or in contracts is the
 sign that a generic mechanism is missing: add that mechanism, then put the
 plugin's part in its module.
-
-
 
 ## A note on history
 

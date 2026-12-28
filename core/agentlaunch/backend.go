@@ -1,3 +1,4 @@
+// Package agentlaunch chooses the backend of a session or of a one-shot turn and starts it with its accounts, switches and connections.
 package agentlaunch
 
 import (

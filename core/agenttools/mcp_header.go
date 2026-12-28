@@ -34,7 +34,6 @@ func RunMCPHeader(ctx context.Context, layout runtimedir.Layout, out io.Writer, 
 	return err
 }
 
-// fetchMCPHeaders asks the daemon for the headers of the named OAuth server for the session this process runs in, renewing the token first when renew is set.
 func fetchMCPHeaders(ctx context.Context, layout runtimedir.Layout, name string, renew bool) (map[string]string, error) {
 	served, err := daemonclient.ServedInstance(statedir.DefaultStatePath(), "")
 	if err != nil {

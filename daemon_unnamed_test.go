@@ -146,6 +146,6 @@ func TestAReadableIDInAReadOnlyStateDirIsFound(t *testing.T) {
 	}
 	id, err := daemonclient.ServedInstance(statePath, "fallback")
 	if err != nil || id != "work" {
-		t.Fatalf("ServedInstanceID in a read-only dir = %q, %v, want work", id, err)
+		t.Fatalf("ServedInstance in a read-only dir = %q, %v, want work", id, err)
 	}
 }

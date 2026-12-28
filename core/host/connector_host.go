@@ -64,12 +64,12 @@ func (w connectorWiring) commandNeeds(family *hosted.Family) connectorcmd.Needs 
 	}
 }
 
-func (o Options) acceptedConnectors(messages *clitext.Messages) []*contracts.Connector {
-	declared := o.Connectors
+func (options Options) acceptedConnectors(messages *clitext.Messages) []*contracts.Connector {
+	declared := options.Connectors
 	if declared == nil {
 		declared = hosted.Declared(contracts.Default.Connectors())
 	}
-	return hosted.Accept(declared, connectionview.Ground(o.StatePath, connectorcmd.ReservedFamilies()), warnRefusedConnector(o.Warnings, messages, o.languageSource()))
+	return hosted.Accept(declared, connectionview.Ground(options.StatePath, connectorcmd.ReservedFamilies()), warnRefusedConnector(options.Warnings, messages, options.languageSource()))
 }
 
 func warnRefusedConnector(out io.Writer, messages *clitext.Messages, lang languageSource) func(family string, err error) {

@@ -16,20 +16,20 @@ func Create(t *testing.T, libraryDir, name string) {
 	CreateOwned(t, libraryDir, name, skilllibrary.OwnerPerson, localAuthor)
 }
 
-// CreateOwned adds to the library in libraryDir a skill named name, written by the local person and owned by the kind and the id given.
-func CreateOwned(t *testing.T, libraryDir, name string, kind skilllibrary.OwnerKind, id string) {
+// CreateOwned adds to the library in libraryDir a skill named name, written by the local person and owned by the kind and the identifier given.
+func CreateOwned(t *testing.T, libraryDir, name string, kind skilllibrary.OwnerKind, ownerID string) {
 	t.Helper()
-	by, err := skilllibrary.NewAuthor(localAuthor)
+	author, err := skilllibrary.NewAuthor(localAuthor)
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner, err := skilllibrary.NewOwner(kind, id)
+	owner, err := skilllibrary.NewOwner(kind, ownerID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	content := fstest.MapFS{"SKILL.md": {Data: []byte("---\nname: " + name + "\ndescription: " + name + " skill\n---\nbody\n")}}
 	spec := skilllibrary.Spec{Name: name, Owner: owner, Source: skilllibrary.SourceCreated}
-	if _, _, err := skilllibrary.Open(libraryDir, nil).Create(t.Context(), spec, by, content, "", nil); err != nil {
+	if _, _, err := skilllibrary.Open(libraryDir, nil).Create(t.Context(), spec, author, content, "", nil); err != nil {
 		t.Fatal(err)
 	}
 }

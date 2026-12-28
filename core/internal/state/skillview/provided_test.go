@@ -13,7 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/skilltest"
 )
 
-func providedTestState(t *testing.T, dir string) (*state.State, string) {
+func providedTestState(t *testing.T, dir string) string {
 	t.Helper()
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(statePath)
@@ -28,7 +28,7 @@ func providedTestState(t *testing.T, dir string) (*state.State, string) {
 	library := LibraryRoot(statePath)
 	skilltest.Create(t, library, "web")
 	skilltest.Create(t, library, "cond")
-	return st, statePath
+	return statePath
 }
 
 func lockedConditionDir(t *testing.T, dir string) string {
@@ -54,7 +54,7 @@ func TestProvidedKeepsAHealthySkillBesideAnUnknownCondition(t *testing.T) {
 	}
 	dir := t.TempDir()
 	locked := lockedConditionDir(t, dir)
-	_, statePath := providedTestState(t, dir)
+	statePath := providedTestState(t, dir)
 	sync := ProjectionSync(t.Context(), statePath, dir, "lead")
 	first, err := sync()
 	if err != nil {
@@ -78,7 +78,7 @@ func TestProvidedKeepsAHealthySkillBesideAnUnknownCondition(t *testing.T) {
 func TestProvidedLeavesOutAHandModifiedCopy(t *testing.T) {
 	dir := t.TempDir()
 	lockedConditionDir(t, dir)
-	_, statePath := providedTestState(t, dir)
+	statePath := providedTestState(t, dir)
 	sync := ProjectionSync(t.Context(), statePath, dir, "lead")
 	if _, err := sync(); err != nil {
 		t.Fatal(err)
@@ -108,7 +108,7 @@ func TestProvidedLeavesOutAHandModifiedCopyWhoseConditionIsUnknown(t *testing.T)
 	}
 	dir := t.TempDir()
 	locked := lockedConditionDir(t, dir)
-	_, statePath := providedTestState(t, dir)
+	statePath := providedTestState(t, dir)
 	sync := ProjectionSync(t.Context(), statePath, dir, "lead")
 	if _, err := sync(); err != nil {
 		t.Fatal(err)

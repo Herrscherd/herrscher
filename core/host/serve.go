@@ -392,13 +392,13 @@ func sweepStateStaging(path string) error {
 	})
 }
 
-func (o Options) withModels(messages *clitext.Messages) Options {
-	statePath := cmp.Or(o.StatePath, statedir.DefaultStatePath())
-	if o.Prices == nil {
-		o.Prices = agentlaunch.PriceSourceFor(statePath)
+func (options Options) withModels(messages *clitext.Messages) Options {
+	statePath := cmp.Or(options.StatePath, statedir.DefaultStatePath())
+	if options.Prices == nil {
+		options.Prices = agentlaunch.PriceSourceFor(statePath)
 	}
-	if o.Models == nil {
-		o.Models = agentlaunch.ModelDiscoveryFor(messages, statePath, o.Prices)
+	if options.Models == nil {
+		options.Models = agentlaunch.ModelDiscoveryFor(messages, statePath, options.Prices)
 	}
-	return o
+	return options
 }

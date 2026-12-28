@@ -12,7 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
 )
 
-func TestServedInstanceIDPrefersTheFrozenID(t *testing.T) {
+func TestServedInstancePrefersTheFrozenID(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(p)
 	if err := st.SetInstanceID("u03787009"); err != nil {
@@ -26,7 +26,7 @@ func TestServedInstanceIDPrefersTheFrozenID(t *testing.T) {
 	}
 }
 
-func TestServedInstanceIDFallsBackWhenNoStateExists(t *testing.T) {
+func TestServedInstanceFallsBackWhenNoStateExists(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "absent.json")
 	if got, err := ServedInstance(p, "explicit"); err != nil || got != "explicit" {
 		t.Fatalf("ServedInstance = %q, %v, want the caller's own id", got, err)
@@ -44,7 +44,7 @@ func TestAForwardedVerbReportsAnUnreadableStateAsHandled(t *testing.T) {
 	}
 }
 
-func TestForwardToDaemonReachesTheDaemonOfTheStoredInstance(t *testing.T) {
+func TestForwardReachesTheDaemonOfTheStoredInstance(t *testing.T) {
 	const instance = "u03787009"
 	layout := runtimetest.Layout(t)
 	daemon := &daemontest.Recorder{Out: "#general"}
@@ -65,7 +65,7 @@ func TestForwardToDaemonReachesTheDaemonOfTheStoredInstance(t *testing.T) {
 	}
 }
 
-func TestForwardToDaemonLeavesTheVerbToTheCallerWithoutADaemon(t *testing.T) {
+func TestForwardLeavesTheVerbToTheCallerWithoutADaemon(t *testing.T) {
 	out, handled, err := Forward(t.Context(), runtimetest.Layout(t), filepath.Join(t.TempDir(), "absent.json"), "nobody", []string{"whatever"})
 	if handled || err != nil || out != "" {
 		t.Fatalf("Forward = %q, handled %v, %v, want nothing handled", out, handled, err)

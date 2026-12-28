@@ -21,7 +21,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
 )
 
-func provisioned(name string) fleet.Host {
+func provisioned() fleet.Host {
+	const name = "build1"
 	return fleet.Host{AllProjects: true, Name: name, SSH: "me@" + name, HostKey: "SHA256:0123456789abcdefghijklmnopqrstuvwxyzABCDEFG", KnownHosts: "/nowhere/known_hosts", Workspace: "/srv/work", Bin: "/srv/bin/herrscher"}
 }
 
@@ -39,7 +40,7 @@ func writeStateHost(t *testing.T, host fleet.Host) {
 }
 
 func TestAccountLoginRunsTheCommandOfTheHostOnATerminal(t *testing.T) {
-	writeStateHost(t, provisioned("build1"))
+	writeStateHost(t, provisioned())
 	login, err := LoginOn(t.Context(), runtimetest.Layout(t), clitext.NewMessages(), "build1", backendfixture.Kind, "perso")
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +52,7 @@ func TestAccountLoginRunsTheCommandOfTheHostOnATerminal(t *testing.T) {
 }
 
 func TestAccountLoginRefusesAHostThatIsNotRegistered(t *testing.T) {
-	writeStateHost(t, provisioned("build1"))
+	writeStateHost(t, provisioned())
 	_, err := LoginOn(t.Context(), runtimetest.Layout(t), clitext.NewMessages(), "build2", backendfixture.Kind, "perso")
 	if refusal, found := errors.AsType[*fleet.NotFoundError](err); !found || refusal.Name != "build2" {
 		t.Fatalf("error %v, want build2 refused as unknown", err)
@@ -59,7 +60,7 @@ func TestAccountLoginRefusesAHostThatIsNotRegistered(t *testing.T) {
 }
 
 func TestAccountLoginRefusesAHostWhoseKeyIsNotPinned(t *testing.T) {
-	unpinned := provisioned("build1")
+	unpinned := provisioned()
 	unpinned.HostKey = ""
 	writeStateHost(t, unpinned)
 	_, err := LoginOn(t.Context(), runtimetest.Layout(t), clitext.NewMessages(), "build1", backendfixture.Kind, "perso")
@@ -69,7 +70,7 @@ func TestAccountLoginRefusesAHostWhoseKeyIsNotPinned(t *testing.T) {
 }
 
 func TestAccountLoginOnAHostWithoutHerrscherNamesTheRemedy(t *testing.T) {
-	unprovisioned := provisioned("build1")
+	unprovisioned := provisioned()
 	unprovisioned.Bin = ""
 	writeStateHost(t, unprovisioned)
 	_, err := LoginOn(t.Context(), runtimetest.Layout(t), clitext.NewMessages(), "build1", backendfixture.Kind, "perso")

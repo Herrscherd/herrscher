@@ -60,14 +60,14 @@ func readStoredOperatorLanguage(t *testing.T, path string) {
 func readServedInstance(t *testing.T, path string) {
 	t.Helper()
 	if got, err := daemonclient.ServedInstance(path, ""); err != nil || got != "inst" {
-		t.Fatalf("ServedInstanceID = %q, %v, want inst", got, err)
+		t.Fatalf("ServedInstance = %q, %v, want inst", got, err)
 	}
 }
 
 func readStoredInstance(t *testing.T, path string) {
 	t.Helper()
 	if got, err := daemonclient.StoredInstance(path); err != nil || got != "inst" {
-		t.Fatalf("StoredInstanceID = %q, %v, want inst", got, err)
+		t.Fatalf("StoredInstance = %q, %v, want inst", got, err)
 	}
 }
 

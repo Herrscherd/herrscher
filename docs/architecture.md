@@ -34,8 +34,9 @@ and only put into words by the command.
 
 ### How a domain is laid out
 
-- A domain lives in `core/internal/<domain>`. It is public, in `core/<domain>`,
-  only when the binary or `manage` uses it too.
+- A new domain lives in `core/internal/<domain>`. One that the binary or `manage`
+  uses is public, in `core/<domain>`, since neither can import an internal package
+  of `core`.
 - Its commands live in a `<domain>cmd` package below it. They take everything they
   need at creation, in a `Needs` struct, and give back their part of the command
   tree. No package registers itself in an `init`, and nothing is set later.

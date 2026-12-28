@@ -14,7 +14,7 @@ import (
 
 func neighbours(statePath string) []string {
 	partDir := filepath.Dir(statePath)
-	neighbours := []string{
+	paths := []string{
 		statePath,
 		statedir.Agents(statePath),
 		transcripts.Dir(partDir),
@@ -25,7 +25,7 @@ func neighbours(statePath string) []string {
 		filepath.Join(partDir, filepath.Base(config.DefaultPath())),
 	}
 	if root, err := outbox.Root(statePath); err == nil {
-		neighbours = append(neighbours, root)
+		paths = append(paths, root)
 	}
-	return neighbours
+	return paths
 }

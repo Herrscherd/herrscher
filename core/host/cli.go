@@ -79,7 +79,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 		memories: options.memorySource(messages),
 	})
 	approvals := newApprovals(messages, options.languageSource(), options.Warnings, hostState, sessions, reg.Index())
-	_, err = buildRegistry(ctx, registryAssembly{
+	err = buildRegistry(ctx, registryAssembly{
 		admins:    channelAdminsOf(gws, hostState.Home),
 		options:   options,
 		store:     hostState,

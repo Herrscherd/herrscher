@@ -43,9 +43,8 @@ type commandTree struct {
 	lang     languageSource
 }
 
-func buildRegistry(ctx context.Context, assembled registryAssembly) (*hostEngines, error) {
-	engines := newHostEngines(ctx, assembled)
-	return engines, mountCommandTree(ctx, engines, serving{})
+func buildRegistry(ctx context.Context, assembled registryAssembly) error {
+	return mountCommandTree(ctx, newHostEngines(ctx, assembled), serving{})
 }
 
 func mountCommandTree(ctx context.Context, engines *hostEngines, live serving) error {

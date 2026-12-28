@@ -6,23 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 )
 
 const asyncWaitGuard = 30 * time.Second
-
-func englishLostLine(messages *clitext.Messages) func(lost int) string {
-	return func(lost int) string {
-		return messages.For(i18n.English).Text(clitext.WarnWarningsDropped, map[string]any{clitext.ParamCount: lost})
-	}
-}
-
-func englishStillRunningLine(messages *clitext.Messages) string {
-	return messages.For(i18n.English).Text(clitext.WarnWriteStillRunning, nil)
-}
 
 func discardLogger() *slog.Logger {
 	return slog.New(slog.DiscardHandler)

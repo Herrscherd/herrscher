@@ -67,7 +67,7 @@ func followedRegistry(t *testing.T, recorded state.Session, onArchive func(sessi
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(t.TempDir(), "state.json"), DefaultCmd: "banyan"}
 	giveLocalSources(sessions, options)
 	reg := newRegistry(clitext.NewMessages())
-	_, err := buildRegistry(t.Context(), registryAssembly{
+	err := buildRegistry(t.Context(), registryAssembly{
 		admins:    channelAdminsOf(sessions.gateways, home.Ref{}),
 		options:   options,
 		store:     st,

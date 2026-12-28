@@ -1,4 +1,4 @@
-package host
+package agentlaunch
 
 import (
 	"cmp"
@@ -39,27 +39,13 @@ func ModelDiscoveryFor(messages *clitext.Messages, statePath string, prices *usa
 
 // DefaultModelDiscovery returns the model discovery of the default daemon state file.
 func DefaultModelDiscovery(messages *clitext.Messages) *modelcatalog.Discovery {
-	return modelDiscoveryAt(messages, statedir.DefaultStatePath())
+	return ModelDiscoveryAt(messages, "")
 }
 
-// BridgeModelDiscovery returns the model discovery a bridge reads: the one beside statePath, or the default one when the bridge was started without --state.
-func BridgeModelDiscovery(messages *clitext.Messages, statePath string) *modelcatalog.Discovery {
-	return modelDiscoveryAt(messages, cmp.Or(statePath, statedir.DefaultStatePath()))
-}
-
-func modelDiscoveryAt(messages *clitext.Messages, statePath string) *modelcatalog.Discovery {
+// ModelDiscoveryAt returns the model discovery beside statePath with the price list kept there, or that of the default daemon state file without one.
+func ModelDiscoveryAt(messages *clitext.Messages, statePath string) *modelcatalog.Discovery {
+	statePath = cmp.Or(statePath, statedir.DefaultStatePath())
 	return ModelDiscoveryFor(messages, statePath, PriceSourceFor(statePath))
-}
-
-func (o Options) withModels(messages *clitext.Messages) Options {
-	statePath := cmp.Or(o.StatePath, statedir.DefaultStatePath())
-	if o.Prices == nil {
-		o.Prices = PriceSourceFor(statePath)
-	}
-	if o.Models == nil {
-		o.Models = ModelDiscoveryFor(messages, statePath, o.Prices)
-	}
-	return o
 }
 
 type modelPrices struct {

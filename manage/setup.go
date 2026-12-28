@@ -15,9 +15,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
-	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
@@ -151,7 +151,7 @@ func setupEntry(messages *clitext.Messages, available setupModules, rest []strin
 }
 
 func liveDeps(messages *clitext.Messages, available setupModules, hostDir string) setupDeps {
-	models := host.DefaultModelDiscovery(messages)
+	models := agentlaunch.DefaultModelDiscovery(messages)
 	deps := setupDeps{
 		modules:     available,
 		prober:      liveProber(),

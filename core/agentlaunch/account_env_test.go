@@ -1,7 +1,8 @@
-package host
+package agentlaunch
 
 import (
 	"context"
+	"log/slog"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -36,7 +37,7 @@ func keysWith(t *testing.T, env map[string]string) *keyproxy.Proxy {
 		backendfixture.Provider: {Sources: []config.KeySource{{Name: "main", Vault: "KEY_MAIN"}}},
 	}}
 	loader := keyproxy.Loader{Vault: func(_ context.Context, name string) (string, error) { return env[name], nil }}
-	proxy, err := keyproxy.Open(context.Background(), keys, loader, discardLogger(), nil)
+	proxy, err := keyproxy.Open(context.Background(), keys, loader, slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatalf("keyproxy.Open: %v", err)
 	}
@@ -73,11 +74,11 @@ func TestSpawnGetsTheProfileTheProxyAndItsOwnCommand(t *testing.T) {
 	contracts.Default = contracts.Registry{}
 	backendfixture.DeclareWith(&contracts.Default, nil, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
 		got = cfg
-		return seedBackend{}, nil
+		return stubBackend{}, nil
 	})
 	root, store := profileRoot(t, "perso")
 	keys := keysWith(t, map[string]string{"KEY_MAIN": "real-value"})
-	backend, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{
+	backend, err := Build(context.Background(), clitext.NewMessages(), Request{
 		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, AccountRoot: root, Account: "perso", Keys: keys,
 	})
 	if err != nil {

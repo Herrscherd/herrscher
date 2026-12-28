@@ -1,4 +1,4 @@
-package host
+package agentlaunch
 
 import (
 	"context"
@@ -28,7 +28,8 @@ func provisionSeedScope(ctx context.Context, mem contracts.Memory, project, agen
 	}
 }
 
-func seedOrchestrator(ctx context.Context, memories memorylink.Source, sess state.Session, explicitProject bool, learnedSkills scope.LearnedSkills) (contracts.Orchestrator, io.Closer, error) {
+// Orchestrator starts the orchestrator of a session on the memory it borrows. What it returns to close gives the memory back; it returns a nil orchestrator when no orchestrator plugin is installed.
+func Orchestrator(ctx context.Context, memories memorylink.Source, sess state.Session, explicitProject bool, learnedSkills scope.LearnedSkills) (contracts.Orchestrator, io.Closer, error) {
 	memProject, memAgent := sess.MemoryRoots()
 	work := scope.Work{
 		Session: sess.Name, Project: memProject, ProjectExplicit: explicitProject, Agent: memAgent,

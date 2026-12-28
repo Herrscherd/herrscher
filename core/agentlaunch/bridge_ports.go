@@ -1,4 +1,4 @@
-package host
+package agentlaunch
 
 import (
 	"context"
@@ -10,8 +10,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
-// BridgeBudgets reads the token budgets stored under agentsRoot for the named agent. Without a name, nothing is bounded.
-func BridgeBudgets(agentsRoot, name string) bridge.Budgets {
+// Budgets reads the token budgets stored under agentsRoot for the named agent. Without a name, nothing is bounded.
+func Budgets(agentsRoot, name string) bridge.Budgets {
 	if name == "" {
 		return bridge.Budgets{}
 	}
@@ -19,7 +19,7 @@ func BridgeBudgets(agentsRoot, name string) bridge.Budgets {
 	return bridge.Budgets{
 		Agent: name,
 		Skills: func() (bridge.SkillBudget, error) {
-			stored, err := storedSkillBudget(agentsRoot, name)
+			stored, err := SkillBudget(agentsRoot, name)
 			return bridge.SkillBudget{Menu: stored.Menu, Expansions: stored.Expansions}, bridgeBudgetError(err)
 		},
 		Memory: func() (int, error) {
@@ -36,8 +36,8 @@ func bridgeBudgetError(err error) error {
 	return err
 }
 
-// BridgeSkills is what the session named session is offered in dir: the skills of the directory, those its orchestrator learned, and its library, less the ones it must not load.
-func BridgeSkills(ctx context.Context, statePath, dir, session string) bridge.Skills {
+// Skills is what the session named session is offered in dir: the skills of the directory, those its orchestrator learned, and its library, less the ones it must not load.
+func Skills(ctx context.Context, statePath, dir, session string) bridge.Skills {
 	return bridge.Skills{
 		Open:           openSkills,
 		Hidden:         skillview.Hidden(statePath, dir, session),
@@ -50,7 +50,8 @@ func openSkills(dir string, extra []string, projected string) bridge.SkillEngine
 	return skills.NewEngine(skills.SessionRoots(dir, extra, projected))
 }
 
-func storedSkillBudget(agentsRoot, name string) (skills.Budget, error) {
+// SkillBudget is the skill budget stored under agentsRoot for the named agent, zero without a name.
+func SkillBudget(agentsRoot, name string) (skills.Budget, error) {
 	if name == "" {
 		return skills.Budget{}, nil
 	}

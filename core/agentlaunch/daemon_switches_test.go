@@ -1,4 +1,4 @@
-package host
+package agentlaunch
 
 import (
 	"testing"
@@ -13,7 +13,7 @@ func switchesWithoutEnv(string) string { return "" }
 
 func TestStablePrefixIsOffWithoutFileVariableOrKey(t *testing.T) {
 	root := t.TempDir()
-	if got := AgentStablePrefix(clitext.NewMessages(), i18n.English, root, "ada", ""); got.On || got.Warning != "" {
+	if got := StablePrefix(clitext.NewMessages(), i18n.English, root, "ada", ""); got.On || got.Warning != "" {
 		t.Fatalf("AgentStablePrefix with no file and no variable = %+v, want off without a warning", got)
 	}
 	daemon, ignored := stablePrefixSetting(switchesWithoutEnv, config.Config{})

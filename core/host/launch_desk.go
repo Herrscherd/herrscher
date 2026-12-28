@@ -4,6 +4,7 @@ import (
 	"io"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -36,7 +37,7 @@ func newLaunchChooser(assembly launchAssembly) *launch.Chooser {
 	return launch.New(launch.Needs{
 		Agents: launchview.Agents{Store: assembly.agents, Log: log},
 		Vendors: launchview.Vendors{
-			Chooser:    func() backends.Chooser { return installedBackends(assembly.models) },
+			Chooser:    func() backends.Chooser { return agentlaunch.Installed(assembly.models) },
 			Configured: assembly.backendEnabled,
 			Outage:     assembly.outage,
 		},

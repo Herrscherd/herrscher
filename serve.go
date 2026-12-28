@@ -14,6 +14,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -110,8 +111,8 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if err != nil {
 		return err
 	}
-	prices := host.PriceSourceFor(*parsed.state)
-	models := host.ModelDiscoveryFor(messages, *parsed.state, prices)
+	prices := agentlaunch.PriceSourceFor(*parsed.state)
+	models := agentlaunch.ModelDiscoveryFor(messages, *parsed.state, prices)
 	home := homeRef(cfg)
 
 	unlock, err := daemonlock.State(*parsed.state)

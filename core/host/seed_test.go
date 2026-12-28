@@ -5,133 +5,30 @@ import (
 	"context"
 	"errors"
 	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/accounts"
-	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
-	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
-	"github.com/Herrscherd/herrscher/core/keyproxy"
-	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
-
-func newSeedBackend(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy) (contracts.Backend, error) {
-	return newSeedBackendOn(ctx, messages, sess, keys, nil)
-}
-
-func newSeedBackendOn(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy, models *modelcatalog.Discovery) (contracts.Backend, error) {
-	return newSeedBackendWithToken(ctx, messages, sess, keys, models, usagefeed.NewLimitsCache(), "", provision.SessionConfig{}, nil)
-}
-
-func TestBuildBackendForSelectsByVendor(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
-
-	var built string
-	makePlugin := func(kind string) contracts.Plugin {
-		return contracts.Plugin{
-			Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend},
-			Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
-				built = kind
-				return seedBackend{}, nil
-			},
-		}
-	}
-	contracts.Default.Register(makePlugin(backendfixture.Kind))
-	contracts.Default.Register(makePlugin("otherkind"))
-
-	if _, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{Vendor: "otherkind", Cmd: "otherkind --model gum-5.6"}); err != nil {
-		t.Fatalf("BuildBackendFor: %v", err)
-	}
-	if built != "otherkind" {
-		t.Fatalf("built %q, want otherkind", built)
-	}
-}
-
-func TestBuildBackendForInfersVendorFromCmd(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	t.Setenv(envx.BackendVar, "")
-
-	var built string
-	backendfixture.DeclareWith(&contracts.Default, nil, func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
-		built = backendfixture.Kind
-		return seedBackend{}, nil
-	})
-	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: "otherkind", Category: contracts.CategoryBackend, Config: []contracts.Setting{{Key: "cmd", Default: "otherkind"}}},
-		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
-			built = "otherkind"
-			return seedBackend{}, nil
-		},
-	})
-
-	if _, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{Cmd: "/usr/bin/" + backendfixture.Kind + " --model test-model --effort medium"}); err != nil {
-		t.Fatalf("BuildBackendFor: %v", err)
-	}
-	if built != backendfixture.Kind {
-		t.Fatalf("built %q, want %s: a vendorless session must run the backend its cmd names, not the first registered one", built, backendfixture.Kind)
-	}
-}
-
-func TestNewSeedBackendResolvesRelativeWorktreeOnce(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
-
-	relative := filepath.Join(".herrscher-sessions", "instance", "worker")
-	worker := filepath.Join(t.TempDir(), relative)
-	if err := os.MkdirAll(worker, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Chdir(worker)
-
-	var gotDir string
-	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: "otherkind", Category: contracts.CategoryBackend},
-		Backend: func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
-			gotDir = cfg.Settings["dir"]
-			return seedBackend{}, nil
-		},
-	})
-
-	sess := state.Session{Vendor: "otherkind", Worktree: relative}
-	if _, err := newSeedBackend(context.Background(), clitext.NewMessages(), sess, nil); err != nil {
-		t.Fatalf("newSeedBackend: %v", err)
-	}
-	if gotDir != worker {
-		t.Fatalf("backend dir = %q, want already-resolved absolute cwd %q", gotDir, worker)
-	}
-}
 
 type seedSpyOrchestrator struct {
 	consolidated bool
 	closed       bool
 }
 
-func (s *seedSpyOrchestrator) Context(context.Context) string                          { return "" }
+func (s *seedSpyOrchestrator) Context(context.Context) string { return "" }
+
 func (s *seedSpyOrchestrator) Observe(context.Context, contracts.Prompt, string) error { return nil }
 
 func (s *seedSpyOrchestrator) Consolidate(context.Context) error {
@@ -188,30 +85,6 @@ func TestAOneShotIsForwardedToTheLiveCoordinator(t *testing.T) {
 	}
 }
 
-func TestNewSeedBackendPropagatesSessionModelID(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
-	t.Setenv("HERRSCHER_ROUTE_POLICY", "")
-	t.Setenv("NEUBLOX_GATEWAY_URL", "")
-	t.Setenv("NEUBLOX_GATEWAY_TOKEN", "")
-
-	sess := state.Session{Vendor: backendfixture.Kind, ModelID: "gum-gateway"}
-	_, err := newSeedBackendOn(context.Background(), clitext.NewMessages(), sess, nil, listedModels(t, contracts.Default.Backends()))
-	if err == nil {
-		t.Fatal("newSeedBackend succeeded with a gateway-route model and no gateway credentials; want fail-closed error")
-	}
-	if !strings.Contains(err.Error(), "gateway") {
-		t.Fatalf("error does not name the gateway model that cannot be reached: %v", err)
-	}
-
-	cmdOnly := state.Session{Vendor: backendfixture.Kind}
-	if _, err := newSeedBackend(context.Background(), clitext.NewMessages(), cmdOnly, nil); err != nil {
-		t.Fatalf("cmd path (no ModelID) failed: %v", err)
-	}
-}
-
 type seedBackend struct{ reply string }
 
 func (b seedBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
@@ -220,6 +93,7 @@ func (b seedBackend) Respond(context.Context, contracts.Prompt, func(contracts.B
 	}
 	return "reply", nil
 }
+
 func (seedBackend) Close() error { return nil }
 
 type consolidateSpy struct {
@@ -230,13 +104,16 @@ type consolidateSpy struct {
 	hasDeadline bool
 }
 
-func (c *consolidateSpy) Context(context.Context) string                          { return "" }
+func (c *consolidateSpy) Context(context.Context) string { return "" }
+
 func (c *consolidateSpy) Observe(context.Context, contracts.Prompt, string) error { return nil }
+
 func (c *consolidateSpy) Consolidate(ctx context.Context) error {
 	c.called, c.ctxErr = true, ctx.Err()
 	c.deadline, c.hasDeadline = ctx.Deadline()
 	return c.err
 }
+
 func (c *consolidateSpy) Close() error { return nil }
 
 type learnedSkillSpy struct {
@@ -334,79 +211,6 @@ func TestASeedWhoseCadenceNeverFallsInOneTurnStillConsolidates(t *testing.T) {
 	}
 	if !spy.called {
 		t.Fatal("a one-shot at the default cadence of 10 never reaches it, so it must consolidate at its end or learn nothing")
-	}
-}
-
-func TestSeedBackendUsesTheStoredAccountThroughTheProxy(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	store := accounts.Store{Root: accounts.DefaultRoot(home)}
-	name, err := contracts.ParseProfileName("perso")
-	if err != nil {
-		t.Fatal(err)
-	}
-	profileDir, err := store.Create(backendfixture.Kind, name)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var seenKey atomic.Value
-	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		seenKey.Store(request.Header.Get("Authorization"))
-		writer.WriteHeader(http.StatusOK)
-	}))
-	t.Cleanup(upstream.Close)
-	keys := keysWithUpstream(t, upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
-
-	settings := registerBackendWithSettings(t, func() (contracts.Backend, error) { return seedBackend{}, nil })
-	if _, err := newSeedBackend(context.Background(), clitext.NewMessages(), state.Session{Vendor: backendfixture.Kind, Account: "perso"}, keys); err != nil {
-		t.Fatalf("newSeedBackend: %v", err)
-	}
-	env := contracts.ParseEnvSetting(settings()["env"])
-	if got, want := env[backendfixture.SessionConfigEnv], filepath.Join(profileDir, "herrscher-proxy", backendfixture.SessionConfigFile); got != want {
-		t.Fatalf("%s = %q, want the config file in the stored account's proxy home %q", backendfixture.SessionConfigEnv, got, want)
-	}
-	token := env["TESTBACKEND_API_KEY"]
-	if token == "" || token == "sk-main" {
-		t.Fatalf("seed carries %q, want a grant token and never the real key", token)
-	}
-	if status := askProxy(t, env["TESTBACKEND_BASE_URL"], token); status != http.StatusOK {
-		t.Fatalf("grant token status %d, want 200 through the proxy", status)
-	}
-	if got := seenKey.Load(); got != "Bearer sk-main" {
-		t.Fatalf("upstream got key %v, want the real key injected by the proxy", got)
-	}
-}
-
-func TestSeedBackendNeverCarriesTheGatewayTokenWithAProxy(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("HERRSCHER_ROUTE_POLICY", "")
-	t.Setenv("NEUBLOX_GATEWAY_URL", "https://gateway.example")
-	t.Setenv("NEUBLOX_GATEWAY_TOKEN", "gateway-secret")
-	keys := keysWithUpstream(t, "https://api.orchard.example", map[string]string{"KEY_MAIN": "sk-orchard"})
-
-	var settings map[string]string
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.DeclareWith(&contracts.Default, nil, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
-		settings = cfg.Settings
-		return seedBackend{}, nil
-	})
-	if _, err := newSeedBackendOn(context.Background(), clitext.NewMessages(), state.Session{Vendor: backendfixture.Kind, ModelID: "gum-gateway"}, keys, listedModels(t, contracts.Default.Backends())); err != nil {
-		t.Fatalf("newSeedBackend: %v", err)
-	}
-	for name, value := range contracts.ParseEnvSetting(settings["env"]) {
-		if strings.Contains(value, "gateway-secret") {
-			t.Fatalf("seed env %s carries the gateway token", name)
-		}
-	}
-	if base := contracts.ParseEnvSetting(settings["env"])[backendfixture.BaseURLEnv]; !strings.HasPrefix(base, "http://127.0.0.1") {
-		t.Fatalf("gateway base = %q, want the local key proxy", base)
 	}
 }
 

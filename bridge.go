@@ -13,12 +13,12 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/host"
-	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -30,9 +30,9 @@ import (
 
 func agentSwitches(messages *clitext.Messages, log *slog.Logger, rosterRoot, name string) (bool, bool) {
 	lang := clitext.ClientLanguage()
-	switches := []host.AgentSwitch{
-		host.AgentContextDelta(messages, lang, rosterRoot, name, os.Getenv(host.EnvContextDelta)),
-		host.AgentStablePrefix(messages, lang, rosterRoot, name, os.Getenv(host.EnvStablePrefix)),
+	switches := []agentlaunch.Switch{
+		agentlaunch.ContextDelta(messages, lang, rosterRoot, name, os.Getenv(agentlaunch.EnvContextDelta)),
+		agentlaunch.StablePrefix(messages, lang, rosterRoot, name, os.Getenv(agentlaunch.EnvStablePrefix)),
 	}
 	for _, setting := range switches {
 		if setting.Warning != "" {
@@ -100,7 +100,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 	newBackend := func(_ string) (contracts.Backend, error) {
 		req := requestFor()
 		req.Keys = keys
-		backend, buildErr := host.BuildBackendFor(ctx, messages, req)
+		backend, buildErr := agentlaunch.Build(ctx, messages, req)
 		return backend, errortext.Localize(messages, clitext.ClientLanguage(), buildErr)
 	}
 
@@ -127,8 +127,8 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 		Channel:          *channel,
 		Log:              log,
 		HubSocket:        *hubSocket,
-		Roster:           host.NewRoster(messages, rosterRoot),
-		Capabilities:     os.Getenv(host.EnvCapabilities),
+		Roster:           agentlaunch.NewRoster(messages, rosterRoot),
+		Capabilities:     os.Getenv(agentlaunch.EnvCapabilities),
 		SelfToolsBytes:   selfToolsBytes(),
 		ContextDelta:     contextDelta,
 		StablePrefix:     stablePrefix,
@@ -137,8 +137,8 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 		MemoryAgent:      *agent,
 		OutboundMaxBytes: cfg.EffectiveOutboundMaxBytes(),
 		ApprovalWait:     host.BridgeApprovalWait(),
-		Budgets:          host.BridgeBudgets(rosterRoot, *agent),
-		Skills:           host.BridgeSkills(ctx, *statePath, workDir, *session),
+		Budgets:          agentlaunch.Budgets(rosterRoot, *agent),
+		Skills:           agentlaunch.Skills(ctx, *statePath, workDir, *session),
 	}
 	opts.CanPin = func(project string) bool { return sessionMayPin(*statePath, *session, project, log) }
 	opts.Governed = func(project string) bool { return projectGoverned(*statePath, project, log) }
@@ -177,8 +177,8 @@ func declareBackendFlags(flags *flag.FlagSet, translator *clitext.Translator) ba
 	return parsed
 }
 
-func (f backendFlags) request(models *modelcatalog.Discovery, skillRoot, libraryRoot string) host.BackendRequest {
-	return host.BackendRequest{
+func (f backendFlags) request(models *modelcatalog.Discovery, skillRoot, libraryRoot string) agentlaunch.Request {
+	return agentlaunch.Request{
 		Vendor: *f.vendor, Cmd: *f.cmd, Kind: *f.kind, Resume: *f.resume, ModelID: *f.modelID, Account: *f.account,
 		Models: models, SkillRoot: skillRoot, LibraryRoot: libraryRoot,
 	}
@@ -201,11 +201,11 @@ func runBridgeWithOutbox(ctx context.Context, newBackend bridge.BackendFactory, 
 	return bridge.Run(ctx, newBackend, orch, opts)
 }
 
-func bridgeRequests(log *slog.Logger, messages *clitext.Messages, flags backendFlags, statePath, session string) func() host.BackendRequest {
-	models := host.BridgeModelDiscovery(messages, statePath)
+func bridgeRequests(log *slog.Logger, messages *clitext.Messages, flags backendFlags, statePath, session string) func() agentlaunch.Request {
+	models := agentlaunch.ModelDiscoveryAt(messages, statePath)
 	skillRoot := workingSkillRoot()
-	return func() host.BackendRequest {
-		return flags.request(models, skillRoot, skillview.EnsureProjectionRoot(log, statePath, session))
+	return func() agentlaunch.Request {
+		return flags.request(models, skillRoot, agentlaunch.LibraryRoot(log, statePath, session))
 	}
 }
 
@@ -263,7 +263,7 @@ func (r vaultScopeResolver) Resolve(ctx context.Context, prompt string) string {
 }
 
 func learnedSkillsDefault(statePath string, log *slog.Logger) scope.LearnedSkills {
-	chosen, err := host.LearnedSkillsDefault(statePath)
+	chosen, err := agentlaunch.LearnedSkillsDefault(statePath)
 	if err != nil {
 		log.Debug("learned-skills default unreadable, keeping the plugin default", "err", err)
 	}
@@ -271,7 +271,7 @@ func learnedSkillsDefault(statePath string, log *slog.Logger) scope.LearnedSkill
 }
 
 func projectGoverned(statePath, project string, log *slog.Logger) bool {
-	governed, err := host.ProjectGoverned(statePath, project)
+	governed, err := agentlaunch.ProjectGoverned(statePath, project)
 	if err != nil {
 		log.Debug("project governance unreadable, treating the project as governed", "err", err)
 		return true
@@ -280,7 +280,7 @@ func projectGoverned(statePath, project string, log *slog.Logger) bool {
 }
 
 func sessionMayPin(statePath, session, project string, log *slog.Logger) bool {
-	allowed, err := host.SessionMayPin(statePath, session, project)
+	allowed, err := agentlaunch.SessionMayPin(statePath, session, project)
 	if err != nil {
 		log.Debug("session rights unreadable, keeping the launch scope", "err", err)
 	}
@@ -304,7 +304,7 @@ func buildOrchestrator(ctx context.Context, mem contracts.Memory, work scope.Wor
 		}
 		work.Configure(&cfg)
 		learnedSkills.Configure(&cfg)
-		orch, err := host.NewLocalOrchestrator(ctx, log, *plugin, cfg, mem)
+		orch, err := agentlaunch.NewLocalOrchestrator(ctx, log, *plugin, cfg, mem)
 		if err != nil {
 			return disabled(plugin.Manifest.Kind, err)
 		}

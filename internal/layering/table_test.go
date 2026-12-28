@@ -264,6 +264,7 @@ func table() []shelf {
 			"core/internal/state/workplaceview",
 		}},
 		{placement{layer: assembly}, []string{
+			"core/agentlaunch",
 			"core/errortext",
 			"core/host",
 			"core/internal/usagefeed",

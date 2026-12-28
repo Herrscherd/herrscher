@@ -6,9 +6,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/errortext"
@@ -66,7 +65,7 @@ func (r oneShotSeedRuntime) backendFactory() func(context.Context, state.Session
 		return r.backend
 	}
 	return func(ctx context.Context, sess state.Session) (contracts.Backend, error) {
-		return newSeedBackendWithToken(ctx, r.messages, sess, nil, r.models, usagefeed.NewLimitsCache(), "", provision.SessionConfig{}, r.holder)
+		return agentlaunch.ForSession(ctx, r.messages, sess, agentlaunch.Means{Models: r.models, Limits: usagefeed.NewLimitsCache(), Holder: r.holder})
 	}
 }
 
@@ -88,7 +87,7 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 		runtime.clearTaskDone = clearTaskDoneIn(store)
 	}
 	memProject, _ := sess.MemoryRoots()
-	orch, release, err := seedOrchestrator(ctx, runtime.memories, sess, store.ProjectGoverned(memProject), learnedSkillsOf(store))
+	orch, release, err := agentlaunch.Orchestrator(ctx, runtime.memories, sess, store.ProjectGoverned(memProject), agentlaunch.LearnedSkillsOf(store))
 	if err != nil {
 		return "", errortext.Localize(runtime.messages, runtime.languageOf(sess)(), err)
 	}
@@ -203,8 +202,8 @@ func (r oneShotSeedRuntime) answer(ctx context.Context, sess state.Session, orch
 	session := bridge.Session{
 		Channel: sess.ChannelID,
 		Dir:     dir,
-		Budgets: BridgeBudgets(statedir.DefaultAgents(), sess.Agent),
-		Skills:  BridgeSkills(ctx, statedir.DefaultStatePath(), dir, sess.Name),
+		Budgets: agentlaunch.Budgets(statedir.DefaultAgents(), sess.Agent),
+		Skills:  agentlaunch.Skills(ctx, statedir.DefaultStatePath(), dir, sess.Name),
 	}
 	return bridge.RunUntilClosed(ctx, Logger(false).With("component", "bridge"), session, func(string) (contracts.Backend, error) {
 		return r.backendFactory()(ctx, sess)

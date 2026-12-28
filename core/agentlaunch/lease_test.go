@@ -1,9 +1,10 @@
-package host
+package agentlaunch
 
 import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -23,7 +24,7 @@ func keysWithUpstream(t *testing.T, upstream string, env map[string]string) *key
 		backendfixture.Provider: {BaseURL: upstream, Sources: []config.KeySource{{Name: "main", Vault: "KEY_MAIN"}}},
 	}}
 	loader := keyproxy.Loader{Vault: func(_ context.Context, name string) (string, error) { return env[name], nil }}
-	proxy, err := keyproxy.Open(context.Background(), keys, loader, discardLogger(), nil)
+	proxy, err := keyproxy.Open(context.Background(), keys, loader, slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatalf("keyproxy.Open: %v", err)
 	}
@@ -75,10 +76,10 @@ func TestClosingTheBackendEndsItsKeyGrant(t *testing.T) {
 		writer.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(upstream.Close)
-	settings := registerBackendWithSettings(t, func() (contracts.Backend, error) { return seedBackend{}, nil })
+	settings := registerBackendWithSettings(t, func() (contracts.Backend, error) { return stubBackend{}, nil })
 	keys := keysWithUpstream(t, upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
 
-	backend, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{Vendor: backendfixture.Kind, AccountRoot: t.TempDir(), Keys: keys})
+	backend, err := Build(context.Background(), clitext.NewMessages(), Request{Vendor: backendfixture.Kind, AccountRoot: t.TempDir(), Keys: keys})
 	if err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
@@ -109,7 +110,7 @@ func TestFailedBackendConstructionEndsItsKeyGrant(t *testing.T) {
 	settings := registerBackendWithSettings(t, func() (contracts.Backend, error) { return nil, errors.New("boom") })
 	keys := keysWithUpstream(t, upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
 
-	if _, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{Vendor: backendfixture.Kind, AccountRoot: t.TempDir(), Keys: keys}); err == nil {
+	if _, err := Build(context.Background(), clitext.NewMessages(), Request{Vendor: backendfixture.Kind, AccountRoot: t.TempDir(), Keys: keys}); err == nil {
 		t.Fatal("BuildBackendFor error = nil, want the plugin error")
 	}
 	env := contracts.ParseEnvSetting(settings()["env"])

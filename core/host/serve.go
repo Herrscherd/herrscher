@@ -1,6 +1,7 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"io"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
@@ -199,17 +201,17 @@ func applyHubDefaults(store *state.State, opts Options) {
 
 func hubBridgeEnv(specs []contracts.Spec, verbOf func(path []string) authz.Verb, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
 	bridgeEnv := startupSecretEnv()
-	if pair := CapabilityEnvPair(specs, verbOf); pair != "" {
+	if pair := agentlaunch.CapabilityEnvPair(specs, verbOf); pair != "" {
 		bridgeEnv = append(bridgeEnv, pair)
 	}
 	if selfToolsBytes > 0 {
 		bridgeEnv = append(bridgeEnv, EnvSelfToolsBytes+"="+strconv.Itoa(selfToolsBytes), EnvSelfToolsExpose+"="+selfToolsExposure)
 	}
 	if contextDelta {
-		bridgeEnv = append(bridgeEnv, EnvContextDelta+"=1")
+		bridgeEnv = append(bridgeEnv, agentlaunch.EnvContextDelta+"=1")
 	}
 	if stablePrefix {
-		bridgeEnv = append(bridgeEnv, EnvStablePrefix+"=1")
+		bridgeEnv = append(bridgeEnv, agentlaunch.EnvStablePrefix+"=1")
 	}
 	return bridgeEnv
 }
@@ -387,4 +389,15 @@ func sweepStateStaging(path string) error {
 	return atomicfile.WithRoot(filepath.Dir(path), func(root *os.Root) error {
 		return atomicfile.SweepIn(root, filepath.Base(path))
 	})
+}
+
+func (o Options) withModels(messages *clitext.Messages) Options {
+	statePath := cmp.Or(o.StatePath, statedir.DefaultStatePath())
+	if o.Prices == nil {
+		o.Prices = agentlaunch.PriceSourceFor(statePath)
+	}
+	if o.Models == nil {
+		o.Models = agentlaunch.ModelDiscoveryFor(messages, statePath, o.Prices)
+	}
+	return o
 }

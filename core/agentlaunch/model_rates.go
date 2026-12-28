@@ -1,4 +1,4 @@
-package host
+package agentlaunch
 
 import (
 	"github.com/Herrscherd/herrscher/core/modelcatalog"

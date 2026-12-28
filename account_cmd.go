@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/accounts/accountcmd"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonproxy"
 	"github.com/Herrscherd/herrscher/core/declaration"
@@ -201,7 +202,7 @@ func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.
 
 func modelReload(messages *clitext.Messages) func(context.Context, string) string {
 	return func(ctx context.Context, vendor string) string {
-		refreshed, err := host.DefaultModelDiscovery(messages).RefreshVendor(ctx, contracts.Default.Backends(), vendor)
+		refreshed, err := agentlaunch.DefaultModelDiscovery(messages).RefreshVendor(ctx, contracts.Default.Backends(), vendor)
 		if err != nil {
 			slog.Warn("models listed after the sign-in were not saved", "vendor", vendor, "err", err)
 		}

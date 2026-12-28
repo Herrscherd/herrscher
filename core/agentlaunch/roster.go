@@ -1,4 +1,4 @@
-package host
+package agentlaunch
 
 import (
 	"log/slog"

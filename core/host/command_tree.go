@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/plugincmd"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/health/healthcmd"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
@@ -196,7 +197,7 @@ func (t commandTree) mountDaemon() error {
 		Messages: t.messages,
 		Lang:     t.lang,
 		DiscoveryAt: func(statePath string) *modelcatalog.Discovery {
-			return BridgeModelDiscovery(t.messages, statePath)
+			return agentlaunch.ModelDiscoveryAt(t.messages, statePath)
 		},
 		RefreshLimit:   modelsRefreshLimit,
 		BackendEnabled: t.options.backendEnabled(),

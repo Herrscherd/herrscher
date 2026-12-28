@@ -1,8 +1,9 @@
-package host
+package agentlaunch
 
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"maps"
 	"os"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
 	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
 	"github.com/Herrscherd/herrscher/core/internal/lease"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -24,8 +26,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
-// BackendRequest is everything building a backend needs.
-type BackendRequest struct {
+// Request is everything building a backend needs.
+type Request struct {
 	Vendor       string
 	Cmd          string
 	Kind         string
@@ -44,26 +46,21 @@ type BackendRequest struct {
 	SessionToken string
 	SkillRoot    string
 	LibraryRoot  string
-
-	mcpConfig provision.SessionConfig
-	holder    launchenv.Holder
+	MCP          provision.SessionConfig
+	Holder       launchenv.Holder
 }
 
-// BuildBackendFor selects and constructs a backend: the matching registered
-// plugin, built with the invocation, kind, working directory, and, if a
-// ModelID is supplied, the environment variables its route requires.
-func BuildBackendFor(ctx context.Context, owner *clitext.Messages, req BackendRequest) (contracts.Backend, error) {
-	return buildBackendFor(ctx, owner, req)
-}
-
-func (req BackendRequest) backendPlugins() []contracts.Plugin {
+func (req Request) backendPlugins() []contracts.Plugin {
 	if req.Plugins != nil {
 		return req.Plugins
 	}
 	return contracts.Default.Backends()
 }
 
-func buildBackendFor(ctx context.Context, messages *clitext.Messages, req BackendRequest) (contracts.Backend, error) {
+// Build selects and constructs a backend: the matching registered
+// plugin, built with the invocation, kind, working directory, and, if a
+// ModelID is supplied, the environment variables its route requires.
+func Build(ctx context.Context, messages *clitext.Messages, req Request) (contracts.Backend, error) {
 	chooser := backends.Chooser{Installed: req.backendPlugins(), Models: req.Models}
 	choice, err := chooser.ForLaunch(ctx, backends.Wish{Vendor: req.Vendor, Cmd: req.Cmd, Model: req.ModelID})
 	if err != nil {
@@ -77,7 +74,7 @@ func buildBackendFor(ctx context.Context, messages *clitext.Messages, req Backen
 	return backend, nil
 }
 
-func startBackend(ctx context.Context, req BackendRequest, choice backends.Choice, credentials *launchenv.Environment) (contracts.Backend, error) {
+func startBackend(ctx context.Context, req Request, choice backends.Choice, credentials *launchenv.Environment) (contracts.Backend, error) {
 	cfg, err := contracts.Resolve(choice.Plugin.Manifest.Config, os.Getenv)
 	if err != nil {
 		return nil, err
@@ -104,7 +101,7 @@ func startBackend(ctx context.Context, req BackendRequest, choice backends.Choic
 	return lease.Wrap(backend, access.Release), nil
 }
 
-func sessionAccess(ctx context.Context, req BackendRequest, plugin contracts.Plugin, credentials *launchenv.Environment, routed launchenv.Access) (launchenv.Access, error) {
+func sessionAccess(ctx context.Context, req Request, plugin contracts.Plugin, credentials *launchenv.Environment, routed launchenv.Access) (launchenv.Access, error) {
 	if err := credentials.RefuseToken(ctx, plugin.Manifest.Kind, req.quotaOf(plugin)); err != nil {
 		return launchenv.Access{}, err
 	}
@@ -115,15 +112,7 @@ func routedModel(model modelcatalog.Entry) launchenv.Model {
 	return launchenv.Model{ID: model.ID, Vendor: model.Vendor, Arg: model.Arg, Gateway: model.Route == contracts.RouteGateway}
 }
 
-func installedBackends(models *modelcatalog.Discovery) backends.Chooser {
-	return backends.Chooser{Installed: contracts.Default.Backends(), Models: models}
-}
-
-func wishOf(session *state.Session) backends.Wish {
-	return backends.Wish{Vendor: session.Vendor, Cmd: session.Cmd, Model: session.ModelID}
-}
-
-func applyBackendRequest(settings map[string]string, req BackendRequest, model string, access map[string]string) {
+func applyBackendRequest(settings map[string]string, req Request, model string, access map[string]string) {
 	setIfPresent(settings, "cmd", req.Cmd)
 	setIfPresent(settings, "kind", req.Kind)
 	setIfPresent(settings, "dir", req.Dir)
@@ -131,7 +120,7 @@ func applyBackendRequest(settings map[string]string, req BackendRequest, model s
 	setIfPresent(settings, "skill-root", req.SkillRoot)
 	setIfPresent(settings, "library-root", req.LibraryRoot)
 	setIfPresent(settings, "model", model)
-	if env := req.mcpConfig.Into(withSessionIdentity(access, req.Session, req.SessionToken)); len(env) > 0 {
+	if env := req.MCP.Into(withSessionIdentity(access, req.Session, req.SessionToken)); len(env) > 0 {
 		settings["env"] = contracts.EncodeEnvSetting(env)
 	}
 }
@@ -155,28 +144,43 @@ func setIfPresent(settings map[string]string, key, value string) {
 	}
 }
 
-func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, token string, mcpConfig provision.SessionConfig, holder launchenv.Holder) (contracts.Backend, error) {
-	dir := launchcmd.Folder(sess.Dir, sess.Worktree)
-	return buildBackendFor(ctx, messages, BackendRequest{
+// Means is what the daemon lends the backend of a session.
+type Means struct {
+	Keys   *keyproxy.Proxy
+	Models *modelcatalog.Discovery
+	Limits *usage.LimitsCache
+	Token  string
+	MCP    provision.SessionConfig
+	Holder launchenv.Holder
+}
+
+// ForSession constructs the backend of a stored session, in the directory it runs in.
+func ForSession(ctx context.Context, messages *clitext.Messages, sess state.Session, means Means) (contracts.Backend, error) {
+	return Build(ctx, messages, Request{
 		Vendor:       sess.Vendor,
 		Cmd:          sess.Cmd,
 		Kind:         sess.Backend,
-		Dir:          dir,
+		Dir:          launchcmd.Folder(sess.Dir, sess.Worktree),
 		SkillRoot:    learnedHomeOf(launchcmd.RunFolder(sess.Dir, sess.Worktree)),
-		LibraryRoot:  skillview.EnsureProjectionRoot(Logger(false).With("component", "backend"), statedir.DefaultStatePath(), sess.Name),
+		LibraryRoot:  LibraryRoot(obs.Stderr(false).With("component", "backend"), statedir.DefaultStatePath(), sess.Name),
 		Resume:       sess.ResumeToken,
 		ModelID:      sess.ModelID,
 		Account:      sess.Account,
 		Connection:   sess.Connection,
-		Limits:       limits,
-		Keys:         keys,
-		Models:       models,
+		Limits:       means.Limits,
+		Keys:         means.Keys,
+		Models:       means.Models,
 		Session:      sess.Name,
 		Person:       sess.Person,
-		SessionToken: token,
-		mcpConfig:    mcpConfig,
-		holder:       holder,
+		SessionToken: means.Token,
+		MCP:          means.MCP,
+		Holder:       means.Holder,
 	})
+}
+
+// LibraryRoot is the folder a backend reads the library skills of session from, made ready; it is empty when the session has none.
+func LibraryRoot(log *slog.Logger, statePath, session string) string {
+	return skillview.EnsureProjectionRoot(log, statePath, session)
 }
 
 func learnedHomeOf(dir string) string {

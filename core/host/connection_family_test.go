@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -81,7 +82,7 @@ func TestTheAgentBlockPromisesConnectionRequestAndNothingElseOfTheFamily(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	pair := CapabilityEnvPair(specs, reg.Index().Verb)
+	pair := agentlaunch.CapabilityEnvPair(specs, reg.Index().Verb)
 	if !strings.Contains(pair, "connection: request") {
 		t.Fatalf("the agent block does not promise connection request: %s", pair)
 	}

@@ -1,4 +1,4 @@
-package host
+package agentlaunch
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 )
 
 func TestBuildBackendForRejectsUnknownModel(t *testing.T) {
-	_, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{
+	_, err := Build(context.Background(), clitext.NewMessages(), Request{
 		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, ModelID: "no-such-model",
 	})
 	if err == nil {
@@ -27,7 +27,7 @@ func TestBuildBackendForRejectsUnknownModel(t *testing.T) {
 
 func TestBuildBackendForRefusesAModellessSpawnUnderGatewayOnly(t *testing.T) {
 	t.Setenv("HERRSCHER_ROUTE_POLICY", "gateway-only")
-	_, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{Vendor: backendfixture.Kind, Cmd: backendfixture.Kind})
+	_, err := Build(context.Background(), clitext.NewMessages(), Request{Vendor: backendfixture.Kind, Cmd: backendfixture.Kind})
 	if err == nil {
 		t.Fatal("BuildBackendFor spawned with no model under gateway-only. It would run on the local login")
 	}
@@ -44,11 +44,11 @@ func TestBuildBackendForWithoutModelIDKeepsCmdPath(t *testing.T) {
 	contracts.Default.Register(contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: backendfixture.Kind, Category: contracts.CategoryBackend},
 		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
-			return seedBackend{}, nil
+			return stubBackend{}, nil
 		},
 	})
 
-	if _, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{
+	if _, err := Build(context.Background(), clitext.NewMessages(), Request{
 		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, Kind: "oneshot",
 	}); err != nil {
 		t.Fatalf("cmd path (no ModelID) failed: %v", err)
@@ -64,7 +64,7 @@ func gatewayPlugin(t *testing.T, gotCfg *contracts.PluginConfig) {
 		ID: "gw-opal", Label: "GW Opal", Arg: "opal", Route: contracts.RouteGateway,
 	}}, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
 		*gotCfg = cfg
-		return seedBackend{}, nil
+		return stubBackend{}, nil
 	})
 	t.Setenv("NEUBLOX_GATEWAY_URL", "https://gw.neublox.xyz")
 	t.Setenv("NEUBLOX_GATEWAY_TOKEN", "tok-123")
@@ -74,7 +74,7 @@ func TestBuildBackendForInjectsResolvedGatewayEnv(t *testing.T) {
 	var cfg contracts.PluginConfig
 	gatewayPlugin(t, &cfg)
 
-	if _, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{
+	if _, err := Build(context.Background(), clitext.NewMessages(), Request{
 		Cmd: backendfixture.Kind, ModelID: "gw-opal", Models: listedModels(t, contracts.Default.Backends()),
 	}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
@@ -104,7 +104,7 @@ func nativePlugin(t *testing.T, gotCfg *contracts.PluginConfig) {
 		ID: "native-opal", Label: "Opal", Arg: "opal", Route: contracts.RouteNative,
 	}}, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
 		*gotCfg = cfg
-		return seedBackend{}, nil
+		return stubBackend{}, nil
 	})
 }
 
@@ -112,7 +112,7 @@ func TestBuildBackendForSetsModelSettingOnNativeRoute(t *testing.T) {
 	var cfg contracts.PluginConfig
 	nativePlugin(t, &cfg)
 
-	if _, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{
+	if _, err := Build(context.Background(), clitext.NewMessages(), Request{
 		Cmd: backendfixture.Kind, ModelID: "native-opal", Models: listedModels(t, contracts.Default.Backends()),
 	}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
@@ -126,7 +126,7 @@ func TestBuildBackendForSetsModelSettingOnGatewayRoute(t *testing.T) {
 	var cfg contracts.PluginConfig
 	gatewayPlugin(t, &cfg)
 
-	if _, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{
+	if _, err := Build(context.Background(), clitext.NewMessages(), Request{
 		Cmd: backendfixture.Kind, ModelID: "gw-opal", Models: listedModels(t, contracts.Default.Backends()),
 	}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
@@ -143,11 +143,11 @@ func TestBuildBackendForRejectsVendorModelMismatch(t *testing.T) {
 		Manifest: contracts.Manifest{Kind: "otherkind", Category: contracts.CategoryBackend},
 		Backend: func(_ context.Context, c contracts.PluginConfig) (contracts.Backend, error) {
 			cfg = c
-			return seedBackend{}, nil
+			return stubBackend{}, nil
 		},
 	})
 
-	_, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{
+	_, err := Build(context.Background(), clitext.NewMessages(), Request{
 		Vendor: "otherkind", Cmd: "otherkind", ModelID: "gw-opal", Models: listedModels(t, contracts.Default.Backends()),
 	})
 	if err == nil {
@@ -161,7 +161,7 @@ func TestBuildBackendForRejectsVendorModelMismatch(t *testing.T) {
 func TestBuildBackendForAcceptsMatchingVendor(t *testing.T) {
 	var cfg contracts.PluginConfig
 	nativePlugin(t, &cfg)
-	if _, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{
+	if _, err := Build(context.Background(), clitext.NewMessages(), Request{
 		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, ModelID: "native-opal", Models: listedModels(t, contracts.Default.Backends()),
 	}); err != nil {
 		t.Fatalf("matching vendor+model rejected: %v", err)
@@ -176,7 +176,7 @@ func seedBackendSettings(t *testing.T, sess state.Session) contracts.PluginConfi
 	var got contracts.PluginConfig
 	backendfixture.DeclareWith(&contracts.Default, nil, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
 		got = cfg
-		return seedBackend{}, nil
+		return stubBackend{}, nil
 	})
 	if _, err := newSeedBackend(context.Background(), clitext.NewMessages(), sess, nil); err != nil {
 		t.Fatalf("newSeedBackend: %v", err)

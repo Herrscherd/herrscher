@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -197,16 +198,16 @@ func TestBuildBackendGivesTheOnceGrantBackWhenTheBackendFailsToStart(t *testing.
 	}
 
 	reader := &fakeTokenReader{limits: []contracts.Limit{{UsedPercent: 20}}}
-	build := BackendRequest{
+	build := agentlaunch.Request{
 		Vendor:     backendfixture.Kind,
 		Connection: shareTestConnection,
 		Person:     "ana",
 		Session:    "s1",
-		holder:     rig.access,
+		Holder:     rig.access,
 		Plugins:    []contracts.Plugin{fixturePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
 	}
-	if _, err := buildBackendFor(t.Context(), clitext.NewMessages(), build); !errors.Is(err, errBackendStarted) {
+	if _, err := agentlaunch.Build(t.Context(), clitext.NewMessages(), build); !errors.Is(err, errBackendStarted) {
 		t.Fatalf("build err = %v, want the plugin failure after the hold", err)
 	}
 	if _, err := rig.access.Hold(t.Context(), shareTestConnection, "ana", level); err != nil {

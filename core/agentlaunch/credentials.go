@@ -1,4 +1,4 @@
-package host
+package agentlaunch
 
 import (
 	"context"
@@ -13,18 +13,18 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
-func (req BackendRequest) credentials(messages *clitext.Messages) *launchenv.Environment {
+func (req Request) credentials(messages *clitext.Messages) *launchenv.Environment {
 	return launchenv.New(launchenv.Needs{
 		Messages: messages,
 		Profiles: func() (accounts.Store, error) { return accounts.Open(messages, req.AccountRoot) },
 		Tokens:   connection.StoredTokens(),
 		Keys:     req.Keys,
-		Holder:   req.holder,
+		Holder:   req.Holder,
 		Gateway:  startupsecret.GatewayCreds,
 	}, launchenv.Launch{Account: req.Account, Connection: req.Connection, Session: req.Session, Person: req.Person})
 }
 
-func (req BackendRequest) quotaOf(plugin contracts.Plugin) launchenv.Quota {
+func (req Request) quotaOf(plugin contracts.Plugin) launchenv.Quota {
 	if plugin.Limits == nil {
 		return nil
 	}
@@ -42,7 +42,7 @@ func (req BackendRequest) quotaOf(plugin contracts.Plugin) launchenv.Quota {
 	}
 }
 
-func (req BackendRequest) limitsCache() *usage.LimitsCache {
+func (req Request) limitsCache() *usage.LimitsCache {
 	if req.Limits != nil {
 		return req.Limits
 	}

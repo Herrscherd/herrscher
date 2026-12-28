@@ -1,4 +1,4 @@
-package host
+package agentlaunch
 
 import (
 	"testing"
@@ -9,7 +9,7 @@ import (
 
 func TestSeedBackendCarriesTheSessionIdentity(t *testing.T) {
 	settings := make(map[string]string)
-	applyBackendRequest(settings, BackendRequest{Session: "first"}, "", nil)
+	applyBackendRequest(settings, Request{Session: "first"}, "", nil)
 	want := contracts.EncodeEnvSetting(map[string]string{envx.SessionVar: "first"})
 	if settings["env"] != want {
 		t.Fatalf("env setting %q, want %q", settings["env"], want)
@@ -18,7 +18,7 @@ func TestSeedBackendCarriesTheSessionIdentity(t *testing.T) {
 
 func TestSeedBackendCarriesTheSessionToken(t *testing.T) {
 	settings := make(map[string]string)
-	applyBackendRequest(settings, BackendRequest{Session: "first", SessionToken: "tok-first"}, "", nil)
+	applyBackendRequest(settings, Request{Session: "first", SessionToken: "tok-first"}, "", nil)
 	want := contracts.EncodeEnvSetting(map[string]string{envx.SessionVar: "first", envx.SessionTokenVar: "tok-first"})
 	if settings["env"] != want {
 		t.Fatalf("env setting %q, want the session and its token %q", settings["env"], want)

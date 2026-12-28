@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -30,7 +31,7 @@ func TestTheModelCacheSitsBesideTheDaemonState(t *testing.T) {
 
 func TestModelDiscoveryForLeavesTheEnvironmentAlone(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", "")
-	_ = modelDiscoveryAt(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"))
+	_ = agentlaunch.ModelDiscoveryAt(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"))
 	if inherited := os.Getenv("HERRSCHER_STATE_DIR"); inherited != "" {
 		t.Fatalf("ModelDiscoveryFor exported HERRSCHER_STATE_DIR=%q to child processes", inherited)
 	}
@@ -55,7 +56,7 @@ func TestBridgeModelDiscoveryReadsTheCacheBesideItsStateFile(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	listedModelsAt(t, statePath, fakePlugins())
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	if !offers(BridgeModelDiscovery(clitext.NewMessages(), statePath), fakePlugins(), "a-native") {
+	if !offers(agentlaunch.ModelDiscoveryAt(clitext.NewMessages(), statePath), fakePlugins(), "a-native") {
 		t.Fatal("bridge catalog lacks a-native: it did not read the cache beside --state")
 	}
 }

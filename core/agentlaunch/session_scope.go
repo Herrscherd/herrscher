@@ -1,4 +1,4 @@
-package host
+package agentlaunch
 
 import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -39,10 +39,11 @@ func LearnedSkillsDefault(statePath string) (scope.LearnedSkills, error) {
 	if err != nil {
 		return scope.LearnedSkills{}, err
 	}
-	return learnedSkillsOf(store), nil
+	return LearnedSkillsOf(store), nil
 }
 
-func learnedSkillsOf(store *state.State) scope.LearnedSkills {
+// LearnedSkillsOf returns what store chooses for the learned skills of every session.
+func LearnedSkillsOf(store *state.State) scope.LearnedSkills {
 	chosen := store.ExecutionDefaults().LearnedSkills
 	return scope.LearnedSkills{Chosen: chosen != "", Enabled: chosen == approval.SwitchOn}
 }

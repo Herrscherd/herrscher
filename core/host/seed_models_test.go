@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
@@ -35,7 +36,7 @@ func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 	}
 	messages := clitext.NewMessages()
 	sessions := newSessionTable(tableNeeds{messages: messages, memories: memorylink.NewLocal(messages)})
-	models := modelDiscoveryAt(messages, statePath)
+	models := agentlaunch.ModelDiscoveryAt(messages, statePath)
 	ledger := localUsageLedger(dir, store, messages, io.Discard, slog.New(slog.DiscardHandler))
 	desk := oneShotDesk{sessions: sessions, store: store, models: models, ledger: ledger}
 	reg := sessionLeafRegistry(t, sessioncmd.Seed(testLeafNames(t), desk.needs()))

@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -39,7 +40,7 @@ func skillFamily(messages *clitext.Messages, lang languageSource, store *state.S
 		Repos:    skillview.Repos(store),
 		Openings: skillview.OpeningsReader(store.Path()),
 		Budgets: func(agent string) (skills.Budget, error) {
-			return storedSkillBudget(statedir.DefaultAgents(), agent)
+			return agentlaunch.SkillBudget(statedir.DefaultAgents(), agent)
 		},
 		Clock: time.Now,
 	})

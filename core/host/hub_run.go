@@ -15,6 +15,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -176,7 +177,7 @@ func hubSettingsBeforeState(ctx context.Context, messages *clitext.Messages, opt
 		warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnPluginWritesUnknown, map[string]any{clitext.ParamName: settings.pluginWrites.from, clitext.ParamValue: strconv.Quote(settings.pluginWrites.unknown)})
 	}
 	var envIgnored []config.IgnoredValue
-	settings.contextDelta, settings.stablePrefix, envIgnored = daemonSwitches(envx.Getenv, cfg)
+	settings.contextDelta, settings.stablePrefix, envIgnored = agentlaunch.DaemonSwitches(envx.Getenv, cfg)
 	warnIgnored(messages, options.Warnings, options.languageSource(), clitext.WarnEnvIgnored, envIgnored)
 	settings.ignored = append(slices.Clone(cfg.Ignored), envIgnored...)
 	settings.compaction, err = options.compactionPolicy(ctx, messages)
@@ -300,7 +301,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		Limits:        limits,
 		Models:        options.Models,
 		Prices:        options.Prices,
-		DefaultVendor: defaultModelVendor(options.DefaultCmd, options.Models),
+		DefaultVendor: agentlaunch.DefaultVendor(options.DefaultCmd, options.Models),
 		Log:           log,
 	})
 	stopUsageWatch := usagefeed.Watch(ctx, options.usage)

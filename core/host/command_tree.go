@@ -10,10 +10,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/plugincmd"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/health/healthcmd"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/access/whoamicmd"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/noticefeed/noticecmd"
@@ -29,6 +31,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 	"github.com/Herrscherd/herrscher/core/service/servicecmd"
 	"github.com/Herrscherd/herrscher/core/terminalcmd"
 	"github.com/Herrscherd/herrscher/core/usage/usagecmd"
@@ -178,7 +181,7 @@ func (t commandTree) mountReach() error {
 		mountMCPFamily(t.registry, t.messages, t.lang, t.mcpServers),
 		mountHosts(t.registry, t.messages, t.options, t.fleet),
 		mountDevices(t.registry, t.messages, t.options, t.store),
-		mountConnectionFamily(t.registry, connectionFamily{messages: t.messages, lang: t.lang, store: t.store, directory: t.directory, relay: t.sessions.relay, access: t.access, secrets: vaultcmd.StandardConsole(), tokens: storedTokens()}),
+		mountConnectionFamily(t.registry, connectionFamily{messages: t.messages, lang: t.lang, store: t.store, directory: t.directory, relay: t.sessions.relay, access: t.access, secrets: vaultcmd.StandardConsole(), tokens: connection.StoredTokens()}),
 		mountApproveFamily(t.registry, t.messages, t.lang, t.store, t.approvals, t.asked, t.sessions, t.access, t.lifecycle.HookApprovals),
 		uicmd.Mount(t.registry, t.ui),
 	)
@@ -195,7 +198,7 @@ func (t commandTree) mountDaemon() error {
 		Messages: t.messages,
 		Lang:     t.lang,
 		DiscoveryAt: func(statePath string) *modelcatalog.Discovery {
-			return BridgeModelDiscovery(t.messages, statePath)
+			return agentlaunch.ModelDiscoveryAt(t.messages, statePath)
 		},
 		RefreshLimit:   modelsRefreshLimit,
 		BackendEnabled: t.options.backendEnabled(),
@@ -207,7 +210,7 @@ func (t commandTree) mountDaemon() error {
 	}
 	return errors.Join(
 		t.registry.MountNative(services, vaults, whoami, commands, health, spent, models, routes),
-		terminalcmd.Mount(t.registry, daemonRuns(AccountNeeds(t.messages, t.lang, t.options.usage))),
+		terminalcmd.Mount(t.registry, operatorterminal.DaemonRuns(operatorterminal.AccountNeeds(t.messages, t.lang, t.options.usage))),
 		mountSettings(t.registry, t.messages, t.lang, daemonSettings(t.options.ConfigPath), t.line, newDaemonChoices(t.admins.home, t.options, t.store, t.sessions.persists)),
 	)
 }

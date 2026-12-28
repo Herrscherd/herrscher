@@ -20,6 +20,8 @@ import (
 	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
+const gitSegment = ".git"
+
 const (
 	localFileMode  = os.FileMode(0o600)
 	localDirMode   = os.FileMode(0o700)

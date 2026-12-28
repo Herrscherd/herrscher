@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 func sessionMCPSource(catalog *mcpregistry.Catalog) provision.SourceOf {
@@ -28,7 +29,7 @@ const mcpSessionsDir = "mcp-sessions"
 
 func sessionMCPConfigs(store *state.State, keeper *mcpregistry.Keeper) provision.SessionConfigs {
 	return provision.SessionConfigs{
-		Dir:    filepath.Join(filepath.Dir(DefaultStatePath()), mcpSessionsDir),
+		Dir:    filepath.Join(filepath.Dir(statedir.DefaultStatePath()), mcpSessionsDir),
 		Source: sessionMCPSource(mcpregistry.NewCatalog(store, keeper)),
 	}
 }

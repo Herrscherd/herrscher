@@ -30,6 +30,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 	"github.com/Herrscherd/herrscher/core/internal/state/provisionview"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
@@ -39,6 +40,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/service"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 type registryAssembly struct {
@@ -90,17 +92,17 @@ func newHostEngines(ctx context.Context, assembled registryAssembly) *hostEngine
 	worktrees := worktree.NewWorktreer(messages, instID)
 	serviceConfig, cfgErr := ServiceConfig(messages)
 	obs.LogCleanup(cfgErr)
-	agents := agent.NewStore(filepath.Join(partDir, agentsDirName))
+	agents := agent.NewStore(statedir.Agents(options.StatePath))
 	applyUserBudget(agents)
 	models := options.Models
 	keeper := sessions.keeper
 	folds := transcripts.NewCache(log)
 	carried := connectorWiring{messages: messages, lang: lang, store: hostState, line: assembled.line}.mount(
 		assembled.registry,
-		connectorServices(partDir, hostState, options.acceptedConnectors(messages)),
+		connectionview.Services(partDir, hostState, options.acceptedConnectors(messages)),
 	)
 	directory := connectionSources{configPath: options.ConfigPath, partDir: partDir, families: carried.families.Names}.directory(messages, hostState)
-	placer := newHostPlacer(messages, hostState, hostview.NewPlacement(hostState, hostDialer(messages, lang, options.Warnings, options.Runtime, options.sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, options.workspaces)
+	placer := newHostPlacer(messages, hostState, hostview.NewPlacement(hostState, hostDialer(messages, lang, options.Warnings, options.Runtime, options.sshVersion), func() string { return hostview.SourceVersion(ctx, hostState) }), instID, worktrees, options.workspaces)
 	chooser := newLaunchChooser(launchAssembly{
 		messages:       messages,
 		store:          hostState,

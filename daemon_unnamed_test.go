@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonclient"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -143,8 +144,8 @@ func TestAReadableIDInAReadOnlyStateDirIsFound(t *testing.T) {
 	if served.unreadable != nil || served.id != "work" {
 		t.Fatalf("served instance in a read-only dir = %+v, want work", served)
 	}
-	id, err := host.ServedInstanceID(statePath, "fallback")
+	id, err := daemonclient.ServedInstance(statePath, "fallback")
 	if err != nil || id != "work" {
-		t.Fatalf("ServedInstanceID in a read-only dir = %q, %v, want work", id, err)
+		t.Fatalf("ServedInstance in a read-only dir = %q, %v, want work", id, err)
 	}
 }

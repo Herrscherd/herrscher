@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 func renamed(t *testing.T, family string, edit func(spec *contracts.OperationSpec)) *contracts.Connector {
@@ -60,7 +61,7 @@ func TestAConnectorWhoseVerbIsTakenIsDroppedWhole(t *testing.T) {
 	if err := reg.Mount(contracts.Native(), taken); err != nil {
 		t.Fatal(err)
 	}
-	carried := mountConnectors(reg, nil, connectorServices(t.TempDir(), nil, []*contracts.Connector{connectorstest.New(t, "alpha").Connector(), connectorstest.New(t, "beta").Connector()}))
+	carried := mountConnectors(reg, nil, connectionview.Services(t.TempDir(), nil, []*contracts.Connector{connectorstest.New(t, "alpha").Connector(), connectorstest.New(t, "beta").Connector()}))
 	if want := []string{"beta"}; !slices.Equal(carried.families.Names(), want) {
 		t.Fatalf("families = %v, want the clashing connector dropped and %v kept", carried.families.Names(), want)
 	}

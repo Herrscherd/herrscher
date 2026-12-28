@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
@@ -31,7 +32,7 @@ func newRewindDesk(store *state.State, sessions *sessionTable, models *modelcata
 func conversationsOf(models *modelcatalog.Discovery, session rewind.Session) (conversation.Store, error) {
 	kind := session.Vendor
 	if kind == "" {
-		launched, err := installedBackends(models).Kind(backends.Wish{Model: session.Model, Cmd: session.Command})
+		launched, err := agentlaunch.Installed(models).Kind(backends.Wish{Model: session.Model, Cmd: session.Command})
 		if err != nil {
 			return conversation.Store{}, err
 		}

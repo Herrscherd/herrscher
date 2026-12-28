@@ -29,14 +29,17 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/condensecmd"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/health/healthcmd"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
 	"github.com/Herrscherd/herrscher/manage"
 )
@@ -283,8 +286,8 @@ func runOnClient(family string) verbHandler {
 }
 
 func runWorktree(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
-	if host.IsWorktreeFacade(args) {
-		return host.RunWorktree(ctx, messages, args)
+	if agenttools.IsWorktreeFacade(args) {
+		return agenttools.RunWorktree(ctx, messages, args)
 	}
 	return runRegistryVerb(ctx, layout, messages, "worktree", args)
 }
@@ -315,7 +318,7 @@ func familyUsage(lang i18n.Language, reg *cli.Registry, args []string) (bool, er
 
 func runRootTerminal(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) (bool, error) {
 	lang := clitext.ClientLanguage()
-	reg, err := host.NewTerminalRegistry(messages, rootTerminalRuns(layout, messages), lang)
+	reg, err := operatorterminal.NewRegistry(messages, rootTerminalRuns(layout, messages), lang)
 	if err != nil {
 		return true, err
 	}
@@ -338,7 +341,7 @@ func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clit
 		return exitStatusError{code: code}
 	}
 	if derr != nil {
-		return host.LocalizeError(messages, lang, derr)
+		return errortext.Localize(messages, lang, derr)
 	}
 	if out == "" {
 		return nil
@@ -347,7 +350,7 @@ func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clit
 }
 
 func forwardedFailureLine(messages *clitext.Messages, lang i18n.Language, derr error) string {
-	return cliErrorLine(render(messages, lang, clitext.ErrorLine, nil) + messages.CauseDetail(lang, host.LocalizeError(messages, lang, derr)))
+	return cliErrorLine(render(messages, lang, clitext.ErrorLine, nil) + messages.CauseDetail(lang, errortext.Localize(messages, lang, derr)))
 }
 
 func exitCodeError(code int) error {
@@ -404,14 +407,14 @@ func channelFlag(messages *clitext.Messages, flags *flag.FlagSet) *string {
 
 func runWhoami(ctx context.Context, messages *clitext.Messages, args []string) error {
 	lang := clitext.ClientLanguage()
-	input, err := host.ParseWhoami(messages, args)
+	input, err := operatorterminal.ParseWhoami(messages, args)
 	if err != nil {
 		return cli.Localize(messages, err, lang)
 	}
 	if len(input.Rest) > 0 {
 		return renderError(messages, lang, errUnknownArgument, clitext.WhoamiUnknownArgument, clitext.Params{clitext.ParamArg: strconv.Quote(input.Rest[0])})
 	}
-	out, err := host.WhoamiOut(ctx, messages, lang, input.JSON)
+	out, err := operatorterminal.Whoami(ctx, messages, lang, input.JSON)
 	if err != nil {
 		return err
 	}

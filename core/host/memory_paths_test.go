@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
@@ -157,7 +158,7 @@ func TestNoMemoryPathFallsBackOnTheLocalVault(t *testing.T) {
 				t.Fatal("an unreachable remote memory was not reported")
 			}
 			for lang, want := range map[i18n.Language]string{i18n.English: "a NATS server off this machine needs", i18n.French: "un serveur NATS hors de cette machine demande"} {
-				if got := LocalizeError(clitext.NewMessages(), lang, err).Error(); !strings.Contains(got, want) {
+				if got := errortext.Localize(clitext.NewMessages(), lang, err).Error(); !strings.Contains(got, want) {
 					t.Errorf("told %q in %v, want it to name %q", got, lang, want)
 				}
 			}

@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
@@ -39,21 +40,21 @@ func TestEveryDeclaredHostErrorHasItsTextInEveryLanguage(t *testing.T) {
 
 func TestHostErrorIsWrittenInTheCommandLanguage(t *testing.T) {
 	err := fmt.Errorf("session %q %w", "alpha", live.ErrNoPendingChoice)
-	french := LocalizeError(clitext.NewMessages(), i18n.French, err)
+	french := errortext.Localize(clitext.NewMessages(), i18n.French, err)
 	if want := `session "alpha" n'a aucun choix en attente`; french.Error() != want {
 		t.Fatalf("french = %q, want %q", french.Error(), want)
 	}
 	if !errors.Is(french, live.ErrNoPendingChoice) {
 		t.Fatal("the localized error lost its sentinel")
 	}
-	if english := LocalizeError(clitext.NewMessages(), i18n.English, err); english.Error() != err.Error() {
+	if english := errortext.Localize(clitext.NewMessages(), i18n.English, err); english.Error() != err.Error() {
 		t.Fatalf("english = %q, want %q", english.Error(), err.Error())
 	}
 }
 
 func TestHostErrorsOutsideTheTableAreUnchanged(t *testing.T) {
 	other := errors.New("boom")
-	if got := LocalizeError(clitext.NewMessages(), i18n.French, other); !errors.Is(got, other) || got.Error() != other.Error() {
+	if got := errortext.Localize(clitext.NewMessages(), i18n.French, other); !errors.Is(got, other) || got.Error() != other.Error() {
 		t.Fatalf("LocalizeError changed an unknown error into %v", got)
 	}
 }
@@ -87,22 +88,22 @@ func TestRegistryErrorsFollowTheLiveOperatorLanguage(t *testing.T) {
 
 func TestAPrincipalWithoutASessionIsTold(t *testing.T) {
 	err := connectors.ErrUnknownPrincipal
-	if english := LocalizeError(clitext.NewMessages(), i18n.English, err); english.Error() != err.Error() || strings.Contains(english.Error(), "session") {
+	if english := errortext.Localize(clitext.NewMessages(), i18n.English, err); english.Error() != err.Error() || strings.Contains(english.Error(), "session") {
 		t.Fatalf("english = %q, want the principal wording without the word session", english.Error())
 	}
 	want := "votre identité n'est pas reconnue, aucune connexion de ce connecteur ne vous atteint"
-	if french := LocalizeError(clitext.NewMessages(), i18n.French, err); french.Error() != want {
+	if french := errortext.Localize(clitext.NewMessages(), i18n.French, err); french.Error() != want {
 		t.Fatalf("french = %q, want %q", french.Error(), want)
 	}
 }
 
 func TestASessionWithoutAPersistedIdentityIsTold(t *testing.T) {
 	err := connectors.ErrNoIncarnation
-	if english := LocalizeError(clitext.NewMessages(), i18n.English, err); english.Error() != err.Error() {
+	if english := errortext.Localize(clitext.NewMessages(), i18n.English, err); english.Error() != err.Error() {
 		t.Fatalf("english = %q, want %q", english.Error(), err.Error())
 	}
 	want := "votre session n'a pas d'identité enregistrée dans l'état du démon, elle n'atteint donc aucun connecteur"
-	if french := LocalizeError(clitext.NewMessages(), i18n.French, err); french.Error() != want {
+	if french := errortext.Localize(clitext.NewMessages(), i18n.French, err); french.Error() != want {
 		t.Fatalf("french = %q, want %q", french.Error(), want)
 	}
 }
@@ -121,7 +122,7 @@ func TestTurnIDErrorIsWrittenInTheCommandLanguage(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := turn.ParseID(tt.value)
-			french := LocalizeError(clitext.NewMessages(), i18n.French, err)
+			french := errortext.Localize(clitext.NewMessages(), i18n.French, err)
 			if french.Error() != tt.want {
 				t.Fatalf("french = %q, want %q", french.Error(), tt.want)
 			}

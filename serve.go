@@ -14,18 +14,22 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/daemonclient"
 	"github.com/Herrscherd/herrscher/core/daemonlock"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/gateways"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/plugincmd"
 	"github.com/Herrscherd/herrscher/core/scope"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/platformtext"
 )
 
@@ -40,7 +44,7 @@ type serveFunc func(ctx context.Context, layout host.RuntimeLayout, messages *cl
 func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string, serve serveFunc) error {
 	cfg, err := host.LoadConfig(messages, scanFlag(args, "config", config.DefaultPath()))
 	if err != nil {
-		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
+		return errortext.Localize(messages, clitext.ClientLanguage(), err)
 	}
 	langs, err := serveLanguages(slog.Default(), cfg, args)
 	if err != nil {
@@ -108,13 +112,13 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if err != nil {
 		return err
 	}
-	prices := host.PriceSourceFor(*parsed.state)
-	models := host.ModelDiscoveryFor(messages, *parsed.state, prices)
+	prices := agentlaunch.PriceSourceFor(*parsed.state)
+	models := agentlaunch.ModelDiscoveryFor(messages, *parsed.state, prices)
 	home := homeRef(cfg)
 
 	unlock, err := daemonlock.State(*parsed.state)
 	if err != nil {
-		return host.LocalizeError(messages, langs.Operator, err)
+		return errortext.Localize(messages, langs.Operator, err)
 	}
 	defer unlock()
 
@@ -272,16 +276,16 @@ func bindGateways(sets []host.Deps) ([]host.Deps, []contracts.Gateway, plugincmd
 func loadOperator(messages *clitext.Messages) (config.Config, language.Languages, error) {
 	cfg, err := host.LoadConfig(messages, config.DefaultPath())
 	if err != nil {
-		return config.Config{}, language.Languages{}, host.LocalizeError(messages, clitext.ClientLanguage(), err)
+		return config.Config{}, language.Languages{}, errortext.Localize(messages, clitext.ClientLanguage(), err)
 	}
-	langs, err := prepareLanguages(slog.Default(), cfg, host.DefaultStatePath())
+	langs, err := prepareLanguages(slog.Default(), cfg, statedir.DefaultStatePath())
 	return cfg, langs, err
 }
 
 func defaultCommand(messages *clitext.Messages, lang i18n.Language, configured string) (string, error) {
 	command, err := backends.DefaultCommand(configured, backends.Preferred(), contracts.Default.Backends())
 	if err != nil {
-		return "", host.LocalizeError(messages, lang, err)
+		return "", errortext.Localize(messages, lang, err)
 	}
 	return command, nil
 }
@@ -296,7 +300,7 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 	opts := host.Options{
 		Warnings:   os.Stderr,
 		Runtime:    layout,
-		StatePath:  host.DefaultStatePath(),
+		StatePath:  statedir.DefaultStatePath(),
 		DefaultCmd: defaultCmd,
 		Instance:   instanceRequest(cfg),
 		Home:       home,
@@ -370,12 +374,12 @@ func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 }
 
 func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, cfg config.Config, lang i18n.Language) (*cli.Registry, error) {
-	unlock, lockErr := daemonlock.State(host.DefaultStatePath())
+	unlock, lockErr := daemonlock.State(statedir.DefaultStatePath())
 	if _, held := errors.AsType[*daemonlock.HeldError](lockErr); held {
 		return newOperatorRegistry(ctx, layout, messages, cfg, lang, false)
 	}
 	if lockErr != nil {
-		return nil, host.LocalizeError(messages, lang, lockErr)
+		return nil, errortext.Localize(messages, lang, lockErr)
 	}
 	defer unlock()
 	return newOperatorRegistry(ctx, layout, messages, cfg, lang, true)
@@ -427,7 +431,7 @@ func forwardUnknownVerb(ctx context.Context, layout host.RuntimeLayout, argv []s
 func forwardWithin(ctx context.Context, timeout time.Duration, layout host.RuntimeLayout, argv []string) (string, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	return host.ForwardToDaemon(ctx, layout, host.DefaultStatePath(), configuredInstanceID(), argv)
+	return daemonclient.Forward(ctx, layout, statedir.DefaultStatePath(), configuredInstanceID(), argv)
 }
 
 func configuredInstanceID() string {
@@ -469,7 +473,7 @@ func settingFrom(variable, configured string) instance.Setting {
 }
 
 func stateFlagPath(args []string) string {
-	return scanFlag(args, "state", host.DefaultStatePath())
+	return scanFlag(args, "state", statedir.DefaultStatePath())
 }
 
 type serveFlagUsage struct {
@@ -499,7 +503,7 @@ func defineServeFlags(flags *flag.FlagSet, cfg config.Config, usage serveFlagUsa
 	return serveFlagValues{
 		envFile:       flags.String("env-file", "", usage.envFile),
 		config:        flags.String("config", config.DefaultPath(), usage.config),
-		state:         flags.String("state", host.DefaultStatePath(), usage.state),
+		state:         flags.String("state", statedir.DefaultStatePath(), usage.state),
 		cmd:           flags.String("cmd", cfg.Cmd, usage.cmd),
 		healthAddr:    flags.String("health-addr", cfg.HealthAddr, usage.healthAddr),
 		statusChannel: flags.String("status-channel", cfg.StatusChannel, usage.statusChannel),

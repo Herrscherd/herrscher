@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -25,7 +26,7 @@ func homeWithProfile(t *testing.T) string {
 
 func TestASessionMovedBackIsCheckedAgainstTheAccountsOfThisMachine(t *testing.T) {
 	homeWithProfile(t)
-	hosts := hostview.Moves{Placer: hostview.Placer{Profiles: localProfiles(clitext.NewMessages())}}
+	hosts := hostview.Moves{Placer: hostview.Placer{Profiles: agentlaunch.LocalProfiles(clitext.NewMessages())}}
 	for _, tc := range []struct {
 		account string
 		want    error

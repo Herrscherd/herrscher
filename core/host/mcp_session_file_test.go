@@ -5,10 +5,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 func TestTheMCPConfigurationsOfTheSessionsLiveBesideTheState(t *testing.T) {
@@ -18,7 +20,7 @@ func TestTheMCPConfigurationsOfTheSessionsLiveBesideTheState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Write: %v", err)
 	}
-	want := filepath.Join(filepath.Dir(DefaultStatePath()), mcpSessionsDir, sess.Name, "mcp.json")
+	want := filepath.Join(filepath.Dir(statedir.DefaultStatePath()), mcpSessionsDir, sess.Name, "mcp.json")
 	if path := config.Into(nil)[backendfixture.SessionMCPEnv]; path != want {
 		t.Fatalf("path = %q, want %s", path, want)
 	}
@@ -30,7 +32,7 @@ func TestTheMCPConfigurationsOfTheSessionsLiveBesideTheState(t *testing.T) {
 func TestSeedKindOfASessionWithoutVendorIsTheBackendItsCommandLaunches(t *testing.T) {
 	t.Setenv("HERRSCHER_BACKEND", "")
 	session := state.Session{Person: authz.LocalPersonID, Name: "s1", Cmd: backendfixture.Kind + " -p"}
-	kind, err := installedBackends(nil).KindIfAny(t.Context(), wishOf(&session))
+	kind, err := agentlaunch.Installed(nil).KindIfAny(t.Context(), agentlaunch.WishOf(&session))
 	if err != nil {
 		t.Fatalf("KindIfAny: %v", err)
 	}

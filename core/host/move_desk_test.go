@@ -13,8 +13,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
@@ -70,7 +72,7 @@ func moveRegistry(t *testing.T, st *state.State) *cli.Registry {
 	if err := errors.Join(failures...); err != nil {
 		t.Fatal(err)
 	}
-	reg := newRegistry(messages)
+	reg := commandregistry.New(messages)
 	if err := mountSessionFamily(reg, leaf); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +120,7 @@ func TestAPostponedMoveThatFailedIsToldToItsSession(t *testing.T) {
 		Refuse: func(string, string) {},
 	}
 	assembly.tellPostponed(t.Context(), courier, relocation.Request{Session: "alpha", Host: "spare"}, relocation.ErrBusy)
-	reason := LocalizeError(assembly.messages, i18n.French, relocation.ErrBusy).Error()
+	reason := errortext.Localize(assembly.messages, i18n.French, relocation.ErrBusy).Error()
 	want := "alpha: le déplacement de alpha vers spare n'a pas eu lieu, la session reste sur son hôte d'origine : " + reason
 	if len(told) != 1 || !strings.Contains(told[0], want) {
 		t.Fatalf("told = %q, want one notice with %q", told, want)

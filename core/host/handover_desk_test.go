@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -197,8 +198,7 @@ func TestAgentReceivesTheHandoffCapability(t *testing.T) {
 		{Path: []string{"session", "handoff"}},
 		{Path: []string{"session", "close"}},
 	}
-	specs := callableSpecs(sessionSpecs, operatorRegistryForTest(t).Index().Verb)
-	summary := CapabilitySummary(specs)
+	summary := agentlaunch.CapabilityEnvPair(sessionSpecs, operatorRegistryForTest(t).Index().Verb)
 	if !strings.Contains(summary, "session: handoff") {
 		t.Fatalf("the agent must see session handoff in its native capabilities, got %q", summary)
 	}

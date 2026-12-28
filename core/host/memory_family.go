@@ -17,7 +17,7 @@ import (
 )
 
 func mountMemoryFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, source memorylink.Source) error {
-	ledger := recallfile.Beside(statePathOf(store))
+	ledger := recallfile.Beside(store.Path())
 	return memorycmd.Mount(reg, memorycmd.Needs{
 		Messages:   messages,
 		Language:   lang,

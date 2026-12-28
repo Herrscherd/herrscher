@@ -223,13 +223,10 @@ linters:
       - path: ^core/config/document\.go$
         linters: [gosec]
         text: "^G703:"
-      - path: ^core/host/devicepair_tls\.go$
-        linters: [gosec]
-        text: "^G402:"
       - path: ^core/discovery/tailnet_probe_tls\.go$
         linters: [gosec]
         text: "^G402:"
-      - path: ^core/(host/selftools|terminalcmd/child)\.go$
+      - path: ^core/(agenttools/probe|terminalcmd/child)\.go$
         linters: [gosec]
         text: "^G204:"
       - path: ^core/(envx/envx|internal/agent/agent)\.go$
@@ -313,9 +310,6 @@ linters:
       - path: ^bridge_provision_test\.go$
         linters: [unparam]
         text: 'result 0 \(error\) is always nil'
-      - path: ^core/host/access_question\.go$
-        linters: [misspell]
-        text: "^`administrer` is a misspelling"
       - path: ^core/(internal/devices/devicescmd/family|host/device_refusal_text)_test\.go$
         linters: [misspell]
         text: "^`appareil` is a misspelling"
@@ -331,9 +325,6 @@ linters:
       - path: ^core/host/serve\.go$
         linters: [gosec]
         text: "^G204:"
-      - path: ^core/host/(lock|remote_materialize)\.go$
-        linters: [gosec]
-        text: "^G304:"
       - path: ^core/startupsecret/startupsecret\.go$
         linters: [gochecknoglobals]
         text: "^(Gateway|AnnounceKey|WebhookSecret) is a global"

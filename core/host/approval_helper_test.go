@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -79,7 +80,7 @@ func buildTestRegistry(ctx context.Context, options Options, hostState *state.St
 func servedTestHub(ctx context.Context, t *testing.T, options Options, needs hubNeeds) *hub {
 	t.Helper()
 	giveLocalSources(needs.sessions, options)
-	needs.reg = newRegistry(clitext.NewMessages())
+	needs.reg = commandregistry.New(clitext.NewMessages())
 	engines := newHostEngines(ctx, registryAssembly{
 		options:   options,
 		store:     needs.store,
@@ -98,7 +99,7 @@ func servedTestHub(ctx context.Context, t *testing.T, options Options, needs hub
 
 func servedTestRegistry(ctx context.Context, options Options, hostState *state.State, approvals *approvaldesk.Desk, sessions *sessionTable, live serving) (*cli.Registry, *hostEngines, error) {
 	giveLocalSources(sessions, options)
-	reg := newRegistry(clitext.NewMessages())
+	reg := commandregistry.New(clitext.NewMessages())
 	engines := newHostEngines(ctx, registryAssembly{
 		options:   options,
 		store:     hostState,

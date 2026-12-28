@@ -6,16 +6,17 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
+	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
@@ -26,9 +27,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -62,7 +65,7 @@ func (r oneShotSeedRuntime) backendFactory() func(context.Context, state.Session
 		return r.backend
 	}
 	return func(ctx context.Context, sess state.Session) (contracts.Backend, error) {
-		return newSeedBackendWithToken(ctx, r.messages, sess, nil, r.models, newLimitsCache(), "", provision.SessionConfig{}, r.holder)
+		return agentlaunch.ForSession(ctx, r.messages, sess, agentlaunch.Means{Models: r.models, Limits: usagefeed.NewLimitsCache(), Holder: r.holder})
 	}
 }
 
@@ -84,9 +87,9 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 		runtime.clearTaskDone = clearTaskDoneIn(store)
 	}
 	memProject, _ := sess.MemoryRoots()
-	orch, release, err := seedOrchestrator(ctx, runtime.memories, sess, store.ProjectGoverned(memProject), learnedSkillsOf(store))
+	orch, release, err := agentlaunch.Orchestrator(ctx, runtime.memories, sess, store.ProjectGoverned(memProject), agentlaunch.LearnedSkillsOf(store))
 	if err != nil {
-		return "", LocalizeError(runtime.messages, runtime.languageOf(sess)(), err)
+		return "", errortext.Localize(runtime.messages, runtime.languageOf(sess)(), err)
 	}
 	return runOneShotSeedWithIDRuntime(ctx, sess, task, turnID, orch, runtime, release)
 }
@@ -195,12 +198,12 @@ func (r oneShotSeedRuntime) answer(ctx context.Context, sess state.Session, orch
 	if r.asked != nil {
 		ctx = contracts.WithApprovalAsker(ctx, r.asked.Asker(sess.Name, consent.HookBound))
 	}
-	dir := seedRunDir(sess)
+	dir := launchcmd.RunFolder(sess.Dir, sess.Worktree)
 	session := bridge.Session{
 		Channel: sess.ChannelID,
 		Dir:     dir,
-		Budgets: BridgeBudgets(DefaultAgentsRoot(), sess.Agent),
-		Skills:  BridgeSkills(ctx, DefaultStatePath(), dir, sess.Name),
+		Budgets: agentlaunch.Budgets(statedir.DefaultAgents(), sess.Agent),
+		Skills:  agentlaunch.Skills(ctx, statedir.DefaultStatePath(), dir, sess.Name),
 	}
 	return bridge.RunUntilClosed(ctx, Logger(false).With("component", "bridge"), session, func(string) (contracts.Backend, error) {
 		return r.backendFactory()(ctx, sess)

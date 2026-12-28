@@ -23,9 +23,9 @@ func (s connectionSources) directory(messages *clitext.Messages, store *state.St
 	return connection.New(connection.Needs{
 		Messages: messages,
 		Ledger:   store,
-		Tokens:   storedTokens(),
+		Tokens:   connection.StoredTokens(),
 		Accounts: func() ([]accounts.Profile, error) {
-			profiles, err := accountStore(messages, s.accounts)
+			profiles, err := accounts.Open(messages, s.accounts)
 			if err != nil {
 				return nil, err
 			}

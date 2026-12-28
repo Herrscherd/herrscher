@@ -1,14 +1,12 @@
 package host
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -181,16 +179,5 @@ func TestOrgRemoveRemovesTheMemberAndEndsHerLeases(t *testing.T) {
 	}
 	if kept := proxy.RevokeLease(shareTestConnection, "s1"); kept != 1 {
 		t.Fatalf("the administrator's own lease ended %d times, want it to survive until revoked", kept)
-	}
-}
-
-func TestStampUsageAttributesThePersonAndTheConnection(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	stored := state.Session{Name: "alpha", Vendor: backendfixture.Kind, Person: "ana", Connection: shareTestConnection}
-
-	stamped := stampUsage([]usage.Record{{Session: "alpha", Model: "opal", Cost: 1}}, st, stored, noTokenHeld)
-
-	if stamped[0].Person != "ana" || stamped[0].Connection != shareTestConnection {
-		t.Fatalf("stamped = %+v, want the session's person and connection", stamped[0])
 	}
 }

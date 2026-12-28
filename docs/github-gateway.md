@@ -88,7 +88,7 @@ channel.
 - **Replies.** The final replies go through `Post`, unless the gateway takes
   the events itself (see the mechanism above). `Gateway.React` is never called
   by the host: the only `React` the host calls is `contracts.TurnReactor`, which
-  strips memory markers from a reply (`core/bridge/hub.go`). So the free-form
+  strips memory markers from a reply (`core/bridge/turn.go`). So the free-form
   emoji risk is theoretical today.
 - **Input.** `Listener` (`core/internal/session/salon/reading.go`) calls
   `ChannelReader.Read` on the room of the session, from the last message read,

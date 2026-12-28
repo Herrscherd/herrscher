@@ -15,10 +15,11 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
-	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
@@ -150,7 +151,7 @@ func setupEntry(messages *clitext.Messages, available setupModules, rest []strin
 }
 
 func liveDeps(messages *clitext.Messages, available setupModules, hostDir string) setupDeps {
-	models := host.DefaultModelDiscovery(messages)
+	models := agentlaunch.DefaultModelDiscovery(messages)
 	deps := setupDeps{
 		modules:     available,
 		prober:      liveProber(),
@@ -199,7 +200,7 @@ func runSetup(ctx context.Context, messages *clitext.Messages, errOut *errwriter
 // FirstRun reports whether this machine has neither a settings file nor a host
 // state yet, the case where a bare herrscher opens the setup.
 func FirstRun() bool {
-	for _, path := range []string{envTarget(), host.DefaultStatePath()} {
+	for _, path := range []string{envTarget(), statedir.DefaultStatePath()} {
 		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 			return false
 		}

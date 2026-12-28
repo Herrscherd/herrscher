@@ -21,7 +21,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/connectors"
-	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 )
 
 const (
@@ -181,7 +181,7 @@ func signedIn(tb testing.TB, statePath, family string, provider *fakeProvider, i
 	if !held {
 		tb.Fatalf("this binary holds no %s connector", family)
 	}
-	service := host.ConnectorTerminalService(statePath, connector).WithOAuthClient(&http.Client{Transport: provider})
+	service := operatorterminal.ConnectorService(statePath, connector).WithOAuthClient(&http.Client{Transport: provider})
 	answered := make(chan error, 1)
 	link := func(link string) { go func() { answered <- answerSignIn(tb.Context(), link) }() }
 	if err := service.ConnectOAuth(tb.Context(), instance, link, connectors.OAuthPages{}, nil); err != nil {
@@ -290,7 +290,7 @@ func TestAMeetingCancelledAcrossARestartIsWithdrawnOnceItsRefusedAcknowledgement
 		time.Sleep(meetingRefresh)
 
 		var after meetingHost
-		after.run(t, host.ConnectorTerminalService(statePath, service.Connector()), meetingRounds, func() {})
+		after.run(t, operatorterminal.ConnectorService(statePath, service.Connector()), meetingRounds, func() {})
 		if want := []string{meeting + " withdraw=true"}; !slices.Equal(after.posted, want) || len(after.warned) != 0 {
 			t.Fatalf("after the restart, posted %q and warned %v, want %q and no warning", after.posted, after.warned, want)
 		}

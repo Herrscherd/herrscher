@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/mention"
 	"github.com/Herrscherd/herrscher/core/internal/session/queuecmd"
@@ -47,7 +48,7 @@ func runRoutedQueue(ctx context.Context, t *testing.T, sessions *sessionTable, m
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg := newRegistry(clitext.NewMessages())
+	reg := commandregistry.New(clitext.NewMessages())
 	if err := reg.MountNative(family); err != nil {
 		t.Fatal(err)
 	}

@@ -74,7 +74,7 @@ func connectionTestRegistry(t *testing.T, store *state.State, catalog connection
 		relay:     leases,
 		access:    access,
 		secrets:   vaultcmd.StandardConsole(),
-		tokens:    storedTokens(),
+		tokens:    connection.StoredTokens(),
 	}
 	if err := mountConnectionFamily(reg, family); err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func isolateTokenTest(t *testing.T) tokenFixture {
 	return tokenFixture{
 		catalog:  catalog,
 		store:    connectionTestState(t),
-		tokens:   storedTokens(),
+		tokens:   connection.StoredTokens(),
 		accounts: catalog.accounts,
 	}
 }

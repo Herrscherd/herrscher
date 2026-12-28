@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 )
 
@@ -22,7 +23,7 @@ func TestRemoteDiscoveryFailureRendersInFrenchThroughTheHostCatalogue(t *testing
 	discovery := &memorylink.ResolveError{Attempts: 3, Elapsed: 2 * time.Second, Err: cause}
 	const head = "résolveur : mémoire distante indisponible après 3 tentative(s) en 2s : socket d'événements "
 	const tail = " : le démon ne répond pas sur sa socket d'événements"
-	if got := LocalizeError(clitext.NewMessages(), i18n.French, discovery).Error(); !strings.HasPrefix(got, head) || !strings.HasSuffix(got, tail) {
+	if got := errortext.Localize(clitext.NewMessages(), i18n.French, discovery).Error(); !strings.HasPrefix(got, head) || !strings.HasSuffix(got, tail) {
 		t.Fatalf("discovery error = %q, want the French text %q ... %q", got, head, tail)
 	}
 }

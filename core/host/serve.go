@@ -1,6 +1,7 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"io"
 	"log/slog"
@@ -12,11 +13,12 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/daemonlock"
-	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -30,12 +32,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
 	"github.com/Herrscherd/herrscher/core/plugincmd"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -60,7 +64,7 @@ type Options struct {
 	usage           *usage.Reporter
 	ledger          usage.Ledger
 	keys            *keyproxy.Proxy
-	fallback        *accountFallback
+	fallback        *usagefeed.Fallback
 	workspaces      agent.Workspaces
 	gatewayKinds    []string
 	pluginWrites    config.PluginWrites
@@ -123,25 +127,6 @@ func StoredOperatorLanguage(statePath string) (string, error) {
 	return persisted.OperatorLang, nil
 }
 
-// OutboxRoot returns the absolute directory of the turn outboxes, next to the state
-// file at statePath, or next to the default state file when statePath is empty.
-func OutboxRoot(statePath string) (string, error) {
-	if statePath == "" {
-		statePath = DefaultStatePath()
-	}
-	return outbox.Root(statePath)
-}
-
-// DefaultStatePath returns the default path to the daemon state file.
-func DefaultStatePath() string {
-	if d := envx.Get("STATE_DIR"); d != "" {
-		return filepath.Join(d, "state.json")
-	}
-	directory, homeErr := os.UserHomeDir()
-	obs.LogCleanup(homeErr)
-	return filepath.Join(directory, ".config", "herrscher", "state.json")
-}
-
 func (options Options) operatorLanguage() i18n.Language {
 	return options.languageSource()()
 }
@@ -159,7 +144,7 @@ func claimInstance(ctx context.Context, layout runtimedir.Layout, instID string)
 }
 
 func prepareTurnOutboxes(messages *clitext.Messages, log *slog.Logger, statePath string) (string, error) {
-	outboxRoot, err := OutboxRoot(statePath)
+	outboxRoot, err := statedir.Outboxes(statePath)
 	if err != nil {
 		return "", messages.CausedFailure(i18n.English, err, clitext.ServeOutbox, nil)
 	}
@@ -217,17 +202,17 @@ func applyHubDefaults(store *state.State, opts Options) {
 
 func hubBridgeEnv(specs []contracts.Spec, verbOf func(path []string) authz.Verb, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
 	bridgeEnv := startupSecretEnv()
-	if pair := CapabilityEnvPair(specs, verbOf); pair != "" {
+	if pair := agentlaunch.CapabilityEnvPair(specs, verbOf); pair != "" {
 		bridgeEnv = append(bridgeEnv, pair)
 	}
 	if selfToolsBytes > 0 {
-		bridgeEnv = append(bridgeEnv, EnvSelfToolsBytes+"="+strconv.Itoa(selfToolsBytes), EnvSelfToolsExpose+"="+selfToolsExposure)
+		bridgeEnv = append(bridgeEnv, agenttools.EnvSelfToolsBytes+"="+strconv.Itoa(selfToolsBytes), agenttools.EnvSelfToolsExpose+"="+selfToolsExposure)
 	}
 	if contextDelta {
-		bridgeEnv = append(bridgeEnv, EnvContextDelta+"=1")
+		bridgeEnv = append(bridgeEnv, agentlaunch.EnvContextDelta+"=1")
 	}
 	if stablePrefix {
-		bridgeEnv = append(bridgeEnv, EnvStablePrefix+"=1")
+		bridgeEnv = append(bridgeEnv, agentlaunch.EnvStablePrefix+"=1")
 	}
 	return bridgeEnv
 }
@@ -405,4 +390,15 @@ func sweepStateStaging(path string) error {
 	return atomicfile.WithRoot(filepath.Dir(path), func(root *os.Root) error {
 		return atomicfile.SweepIn(root, filepath.Base(path))
 	})
+}
+
+func (options Options) withModels(messages *clitext.Messages) Options {
+	statePath := cmp.Or(options.StatePath, statedir.DefaultStatePath())
+	if options.Prices == nil {
+		options.Prices = agentlaunch.PriceSourceFor(statePath)
+	}
+	if options.Models == nil {
+		options.Models = agentlaunch.ModelDiscoveryFor(messages, statePath, options.Prices)
+	}
+	return options
 }

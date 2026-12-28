@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 )
 
 func TestATerminalSignInRefusedByADeclarationLeavesNothingAndKeepsTheDeclaration(t *testing.T) {
@@ -30,11 +31,11 @@ func TestATerminalSignInRefusedByADeclarationLeavesNothingAndKeepsTheDeclaration
 		t.Fatal(err)
 	}
 	fake := connectorstest.New(t, "alpha")
-	service := ConnectorTerminalService(statePath, fake.Connector())
+	service := operatorterminal.ConnectorService(statePath, fake.Connector())
 	box := connectorNameOf(t, "box")
 	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindTyped, Settings: map[string]string{"username": "alice"}}
 
-	err = ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), box, func(commit connectors.Commit) error {
+	err = operatorterminal.Connector(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), box, func(commit connectors.Commit) error {
 		declaring := func(write func() error) error {
 			if declareErr := store.AddDeclaredConnection("alpha:box", "alpha", "sam", false, noComputedConnections); declareErr != nil {
 				return declareErr
@@ -63,12 +64,12 @@ func TestTheTerminalOAuthAddRecordsUnderTheConnectionLock(t *testing.T) {
 	if _, err := state.LoadState(statePath); err != nil {
 		t.Fatal(err)
 	}
-	service := ConnectorTerminalService(statePath, fake.Connector()).WithTokenStore(newMemoryOAuthTokens()).WithOAuthClient(provider.server.Client())
+	service := operatorterminal.ConnectorService(statePath, fake.Connector()).WithTokenStore(newMemoryOAuthTokens()).WithOAuthClient(provider.server.Client())
 	box := connectorNameOf(t, "box")
 	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindOAuth}
 
 	probed := false
-	err := ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), box, func(commit connectors.Commit) error {
+	err := operatorterminal.Connector(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), box, func(commit connectors.Commit) error {
 		return service.ConnectOAuth(t.Context(), instance, browseAsync(t, provider.server.Client()), connectors.OAuthPages{}, probingWrite(t, statePath, commit, &probed))
 	})
 	if err != nil {

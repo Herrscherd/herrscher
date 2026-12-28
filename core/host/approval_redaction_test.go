@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -86,7 +87,7 @@ func TestCommandsAndSSHRemotesStayReadable(t *testing.T) {
 }
 
 func TestSessionSwitchShowsItsCommand(t *testing.T) {
-	reg := newRegistry(clitext.NewMessages())
+	reg := commandregistry.New(clitext.NewMessages())
 	switching := contracts.Leaf(mustName(t, "switch"), contracts.EffectWrite, noopRun).Param("cmd", "", true)
 	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, nsSession), contracts.RoleOperator, switching)); err != nil {
 		t.Fatal(err)

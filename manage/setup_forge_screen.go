@@ -8,14 +8,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/forgeport"
-	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 )
 
 func forgeSignIn(messages *clitext.Messages, kind string) (connectors.ForgeSignIn, bool) {
 	if kind != forgeport.Family() {
 		return connectors.ForgeSignIn{}, false
 	}
-	sign, err := connectors.ForgeSignInOf(host.TerminalSignIns(messages), kind)
+	sign, err := connectors.ForgeSignInOf(operatorterminal.SignIns(messages), kind)
 	return sign, err == nil
 }
 

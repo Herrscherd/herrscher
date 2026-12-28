@@ -611,3 +611,7 @@ func TestE2EEphemeralRunnerLeavesNoSocketBehind(t *testing.T) {
 		t.Fatal("the post-run cleanup removed another session's socket on the same host")
 	}
 }
+
+func noMCPRegistry() agent.MCPSource {
+	return func() ([]agent.MCPServer, error) { return nil, nil }
+}

@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -52,7 +53,7 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 
 func mountApprovalModeHelp(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
-	reg := newRegistry(clitext.NewMessages())
+	reg := commandregistry.New(clitext.NewMessages())
 	living := livingOver(t, Options{DefaultCmd: "banyan"}, t.TempDir(), st, nil, agent.NewStore(t.TempDir()))
 	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))

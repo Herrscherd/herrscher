@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/localized"
 
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
@@ -68,7 +69,7 @@ func (options Options) healthNeeds(src healthSources) healthcheck.Needs {
 		Forges:    checkedForges(src.forges),
 		SelfTools: src.selfTools,
 		AskSelfTools: func(ctx context.Context) (int, error) {
-			return askSelfToolsServer(ctx, daemonlink.CommandPath(options.Runtime, src.instanceID))
+			return agenttools.CountServed(ctx, daemonlink.CommandPath(options.Runtime, src.instanceID))
 		},
 		Interfaces:     src.interfaces,
 		RTK:            measuredRTK,
@@ -144,7 +145,7 @@ type checkedAccounts struct {
 }
 
 func accountsToCheck(messages *clitext.Messages) checkedAccounts {
-	store, err := accountStore(messages, "")
+	store, err := accounts.Open(messages, "")
 	if err != nil {
 		slog.Warn("health: account store unavailable", "err", err)
 	}

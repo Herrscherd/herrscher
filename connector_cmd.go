@@ -19,6 +19,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 const connectorSubAdd = "add"
@@ -40,7 +42,7 @@ type connectorAdd struct {
 }
 
 func terminalConnector(family string) (*contracts.Connector, bool) {
-	for _, connector := range host.TerminalConnectors() {
+	for _, connector := range operatorterminal.Connectors() {
 		if connector.Family() == family {
 			return connector, true
 		}
@@ -204,8 +206,8 @@ func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *c
 	if err != nil {
 		return err
 	}
-	service := host.ConnectorTerminalService(host.DefaultStatePath(), connector)
-	terminal := host.ConnectorTerminal(messages, host.DefaultStatePath(), connector)
+	service := operatorterminal.ConnectorService(statedir.DefaultStatePath(), connector)
+	terminal := operatorterminal.Connector(messages, statedir.DefaultStatePath(), connector)
 	instance := request.instance()
 	err = terminal.Add(ctx, request.name, func(commit connectors.Commit) error {
 		return connectInstance(ctx, messages, lang, service, request, instance, commit)

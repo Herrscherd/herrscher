@@ -6,11 +6,12 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
 )
 
 func TestTooManyEditsReachesTheOperatorInFrenchWithoutTheEnglishText(t *testing.T) {
-	localized := LocalizeError(clitext.NewMessages(), i18n.French, bridgecall.ErrTooManyEdits).Error()
+	localized := errortext.Localize(clitext.NewMessages(), i18n.French, bridgecall.ErrTooManyEdits).Error()
 	want, textErr := clitext.Text(i18n.French, clitext.Key("cli.host.fault.too_many_edits"), nil)
 	if textErr != nil {
 		t.Fatalf("French text of cli.host.fault.too_many_edits: %v", textErr)

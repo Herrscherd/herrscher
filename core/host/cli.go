@@ -6,13 +6,17 @@ import (
 	"os"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/instance"
+	"github.com/Herrscherd/herrscher/core/internal/access/pluginwrites"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
@@ -22,12 +26,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
-
-func newRegistry(messages *clitext.Messages) *cli.Registry {
-	reg := cli.NewRegistry(messages)
-	addListHelp(reg)
-	return reg
-}
 
 // NewRegistry builds the operator CLI registry: it loads its own state +
 // supervisor (the operator invocation is a short-lived process) and registers
@@ -44,7 +42,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	lang := options.operatorLanguage()
 	hostState, err := loadOperatorState(options)
 	if err != nil {
-		return nil, LocalizeError(messages, lang, err)
+		return nil, errortext.Localize(messages, lang, err)
 	}
 	if options.DefaultGateways == nil {
 		options.DefaultGateways = kindsOf(gws)
@@ -58,7 +56,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	instID, err := operatorInstanceID(messages, options, hostState)
 	unset, instanceUnset := errors.AsType[*instance.UnsetError](err)
 	if err != nil && !instanceUnset {
-		return nil, LocalizeError(messages, lang, err)
+		return nil, errortext.Localize(messages, lang, err)
 	}
 
 	self, execErr := os.Executable()
@@ -67,10 +65,10 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	if err != nil {
 		return nil, err
 	}
-	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
+	options.workspaces = agenttools.Workspaces(envx.Getenv, cfg)
 	options.gatewayKinds = kindsOf(gws)
-	options.pluginWrites = resolvePluginWrites(envx.Getenv, cfg).policy
-	reg := newRegistry(messages)
+	options.pluginWrites = pluginwrites.Resolve(envx.Getenv, cfg).Policy
+	reg := commandregistry.New(messages)
 	sessions := newSessionTable(tableNeeds{
 		messages: messages,
 		language: options.live.Get,
@@ -104,7 +102,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 		return nil, err
 	}
 	if instanceUnset {
-		refuseSessionWritesWithoutInstance(reg, LocalizeError(messages, lang, unset))
+		refuseSessionWritesWithoutInstance(reg, errortext.Localize(messages, lang, unset))
 	}
 	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(options.Runtime), options.OwnsState)
 	return reg, nil

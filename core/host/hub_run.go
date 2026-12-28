@@ -15,13 +15,18 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/errortext"
+	"github.com/Herrscherd/herrscher/core/internal/access/pluginwrites"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
@@ -40,12 +45,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
+	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/otelexport"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -90,7 +98,7 @@ func RunHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers
 	clock, tick, settingsErr := schedulerSettings(messages)
 	if settingsErr != nil {
 		closeGateways(ctx, closers, operatorLogger(options.Warnings))
-		return LocalizeError(messages, options.operatorLanguage(), settingsErr)
+		return errortext.Localize(messages, options.operatorLanguage(), settingsErr)
 	}
 	serveErr := serveHub(ctx, messages, gws, closers, options, clock, tick)
 	return localizeServeError(messages, options.operatorLanguage(), serveErr)
@@ -100,7 +108,7 @@ func localizeServeError(messages *clitext.Messages, lang i18n.Language, serveErr
 	if settings, ok := errors.AsType[*compaction.SettingsError](serveErr); ok {
 		return localizeCompactorSettings(messages, lang, settings)
 	}
-	return LocalizeError(messages, lang, serveErr)
+	return errortext.Localize(messages, lang, serveErr)
 }
 
 func localizeCompactorSettings(messages *clitext.Messages, lang i18n.Language, settings *compaction.SettingsError) error {
@@ -142,7 +150,7 @@ type hubSettings struct {
 	compaction   *compaction.Policy
 	issueTargets []issuetrigger.Target
 	devicePlan   devicelink.Plan
-	pluginWrites pluginWritesSetting
+	pluginWrites pluginwrites.Setting
 	ignored      []config.IgnoredValue
 }
 
@@ -167,12 +175,12 @@ func hubSettingsBeforeState(ctx context.Context, messages *clitext.Messages, opt
 		return hubSettings{}, err
 	}
 	warnIgnored(messages, options.Warnings, options.languageSource(), clitext.WarnConfigIgnored, cfg.Ignored)
-	settings := hubSettings{cfg: cfg, pluginWrites: resolvePluginWrites(envx.Getenv, cfg)}
-	if settings.pluginWrites.unknown != "" {
-		warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnPluginWritesUnknown, map[string]any{clitext.ParamName: settings.pluginWrites.from, clitext.ParamValue: strconv.Quote(settings.pluginWrites.unknown)})
+	settings := hubSettings{cfg: cfg, pluginWrites: pluginwrites.Resolve(envx.Getenv, cfg)}
+	if settings.pluginWrites.Unknown != "" {
+		warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnPluginWritesUnknown, map[string]any{clitext.ParamName: settings.pluginWrites.From, clitext.ParamValue: strconv.Quote(settings.pluginWrites.Unknown)})
 	}
 	var envIgnored []config.IgnoredValue
-	settings.contextDelta, settings.stablePrefix, envIgnored = daemonSwitches(envx.Getenv, cfg)
+	settings.contextDelta, settings.stablePrefix, envIgnored = agentlaunch.DaemonSwitches(envx.Getenv, cfg)
 	warnIgnored(messages, options.Warnings, options.languageSource(), clitext.WarnEnvIgnored, envIgnored)
 	settings.ignored = append(slices.Clone(cfg.Ignored), envIgnored...)
 	settings.compaction, err = options.compactionPolicy(ctx, messages)
@@ -249,7 +257,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	startRemoteMemoryHost(ctx, self, options, base)
 	partDir := filepath.Dir(options.StatePath)
 
-	reg := newRegistry(messages)
+	reg := commandregistry.New(messages)
 	telemetry, stopTelemetry := startTelemetryForConfig(ctx, messages, options.operatorLanguage(), log, cfg)
 	defer stopTelemetry()
 	recalls := openMemoryRecalls(options.StatePath, log)
@@ -286,23 +294,20 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	}
 	approvals := newApprovals(messages, options.languageSource(), options.Warnings, store, sessions, reg.Index())
 	options = options.withModels(messages)
-	options.ledger = usageLedgerIn(partDir, log)
-	limits := newLimitsCache()
-	paying := newUsageAccounts(messages, options.Models, store.SnapshotSessions)
-	options.usage = usage.NewReporter(usage.Needs{
+	options.ledger = usagefeed.LedgerIn(partDir, log)
+	limits := usagefeed.NewLimitsCache()
+	options.usage = usagefeed.NewReporter(usagefeed.Needs{
+		Messages:      messages,
+		Store:         store,
+		PartDir:       partDir,
 		Ledger:        options.ledger,
 		Limits:        limits,
-		Transcripts:   usageTranscriptsIn(partDir, log),
+		Models:        options.Models,
 		Prices:        options.Prices,
-		Targets:       paying.targets,
-		Homes:         paying.homes,
-		ProjectCounts: paying.projectCounts,
-		AccountLabels: paying.accountLabels,
-		DefaultVendor: defaultModelVendor(options.DefaultCmd, options.Models),
-		LinkedPerson:  store.LinkedPersonName,
+		DefaultVendor: agentlaunch.DefaultVendor(options.DefaultCmd, options.Models),
 		Log:           log,
 	})
-	stopUsageWatch := startUsageWatch(ctx, options.usage)
+	stopUsageWatch := usagefeed.Watch(ctx, options.usage)
 	defer stopUsageWatch()
 	dialer := hostDialer(messages, options.languageSource(), options.Warnings, options.Runtime, options.sshVersion)
 	stopFleet := startFleetWatches(
@@ -313,13 +318,13 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	)
 	defer stopFleet()
 	go sessions.relief.Run(ctx, options.usage.OldestDaySpend)
-	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
+	options.workspaces = agenttools.Workspaces(envx.Getenv, cfg)
 	options.gatewayKinds = kindsOf(gws)
-	options.pluginWrites = settings.pluginWrites.policy
+	options.pluginWrites = settings.pluginWrites.Policy
 	options.keys = keys
-	options.fallback = accountFallbackFor(cfg, options.usage, tokenDefaultOf(store))
-	drift := bindSelfToolsDrift(store)
-	selfTools := measuredSelfTools(reg, cfg, envx.Getenv, drift)
+	options.fallback = usagefeed.FallbackFor(cfg, options.usage, usagefeed.TokenDefaultOf(store))
+	drift := agenttools.WatchDrift(store)
+	selfTools := agenttools.Measured(reg, cfg, envx.Getenv, drift)
 	verbOf := func(path []string) authz.Verb { return verbFacts(reg.Index(), options.pluginWrites, path) }
 	languages := spokenLanguages{fallback: options.languageSource(), store: store}
 	shells := newShellWatch(store)
@@ -329,7 +334,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		SSHVersion: options.sshVersion,
 		Log:        base,
 		Metrics:    monitor.Metrics(),
-		AgentsRoot: filepath.Join(partDir, agentsDirName),
+		AgentsRoot: statedir.Agents(options.StatePath),
 		StatePath:  options.StatePath,
 		BridgeEnv: sync.OnceValue(func() []string {
 			measured := selfTools()
@@ -348,7 +353,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		sessions:  sessions,
 		line:      daemonLine{sessions: sessions, languages: languages},
 		bridges: func(folders *provision.Desk) supervisor.Needs {
-			bridges.LocalPrepare = selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, folders.Refresh), log, drift, func(session, path string) {
+			bridges.LocalPrepare = agenttools.Preparer(agenttools.Provisioner(envx.Getenv, cfg, folders.Refresh), log, drift, func(session, path string) {
 				warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnSelfToolsHandEdited, map[string]any{clitext.ParamName: session, clitext.ParamVaultPath: path})
 			})
 			return bridges
@@ -403,7 +408,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		shells:       shells,
 		mentions:     mentionReader{facts: deps.forge, store: store},
 		bridges:      deps.supervisor,
-		machines:     newHostPlacer(messages, store, hostview.NewPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces),
+		machines:     newHostPlacer(messages, store, hostview.NewPlacement(store, dialer, func() string { return hostview.SourceVersion(ctx, store) }), instID, nil, options.workspaces),
 		claim:        deps.lifecycle.Desk.Reserve,
 		stopped:      ctx.Done(),
 	})
@@ -413,7 +418,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	if err != nil {
 		return messages.CausedFailure(i18n.English, err, clitext.ServeRegistry, nil)
 	}
-	retireOrphanSkillProjections(ctx, store, options.StatePath, log)
+	skillview.RetireOrphans(ctx, store, options.StatePath, log)
 	resolveGateways := options.gatewayResolver(gws)
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, connectors.WithdrawWait)
 	deps.connectors.families.WithdrawLeft(withdrawCtx, currentGateways(resolveGateways))
@@ -462,7 +467,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	}()
 	background.Go(func() { schedules.Run(ctx) })
 	background.Go(func() { issues.Run(ctx, tick) })
-	background.Go(func() { skillRepoService(store).Keep(ctx, log, skillReviewRights(store)) })
+	background.Go(func() { skillview.Repos(store).Keep(ctx, log, skillview.ReviewRights(store)) })
 	checks := newCILoop(sessions.messages, options.languageSource(), store, sessions.notices, sessions.Seed, func(session string, notice contracts.Notice) bool { return sessions.Notify(ctx, session, notice) })
 	forgeWatcher := sessionforge.NewWatcher(deps.forge, checks)
 	forgeWatchStopped := make(chan struct{})

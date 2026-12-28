@@ -28,6 +28,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
@@ -82,7 +83,7 @@ func (r connRig) noInstance(t *testing.T, name string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := connectorService(r.partDir, nil, r.fake.Connector()).Free(t.Context(), parsed); err != nil {
+	if err := connectionview.Service(r.partDir, nil, r.fake.Connector()).Free(t.Context(), parsed); err != nil {
 		t.Fatalf("Free(%s) = %v, want neither the catalogue nor the plugin to hold it", name, err)
 	}
 }

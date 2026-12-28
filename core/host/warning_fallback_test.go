@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -58,7 +59,7 @@ func emitNilWarnings() {
 	warnToCaused(messages, nil, i18n.English, errors.New("probe-warnto"), clitext.WarnHealthServer, nil)
 	report := approvalTroubleReporter(messages, testLanguage(), nil)
 	report(approvaldesk.Trouble{Problem: approvaldesk.RuleNotKept, Err: errors.New("probe-warnf")})
-	report(approvaldesk.Trouble{Problem: approvaldesk.WaitShortened, Wait: approval.HookWait, Bound: HookAnswerWait()})
+	report(approvaldesk.Trouble{Problem: approvaldesk.WaitShortened, Wait: approval.HookWait, Bound: agenttools.HookAnswerWait()})
 	serveHealth(ctx, "bad addr", health.NewHealth(time.Now()), messages, fixedLanguageSource(i18n.English), nil)
 	runtime := oneShotSeedRuntime{messages: messages, sessionLanguage: func(string) languageSource { return fixedLanguageSource(i18n.English) }}
 	runtime.warn(state.Session{Name: "nil-writer"})(consolidated, clitext.SeedConsolidate, clitext.Params{clitext.ParamName: "nil-writer", clitext.ParamElapsed: "1ms"})

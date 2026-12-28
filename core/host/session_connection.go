@@ -5,6 +5,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
@@ -22,7 +23,7 @@ func boundSeedBackend(messages *clitext.Messages, store *state.State, directory 
 		if err != nil {
 			return nil, err
 		}
-		kind, err := installedBackends(models).KindIfAny(seedCtx, wishOf(&bound))
+		kind, err := agentlaunch.Installed(models).KindIfAny(seedCtx, agentlaunch.WishOf(&bound))
 		if err != nil {
 			return nil, err
 		}
@@ -30,6 +31,9 @@ func boundSeedBackend(messages *clitext.Messages, store *state.State, directory 
 		if err != nil {
 			return nil, err
 		}
-		return newSeedBackendWithToken(seedCtx, messages, bound, keys, models, limits, sessions.tokens.Lend(seedCtx, sess.Name, sessionstore.Open(store)), mcpConfig, access)
+		return agentlaunch.ForSession(seedCtx, messages, bound, agentlaunch.Means{
+			Keys: keys, Models: models, Limits: limits, MCP: mcpConfig, Holder: access,
+			Token: sessions.tokens.Lend(seedCtx, sess.Name, sessionstore.Open(store)),
+		})
 	}
 }

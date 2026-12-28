@@ -4,6 +4,7 @@ import (
 	"io"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 )
 
 type hostVoice struct {
@@ -21,5 +22,5 @@ func (v hostVoice) writeStillRunningLine() string {
 }
 
 func (v hostVoice) localized(err error) error {
-	return LocalizeError(v.messages, v.languages.operator(), err)
+	return errortext.Localize(v.messages, v.languages.operator(), err)
 }

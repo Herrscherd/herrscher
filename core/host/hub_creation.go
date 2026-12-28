@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/agent/botdoor"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
@@ -132,7 +133,7 @@ type hub struct {
 
 	door     *frontDoor
 	mentions *mentionDesk
-	bots     *botDoor
+	bots     *botdoor.Door
 	records  *turnRecords
 	rooms    *sessionRooms
 	seeds    *seedRuntimes
@@ -159,7 +160,7 @@ func newHub(needs hubNeeds) *hub {
 		teardownGrace: needs.teardownGrace,
 		door:          door,
 		mentions:      &mentionDesk{hostVoice: voice, store: needs.store, reg: needs.reg, door: door},
-		bots:          &botDoor{door: door, store: needs.store, agents: needs.agents, voices: needs.voices, partDir: needs.partDir},
+		bots:          newBotDoor(door, needs),
 		records:       records,
 		seeds:         &seedRuntimes{hostVoice: voice, records: records, backend: needs.seedBackend, models: needs.models, asked: needs.asked, sessions: needs.sessions},
 		devices:       newDeviceJournal(needs),

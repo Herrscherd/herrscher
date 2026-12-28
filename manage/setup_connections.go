@@ -11,8 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
-	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 )
 
 const forgeEventBuffer = 2
@@ -287,7 +287,7 @@ func (model *setupModel) connectionRows() []setupRow {
 }
 
 func liveForgeLink(messages *clitext.Messages) forgeLink {
-	connections, err := connectors.ForgeSignInOf(host.TerminalSignIns(messages), forgeport.Family())
+	connections, err := connectors.ForgeSignInOf(operatorterminal.SignIns(messages), forgeport.Family())
 	if err != nil {
 		return nil
 	}

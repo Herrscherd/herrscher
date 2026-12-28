@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 const (
@@ -220,7 +221,7 @@ func TestInviteIsNeverAskedAndNeverReachesTheRemoteFromASession(t *testing.T) {
 
 func TestProposalVerbsAreGatedByTheirKindOfAccess(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	mountConnectors(reg, nil, connectorServices(t.TempDir(), nil, []*contracts.Connector{deskOperations(&memoryRemote{})}))
+	mountConnectors(reg, nil, connectionview.Services(t.TempDir(), nil, []*contracts.Connector{deskOperations(&memoryRemote{})}))
 	for _, path := range [][]string{{deskFamily, "invite"}, {deskFamily, "keep"}, {deskFamily, "ignore"}, {deskFamily, "proposals"}} {
 		if rule := reg.Index().Verb(path).Rule; rule.Sessions != contracts.SessionNever || rule.Role != contracts.RoleOperator {
 			t.Errorf("%v: rule %+v, want operator only and never for a session", path, rule)

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -38,7 +39,7 @@ func listedModels(t *testing.T, plugins []contracts.Plugin) *modelcatalog.Discov
 
 func listedModelsAt(t *testing.T, statePath string, plugins []contracts.Plugin) *modelcatalog.Discovery {
 	t.Helper()
-	models := modelDiscoveryAt(clitext.NewMessages(), statePath)
+	models := agentlaunch.ModelDiscoveryAt(clitext.NewMessages(), statePath)
 	for idx := range plugins {
 		if plugins[idx].Discover == nil {
 			continue
@@ -63,7 +64,7 @@ func registerPlugins(t *testing.T, plugins []contracts.Plugin) {
 
 func writePrices(t *testing.T, statePath, list string) {
 	t.Helper()
-	path := PriceSourceFor(statePath).Path
+	path := agentlaunch.PriceSourceFor(statePath).Path
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}

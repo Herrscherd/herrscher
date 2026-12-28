@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
@@ -68,7 +69,7 @@ func TestAHostRefusalGivesItsReasonInFrenchForEachKind(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := &admission.DeniedError{Refusal: tc.refusal}
-			french := LocalizeError(clitext.NewMessages(), i18n.French, err)
+			french := errortext.Localize(clitext.NewMessages(), i18n.French, err)
 			if french.Error() != tc.want {
 				t.Fatalf("french = %q, want %q", french.Error(), tc.want)
 			}
@@ -106,7 +107,7 @@ func TestAConnectorRefusalIsFrench(t *testing.T) {
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
-			french := LocalizeError(clitext.NewMessages(), i18n.French, test.refusal)
+			french := errortext.Localize(clitext.NewMessages(), i18n.French, test.refusal)
 			if !strings.Contains(french.Error(), test.want) || strings.Contains(french.Error(), test.refusal.Error()) {
 				t.Fatalf("french = %q, want %q and not the English sentence", french, test.want)
 			}

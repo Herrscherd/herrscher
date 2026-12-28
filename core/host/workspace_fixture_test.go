@@ -6,7 +6,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
 func declareWorkspaceBackend(t *testing.T) {
@@ -16,8 +15,4 @@ func declareWorkspaceBackend(t *testing.T) {
 	contracts.Default = contracts.Registry{}
 	backendfixture.Declare(&contracts.Default)
 	backendfixture.DeclareVendors(&contracts.Default)
-}
-
-func noMCPRegistry() agent.MCPSource {
-	return func() ([]agent.MCPServer, error) { return nil, nil }
 }

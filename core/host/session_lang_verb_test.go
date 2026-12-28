@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
@@ -48,7 +49,7 @@ func TestSessionLangRefusesAnythingOutsideTheClosedSetInTheSessionLanguage(t *te
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	got := LocalizeError(clitext.NewMessages(), commandErrorLanguage(st, i18n.English, contracts.Input{Args: map[string]string{paramName: "alpha"}}, paramName), err).Error()
+	got := errortext.Localize(clitext.NewMessages(), commandErrorLanguage(st, i18n.English, contracts.Input{Args: map[string]string{paramName: "alpha"}}, paramName), err).Error()
 	if !strings.Contains(got, phrase) || strings.Contains(got, language.ErrUnsupportedLang.Error()) {
 		t.Fatalf("error for a french session = %q, want the french phrase %q", got, phrase)
 	}
@@ -56,7 +57,7 @@ func TestSessionLangRefusesAnythingOutsideTheClosedSetInTheSessionLanguage(t *te
 
 func TestLocalizeHostErrorTranslatesEverySentinelInOneError(t *testing.T) {
 	err := fmt.Errorf("%w; %w", live.ErrNoPendingChoice, live.ErrNoPendingChoice)
-	got := LocalizeError(clitext.NewMessages(), i18n.French, err).Error()
+	got := errortext.Localize(clitext.NewMessages(), i18n.French, err).Error()
 	if strings.Contains(got, live.ErrNoPendingChoice.Error()) {
 		t.Fatalf("%q still carries the english sentinel %q", got, live.ErrNoPendingChoice.Error())
 	}

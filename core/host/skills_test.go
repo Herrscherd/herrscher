@@ -20,7 +20,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
 	"github.com/Herrscherd/herrscher/core/memorylink"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 const (
@@ -118,7 +120,7 @@ func skillTestLocal() authz.Actor {
 
 func skillTestCorruptRecord(t *testing.T, st *state.State, name string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(skillLibraryRoot(st.Path()), name, "skill.json"), []byte("{"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(skillview.LibraryRoot(st.Path()), name, "skill.json"), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -265,7 +267,7 @@ func TestPromoteIsRefusedToASessionAndToAPrincipalWithoutAPerson(t *testing.T) {
 			t.Fatalf("%s promoted a skill", principal)
 		}
 	}
-	if _, err := skillLibraryOf(st).Get("common"); err == nil {
+	if _, err := skillview.LibraryOf(st).Get("common"); err == nil {
 		t.Fatal("a refused promote left a skill behind")
 	}
 }
@@ -326,7 +328,7 @@ func TestSkillSettingsFollowTheConfigFile(t *testing.T) {
 
 func TestActivatingForAnAgentReachesItsHomeAndTheState(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	if _, err := agent.NewStore(DefaultAgentsRoot()).Create(agent.CreateSpec{Name: "writer"}); err != nil {
+	if _, err := agent.NewStore(statedir.DefaultAgents()).Create(agent.CreateSpec{Name: "writer"}); err != nil {
 		t.Fatal(err)
 	}
 	st := skillTestStore(t)

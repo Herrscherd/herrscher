@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/singleturn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -76,7 +77,7 @@ func TestASoulDraftWritesItsSpendWithoutASession(t *testing.T) {
 	if err != nil || text != "You are Rin." {
 		t.Fatalf("Draft = %q, %v", text, err)
 	}
-	records, err := usage.Ledger{Dir: usageDir(desk.drafter.partDir), Now: time.Now}.Records(usage.Range24h)
+	records, err := usage.Ledger{Dir: statedir.UsageIn(desk.drafter.partDir), Now: time.Now}.Records(usage.Range24h)
 	if err != nil {
 		t.Fatal(err)
 	}

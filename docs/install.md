@@ -240,14 +240,14 @@ herrscher never changes a directory it does not own.
 
 The directory is chosen once, at the entry point of the program, and passed down as a
 value. Library code takes a `host.RuntimeLayout` argument (`daemonlink.CommandPath`,
-`daemonlink.EventsPath`, `host.ForwardToDaemon`, and so on), so a caller can point the same code
+`daemonlink.EventsPath`, `daemonclient.Forward`, and so on), so a caller can point the same code
 at another directory. There is no command line flag for that choice: the hidden
 `--runtime-dir` flag is gone, and the `serve` process that the tests start reads its
 directory from the environment instead.
 
 Neublox, or any other client that follows the events of an instance, must call
 `daemonlink.EventsPath(layout, instanceID)`, with the layout of `host.ProductionRuntime()`, to find that socket rather than rebuild the name.
-The instance id is required: take it from `host.ServedInstanceID(statePath, optID)`, which
+The instance id is required: take it from `daemonclient.ServedInstance(statePath, optID)`, which
 reads the id the daemon wrote into its state, and returns an error when that state cannot
 be read or is in a format this build refuses. An empty id names no daemon, and
 `daemonlink.EventsPath` then returns an empty path. `daemonlink.Subscribe` dials it and follows the stream.

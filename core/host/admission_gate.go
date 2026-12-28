@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
+	"github.com/Herrscherd/herrscher/core/internal/access/pluginwrites"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
@@ -95,7 +96,7 @@ func (d *frontDoor) gate() *admission.Gate {
 }
 
 func verbFacts(index cli.CommandIndex, writes config.PluginWrites, path []string) authz.Verb {
-	return withPluginWrites(index.Verb(path), writes)
+	return pluginwrites.Apply(index.Verb(path), writes)
 }
 
 func newSelfRestarts(store *state.State) *admission.Restarts {

@@ -24,8 +24,8 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
@@ -255,7 +255,7 @@ func resolveHost(messages *clitext.Messages, explicit string) (string, error) {
 
 func hostCandidates() []string {
 	candidates := []string{".", "herrscher"}
-	source, err := host.ConfiguredSource()
+	source, err := operatorterminal.ConfiguredSource()
 	if err != nil {
 		slog.Warn("read the configured source", "err", err)
 	}

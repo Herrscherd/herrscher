@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
 	"github.com/Herrscherd/herrscher/core/internal/session/presence"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -64,16 +65,16 @@ func assertTypedNilMatchesNothing(t *testing.T, typedNil, wrapped, foreign error
 
 func assertTypedNilRendersAsNilText(t *testing.T, owner *clitext.Messages, lang i18n.Language, typedNil, wrapped, plainWrap error) {
 	t.Helper()
-	if got, want := LocalizeError(owner, lang, typedNil).Error(), "<nil>"; got != want {
+	if got, want := errortext.Localize(owner, lang, typedNil).Error(), "<nil>"; got != want {
 		t.Fatalf("a bare typed nil %T rendered %q in %v, want %q", typedNil, got, lang, want)
 	}
-	if got, want := LocalizeError(owner, lang, fmt.Errorf("contexte: %w", typedNil)).Error(), "contexte: <nil>"; got != want {
+	if got, want := errortext.Localize(owner, lang, fmt.Errorf("contexte: %w", typedNil)).Error(), "contexte: <nil>"; got != want {
 		t.Fatalf("a typed nil %T under %%w rendered %q in %v, want %q", typedNil, got, lang, want)
 	}
-	if got, want := LocalizeError(owner, lang, errors.Join(errors.New("a"), typedNil)).Error(), "a\n<nil>"; got != want {
+	if got, want := errortext.Localize(owner, lang, errors.Join(errors.New("a"), typedNil)).Error(), "a\n<nil>"; got != want {
 		t.Fatalf("a typed nil %T under errors.Join rendered %q in %v, want %q", typedNil, got, lang, want)
 	}
-	if got, want := LocalizeError(owner, lang, wrapped).Error(), LocalizeError(owner, lang, plainWrap).Error(); got != want {
+	if got, want := errortext.Localize(owner, lang, wrapped).Error(), errortext.Localize(owner, lang, plainWrap).Error(); got != want {
 		t.Fatalf("a typed nil %T in a host wrap rendered %q in %v, want %q", typedNil, got, lang, want)
 	}
 }
@@ -82,10 +83,10 @@ func TestLocalizeHostErrorTranslatesASentinelBesideATypedNil(t *testing.T) {
 	owner := clitext.NewMessages()
 	var nilWrap *localized.Error
 	err := errors.Join(fmt.Errorf("a: %w", presence.ErrClosed), nilWrap)
-	if got, want := LocalizeError(owner, i18n.French, err).Error(), "a: le démon s'arrête et ne démarre plus de session\n<nil>"; got != want {
+	if got, want := errortext.Localize(owner, i18n.French, err).Error(), "a: le démon s'arrête et ne démarre plus de session\n<nil>"; got != want {
 		t.Fatalf("a sentinel beside a typed nil rendered %q in French, want %q", got, want)
 	}
-	if got, want := LocalizeError(owner, i18n.English, err).Error(), "a: the daemon is shutting down and starts no session\n<nil>"; got != want {
+	if got, want := errortext.Localize(owner, i18n.English, err).Error(), "a: the daemon is shutting down and starts no session\n<nil>"; got != want {
 		t.Fatalf("a sentinel beside a typed nil rendered %q in English, want %q", got, want)
 	}
 }
@@ -93,13 +94,13 @@ func TestLocalizeHostErrorTranslatesASentinelBesideATypedNil(t *testing.T) {
 func TestSessionlessOperatorFrenchReachesTheWrappedMessage(t *testing.T) {
 	live := newOperatorLanguage(i18n.French)
 	busy := clitext.Failure(i18n.English, rewind.ErrTurnInFlight, clitext.SessionTurnInFlight, clitext.Params{clitext.ParamName: "alpha"})
-	got := LocalizeError(clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}, paramName), busy).Error()
+	got := errortext.Localize(clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}, paramName), busy).Error()
 	want := `la session "alpha" a un tour en cours : interrompez-le (échap) avant de revenir en arrière`
 	if got != want {
 		t.Fatalf("sessionless fr operator got %q, want %q", got, want)
 	}
 	wrapped := fmt.Errorf("commande refusée: %w", busy)
-	gotWrapped := LocalizeError(clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}, paramName), wrapped).Error()
+	gotWrapped := errortext.Localize(clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}, paramName), wrapped).Error()
 	wantWrapped := "commande refusée: " + want
 	if gotWrapped != wantWrapped {
 		t.Fatalf("fmt-wrapped sessionless fr operator got %q, want %q", gotWrapped, wantWrapped)
@@ -109,28 +110,28 @@ func TestSessionlessOperatorFrenchReachesTheWrappedMessage(t *testing.T) {
 func TestModelErrorsRenderInFrench(t *testing.T) {
 	messages := clitext.NewMessages()
 	mismatch := &modelcatalog.BackendMismatchError{Model: "gum-mini", Owner: "cedar", Requested: "banyan"}
-	if got := errorText(messages, i18n.French, mismatch); !strings.Contains(got, "le modèle « gum-mini » appartient au backend « cedar »") {
+	if got := errortext.Of(messages, i18n.French, mismatch); !strings.Contains(got, "le modèle « gum-mini » appartient au backend « cedar »") {
 		t.Fatalf("French mismatch error = %q", got)
 	}
-	if got := errorText(messages, i18n.English, mismatch); got != mismatch.Error() {
+	if got := errortext.Of(messages, i18n.English, mismatch); got != mismatch.Error() {
 		t.Fatalf("English mismatch error = %q, want %q", got, mismatch.Error())
 	}
 	unknown := &modelcatalog.UnknownModelError{Model: "nope", Policy: "gateway-only"}
-	if got := errorText(messages, i18n.French, unknown); !strings.Contains(got, "modèle inconnu « nope »") {
+	if got := errortext.Of(messages, i18n.French, unknown); !strings.Contains(got, "modèle inconnu « nope »") {
 		t.Fatalf("French unknown model error = %q", got)
 	}
-	if got := errorText(messages, i18n.English, unknown); got != unknown.Error() {
+	if got := errortext.Of(messages, i18n.English, unknown); got != unknown.Error() {
 		t.Fatalf("English unknown model error = %q, want %q", got, unknown.Error())
 	}
 }
 
 func TestWorktreeFailureReachesTheFrenchOperatorInFrench(t *testing.T) {
 	failure := worktree.NewFailure(clitext.NewMessages(), clitext.WorktreeRemoteMaterialize, clitext.Params{clitext.ParamWhere: "me@h"}, errors.New("boom"))
-	got := LocalizeError(clitext.NewMessages(), i18n.French, fmt.Errorf("installer: %w", failure)).Error()
+	got := errortext.Localize(clitext.NewMessages(), i18n.French, fmt.Errorf("installer: %w", failure)).Error()
 	if want := "installer: matérialisation sur me@h : boom"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
-	if english := LocalizeError(clitext.NewMessages(), i18n.English, failure).Error(); english != "materialize on me@h: boom" {
+	if english := errortext.Localize(clitext.NewMessages(), i18n.English, failure).Error(); english != "materialize on me@h: boom" {
 		t.Fatalf("english = %q", english)
 	}
 }

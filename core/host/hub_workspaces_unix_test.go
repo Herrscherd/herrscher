@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
@@ -67,7 +68,7 @@ func awaitSocket(t *testing.T, path string, ended <-chan error) {
 }
 
 func TestTheHubPreparesItsWorkspacesWithTheSelfToolsSwitch(t *testing.T) {
-	t.Setenv(EnvSelfTools, "off")
+	t.Setenv(agenttools.EnvSelfTools, "off")
 	statePath, worktree := archivedSessionState(t)
 	layout := isolatedRuntimeDir(t)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -96,7 +97,7 @@ func TestTheOperatorCommandPreparesItsWorkspacesWithTheSelfToolsSwitch(t *testin
 
 func requireCommandHooks(t *testing.T, command string) {
 	t.Helper()
-	t.Setenv(EnvSelfTools, "off")
+	t.Setenv(agenttools.EnvSelfTools, "off")
 	statePath, worktree := archivedSessionState(t)
 	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), nil, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t), Instance: instance.Request{Instance: instance.Setting{Value: "inst"}}, OwnsState: true, Warnings: io.Discard})
 	if err != nil {

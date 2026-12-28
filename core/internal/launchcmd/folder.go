@@ -30,3 +30,15 @@ func Folder(dir, worktree string) string {
 	}
 	return filepath.Join(cwd, dir)
 }
+
+// RunFolder is the folder a command runs in for a session with the given dir and worktree: the one Folder names, else the current one.
+func RunFolder(dir, worktree string) string {
+	if folder := Folder(dir, worktree); folder != "" {
+		return folder
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		return "."
+	}
+	return cwd
+}

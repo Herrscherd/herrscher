@@ -35,5 +35,10 @@ func (s *State) encodeLocked() ([]byte, error) {
 	return json.MarshalIndent(s, "", "  ")
 }
 
-// Path returns the file this state is bound to.
-func (s *State) Path() string { return s.path }
+// Path returns the file this state is bound to, and nothing for a nil State.
+func (s *State) Path() string {
+	if s == nil {
+		return ""
+	}
+	return s.path
+}

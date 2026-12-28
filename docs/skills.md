@@ -61,7 +61,7 @@ See the plugin model for the contract side of this.
 
 ## Progressive disclosure, in two turns
 
-Each turn the hub (`core/bridge/hub.go:runOneTurn`) appends the skill context to the
+Each turn the hub (`core/bridge/turn.go:runOneTurn`) appends the skill context to the
 memory context before calling the backend:
 
 1. **The menu, every turn.** `Engine.Menu()` renders a `<skills data-only="true">` block:

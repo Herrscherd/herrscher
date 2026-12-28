@@ -129,7 +129,7 @@ func table() []shelf {
 			"internal/localname",
 			"platformtext",
 		}},
-		{placement{layer: domain, context: "access"}, []string{"core/internal/access", "core/internal/access/admission", "core/internal/access/sessiontoken", "core/internal/approval", "core/internal/approval/approvaldesk", "core/internal/approval/approvalprompt", "core/internal/approval/approvalview", "core/internal/approval/consent", "core/internal/approval/riskmodel"}},
+		{placement{layer: domain, context: "access"}, []string{"core/internal/access", "core/internal/access/admission", "core/internal/access/pluginwrites", "core/internal/access/sessiontoken", "core/internal/approval", "core/internal/approval/approvaldesk", "core/internal/approval/approvalprompt", "core/internal/approval/approvalview", "core/internal/approval/consent", "core/internal/approval/riskmodel"}},
 		{placement{layer: commands, context: "access"}, []string{"core/internal/access/accesscmd", "core/internal/access/whoamicmd", "core/internal/approval/approvalhook", "core/internal/approval/approvecmd"}},
 		{placement{layer: domain, context: "agent"}, []string{"core/internal/agent", "core/internal/agent/bots", "core/internal/agent/provision", "core/internal/agent/shipment", "core/internal/skilllibrary", "core/internal/skillopening", "core/internal/skillrepo", "core/skills"}},
 		{placement{layer: commands, context: "agent"}, []string{"core/internal/agent/agentcmd", "core/internal/skilllibrary/skillcmd"}},
@@ -265,6 +265,8 @@ func table() []shelf {
 		}},
 		{placement{layer: assembly}, []string{
 			"core/agentlaunch",
+			"core/agenttools",
+			"core/daemonclient",
 			"core/errortext",
 			"core/host",
 			"core/internal/usagefeed",

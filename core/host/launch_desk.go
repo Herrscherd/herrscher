@@ -44,7 +44,7 @@ func newLaunchChooser(assembly launchAssembly) *launch.Chooser {
 		Models: launchview.Models{Catalog: assembly.models, Installed: contracts.Default.Backends},
 		Accounts: launchview.Accounts{
 			Store:       assembly.store,
-			Local:       localProfiles(assembly.messages),
+			Local:       agentlaunch.LocalProfiles(assembly.messages),
 			Hosts:       assembly.placer,
 			Connections: assembly.connections,
 			Fallback:    launchFallback(assembly.fallback),

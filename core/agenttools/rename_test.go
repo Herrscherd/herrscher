@@ -1,4 +1,4 @@
-package host
+package agenttools
 
 import (
 	"errors"
@@ -15,7 +15,7 @@ func TestTheSelfToolsEntryFollowsItsSessionThroughARename(t *testing.T) {
 	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	drift := bindSelfToolsDrift(store)
+	drift := WatchDrift(store)
 	drift.record("s1", []string{".mcp.json"})
 	if err := store.RenameSession("s1", "s2"); err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func TestTheSelfToolsEntryStaysWhenItsRemovalIsNotSaved(t *testing.T) {
 	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	drift := bindSelfToolsDrift(store)
+	drift := WatchDrift(store)
 	drift.record("s1", []string{".mcp.json"})
 	saving = false
 	if _, err := store.RemoveSession("s1"); !errors.Is(err, errSave) {

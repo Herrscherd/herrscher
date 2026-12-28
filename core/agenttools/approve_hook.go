@@ -1,4 +1,4 @@
-package host
+package agenttools
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonclient"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -17,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/rtk"
+	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/statedir"
 )
@@ -42,9 +44,9 @@ func ParseHookOptions(args []string) HookOptions {
 }
 
 // RunApprovalHook answers one tool call from the operator's daemon.
-func RunApprovalHook(ctx context.Context, layout RuntimeLayout, messages *clitext.Messages, stdin io.Reader, out, errOut io.Writer, options HookOptions) error {
+func RunApprovalHook(ctx context.Context, layout runtimedir.Layout, messages *clitext.Messages, stdin io.Reader, out, errOut io.Writer, options HookOptions) error {
 	lang := language.Client(slog.Default(), "")
-	served, servedErr := ServedInstanceID(statedir.DefaultStatePath(), "")
+	served, servedErr := daemonclient.ServedInstance(statedir.DefaultStatePath(), "")
 	socket := func() string { return daemonlink.CommandTarget(layout, served) }
 	needs := approvalhook.Needs{
 		Messages:   messages,
@@ -54,7 +56,7 @@ func RunApprovalHook(ctx context.Context, layout RuntimeLayout, messages *clitex
 		Socket:     socket,
 		Out:        out,
 		Warn:       errOut,
-		Ask:        askOverSocket(layout, socket),
+		Ask:        AskDaemon(layout, socket),
 	}
 	if options.RTK {
 		needs.Rewrite = rtk.Rewrite
@@ -66,7 +68,8 @@ func RunApprovalHook(ctx context.Context, layout RuntimeLayout, messages *clitex
 	return hook.Answer(ctx, stdin)
 }
 
-func askOverSocket(layout RuntimeLayout, socket func() string) func(context.Context, approvalhook.Call) (string, bool, error) {
+// AskDaemon returns what puts a hook's call to the daemon that listens on socket.
+func AskDaemon(layout runtimedir.Layout, socket func() string) func(context.Context, approvalhook.Call) (string, bool, error) {
 	return func(ctx context.Context, call approvalhook.Call) (string, bool, error) {
 		return daemonlink.Forward(authz.WithCallerToken(ctx, call.Token), layout, socket(), approvecmd.AskArgs(call.Session, call.Request))
 	}

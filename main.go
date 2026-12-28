@@ -29,6 +29,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -284,8 +285,8 @@ func runOnClient(family string) verbHandler {
 }
 
 func runWorktree(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
-	if host.IsWorktreeFacade(args) {
-		return host.RunWorktree(ctx, messages, args)
+	if agenttools.IsWorktreeFacade(args) {
+		return agenttools.RunWorktree(ctx, messages, args)
 	}
 	return runRegistryVerb(ctx, layout, messages, "worktree", args)
 }

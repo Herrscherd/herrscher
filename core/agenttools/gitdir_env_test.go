@@ -1,4 +1,4 @@
-package host
+package agenttools
 
 import (
 	"slices"
@@ -12,7 +12,7 @@ func TestSelfToolsEnvDoesNotInheritTheSteeringVariablesOfTheDaemon(t *testing.T)
 	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv(name, t.TempDir())
-			env := selfToolsEnv("/run/sock")
+			env := serverEnv("/run/sock")
 			if gitenvtest.HasVariable(env, name) {
 				t.Fatalf("self-tools environment carries %s of the daemon", name)
 			}

@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
@@ -19,6 +20,6 @@ func newHostPlacer(messages *clitext.Messages, store *state.State, placement *fl
 			return worktree.NewRemote(messages, transport, bin, instanceID)
 		},
 		Workspaces: workspaces,
-		Profiles:   localProfiles(messages),
+		Profiles:   agentlaunch.LocalProfiles(messages),
 	}
 }

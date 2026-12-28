@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
 )
@@ -43,7 +44,7 @@ func TestDaemonCredentialsAreNeverAllowedForRemoteRuns(t *testing.T) {
 }
 
 func TestRemoteRunsKeepTheVariablesTheBridgeNeedsThere(t *testing.T) {
-	for _, needed := range []string{agentlaunch.EnvCapabilities, EnvSelfToolsBytes, EnvSelfToolsExpose, agentlaunch.EnvContextDelta, agentlaunch.EnvStablePrefix} {
+	for _, needed := range []string{agentlaunch.EnvCapabilities, agenttools.EnvSelfToolsBytes, agenttools.EnvSelfToolsExpose, agentlaunch.EnvContextDelta, agentlaunch.EnvStablePrefix} {
 		if !slices.Contains(remoteBridgeEnvNames(), needed) {
 			t.Fatalf("%s is dropped for remote runs, the far bridge cannot work without it", needed)
 		}

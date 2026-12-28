@@ -1,4 +1,4 @@
-package host
+package agenttools
 
 import (
 	"errors"
@@ -22,7 +22,7 @@ func TestARenameWhoseSaveFailsKeepsTheOldNameAndItsEntry(t *testing.T) {
 	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	drift := bindSelfToolsDrift(store)
+	drift := WatchDrift(store)
 	drift.record("s1", []string{".mcp.json"})
 	saving = false
 	if err := store.RenameSession("s1", "s2"); !errors.Is(err, errSave) {

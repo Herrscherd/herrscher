@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonclient"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -58,14 +59,14 @@ func readStoredOperatorLanguage(t *testing.T, path string) {
 
 func readServedInstance(t *testing.T, path string) {
 	t.Helper()
-	if got, err := ServedInstanceID(path, ""); err != nil || got != "inst" {
+	if got, err := daemonclient.ServedInstance(path, ""); err != nil || got != "inst" {
 		t.Fatalf("ServedInstanceID = %q, %v, want inst", got, err)
 	}
 }
 
 func readStoredInstance(t *testing.T, path string) {
 	t.Helper()
-	if got, err := StoredInstanceID(path); err != nil || got != "inst" {
+	if got, err := daemonclient.StoredInstance(path); err != nil || got != "inst" {
 		t.Fatalf("StoredInstanceID = %q, %v, want inst", got, err)
 	}
 }

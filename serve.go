@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/daemonclient"
 	"github.com/Herrscherd/herrscher/core/daemonlock"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/errortext"
@@ -430,7 +431,7 @@ func forwardUnknownVerb(ctx context.Context, layout host.RuntimeLayout, argv []s
 func forwardWithin(ctx context.Context, timeout time.Duration, layout host.RuntimeLayout, argv []string) (string, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	return host.ForwardToDaemon(ctx, layout, statedir.DefaultStatePath(), configuredInstanceID(), argv)
+	return daemonclient.Forward(ctx, layout, statedir.DefaultStatePath(), configuredInstanceID(), argv)
 }
 
 func configuredInstanceID() string {

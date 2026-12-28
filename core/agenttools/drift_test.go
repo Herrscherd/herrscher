@@ -1,13 +1,11 @@
-package host
+package agenttools
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"strings"
+	"log/slog"
 	"testing"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -18,11 +16,11 @@ import (
 )
 
 func TestTheSelfToolsPreparerWarnsTheOperatorOfAHandEditedFile(t *testing.T) {
-	drift := newSelfToolsDrift(presentAsS1())
+	drift := newDrift(presentAsS1())
 	var warned []string
-	prepare := selfToolsPreparer(func(context.Context, string) error {
+	prepare := Preparer(func(context.Context, string) error {
 		return fmt.Errorf("write .mcp.json: %w", &agent.HandEditedError{Path: ".mcp.json"})
-	}, discardLogger(), drift, func(session, path string) {
+	}, slog.New(slog.DiscardHandler), drift, func(session, path string) {
 		warned = append(warned, session+" "+path)
 	})
 	prepare(t.Context(), sessionstore.Supervised(state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}))
@@ -35,14 +33,14 @@ func TestTheSelfToolsPreparerWarnsTheOperatorOfAHandEditedFile(t *testing.T) {
 }
 
 func TestTheSelfToolsWarningClearsOnceTheFileIsRestored(t *testing.T) {
-	drift := newSelfToolsDrift(presentAsS1())
+	drift := newDrift(presentAsS1())
 	edited := true
-	prepare := selfToolsPreparer(func(context.Context, string) error {
+	prepare := Preparer(func(context.Context, string) error {
 		if edited {
 			return &agent.HandEditedError{Path: ".mcp.json"}
 		}
 		return nil
-	}, discardLogger(), drift, func(string, string) {})
+	}, slog.New(slog.DiscardHandler), drift, func(string, string) {})
 	sess := state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}
 	prepare(t.Context(), sessionstore.Supervised(sess))
 	edited = false
@@ -52,29 +50,10 @@ func TestTheSelfToolsWarningClearsOnceTheFileIsRestored(t *testing.T) {
 	}
 }
 
-func TestTheHandEditedWarningNamesTheFileAndHowToRestoreIt(t *testing.T) {
-	cases := []struct {
-		lang i18n.Language
-		want []string
-	}{
-		{i18n.English, []string{"s1: .mcp.json was edited by hand", "delete .mcp.json, then delete the session and create it again", "the hand edits in it are lost"}},
-		{i18n.French, []string{"s1 : .mcp.json a été modifié à la main", "supprimez .mcp.json, puis supprimez la session et créez-la à nouveau", "les modifications faites à la main sont perdues"}},
-	}
-	for _, tc := range cases {
-		var out bytes.Buffer
-		warnLive(clitext.NewMessages(), &out, fixedLanguageSource(tc.lang), clitext.WarnSelfToolsHandEdited, map[string]any{clitext.ParamName: "s1", clitext.ParamVaultPath: ".mcp.json"})
-		for _, want := range tc.want {
-			if !strings.Contains(out.String(), want) {
-				t.Fatalf("the %s warning = %q, want it to contain %q", tc.lang, out.String(), want)
-			}
-		}
-	}
-}
-
 func TestTheHealthFactsListTheMissingEntry(t *testing.T) {
-	drift := newSelfToolsDrift(presentAsS1())
+	drift := newDrift(presentAsS1())
 	drift.record("s1", []string{".mcp.json"})
-	facts := measuredSelfTools(cli.NewRegistry(clitext.NewMessages()), config.Config{}, func(string) string { return "" }, drift)()
+	facts := Measured(cli.NewRegistry(clitext.NewMessages()), config.Config{}, func(string) string { return "" }, drift)()
 	if len(facts.Missing) != 1 || facts.Missing[0] != "s1: .mcp.json" {
 		t.Fatalf("self tools facts = %+v, want the missing entry of s1", facts)
 	}

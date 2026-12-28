@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/condensecmd"
@@ -26,7 +27,7 @@ func runCondense(ctx context.Context, messages *clitext.Messages, args []string)
 
 func runApprove(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 	if len(args) > 0 && args[0] == "hook" {
-		if err := host.RunApprovalHook(ctx, layout, messages, os.Stdin, os.Stdout, os.Stderr, host.ParseHookOptions(args[1:])); err != nil {
+		if err := agenttools.RunApprovalHook(ctx, layout, messages, os.Stdin, os.Stdout, os.Stderr, agenttools.ParseHookOptions(args[1:])); err != nil {
 			return exitStatusError{code: hookBlockingExit}
 		}
 		return nil

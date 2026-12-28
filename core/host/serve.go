@@ -14,6 +14,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
@@ -205,7 +206,7 @@ func hubBridgeEnv(specs []contracts.Spec, verbOf func(path []string) authz.Verb,
 		bridgeEnv = append(bridgeEnv, pair)
 	}
 	if selfToolsBytes > 0 {
-		bridgeEnv = append(bridgeEnv, EnvSelfToolsBytes+"="+strconv.Itoa(selfToolsBytes), EnvSelfToolsExpose+"="+selfToolsExposure)
+		bridgeEnv = append(bridgeEnv, agenttools.EnvSelfToolsBytes+"="+strconv.Itoa(selfToolsBytes), agenttools.EnvSelfToolsExpose+"="+selfToolsExposure)
 	}
 	if contextDelta {
 		bridgeEnv = append(bridgeEnv, agentlaunch.EnvContextDelta+"=1")

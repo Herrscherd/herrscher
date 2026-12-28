@@ -1,5 +1,3 @@
-//go:build !windows
-
 package host
 
 import (
@@ -14,11 +12,11 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/access/pluginwrites"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/plugincmd"
@@ -223,14 +221,14 @@ func TestTheDaemonReadsAPluginWritesTypoAsAskAndWarnsOnce(t *testing.T) {
 		{"env letter case", " ASK ", "", config.PluginWritesAsk, ""},
 		{"config typo", "", "alow", config.PluginWritesAsk, config.PluginWritesKey + ` is "alow"`},
 		{"env wins over a config typo", "allow", "alow", config.PluginWritesAllow, config.PluginWritesKey + ` is "alow"`},
-		{"env typo", "maybe", "allow", config.PluginWritesAsk, EnvPluginWrites + ` is "maybe"`},
+		{"env typo", "maybe", "allow", config.PluginWritesAsk, pluginwrites.EnvVar + ` is "maybe"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv(EnvPluginWrites, tc.env)
+			t.Setenv(pluginwrites.EnvVar, tc.env)
 			settings, warnings := startSettingsWithPluginWrites(t, tc.configured)
-			if settings.pluginWrites.policy != tc.want {
-				t.Fatalf("policy = %v, want %v", settings.pluginWrites.policy, tc.want)
+			if settings.pluginWrites.Policy != tc.want {
+				t.Fatalf("policy = %v, want %v", settings.pluginWrites.Policy, tc.want)
 			}
 			warned := strings.Count(warnings, "allow and ask")
 			if tc.warning == "" && warned != 0 {
@@ -260,12 +258,4 @@ func startSettingsWithPluginWrites(t *testing.T, configured string) (hubSettings
 		t.Fatalf("start settings with %q in config.json: %v", configured, err)
 	}
 	return settings, warnings.String()
-}
-
-func TestHealthShowsThePluginWritesTypoAndTheAskInForce(t *testing.T) {
-	configured := config.Config{Approvals: &config.ApprovalsConfig{PluginWrites: "alow"}}
-	facts := measuredSelfTools(cli.NewRegistry(clitext.NewMessages()), configured, func(string) string { return "" }, newSelfToolsDrift(presentAsS1()))()
-	if facts.PluginWrites != config.PluginWritesAsk.String() || facts.PluginWritesUnknown != "alow" || facts.PluginWritesFrom != config.PluginWritesKey {
-		t.Fatalf("self tools facts = %+v, want ask in force for alow in %s", facts, config.PluginWritesKey)
-	}
 }

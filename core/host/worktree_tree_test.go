@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -149,7 +150,7 @@ func TestAWorktreeFacadeStaysOutsideTheMountedFamily(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, sub := range worktreeFacadeSubs() {
 		args := []string{sub, "--repo", "/r", "--name", "n"}
-		if !IsWorktreeFacade(args) {
+		if !agenttools.IsWorktreeFacade(args) {
 			t.Fatalf("worktree %s is not served by the facade", sub)
 		}
 		full := append([]string{worktreecmd.FamilyName}, args...)
@@ -160,7 +161,7 @@ func TestAWorktreeFacadeStaysOutsideTheMountedFamily(t *testing.T) {
 			t.Fatalf("worktree %s dispatched on the host: err = %v, want the unknown command refusal", sub, err)
 		}
 	}
-	if IsWorktreeFacade([]string{worktreeList}) || IsWorktreeFacade(nil) {
+	if agenttools.IsWorktreeFacade([]string{worktreeList}) || agenttools.IsWorktreeFacade(nil) {
 		t.Fatal("the facade serves worktree list or a bare worktree, want the registry")
 	}
 	if _, mounted := reg.Index().Mounted(worktreeListArgs()); !mounted {

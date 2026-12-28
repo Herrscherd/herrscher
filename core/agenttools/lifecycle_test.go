@@ -1,9 +1,10 @@
-package host
+package agenttools
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"path/filepath"
 	"testing"
 
@@ -18,7 +19,7 @@ func TestTheSelfToolsEntryLeavesWithItsSessionAndNeverComesBack(t *testing.T) {
 	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	drift := bindSelfToolsDrift(store)
+	drift := WatchDrift(store)
 	drift.record("s1", []string{".mcp.json"})
 	if _, err := store.RemoveSession("s1"); err != nil {
 		t.Fatal(err)
@@ -35,15 +36,15 @@ func TestTheSelfToolsEntryLeavesWithItsSessionAndNeverComesBack(t *testing.T) {
 }
 
 func TestAFailureWithoutAHandEditKeepsTheWarningOfTheFile(t *testing.T) {
-	drift := newSelfToolsDrift(presentAsS1())
+	drift := newDrift(presentAsS1())
 	var failure error
 	var warnings int
-	prepare := selfToolsPreparer(func(context.Context, string) error {
+	prepare := Preparer(func(context.Context, string) error {
 		if failure != nil {
 			return failure
 		}
 		return &agent.HandEditedError{Path: ".mcp.json"}
-	}, discardLogger(), drift, func(string, string) { warnings++ })
+	}, slog.New(slog.DiscardHandler), drift, func(string, string) { warnings++ })
 	sess := state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}
 	prepare(t.Context(), sessionstore.Supervised(sess))
 	failure = errors.New("symbolic link refused")
@@ -57,15 +58,15 @@ func TestAFailureWithoutAHandEditKeepsTheWarningOfTheFile(t *testing.T) {
 }
 
 func TestTheSelfToolsPreparerWarnsOfEveryFileOfAJoinedError(t *testing.T) {
-	drift := newSelfToolsDrift(presentAsS1())
+	drift := newDrift(presentAsS1())
 	var warned []string
-	prepare := selfToolsPreparer(func(context.Context, string) error {
+	prepare := Preparer(func(context.Context, string) error {
 		return errors.Join(
 			fmt.Errorf("write .mcp.json: %w", &agent.HandEditedError{Path: ".mcp.json"}),
 			nil,
 			errors.Join(&agent.HandEditedError{Path: ".cypress/mcp.json"}, errors.New("unrelated")),
 		)
-	}, discardLogger(), drift, func(session, path string) {
+	}, slog.New(slog.DiscardHandler), drift, func(session, path string) {
 		warned = append(warned, session+" "+path)
 	})
 	prepare(t.Context(), sessionstore.Supervised(state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}))

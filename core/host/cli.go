@@ -6,6 +6,7 @@ import (
 	"os"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -13,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/instance"
+	"github.com/Herrscherd/herrscher/core/internal/access/pluginwrites"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -68,9 +70,9 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	if err != nil {
 		return nil, err
 	}
-	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
+	options.workspaces = agenttools.Workspaces(envx.Getenv, cfg)
 	options.gatewayKinds = kindsOf(gws)
-	options.pluginWrites = resolvePluginWrites(envx.Getenv, cfg).policy
+	options.pluginWrites = pluginwrites.Resolve(envx.Getenv, cfg).Policy
 	reg := newRegistry(messages)
 	sessions := newSessionTable(tableNeeds{
 		messages: messages,

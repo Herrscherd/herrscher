@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/errortext"
@@ -34,7 +35,7 @@ type sessionDaemon struct {
 }
 
 func (d sessionDaemon) Dispatch(ctx context.Context, argv []string) (string, error) {
-	out, handled, err := forwardWithin(ctx, host.SelfToolsCallWait(), d.layout, argv)
+	out, handled, err := forwardWithin(ctx, agenttools.SelfToolsCallWait(), d.layout, argv)
 	if !handled {
 		return "", errNoDaemon
 	}
@@ -72,7 +73,7 @@ func runMCPHeader(ctx context.Context, layout host.RuntimeLayout, messages *clit
 	if len(args) != 1 {
 		return errMCPHeaderName
 	}
-	if err := host.RunMCPHeader(ctx, layout, os.Stdout, args[0]); err != nil {
+	if err := agenttools.RunMCPHeader(ctx, layout, os.Stdout, args[0]); err != nil {
 		return errortext.Localize(messages, clitext.ClientLanguage(), err)
 	}
 	return nil
@@ -84,7 +85,7 @@ func runMCPRelay(ctx context.Context, layout host.RuntimeLayout, messages *clite
 	if len(args) != mcpRelayArgCount {
 		return renderError(messages, clitext.ClientLanguage(), errMCPRelayArgs, clitext.MCPErrRelayArgs, clitext.Params{})
 	}
-	if err := host.RunMCPRelay(ctx, layout, messages, os.Stdin, os.Stdout, args[0], args[1]); err != nil {
+	if err := agenttools.RunMCPRelay(ctx, layout, messages, os.Stdin, os.Stdout, args[0], args[1]); err != nil {
 		return errortext.Localize(messages, clitext.ClientLanguage(), err)
 	}
 	return nil

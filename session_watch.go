@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonclient"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -80,7 +81,7 @@ func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *c
 			return renderError(messages, lang, err, clitext.SessionWatchBadHistory, clitext.Params{clitext.ParamArg: strconv.Quote(*opts.history)})
 		}
 	}
-	instance, err := host.ServedInstanceID(statedir.DefaultStatePath(), "")
+	instance, err := daemonclient.ServedInstance(statedir.DefaultStatePath(), "")
 	if err != nil {
 		return errortext.Localize(messages, lang, err)
 	}

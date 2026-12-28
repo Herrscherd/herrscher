@@ -1,4 +1,4 @@
-package host
+package agenttools
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/agent/shipment"
@@ -52,7 +53,7 @@ func moveRequest(messages *clitext.Messages, step worktreecmd.MoveStep, home str
 	if err != nil {
 		return sessionmove.Request{}, err
 	}
-	profiles := localProfiles(messages)
+	profiles := agentlaunch.LocalProfiles(messages)
 	return sessionmove.Request{
 		Op:      sessionmove.Op(step.Op),
 		Dir:     step.Worktree,

@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonclient"
 	"github.com/Herrscherd/herrscher/core/daemonproxy"
 	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -21,7 +22,7 @@ func proxyTerminalRun(layout host.RuntimeLayout, messages *clitext.Messages, cha
 }
 
 func relayDaemonSocket(ctx context.Context, layout host.RuntimeLayout, channel daemonproxy.Channel) error {
-	instance, err := host.ServedInstanceID(statedir.DefaultStatePath(), configuredInstanceID())
+	instance, err := daemonclient.ServedInstance(statedir.DefaultStatePath(), configuredInstanceID())
 	if err != nil {
 		return err
 	}

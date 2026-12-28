@@ -16,12 +16,14 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/errortext"
+	"github.com/Herrscherd/herrscher/core/internal/access/pluginwrites"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
@@ -147,7 +149,7 @@ type hubSettings struct {
 	compaction   *compaction.Policy
 	issueTargets []issuetrigger.Target
 	devicePlan   devicelink.Plan
-	pluginWrites pluginWritesSetting
+	pluginWrites pluginwrites.Setting
 	ignored      []config.IgnoredValue
 }
 
@@ -172,9 +174,9 @@ func hubSettingsBeforeState(ctx context.Context, messages *clitext.Messages, opt
 		return hubSettings{}, err
 	}
 	warnIgnored(messages, options.Warnings, options.languageSource(), clitext.WarnConfigIgnored, cfg.Ignored)
-	settings := hubSettings{cfg: cfg, pluginWrites: resolvePluginWrites(envx.Getenv, cfg)}
-	if settings.pluginWrites.unknown != "" {
-		warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnPluginWritesUnknown, map[string]any{clitext.ParamName: settings.pluginWrites.from, clitext.ParamValue: strconv.Quote(settings.pluginWrites.unknown)})
+	settings := hubSettings{cfg: cfg, pluginWrites: pluginwrites.Resolve(envx.Getenv, cfg)}
+	if settings.pluginWrites.Unknown != "" {
+		warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnPluginWritesUnknown, map[string]any{clitext.ParamName: settings.pluginWrites.From, clitext.ParamValue: strconv.Quote(settings.pluginWrites.Unknown)})
 	}
 	var envIgnored []config.IgnoredValue
 	settings.contextDelta, settings.stablePrefix, envIgnored = agentlaunch.DaemonSwitches(envx.Getenv, cfg)
@@ -315,13 +317,13 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	)
 	defer stopFleet()
 	go sessions.relief.Run(ctx, options.usage.OldestDaySpend)
-	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
+	options.workspaces = agenttools.Workspaces(envx.Getenv, cfg)
 	options.gatewayKinds = kindsOf(gws)
-	options.pluginWrites = settings.pluginWrites.policy
+	options.pluginWrites = settings.pluginWrites.Policy
 	options.keys = keys
 	options.fallback = usagefeed.FallbackFor(cfg, options.usage, usagefeed.TokenDefaultOf(store))
-	drift := bindSelfToolsDrift(store)
-	selfTools := measuredSelfTools(reg, cfg, envx.Getenv, drift)
+	drift := agenttools.WatchDrift(store)
+	selfTools := agenttools.Measured(reg, cfg, envx.Getenv, drift)
 	verbOf := func(path []string) authz.Verb { return verbFacts(reg.Index(), options.pluginWrites, path) }
 	languages := spokenLanguages{fallback: options.languageSource(), store: store}
 	shells := newShellWatch(store)
@@ -350,7 +352,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		sessions:  sessions,
 		line:      daemonLine{sessions: sessions, languages: languages},
 		bridges: func(folders *provision.Desk) supervisor.Needs {
-			bridges.LocalPrepare = selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, folders.Refresh), log, drift, func(session, path string) {
+			bridges.LocalPrepare = agenttools.Preparer(agenttools.Provisioner(envx.Getenv, cfg, folders.Refresh), log, drift, func(session, path string) {
 				warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnSelfToolsHandEdited, map[string]any{clitext.ParamName: session, clitext.ParamVaultPath: path})
 			})
 			return bridges

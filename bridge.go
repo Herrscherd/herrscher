@@ -14,6 +14,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -136,7 +137,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 		ProjectPinned:    *projectPinned,
 		MemoryAgent:      *agent,
 		OutboundMaxBytes: cfg.EffectiveOutboundMaxBytes(),
-		ApprovalWait:     host.BridgeApprovalWait(),
+		ApprovalWait:     agenttools.BridgeApprovalWait(),
 		Budgets:          agentlaunch.Budgets(rosterRoot, *agent),
 		Skills:           agentlaunch.Skills(ctx, *statePath, workDir, *session),
 	}
@@ -355,7 +356,7 @@ func closeLogged(log *slog.Logger, what string, c io.Closer) {
 }
 
 func selfToolsBytes() int {
-	size, err := strconv.Atoi(os.Getenv(host.EnvSelfToolsBytes))
+	size, err := strconv.Atoi(os.Getenv(agenttools.EnvSelfToolsBytes))
 	if err != nil || size < 0 {
 		return 0
 	}

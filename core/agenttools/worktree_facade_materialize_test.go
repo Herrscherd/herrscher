@@ -1,4 +1,4 @@
-package host
+package agenttools
 
 import (
 	"bytes"
@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
@@ -20,13 +21,13 @@ import (
 
 func shippedAgent(t *testing.T, worktree string) io.Reader {
 	t.Helper()
-	declareWorkspaceBackend(t)
+	declareBackends(t)
 	assigned, err := agent.NewStore(t.TempDir()).Create(agent.CreateSpec{Name: "roblox", Soul: "at {{WORKTREE}}"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	assigned.Backend = backendfixture.Kind
-	assigned.MCPSource = noMCPRegistry()
+	assigned.MCPSource = func() ([]agent.MCPServer, error) { return nil, nil }
 	files, err := shipment.Pack(t.Context(), agent.Workspaces{}, assigned, worktree, "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)
@@ -74,4 +75,12 @@ func TestTheWorktreeFacadeSaysALinkRefusalInTheLanguageOfTheClient(t *testing.T)
 			}
 		})
 	}
+}
+
+func declareBackends(t *testing.T) {
+	t.Helper()
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	backendfixture.Declare(&contracts.Default)
 }

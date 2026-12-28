@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonclient"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/health"
@@ -83,7 +84,7 @@ type servedInstance struct {
 }
 
 func readServedInstance(statePath string) servedInstance {
-	id, err := host.StoredInstanceID(statePath)
+	id, err := daemonclient.StoredInstance(statePath)
 	return servedInstance{id: id, unreadable: err}
 }
 
@@ -91,7 +92,7 @@ func (s servedInstance) unreadableNotice(messages *clitext.Messages, lang i18n.L
 	if s.unreadable == nil {
 		return "", false
 	}
-	return host.StateUnreadableText(messages, lang, s.unreadable), true
+	return daemonclient.UnreadableText(messages, lang, s.unreadable), true
 }
 
 func watchServedInstance(ctx context.Context, statePath string, ticks <-chan time.Time, check func(served servedInstance) error) error {

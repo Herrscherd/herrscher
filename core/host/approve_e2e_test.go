@@ -15,6 +15,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
@@ -124,9 +125,9 @@ func runHookAsync(ctx context.Context, layout runtimedir.Layout, in io.Reader, o
 		Messages:   clitext.NewMessages(),
 		Language:   i18n.English,
 		Getenv:     os.Getenv,
-		AnswerWait: HookAnswerWait(),
+		AnswerWait: agenttools.HookAnswerWait(),
 		Socket:     socket,
-		Ask:        askOverSocket(layout, socket),
+		Ask:        agenttools.AskDaemon(layout, socket),
 		Out:        out,
 		Warn:       errOut,
 	})

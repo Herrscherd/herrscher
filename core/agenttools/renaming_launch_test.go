@@ -1,4 +1,4 @@
-package host
+package agenttools
 
 import (
 	"bytes"
@@ -24,14 +24,14 @@ func TestARenameDuringALaunchKeepsTheEntryAndTheWarningUnderTheNewName(t *testin
 	if !found {
 		t.Fatal("s1 is not in memory after it was added")
 	}
-	drift := bindSelfToolsDrift(store)
+	drift := WatchDrift(store)
 	var warned []string
-	prepare := selfToolsPreparer(func(context.Context, string) error {
+	prepare := Preparer(func(context.Context, string) error {
 		if err := store.RenameSession("s1", "s2"); err != nil {
 			return err
 		}
 		return &agent.HandEditedError{Path: ".mcp.json"}
-	}, discardLogger(), drift, func(session, path string) {
+	}, slog.New(slog.DiscardHandler), drift, func(session, path string) {
 		warned = append(warned, session+" "+path)
 	})
 	prepare(t.Context(), sessionstore.Supervised(sess))
@@ -53,12 +53,12 @@ func TestAFailedLaunchLogsTheSessionUnderTheNameItHasNow(t *testing.T) {
 		t.Fatal("s1 is not in memory after it was added")
 	}
 	var logged bytes.Buffer
-	prepare := selfToolsPreparer(func(context.Context, string) error {
+	prepare := Preparer(func(context.Context, string) error {
 		if err := store.RenameSession("s1", "s2"); err != nil {
 			return err
 		}
 		return errors.New("provision refused")
-	}, slog.New(slog.NewTextHandler(&logged, nil)), bindSelfToolsDrift(store), func(string, string) {})
+	}, slog.New(slog.NewTextHandler(&logged, nil)), WatchDrift(store), func(string, string) {})
 	prepare(t.Context(), sessionstore.Supervised(sess))
 	if line := logged.String(); !strings.Contains(line, "session=s2") || strings.Contains(line, "session=s1") {
 		t.Fatalf("log line of a launch whose session was renamed meanwhile = %q, want session=s2", line)

@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 func TestAMountedConnectorLeafIsToolExactlyWhenItReadsOrProposes(t *testing.T) {
@@ -121,7 +122,7 @@ func TestAnOperationNamedAsAHostVerbIsRefused(t *testing.T) {
 	)
 	store := state.NewState(t.TempDir() + "/state.json")
 	wiring := connectorWiring{messages: clitext.NewMessages(), lang: testLanguage(), store: store}
-	commands, err := connectorcmd.New(wiring.commandNeeds(wiring.family(connectorService(t.TempDir(), store, clash))))
+	commands, err := connectorcmd.New(wiring.commandNeeds(wiring.family(connectionview.Service(t.TempDir(), store, clash))))
 	if err == nil {
 		err = cli.NewRegistry(clitext.NewMessages()).Mount(contracts.Native(), commands.Node())
 	}

@@ -50,7 +50,7 @@ func forgeService(stateFile string, store *state.State) (connectors.Service, boo
 	plugins := contracts.Default.Connectors()
 	for index := range plugins {
 		if plugins[index].Connector.Family() == forgeport.Family() {
-			return connectorService(filepath.Dir(stateFile), store, plugins[index].Connector), true
+			return connectionview.Service(filepath.Dir(stateFile), store, plugins[index].Connector), true
 		}
 	}
 	return connectors.Service{}, false

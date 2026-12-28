@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -66,7 +67,7 @@ func followedRegistry(t *testing.T, recorded state.Session, onArchive func(sessi
 	sessions.register(testDriver(driverNeeds{name: recorded.Name}))
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(t.TempDir(), "state.json"), DefaultCmd: "banyan"}
 	giveLocalSources(sessions, options)
-	reg := newRegistry(clitext.NewMessages())
+	reg := commandregistry.New(clitext.NewMessages())
 	err := buildRegistry(t.Context(), registryAssembly{
 		admins:    channelAdminsOf(sessions.gateways, home.Ref{}),
 		options:   options,

@@ -26,6 +26,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/access/pluginwrites"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
@@ -256,7 +257,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	startRemoteMemoryHost(ctx, self, options, base)
 	partDir := filepath.Dir(options.StatePath)
 
-	reg := newRegistry(messages)
+	reg := commandregistry.New(messages)
 	telemetry, stopTelemetry := startTelemetryForConfig(ctx, messages, options.operatorLanguage(), log, cfg)
 	defer stopTelemetry()
 	recalls := openMemoryRecalls(options.StatePath, log)
@@ -407,7 +408,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		shells:       shells,
 		mentions:     mentionReader{facts: deps.forge, store: store},
 		bridges:      deps.supervisor,
-		machines:     newHostPlacer(messages, store, hostview.NewPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces),
+		machines:     newHostPlacer(messages, store, hostview.NewPlacement(store, dialer, func() string { return hostview.SourceVersion(ctx, store) }), instID, nil, options.workspaces),
 		claim:        deps.lifecycle.Desk.Reserve,
 		stopped:      ctx.Done(),
 	})

@@ -9,8 +9,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 )
 
 func realRegistry(t *testing.T) *cli.Registry {
@@ -236,10 +238,24 @@ func governedLevels() map[string]contracts.Level {
 	return m
 }
 
+func terminalVerbs(t *testing.T) map[string]bool {
+	t.Helper()
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := terminalcmd.Mount(reg, nil); err != nil {
+		t.Fatal(err)
+	}
+	verbs := make(map[string]bool)
+	leaves := reg.Index().Leaves()
+	for index := range leaves {
+		verbs[terminalcmd.Key(leaves[index].Path...)] = true
+	}
+	return verbs
+}
+
 func TestGovernedVerbsDeclareTheirLevel(t *testing.T) {
 	reg := realRegistry(t)
 	reads, levels := governedReads(), governedLevels()
-	terminal := refusedTerminalRuns(t)
+	terminal := terminalVerbs(t)
 	seen := make(map[string]bool)
 	leaves := reg.Index().Leaves()
 	for index := range leaves {
@@ -249,7 +265,7 @@ func TestGovernedVerbsDeclareTheirLevel(t *testing.T) {
 		}
 		verb := strings.Join(leaf.Path, " ")
 		seen[verb] = true
-		checkGovernedVerb(t, verb, *leaf, leaf.Self || terminal[verb] != nil, reads, levels)
+		checkGovernedVerb(t, verb, *leaf, leaf.Self || terminal[verb], reads, levels)
 	}
 	checkGovernedTableMounted(t, seen, reads, levels)
 }

@@ -1,4 +1,4 @@
-package host
+package connectionview
 
 import (
 	"path/filepath"
@@ -12,7 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
-func stateNeighbours(statePath string) []string {
+func neighbours(statePath string) []string {
 	partDir := filepath.Dir(statePath)
 	neighbours := []string{
 		statePath,

@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 )
 
 func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
@@ -49,8 +50,8 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service := ConnectorTerminalService(statePath, fake.Connector())
-	err = ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), name, func(commit connectors.Commit) error {
+	service := operatorterminal.ConnectorService(statePath, fake.Connector())
+	err = operatorterminal.Connector(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), name, func(commit connectors.Commit) error {
 		return commit(func() error { return service.Add(t.Context(), instance, nil) })
 	})
 	if !errors.Is(err, connectors.ErrSignInNameBusy) {

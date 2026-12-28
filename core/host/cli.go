@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/access/pluginwrites"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
@@ -25,12 +26,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
-
-func newRegistry(messages *clitext.Messages) *cli.Registry {
-	reg := cli.NewRegistry(messages)
-	addListHelp(reg)
-	return reg
-}
 
 // NewRegistry builds the operator CLI registry: it loads its own state +
 // supervisor (the operator invocation is a short-lived process) and registers
@@ -73,7 +68,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	options.workspaces = agenttools.Workspaces(envx.Getenv, cfg)
 	options.gatewayKinds = kindsOf(gws)
 	options.pluginWrites = pluginwrites.Resolve(envx.Getenv, cfg).Policy
-	reg := newRegistry(messages)
+	reg := commandregistry.New(messages)
 	sessions := newSessionTable(tableNeeds{
 		messages: messages,
 		language: options.live.Get,

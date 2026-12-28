@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 func TestHealthIsRefusedOutsideTheDaemon(t *testing.T) {
@@ -75,7 +76,7 @@ func TestTheCheckedAccountsAreThoseOfTheStore(t *testing.T) {
 }
 
 func TestACheckedConnectorCountsItsInstancesAndAsksItsCommand(t *testing.T) {
-	service := connectorService(t.TempDir(), nil, connectorstest.New(t, "alpha").Connector())
+	service := connectionview.Service(t.TempDir(), nil, connectorstest.New(t, "alpha").Connector())
 	checked := checkedConnector(service)
 	if connected, err := checked.Connected(); err != nil || connected != 0 {
 		t.Fatalf("Connected() = %d, %v, want none yet", connected, err)

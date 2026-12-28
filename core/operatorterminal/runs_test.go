@@ -1,4 +1,4 @@
-package host
+package operatorterminal
 
 import (
 	"errors"
@@ -11,11 +11,12 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/accounts/accountcmd"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 )
 
-func refusedTerminalRuns(t *testing.T) terminalcmd.Runs {
+func refusedRuns(t *testing.T) terminalcmd.Runs {
 	t.Helper()
-	reg := newRegistry(clitext.NewMessages())
+	reg := commandregistry.New(clitext.NewMessages())
 	if err := terminalcmd.Mount(reg, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -28,18 +29,18 @@ func refusedTerminalRuns(t *testing.T) terminalcmd.Runs {
 }
 
 func terminalRegistryError(runs terminalcmd.Runs) error {
-	_, err := NewTerminalRegistry(clitext.NewMessages(), runs, i18n.English)
+	_, err := NewRegistry(clitext.NewMessages(), runs, i18n.English)
 	return err
 }
 
 func TestTheTerminalRegistryAcceptsARunForEveryLeaf(t *testing.T) {
-	if err := terminalRegistryError(refusedTerminalRuns(t)); err != nil {
+	if err := terminalRegistryError(refusedRuns(t)); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestTheTerminalRegistryReportsALeafWithoutRun(t *testing.T) {
-	runs := refusedTerminalRuns(t)
+	runs := refusedRuns(t)
 	delete(runs, terminalcmd.Key("proxy", "events"))
 	err := terminalRegistryError(runs)
 	if err == nil || !strings.Contains(err.Error(), "terminal command without run: proxy events") {
@@ -48,7 +49,7 @@ func TestTheTerminalRegistryReportsALeafWithoutRun(t *testing.T) {
 }
 
 func TestTheTerminalRegistryReportsARunWithoutLeaf(t *testing.T) {
-	runs := refusedTerminalRuns(t)
+	runs := refusedRuns(t)
 	runs[terminalcmd.Key("account", "purge")] = terminalcmd.Refuse([]string{"account", "purge"})
 	err := terminalRegistryError(runs)
 	if err == nil || !strings.Contains(err.Error(), "run without terminal command: account purge") {
@@ -57,16 +58,16 @@ func TestTheTerminalRegistryReportsARunWithoutLeaf(t *testing.T) {
 }
 
 func TestTheTerminalRegistryReportsANilRun(t *testing.T) {
-	runs := refusedTerminalRuns(t)
-	runs[terminalcmd.Key(terminalcmd.FamilyAccount, verbList)] = nil
+	runs := refusedRuns(t)
+	runs[terminalcmd.Key(terminalcmd.FamilyAccount, terminalcmd.VerbList)] = nil
 	if err := terminalRegistryError(runs); err == nil {
 		t.Fatal("nil run accepted")
 	}
 }
 
 func TestTheDaemonRefusesATerminalCommandItHasNoRunFor(t *testing.T) {
-	reg := newRegistry(clitext.NewMessages())
-	if err := terminalcmd.Mount(reg, daemonRuns(accountcmd.Needs{})); err != nil {
+	reg := commandregistry.New(clitext.NewMessages())
+	if err := terminalcmd.Mount(reg, DaemonRuns(accountcmd.Needs{})); err != nil {
 		t.Fatal(err)
 	}
 	_, err := reg.Dispatch(t.Context(), []string{"proxy", "command"})

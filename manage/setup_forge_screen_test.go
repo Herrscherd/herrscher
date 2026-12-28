@@ -11,7 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 )
 
 func forgeFixture(t *testing.T) *contracts.Connector {
@@ -24,7 +24,7 @@ func forgeFixture(t *testing.T) *contracts.Connector {
 
 func forgeFixtureSignIn(t *testing.T) connectors.ForgeSignIn {
 	t.Helper()
-	sign, err := connectors.NewForgeSignIn(host.ConnectorTerminal(clitext.NewMessages(), t.TempDir()+"/state.json", forgeFixture(t)))
+	sign, err := connectors.NewForgeSignIn(operatorterminal.Connector(clitext.NewMessages(), t.TempDir()+"/state.json", forgeFixture(t)))
 	if err != nil {
 		t.Fatal(err)
 	}

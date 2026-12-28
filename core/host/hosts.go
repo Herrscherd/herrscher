@@ -45,14 +45,6 @@ func (s sourceCheckout) Version(ctx context.Context) string {
 	return service.SourceVersion(ctx, s.dir)
 }
 
-func sourceVersionOf(ctx context.Context, store *state.State) string {
-	dir := store.SourceDir()
-	if dir == "" {
-		return ""
-	}
-	return service.SourceVersion(ctx, dir)
-}
-
 func newHostDesk(messages *clitext.Messages, options Options, store *state.State) *fleet.Desk {
 	lang := options.live.Get
 	return fleet.NewDesk(fleet.Needs{

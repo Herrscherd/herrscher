@@ -1,4 +1,4 @@
-package host
+package operatorterminal
 
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -34,19 +34,19 @@ func AccountNeeds(messages *clitext.Messages, lang func() i18n.Language, reporte
 		},
 		Run: accounts.OSRunner,
 		Users: func(vendor string, name contracts.ProfileName, isDefault bool) ([]string, error) {
-			return persistedNames(messages, func(sessions []state.Session) []string {
+			return sessionNames(messages, func(sessions []state.Session) []string {
 				return accountview.ProfileUsers(sessions, vendor, string(name), isDefault)
 			})
 		},
 		Resuming: func(vendor string) ([]string, error) {
-			return persistedNames(messages, func(sessions []state.Session) []string {
+			return sessionNames(messages, func(sessions []state.Session) []string {
 				return accountview.ResumingUnderDefault(sessions, vendor)
 			})
 		},
 	}
 }
 
-func persistedNames(messages *clitext.Messages, pick func([]state.Session) []string) ([]string, error) {
+func sessionNames(messages *clitext.Messages, pick func([]state.Session) []string) ([]string, error) {
 	persisted, err := state.ReadState(statedir.DefaultStatePath())
 	if err != nil {
 		return nil, messages.CausedFailure(i18n.English, err, clitext.SessionRead, nil)

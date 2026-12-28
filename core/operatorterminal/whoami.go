@@ -1,4 +1,4 @@
-package host
+package operatorterminal
 
 import (
 	"context"
@@ -10,8 +10,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/access/whoamicmd"
 )
 
-// WhoamiOut answers `herrscher whoami` without a daemon: the identity git describes for the current directory, as a report or as JSON.
-func WhoamiOut(ctx context.Context, messages *clitext.Messages, lang i18n.Language, asJSON bool) (string, error) {
+// Whoami answers `herrscher whoami` without a daemon: the identity git describes for the current directory, as a report or as JSON.
+func Whoami(ctx context.Context, messages *clitext.Messages, lang i18n.Language, asJSON bool) (string, error) {
 	return cli.Render(messages, whoamicmd.FromGit(ctx), nil, asJSON, lang)
 }
 

@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
 
 type commandedConnector struct {
@@ -24,7 +25,7 @@ type commandedConnector struct {
 func openConnectorFamily(t *testing.T, lang languageSource, store *state.State, partDir string, line operatorLine, connector *contracts.Connector) commandedConnector {
 	t.Helper()
 	wiring := connectorWiring{messages: clitext.NewMessages(), lang: lang, store: store, line: line}
-	commands, err := connectorcmd.New(wiring.commandNeeds(wiring.family(connectorService(partDir, store, connector))))
+	commands, err := connectorcmd.New(wiring.commandNeeds(wiring.family(connectionview.Service(partDir, store, connector))))
 	if err != nil {
 		t.Fatal(err)
 	}

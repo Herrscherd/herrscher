@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -69,8 +70,7 @@ func mountedConnectorRegistry(t *testing.T, connector *contracts.Connector) *cli
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg := cli.NewRegistry(messages)
-	addListHelp(reg)
+	reg := commandregistry.New(messages)
 	if err := reg.Mount(contracts.Native(), node); err != nil {
 		t.Fatal(err)
 	}

@@ -106,7 +106,7 @@ func TestOperatorIsCountedButNeverLimited(t *testing.T) {
 	setBotRule(t, store, bots.Rule{Active: true, PerMinute: 1, Hourly: 1})
 	const messages = 3
 	for range messages {
-		if _, err := h.bots.admitBot(asChat(operatorChat), botSession, botInbound()); err != nil {
+		if _, err := h.bots.Admit(asChat(operatorChat), botSession, botGateway); err != nil {
 			t.Fatalf("operator held back: %v", err)
 		}
 	}
@@ -157,7 +157,7 @@ func TestSimultaneousSendsCannotBothPassTheLimit(t *testing.T) {
 	admitted := make(chan error, 2)
 	for range 2 {
 		go func() {
-			_, err := h.bots.admitBot(asChat(linkedChatIdentity), botSession, botInbound())
+			_, err := h.bots.Admit(asChat(linkedChatIdentity), botSession, botGateway)
 			admitted <- err
 		}()
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
@@ -71,7 +72,7 @@ func moveRegistry(t *testing.T, st *state.State) *cli.Registry {
 	if err := errors.Join(failures...); err != nil {
 		t.Fatal(err)
 	}
-	reg := newRegistry(messages)
+	reg := commandregistry.New(messages)
 	if err := mountSessionFamily(reg, leaf); err != nil {
 		t.Fatal(err)
 	}

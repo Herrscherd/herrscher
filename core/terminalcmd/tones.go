@@ -1,4 +1,4 @@
-package host
+package terminalcmd
 
 // SetupTone is the state of one section of the setup, as the hub screen shows it.
 type SetupTone string
@@ -16,7 +16,8 @@ func SetupTones() []SetupTone {
 	return []SetupTone{SetupToneOK, SetupToneWarning, SetupToneBad, SetupToneOff}
 }
 
-func setupToneNames() []string {
+// SetupToneNames lists the tones as a command reads them.
+func SetupToneNames() []string {
 	tones := SetupTones()
 	names := make([]string, 0, len(tones))
 	for _, tone := range tones {

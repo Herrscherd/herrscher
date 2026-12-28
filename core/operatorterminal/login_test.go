@@ -1,4 +1,4 @@
-package host
+package operatorterminal
 
 import (
 	"context"
@@ -16,8 +16,14 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
 )
+
+func provisioned(name string) fleet.Host {
+	return fleet.Host{AllProjects: true, Name: name, SSH: "me@" + name, HostKey: "SHA256:0123456789abcdefghijklmnopqrstuvwxyzABCDEFG", KnownHosts: "/nowhere/known_hosts", Workspace: "/srv/work", Bin: "/srv/bin/herrscher"}
+}
 
 func writeStateHost(t *testing.T, host fleet.Host) {
 	t.Helper()
@@ -34,7 +40,7 @@ func writeStateHost(t *testing.T, host fleet.Host) {
 
 func TestAccountLoginRunsTheCommandOfTheHostOnATerminal(t *testing.T) {
 	writeStateHost(t, provisioned("build1"))
-	login, err := AccountLoginOn(t.Context(), testRuntime(t), clitext.NewMessages(), "build1", backendfixture.Kind, "perso")
+	login, err := LoginOn(t.Context(), runtimetest.Layout(t), clitext.NewMessages(), "build1", backendfixture.Kind, "perso")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +52,7 @@ func TestAccountLoginRunsTheCommandOfTheHostOnATerminal(t *testing.T) {
 
 func TestAccountLoginRefusesAHostThatIsNotRegistered(t *testing.T) {
 	writeStateHost(t, provisioned("build1"))
-	_, err := AccountLoginOn(t.Context(), testRuntime(t), clitext.NewMessages(), "build2", backendfixture.Kind, "perso")
+	_, err := LoginOn(t.Context(), runtimetest.Layout(t), clitext.NewMessages(), "build2", backendfixture.Kind, "perso")
 	if refusal, found := errors.AsType[*fleet.NotFoundError](err); !found || refusal.Name != "build2" {
 		t.Fatalf("error %v, want build2 refused as unknown", err)
 	}
@@ -56,7 +62,7 @@ func TestAccountLoginRefusesAHostWhoseKeyIsNotPinned(t *testing.T) {
 	unpinned := provisioned("build1")
 	unpinned.HostKey = ""
 	writeStateHost(t, unpinned)
-	_, err := AccountLoginOn(t.Context(), testRuntime(t), clitext.NewMessages(), "build1", backendfixture.Kind, "perso")
+	_, err := LoginOn(t.Context(), runtimetest.Layout(t), clitext.NewMessages(), "build1", backendfixture.Kind, "perso")
 	if !errors.Is(err, fleet.ErrKeyPinMissing) {
 		t.Fatalf("error %v, want fleet.ErrKeyPinMissing", err)
 	}
@@ -66,7 +72,7 @@ func TestAccountLoginOnAHostWithoutHerrscherNamesTheRemedy(t *testing.T) {
 	unprovisioned := provisioned("build1")
 	unprovisioned.Bin = ""
 	writeStateHost(t, unprovisioned)
-	_, err := AccountLoginOn(t.Context(), testRuntime(t), clitext.NewMessages(), "build1", backendfixture.Kind, "perso")
+	_, err := LoginOn(t.Context(), runtimetest.Layout(t), clitext.NewMessages(), "build1", backendfixture.Kind, "perso")
 	if err == nil || !strings.Contains(err.Error(), "host provision build1") {
 		t.Fatalf("error %v, want the command that provisions the host", err)
 	}
@@ -74,16 +80,16 @@ func TestAccountLoginOnAHostWithoutHerrscherNamesTheRemedy(t *testing.T) {
 
 func TestAccountAddReadsTheHostNextToTheVendorAndTheName(t *testing.T) {
 	var received contracts.Input
-	runs := refusedTerminalRuns(t)
-	runs[terminalcmd.Key(terminalcmd.FamilyAccount, verbAdd)] = func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	runs := refusedRuns(t)
+	runs[terminalcmd.Key(terminalcmd.FamilyAccount, terminalcmd.VerbAdd)] = func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		received = input
 		return contracts.Result{}, nil
 	}
-	reg, err := NewTerminalRegistry(clitext.NewMessages(), runs, i18n.English)
+	reg, err := NewRegistry(clitext.NewMessages(), runs, i18n.English)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reg.Dispatch(WithLocalOperator(t.Context()), []string{terminalcmd.FamilyAccount, verbAdd, backendfixture.Kind, "perso", "--" + terminalcmd.AccountHostParam, "build1"}); err != nil {
+	if _, err := reg.Dispatch(authz.WithPrincipal(t.Context(), authz.Principal{ID: authz.LocalPrincipal}), []string{terminalcmd.FamilyAccount, terminalcmd.VerbAdd, backendfixture.Kind, "perso", "--" + terminalcmd.AccountHostParam, "build1"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := received.Get(terminalcmd.AccountHostParam); got != "build1" || !slices.Equal(received.Rest, []string{backendfixture.Kind, "perso"}) {

@@ -1,4 +1,5 @@
-package host
+// Package operatorterminal assembles what the terminal of the operator runs by itself, without a daemon.
+package operatorterminal
 
 import (
 	"context"
@@ -11,12 +12,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/errortext"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/terminalcmd"
 )
 
-// NewTerminalRegistry builds the registry of the terminal families alone. It reads neither the configuration nor the state, so a host that cannot start can still be repaired by its setup.
-func NewTerminalRegistry(messages *clitext.Messages, runs terminalcmd.Runs, lang i18n.Language) (*cli.Registry, error) {
-	reg := newRegistry(messages)
+// NewRegistry builds the registry of the terminal families alone. It reads neither the configuration nor the state, so a host that cannot start can still be repaired by its setup.
+func NewRegistry(messages *clitext.Messages, runs terminalcmd.Runs, lang i18n.Language) (*cli.Registry, error) {
+	reg := commandregistry.New(messages)
 	err := terminalcmd.Mount(reg, runs)
 	if err == nil {
 		err = terminalcmd.Complete(reg, runs)
@@ -33,7 +35,8 @@ func NewTerminalRegistry(messages *clitext.Messages, runs terminalcmd.Runs, lang
 	return reg, nil
 }
 
-func daemonRuns(needs accountcmd.Needs) terminalcmd.Runs {
+// DaemonRuns are the terminal commands a daemon answers itself: every other one refuses to run outside a terminal.
+func DaemonRuns(needs accountcmd.Needs) terminalcmd.Runs {
 	runs := terminalcmd.DaemonRuns()
 	maps.Copy(runs, accountRuns(needs))
 	return runs

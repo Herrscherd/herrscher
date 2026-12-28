@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/internal/agent/botdoor"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
@@ -219,20 +220,20 @@ func (h *hub) Submit(name string, inbound contracts.Inbound) bool {
 	if !authored {
 		return false
 	}
-	reservation, err := h.bots.admitBot(ctx, name, inbound)
+	reservation, err := h.bots.Admit(ctx, name, inbound.Conversation.Gateway)
 	if err != nil {
 		return false
 	}
-	return giveBackBot(reservation, h.sessions.Submit(context.WithoutCancel(ctx), name, inbound)) == nil
+	return botdoor.GiveBack(reservation, h.sessions.Submit(context.WithoutCancel(ctx), name, inbound)) == nil
 }
 
 func (h *hub) Send(ctx context.Context, name string, inbound contracts.Inbound) error {
-	reservation, err := h.bots.admitBot(ctx, name, inbound)
+	reservation, err := h.bots.Admit(ctx, name, inbound.Conversation.Gateway)
 	if err != nil {
 		return err
 	}
 	if err := h.deliver(ctx, name, inbound); err != nil {
-		return giveBackBot(reservation, err)
+		return botdoor.GiveBack(reservation, err)
 	}
 	return nil
 }

@@ -16,7 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 )
 
 const (
@@ -48,7 +48,7 @@ func connectFixture(t *testing.T, expiry time.Time) connectors.ForgeSignIn {
 	})
 	fake.GrantTokens(connectTestAccess, connectTestRefresh, expiry)
 	fake.UseSignInPages(contracts.ConnectorPages{Install: connectTestInstallPage, Revoke: connectTestRevokePage + connectTestClientID}, connectTestHost)
-	sign, err := connectors.NewForgeSignIn(host.ConnectorTerminal(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"), fake.Connector()))
+	sign, err := connectors.NewForgeSignIn(operatorterminal.Connector(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"), fake.Connector()))
 	if err != nil {
 		t.Fatalf("NewForgeSignIn: %v", err)
 	}

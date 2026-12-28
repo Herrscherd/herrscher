@@ -24,13 +24,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 )
 
 func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages) terminalcmd.Runs {
 	runs := terminalcmd.Runs{
 		terminalcmd.Key("account", "list"): accountListRun(
 			func(ctx context.Context) (contracts.Result, error) {
-				return host.AccountNeeds(messages, clitext.ClientLanguage, nil).List(ctx)
+				return operatorterminal.AccountNeeds(messages, clitext.ClientLanguage, nil).List(ctx)
 			},
 			daemonAccountList(func(ctx context.Context, argv []string) (string, bool, error) {
 				return forwardWithin(ctx, accountListDaemonWait, layout, argv)
@@ -95,7 +96,7 @@ func accountRemoveRun(messages *clitext.Messages) terminalcmd.Run {
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		return contracts.Result{}, removeAccount(ctx, messages, host.AccountNeeds(messages, clitext.ClientLanguage, nil), vendor, name, os.Stdin, os.Stdout)
+		return contracts.Result{}, removeAccount(ctx, messages, operatorterminal.AccountNeeds(messages, clitext.ClientLanguage, nil), vendor, name, os.Stdin, os.Stdout)
 	}
 }
 
@@ -105,7 +106,7 @@ func accountDefaultRun(messages *clitext.Messages) terminalcmd.Run {
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		text, err := host.AccountNeeds(messages, clitext.ClientLanguage, nil).Default(ctx, vendor, name)
+		text, err := operatorterminal.AccountNeeds(messages, clitext.ClientLanguage, nil).Default(ctx, vendor, name)
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -115,7 +116,7 @@ func accountDefaultRun(messages *clitext.Messages) terminalcmd.Run {
 
 func accountLabelRun(messages *clitext.Messages) terminalcmd.Run {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		text, err := host.AccountNeeds(messages, clitext.ClientLanguage, nil).LabelRest(ctx, input.Rest)
+		text, err := operatorterminal.AccountNeeds(messages, clitext.ClientLanguage, nil).LabelRest(ctx, input.Rest)
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -149,7 +150,7 @@ func writeText(output io.Writer, translator *clitext.Translator, key clitext.Key
 }
 
 func addAccountOn(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, remote, vendor string, name contracts.ProfileName) error {
-	login, err := host.AccountLoginOn(ctx, layout, messages, remote, vendor, name)
+	login, err := operatorterminal.LoginOn(ctx, layout, messages, remote, vendor, name)
 	if err != nil {
 		return err
 	}

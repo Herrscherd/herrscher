@@ -109,7 +109,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	line := daemonLine{sessions: sessionTab, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English), store: st}}
-	carried := connectorWiring{messages: clitext.NewMessages(), lang: testLanguage(), store: st, line: line}.mount(reg, []connectors.Service{serve(connectorService(partDir, st, connector).WithPeerFamilies([]*contracts.Connector{connector}))})
+	carried := connectorWiring{messages: clitext.NewMessages(), lang: testLanguage(), store: st, line: line}.mount(reg, []connectors.Service{serve(connectionview.Service(partDir, st, connector).WithPeerFamilies([]*contracts.Connector{connector}))})
 	journal := eventjournal.New(time.Now())
 	watch := sessioncmd.Watch(testSessionLeafNames(), watchNeedsOf(st, journal))
 	if err = mountSessionFamily(reg, watch); err != nil {
@@ -683,7 +683,7 @@ func TestNoVerbPrintsTheSecretOfAKeyedInstance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service := connectorService(rig.partDir, rig.store, rig.fake.Connector())
+	service := connectionview.Service(rig.partDir, rig.store, rig.fake.Connector())
 	keyed := connectors.Instance{Name: "bravo", Kind: connectorstest.KindKeyed, Default: connectors.AccessRead, Settings: map[string]string{"region": "eu-leak"}}
 	if err := service.Add(t.Context(), keyed, map[string]contracts.ConnectorSecret{"secret": secret}); err != nil {
 		t.Fatal(err)

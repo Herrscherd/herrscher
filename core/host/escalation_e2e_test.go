@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
@@ -74,7 +75,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	if err := os.WriteFile(envFile, []byte("# kept\nHERRSCHER_BACKEND=banyan\nGATEWAY_BOT_TOKEN=s3cret\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	reg := newRegistry(clitext.NewMessages())
+	reg := commandregistry.New(clitext.NewMessages())
 	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	if publish != nil {

@@ -31,6 +31,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 	"github.com/Herrscherd/herrscher/core/service/servicecmd"
 	"github.com/Herrscherd/herrscher/core/terminalcmd"
 	"github.com/Herrscherd/herrscher/core/usage/usagecmd"
@@ -209,7 +210,7 @@ func (t commandTree) mountDaemon() error {
 	}
 	return errors.Join(
 		t.registry.MountNative(services, vaults, whoami, commands, health, spent, models, routes),
-		terminalcmd.Mount(t.registry, daemonRuns(AccountNeeds(t.messages, t.lang, t.options.usage))),
+		terminalcmd.Mount(t.registry, operatorterminal.DaemonRuns(operatorterminal.AccountNeeds(t.messages, t.lang, t.options.usage))),
 		mountSettings(t.registry, t.messages, t.lang, daemonSettings(t.options.ConfigPath), t.line, newDaemonChoices(t.admins.home, t.options, t.store, t.sessions.persists)),
 	)
 }

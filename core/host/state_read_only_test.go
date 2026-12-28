@@ -11,7 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonclient"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 )
 
 type readOnlyStateFile struct {
@@ -74,16 +74,10 @@ func readStoredInstance(t *testing.T, path string) {
 func readPersistedSessions(t *testing.T, path string) {
 	t.Helper()
 	t.Setenv("HERRSCHER_STATE_DIR", filepath.Dir(path))
-	incarnations := func(sessions []state.Session) []string {
-		listed := make([]string, 0, len(sessions))
-		for index := range sessions {
-			listed = append(listed, sessions[index].Incarnation)
-		}
-		return listed
-	}
-	got, err := persistedNames(clitext.NewMessages(), incarnations)
-	if err != nil || !slices.Equal(got, []string{"inc_alpha"}) {
-		t.Fatalf("persisted incarnations = %v, %v, want inc_alpha", got, err)
+	accounts := operatorterminal.AccountNeeds(clitext.NewMessages(), testLanguage(), nil)
+	got, err := accounts.Users("", "", true)
+	if err != nil || !slices.Equal(got, []string{"alpha"}) {
+		t.Fatalf("persisted sessions = %v, %v, want alpha", got, err)
 	}
 }
 

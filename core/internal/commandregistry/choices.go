@@ -1,4 +1,4 @@
-package host
+package commandregistry
 
 import (
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -18,11 +18,18 @@ import (
 	"github.com/Herrscherd/herrscher/core/terminalcmd"
 )
 
-func addListHelp(reg *cli.Registry) {
-	setChoices(reg, clitext.ParamChoices, language.Settings(), clitext.CommandHelpKey([]string{nsSession, "lang"}), clitext.CmdParamSessionLangLang, clitext.CmdParamSetLangLang)
-	setChoices(reg, clitext.ParamChoices, agent.ReplyRuleNames(), clitext.CommandHelpKey([]string{nsAgent, "set-reply"}), clitext.CmdParamAgentSetReplyRule)
-	setChoices(reg, clitext.ParamChoices, bots.SwitchNames(), clitext.CommandHelpKey([]string{nsBot, "set"}), clitext.CmdParamBotActive)
-	setChoices(reg, clitext.ParamChoices, bots.TriggerNames(), clitext.CommandHelpKey([]string{nsBot, "set"}), clitext.CmdParamBotAnswersTo)
+const (
+	familyAgent   = "agent"
+	familyApprove = "approve"
+	familyBot     = "bot"
+	familySession = "session"
+)
+
+func addChoices(reg *cli.Registry) {
+	setChoices(reg, clitext.ParamChoices, language.Settings(), clitext.CommandHelpKey([]string{familySession, "lang"}), clitext.CmdParamSessionLangLang, clitext.CmdParamSetLangLang)
+	setChoices(reg, clitext.ParamChoices, agent.ReplyRuleNames(), clitext.CommandHelpKey([]string{familyAgent, "set-reply"}), clitext.CmdParamAgentSetReplyRule)
+	setChoices(reg, clitext.ParamChoices, bots.SwitchNames(), clitext.CommandHelpKey([]string{familyBot, "set"}), clitext.CmdParamBotActive)
+	setChoices(reg, clitext.ParamChoices, bots.TriggerNames(), clitext.CommandHelpKey([]string{familyBot, "set"}), clitext.CmdParamBotAnswersTo)
 	setChoices(reg, clitext.ParamChoices, connectors.AccessNames(), clitext.ConnectorHelpKey(connectorcmd.VerbGrant), clitext.CmdParamConnectorAccess, clitext.CmdParamConnectorAgents)
 	setChoices(reg, clitext.ParamChoices, checkpointcmd.ScopeNames(), clitext.CmdParamSessionRewindWhat)
 	setChoices(reg, clitext.ParamChoices, connection.LevelNames(), clitext.CmdParamConnectionAccess)
@@ -30,8 +37,8 @@ func addListHelp(reg *cli.Registry) {
 	setChoices(reg, clitext.ParamChoices, mcpcmd.ToolRuleNames(), clitext.CmdParamMCPRule)
 	setChoices(reg, clitext.ParamChoices, mcp.Transports(), clitext.CmdParamMCPTransport)
 	setChoices(reg, clitext.ParamChoices, lifecycle.HandoffModeNames(), clitext.CmdParamSessionSwitchHandoff)
-	setChoices(reg, clitext.ParamChoices, setupToneNames(), clitext.CommandHelpKey(terminalcmd.SetupCheckPath()))
-	setChoices(reg, clitext.ParamModes, approval.ModeNames(), clitext.CommandHelpKey([]string{nsApprove, "mode"}), clitext.CommandHelpKey([]string{nsSession, "set-mode"}), clitext.CmdParamSessionCreateApprovals)
+	setChoices(reg, clitext.ParamChoices, terminalcmd.SetupToneNames(), clitext.CommandHelpKey(terminalcmd.SetupCheckPath()))
+	setChoices(reg, clitext.ParamModes, approval.ModeNames(), clitext.CommandHelpKey([]string{familyApprove, "mode"}), clitext.CommandHelpKey([]string{familySession, "set-mode"}), clitext.CmdParamSessionCreateApprovals)
 	setSyntax(reg, clitext.ParamModes, clitext.Pipes(approval.ModeNames()), clitext.CmdParamApproveModeMode, clitext.CmdParamSessionSetModeMode)
 }
 

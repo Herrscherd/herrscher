@@ -1,4 +1,4 @@
-package host
+package operatorterminal
 
 import (
 	"github.com/Herrscherd/herrscher/core/config"

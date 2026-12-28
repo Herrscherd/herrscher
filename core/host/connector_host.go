@@ -2,7 +2,6 @@ package host
 
 import (
 	"io"
-	"path/filepath"
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -11,7 +10,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
@@ -66,44 +64,12 @@ func (w connectorWiring) commandNeeds(family *hosted.Family) connectorcmd.Needs 
 	}
 }
 
-func connectorServices(partDir string, store *state.State, declared []*contracts.Connector) []connectors.Service {
-	services := make([]connectors.Service, 0, len(declared))
-	for _, connector := range declared {
-		services = append(services, connectorService(partDir, store, connector).WithPeerFamilies(declared))
-	}
-	return services
-}
-
-func connectorService(partDir string, store *state.State, connector *contracts.Connector) connectors.Service {
-	catalog := connectors.Open(partDir, connector.Family())
-	service := connectors.NewService(catalog, connector).Protecting(agent.ControlPaths())
-	if store == nil {
-		return service
-	}
-	return service.Tracking(connectionview.Sessions{Store: store}).Planned(connectionview.Agenda{Store: store})
-}
-
 func (o Options) acceptedConnectors(messages *clitext.Messages) []*contracts.Connector {
 	declared := o.Connectors
 	if declared == nil {
-		declared = pluginConnectors()
+		declared = hosted.Declared(contracts.Default.Connectors())
 	}
-	return hosted.Accept(declared, connectorGround(o.StatePath, connectorcmd.ReservedFamilies()), warnRefusedConnector(o.Warnings, messages, o.languageSource()))
-}
-
-func connectorGround(statePath string, reserved []string) hosted.Ground {
-	return hosted.Ground{Dir: filepath.Dir(statePath), Neighbours: stateNeighbours(statePath), Reserved: reserved}
-}
-
-func pluginConnectors() []*contracts.Connector {
-	plugins := contracts.Default.Connectors()
-	declared := make([]*contracts.Connector, 0, len(plugins))
-	for index := range plugins {
-		if plugins[index].Connector != nil {
-			declared = append(declared, plugins[index].Connector)
-		}
-	}
-	return declared
+	return hosted.Accept(declared, connectionview.Ground(o.StatePath, connectorcmd.ReservedFamilies()), warnRefusedConnector(o.Warnings, messages, o.languageSource()))
 }
 
 func warnRefusedConnector(out io.Writer, messages *clitext.Messages, lang languageSource) func(family string, err error) {

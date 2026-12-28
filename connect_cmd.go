@@ -12,7 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
-	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/operatorterminal"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
@@ -31,7 +31,7 @@ type connectOptions struct {
 func connectTerminalRun(messages *clitext.Messages, verb, sub string) terminalcmd.Run {
 	path := []string{verb, sub}
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		return contracts.Result{}, connectRun(ctx, messages, clitext.ClientLanguage(), host.TerminalSignIns(messages), path, input, os.Stdout)
+		return contracts.Result{}, connectRun(ctx, messages, clitext.ClientLanguage(), operatorterminal.SignIns(messages), path, input, os.Stdout)
 	}
 }
 
@@ -118,7 +118,7 @@ func signInFamilies(signIns []connectors.ForgeSignIn) string {
 }
 
 func connectUsage(messages *clitext.Messages, lang i18n.Language) error {
-	text, err := messages.Text(lang, clitext.ConnectUsage, clitext.Params{clitext.ParamForge: signInFamilies(host.TerminalSignIns(messages))})
+	text, err := messages.Text(lang, clitext.ConnectUsage, clitext.Params{clitext.ParamForge: signInFamilies(operatorterminal.SignIns(messages))})
 	if err != nil {
 		return err
 	}

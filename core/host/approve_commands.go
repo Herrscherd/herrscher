@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -22,6 +21,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state/postureview"
 	"github.com/Herrscherd/herrscher/core/scope"
 )
+
+const verbApproveRule = approvecmd.FamilyName + " rule"
 
 type hookWriter func(ctx context.Context, session string) string
 
@@ -89,7 +90,7 @@ func (s approvedSessions) CheckReach(caller, session string) error {
 	if accessview.Of(s.store).InSubtree(caller, session) {
 		return nil
 	}
-	return &admission.DeniedError{Reason: fmt.Sprintf("herrscher: `approve rule` names session %q, and you are session %q. A session reaches itself and the sessions it delegated, nothing else.", session, caller)}
+	return &admission.DeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherSession, Verb: verbApproveRule, Session: session, OwnSession: caller}}
 }
 
 func (s approvedSessions) Language(session string) i18n.Language {

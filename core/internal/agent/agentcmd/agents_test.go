@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -34,9 +35,12 @@ func TestAgentCreateRefusesTheRemovedMCPParameter(t *testing.T) {
 }
 
 func TestAgentCreateRefusesANameWithNoUsableLetter(t *testing.T) {
-	err := newDesk(t).refused(t, "agent", "create", "--name", "🙂")
-	if _, found := errors.AsType[*cli.InvalidValueError](err); !found {
-		t.Fatalf("err = %v, want an invalid value", err)
+	opened := newDesk(t)
+	opened.lang = i18n.French
+	err := opened.refused(t, "agent", "create", "--name", "🙂")
+	want := clitext.NewMessages().For(i18n.French).Text(clitext.HostAgentHintName, nil)
+	if invalid, found := errors.AsType[*cli.InvalidValueError](err); !found || invalid.Hint != want {
+		t.Fatalf("err = %v, want an invalid value with the hint %q", err, want)
 	}
 }
 

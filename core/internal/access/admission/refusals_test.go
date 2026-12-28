@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -55,6 +56,7 @@ func TestTheChatReasonFollowsTheRefusal(t *testing.T) {
 		{&DeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherPerson}}, clitext.AccessRefusalOtherPerson},
 		{&DeniedError{Refusal: authz.Refusal{Kind: authz.RefusalNoRole}}, clitext.AccessRefusalGeneric},
 		{Denied("no"), clitext.AccessRefusalGeneric},
+		{DeniedBecause(errors.New("no")), clitext.AccessRefusalGeneric},
 		{errOwnerCommand, clitext.AccessRefusalGeneric},
 	} {
 		if got := refusals.ChatReason(tc.refusal); got != tc.want {
@@ -92,5 +94,25 @@ func TestEveryRuleRefusalReadsInFrench(t *testing.T) {
 		if !known || !strings.Contains(text, "session send") || strings.Contains(text, "is refused") {
 			t.Errorf("refusal %d reads %q", kind, text)
 		}
+	}
+}
+
+func TestARefusalForACauseReadsInTheLanguageOfTheCaller(t *testing.T) {
+	messages := clitext.NewMessages()
+	soon := &RestartTooSoonError{Session: "api", Ago: 90 * time.Second}
+	refusal := DeniedBecause(soon)
+	if refusal.Error() != soon.Error() || !errors.Is(refusal, soon) {
+		t.Errorf("the refusal reads %q, want its cause", refusal)
+	}
+	english, _ := messages.ErrorText(i18n.English, refusal)
+	if english != soon.Error() {
+		t.Errorf("in English it reads %q, want %q", english, soon)
+	}
+	french, _ := messages.ErrorText(i18n.French, refusal)
+	if want := "herrscher : la session « api » a déjà redémarré le démon il y a 1m30s ; une session ne le redémarre qu'une fois toutes les 10m0s."; french != want {
+		t.Errorf("in French it reads %q, want %q", french, want)
+	}
+	if text, _ := messages.ErrorText(i18n.French, DeniedBecause(errors.New("the disk is full"))); text != "the disk is full" {
+		t.Errorf("a cause without a translation reads %q", text)
 	}
 }

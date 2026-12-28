@@ -118,7 +118,7 @@ func TestStartupStillBuildsAGatewayWhoseKeyTheCaptureEmptied(t *testing.T) {
 
 	hub, err := gateways.Build(context.Background(), plugins, os.Getenv)
 	if err != nil {
-		t.Fatalf("BuildHub failed on an environment its own capture emptied: %v", err)
+		t.Fatalf("the gateways failed to build on an environment its own capture emptied: %v", err)
 	}
 	if _, ok := hub.Get("chat"); !ok {
 		t.Fatal("the gateway did not build")

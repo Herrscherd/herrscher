@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -184,7 +185,7 @@ func TestDailyCapSilencesOnceSpent(t *testing.T) {
 	h, store := botHub(t, true)
 	linkedGateway(t, h.st, "member")
 	setBotRule(t, store, bots.Rule{Active: true, Daily: 1})
-	ledger := usageLedgerIn(h.records.partDir, slog.Default())
+	ledger := usagefeed.LedgerIn(h.records.partDir, slog.Default())
 	spend := func(cost float64) {
 		t.Helper()
 		if err := ledger.Append(context.Background(), []usage.Record{{Time: time.Now(), Session: botSession, Cost: cost}}); err != nil {

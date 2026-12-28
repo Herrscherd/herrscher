@@ -5,6 +5,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 )
 
 func noLiveConnections() (map[string]bool, error) {
@@ -35,7 +36,7 @@ func TestTokenDefaultHoldsOnlyForADefaultWithAStoredToken(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if got := tokenDefaultOf(fx.store)(t.Context(), authz.LocalPersonID, tc.vendor); got != tc.want {
+			if got := usagefeed.TokenDefaultOf(fx.store)(t.Context(), authz.LocalPersonID, tc.vendor); got != tc.want {
 				t.Fatalf("tokenDefaultOf = %v, want %v", got, tc.want)
 			}
 		})

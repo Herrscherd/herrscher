@@ -1,4 +1,4 @@
-package host
+package usagefeed
 
 import (
 	"context"
@@ -31,7 +31,7 @@ func readsFrom(reads map[contracts.ProfileName]limitRead) contracts.LimitReader 
 	}
 }
 
-func payingAccounts(t *testing.T, read contracts.LimitReader, profiles ...string) *usageAccounts {
+func accountsReading(t *testing.T, read contracts.LimitReader, profiles ...string) *payingAccounts {
 	t.Helper()
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
@@ -43,10 +43,10 @@ func payingAccounts(t *testing.T, read contracts.LimitReader, profiles ...string
 			t.Fatalf("create profile %s: %v", name, err)
 		}
 	}
-	return &usageAccounts{store: store}
+	return &payingAccounts{store: store}
 }
 
-func limitsReporter(paying *usageAccounts, timeout time.Duration) *usage.Reporter {
+func limitsReporter(paying *payingAccounts, timeout time.Duration) *usage.Reporter {
 	now := time.Date(2026, time.November, 9, 12, 0, 0, 0, time.UTC)
 	return usage.NewReporter(usage.Needs{
 		Limits:  &usage.LimitsCache{Now: func() time.Time { return now }, Timeout: timeout},
@@ -55,11 +55,11 @@ func limitsReporter(paying *usageAccounts, timeout time.Duration) *usage.Reporte
 }
 
 func TestBalanceMovesANewSessionOffASpentAccount(t *testing.T) {
-	paying := payingAccounts(t, readsFrom(map[contracts.ProfileName]limitRead{
+	paying := accountsReading(t, readsFrom(map[contracts.ProfileName]limitRead{
 		"work":  {used: 100},
 		"perso": {used: 10},
 	}), "work", "perso")
-	fallback := newAccountFallback(limitsReporter(paying, 0))
+	fallback := newFallback(limitsReporter(paying, 0))
 
 	got := fallback.Balance(t.Context(), backendfixture.Kind, "work")
 	want := usage.Choice{Outcome: usage.ChoiceSwitched, From: "work", To: "perso"}
@@ -73,7 +73,7 @@ const otherKind = "otherbackend"
 func TestBalanceNeverTakesAnAccountOfAnotherVendor(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
-	paying := payingAccounts(t, readsFrom(map[contracts.ProfileName]limitRead{
+	paying := accountsReading(t, readsFrom(map[contracts.ProfileName]limitRead{
 		"":     {used: 100},
 		"work": {used: 100},
 	}), "work")
@@ -87,7 +87,7 @@ func TestBalanceNeverTakesAnAccountOfAnotherVendor(t *testing.T) {
 	if _, err := (accounts.Store{Root: paying.store.Root}).Create(otherKind, "perso"); err != nil {
 		t.Fatalf("create other profile: %v", err)
 	}
-	fallback := newAccountFallback(limitsReporter(paying, 0))
+	fallback := newFallback(limitsReporter(paying, 0))
 
 	got := fallback.Balance(t.Context(), backendfixture.Kind, "work")
 	if got.Outcome != usage.ChoiceNoQuota {
@@ -100,9 +100,9 @@ func TestBalanceGivesUpAtItsTimeoutAndKeepsTheAccount(t *testing.T) {
 		<-ctx.Done()
 		return contracts.LimitReport{}, ctx.Err()
 	}
-	paying := payingAccounts(t, block, "work", "perso")
+	paying := accountsReading(t, block, "work", "perso")
 	const timeout = 10 * time.Millisecond
-	fallback := newAccountFallback(limitsReporter(paying, timeout))
+	fallback := newFallback(limitsReporter(paying, timeout))
 	fallback.timeout = timeout
 
 	got := fallback.Balance(t.Context(), backendfixture.Kind, "work")
@@ -113,12 +113,12 @@ func TestBalanceGivesUpAtItsTimeoutAndKeepsTheAccount(t *testing.T) {
 
 func TestAccountFallbackStaysOffWithoutTheConfigFlag(t *testing.T) {
 	reads := 0
-	paying := payingAccounts(t, func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
+	paying := accountsReading(t, func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
 		reads++
 		return contracts.LimitReport{Limits: []contracts.Limit{{UsedPercent: 100}}}, nil
 	}, "work", "perso")
 
-	if fallback := accountFallbackFor(config.Config{}, limitsReporter(paying, 0), nil); fallback != nil {
+	if fallback := FallbackFor(config.Config{}, limitsReporter(paying, 0), nil); fallback != nil {
 		fallback.Balance(t.Context(), backendfixture.Kind, "work")
 	}
 
@@ -130,7 +130,7 @@ func TestAccountFallbackStaysOffWithoutTheConfigFlag(t *testing.T) {
 func TestAccountFallbackIsWiredWhenTheConfigFlagIsOn(t *testing.T) {
 	on := true
 	cfg := config.Config{Accounts: &config.AccountsConfig{Fallback: &on}}
-	if fallback := accountFallbackFor(cfg, nil, nil); fallback == nil {
+	if fallback := FallbackFor(cfg, nil, nil); fallback == nil {
 		t.Fatal("fallback is nil with accounts.fallback on, want it wired")
 	}
 }

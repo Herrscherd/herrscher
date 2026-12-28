@@ -1,4 +1,4 @@
-package host
+package usagefeed
 
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -6,7 +6,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
-func knownAccountFacts(reporter *usage.Reporter) func() map[accountlist.Key]accountlist.Facts {
+// KnownFacts returns what reporter already knows of each account, or nil without a reporter.
+func KnownFacts(reporter *usage.Reporter) func() map[accountlist.Key]accountlist.Facts {
 	if reporter == nil {
 		return nil
 	}

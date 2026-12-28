@@ -1,10 +1,8 @@
-package host
+package usagefeed
 
 import (
 	"encoding/json"
 	"testing"
-
-	"github.com/Herrscherd/herrscher/core/terminalcmd"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accountlist"
@@ -60,7 +58,7 @@ func TestFactsOfAnUnreadAccountLeaveStatusAndModeEmpty(t *testing.T) {
 }
 
 func TestKnownAccountFactsAreNilWithoutAReporter(t *testing.T) {
-	if knownAccountFacts(nil) != nil {
+	if KnownFacts(nil) != nil {
 		t.Fatal("knownAccountFacts(nil) is not nil")
 	}
 }
@@ -87,12 +85,5 @@ func assertKept(t *testing.T, field, name string, facts accountlist.Facts) {
 	kept := read[0].Facts
 	if field == "status" && string(kept.Status) != name || field == "authMode" && string(kept.AuthMode) != name {
 		t.Fatalf("%s %q dropped by the listing: %+v", field, name, kept)
-	}
-}
-
-func TestAccountListIsOperatorOnly(t *testing.T) {
-	facts, ok := realRegistry(t).Index().Mounted([]string{terminalcmd.FamilyAccount, verbList})
-	if !ok || facts.Role != contracts.RoleOperator {
-		t.Fatalf("account list mounted %v with role %v, want the operator role only", ok, facts.Role)
 	}
 }

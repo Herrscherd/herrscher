@@ -1,4 +1,4 @@
-package host
+package usagefeed
 
 import (
 	"path/filepath"
@@ -19,7 +19,7 @@ func TestStampUsageTakesTheLiveProjectOfTheSession(t *testing.T) {
 	}
 	stored := state.Session{Person: authz.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, Project: "stale"}
 
-	stamped := stampUsage([]usage.Record{{Time: now, Session: "alpha", Model: "opal", Cost: 2}}, st, stored, noTokenHeld)
+	stamped := Stamp([]usage.Record{{Time: now, Session: "alpha", Model: "opal", Cost: 2}}, st, stored, noTokenHeld)
 
 	if len(stamped) != 1 || stamped[0].Project != "herrscher" {
 		t.Fatalf("stamped = %+v, want the live project", stamped)

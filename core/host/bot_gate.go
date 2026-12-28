@@ -10,8 +10,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 )
 
 type botDoor struct {
@@ -71,7 +73,9 @@ func (d *botDoor) botDailyCapReached(agentName, gateway string, rule bots.Rule) 
 	if !rule.Capped() {
 		return false
 	}
-	spent, err := botDailySpend(d.partDir, d.store, agentName, gateway)
+	spent, err := usagefeed.SpentToday(d.partDir, func(session string) bool {
+		return botOwnsSession(d.store, session, agentName, gateway)
+	})
 	if err != nil {
 		slog.Warn("bot daily cost not read: the message is let through", "agent", agentName, "gateway", gateway, "err", err)
 		return false
@@ -89,4 +93,18 @@ func giveBackBot(reservation bots.Reservation, cause error) error {
 func botOwnsSession(store *state.State, sessionName, agentName, gateway string) bool {
 	session, found := store.FindSession(sessionName)
 	return found && session.Agent == agentName && slices.Contains(session.Gateways, gateway)
+}
+
+func botPending(store *state.State, approvals *approvaldesk.Desk, agentName, gateway string) int {
+	if approvals == nil {
+		return 0
+	}
+	pending := 0
+	waiting := approvals.Waiting()
+	for index := range waiting {
+		if botOwnsSession(store, waiting[index].Session, agentName, gateway) {
+			pending++
+		}
+	}
+	return pending
 }

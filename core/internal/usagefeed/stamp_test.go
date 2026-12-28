@@ -1,4 +1,4 @@
-package host
+package usagefeed
 
 import (
 	"path/filepath"
@@ -19,7 +19,7 @@ func TestStampUsageTakesTheLiveAccountOfTheSession(t *testing.T) {
 	}
 	stored := state.Session{Person: authz.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, Account: "stale"}
 
-	stamped := stampUsage([]usage.Record{{Time: now.Add(-time.Hour), Session: "alpha", Model: "opal", Cost: 2}}, st, stored, noTokenHeld)
+	stamped := Stamp([]usage.Record{{Time: now.Add(-time.Hour), Session: "alpha", Model: "opal", Cost: 2}}, st, stored, noTokenHeld)
 
 	if len(stamped) != 1 || stamped[0].Vendor != backendfixture.Kind || stamped[0].Account != "pro" {
 		t.Fatalf("stamped = %+v, want the live vendor and account", stamped)
@@ -30,7 +30,7 @@ func TestStampUsageFallsBackToTheStoredSessionWhenNotLive(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	stored := state.Session{Person: authz.LocalPersonID, Name: "gone", Vendor: backendfixture.Kind, Account: "perso"}
 
-	stamped := stampUsage([]usage.Record{{Session: "gone", Model: "gum", Cost: 1}}, st, stored, noTokenHeld)
+	stamped := Stamp([]usage.Record{{Session: "gone", Model: "gum", Cost: 1}}, st, stored, noTokenHeld)
 
 	if stamped[0].Vendor != backendfixture.Kind || stamped[0].Account != "perso" {
 		t.Errorf("stamped = %+v, want the stored vendor and account", stamped[0])
@@ -41,7 +41,7 @@ func TestStampUsageKeepsTheSpendOfAHostOffTheAccountOfThisMachine(t *testing.T) 
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	stored := state.Session{Person: authz.LocalPersonID, Name: "away", Vendor: backendfixture.Kind, Host: "box", Account: "perso"}
 
-	stamped := stampUsage([]usage.Record{{Session: "away", Model: "opal", Cost: 3}}, st, stored, noTokenHeld)
+	stamped := Stamp([]usage.Record{{Session: "away", Model: "opal", Cost: 3}}, st, stored, noTokenHeld)
 
 	if stamped[0].Account != "host:box:perso" {
 		t.Fatalf("account = %q, want the account of the host", stamped[0].Account)
@@ -55,7 +55,7 @@ func TestStampUsageLabelsTokenSpendByItsConnection(t *testing.T) {
 	}
 	stored := state.Session{Person: authz.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, Connection: "banyan:work"}
 
-	stamped := stampUsage([]usage.Record{{Session: "alpha", Model: "opal", Cost: 3}}, st, stored, func(connID string) bool {
+	stamped := Stamp([]usage.Record{{Session: "alpha", Model: "opal", Cost: 3}}, st, stored, func(connID string) bool {
 		return connID == "banyan:work"
 	})
 
@@ -71,7 +71,7 @@ func TestStampUsageKeepsAConnectionWithoutAStoredTokenUnlabelled(t *testing.T) {
 	}
 	stored := state.Session{Person: authz.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, Connection: "banyan:plain"}
 
-	stamped := stampUsage([]usage.Record{{Session: "alpha", Model: "opal", Cost: 3}}, st, stored, noTokenHeld)
+	stamped := Stamp([]usage.Record{{Session: "alpha", Model: "opal", Cost: 3}}, st, stored, noTokenHeld)
 
 	if stamped[0].Account != "" {
 		t.Fatalf("account = %q, want no label for a connection without a stored token", stamped[0].Account)
@@ -80,4 +80,17 @@ func TestStampUsageKeepsAConnectionWithoutAStoredTokenUnlabelled(t *testing.T) {
 
 func noTokenHeld(string) bool {
 	return false
+}
+
+const stampedConnection = "testbackend:work"
+
+func TestStampUsageAttributesThePersonAndTheConnection(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	stored := state.Session{Name: "alpha", Vendor: backendfixture.Kind, Person: "ana", Connection: stampedConnection}
+
+	stamped := Stamp([]usage.Record{{Session: "alpha", Model: "opal", Cost: 1}}, st, stored, noTokenHeld)
+
+	if stamped[0].Person != "ana" || stamped[0].Connection != stampedConnection {
+		t.Fatalf("stamped = %+v, want the session's person and connection", stamped[0])
+	}
 }

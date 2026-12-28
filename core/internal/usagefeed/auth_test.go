@@ -1,15 +1,16 @@
-package host
+package usagefeed
 
 import (
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 func TestTheAPIKeyFollowsTheTokenVariable(t *testing.T) {
-	present := envGetter(map[string]string{backendfixture.TokenEnv: "present"})
-	empty := envGetter(map[string]string{backendfixture.TokenEnv: ""})
+	present := EnvGetter(map[string]string{backendfixture.TokenEnv: "present"})
+	empty := EnvGetter(map[string]string{backendfixture.TokenEnv: ""})
 	if !apiKeySet(backendfixture.Kind, present) {
 		t.Error("the token variable set: want an API key")
 	}
@@ -22,7 +23,7 @@ func TestTheAPIKeyFollowsTheTokenVariable(t *testing.T) {
 }
 
 func TestLimitTargetCarriesTheAuthModeWithoutCredential(t *testing.T) {
-	target := limitTarget(testBackendPlugin(backendfixture.Kind), "", false, envGetter(map[string]string{backendfixture.TokenEnv: "sk-secret"}), nil)
+	target := LimitTarget(contracts.Plugin{Manifest: contracts.Manifest{Kind: backendfixture.Kind}}, "", false, EnvGetter(map[string]string{backendfixture.TokenEnv: "sk-secret"}), nil)
 	if target.Auth != usage.AuthKey {
 		t.Fatalf("limitTarget Auth = %v, want key", target.Auth)
 	}

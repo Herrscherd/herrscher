@@ -29,6 +29,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -60,7 +61,7 @@ type Options struct {
 	usage           *usage.Reporter
 	ledger          usage.Ledger
 	keys            *keyproxy.Proxy
-	fallback        *accountFallback
+	fallback        *usagefeed.Fallback
 	workspaces      agent.Workspaces
 	gatewayKinds    []string
 	pluginWrites    config.PluginWrites

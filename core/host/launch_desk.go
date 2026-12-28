@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 	"github.com/Herrscherd/herrscher/core/internal/state/launchview"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -25,7 +26,7 @@ type launchAssembly struct {
 	connections    *connection.Directory
 	backendEnabled func(vendor string) (bool, error)
 	outage         launchenv.Outage
-	fallback       *accountFallback
+	fallback       *usagefeed.Fallback
 	defaultCmd     string
 	warnings       io.Writer
 }
@@ -52,7 +53,7 @@ func newLaunchChooser(assembly launchAssembly) *launch.Chooser {
 	})
 }
 
-func launchFallback(fallback *accountFallback) launchview.Fallback {
+func launchFallback(fallback *usagefeed.Fallback) launchview.Fallback {
 	if fallback == nil {
 		return nil
 	}

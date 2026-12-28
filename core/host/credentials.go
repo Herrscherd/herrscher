@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -28,7 +29,7 @@ func (req BackendRequest) quotaOf(plugin contracts.Plugin) launchenv.Quota {
 		return nil
 	}
 	return func(ctx context.Context, credential launchenv.Credential) launchenv.Standing {
-		target := limitTarget(plugin, credential.Profile, false, credential.Getenv, req.Models)
+		target := usagefeed.LimitTarget(plugin, credential.Profile, false, credential.Getenv, req.Models)
 		target.Credential = credential.Fingerprint
 		switch read := req.limitsCache().Read(ctx, []usage.Target{target})[0]; {
 		case read.Refused():
@@ -45,5 +46,5 @@ func (req BackendRequest) limitsCache() *usage.LimitsCache {
 	if req.Limits != nil {
 		return req.Limits
 	}
-	return newLimitsCache()
+	return usagefeed.NewLimitsCache()
 }

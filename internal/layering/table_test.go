@@ -266,6 +266,7 @@ func table() []shelf {
 		{placement{layer: assembly}, []string{
 			"core/errortext",
 			"core/host",
+			"core/internal/usagefeed",
 		}},
 		{placement{layer: edge}, []string{
 			".",

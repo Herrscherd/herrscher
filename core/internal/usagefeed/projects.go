@@ -1,4 +1,4 @@
-package host
+package usagefeed
 
 import (
 	"github.com/Herrscherd/herrscher/core/accounts"

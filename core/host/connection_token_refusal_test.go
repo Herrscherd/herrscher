@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -64,7 +65,7 @@ func TestUnreadableTokenLimitsDoNotRefuse(t *testing.T) {
 	failing := func(context.Context, contracts.ProbeAccess) (contracts.LimitReport, error) {
 		return contracts.LimitReport{}, contracts.ErrLimitsUnavailable
 	}
-	if err := tokenRefusal(t.Context(), BackendRequest{Connection: "testbackend:work", Person: authz.LocalPersonID, holder: fx.standing(), Limits: newLimitsCache()}, fixturePlugin(failing)); err != nil {
+	if err := tokenRefusal(t.Context(), BackendRequest{Connection: "testbackend:work", Person: authz.LocalPersonID, holder: fx.standing(), Limits: usagefeed.NewLimitsCache()}, fixturePlugin(failing)); err != nil {
 		t.Fatalf("err = %v, want unavailable limits to start the session", err)
 	}
 }
@@ -165,7 +166,7 @@ func TestOtherLimitFailuresStartTheSession(t *testing.T) {
 			fx := isolateTokenTest(t)
 			fx.declareWithToken(t, "testbackend:work")
 			reader := &fakeTokenReader{err: failure}
-			if err := tokenRefusal(t.Context(), BackendRequest{Connection: "testbackend:work", Person: authz.LocalPersonID, holder: fx.standing(), Limits: newLimitsCache()}, fixturePlugin(reader.read)); err != nil {
+			if err := tokenRefusal(t.Context(), BackendRequest{Connection: "testbackend:work", Person: authz.LocalPersonID, holder: fx.standing(), Limits: usagefeed.NewLimitsCache()}, fixturePlugin(reader.read)); err != nil {
 				t.Fatalf("err = %v, want the session to start", err)
 			}
 		})

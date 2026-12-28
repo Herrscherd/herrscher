@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accountview"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/terminalcmd"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -27,7 +28,7 @@ func AccountNeeds(messages *clitext.Messages, lang func() i18n.Language, reporte
 	return accountcmd.Needs{
 		Messages: messages,
 		Lang:     lang,
-		Facts:    knownAccountFacts(reporter),
+		Facts:    usagefeed.KnownFacts(reporter),
 		Store: func() (accounts.Store, error) {
 			return accounts.Open(messages, "")
 		},

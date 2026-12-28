@@ -44,6 +44,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state/skillview"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -289,23 +290,20 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	}
 	approvals := newApprovals(messages, options.languageSource(), options.Warnings, store, sessions, reg.Index())
 	options = options.withModels(messages)
-	options.ledger = usageLedgerIn(partDir, log)
-	limits := newLimitsCache()
-	paying := newUsageAccounts(messages, options.Models, store.SnapshotSessions)
-	options.usage = usage.NewReporter(usage.Needs{
+	options.ledger = usagefeed.LedgerIn(partDir, log)
+	limits := usagefeed.NewLimitsCache()
+	options.usage = usagefeed.NewReporter(usagefeed.Needs{
+		Messages:      messages,
+		Store:         store,
+		PartDir:       partDir,
 		Ledger:        options.ledger,
 		Limits:        limits,
-		Transcripts:   usageTranscriptsIn(partDir, log),
+		Models:        options.Models,
 		Prices:        options.Prices,
-		Targets:       paying.targets,
-		Homes:         paying.homes,
-		ProjectCounts: paying.projectCounts,
-		AccountLabels: paying.accountLabels,
 		DefaultVendor: defaultModelVendor(options.DefaultCmd, options.Models),
-		LinkedPerson:  store.LinkedPersonName,
 		Log:           log,
 	})
-	stopUsageWatch := startUsageWatch(ctx, options.usage)
+	stopUsageWatch := usagefeed.Watch(ctx, options.usage)
 	defer stopUsageWatch()
 	dialer := hostDialer(messages, options.languageSource(), options.Warnings, options.Runtime, options.sshVersion)
 	stopFleet := startFleetWatches(
@@ -320,7 +318,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	options.gatewayKinds = kindsOf(gws)
 	options.pluginWrites = settings.pluginWrites.policy
 	options.keys = keys
-	options.fallback = accountFallbackFor(cfg, options.usage, tokenDefaultOf(store))
+	options.fallback = usagefeed.FallbackFor(cfg, options.usage, usagefeed.TokenDefaultOf(store))
 	drift := bindSelfToolsDrift(store)
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv, drift)
 	verbOf := func(path []string) authz.Verb { return verbFacts(reg.Index(), options.pluginWrites, path) }

@@ -1,4 +1,4 @@
-package host
+package usagefeed
 
 import (
 	"maps"
@@ -33,7 +33,7 @@ func TestASessionIsCountedFromWhatTheStateKeeps(t *testing.T) {
 }
 
 func TestProjectCountsReadTheDefaultAccountOfTheStore(t *testing.T) {
-	paying := payingAccounts(t, readsFrom(map[contracts.ProfileName]limitRead{
+	paying := accountsReading(t, readsFrom(map[contracts.ProfileName]limitRead{
 		"work": {used: 10},
 	}), "work")
 	if err := paying.store.SetDefault(t.Context(), backendfixture.Kind, "work"); err != nil {

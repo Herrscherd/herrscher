@@ -28,6 +28,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
+	"github.com/Herrscherd/herrscher/core/internal/usagefeed"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -65,7 +66,7 @@ func (r oneShotSeedRuntime) backendFactory() func(context.Context, state.Session
 		return r.backend
 	}
 	return func(ctx context.Context, sess state.Session) (contracts.Backend, error) {
-		return newSeedBackendWithToken(ctx, r.messages, sess, nil, r.models, newLimitsCache(), "", provision.SessionConfig{}, r.holder)
+		return newSeedBackendWithToken(ctx, r.messages, sess, nil, r.models, usagefeed.NewLimitsCache(), "", provision.SessionConfig{}, r.holder)
 	}
 }
 

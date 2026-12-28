@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/internal/filelock"
 )
@@ -53,7 +54,7 @@ func TestUsageRecordIsWrittenWhenTheTurnIsCancelledWhileTheDayIsLocked(t *testin
 	}
 	release()
 	<-done
-	records, err := usage.Ledger{Dir: usageDir(partDir), Now: time.Now, Log: discardLogger()}.Records(usage.Range24h)
+	records, err := usage.Ledger{Dir: statedir.UsageIn(partDir), Now: time.Now, Log: discardLogger()}.Records(usage.Range24h)
 	if err != nil {
 		t.Fatalf("Records: %v", err)
 	}

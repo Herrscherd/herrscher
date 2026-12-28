@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
@@ -44,7 +45,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	lang := options.operatorLanguage()
 	hostState, err := loadOperatorState(options)
 	if err != nil {
-		return nil, LocalizeError(messages, lang, err)
+		return nil, errortext.Localize(messages, lang, err)
 	}
 	if options.DefaultGateways == nil {
 		options.DefaultGateways = kindsOf(gws)
@@ -58,7 +59,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	instID, err := operatorInstanceID(messages, options, hostState)
 	unset, instanceUnset := errors.AsType[*instance.UnsetError](err)
 	if err != nil && !instanceUnset {
-		return nil, LocalizeError(messages, lang, err)
+		return nil, errortext.Localize(messages, lang, err)
 	}
 
 	self, execErr := os.Executable()
@@ -104,7 +105,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 		return nil, err
 	}
 	if instanceUnset {
-		refuseSessionWritesWithoutInstance(reg, LocalizeError(messages, lang, unset))
+		refuseSessionWritesWithoutInstance(reg, errortext.Localize(messages, lang, unset))
 	}
 	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(options.Runtime), options.OwnsState)
 	return reg, nil

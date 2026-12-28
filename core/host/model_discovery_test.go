@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -68,7 +69,7 @@ func TestAStoredAccountIsAskedForItsModels(t *testing.T) {
 		Home:  contracts.HomeDeclaration{Env: home},
 	}
 	registerPlugins(t, []contracts.Plugin{plugin})
-	store, err := accountStore(clitext.NewMessages(), "")
+	store, err := accounts.Open(clitext.NewMessages(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -35,6 +35,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/condensecmd"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/health/healthcmd"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
@@ -338,7 +339,7 @@ func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clit
 		return exitStatusError{code: code}
 	}
 	if derr != nil {
-		return host.LocalizeError(messages, lang, derr)
+		return errortext.Localize(messages, lang, derr)
 	}
 	if out == "" {
 		return nil
@@ -347,7 +348,7 @@ func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clit
 }
 
 func forwardedFailureLine(messages *clitext.Messages, lang i18n.Language, derr error) string {
-	return cliErrorLine(render(messages, lang, clitext.ErrorLine, nil) + messages.CauseDetail(lang, host.LocalizeError(messages, lang, derr)))
+	return cliErrorLine(render(messages, lang, clitext.ErrorLine, nil) + messages.CauseDetail(lang, errortext.Localize(messages, lang, derr)))
 }
 
 func exitCodeError(code int) error {

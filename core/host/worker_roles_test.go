@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -56,10 +57,10 @@ func TestDelegateAsRoleRefusesEachMalformedWorkerModelsLineInBothLanguages(t *te
 		if lifecycle.created != 0 || len(world.journal.events) != 0 {
 			t.Fatalf("reason %s must create nothing: created %d events %v", tc.reason, lifecycle.created, world.journal.events)
 		}
-		if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, tc.en) {
+		if got := errortext.Of(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, tc.en) {
 			t.Fatalf("English error for %s = %q, want it to contain %q", tc.reason, got, tc.en)
 		}
-		if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, tc.fr) {
+		if got := errortext.Of(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, tc.fr) {
 			t.Fatalf("French error for %s = %q, want it to contain %q", tc.reason, got, tc.fr)
 		}
 	}
@@ -83,10 +84,10 @@ func TestDelegateAsRoleRefusesAnUnreadableWorkerModelsWithItsCause(t *testing.T)
 	if lifecycle.created != 0 || len(world.journal.events) != 0 {
 		t.Fatalf("unreadable roles must create nothing: created %d events %v", lifecycle.created, world.journal.events)
 	}
-	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent scripter cannot be read: permission denied") {
+	if got := errortext.Of(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent scripter cannot be read: permission denied") {
 		t.Fatalf("English error does not name the agent and cause: %q", got)
 	}
-	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "worker-models de l'agent scripter ne se lit pas : permission refusée") {
+	if got := errortext.Of(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "worker-models de l'agent scripter ne se lit pas : permission refusée") {
 		t.Fatalf("French error does not name the agent and cause: %q", got)
 	}
 }
@@ -113,10 +114,10 @@ func TestRoleModelRefusedByValidateModelChoiceCreatesNothing(t *testing.T) {
 	if created != 0 || len(world.journal.events) != 0 {
 		t.Fatalf("refused role must create no session: created %d events %v", created, world.journal.events)
 	}
-	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, `model "a-native" belongs to backend "alpha"`) {
+	if got := errortext.Of(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, `model "a-native" belongs to backend "alpha"`) {
 		t.Fatalf("English error does not name the owner backend: %q", got)
 	}
-	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "le modèle « a-native » appartient au backend « alpha »") {
+	if got := errortext.Of(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "le modèle « a-native » appartient au backend « alpha »") {
 		t.Fatalf("French error does not name the owner backend: %q", got)
 	}
 }

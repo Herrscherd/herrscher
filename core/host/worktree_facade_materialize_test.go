@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/shipment"
 )
@@ -64,7 +65,7 @@ func TestTheWorktreeFacadeSaysALinkRefusalInTheLanguageOfTheClient(t *testing.T)
 				t.Fatal(err)
 			}
 			err := worktreeFacade(clitext.NewMessages(), files, io.Discard).Run(t.Context(), []string{"materialize", "--worktree", worktree})
-			text := errorText(clitext.NewMessages(), lang, err)
+			text := errortext.Of(clitext.NewMessages(), lang, err)
 			if err == nil || !strings.Contains(text, strings.Replace(want, "%s", link, 1)) {
 				t.Fatalf("error = %q, want it to contain %q", text, want)
 			}

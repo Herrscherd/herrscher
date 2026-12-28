@@ -7,6 +7,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
@@ -57,7 +58,7 @@ func coordinationCommands(name func(string) contracts.Name, lang languageSource,
 		Publish:     sessions.notices.Publish,
 		WarnRefused: func(session, refusal string, cause error) {
 			spoken := language(session)
-			warnToCaused(messages, warnings, spoken, LocalizeError(messages, spoken, cause), clitext.WarnCoordinationRefused, clitext.Params{
+			warnToCaused(messages, warnings, spoken, errortext.Localize(messages, spoken, cause), clitext.WarnCoordinationRefused, clitext.Params{
 				clitext.ParamName:    session,
 				clitext.ParamRefusal: refusal,
 			})

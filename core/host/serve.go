@@ -16,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/daemonlock"
-	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -36,6 +35,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/outbox"
 	"github.com/Herrscherd/herrscher/core/plugincmd"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -123,25 +123,6 @@ func StoredOperatorLanguage(statePath string) (string, error) {
 	return persisted.OperatorLang, nil
 }
 
-// OutboxRoot returns the absolute directory of the turn outboxes, next to the state
-// file at statePath, or next to the default state file when statePath is empty.
-func OutboxRoot(statePath string) (string, error) {
-	if statePath == "" {
-		statePath = DefaultStatePath()
-	}
-	return outbox.Root(statePath)
-}
-
-// DefaultStatePath returns the default path to the daemon state file.
-func DefaultStatePath() string {
-	if d := envx.Get("STATE_DIR"); d != "" {
-		return filepath.Join(d, "state.json")
-	}
-	directory, homeErr := os.UserHomeDir()
-	obs.LogCleanup(homeErr)
-	return filepath.Join(directory, ".config", "herrscher", "state.json")
-}
-
 func (options Options) operatorLanguage() i18n.Language {
 	return options.languageSource()()
 }
@@ -159,7 +140,7 @@ func claimInstance(ctx context.Context, layout runtimedir.Layout, instID string)
 }
 
 func prepareTurnOutboxes(messages *clitext.Messages, log *slog.Logger, statePath string) (string, error) {
-	outboxRoot, err := OutboxRoot(statePath)
+	outboxRoot, err := statedir.Outboxes(statePath)
 	if err != nil {
 		return "", messages.CausedFailure(i18n.English, err, clitext.ServeOutbox, nil)
 	}

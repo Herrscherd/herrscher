@@ -144,7 +144,7 @@ type checkedAccounts struct {
 }
 
 func accountsToCheck(messages *clitext.Messages) checkedAccounts {
-	store, err := accountStore(messages, "")
+	store, err := accounts.Open(messages, "")
 	if err != nil {
 		slog.Warn("health: account store unavailable", "err", err)
 	}

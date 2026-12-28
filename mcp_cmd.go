@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/selftools"
 )
@@ -38,7 +39,7 @@ func (d sessionDaemon) Dispatch(ctx context.Context, argv []string) (string, err
 		return "", errNoDaemon
 	}
 	if err != nil {
-		return "", host.LocalizeError(d.messages, clitext.ClientLanguage(), err)
+		return "", errortext.Localize(d.messages, clitext.ClientLanguage(), err)
 	}
 	return out, nil
 }
@@ -72,7 +73,7 @@ func runMCPHeader(ctx context.Context, layout host.RuntimeLayout, messages *clit
 		return errMCPHeaderName
 	}
 	if err := host.RunMCPHeader(ctx, layout, os.Stdout, args[0]); err != nil {
-		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
+		return errortext.Localize(messages, clitext.ClientLanguage(), err)
 	}
 	return nil
 }
@@ -84,7 +85,7 @@ func runMCPRelay(ctx context.Context, layout host.RuntimeLayout, messages *clite
 		return renderError(messages, clitext.ClientLanguage(), errMCPRelayArgs, clitext.MCPErrRelayArgs, clitext.Params{})
 	}
 	if err := host.RunMCPRelay(ctx, layout, messages, os.Stdin, os.Stdout, args[0], args[1]); err != nil {
-		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
+		return errortext.Localize(messages, clitext.ClientLanguage(), err)
 	}
 	return nil
 }

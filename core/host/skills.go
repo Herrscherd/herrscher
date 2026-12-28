@@ -24,6 +24,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/skills"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 const (
@@ -71,7 +72,7 @@ func skillFamily(messages *clitext.Messages, lang languageSource, store *state.S
 		Repos:    skillRepoService(store),
 		Openings: SkillOpeningsReader(statePathOf(store)),
 		Budgets: func(agent string) (skills.Budget, error) {
-			return storedSkillBudget(DefaultAgentsRoot(), agent)
+			return storedSkillBudget(statedir.DefaultAgents(), agent)
 		},
 		Clock: time.Now,
 	})
@@ -104,7 +105,7 @@ func skillSettings() skillcmd.Settings {
 type agentHomes struct{}
 
 func (agentHomes) Has(name string) bool {
-	_, known := agent.NewStore(DefaultAgentsRoot()).Get(name)
+	_, known := agent.NewStore(statedir.DefaultAgents()).Get(name)
 	return known
 }
 

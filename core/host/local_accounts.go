@@ -2,9 +2,6 @@ package host
 
 import (
 	"context"
-	"os"
-
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -16,17 +13,9 @@ import (
 
 func localProfiles(messages *clitext.Messages) sessionstore.Profiles {
 	return sessionstore.Profiles{
-		Open: func() (accounts.Store, error) { return accountStore(messages, "") },
-		Home: func() (string, error) { return userHome(messages) },
+		Open: func() (accounts.Store, error) { return accounts.Open(messages, "") },
+		Home: func() (string, error) { return accounts.Home(messages) },
 	}
-}
-
-func userHome(messages *clitext.Messages) (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", messages.CausedFailure(i18n.English, err, clitext.AccountHome, nil)
-	}
-	return home, nil
 }
 
 type bridgeRestarter interface {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalhook"
@@ -17,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/rtk"
 	"github.com/Herrscherd/herrscher/core/language"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 // HookAnswerWait is the longest an approval hook waits for its answer, so a CLI must let the hook run longer.
@@ -42,7 +44,7 @@ func ParseHookOptions(args []string) HookOptions {
 // RunApprovalHook answers one tool call from the operator's daemon.
 func RunApprovalHook(ctx context.Context, layout RuntimeLayout, messages *clitext.Messages, stdin io.Reader, out, errOut io.Writer, options HookOptions) error {
 	lang := language.Client(slog.Default(), "")
-	served, servedErr := ServedInstanceID(DefaultStatePath(), "")
+	served, servedErr := ServedInstanceID(statedir.DefaultStatePath(), "")
 	socket := func() string { return daemonlink.CommandTarget(layout, served) }
 	needs := approvalhook.Needs{
 		Messages:   messages,
@@ -59,7 +61,7 @@ func RunApprovalHook(ctx context.Context, layout RuntimeLayout, messages *clitex
 	}
 	hook := approvalhook.New(needs)
 	if servedErr != nil {
-		return hook.Refuse(errorText(messages, lang, servedErr))
+		return hook.Refuse(errortext.Of(messages, lang, servedErr))
 	}
 	return hook.Answer(ctx, stdin)
 }

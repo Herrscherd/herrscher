@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/health/healthcmd"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/access/whoamicmd"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/noticefeed/noticecmd"
@@ -178,7 +179,7 @@ func (t commandTree) mountReach() error {
 		mountMCPFamily(t.registry, t.messages, t.lang, t.mcpServers),
 		mountHosts(t.registry, t.messages, t.options, t.fleet),
 		mountDevices(t.registry, t.messages, t.options, t.store),
-		mountConnectionFamily(t.registry, connectionFamily{messages: t.messages, lang: t.lang, store: t.store, directory: t.directory, relay: t.sessions.relay, access: t.access, secrets: vaultcmd.StandardConsole(), tokens: storedTokens()}),
+		mountConnectionFamily(t.registry, connectionFamily{messages: t.messages, lang: t.lang, store: t.store, directory: t.directory, relay: t.sessions.relay, access: t.access, secrets: vaultcmd.StandardConsole(), tokens: connection.StoredTokens()}),
 		mountApproveFamily(t.registry, t.messages, t.lang, t.store, t.approvals, t.asked, t.sessions, t.access, t.lifecycle.HookApprovals),
 		uicmd.Mount(t.registry, t.ui),
 	)

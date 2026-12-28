@@ -8,12 +8,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/internal/skillopening"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 const skillOpeningsDir = "openings"
 
 func skillOpeningStore(statePath string) skillopening.Store {
-	return skillopening.Store{Dir: filepath.Join(usageDir(filepath.Dir(statePath)), skillOpeningsDir), Now: time.Now}
+	return skillopening.Store{Dir: filepath.Join(statedir.Usage(statePath), skillOpeningsDir), Now: time.Now}
 }
 
 // SkillOpeningsOf is the sink where the bridge of the session named session records the skills it opens. Each opening gets the session and the project the state gives it.

@@ -18,21 +18,18 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 const (
 	transcriptIndexFile = "transcripts.json"
-	pricesFile          = "prices.json"
 	usageRefreshEvery   = time.Minute
 )
-
-func usageDir(partDir string) string {
-	return filepath.Join(partDir, "usage")
-}
 
 func (r *turnRecords) recordUsage(ctx context.Context, sess state.Session, records []usage.Record) {
 	r.recordUsageWith(ctx, r.sessions.persists, sess, records)
@@ -57,8 +54,8 @@ type usageLedger struct {
 func (l usageLedger) record(ctx context.Context, persists *inflight.Writes, lang languageSource, sess state.Session, records []usage.Record) {
 	end := persists.Begin()
 	defer end()
-	ledger := usage.Ledger{Dir: usageDir(l.partDir), Now: time.Now, Log: l.log}
-	if err := ledger.Append(context.WithoutCancel(ctx), stampUsage(records, l.current, sess, func(connID string) bool { return storedTokens().Holds(ctx, connID) })); err != nil {
+	ledger := usage.Ledger{Dir: statedir.UsageIn(l.partDir), Now: time.Now, Log: l.log}
+	if err := ledger.Append(context.WithoutCancel(ctx), stampUsage(records, l.current, sess, func(connID string) bool { return connection.StoredTokens().Holds(ctx, connID) })); err != nil {
 		warnLiveCaused(l.messages, l.warnings, lang, err, clitext.WarnSessionUsage, map[string]any{clitext.ParamName: sess.Name})
 	}
 }
@@ -102,11 +99,11 @@ func defaultModelVendor(defaultCmd string, models *modelcatalog.Discovery) func(
 }
 
 func usageLedgerIn(partDir string, log *slog.Logger) usage.Ledger {
-	return usage.Ledger{Dir: usageDir(partDir), Now: time.Now, Days: &usage.DayCache{}, Log: log}
+	return usage.Ledger{Dir: statedir.UsageIn(partDir), Now: time.Now, Days: &usage.DayCache{}, Log: log}
 }
 
 func usageTranscriptsIn(partDir string, log *slog.Logger) *usage.TranscriptIndex {
-	return &usage.TranscriptIndex{Path: filepath.Join(usageDir(partDir), transcriptIndexFile), Now: time.Now, Log: log}
+	return &usage.TranscriptIndex{Path: filepath.Join(statedir.UsageIn(partDir), transcriptIndexFile), Now: time.Now, Log: log}
 }
 
 func startUsageWatch(ctx context.Context, reporter *usage.Reporter) func() {
@@ -132,7 +129,7 @@ type usageAccounts struct {
 }
 
 func newUsageAccounts(messages *clitext.Messages, models *modelcatalog.Discovery, sessions func() []state.Session) *usageAccounts {
-	store, err := accountStore(messages, "")
+	store, err := accounts.Open(messages, "")
 	if err != nil {
 		slog.Warn("usage: account store unavailable", "err", err)
 	}

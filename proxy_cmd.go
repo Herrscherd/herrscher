@@ -9,17 +9,19 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonproxy"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 func proxyTerminalRun(layout host.RuntimeLayout, messages *clitext.Messages, channel daemonproxy.Channel) terminalcmd.Run {
 	return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-		return contracts.Result{}, host.LocalizeError(messages, clitext.ClientLanguage(), relayDaemonSocket(ctx, layout, channel))
+		return contracts.Result{}, errortext.Localize(messages, clitext.ClientLanguage(), relayDaemonSocket(ctx, layout, channel))
 	}
 }
 
 func relayDaemonSocket(ctx context.Context, layout host.RuntimeLayout, channel daemonproxy.Channel) error {
-	instance, err := host.ServedInstanceID(host.DefaultStatePath(), configuredInstanceID())
+	instance, err := host.ServedInstanceID(statedir.DefaultStatePath(), configuredInstanceID())
 	if err != nil {
 		return err
 	}

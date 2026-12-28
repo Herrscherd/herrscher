@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -700,7 +701,7 @@ func goldenNoticeLines() []string {
 	var lines []string
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		for _, kept := range []string{"", "golden-branch"} {
-			rendered := LocalizeError(messages, lang, &workplace.DirtyError{Session: "golden", Branch: kept, Cause: errors.New("golden cause")})
+			rendered := errortext.Localize(messages, lang, &workplace.DirtyError{Session: "golden", Branch: kept, Cause: errors.New("golden cause")})
 			lines = append(lines, fmt.Sprintf("notice\t%s\tkept=%s\t%s", lang, kept, strings.ReplaceAll(rendered.Error(), "\n", " | ")))
 		}
 	}

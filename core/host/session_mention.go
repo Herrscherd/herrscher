@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/mention"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
@@ -57,7 +58,7 @@ func (d *mentionDesk) refused(ctx context.Context, parent string, err error) err
 	if !ambiguous && !empty {
 		return err
 	}
-	return LocalizeError(d.messages, clitext.CallerLanguage(ctx, d.languages.session(parent)), err)
+	return errortext.Localize(d.messages, clitext.CallerLanguage(ctx, d.languages.session(parent)), err)
 }
 
 func (d *mentionDesk) childrenOf(parent string) []mention.Child {

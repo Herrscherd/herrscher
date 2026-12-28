@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 const connectorSubAdd = "add"
@@ -204,8 +205,8 @@ func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *c
 	if err != nil {
 		return err
 	}
-	service := host.ConnectorTerminalService(host.DefaultStatePath(), connector)
-	terminal := host.ConnectorTerminal(messages, host.DefaultStatePath(), connector)
+	service := host.ConnectorTerminalService(statedir.DefaultStatePath(), connector)
+	terminal := host.ConnectorTerminal(messages, statedir.DefaultStatePath(), connector)
 	instance := request.instance()
 	err = terminal.Add(ctx, request.name, func(commit connectors.Commit) error {
 		return connectInstance(ctx, messages, lang, service, request, instance, commit)

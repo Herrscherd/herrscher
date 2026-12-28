@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 	usagecore "github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/core/usage/usagecmd"
@@ -44,7 +45,7 @@ func runUsage(ctx context.Context, layout host.RuntimeLayout, messages *clitext.
 	if err != nil {
 		return err
 	}
-	served := readServedInstance(host.DefaultStatePath())
+	served := readServedInstance(statedir.DefaultStatePath())
 	snapshot, err := fetchUsage(ctx, layout, served.id, opts)
 	if daemonlink.IsNotRunning(err) {
 		return usageDaemonDown(layout, messages, lang, served)

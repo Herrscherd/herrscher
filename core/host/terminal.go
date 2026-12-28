@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts/accountcmd"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/terminalcmd"
 )
 
@@ -21,12 +22,12 @@ func NewTerminalRegistry(messages *clitext.Messages, runs terminalcmd.Runs, lang
 		err = terminalcmd.Complete(reg, runs)
 	}
 	if err != nil {
-		return nil, LocalizeError(messages, lang, err)
+		return nil, errortext.Localize(messages, lang, err)
 	}
 	reg.Intercept(nil, func(_ contracts.Facts, next cli.Runner) cli.Runner {
 		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			res, err := next(ctx, input)
-			return res, LocalizeError(messages, lang, err)
+			return res, errortext.Localize(messages, lang, err)
 		}
 	})
 	return reg, nil

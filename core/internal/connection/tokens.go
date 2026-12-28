@@ -32,6 +32,11 @@ func NewTokens(dir string) Tokens {
 	return Tokens{dir: dir}
 }
 
+// StoredTokens returns the tokens kept in the vault of this machine.
+func StoredTokens() Tokens {
+	return NewTokens(vault.DefaultDir())
+}
+
 // TokenOf returns the token the backend of a connection declares, and whether it declares one.
 func TokenOf(connID string) (contracts.TokenDeclaration, bool) {
 	return declaration.Token(TypeOf(connID))

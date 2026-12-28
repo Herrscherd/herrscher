@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
@@ -46,6 +47,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/otelexport"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -90,7 +92,7 @@ func RunHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers
 	clock, tick, settingsErr := schedulerSettings(messages)
 	if settingsErr != nil {
 		closeGateways(ctx, closers, operatorLogger(options.Warnings))
-		return LocalizeError(messages, options.operatorLanguage(), settingsErr)
+		return errortext.Localize(messages, options.operatorLanguage(), settingsErr)
 	}
 	serveErr := serveHub(ctx, messages, gws, closers, options, clock, tick)
 	return localizeServeError(messages, options.operatorLanguage(), serveErr)
@@ -100,7 +102,7 @@ func localizeServeError(messages *clitext.Messages, lang i18n.Language, serveErr
 	if settings, ok := errors.AsType[*compaction.SettingsError](serveErr); ok {
 		return localizeCompactorSettings(messages, lang, settings)
 	}
-	return LocalizeError(messages, lang, serveErr)
+	return errortext.Localize(messages, lang, serveErr)
 }
 
 func localizeCompactorSettings(messages *clitext.Messages, lang i18n.Language, settings *compaction.SettingsError) error {
@@ -329,7 +331,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		SSHVersion: options.sshVersion,
 		Log:        base,
 		Metrics:    monitor.Metrics(),
-		AgentsRoot: filepath.Join(partDir, agentsDirName),
+		AgentsRoot: statedir.Agents(options.StatePath),
 		StatePath:  options.StatePath,
 		BridgeEnv: sync.OnceValue(func() []string {
 			measured := selfTools()

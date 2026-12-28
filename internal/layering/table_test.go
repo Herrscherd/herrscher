@@ -116,6 +116,7 @@ func table() []shelf {
 			"core/outbox",
 			"core/probewire",
 			"core/startupsecret",
+			"core/statedir",
 			"core/termpaint",
 			"core/timeline",
 			"core/vault",
@@ -262,6 +263,7 @@ func table() []shelf {
 			"core/internal/state/workplaceview",
 		}},
 		{placement{layer: assembly}, []string{
+			"core/errortext",
 			"core/host",
 		}},
 		{placement{layer: edge}, []string{

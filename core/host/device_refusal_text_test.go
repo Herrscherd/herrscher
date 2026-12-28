@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 )
 
@@ -59,7 +60,7 @@ func TestEachCertificateRefusalNamesItsOwnFault(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			for lang, want := range map[i18n.Language]string{i18n.English: tc.english, i18n.French: tc.french} {
-				if got := LocalizeError(clitext.NewMessages(), lang, tc.refusal).Error(); got != want {
+				if got := errortext.Localize(clitext.NewMessages(), lang, tc.refusal).Error(); got != want {
 					t.Errorf("%v in %v = %q, want %q", tc.refusal, lang, got, want)
 				}
 			}

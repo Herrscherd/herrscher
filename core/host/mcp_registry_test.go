@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
@@ -143,7 +144,7 @@ func TestAWrongMCPProfileIsRefusedInTheOperatorsLanguage(t *testing.T) {
 				t.Fatalf("err = %v (%T), want the typed refusal", err, err)
 			}
 			for lang, want := range map[i18n.Language]string{i18n.English: tc.english, i18n.French: tc.french} {
-				if text := errorText(clitext.NewMessages(), lang, err); !strings.Contains(text, want) {
+				if text := errortext.Of(clitext.NewMessages(), lang, err); !strings.Contains(text, want) {
 					t.Fatalf("%s: err = %q, want %q", lang, text, want)
 				}
 			}

@@ -7,17 +7,19 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 // PriceSourceFor returns the price list kept beside statePath.
 func PriceSourceFor(statePath string) *usage.PriceSource {
-	return &usage.PriceSource{Path: filepath.Join(usageDir(filepath.Dir(statePath)), pricesFile), URL: usage.PricesURL, Now: time.Now}
+	return &usage.PriceSource{Path: statedir.Prices(statePath), URL: usage.PricesURL, Now: time.Now}
 }
 
 // ModelDiscoveryFor returns the model discovery whose cache sits beside statePath and that reads the given price list.
@@ -37,12 +39,12 @@ func ModelDiscoveryFor(messages *clitext.Messages, statePath string, prices *usa
 
 // DefaultModelDiscovery returns the model discovery of the default daemon state file.
 func DefaultModelDiscovery(messages *clitext.Messages) *modelcatalog.Discovery {
-	return modelDiscoveryAt(messages, DefaultStatePath())
+	return modelDiscoveryAt(messages, statedir.DefaultStatePath())
 }
 
 // BridgeModelDiscovery returns the model discovery a bridge reads: the one beside statePath, or the default one when the bridge was started without --state.
 func BridgeModelDiscovery(messages *clitext.Messages, statePath string) *modelcatalog.Discovery {
-	return modelDiscoveryAt(messages, cmp.Or(statePath, DefaultStatePath()))
+	return modelDiscoveryAt(messages, cmp.Or(statePath, statedir.DefaultStatePath()))
 }
 
 func modelDiscoveryAt(messages *clitext.Messages, statePath string) *modelcatalog.Discovery {
@@ -50,7 +52,7 @@ func modelDiscoveryAt(messages *clitext.Messages, statePath string) *modelcatalo
 }
 
 func (o Options) withModels(messages *clitext.Messages) Options {
-	statePath := cmp.Or(o.StatePath, DefaultStatePath())
+	statePath := cmp.Or(o.StatePath, statedir.DefaultStatePath())
 	if o.Prices == nil {
 		o.Prices = PriceSourceFor(statePath)
 	}
@@ -77,7 +79,7 @@ func (p modelPrices) Refresh(ctx context.Context) error {
 }
 
 func modelAccounts(messages *clitext.Messages) ([]modelcatalog.Account, error) {
-	store, err := accountStore(messages, "")
+	store, err := accounts.Open(messages, "")
 	if err != nil {
 		return nil, err
 	}

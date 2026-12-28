@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/memorylink"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 const (
@@ -326,7 +327,7 @@ func TestSkillSettingsFollowTheConfigFile(t *testing.T) {
 
 func TestActivatingForAnAgentReachesItsHomeAndTheState(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	if _, err := agent.NewStore(DefaultAgentsRoot()).Create(agent.CreateSpec{Name: "writer"}); err != nil {
+	if _, err := agent.NewStore(statedir.DefaultAgents()).Create(agent.CreateSpec{Name: "writer"}); err != nil {
 		t.Fatal(err)
 	}
 	st := skillTestStore(t)

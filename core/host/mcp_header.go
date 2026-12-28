@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 var errMCPHeaderNoDaemon = localized.NewSentinel(clitext.HostFaultMcpHeaderNoDaemon, "herrscher mcp header: no daemon answers on the operator socket")
@@ -33,7 +34,7 @@ func RunMCPHeader(ctx context.Context, layout RuntimeLayout, out io.Writer, name
 
 // FetchMCPHeaders asks the daemon for the headers of the named OAuth server for the session this process runs in, renewing the token first when renew is set.
 func FetchMCPHeaders(ctx context.Context, layout RuntimeLayout, name string, renew bool) (map[string]string, error) {
-	served, err := ServedInstanceID(DefaultStatePath(), "")
+	served, err := ServedInstanceID(statedir.DefaultStatePath(), "")
 	if err != nil {
 		return nil, err
 	}

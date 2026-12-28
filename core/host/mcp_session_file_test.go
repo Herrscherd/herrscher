@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 func TestTheMCPConfigurationsOfTheSessionsLiveBesideTheState(t *testing.T) {
@@ -18,7 +19,7 @@ func TestTheMCPConfigurationsOfTheSessionsLiveBesideTheState(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Write: %v", err)
 	}
-	want := filepath.Join(filepath.Dir(DefaultStatePath()), mcpSessionsDir, sess.Name, "mcp.json")
+	want := filepath.Join(filepath.Dir(statedir.DefaultStatePath()), mcpSessionsDir, sess.Name, "mcp.json")
 	if path := config.Into(nil)[backendfixture.SessionMCPEnv]; path != want {
 		t.Fatalf("path = %q, want %s", path, want)
 	}

@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcprelay"
 )
 
@@ -15,7 +16,7 @@ func RunMCPRelay(ctx context.Context, layout RuntimeLayout, owner *clitext.Messa
 	}
 	lang := clitext.ClientLanguage()
 	describe := func(err error) string {
-		return errorText(owner, lang, err)
+		return errortext.Of(owner, lang, err)
 	}
 	return mcprelay.Serve(ctx, requests, out, mcprelay.Config{URL: upstream, Client: mcprelay.NewClient(), Headers: headers, Describe: describe})
 }

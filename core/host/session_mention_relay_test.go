@@ -13,6 +13,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -121,7 +122,7 @@ func TestAnAmbiguousPolledAtNameIsRefusedWithoutFallback(t *testing.T) {
 	if err == nil || relayed {
 		t.Fatalf("relayed %t, err %v, want the ambiguous name refused", relayed, err)
 	}
-	if said := LocalizeError(clitext.NewMessages(), i18n.English, err).Error(); !strings.Contains(said, "worker") || !strings.Contains(said, "other") {
+	if said := errortext.Localize(clitext.NewMessages(), i18n.English, err).Error(); !strings.Contains(said, "worker") || !strings.Contains(said, "other") {
 		t.Fatalf("the refusal must name both children: %s", said)
 	}
 	if len(queuedTexts(fx.worker)) != 0 || len(fx.sent) != 0 {

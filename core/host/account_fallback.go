@@ -38,7 +38,7 @@ func tokenDefaultOf(store *state.State) func(ctx context.Context, person, vendor
 			return false
 		}
 		connID := connection.ChooseDeclared(store, person, vendor)
-		return connID != "" && storedTokens().Holds(ctx, connID)
+		return connID != "" && connection.StoredTokens().Holds(ctx, connID)
 	}
 }
 

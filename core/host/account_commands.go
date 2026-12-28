@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accountview"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/terminalcmd"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -28,7 +29,7 @@ func AccountNeeds(messages *clitext.Messages, lang func() i18n.Language, reporte
 		Lang:     lang,
 		Facts:    knownAccountFacts(reporter),
 		Store: func() (accounts.Store, error) {
-			return accountStore(messages, "")
+			return accounts.Open(messages, "")
 		},
 		Run: accounts.OSRunner,
 		Users: func(vendor string, name contracts.ProfileName, isDefault bool) ([]string, error) {
@@ -45,7 +46,7 @@ func AccountNeeds(messages *clitext.Messages, lang func() i18n.Language, reporte
 }
 
 func persistedNames(messages *clitext.Messages, pick func([]state.Session) []string) ([]string, error) {
-	persisted, err := state.ReadState(DefaultStatePath())
+	persisted, err := state.ReadState(statedir.DefaultStatePath())
 	if err != nil {
 		return nil, messages.CausedFailure(i18n.English, err, clitext.SessionRead, nil)
 	}

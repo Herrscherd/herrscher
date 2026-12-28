@@ -8,14 +8,16 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/condensecmd"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
 const hookBlockingExit = 2
 
 func runCondense(ctx context.Context, messages *clitext.Messages, args []string) error {
-	needs := condensecmd.Needs{Messages: messages, StateDir: filepath.Dir(host.DefaultStatePath()), Stdout: os.Stdout, Stderr: os.Stderr}
+	needs := condensecmd.Needs{Messages: messages, StateDir: filepath.Dir(statedir.DefaultStatePath()), Stdout: os.Stdout, Stderr: os.Stderr}
 	if code := condensecmd.Run(ctx, needs, args); code != 0 {
 		return exitStatusError{code: code}
 	}
@@ -52,7 +54,7 @@ func runVault(ctx context.Context, layout host.RuntimeLayout, messages *clitext.
 		return runForwarded(ctx, layout, messages, vaultcmd.FamilyName, args)
 	}
 	if err != nil {
-		return host.LocalizeError(messages, lang, err)
+		return errortext.Localize(messages, lang, err)
 	}
 	return writeCLIText(os.Stdout, reply)
 }

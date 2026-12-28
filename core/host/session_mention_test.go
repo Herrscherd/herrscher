@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -360,7 +361,7 @@ func TestAnAmbiguousAtNameIsWrittenInFrenchForAFrenchCaller(t *testing.T) {
 	if err == nil {
 		t.Fatal("an ambiguous @name was not refused")
 	}
-	text := LocalizeError(clitext.NewMessages(), i18n.French, err).Error()
+	text := errortext.Localize(clitext.NewMessages(), i18n.French, err).Error()
 	if !strings.Contains(text, "désigne plusieurs sessions") || !strings.Contains(text, `"worker"`) {
 		t.Fatalf("refusal %q, want the French text naming the matching sessions", text)
 	}

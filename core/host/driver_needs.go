@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
@@ -141,7 +142,7 @@ func newDriver(needs driverNeeds) *live.Session {
 }
 
 func (needs driverNeeds) errorText(lang i18n.Language, err error) string {
-	return LocalizeError(needs.messages, lang, err).Error()
+	return errortext.Localize(needs.messages, lang, err).Error()
 }
 
 func (needs driverNeeds) warn(lang i18n.Language, cause error, key clitext.Key, params clitext.Params) {

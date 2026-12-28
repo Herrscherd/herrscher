@@ -10,29 +10,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
 	"github.com/Herrscherd/herrscher/core/usage"
-	"github.com/Herrscherd/herrscher/core/vault"
 )
-
-func accountStore(messages *clitext.Messages, root string) (accounts.Store, error) {
-	if root != "" {
-		return accounts.Store{Root: root}, nil
-	}
-	home, err := userHome(messages)
-	if err != nil {
-		return accounts.Store{}, err
-	}
-	return accounts.Store{Root: accounts.DefaultRoot(home)}, nil
-}
-
-func storedTokens() connection.Tokens {
-	return connection.NewTokens(vault.DefaultDir())
-}
 
 func (req BackendRequest) credentials(messages *clitext.Messages) *launchenv.Environment {
 	return launchenv.New(launchenv.Needs{
 		Messages: messages,
-		Profiles: func() (accounts.Store, error) { return accountStore(messages, req.AccountRoot) },
-		Tokens:   storedTokens(),
+		Profiles: func() (accounts.Store, error) { return accounts.Open(messages, req.AccountRoot) },
+		Tokens:   connection.StoredTokens(),
 		Keys:     req.Keys,
 		Holder:   req.holder,
 		Gateway:  startupsecret.GatewayCreds,

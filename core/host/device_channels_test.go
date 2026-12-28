@@ -26,6 +26,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
@@ -253,7 +254,7 @@ func TestAStuckTailscaledIsNamedWithItsRemedyAndItsDeadline(t *testing.T) {
 	stuck := &tailscale.TimeoutError{After: 5 * time.Second, Err: tailscale.ErrTimeout}
 	err := messages.CausedFailure(i18n.English, stuck, clitext.ServeDeviceTailscale, nil)
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		text := LocalizeError(messages, lang, err).Error()
+		text := errortext.Localize(messages, lang, err).Error()
 		for _, want := range []string{"tailscale status", "deviceTailscale", clitext.FormatDuration(lang, stuck.After)} {
 			if !strings.Contains(text, want) {
 				t.Errorf("%s text for a silent tailscaled = %q, want %q", lang, text, want)

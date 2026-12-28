@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/health/healthcmd"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
@@ -43,7 +44,7 @@ func runHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if cwd, cwdErr := os.Getwd(); cwdErr == nil {
 		opts.repo = checkoutOrigin(ctx, cwd)
 	}
-	statePath := host.DefaultStatePath()
+	statePath := statedir.DefaultStatePath()
 	if opts.watch {
 		return watchHealth(ctx, layout, messages, statePath, opts, lang)
 	}

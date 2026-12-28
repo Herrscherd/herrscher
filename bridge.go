@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/memorylink"
@@ -23,6 +24,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/scope"
 	"github.com/Herrscherd/herrscher/core/skills"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 func agentSwitches(messages *clitext.Messages, log *slog.Logger, rosterRoot, name string) (bool, bool) {
@@ -76,7 +78,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 
 	cfg, err := host.LoadConfig(messages, config.DefaultPath())
 	if err != nil {
-		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
+		return errortext.Localize(messages, clitext.ClientLanguage(), err)
 	}
 
 	startupsecret.Gateway.Capture()
@@ -86,7 +88,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 
 	resolver, err := newResolver(messages, log, startupsecret.AnnounceKey.Value(startupsecret.AnnounceKeyVar))
 	if err != nil {
-		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
+		return errortext.Localize(messages, clitext.ClientLanguage(), err)
 	}
 	keys, err := keyproxy.Open(ctx, cfg.Keys, keyproxy.OSLoader(), log, nil)
 	if err != nil && !errors.Is(err, keyproxy.ErrDisabled) {
@@ -98,7 +100,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 		req := requestFor()
 		req.Keys = keys
 		backend, buildErr := host.BuildBackendFor(ctx, messages, req)
-		return backend, host.LocalizeError(messages, clitext.ClientLanguage(), buildErr)
+		return backend, errortext.Localize(messages, clitext.ClientLanguage(), buildErr)
 	}
 
 	mem := buildMemory(ctx, resolver, log)
@@ -149,7 +151,7 @@ func agentsRootOrDefault(root string) string {
 	if root != "" {
 		return root
 	}
-	return host.DefaultAgentsRoot()
+	return statedir.DefaultAgents()
 }
 
 type backendFlags struct {
@@ -190,7 +192,7 @@ func workingSkillRoot() string {
 }
 
 func runBridgeWithOutbox(ctx context.Context, newBackend bridge.BackendFactory, orch contracts.Orchestrator, opts bridge.Options, statePath string) error {
-	root, err := host.OutboxRoot(statePath)
+	root, err := statedir.Outboxes(statePath)
 	if err != nil {
 		return fmt.Errorf("outbox root: %w", err)
 	}

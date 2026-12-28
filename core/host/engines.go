@@ -39,6 +39,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/service"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 type registryAssembly struct {
@@ -90,7 +91,7 @@ func newHostEngines(ctx context.Context, assembled registryAssembly) *hostEngine
 	worktrees := worktree.NewWorktreer(messages, instID)
 	serviceConfig, cfgErr := ServiceConfig(messages)
 	obs.LogCleanup(cfgErr)
-	agents := agent.NewStore(filepath.Join(partDir, agentsDirName))
+	agents := agent.NewStore(statedir.Agents(options.StatePath))
 	applyUserBudget(agents)
 	models := options.Models
 	keeper := sessions.keeper

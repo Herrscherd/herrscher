@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/skills"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -161,7 +162,7 @@ func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, se
 		Kind:         sess.Backend,
 		Dir:          dir,
 		SkillRoot:    learnedHomeOf(seedRunDir(sess)),
-		LibraryRoot:  EnsureSkillProjectionRoot(Logger(false).With("component", "backend"), DefaultStatePath(), sess.Name),
+		LibraryRoot:  EnsureSkillProjectionRoot(Logger(false).With("component", "backend"), statedir.DefaultStatePath(), sess.Name),
 		Resume:       sess.ResumeToken,
 		ModelID:      sess.ModelID,
 		Account:      sess.Account,

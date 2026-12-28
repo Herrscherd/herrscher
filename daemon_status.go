@@ -12,7 +12,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlock"
-	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/errortext"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 const (
@@ -26,10 +27,10 @@ var errDaemonExited = errors.New("the daemon process exited before taking the st
 
 func runDaemonStatus(ctx context.Context, messages *clitext.Messages, mayStart bool) error {
 	lang := clitext.ClientLanguage()
-	statePath := host.DefaultStatePath()
+	statePath := statedir.DefaultStatePath()
 	running, err := daemonRunning(statePath)
 	if err != nil {
-		return host.LocalizeError(messages, lang, err)
+		return errortext.Localize(messages, lang, err)
 	}
 	var key clitext.Key = clitext.BareDaemonRunning
 	if !running {
@@ -118,7 +119,7 @@ func awaitDaemon(ctx context.Context, messages *clitext.Messages, lang i18n.Lang
 		case <-ticker.C:
 			running, err := daemonRunning(statePath)
 			if err != nil {
-				return host.LocalizeError(messages, lang, err)
+				return errortext.Localize(messages, lang, err)
 			}
 			if running {
 				return nil

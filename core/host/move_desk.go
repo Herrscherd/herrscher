@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
@@ -59,7 +60,7 @@ func sessionMoveCmd(name func(string) contracts.Name, messages *clitext.Messages
 		Language:  languageOfSessions(store, lang),
 		LocalHost: fleet.Local,
 		Explain: func(lang i18n.Language, refusal error) error {
-			return LocalizeError(messages, lang, refusal)
+			return errortext.Localize(messages, lang, refusal)
 		},
 	})
 }
@@ -83,7 +84,7 @@ func (a moveAssembly) tellPostponed(ctx context.Context, courier lifecycle.Couri
 	host := hostLabel(request.Host)
 	lang := i18n.Resolve(languageOfSessions(a.store, a.lang)(request.Session))
 	a.store.Log().Warn("session move deferred to the end of its turn failed", "session", request.Session, "host", host, "err", cause)
-	reason := localized.CauseError(LocalizeError(a.messages, lang, cause).Error())
+	reason := localized.CauseError(errortext.Localize(a.messages, lang, cause).Error())
 	notice := a.messages.CausedText(lang, reason, clitext.SessionMoveDeferredFailed, clitext.Params{
 		clitext.ParamName: request.Session,
 		clitext.ParamHost: host,

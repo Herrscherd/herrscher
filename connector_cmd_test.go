@@ -11,7 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
@@ -61,7 +61,7 @@ func TestATypedSignInGetsItsSecretsAndTheHostStoresNone(t *testing.T) {
 	if len(runs) != 1 || runs[0].Linked() || runs[0].Secrets["secret"].Reveal() != "hunter2" || runs[0].Secrets["code"].Reveal() != "246810" || runs[0].Config.Settings.Get("username") != "alice" {
 		t.Fatalf("sign ins = %+v, want one terminal sign in with the password, the code and the username", runs)
 	}
-	partDir := filepath.Dir(host.DefaultStatePath())
+	partDir := filepath.Dir(statedir.DefaultStatePath())
 	instance, findErr := connectors.Open(partDir, "drive").Find("pd")
 	if findErr != nil || instance.Kind != connectorstest.KindTyped || instance.Settings["username"] != "alice" {
 		t.Fatalf("Find(pd) = %+v, %v, want the typed instance with its username", instance, findErr)

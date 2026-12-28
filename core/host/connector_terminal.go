@@ -13,12 +13,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
+	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
 // TerminalConnectors returns the connectors the operator's terminal reaches:
 // those of the plugins compiled in whose family names no verb of the client.
 func TerminalConnectors() []*contracts.Connector {
-	return hosted.Accept(pluginConnectors(), connectorGround(DefaultStatePath(), connectorcmd.ReservedFamilies()), func(string, error) {})
+	return hosted.Accept(pluginConnectors(), connectorGround(statedir.DefaultStatePath(), connectorcmd.ReservedFamilies()), func(string, error) {})
 }
 
 // ConnectorTerminalService is the service of connector on the catalogue
@@ -37,7 +38,7 @@ func ConnectorTerminal(messages *clitext.Messages, statePath string, connector *
 func TerminalSignIns(messages *clitext.Messages) []connectors.ForgeSignIn {
 	var signIns []connectors.ForgeSignIn
 	for _, connector := range TerminalConnectors() {
-		if sign, err := connectors.NewForgeSignIn(ConnectorTerminal(messages, DefaultStatePath(), connector)); err == nil {
+		if sign, err := connectors.NewForgeSignIn(ConnectorTerminal(messages, statedir.DefaultStatePath(), connector)); err == nil {
 			signIns = append(signIns, sign)
 		}
 	}

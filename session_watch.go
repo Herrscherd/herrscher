@@ -18,8 +18,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -78,9 +80,9 @@ func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *c
 			return renderError(messages, lang, err, clitext.SessionWatchBadHistory, clitext.Params{clitext.ParamArg: strconv.Quote(*opts.history)})
 		}
 	}
-	instance, err := host.ServedInstanceID(host.DefaultStatePath(), "")
+	instance, err := host.ServedInstanceID(statedir.DefaultStatePath(), "")
 	if err != nil {
-		return host.LocalizeError(messages, lang, err)
+		return errortext.Localize(messages, lang, err)
 	}
 	subscribe := func(ctx context.Context, cursor protocol.EventCursor) (<-chan daemonlink.Event, error) {
 		return daemonlink.Subscribe(ctx, layout, instance, cursor)

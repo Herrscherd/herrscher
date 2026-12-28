@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/fleet/fleetcmd"
 	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
@@ -113,5 +114,5 @@ func warnCatalog(out io.Writer, messages *clitext.Messages, lang languageSource,
 }
 
 func warnHostError(out io.Writer, messages *clitext.Messages, lang languageSource, err error) {
-	obs.LogWriteFailure(fmt.Fprintln(warnsink.Writer(out), LocalizeError(messages, lang(), err).Error()))
+	obs.LogWriteFailure(fmt.Fprintln(warnsink.Writer(out), errortext.Localize(messages, lang(), err).Error()))
 }

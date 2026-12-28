@@ -49,15 +49,8 @@ func sessionOwning(gateway contracts.Gateway) *sessionTable {
 	return tableOf(testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway})}))
 }
 
-func operatorThrough(table *sessionTable) *noticeSlot {
-	slot := &noticeSlot{}
-	slot.bindOperator(operatorChannel{
-		reaches: table.reachesOperator,
-		post: func(ctx context.Context, session string, notice contracts.Notice, ledger *operatorpost.Ledger) (func(context.Context) bool, bool, error) {
-			return table.postToOperator(ctx, session, notice, operatorpost.Wait{}, ledger)
-		},
-	})
-	return slot
+func operatorThrough(table *sessionTable) daemonLine {
+	return daemonLine{sessions: table, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}}
 }
 
 type fakeRemover struct{}
@@ -264,7 +257,7 @@ func TestAReminderWhoseWithdrawalIsRefusedAcrossARestartIsNotRepostedUntilItIsWi
 
 func TestASignInLinkTheGatewayDidNotConfirmIsUnconfirmedAndCanBeWithdrawn(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
-	posts := connectorPosts{notices: operatorThrough(sessionOwning(gateway)), ledger: operatorLedgerIn(t.TempDir())}
+	posts := connectorPosts{line: operatorThrough(sessionOwning(gateway)), ledger: operatorLedgerIn(t.TempDir())}
 	withdraw, err := posts.Link(t.Context(), "alpha", contracts.Notice{Code: contracts.CodeConnectorSignIn})
 	if !errors.Is(err, operatorpost.ErrLinkUnconfirmed) || errors.Is(err, connectors.ErrSignInNowhere) {
 		t.Fatalf("Link = %v, want the unconfirmed post and no claim that no session reads the operator", err)

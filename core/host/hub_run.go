@@ -333,6 +333,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		registry:  reg,
 		approvals: approvals,
 		sessions:  sessions,
+		line:      daemonLine{sessions: sessions, languages: languages},
 		bridges: func(folders *provision.Desk) supervisor.Needs {
 			bridges.LocalPrepare = selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, folders.Refresh), log, drift, func(session, path string) {
 				warnLive(messages, options.Warnings, options.languageSource(), clitext.WarnSelfToolsHandEdited, map[string]any{clitext.ParamName: session, clitext.ParamVaultPath: path})
@@ -370,17 +371,12 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	runningHub.seedBackend = boundSeedBackend(messages, store, deps.directory, keys, runningHub.models, limits, sessions, deps.access, sessionMCPConfigs(store, sessions.keeper))
 	runningHub.asked = deps.asked
 	runningHub.selfRestarts = newSelfRestarts(store)
-	deps.notices.bind(func(session string, notice contracts.Notice) {
-		runningHub.announce(session, notice)
-	})
-	sessions.onRegister = deps.notices.deliverHeld
 	runningHub.connectors = deps.connectors.commands
 	resolveGateways := options.gatewayResolver(gws)
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, connectors.WithdrawWait)
 	deps.connectors.families.WithdrawLeft(withdrawCtx, currentGateways(resolveGateways))
 	sessions.withdrawLeftPosts(withdrawCtx, resolveGateways())
 	cancelWithdraw()
-	deps.notices.bindOperator(runningHub.operatorChannel())
 	syncStopped := make(chan struct{})
 	go func() {
 		defer close(syncStopped)

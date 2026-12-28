@@ -87,7 +87,6 @@ type hostDeps struct {
 	forge      *sessionforge.Desk
 	schedSlot  *schedulerSlot
 	infos      *sessionview.Infos
-	notices    *noticeSlot
 	connectors hostedConnectors
 	directory  *connection.Directory
 	access     *connection.Access
@@ -102,20 +101,20 @@ func applyUserBudget(agents *agent.Store) {
 	}
 }
 
-func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, notices *noticeSlot, directory *connection.Directory, access *connection.Access) (hostedConnectors, error) {
-	carried, err := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices, directory, access)
+func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, line operatorLine, directory *connection.Directory, access *connection.Access) (hostedConnectors, error) {
+	carried, err := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, line, directory, access)
 	if err != nil {
 		return hostedConnectors{}, err
 	}
 	return carried, accesscmd.Mount(reg, roleNeeds(reg, sessions.messages, options, hostState))
 }
 
-func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, notices *noticeSlot, daemon *settings.Daemon) error {
+func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, line operatorLine, daemon *settings.Daemon) error {
 	vaultNode, err := vaultcmd.Family(vaultcmd.Needs{Messages: sessions.messages, Language: options.live.Get, Console: vaultcmd.StandardConsole()})
 	if err != nil {
 		return err
 	}
-	err = mountSettings(reg, sessions.messages, options.live.Get, daemonSettings(options.ConfigPath), notices, daemon)
+	err = mountSettings(reg, sessions.messages, options.live.Get, daemonSettings(options.ConfigPath), line, daemon)
 	if err != nil {
 		return err
 	}
@@ -182,6 +181,7 @@ type registryAssembly struct {
 	registry  *cli.Registry
 	approvals *approvaldesk.Desk
 	sessions  *sessionTable
+	line      operatorLine
 	bridges   func(*provision.Desk) supervisor.Needs
 }
 
@@ -276,7 +276,6 @@ func buildRegistry(ctx context.Context, assembled registryAssembly) (hostDeps, e
 		warnings:   options.Warnings,
 	}))
 	schedSlot := &schedulerSlot{}
-	notices := &noticeSlot{}
 
 	oneShots := oneShotDesk{
 		sessions: sessions,
@@ -368,7 +367,7 @@ func buildRegistry(ctx context.Context, assembled registryAssembly) (hostDeps, e
 	if err != nil {
 		return hostDeps{}, err
 	}
-	err = addReadVerbs(reg, sessions, options, hostState, notices, newDaemonChoices(admins.home, options, hostState, sessions.persists))
+	err = addReadVerbs(reg, sessions, options, hostState, assembled.line, newDaemonChoices(admins.home, options, hostState, sessions.persists))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -376,7 +375,7 @@ func buildRegistry(ctx context.Context, assembled registryAssembly) (hostDeps, e
 	if err != nil {
 		return hostDeps{}, err
 	}
-	carried, err = addHostedVerbs(reg, sessions, options, hostState, partDir, notices, directory, access)
+	carried, err = addHostedVerbs(reg, sessions, options, hostState, partDir, assembled.line, directory, access)
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -384,7 +383,7 @@ func buildRegistry(ctx context.Context, assembled registryAssembly) (hostDeps, e
 		warnHostError(options.Warnings, sessions.messages, options.languageSource(), refusal)
 	}
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
-	return hostDeps{supervisor: sup, wt: worktrees, agents: agents, voices: voices, asked: asked, lifecycle: living, announced: announced, folders: folders, homes: homes, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, infos: infos, notices: notices, connectors: carried, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
+	return hostDeps{supervisor: sup, wt: worktrees, agents: agents, voices: voices, asked: asked, lifecycle: living, announced: announced, folders: folders, homes: homes, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, infos: infos, connectors: carried, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
 }
 
 func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, asked *consent.Broker, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hosts *fleet.Desk, living sessioncmd.LifecycleNeeds, commands []contracts.Command, accountDesk *account.Desk, budgets *budget.Budget) error {
@@ -487,6 +486,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 		registry:  reg,
 		approvals: approvals,
 		sessions:  sessions,
+		line:      offlineLine{},
 		bridges:   func(*provision.Desk) supervisor.Needs { return operatorBridges(self, options) },
 	})
 	if err != nil {
@@ -551,9 +551,9 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	return mountSessionFamily(reg, slices.Concat(repo, forge, commands)...)
 }
 
-func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot, directory *connection.Directory, access *connection.Access) (hostedConnectors, error) {
+func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, line operatorLine, directory *connection.Directory, access *connection.Access) (hostedConnectors, error) {
 	services := connectorServices(partDir, hostState, options.acceptedConnectors(pluginFamilies(reg), sessions.messages))
-	carried := connectorWiring{messages: sessions.messages, lang: options.live.Get, store: hostState, notices: notices}.mount(reg, services)
+	carried := connectorWiring{messages: sessions.messages, lang: options.live.Get, store: hostState, line: line}.mount(reg, services)
 	if err := mountConnectionFamily(reg, connectionFamily{messages: sessions.messages, lang: options.live.Get, store: hostState, directory: directory, relay: &sessions.relay, access: access, secrets: vaultcmd.StandardConsole(), tokens: storedTokens()}); err != nil {
 		return hostedConnectors{}, err
 	}

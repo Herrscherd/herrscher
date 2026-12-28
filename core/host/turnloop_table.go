@@ -39,7 +39,6 @@ type sessionTable struct {
 
 	mu         sync.Mutex
 	rebindMu   sync.Mutex
-	onRegister func(name string)
 	agreements agreementBook
 	messages   *clitext.Messages
 	clock      func() time.Time
@@ -73,6 +72,7 @@ type sessionTable struct {
 	events *eventsocket.Socket
 
 	notices *noticefeed.Feed
+	held    heldNotices
 
 	reviews *reviewloop.Loop
 
@@ -136,11 +136,8 @@ func (t *sessionTable) register(driver *live.Session) {
 	t.agreements.open(driver)
 	t.mu.Lock()
 	t.Register(driver)
-	onRegister := t.onRegister
 	t.mu.Unlock()
-	if onRegister != nil {
-		onRegister(driver.Name)
-	}
+	t.tellHeld(driver.Name)
 }
 
 func (t *sessionTable) Rebind(store sessionFinder, name string) bool {

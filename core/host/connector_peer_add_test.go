@@ -49,7 +49,7 @@ func peerAddVerbs(t *testing.T) (commandedConnector, context.Context) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "worker"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	family := openConnectorFamily(t, testLanguage(), st, partDir, &noticeSlot{}, peerDeclaringConnector())
+	family := openConnectorFamily(t, testLanguage(), st, partDir, offlineLine{}, peerDeclaringConnector())
 	return family, authz.WithPrincipal(t.Context(), authz.SessionPrincipal("worker"))
 }
 

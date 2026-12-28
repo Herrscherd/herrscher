@@ -80,6 +80,7 @@ func buildTestRegistry(ctx context.Context, options Options, hostState *state.St
 		registry:  reg,
 		approvals: approvals,
 		sessions:  sessions,
+		line:      offlineLine{},
 		bridges:   idleBridges(options.Runtime),
 	})
 	return reg, built, err

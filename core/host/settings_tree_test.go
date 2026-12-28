@@ -98,7 +98,7 @@ func TestNoSessionNorStewardReadsOrSetsAPluginSettingEvenByApproval(t *testing.T
 func TestASessionSettingAPluginSettingThroughTheHubWritesNothing(t *testing.T) {
 	envFile := useEnvState(t)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	mountSettingsAt(t, reg, envFile, &noticeSlot{}, contracts.Plugin{Manifest: contracts.Manifest{
+	mountSettingsAt(t, reg, envFile, offlineLine{}, contracts.Plugin{Manifest: contracts.Manifest{
 		Kind:   "fixture",
 		Config: []contracts.Setting{{Key: "port", Env: "HERRSCHER_FIXTURE_PORT", Kind: contracts.SettingNumber}},
 	}})

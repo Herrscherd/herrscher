@@ -36,7 +36,7 @@ func daemonSettings(configPath string) settingsSources {
 	}
 }
 
-func mountSettings(reg *cli.Registry, messages *clitext.Messages, lang languageSource, sources settingsSources, notices *noticeSlot, daemon *settings.Daemon) error {
+func mountSettings(reg *cli.Registry, messages *clitext.Messages, lang languageSource, sources settingsSources, line operatorLine, daemon *settings.Daemon) error {
 	variables := settings.NewVariables(settings.Places{File: sources.envFile, Vault: vault.DefaultDir})
 	return settingscmd.Mount(reg, settingscmd.Needs{
 		Messages:  messages,
@@ -48,8 +48,14 @@ func mountSettings(reg *cli.Registry, messages *clitext.Messages, lang languageS
 		Vault: func(lang i18n.Language) settingscmd.VaultVoice {
 			return vaultcmd.Keeper{Messages: messages, Language: lang}
 		},
-		AskOperator: notices.askOperator,
+		AskOperator: envRequestOn(line),
 	})
+}
+
+func envRequestOn(line operatorLine) func(session, key, reason string) error {
+	return func(session, key, reason string) error {
+		return line.Ask(session, contracts.Notice{Code: contracts.CodeDaemonEnvRequested, Args: []contracts.Arg{contracts.Text(clitext.ParamKey, key), contracts.Text(clitext.ParamReason, reason)}})
+	}
 }
 
 func daemonEnvFile() string {

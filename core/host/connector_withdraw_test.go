@@ -66,7 +66,7 @@ func (g *refuseWithdrawalsUntilAllowed) refusedAtLeastOnce() bool {
 	return g.refusals > 0
 }
 
-func startNotifyLoop(t *testing.T, notices *noticeSlot, ledger *operatorpost.Ledger, notify func() []contracts.OperatorNotice) {
+func startNotifyLoop(t *testing.T, line operatorLine, ledger *operatorpost.Ledger, notify func() []contracts.OperatorNotice) {
 	t.Helper()
 	fake := connectorstest.New(t, noticeRunFamily)
 	fake.SetNotify(5*time.Millisecond, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
@@ -76,7 +76,7 @@ func startNotifyLoop(t *testing.T, notices *noticeSlot, ledger *operatorpost.Led
 	if err := catalog.Add(t.Context(), connectors.Instance{Name: "bravo", Kind: connectorstest.KindKeyed}, map[string]string{"secret": "topsecret"}, "secret"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	families := familiesOf(remindingOver(connectors.NewService(catalog, fake.Connector()), ledger, notices))
+	families := familiesOf(remindingOver(connectors.NewService(catalog, fake.Connector()), ledger, line))
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() {
@@ -152,10 +152,10 @@ func TestAReminderWhoseGatewayIsAbsentAtRestartIsWithdrawnOnceItReturns(t *testi
 
 func TestAReminderWhoseWithdrawalIsRefusedIndefinitelyLeavesOneMessageAndWarnsOnce(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), refuseWithdraw: true}
-	notices := operatorThrough(sessionOwning(gateway))
-	verbs := remindingFamily(t, operatorLedgerIn(t.TempDir()), notices)
+	table := sessionOwning(gateway)
+	verbs := remindingFamily(t, operatorLedgerIn(t.TempDir()), operatorThrough(table))
 	warnings := 0
-	notices.bind(func(_ string, notice contracts.Notice) {
+	table.notices = noticesHeard(func(notice contracts.Notice) {
 		if notice.Code == contracts.CodeConnectorWithdrawStuck {
 			warnings++
 		}
@@ -177,10 +177,10 @@ func TestAReminderWhoseWithdrawalIsRefusedIndefinitelyLeavesOneMessageAndWarnsOn
 
 func TestAReminderWhoseWithdrawalSucceedsAfterTheWarningIsRepostedOnce(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), refuseWithdraw: true}
-	notices := operatorThrough(sessionOwning(gateway))
-	verbs := remindingFamily(t, operatorLedgerIn(t.TempDir()), notices)
+	table := sessionOwning(gateway)
+	verbs := remindingFamily(t, operatorLedgerIn(t.TempDir()), operatorThrough(table))
 	warnings := 0
-	notices.bind(func(_ string, notice contracts.Notice) {
+	table.notices = noticesHeard(func(notice contracts.Notice) {
 		if notice.Code == contracts.CodeConnectorWithdrawStuck {
 			warnings++
 		}
@@ -279,10 +279,10 @@ func (g *absentAfterRefusals) WithdrawForOperator(context.Context, contracts.Con
 
 func TestAReminderWhoseMessageIsAlreadyGoneIsUnblockedAndRepostedOnce(t *testing.T) {
 	gateway := &absentAfterRefusals{err: errors.New("the gateway refused the post"), refusalsLeft: 6}
-	notices := operatorThrough(sessionOwning(gateway))
-	verbs := remindingFamily(t, operatorLedgerIn(t.TempDir()), notices)
+	table := sessionOwning(gateway)
+	verbs := remindingFamily(t, operatorLedgerIn(t.TempDir()), operatorThrough(table))
 	warnings := 0
-	notices.bind(func(_ string, notice contracts.Notice) {
+	table.notices = noticesHeard(func(notice contracts.Notice) {
 		if notice.Code == contracts.CodeConnectorWithdrawStuck {
 			warnings++
 		}

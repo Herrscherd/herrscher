@@ -21,9 +21,9 @@ type commandedConnector struct {
 	commands *connectorcmd.Commands
 }
 
-func openConnectorFamily(t *testing.T, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) commandedConnector {
+func openConnectorFamily(t *testing.T, lang languageSource, store *state.State, partDir string, line operatorLine, connector *contracts.Connector) commandedConnector {
 	t.Helper()
-	wiring := connectorWiring{messages: clitext.NewMessages(), lang: lang, store: store, notices: notices}
+	wiring := connectorWiring{messages: clitext.NewMessages(), lang: lang, store: store, line: line}
 	commands, err := connectorcmd.New(wiring.commandNeeds(wiring.family(connectorService(partDir, store, connector))))
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +40,7 @@ func (c commandedConnector) run(ctx context.Context, verb string, input contract
 }
 
 func mountConnectors(reg *cli.Registry, store *state.State, services []connectors.Service) hostedConnectors {
-	return connectorWiring{messages: clitext.NewMessages(), lang: testLanguage(), store: store, notices: &noticeSlot{}}.mount(reg, services)
+	return connectorWiring{messages: clitext.NewMessages(), lang: testLanguage(), store: store, line: offlineLine{}}.mount(reg, services)
 }
 
 type remindingConnector struct {
@@ -49,18 +49,18 @@ type remindingConnector struct {
 	reminders *connectors.Reminders
 }
 
-func remindingFamily(t *testing.T, ledger *operatorpost.Ledger, notices *noticeSlot) remindingConnector {
+func remindingFamily(t *testing.T, ledger *operatorpost.Ledger, line operatorLine) remindingConnector {
 	t.Helper()
 	catalog := connectors.Open(t.TempDir(), noticeRunFamily)
-	return remindingOver(connectors.NewService(catalog, connectorstest.New(t, noticeRunFamily).Connector()), ledger, notices)
+	return remindingOver(connectors.NewService(catalog, connectorstest.New(t, noticeRunFamily).Connector()), ledger, line)
 }
 
-func remindingOver(service connectors.Service, ledger *operatorpost.Ledger, notices *noticeSlot) remindingConnector {
+func remindingOver(service connectors.Service, ledger *operatorpost.Ledger, line operatorLine) remindingConnector {
 	reminders := connectors.NewReminders()
 	return remindingConnector{reminders: reminders, Family: hosted.NewFamily(hosted.Needs{
 		Service:   service,
-		Voice:     connectorVoice{notices: notices},
-		Posts:     connectorPosts{notices: notices, ledger: ledger},
+		Voice:     line,
+		Posts:     connectorPosts{line: line, ledger: ledger},
 		Reminders: reminders,
 		Sessions:  func() []string { return []string{"alpha"} },
 		Texts:     clitext.NewMessages().External,

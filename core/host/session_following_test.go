@@ -73,6 +73,7 @@ func followedRegistry(t *testing.T, recorded state.Session, onArchive func(sessi
 		registry:  reg,
 		approvals: testApprovals(t),
 		sessions:  sessions,
+		line:      offlineLine{},
 		bridges:   idleBridges(options.Runtime),
 	})
 	if err != nil {

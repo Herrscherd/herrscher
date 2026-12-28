@@ -637,7 +637,7 @@ func TestALinkThatCannotBeRecordedIsStillWithdrawnAndTheOperatorIsTold(t *testin
 func TestASessionNoticeStaysOnTheEventStreamAndNeverReachesAGateway(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, _ := newOAuthAddRig(t, provider)
-	rig.notices.send("s1", ledgerUnreadable())
+	rig.sessions.notices.Announce("s1", ledgerUnreadable())
 	if !strings.Contains(strings.Join(rig.events.all(), "\n"), "unreadable") {
 		t.Fatalf("the event stream does not carry the notice: %q", rig.events.all())
 	}
@@ -713,8 +713,8 @@ func TestNoConversationOfAnyGatewayReceivesAHostNotice(t *testing.T) {
 	}
 	sessions := []string{"s1", "watch0", "watch1"}
 	for _, name := range sessions {
-		rig.notices.send(name, ledgerUnreadable())
-		rig.notices.send(name, contracts.Notice{Code: contracts.CodeConnectorLinkUnrecorded})
+		rig.sessions.notices.Announce(name, ledgerUnreadable())
+		rig.sessions.notices.Announce(name, contracts.Notice{Code: contracts.CodeConnectorLinkUnrecorded})
 	}
 	if got := len(rig.events.all()); got != 2*len(sessions) {
 		t.Fatalf("the event stream carried %d notices, want %d: the notices did not go through hub.announce", got, 2*len(sessions))

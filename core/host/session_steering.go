@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/session/mention"
 	"github.com/Herrscherd/herrscher/core/internal/session/oneshot"
 	"github.com/Herrscherd/herrscher/core/internal/session/queuecmd"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
@@ -23,13 +24,13 @@ func sessionSendLeaf(name func(string) contracts.Name, sessions *sessionTable) c
 	})
 }
 
-func queueNeeds(messages *clitext.Messages, lang languageSource, recorded sessionFinder, sessions *sessionTable) queuecmd.Needs {
+func queueNeeds(messages *clitext.Messages, lang languageSource, recorded sessionFinder, sessions *sessionTable, mentions mention.Resolver) queuecmd.Needs {
 	return queuecmd.Needs{
 		Messages: messages,
 		Language: lang,
 		Recorded: recordedIn(recorded),
 		Live:     &sessions.Table,
-		Mentions: sessions.mentionOf,
+		Mentions: mentions,
 	}
 }
 

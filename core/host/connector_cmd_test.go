@@ -111,7 +111,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	line := daemonLine{sessions: sessionTab, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English), store: st}}
 	carried := connectorWiring{messages: clitext.NewMessages(), lang: testLanguage(), store: st, line: line}.mount(reg, []connectors.Service{serve(connectorService(partDir, st, connector).WithPeerFamilies([]*contracts.Connector{connector}))})
 	journal := eventjournal.New(time.Now())
-	watch := sessioncmd.Watch(testSessionLeafNames(), watchNeeds(clitext.NewMessages(), st, journal))
+	watch := sessioncmd.Watch(testSessionLeafNames(), watchNeedsOf(st, journal))
 	if err = mountSessionFamily(reg, watch); err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	gateway := &operatorGateway{}
 	sessionTab.register(startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}))
 	sessionTab.notices = noticesHeardBy(journaled)
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, asked: desk, partDir: partDir, writes: policy, sessions: sessionTab, connectors: carried.commands, selfRestarts: newSelfRestarts(st)})
+	h := testHub(t, hubNeeds{store: st, reg: reg, asked: desk, partDir: partDir, writes: policy, sessions: sessionTab, connectors: carried.commands, selfRestarts: newSelfRestarts(st)})
 	socket := testSocketPath(t, "s1.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)

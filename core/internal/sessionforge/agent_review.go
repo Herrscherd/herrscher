@@ -62,8 +62,8 @@ type AgentVerdict struct {
 	Axes    string
 }
 
-// RequestReview starts a session of agent that reviews the pull request of the session name.
-func (d *Desk) RequestReview(ctx context.Context, name, agent string) (Reviewing, error) {
+// RequestReview has delegate start a session of agent that reviews the pull request of the session name.
+func (d *Desk) RequestReview(ctx context.Context, name, agent string, delegate Delegate) (Reviewing, error) {
 	d.reviewStarts.Lock()
 	defer d.reviewStarts.Unlock()
 	number, live, err := d.reviewable(ctx, name)
@@ -82,7 +82,7 @@ func (d *Desk) RequestReview(ctx context.Context, name, agent string) (Reviewing
 		return Reviewing{}, err
 	}
 	asked := forge.AgentReview{PullRequest: number, Agent: strings.TrimSpace(agent), Commit: head, State: forge.AgentReviewRunning}
-	reviewer, err := d.startReview(ctx, name, brief, asked)
+	reviewer, err := d.startReview(ctx, name, brief, asked, delegate)
 	return Reviewing{Reviewer: reviewer, Number: number}, err
 }
 
@@ -112,11 +112,11 @@ func (d *Desk) reviewable(ctx context.Context, name string) (int, contracts.Pull
 	return number, live, nil
 }
 
-func (d *Desk) startReview(ctx context.Context, name, brief string, asked forge.AgentReview) (string, error) {
+func (d *Desk) startReview(ctx context.Context, name, brief string, asked forge.AgentReview, delegate Delegate) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, d.needs.SpawnLimit)
 	defer cancel()
 	recorded := false
-	reviewer, err := d.needs.Delegate(ctx, contracts.DelegateRequest{FromSession: name, ToAgent: asked.Agent, Task: brief}, func(reviewer string) error {
+	reviewer, err := delegate(ctx, contracts.DelegateRequest{FromSession: name, ToAgent: asked.Agent, Task: brief}, func(reviewer string) error {
 		asked.Session = reviewer
 		asked.Incarnation = d.needs.Store.SessionIncarnation(reviewer)
 		asked.At = d.needs.Clock.Now()

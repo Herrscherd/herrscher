@@ -12,8 +12,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
-func withWarnBudget(limit time.Duration) hubOption {
-	return func(s *hubSetup) { s.hub.warnBudget = limit }
+func withWarnBudget(limit time.Duration) func(*hubNeeds) {
+	return func(needs *hubNeeds) { needs.warnBudget = limit }
 }
 
 func TestBlockedStopWithAFrozenJournalStaysWithinItsBound(t *testing.T) {
@@ -34,8 +34,7 @@ func TestBlockedStopWithAFrozenJournalStaysWithinItsBound(t *testing.T) {
 			warntest.Await(t, frozen.Entered, "the frozen journal never received a line")
 			warnings := warntest.NewGate(name)
 			t.Cleanup(warnings.Open)
-			h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
-			h.listen = listenBroken
+			h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget), func(needs *hubNeeds) { needs.listen = listenBroken })
 			reconciled := warntest.Background(func() { h.presence.Reconcile(t.Context()) })
 			warnings.AwaitWrite(t)
 			started := time.Now()

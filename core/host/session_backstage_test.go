@@ -90,9 +90,9 @@ func appendBackstage(t *testing.T, st *state.State, partDir, session string, ent
 func TestBackstageLetsAnOrdinaryAdmissionErrorPropagate(t *testing.T) {
 	h, partDir := backstageRulesHub(t)
 	boom := errors.New("autorisation indisponible")
-	sessions := &sessionTable{readAdmission: func(context.Context, string) error { return boom }}
+	refusing := func(context.Context, string) error { return boom }
 
-	if _, err := newBackstage(h.st, partDir, sessions).Read(context.Background(), "revue", 10); !errors.Is(err, boom) {
+	if _, err := newBackstage(h.st, partDir, refusing).Read(context.Background(), "revue", 10); !errors.Is(err, boom) {
 		t.Fatalf("backstage error = %v, want the ordinary admission error", err)
 	}
 }
@@ -100,7 +100,7 @@ func TestBackstageLetsAnOrdinaryAdmissionErrorPropagate(t *testing.T) {
 func TestBackstageWithoutAnAdmissionHidesEverything(t *testing.T) {
 	h, partDir := backstageRulesHub(t)
 
-	view, err := newBackstage(h.st, partDir, &sessionTable{}).Read(context.Background(), "revue", 10)
+	view, err := newBackstage(h.st, partDir, nil).Read(context.Background(), "revue", 10)
 	if err != nil {
 		t.Fatalf("backstage: %v", err)
 	}

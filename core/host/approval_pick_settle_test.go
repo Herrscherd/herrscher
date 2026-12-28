@@ -34,7 +34,7 @@ func TestHubPickRefusesAnApprovalAlreadySettled(t *testing.T) {
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 	mustAnswerApprovalPick(t, approvalTab, "alpha", approvalview.Pick(p.id, approvaldesk.Refused))
 
-	h := &hub{approvals: approvalTab, sessions: sessionTab}
+	h := testHub(t, hubNeeds{approvals: approvalTab, sessions: sessionTab})
 	if h.Pick("alpha", approvalview.Pick(p.id, approvaldesk.Once)) {
 		t.Fatal("hub.Pick accepted an approval already settled")
 	}
@@ -50,7 +50,7 @@ func TestHubPickRefusesAMalformedApprovalPick(t *testing.T) {
 	sessionTab.register(alpha)
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
-	h := &hub{approvals: approvalTab, sessions: sessionTab}
+	h := testHub(t, hubNeeds{approvals: approvalTab, sessions: sessionTab})
 	for _, value := range malformedPicks(p.id) {
 		if h.Pick("alpha", value) {
 			t.Fatalf("value %q: hub.Pick accepted a malformed approval pick", value)

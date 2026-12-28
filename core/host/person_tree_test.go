@@ -79,10 +79,10 @@ func TestACallerWithoutARoleGetsTheRefusalThePersonFamilyDeclares(t *testing.T) 
 	h := authzHubOver(t, roleLessInstallWithLinkedHuman(t), productionRegistry(t))
 	for _, args := range personLeaves() {
 		assertRefusedBeforeRunning(t, h, args, organisationcmd.ErrPersonNeedsOperator)
-		if _, err := h.authorize(context.Background(), args); !errors.Is(err, organisationcmd.ErrPersonNeedsOperator) {
+		if _, err := h.door.authorize(context.Background(), args); !errors.Is(err, organisationcmd.ErrPersonNeedsOperator) {
 			t.Fatalf("%v with no identity: err = %v, want organisationcmd.ErrPersonNeedsOperator", args[:2], err)
 		}
-		if _, err := h.authorize(WithLocalOperator(context.Background()), args); err != nil {
+		if _, err := h.door.authorize(WithLocalOperator(context.Background()), args); err != nil {
 			t.Fatalf("the local owner was refused %v on a role-less install: %v", args[:2], err)
 		}
 	}
@@ -91,7 +91,7 @@ func TestACallerWithoutARoleGetsTheRefusalThePersonFamilyDeclares(t *testing.T) 
 func TestAChatIdentityWithoutRoleIsToldItsRoleDoesNotAllowAPersonLeaf(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
 	unroledGateway(t, st)
-	h := withPersonFamily(t, chatHub(t, st))
+	h := withPersonFamily(t, authzHub(t, st))
 	_, err := h.Dispatch(contracts.WithPrincipal(context.Background(), linkedChatIdentity), []string{nsPerson, "list"})
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("the refusal gave %v, want ErrAccessRefused", err)
@@ -107,7 +107,7 @@ func TestARoleLessInstallAdmitsALinkedHumanOnAMountedLeafThatDeclaresNoRoleRefus
 	if facts, mounted := h.reg.Index().Mounted(args[:2]); !mounted || facts.RoleRefusal != "" {
 		t.Fatalf("env set is not a mounted leaf without a role refusal, the test proves nothing: %+v", facts)
 	}
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args); err != nil {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args); err != nil {
 		t.Fatalf("a linked human on a role-less install was refused a mounted leaf that declares no role refusal: %v", err)
 	}
 }

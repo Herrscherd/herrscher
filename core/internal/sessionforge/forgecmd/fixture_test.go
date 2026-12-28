@@ -35,10 +35,15 @@ func commandNeeds(needs sessionforge.Needs) forgecmd.Needs {
 		Listed:         func(context.Context, string) bool { return true },
 		Close:          func(context.Context, string) error { return nil },
 		Clone:          func(context.Context, string, string) (string, error) { return "", nil },
+		Delegate:       refuseDelegation,
 		Trust:          func() reviewloop.Trust { return reviewloop.NewTrust(nil) },
 		Limit:          exchangeLimit,
 		SpawnLimit:     exchangeLimit,
 	}
+}
+
+func refuseDelegation(context.Context, contracts.DelegateRequest, func(string) error) (string, error) {
+	return "", sessionforge.ErrNoCoordinator
 }
 
 func mounted(t *testing.T, needs forgecmd.Needs) *cli.Registry {

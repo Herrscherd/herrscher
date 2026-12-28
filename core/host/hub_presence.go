@@ -3,35 +3,37 @@ package host
 import (
 	"context"
 	"log/slog"
-	"maps"
-	"slices"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/daemonlink"
-	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/session/presence"
+	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 )
 
-func (h *hub) newPresence(bridges presence.Bridges, recorded sessionstore.Presence, stopped <-chan struct{}) *presence.Keeper {
-	recorded.Records = sessionstore.Records{Store: h.st, Writes: h.sessions.persists}
-	recorded.Open = h.openSession
+func newPresence(voice hostVoice, needs hubNeeds, sink *warnsink.Sink, pushes *sessiongit.TurnPushes, open func(context.Context, state.Session) (presence.Room, error)) *presence.Keeper {
 	return presence.New(presence.Needs{
-		Sessions:         recorded,
-		Bridges:          bridges,
-		Surroundings:     sessionSurroundings{hub: h},
-		Persists:         h.sessions.persists,
-		Sink:             h.sink,
-		Messages:         h.messages,
-		SessionLanguage:  h.languages.ofSession,
-		OperatorLanguage: h.languages.operator,
+		Sessions: sessionstore.Presence{
+			Records:  sessionstore.Records{Store: needs.store, Writes: needs.sessions.persists},
+			Machines: needs.machines,
+			Claim:    needs.claim,
+			Open:     open,
+		},
+		Bridges:          needs.bridges,
+		Surroundings:     sessionSurroundings{pushes: pushes, sessions: needs.sessions, cohorts: needs.cohorts},
+		Persists:         needs.sessions.persists,
+		Sink:             sink,
+		Messages:         voice.messages,
+		SessionLanguage:  voice.languages.ofSession,
+		OperatorLanguage: voice.languages.operator,
 		Log:              slog.Default(),
-		Grace:            h.teardownGrace,
-		WarnBudget:       h.warnBudget,
-		Stopped:          stopped,
+		Grace:            needs.teardownGrace,
+		WarnBudget:       needs.warnBudget,
+		Stopped:          needs.stopped,
 	})
 }
 
@@ -56,15 +58,5 @@ func withDeclaredBound(ctx context.Context, bound time.Duration) (context.Contex
 
 func (h *hub) closeAndRemoveSockets() error {
 	h.presence.Close()
-	return daemonsocket.RemoveFiles(h.socketPaths()...)
-}
-
-func (h *hub) socketPaths() []string {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	paths := []string{daemonlink.CommandPath(h.runtime, h.instanceID), daemonlink.EventsPath(h.runtime, h.instanceID)}
-	for _, session := range slices.Collect(maps.Keys(h.listenedSessions)) {
-		paths = append(paths, daemonlink.SessionCommandPath(h.runtime, h.instanceID, session), control.SocketPath(h.runtime, h.instanceID, session))
-	}
-	return paths
+	return daemonsocket.RemoveFiles(h.rooms.socketPaths()...)
 }

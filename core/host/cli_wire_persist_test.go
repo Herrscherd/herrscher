@@ -89,8 +89,7 @@ func requireTheStopAwaitsTheWriteOf(t *testing.T, wired func(world wiredWrites) 
 	sessions := idleTable()
 	warnings := &warntest.Buffer{}
 	call := wired(wiredWrites{store: st, supervisor: sup, sessions: sessions, layout: layout})
-	h := newHub(st, sup, nil, t.TempDir(), nil, nil, testApprovals(t), sessions, config.PluginWritesAllow, withWarnings(warnings), withTeardownGrace(grace))
-	h.runtime = layout
+	h := newHub(hubNeeds{store: st, bridges: sup, partDir: t.TempDir(), approvals: testApprovals(t), sessions: sessions, writes: config.PluginWritesAllow, warnings: warnings, teardownGrace: grace, runtime: layout})
 
 	gate.armed.Store(true)
 	done := make(chan struct{})

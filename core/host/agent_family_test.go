@@ -126,7 +126,7 @@ func TestASessionAndAStewardReadAgentsAndPutACreateToTheOperator(t *testing.T) {
 	}{{"revue", authz.Agent()}, {"autre", authz.Agent()}, {"lead", authz.Steward()}}
 	for _, session := range sessions {
 		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session.name))
-		if _, err := h.authorize(ctx, []string{nsAgent, "list"}); err != nil {
+		if _, err := h.door.authorize(ctx, []string{nsAgent, "list"}); err != nil {
 			t.Fatalf("session %q was refused agent list through the hub: %v", session.name, err)
 		}
 	}
@@ -135,7 +135,7 @@ func TestASessionAndAStewardReadAgentsAndPutACreateToTheOperator(t *testing.T) {
 		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session.name))
 		kind, typed := hubRefusal(ctx, h, create)
 		if session.holder == authz.Steward() {
-			if _, err := h.authorize(ctx, create); err != nil {
+			if _, err := h.door.authorize(ctx, create); err != nil {
 				t.Fatalf("steward %q was refused agent create through the hub: %v", session.name, err)
 			}
 			continue

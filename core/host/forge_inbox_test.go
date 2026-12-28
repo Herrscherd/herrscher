@@ -49,7 +49,7 @@ func anaAs(holder authz.Holder) context.Context {
 func inboxSessions(caller context.Context, t *testing.T) []string {
 	t.Helper()
 	st := twoPersonState(t)
-	res, err := deskRegistry(t, st, sessionforgetest.Needs(st, nil)).Dispatch(caller, []string{nsSession, "pr", "inbox", "--json"})
+	res, err := deskRegistry(t, st, sessionforgetest.Needs(st, nil), nil).Dispatch(caller, []string{nsSession, "pr", "inbox", "--json"})
 	if err != nil {
 		t.Fatalf("inbox: %v", err)
 	}

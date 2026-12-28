@@ -35,7 +35,7 @@ func issueTriggerOpener(forges *hosted.Families) issuetrigger.Opener {
 }
 
 type forgeCloner struct {
-	forges func() *hosted.Families
+	forges *hosted.Families
 	store  *state.State
 	clone  func(context.Context, contracts.ForgeCredentials, string, string) (string, error)
 }
@@ -43,7 +43,7 @@ type forgeCloner struct {
 func (c forgeCloner) ForgeName() string { return forgeport.Name() }
 
 func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string, error) {
-	service, ok := c.forges().Forge()
+	service, ok := c.forges.Forge()
 	if !ok {
 		return "", contracts.ErrForgeNotConnected
 	}

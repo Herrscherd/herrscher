@@ -324,15 +324,13 @@ func goldenProbeShape(reg *cli.Registry, path []string, name string) (bool, stri
 }
 
 type dispatchProbe struct {
-	ran       bool
-	restarter bool
+	ran bool
 }
 
 func (p *dispatchProbe) install(reg *cli.Registry) {
 	reg.Intercept(nil, func(contracts.Facts, cli.Runner) cli.Runner {
-		return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+		return func(context.Context, contracts.Input) (contracts.Result, error) {
 			p.ran = true
-			_, p.restarter = restarterFrom(ctx)
 			return contracts.DataResult("golden"), nil
 		}
 	})
@@ -349,8 +347,8 @@ func goldenDispatchLines(t *testing.T, reg *cli.Registry, keys []string, paths m
 	for _, key := range keys {
 		*probe = dispatchProbe{}
 		_, err := h.Dispatch(ctx, paths[key])
-		lines = append(lines, fmt.Sprintf("dispatch\t%s\tran=%t\trestarter=%t\terr=%s",
-			key, probe.ran, probe.restarter, goldenErrorType(err)))
+		lines = append(lines, fmt.Sprintf("dispatch\t%s\tran=%t\terr=%s",
+			key, probe.ran, goldenErrorType(err)))
 		*probe = dispatchProbe{}
 		bogus := append(slices.Clone(paths[key]), "--golden-unknown-flag")
 		_, err = h.Dispatch(ctx, bogus)
@@ -530,7 +528,7 @@ func goldenRefusalName(kind authz.RefusalKind) string {
 func declaredOwnerMayWatch(t *testing.T) bool {
 	t.Helper()
 	h, _ := ownedHub(t)
-	return h.mayWatchEvents(h.gate().Identified(authz.Principal{ID: declaredOwner}))
+	return h.door.mayWatchEvents(h.door.gate().Identified(authz.Principal{ID: declaredOwner}))
 }
 
 func goldenParseLines(t *testing.T, reg *cli.Registry, keys []string, paths map[string][]string, byKey map[string]mountedCommand) []string {

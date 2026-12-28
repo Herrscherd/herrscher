@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/mention"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -19,6 +20,7 @@ import (
 
 type relayFixture struct {
 	table  *sessionTable
+	routed mention.Resolver
 	lead   *live.Session
 	worker *live.Session
 	sent   []recordedSend
@@ -40,9 +42,9 @@ func newConfiguredRelayFixture(t *testing.T, st *state.State, configure func(lea
 	fx := &relayFixture{}
 	h := mentionHub(t, st, &fx.sent)
 	fx.table = newSessionTable(tableNeeds{messages: clitext.NewMessages(), language: fixedLanguageSource(i18n.English)})
-	fx.table.routes = h.routeMention
-	lead := driverNeeds{name: "lead", publish: func(event contracts.Event) { fx.events = append(fx.events, event) }, relay: fx.table.relayFrom("lead"), cursors: st}
-	worker := driverNeeds{name: "worker", relay: fx.table.relayFrom("worker")}
+	fx.routed = h.mentions.route
+	lead := driverNeeds{name: "lead", publish: func(event contracts.Event) { fx.events = append(fx.events, event) }, relay: fx.table.relayFrom("lead", fx.routed), cursors: st}
+	worker := driverNeeds{name: "worker", relay: fx.table.relayFrom("worker", fx.routed)}
 	configure(&lead, &worker)
 	fx.lead, fx.worker = testDriver(lead), testDriver(worker)
 	fx.table.register(fx.lead)
@@ -52,12 +54,12 @@ func newConfiguredRelayFixture(t *testing.T, st *state.State, configure func(lea
 
 func (fx *relayFixture) fromLead(t *testing.T, inbound contracts.Inbound) (string, bool, error) {
 	t.Helper()
-	return fx.table.relayFrom("lead")(t.Context(), inbound)
+	return fx.table.relayFrom("lead", fx.routed)(t.Context(), inbound)
 }
 
 func (fx *relayFixture) editQueued(t *testing.T, id, text string) error {
 	t.Helper()
-	_, err := runQueue(contracts.WithPrincipal(t.Context(), "chat:1"), t, fx.table, "edit", "--name", "lead", "--id", id, "--text", text)
+	_, err := runRoutedQueue(contracts.WithPrincipal(t.Context(), "chat:1"), t, fx.table, fx.routed, "edit", "--name", "lead", "--id", id, "--text", text)
 	return err
 }
 

@@ -12,7 +12,7 @@ type View struct {
 
 // View returns where a session stands, and whether it takes part in a coordination at all.
 func (c *Coordinator) View(name string) (View, bool) {
-	if join, leads := c.cohorts.join(name); leads {
+	if join, leads := c.Cohorts.join(name); leads {
 		return View{
 			Role:     roleLead,
 			Lead:     name,

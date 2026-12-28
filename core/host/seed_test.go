@@ -165,7 +165,7 @@ func TestAOneShotIsForwardedToTheLiveCoordinator(t *testing.T) {
 	layout := testRuntime(t)
 	daemon := &answeringDaemon{reply: "réponse live"}
 
-	desk := oneShotDesk{layout: layout, instID: "instance-test", forward: daemon.forwarder}
+	desk := oneShotDesk{layout: layout, instID: "instance-test", forward: daemon.forwarder()}
 	got, err := desk.Ask(t.Context(), sessioncmd.OneShot{Session: "orchestrator", Task: "lecture seule", TurnID: "turn-test"})
 	if err != nil {
 		t.Fatalf("Ask: %v", err)

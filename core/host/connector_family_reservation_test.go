@@ -153,7 +153,7 @@ func TestAConnectorRefusedForAReservedFamilyIsWarnedWithItsReasonInBothLanguages
 	for _, tc := range cases {
 		var warn bytes.Buffer
 		options := Options{Connectors: []*contracts.Connector{connectorstest.New(t, "help").Connector()}, Warnings: &warn, Language: tc.lang, DefaultLanguage: tc.lang}
-		if accepted := options.acceptedConnectors(nil, clitext.NewMessages()); len(accepted) != 0 {
+		if accepted := options.acceptedConnectors(clitext.NewMessages()); len(accepted) != 0 {
 			t.Fatalf("the connector in a reserved family was hosted in %v: %d", tc.lang, len(accepted))
 		}
 		if !strings.Contains(warn.String(), tc.want) {

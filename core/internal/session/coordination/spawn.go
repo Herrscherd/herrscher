@@ -41,7 +41,7 @@ func (c *Coordinator) spawn(ctx context.Context, work assignment) (string, error
 	if err != nil {
 		return "", c.failure(err, clitext.CoordinationWrap)
 	}
-	c.cohorts.unmarkOrphan(worker)
+	c.Cohorts.unmarkOrphan(worker)
 	if err := c.Sessions.Create(ctx, Worker{
 		Name:    worker,
 		Project: work.from.Project,
@@ -125,6 +125,6 @@ func (c *Coordinator) abandon(ctx context.Context, worker string, cause error) e
 		return cause
 	}
 	orphan, _ := c.find(worker)
-	c.cohorts.markOrphan(worker, orphan.Incarnation)
+	c.Cohorts.markOrphan(worker, orphan.Incarnation)
 	return &OrphanedSessionError{Session: worker, seed: cause, rollback: err}
 }

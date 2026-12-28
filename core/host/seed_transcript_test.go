@@ -36,14 +36,8 @@ func TestDaemonSeedPersistsTheUserAndAssistantTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	sup := idleSupervisor(ctx, t)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: statePath}, st, approvalTab, sessionTab)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
-	h.asked = consentOver(st, approvalTab)
-	h.seedBackend = func(context.Context, state.Session) (contracts.Backend, error) {
+	h := servedTestHub(ctx, t, Options{Runtime: testRuntime(t), StatePath: statePath}, hubNeeds{store: st, bridges: sup, partDir: partDir, approvals: approvalTab, sessions: sessionTab, writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t), asked: consentOver(st, approvalTab)})
+	h.seeds.backend = func(context.Context, state.Session) (contracts.Backend, error) {
 		return plainSeedBackend{}, nil
 	}
 

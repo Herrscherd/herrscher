@@ -3,199 +3,26 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
-	"net"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
-	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
-	"github.com/Herrscherd/herrscher/core/internal/access/admission"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
-	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
-	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
-	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
-	"github.com/Herrscherd/herrscher/core/internal/metrics"
-	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
-	"github.com/Herrscherd/herrscher/core/internal/session/budget"
-	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/presence"
-	"github.com/Herrscherd/herrscher/core/internal/session/trail"
-	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
-	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
-	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
-	"github.com/Herrscherd/herrscher/core/internal/state/sessionview"
-	"github.com/Herrscherd/herrscher/core/internal/transcripts"
-	"github.com/Herrscherd/herrscher/core/internal/warnsink"
-	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/service"
-	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 const defaultTeardownGrace = service.StopTeardownGrace
-
-type hub struct {
-	turnPushes  *sessiongit.TurnPushes
-	forges      *hosted.Families
-	mentions    mentionReader
-	languages   spokenLanguages
-	st          *state.State
-	gws         []Deps
-	connectors  *connectorcmd.Mounted
-	writes      config.PluginWrites
-	partDir     string
-	reg         *cli.Registry
-	metrics     *metrics.Registry
-	deviceSpans commandExporter
-	now         func() time.Time
-	warnings    io.Writer
-	messages    *clitext.Messages
-	log         *slog.Logger
-
-	sink     *warnsink.Sink
-	presence *presence.Keeper
-
-	coordinator *coordination.Coordinator
-	shells      *shellWatch
-
-	budget *budget.Budget
-
-	voices *agent.Directory
-	agents *agent.Store
-
-	instanceID string
-	runtime    runtimedir.Layout
-
-	mu               sync.Mutex
-	listenedSessions map[string]struct{}
-	teardownGrace    time.Duration
-	warnBudget       time.Duration
-	listen           func(ctx context.Context, path string) (net.Listener, error)
-	trail            *trail.Trail
-	checkpoints      checkpointTaker
-	seedBackend      func(context.Context, state.Session) (contracts.Backend, error)
-	models           *modelcatalog.Discovery
-
-	approvals    *approvaldesk.Desk
-	accessAsked  func(questionID string) bool
-	sessions     *sessionTable
-	infos        *sessionview.Infos
-	asked        *consent.Broker
-	selfRestarts *admission.Restarts
-}
-
-type hubSetup struct {
-	hub      *hub
-	stopped  <-chan struct{}
-	recorded sessionstore.Presence
-}
-
-type hubOption func(*hubSetup)
-
-func withWarnings(w io.Writer) hubOption {
-	return func(s *hubSetup) { s.hub.warnings = w }
-}
-
-func withLanguages(languages spokenLanguages) hubOption {
-	return func(s *hubSetup) { s.hub.languages = languages }
-}
-
-func withShells(shells *shellWatch) hubOption {
-	return func(s *hubSetup) { s.hub.shells = shells }
-}
-
-func withLifetime(ctx context.Context) hubOption {
-	return func(s *hubSetup) { s.stopped = ctx.Done() }
-}
-
-func withForges(forges *hosted.Families) hubOption {
-	return func(s *hubSetup) { s.hub.forges = forges }
-}
-
-func withMentions(mentions mentionReader) hubOption {
-	return func(s *hubSetup) { s.hub.mentions = mentions }
-}
-
-func withAccess(access *connection.Access) hubOption {
-	return func(s *hubSetup) { s.hub.accessAsked = access.Asked }
-}
-
-func withInfos(infos *sessionview.Infos) hubOption {
-	return func(s *hubSetup) { s.hub.infos = infos }
-}
-
-func withResumeClaims(claim func(lifecycle.Session) (func(), error)) hubOption {
-	return func(s *hubSetup) { s.recorded.Claim = claim }
-}
-
-func withModels(models *modelcatalog.Discovery) hubOption {
-	return func(s *hubSetup) { s.hub.models = models }
-}
-
-func withMachines(machines sessionstore.Machines) hubOption {
-	return func(s *hubSetup) { s.recorded.Machines = machines }
-}
-
-func withTeardownGrace(grace time.Duration) hubOption {
-	return func(s *hubSetup) { s.hub.teardownGrace = grace }
-}
-
-func noResumeClaim(lifecycle.Session) (func(), error) {
-	return func() {}, nil
-}
-
-func (h *hub) bindSessionState() {
-	h.trail = h.openTrail()
-	h.checkpoints = newRewindDesk(h.st, h.sessions, h.models)
-	if h.shells == nil {
-		h.shells = newShellWatch(h.st)
-	}
-	if h.st != nil {
-		h.st.OnSessionRenamed(func(oldName, newName string) { h.presence.Renamed(oldName, newName) })
-	}
-}
-
-func newHub(store *state.State, bridges presence.Bridges, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvaldesk.Desk, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
-	created := &hub{log: slog.Default(), st: store, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, listenedSessions: make(map[string]struct{}), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, writes: writes, turnPushes: sessiongit.NewTurnPushes(sessionCheckouts{store: store}, sessionRemoteLimit, slog.Default())}
-	sessions.readAdmission = created.admitTranscriptRead
-	sessions.routes = created.routeMention
-	created.languages.store = store
-	setup := &hubSetup{hub: created, recorded: sessionstore.Presence{Claim: noResumeClaim}}
-	for _, opt := range opts {
-		opt(setup)
-	}
-	created.bindSessionState()
-	created.sink = warnsink.New(created.warnings, warnsink.Lines{Lost: created.lostWarningLine, StillRunning: created.writeStillRunningLine}, slog.Default(), created.warnBudget)
-	created.warnings = created.sink
-	created.presence = created.newPresence(bridges, setup.recorded, setup.stopped)
-	return created
-}
-
-func (h *hub) lostWarningLine(lost int) string {
-	return h.messages.For(h.languages.operator()).Text(clitext.WarnWarningsDropped, map[string]any{clitext.ParamCount: lost})
-}
-
-func (h *hub) writeStillRunningLine() string {
-	return h.messages.For(h.languages.operator()).Text(clitext.WarnWriteStillRunning, nil)
-}
 
 func (h *hub) operatorCommands() asOperator {
 	return asOperator{disp: h, lang: h.languages.operator, messages: h.messages}
@@ -214,9 +41,9 @@ func (h *hub) WantsJSON(args []string) bool {
 }
 
 func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, error) {
-	route, routed, err := h.mentionRouteOf(ctx, args)
+	route, routed, err := h.mentions.routeOf(ctx, args)
 	if err != nil {
-		return contracts.Result{}, h.refusedDispatch(ctx, args, err)
+		return contracts.Result{}, h.door.refusedDispatch(ctx, args, err)
 	}
 	if !routed {
 		return h.dispatchArgs(ctx, args)
@@ -224,69 +51,23 @@ func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, er
 	if _, err := h.dispatchArgs(ctx, route.args); err != nil {
 		return contracts.Result{}, err
 	}
-	return h.mentionAck(ctx, route.child), nil
+	return h.mentions.ack(ctx, route.child), nil
 }
 
 func (h *hub) dispatchArgs(ctx context.Context, args []string) (contracts.Result, error) {
-	admitted, err := h.authorize(ctx, args)
+	admitted, err := h.door.authorize(ctx, args)
 	if err != nil {
-		return contracts.Result{}, h.refusedDispatch(ctx, args, err)
+		return contracts.Result{}, h.door.refusedDispatch(ctx, args, err)
 	}
 	res, runErr := h.dispatchAuthorized(authz.WithHolder(ctx, admitted.Holder), args)
 	if admitted.Session != "" {
-		h.announceSelfRun(admitted, runErr)
+		h.door.announceSelfRun(admitted, runErr)
 	}
-	return res, h.refusedTakenName(ctx, runErr)
-}
-
-func (h *hub) announceSelfRun(admitted admission.Grant, runErr error) {
-	subject := clippedSubject(admitted.Subject)
-	if runErr == nil {
-		h.announce(admitted.Session, selfRanNotice(admitted.Means, subject))
-		return
-	}
-	if admitted.Restarts && h.st != nil {
-		if err := h.st.ForgetRestartResume(admitted.Session); err != nil {
-			slog.Warn("self restart: the resume of a failed restart was not dropped", "session", admitted.Session, "err", err)
-		}
-	}
-	h.announce(admitted.Session, selfFailedNotice(admitted.Means, subject, runErr.Error()))
-}
-
-func selfRanNotice(means admission.Means, subject string) contracts.Notice {
-	return contracts.Notice{Code: selfRanCode(means), Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, subject)}}
-}
-
-func selfFailedNotice(means admission.Means, subject, detail string) contracts.Notice {
-	return contracts.Notice{Code: selfFailedCode(means), Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, subject), contracts.Text(clitext.ParamDetail, detail)}}
-}
-
-func selfRanCode(means admission.Means) contracts.Code {
-	switch means {
-	case admission.Asked:
-		return contracts.CodeSelfToolsRanAsked
-	case admission.Steward:
-		return contracts.CodeSelfToolsRanSteward
-	case admission.Direct:
-	}
-	return contracts.CodeSelfToolsRanDirect
-}
-
-func selfFailedCode(means admission.Means) contracts.Code {
-	switch means {
-	case admission.Asked:
-		return contracts.CodeSelfToolsFailedAsked
-	case admission.Steward:
-		return contracts.CodeSelfToolsFailedSteward
-	case admission.Direct:
-	}
-	return contracts.CodeSelfToolsFailedDirect
+	return res, h.door.refusedTakenName(ctx, runErr)
 }
 
 func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.Result, error) {
-	ctx = withOneShotSeedRuntime(ctx, h.daemonSeedRuntime)
-	ctx = withLauncher(ctx, h)
-	ctx = lifecycle.WithCloseGuard(withRestarter(ctx, h.presence), h.presence)
+	ctx = lifecycle.WithCloseGuard(ctx, h.presence)
 
 	if !h.reconciles(args) {
 		return h.dispatchBounded(ctx, args)
@@ -310,36 +91,6 @@ func (h *hub) reconciles(args []string) bool {
 	return !mounted || facts.Reconciled
 }
 
-func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
-	oneShot := h.sessions.oneShotPersists()
-	left := h.trail.Under(oneShot)
-	return oneShotSeedRuntime{
-		warnings:        h.warnings,
-		messages:        h.messages,
-		sessionLanguage: h.languages.session,
-		publish:         h.sessions.notices.Publish,
-		backend:         h.seedBackend,
-		models:          h.models,
-		sessions:        h.sessions,
-		turnWaits:       h.sessions.turnWaits,
-		asked:           h.asked,
-		persists:        oneShot,
-		memories:        h.sessions.memories,
-		recordUsage: func(ctx context.Context, sess state.Session, records []usage.Record) {
-			h.recordUsageWith(ctx, oneShot, sess, records)
-		},
-		resume:        left.KeepToken,
-		clearTaskDone: left.ReopenTask,
-		record: func(session string, entry transcripts.Entry) error {
-			err := left.Write(session, entry)
-			if err != nil {
-				warnLiveCaused(h.messages, h.warnings, h.languages.session(session), err, clitext.WarnSessionSeedTranscript, map[string]any{clitext.ParamName: session})
-			}
-			return err
-		},
-	}
-}
-
 func (h *hub) Create(ctx context.Context, spec contracts.CreateSession) (contracts.Result, error) {
 	return h.create(ctx, spec, "", "")
 }
@@ -349,7 +100,7 @@ func (h *hub) CreateCoordinated(ctx context.Context, spec contracts.CreateSessio
 }
 
 func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, model string) (contracts.Result, error) {
-	guest, err := h.admitCreate(ctx, spec.Name)
+	guest, err := h.door.admitCreate(ctx, spec.Name)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -361,22 +112,7 @@ func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, 
 	res, err := h.reconciling(ctx, h.reg.DeclaredBound(createPath), func(runCtx context.Context) (contracts.Result, error) {
 		return h.reg.Run(runCtx, createPath, contracts.Input{Args: args})
 	})
-	return res, h.refusedTakenName(ctx, err)
-}
-
-func (h *hub) refusedTakenName(ctx context.Context, err error) error {
-	if _, converted := errors.AsType[*cli.AccessRefusedError](err); converted {
-		return err
-	}
-	taken, found := errors.AsType[*lifecycle.ExistsError](err)
-	if !found || !admission.FromChat(ctx) {
-		return err
-	}
-	owner := h.st.PersonOfSession(taken.Name)
-	if owner != "" && owner == accessview.Of(h.st).Acting(authz.PrincipalFrom(ctx)) {
-		return err
-	}
-	return h.chat().Hidden(ctx, taken.Name, clitext.AccessRefusalNameTaken, err)
+	return res, h.door.refusedTakenName(ctx, err)
 }
 
 func guestSpec(spec contracts.CreateSession) contracts.CreateSession {
@@ -483,7 +219,7 @@ func (h *hub) Submit(name string, inbound contracts.Inbound) bool {
 	if !authored {
 		return false
 	}
-	reservation, err := h.admitBot(ctx, name, inbound)
+	reservation, err := h.bots.admitBot(ctx, name, inbound)
 	if err != nil {
 		return false
 	}
@@ -491,7 +227,7 @@ func (h *hub) Submit(name string, inbound contracts.Inbound) bool {
 }
 
 func (h *hub) Send(ctx context.Context, name string, inbound contracts.Inbound) error {
-	reservation, err := h.admitBot(ctx, name, inbound)
+	reservation, err := h.bots.admitBot(ctx, name, inbound)
 	if err != nil {
 		return err
 	}
@@ -502,7 +238,7 @@ func (h *hub) Send(ctx context.Context, name string, inbound contracts.Inbound) 
 }
 
 func (h *hub) deliver(ctx context.Context, name string, inbound contracts.Inbound) error {
-	route, routed, err := h.routeMention(ctx, name, inbound.Text, len(inbound.Attachments) > 0)
+	route, routed, err := h.mentions.route(ctx, name, inbound.Text, len(inbound.Attachments) > 0)
 	if err != nil {
 		return err
 	}
@@ -510,7 +246,7 @@ func (h *hub) deliver(ctx context.Context, name string, inbound contracts.Inboun
 		inbound.Text = route.Text
 		return h.sessions.SubmitRouted(ctx, name, route.Child, inbound)
 	}
-	if err := h.admitChat(ctx, name); err != nil {
+	if err := h.door.admitChat(ctx, name); err != nil {
 		return err
 	}
 	if err := h.sessions.Submit(context.WithoutCancel(ctx), name, inbound); err != nil {

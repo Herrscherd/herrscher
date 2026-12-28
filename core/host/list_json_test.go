@@ -13,7 +13,7 @@ import (
 
 func TestScheduleListJSONCarriesEachDefinition(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	reg := testScheduleRegistry(t, st, nil)
+	reg := testScheduleRegistry(t, st, serving{})
 	if err := st.PutSchedule(schedule.Schedule{
 		Name: "digest", Session: "live", Every: "24h", Task: "summarise",
 		CreatedAt: time.Now().Add(-time.Hour).UTC().Format(time.RFC3339),
@@ -35,7 +35,7 @@ func TestScheduleListJSONCarriesEachDefinition(t *testing.T) {
 
 func TestScheduleListJSONIsAnEmptyArrayWhenThereIsNothing(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	reg := testScheduleRegistry(t, st, nil)
+	reg := testScheduleRegistry(t, st, serving{})
 	out, err := dispatchText(context.Background(), reg, []string{"schedule", "list", "--json"})
 	if err != nil {
 		t.Fatalf("schedule list --json: %v", err)

@@ -176,7 +176,7 @@ func (needs Needs) edit(ctx context.Context, input contracts.Input) (contracts.R
 		return contracts.Result{}, needs.refusal(turnqueue.ErrNotWaiting, messageID)
 	}
 	text := input.Get(paramText)
-	route, routed, err := needs.Mentions(ctx, name, text, session.Backlog.CarriesAttachments(messageID))
+	route, routed, err := needs.mentioned(ctx, name, text, session.Backlog.CarriesAttachments(messageID))
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -188,6 +188,13 @@ func (needs Needs) edit(ctx context.Context, input contracts.Input) (contracts.R
 		return contracts.Result{}, needs.refusal(err, messageID)
 	}
 	return cli.Data(needs.Messages.For(needs.Language()).Text(clitext.QueueEdited, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
+}
+
+func (needs Needs) mentioned(ctx context.Context, name, text string, attached bool) (mention.Route, bool, error) {
+	if needs.Mentions == nil {
+		return mention.Route{}, false, nil
+	}
+	return needs.Mentions(ctx, name, text, attached)
 }
 
 func (needs Needs) refusal(err error, messageID string) error {

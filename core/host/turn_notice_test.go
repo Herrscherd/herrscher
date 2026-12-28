@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/trail"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -18,13 +17,13 @@ func interruptedTurnTranscript(t *testing.T) string {
 	if err := transcripts.Append(discardLogger(), transcripts.Path(partDir, "main"), transcripts.Entry{Role: "user", Text: "hi"}); err != nil {
 		t.Fatal(err)
 	}
-	h.trail.Announce("main", trail.Marks{Interrupted: "turn-1"})
+	h.records.trail.Announce("main", trail.Marks{Interrupted: "turn-1"})
 	return partDir
 }
 
 func TestInterruptedTurnScrollbackLineCarriesTheNotice(t *testing.T) {
 	partDir := interruptedTurnTranscript(t)
-	h := testHub(t, &hub{messages: clitext.NewMessages(), partDir: partDir, infos: testInfos(nil, partDir)})
+	h := testHub(t, hubNeeds{partDir: partDir, infos: testInfos(nil, partDir)})
 
 	lines := h.Scrollback("main")
 	if len(lines) != 2 {

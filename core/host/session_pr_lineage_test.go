@@ -15,16 +15,16 @@ func TestSessionPRReviewersAndCommitsRefuseACallerOutsideItsLineage(t *testing.T
 		{Name: "worker", Parent: "lead"},
 		{Name: "stranger"},
 	}, nil)
-	reg := deskRegistry(t, st, sessionforgetest.Needs(st, nil))
+	reg := deskRegistry(t, st, sessionforgetest.Needs(st, nil), nil)
 	h := authzHubOver(t, st, reg)
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
 	for _, verb := range []string{"reviewers", "commits"} {
 		for _, format := range [][]string{nil, {"--json"}} {
 			base := append([]string{"session", "pr", verb}, format...)
-			if _, err := h.authorize(ctx, append(append([]string{}, base...), "--name", "worker")); err != nil {
+			if _, err := h.door.authorize(ctx, append(append([]string{}, base...), "--name", "worker")); err != nil {
 				t.Fatalf("lead was refused %s of its subtree with %v: %v", verb, format, err)
 			}
-			if _, err := h.authorize(ctx, append(append([]string{}, base...), "--name", "stranger")); err == nil {
+			if _, err := h.door.authorize(ctx, append(append([]string{}, base...), "--name", "stranger")); err == nil {
 				t.Fatalf("lead must not read %s of a session it did not delegate with %v", verb, format)
 			}
 		}

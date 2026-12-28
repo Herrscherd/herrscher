@@ -28,36 +28,11 @@ type agentLookup interface {
 	List() ([]agent.Agent, error)
 }
 
-type coordinatorSlot struct {
-	coord *coordination.Coordinator
-}
-
-func (s *coordinatorSlot) commanded() (coordinationcmd.Coordinator, error) {
-	if s.coord == nil {
-		return nil, errCoordinationNoCoordinator
-	}
-	return s.coord, nil
-}
-
-func (s *coordinatorSlot) view(session string) (coordination.View, bool) {
-	if s.coord == nil {
-		return coordination.View{}, false
-	}
-	return s.coord.View(session)
-}
-
-func (s *coordinatorSlot) seedForwarder(layout RuntimeLayout) seedCommandForwarder {
-	if s.coord != nil {
-		return nil
-	}
-	return forwarderFor(layout)
-}
-
-func wireCoordination(hubCore *hub, deps hostDeps, store *state.State, sessions *sessionTable) {
+func newCoordinator(sessionsOf *hub, cohorts *coordination.Cohorts, deps *hostEngines, store *state.State, sessions *sessionTable) *coordination.Coordinator {
 	modes := postureview.Modes{Store: store, Gates: ungatedBackend}
-	coord := coordination.New(coordination.Needs{
-		Messages:  hubCore.messages,
-		Sessions:  coordinationview.Sessions{Recorded: store, Lifecycle: hubCore, SetDone: store.SetTaskDone},
+	return coordination.New(coordination.Needs{
+		Messages:  sessionsOf.messages,
+		Sessions:  coordinationview.Sessions{Recorded: store, Lifecycle: sessionsOf, SetDone: store.SetTaskDone},
 		Agents:    coordinationview.Agents{Roster: deps.agents},
 		Worktrees: coordinationview.Worktrees{Worktreer: deps.wt},
 		Postures: coordinationview.Postures{
@@ -67,18 +42,17 @@ func wireCoordination(hubCore *hub, deps hostDeps, store *state.State, sessions 
 				return modes.SetWorker(ctx, worker, mode, deps.lifecycle.HookApprovals)
 			},
 		},
-		Inbox: sessions,
+		Inbox:   sessions,
+		Cohorts: cohorts,
 	})
-	hubCore.coordinator = coord
-	deps.seedCoord.coord = coord
 }
 
-func coordinationCommands(name func(string) contracts.Name, lang languageSource, store sessionFinder, sessions *sessionTable, warnings io.Writer, seedCoord *coordinatorSlot) []contracts.Command {
+func coordinationCommands(name func(string) contracts.Name, lang languageSource, store sessionFinder, sessions *sessionTable, warnings io.Writer, coordinator func() (coordinationcmd.Coordinator, error)) []contracts.Command {
 	messages := sessions.messages
 	language := languageOfSessions(store, lang)
 	return coordinationcmd.Commands(name, coordinationcmd.Needs{
 		Messages:    messages,
-		Coordinator: seedCoord.commanded,
+		Coordinator: coordinator,
 		Language:    language,
 		Publish:     sessions.notices.Publish,
 		WarnRefused: func(session, refusal string, cause error) {

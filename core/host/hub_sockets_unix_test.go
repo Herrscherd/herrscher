@@ -5,14 +5,12 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -53,21 +51,21 @@ func TestADaemonRefusesAnInstanceWhoseEventsSocketIsTaken(t *testing.T) {
 func TestServeHubSocketsStopsTheDaemonOnATakenEventsSocket(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	daemontest.Handle(t, daemonlink.EventsPath(layout, "t3"), hangUp)
-	_, err := serveHubSockets(context.Background(), layout, "t3", testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard}))
+	_, err := serveHubSockets(context.Background(), layout, "t3", testHub(t, hubNeeds{}))
 	assertTaken(t, err)
 }
 
 func TestServeHubSocketsStopsTheDaemonOnATakenCommandSocket(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	daemontest.Handle(t, daemonlink.CommandPath(layout, "t4"), hangUp)
-	_, err := serveHubSockets(context.Background(), layout, "t4", testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard}))
+	_, err := serveHubSockets(context.Background(), layout, "t4", testHub(t, hubNeeds{}))
 	assertTaken(t, err)
 }
 
 func TestServeHubSocketsReleaseKeepsItsFilesInPlace(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	ctx, cancel := context.WithCancel(context.Background())
-	released, err := serveHubSockets(ctx, layout, "t6", testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard}))
+	released, err := serveHubSockets(ctx, layout, "t6", testHub(t, hubNeeds{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,9 +85,9 @@ func TestServeHubSocketsReleaseKeepsItsFilesInPlace(t *testing.T) {
 
 func TestRemoveSocketsRemovesOnlyTheSocketsOfThisInstance(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	h := testHub(t, &hub{messages: clitext.NewMessages(), runtime: layout, instanceID: "t12"})
-	h.noteListened("alpha")
-	h.noteListened("absent")
+	h := testHub(t, hubNeeds{runtime: layout, instanceID: "t12"})
+	h.rooms.noteListened("alpha")
+	h.rooms.noteListened("absent")
 	owned := []string{
 		daemonlink.CommandPath(layout, "t12"),
 		daemonlink.SessionCommandPath(layout, "t12", "alpha"),
@@ -119,7 +117,7 @@ func TestRemoveSocketsRemovesOnlyTheSocketsOfThisInstance(t *testing.T) {
 
 func TestInstanceStopRemovesItsOwnSocketFiles(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	h := testHub(t, &hub{messages: clitext.NewMessages(), runtime: layout, instanceID: "t15", warnings: io.Discard})
+	h := testHub(t, hubNeeds{runtime: layout, instanceID: "t15"})
 	ctx, cancel := context.WithCancel(context.Background())
 	released, err := serveHubSockets(ctx, layout, "t15", h)
 	if err != nil {
@@ -154,7 +152,7 @@ func TestAStoppedDaemonOpensNoSession(t *testing.T) {
 			if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", ChannelID: "c1"}, nil); err != nil {
 				t.Fatal(err)
 			}
-			h := testHub(t, &hub{messages: clitext.NewMessages(), runtime: layout, instanceID: "t16", warnings: io.Discard, st: st})
+			h := testHub(t, hubNeeds{runtime: layout, instanceID: "t16", store: st})
 			if err := stop(h); err != nil {
 				t.Fatal(err)
 			}

@@ -61,7 +61,7 @@ func TestOnlyTheOwnerApprovesADeviceAndTheOperatorIsToldTheOwnerRole(t *testing.
 	h := deviceHub(t)
 	approve := deviceApproveLeaf()
 	checkLeafRoles(t, h, approve.args, []string{"chat:1"}, []string{"chat:2", "chat:3", "chat:4"})
-	_, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), approve.args)
+	_, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), approve.args)
 	refusal, typed := errors.AsType[*admission.DeniedError](err)
 	if !typed || refusal.Refusal.Needed != authz.RoleOwner {
 		t.Fatalf("the operator approving a device: refusal = %v, want the owner role named", err)
@@ -114,10 +114,10 @@ func TestUntilARoleTableExistsOnlyTheLocalOperatorRunsADeviceLeaf(t *testing.T) 
 			ctx = contracts.WithPrincipal(ctx, caller.principal)
 		}
 		for _, leaf := range deviceLeaves() {
-			if _, err := h.authorize(ctx, leaf.args); !errors.Is(err, devicescmd.ErrNeedsRoles) {
+			if _, err := h.door.authorize(ctx, leaf.args); !errors.Is(err, devicescmd.ErrNeedsRoles) {
 				t.Fatalf("%s running %v without a role table: err = %v, want devicescmd.ErrNeedsRoles", caller.name, leaf.path, err)
 			}
-			if _, err := h.authorize(WithLocalOperator(context.Background()), leaf.args); err != nil {
+			if _, err := h.door.authorize(WithLocalOperator(context.Background()), leaf.args); err != nil {
 				t.Fatalf("the local operator was refused %v without a role table: %v", leaf.path, err)
 			}
 		}
@@ -127,7 +127,7 @@ func TestUntilARoleTableExistsOnlyTheLocalOperatorRunsADeviceLeaf(t *testing.T) 
 func TestAChatIdentityWithoutRoleIsToldADeviceLeafNeedsARoleWithoutItsName(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam"}}, nil)
 	unroledGateway(t, st)
-	h := withDeviceFamily(t, chatHub(t, st))
+	h := withDeviceFamily(t, authzHub(t, st))
 	for _, leaf := range deviceLeaves() {
 		_, err := h.Dispatch(contracts.WithPrincipal(context.Background(), linkedChatIdentity), leaf.args)
 		if !errors.Is(err, contracts.ErrAccessRefused) {

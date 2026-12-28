@@ -27,7 +27,7 @@ func TestOnlyALiveChildOfTheCurrentSessionMayBeMentioned(t *testing.T) {
 		state.Session{Name: "archived", Parent: "lead", Agent: "archivist", Archived: true},
 		state.Session{Name: "stranger", Agent: "reviewer"},
 	), cli.NewRegistry(clitext.NewMessages()))
-	if children := h.childrenOf("lead"); !slices.Equal(children, []mention.Child{{Name: "worker", Agent: "reviewer"}}) {
+	if children := h.mentions.childrenOf("lead"); !slices.Equal(children, []mention.Child{{Name: "worker", Agent: "reviewer"}}) {
 		t.Fatalf("children = %+v, want worker only", children)
 	}
 }
@@ -317,13 +317,11 @@ func TestASendThroughTheGatewayPathIsRoutedToTheChild(t *testing.T) {
 
 func wireRoutedTable(t *testing.T, h *hub) (*live.Session, *live.Session) {
 	t.Helper()
-	table := newSessionTable(tableNeeds{messages: clitext.NewMessages(), language: fixedLanguageSource(i18n.English)})
-	table.routes = h.routeMention
-	lead := testDriver(driverNeeds{name: "lead", relay: table.relayFrom("lead")})
-	worker := testDriver(driverNeeds{name: "worker", relay: table.relayFrom("worker")})
+	table := h.sessions
+	lead := testDriver(driverNeeds{name: "lead", relay: table.relayFrom("lead", h.mentions.route)})
+	worker := testDriver(driverNeeds{name: "worker", relay: table.relayFrom("worker", h.mentions.route)})
 	table.register(lead)
 	table.register(worker)
-	h.sessions = table
 	return lead, worker
 }
 

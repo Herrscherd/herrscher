@@ -45,7 +45,7 @@ func TestAViewerAndAMemberReadTheMountedWorktreesAndWriteNothing(t *testing.T) {
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "viewer", "chat:2": "member"}), reg)
 	for _, args := range [][]string{worktreeListArgs(), worktreeBranchesArgs()} {
 		for _, principal := range []string{"chat:1", "chat:2"} {
-			if _, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
+			if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), principal), args); err != nil {
 				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 			}
 		}
@@ -59,13 +59,13 @@ func TestOnlyAnOperatorDeletesABranchThroughTheMountedWorktree(t *testing.T) {
 	reg := productionRegistry(t)
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "member", "chat:2": "viewer", "chat:3": "operator"}), reg)
 	for _, principal := range []string{"chat:1", "chat:2"} {
-		_, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), worktreeDeleteBranchArgs())
+		_, err := h.door.authorize(contracts.WithPrincipal(context.Background(), principal), worktreeDeleteBranchArgs())
 		refusal, typed := errors.AsType[*admission.DeniedError](err)
 		if !typed || refusal.Refusal.Kind != authz.RefusalNeedsRole {
 			t.Fatalf("%s deleting a branch: err = %v, want a needs-role refusal", principal, err)
 		}
 	}
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), worktreeDeleteBranchArgs()); err != nil {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), worktreeDeleteBranchArgs()); err != nil {
 		t.Fatalf("an operator was refused worktree delete-branch through the hub: %v", err)
 	}
 	if routing := mountedRoute(t, reg, []string{worktreecmd.FamilyName, worktreeDeleteBranch}); !routing.writes {
@@ -77,13 +77,13 @@ func TestOnlyAnOperatorDeletesAWorktreeThroughTheMountedWorktree(t *testing.T) {
 	reg := productionRegistry(t)
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "member", "chat:2": "viewer", "chat:3": "operator"}), reg)
 	for _, principal := range []string{"chat:1", "chat:2"} {
-		_, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), worktreeDeleteArgs())
+		_, err := h.door.authorize(contracts.WithPrincipal(context.Background(), principal), worktreeDeleteArgs())
 		refusal, typed := errors.AsType[*admission.DeniedError](err)
 		if !typed || refusal.Refusal.Kind != authz.RefusalNeedsRole {
 			t.Fatalf("%s deleting a worktree: err = %v, want a needs-role refusal", principal, err)
 		}
 	}
-	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), worktreeDeleteArgs()); err != nil {
+	if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), worktreeDeleteArgs()); err != nil {
 		t.Fatalf("an operator was refused worktree delete through the hub: %v", err)
 	}
 	if routing := mountedRoute(t, reg, []string{worktreecmd.FamilyName, worktreeDelete}); !routing.writes {
@@ -115,19 +115,19 @@ func TestASessionRunsTheMountedWorktreeOnlyWhenTheOperatorAllowsIt(t *testing.T)
 		synctest.Test(t, func(t *testing.T) {
 			st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 			h := authzHubOver(t, st, reg)
-			if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args); err != nil {
+			if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args); err != nil {
 				t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 			}
-			_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), args)
+			_, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), args)
 			refusal, typed := errors.AsType[*admission.DeniedError](err)
 			if !typed || refusal.Refusal.Kind != authz.RefusalSessionAlone {
 				t.Fatalf("a session running %v without a desk: err = %v, want a session-alone refusal", args[:2], err)
 			}
 			approvalTab := testApprovals(t)
-			h.asked = consentOver(st, approvalTab)
+			h = authzHubOver(t, st, reg, askingThrough(consentOver(st, approvalTab)))
 			results := make(chan error, 1)
 			go func() {
-				_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), args)
+				_, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), args)
 				results <- err
 			}()
 			id := awaitPending(t, approvalTab, 1)[0].ID

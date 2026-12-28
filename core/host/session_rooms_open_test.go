@@ -32,11 +32,10 @@ func (brokenListener) Addr() net.Addr { return nil }
 
 func listenBroken(context.Context, string) (net.Listener, error) { return brokenListener{}, nil }
 
-func openerHub(t *testing.T) *hub {
+func openerHub(t *testing.T, adjustments ...func(*hubNeeds)) *hub {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow)
-	h.runtime = isolatedRuntimeDir(t)
+	h := newHub(adjusted(hubNeeds{store: st, bridges: &stubBridges{}, partDir: t.TempDir(), approvals: testApprovals(t), sessions: idleTable(), writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t)}, adjustments))
 	t.Cleanup(h.presence.StopLive)
 	return h
 }
@@ -47,7 +46,7 @@ func openedAs(name, incarnation string) state.Session {
 
 func requireControlAnswers(t *testing.T, h *hub, name string) {
 	t.Helper()
-	conn, err := control.Dial(control.SocketPath(h.runtime, h.instanceID, name))
+	conn, err := control.Dial(control.SocketPath(h.rooms.runtime, h.rooms.instanceID, name))
 	if err != nil {
 		t.Fatalf("the control socket of %s does not answer: %v", name, err)
 	}
@@ -55,10 +54,9 @@ func requireControlAnswers(t *testing.T, h *hub, name string) {
 }
 
 func TestASessionWhoseControlSocketBreaksEndsWithItsCause(t *testing.T) {
-	h := openerHub(t)
-	h.listen = listenBroken
+	h := openerHub(t, func(needs *hubNeeds) { needs.listen = listenBroken })
 	ctx, cancel := context.WithCancel(t.Context())
-	room, err := h.openSession(ctx, openedAs("broken-"+turn.NewID(), "only"))
+	room, err := h.rooms.open(ctx, openedAs("broken-"+turn.NewID(), "only"))
 	if err != nil {
 		cancel()
 		t.Fatal(err)
@@ -77,7 +75,7 @@ func TestASessionWhoseControlSocketBreaksEndsWithItsCause(t *testing.T) {
 func TestASessionThatIsEndedReportsNoCause(t *testing.T) {
 	h := openerHub(t)
 	ctx, cancel := context.WithCancel(t.Context())
-	room, err := h.openSession(ctx, openedAs("ended-"+turn.NewID(), "only"))
+	room, err := h.rooms.open(ctx, openedAs("ended-"+turn.NewID(), "only"))
 	if err != nil {
 		cancel()
 		t.Fatal(err)
@@ -172,13 +170,13 @@ func TestTheCommandSocketOfAClosedSessionIsUnreachable(t *testing.T) {
 	for range 3000 {
 		name := "released-" + turn.NewID()
 		ctx, cancel := context.WithCancel(t.Context())
-		room, err := h.openSession(ctx, openedAs(name, "incarnation"))
+		room, err := h.rooms.open(ctx, openedAs(name, "incarnation"))
 		cancel()
 		if err != nil {
 			t.Fatal(err)
 		}
 		room.Close()
-		if socketAnswers(t, h.runtime, daemonlink.SessionCommandPath(h.runtime, h.instanceID, name)) {
+		if socketAnswers(t, h.rooms.runtime, daemonlink.SessionCommandPath(h.rooms.runtime, h.rooms.instanceID, name)) {
 			t.Fatalf("session %s: the command socket still answers once closed", name)
 		}
 	}

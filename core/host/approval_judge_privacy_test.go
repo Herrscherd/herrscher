@@ -24,8 +24,8 @@ func secretVerbRequest(t *testing.T, args ...string) approval.Request {
 	call := admission.Call{Path: path, Input: input, Args: args}
 	return approval.Request{
 		Tool:    approval.VerbTool,
-		Subject: h.gate().Subject(call),
-		Shown:   h.gate().Shown(call),
+		Subject: h.door.gate().Subject(call),
+		Shown:   h.door.gate().Shown(call),
 	}
 }
 

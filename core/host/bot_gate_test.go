@@ -8,6 +8,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -31,14 +33,16 @@ func botHub(t *testing.T, withToken bool, sessions ...state.Session) (*hub, *age
 		t.Fatalf("create agent: %v", err)
 	}
 	all := append([]state.Session{{Name: botSession, Agent: botAgent, Gateways: []string{botGateway}}}, sessions...)
-	h := chatHub(t, authzState(t, all, nil), []string{"session", "send"})
-	h.agents = store
 	var environ []string
 	if withToken {
 		environ = []string{botToken}
 	}
-	h.voices = agent.NewDirectory(store, environ, nil)
-	h.partDir = t.TempDir()
+	reg := cli.NewRegistry(clitext.NewMessages())
+	send, _ := sessionLeafOfPath([]string{"session", "send"})
+	if err := mountSessionFamily(reg, send); err != nil {
+		t.Fatal(err)
+	}
+	h := testHub(t, hubNeeds{store: authzState(t, all, nil), reg: reg, agents: store, voices: agent.NewDirectory(store, environ, nil), partDir: t.TempDir()})
 	return h, store
 }
 
@@ -101,7 +105,7 @@ func TestOperatorIsCountedButNeverLimited(t *testing.T) {
 	setBotRule(t, store, bots.Rule{Active: true, PerMinute: 1, Hourly: 1})
 	const messages = 3
 	for range messages {
-		if _, err := h.admitBot(asChat(operatorChat), botSession, botInbound()); err != nil {
+		if _, err := h.bots.admitBot(asChat(operatorChat), botSession, botInbound()); err != nil {
 			t.Fatalf("operator held back: %v", err)
 		}
 	}
@@ -152,7 +156,7 @@ func TestSimultaneousSendsCannotBothPassTheLimit(t *testing.T) {
 	admitted := make(chan error, 2)
 	for range 2 {
 		go func() {
-			_, err := h.admitBot(asChat(linkedChatIdentity), botSession, botInbound())
+			_, err := h.bots.admitBot(asChat(linkedChatIdentity), botSession, botInbound())
 			admitted <- err
 		}()
 	}
@@ -180,7 +184,7 @@ func TestDailyCapSilencesOnceSpent(t *testing.T) {
 	h, store := botHub(t, true)
 	linkedGateway(t, h.st, "member")
 	setBotRule(t, store, bots.Rule{Active: true, Daily: 1})
-	ledger := usageLedgerIn(h.partDir, slog.Default())
+	ledger := usageLedgerIn(h.records.partDir, slog.Default())
 	spend := func(cost float64) {
 		t.Helper()
 		if err := ledger.Append(context.Background(), []usage.Record{{Time: time.Now(), Session: botSession, Cost: cost}}); err != nil {

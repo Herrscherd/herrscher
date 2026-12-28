@@ -21,7 +21,8 @@ type oneShotDesk struct {
 	store    *state.State
 	layout   RuntimeLayout
 	instID   string
-	forward  func() seedCommandForwarder
+	forward  seedCommandForwarder
+	served   func() oneShotSeedRuntime
 	models   *modelcatalog.Discovery
 	ledger   usageLedger
 }
@@ -31,12 +32,12 @@ func (d oneShotDesk) needs() sessioncmd.SeedNeeds {
 }
 
 func (d oneShotDesk) Ask(ctx context.Context, asked sessioncmd.OneShot) (string, error) {
-	if forward := d.forward(); forward != nil {
-		if reply, handled, err := forward(ctx, daemonlink.CommandTarget(d.layout, d.instID), asked.Argv()); handled {
+	if d.forward != nil {
+		if reply, handled, err := d.forward(ctx, daemonlink.CommandTarget(d.layout, d.instID), asked.Argv()); handled {
 			return reply, err
 		}
 	}
-	runtime := oneShotSeedRuntimeFrom(ctx, d.sessions)
+	runtime := d.runtime()
 	runtime.timeout = asked.Timeout
 	if runtime.localRun {
 		runtime.models = d.models
@@ -44,6 +45,19 @@ func (d oneShotDesk) Ask(ctx context.Context, asked sessioncmd.OneShot) (string,
 		runtime.recordUsage = d.ledger.oneShotRecorder(runtime)
 	}
 	return runOneShotSeedIDWithRuntime(ctx, d.store, asked.Session, asked.Task, asked.TurnID, runtime)
+}
+
+func (d oneShotDesk) runtime() oneShotSeedRuntime {
+	if d.served != nil {
+		return d.served()
+	}
+	return oneShotSeedRuntime{
+		messages:  d.sessions.messages,
+		persists:  d.sessions.oneShotPersists(),
+		memories:  d.sessions.memories,
+		localRun:  true,
+		turnWaits: d.sessions.turnWaits,
+	}
 }
 
 func (d oneShotDesk) brief(ctx context.Context, session, task string) (string, error) {

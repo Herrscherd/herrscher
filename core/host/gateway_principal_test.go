@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -49,7 +48,7 @@ func gatewayVerbHub(t *testing.T, seen *string) *hub {
 			t.Fatal(err)
 		}
 	}
-	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg})
+	return testHub(t, hubNeeds{store: st, reg: reg})
 }
 
 func TestASessionAgentReachesAGatewayVerbAsItsSession(t *testing.T) {

@@ -57,7 +57,6 @@ type Options struct {
 	deviceRoutes    devicelink.Routes
 	announcer       devicescmd.Announcer
 	sshVersion      *runner.SSHVersion
-	health          *healthSource
 	usage           *usage.Reporter
 	ledger          usage.Ledger
 	keys            *keyproxy.Proxy

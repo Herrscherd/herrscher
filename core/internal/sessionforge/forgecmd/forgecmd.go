@@ -53,6 +53,7 @@ type Needs struct {
 	Template        func(session string) worktreerules.Template
 	ProjectTemplate func(project string) worktreerules.Template
 	Trust           func() reviewloop.Trust
+	Delegate        sessionforge.Delegate
 	Limit           time.Duration
 	SpawnLimit      time.Duration
 }

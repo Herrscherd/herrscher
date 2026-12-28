@@ -103,11 +103,11 @@ func TestAnOperatorOfAnotherPersonCannotAnswerASessionShellApproval(t *testing.T
 	pending := onlyPending(t, approvals)
 
 	alex := contracts.WithPrincipal(ctx, "chat:1")
-	if _, err := h.authorize(alex, []string{"approve", "allow", pending.ID}); err == nil {
+	if _, err := h.door.authorize(alex, []string{"approve", "allow", pending.ID}); err == nil {
 		t.Fatal("an operator linked to alex answered a shell approval of the session of sam")
 	}
 	sam := contracts.WithPrincipal(ctx, "chat:2")
-	if _, err := h.authorize(sam, []string{"approve", "allow", pending.ID}); err != nil {
+	if _, err := h.door.authorize(sam, []string{"approve", "allow", pending.ID}); err != nil {
 		t.Fatalf("an operator linked to sam was refused the shell approval of her session: %v", err)
 	}
 	if !approvals.Settle(pending.ID, approvaldesk.Answer{Scope: approvaldesk.Once}) {

@@ -99,10 +99,10 @@ func (c *Coordinator) FanOut(ctx context.Context, req contracts.FanOutRequest) (
 			return nil, c.failure(err, clitext.FanoutWrap)
 		}
 	}
-	already := c.cohorts.size(sessions, lead.Name)
+	already := c.Cohorts.size(sessions, lead.Name)
 	spawned, err := c.spawnEach(ctx, work, req.Tasks)
 	if len(spawned) > 0 {
-		c.cohorts.seal(lead.Name, already+len(spawned))
+		c.Cohorts.seal(lead.Name, already+len(spawned))
 	}
 	return spawned, err
 }

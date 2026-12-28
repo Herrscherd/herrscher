@@ -58,7 +58,6 @@ func stopDuration(t *testing.T, window time.Duration, write, command, drain bool
 	t.Helper()
 	name := "stop-" + turn.NewID()
 	h := newInflightHub(t, name, window, io.Discard, withPersists(inflight.NewWrites(window)))
-	h.trail = h.openTrail()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	if write {
@@ -98,8 +97,8 @@ func stopDuration(t *testing.T, window time.Duration, write, command, drain bool
 	return time.Since(started)
 }
 
-func withPersists(writes *inflight.Writes) hubOption {
-	return func(setup *hubSetup) { setup.hub.sessions.persists = writes }
+func withPersists(writes *inflight.Writes) func(*hubNeeds) {
+	return func(needs *hubNeeds) { needs.sessions.persists = writes }
 }
 
 func startStuckCommand(ctx context.Context, t *testing.T, h *hub) <-chan struct{} {

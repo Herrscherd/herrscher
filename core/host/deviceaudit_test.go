@@ -133,18 +133,20 @@ func (c *steppedClock) advance(d time.Duration) {
 	c.now = c.now.Add(d)
 }
 
-func auditedRig(t *testing.T, spans commandExporter, counts *metrics.Registry) deviceRig {
+func auditedRig(t *testing.T, spans commandExporter, counts *metrics.Registry, adjustments ...func(*hubNeeds)) deviceRig {
 	t.Helper()
-	return auditedRigAt(t, spans, counts, time.Now)
+	return auditedRigAt(t, spans, counts, time.Now, adjustments...)
 }
 
-func auditedRigAt(t *testing.T, spans commandExporter, counts *metrics.Registry, now func() time.Time) deviceRig {
+func auditedRigAt(t *testing.T, spans commandExporter, counts *metrics.Registry, now func() time.Time, adjustments ...func(*hubNeeds)) deviceRig {
 	t.Helper()
-	fixture := newDeviceFixture(t, time.Now)
-	fixture.hub.deviceSpans = spans
-	fixture.hub.metrics = counts
-	fixture.hub.now = now
-	fixture.hub.approvals = testApprovals(t)
+	audited := func(needs *hubNeeds) {
+		needs.deviceSpans = spans
+		needs.metrics = counts
+		needs.now = now
+		needs.approvals = testApprovals(t)
+	}
+	fixture := newDeviceFixture(t, time.Now, append([]func(*hubNeeds){audited}, adjustments...)...)
 	rig, err := fixture.serve(devicelink.Settings{Listen: "127.0.0.1:0"}, tailscale.Client{})
 	if err != nil {
 		t.Fatal(err)
@@ -155,8 +157,7 @@ func auditedRigAt(t *testing.T, spans commandExporter, counts *metrics.Registry,
 func auditedTailnetRig(t *testing.T, client tailscale.Client, spans commandExporter) deviceRig {
 	t.Helper()
 	const attempts = 5
-	fixture := newDeviceFixture(t, time.Now)
-	fixture.hub.deviceSpans = spans
+	fixture := newDeviceFixture(t, time.Now, func(needs *hubNeeds) { needs.deviceSpans = spans })
 	for range attempts {
 		port := freeLocalPort(t)
 		rig, err := fixture.serve(devicelink.Settings{TailnetPort: port}, client)
@@ -444,9 +445,9 @@ func TestAnApprovalAnsweredByAnOperatorIsAuditedAsRefusedHuman(t *testing.T) {
 	logged := captureLog(t)
 	spans := &recordedCommands{}
 	counts := metrics.NewRegistry()
-	rig := auditedRig(t, spans, counts)
 	const approvalID = "audit-human"
-	rig.hub.approvals = testApprovals(t, named(approvalID))
+	approvals := testApprovals(t, named(approvalID))
+	rig := auditedRig(t, spans, counts, func(needs *hubNeeds) { needs.approvals = approvals })
 	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), fixedLanguage(i18n.English), rig.st, rig.hub.approvals, consentOver(rig.st, rig.hub.approvals), nil, accessOver(t, rig.st, newSessionTable(tableNeeds{messages: clitext.NewMessages(), language: fixedLanguageSource(i18n.English)})), nil); err != nil {
 		t.Fatal(err)
 	}

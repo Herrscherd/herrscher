@@ -55,7 +55,7 @@ type deviceFixture struct {
 	clock func() time.Time
 }
 
-func newDeviceFixture(t *testing.T, clock func() time.Time) deviceFixture {
+func newDeviceFixture(t *testing.T, clock func() time.Time, adjustments ...func(*hubNeeds)) deviceFixture {
 	t.Helper()
 	keyring.MockInit()
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
@@ -70,15 +70,15 @@ func newDeviceFixture(t *testing.T, clock func() time.Time) deviceFixture {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	lang := fixedLanguage(i18n.English)
 	mountTestDevices(t, reg, st, clock, listeningDevices)
-	if err = mountScheduleFamily(reg, clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
+	if err = mountScheduleFamily(reg, clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, serving{}.fireSchedule); err != nil {
 		t.Fatal(err)
 	}
 	mountSettingsAt(t, reg, envFile, offlineLine{})
-	watch := sessioncmd.Watch(testSessionLeafNames(), watchNeeds(clitext.NewMessages(), st, eventjournal.New(time.Now())))
+	watch := sessioncmd.Watch(testSessionLeafNames(), watchNeedsOf(st, eventjournal.New(time.Now())))
 	if err = mountSessionFamily(reg, watch); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
+	h := testHub(t, adjusted(hubNeeds{store: st, reg: reg, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}}, adjustments))
 	return deviceFixture{t: t, st: st, reg: reg, hub: h, clock: clock}
 }
 
@@ -108,14 +108,14 @@ type deviceRig struct {
 	pin  devices.AuthorityPin
 }
 
-func newDeviceRig(t *testing.T) deviceRig {
+func newDeviceRig(t *testing.T, adjustments ...func(*hubNeeds)) deviceRig {
 	t.Helper()
-	return newDeviceRigAt(t, time.Now)
+	return newDeviceRigAt(t, time.Now, adjustments...)
 }
 
-func newDeviceRigAt(t *testing.T, clock func() time.Time) deviceRig {
+func newDeviceRigAt(t *testing.T, clock func() time.Time, adjustments ...func(*hubNeeds)) deviceRig {
 	t.Helper()
-	rig, err := newDeviceFixture(t, clock).serve(devicelink.Settings{Listen: "127.0.0.1:0"}, tailscale.Client{})
+	rig, err := newDeviceFixture(t, clock, adjustments...).serve(devicelink.Settings{Listen: "127.0.0.1:0"}, tailscale.Client{})
 	if err != nil {
 		t.Fatal(err)
 	}

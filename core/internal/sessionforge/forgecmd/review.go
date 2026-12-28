@@ -38,7 +38,7 @@ type reviewView struct {
 
 func (c commands) review(name naming) contracts.LeafNode {
 	return c.decidePull(name(verbReview), contracts.EffectSend, func(ctx context.Context, asked request) (contracts.Result, error) {
-		started, err := c.Desk.RequestReview(ctx, asked.session, asked.Get(paramAgent))
+		started, err := c.Desk.RequestReview(ctx, asked.session, asked.Get(paramAgent), c.Delegate)
 		if err != nil {
 			return contracts.Result{}, err
 		}

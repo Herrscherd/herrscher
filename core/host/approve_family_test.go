@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -46,7 +45,7 @@ func TestApproveVerbsAreDecidedByTheirLeafThroughTheHub(t *testing.T) {
 		if strings.HasPrefix(tc.who, "session:") {
 			ctx = authz.WithPrincipal(context.Background(), authz.SessionPrincipal(strings.TrimPrefix(tc.who, "session:")))
 		}
-		_, err := h.authorize(ctx, tc.args)
+		_, err := h.door.authorize(ctx, tc.args)
 		if refused := err != nil; refused != tc.refused {
 			t.Errorf("%s: refused = %v (%v), want %v", tc.name, refused, err, tc.refused)
 		}
@@ -119,7 +118,7 @@ func TestAReconciledFalseLeafIsCutAtItsDeclaredBound(t *testing.T) {
 	if err := reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
+	h := testHub(t, hubNeeds{reg: reg})
 	_, err := h.dispatchAuthorized(context.Background(), []string{"slowfam", "wait"})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("a leaf that skips the dispatch lock must be cut at its bound, got %v", err)
@@ -217,7 +216,7 @@ func TestApproveDecisionsPerPrincipalThroughTheHub(t *testing.T) {
 		st := authzState(t, sessions, tc.roles)
 		linkDeviceToPerson(t, st, "0123")
 		h := authzHubWithApprovals(t, st, testApprovals(t))
-		_, err := h.authorize(approvePrincipalContext(tc.who), tc.args)
+		_, err := h.door.authorize(approvePrincipalContext(tc.who), tc.args)
 		if refused := err != nil; refused != tc.refused {
 			t.Errorf("%s, %s %v: refused = %v (%v), want %v", tc.table, tc.who, tc.args, refused, err, tc.refused)
 		}

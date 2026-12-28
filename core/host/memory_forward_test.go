@@ -175,9 +175,9 @@ func eachWayToASession(t *testing.T, h *hub, name string, check func(t *testing.
 
 func projectHub(t *testing.T, st *state.State, source memorylink.Source) *hub {
 	t.Helper()
-	h := authzHubOver(t, st, memoryCommandRegistry(t, st, source))
-	h.languages.fallback = fixedLanguageSource(i18n.English)
-	return h
+	return authzHubOver(t, st, memoryCommandRegistry(t, st, source), func(needs *hubNeeds) {
+		needs.languages.fallback = fixedLanguageSource(i18n.English)
+	})
 }
 
 func TestAMemberSessionReadsTheMemoryOfTheDaemon(t *testing.T) {
@@ -260,7 +260,7 @@ func TestAOneShotTurnOfTheDaemonFailsWithoutItsRemoteMemory(t *testing.T) {
 	st := governedProjectWithStrayViewer(t)
 	h := projectHub(t, st, heldMemory{sharedProjectVault()})
 	h.sessions.memories = unreachableRemoteMemory()
-	runtime := h.daemonSeedRuntime()
+	runtime := h.seeds.runtime()
 	runtime.asked = seedDesk(t)
 	_, err := runOneShotSeedIDWithRuntime(t.Context(), st, "lead", "recall", turn.NewID(), runtime)
 	if err == nil || !strings.Contains(err.Error(), "a NATS server off this machine needs") {

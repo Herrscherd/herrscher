@@ -32,7 +32,7 @@ func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 	}
 	assertSettlement(t, p, false)
 
-	h := &hub{approvals: approvalTab, sessions: sessionTab}
+	h := testHub(t, hubNeeds{approvals: approvalTab, sessions: sessionTab})
 	if h.Pick("alpha", value) {
 		t.Fatal("hub.Pick accepted an approval past its deadline")
 	}
@@ -55,7 +55,7 @@ func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
 		t.Fatalf("sessionPickVerb err = %v, want a CodeRequestNotWaiting refusal", err)
 	}
 
-	h := &hub{approvals: approvalTab, sessions: sessionTab}
+	h := testHub(t, hubNeeds{approvals: approvalTab, sessions: sessionTab})
 	if h.Pick("alpha", value) {
 		t.Fatal("hub.Pick accepted an unknown approval")
 	}

@@ -62,7 +62,7 @@ func livingWith(t *testing.T, sessions *sessionTable, options Options, partDir s
 		agents:     agents,
 		folders:    folders,
 		folds:      transcripts.NewCache(discardLogger()),
-		forge:      newForgeDesk(sessions, options, st, &coordinatorSlot{}),
+		forge:      newForgeDesk(sessions, options, st),
 		homes:      channelAdmins{}.desk(clitext.NewMessages()),
 		places:     places,
 		launches:   chooser,

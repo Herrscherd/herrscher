@@ -24,11 +24,11 @@ func newSessionBudget(store *state.State, sessions *sessionTable, spending sessi
 	})
 }
 
-func (h *hub) budgetGate() budgetGate {
-	if h.budget == nil {
+func budgetGateOf(budgets *budget.Budget) budgetGate {
+	if budgets == nil {
 		return noBudgetGate{}
 	}
-	return h.budget
+	return budgets
 }
 
 func withinParentBudget(budgets *budget.Budget, caller string, input contracts.Input) error {

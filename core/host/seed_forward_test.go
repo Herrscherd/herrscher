@@ -36,7 +36,7 @@ func TestAForwardedSeedLeavesTheTaskDoneMarkToTheDaemon(t *testing.T) {
 	}
 	daemon := &answeringDaemon{reply: "réponse du démon"}
 
-	desk := oneShotDesk{store: st, instID: "inst", forward: daemon.forwarder}
+	desk := oneShotDesk{store: st, instID: "inst", forward: daemon.forwarder()}
 	reply, err := desk.Ask(t.Context(), sessioncmd.OneShot{Session: "w1", Task: "tâche", TurnID: "turn-1"})
 	if err != nil {
 		t.Fatal(err)

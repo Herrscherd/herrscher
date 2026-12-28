@@ -26,7 +26,7 @@ func TestAStewardsSessionLifecycleLeavesAreAnnouncedUnderTheirCaller(t *testing.
 		"end":       {"session", "end", "--name", "worker"},
 	}
 	for verb, call := range calls {
-		admitted, err := h.authorize(ctx, call)
+		admitted, err := h.door.authorize(ctx, call)
 		if err != nil {
 			t.Errorf("session %s: the steward was refused through the hub: %v", verb, err)
 			continue
@@ -41,7 +41,7 @@ func TestAnAgentIsRefusedACloseOfAnotherSessionOutsideItsSubtree(t *testing.T) {
 	reg := productionRegistry(t)
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}}, nil)
 	h := authzHubOver(t, st, reg)
-	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"session", "close", "--name", "release"}); err == nil {
+	if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"session", "close", "--name", "release"}); err == nil {
 		t.Fatal("an agent closed a session outside its subtree through the hub")
 	}
 }

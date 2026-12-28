@@ -2,20 +2,18 @@ package host
 
 import (
 	"errors"
-	"io"
 	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/framestest"
 )
 
 func TestSessionFailureNoticeCarriesTheCodeAndTheCause(t *testing.T) {
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
+	h := testHub(t, hubNeeds{languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
 	var published []contracts.Event
 	h.sessions.notices = noticesHeardBy(func(_ string, event contracts.Event) {
 		published = append(published, event)
@@ -35,7 +33,7 @@ func TestSessionFailureNoticeCarriesTheCodeAndTheCause(t *testing.T) {
 }
 
 func TestASessionFailureBeforeTheSocketsOpenIsKeptByTheJournal(t *testing.T) {
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
+	h := testHub(t, hubNeeds{languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
 	failuresOf(h).report(supervisor.Session{Name: "revue"}, supervisor.StageLaunch, errors.New("boom"))
 
 	journal := h.sessions.journal

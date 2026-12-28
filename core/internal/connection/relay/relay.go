@@ -3,71 +3,53 @@ package relay
 
 import (
 	"log/slog"
-	"sync"
 
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
-// Hub reaches the key proxy of the daemon once it runs. Before that it lends nothing, so it has nothing to end.
+// Hub reaches the key proxy of the daemon. Without one it lends nothing, so it has nothing to end.
 type Hub struct {
-	mu      sync.Mutex
 	proxy   *keyproxy.Proxy
 	journal *connlog.Store
 }
 
-// Attach gives the hub the running proxy, nil when none runs, and the journal of its calls.
-func (h *Hub) Attach(proxy *keyproxy.Proxy, journal *connlog.Store) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.proxy = proxy
-	h.journal = journal
-}
-
-func (h *Hub) running() *keyproxy.Proxy {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.proxy
+// New reaches the running proxy, nil when none runs, and the journal of its calls.
+func New(proxy *keyproxy.Proxy, journal *connlog.Store) *Hub {
+	return &Hub{proxy: proxy, journal: journal}
 }
 
 // RenewSession extends the leases of a session.
 func (h *Hub) RenewSession(session string) {
-	if proxy := h.running(); proxy != nil {
-		proxy.RenewSession(session)
+	if h.proxy != nil {
+		h.proxy.RenewSession(session)
 	}
 }
 
 // RevokeConnection ends every lease on a connection.
 func (h *Hub) RevokeConnection(connID string) {
-	if proxy := h.running(); proxy != nil {
-		proxy.RevokeConnection(connID)
+	if h.proxy != nil {
+		h.proxy.RevokeConnection(connID)
 	}
 }
 
 // RevokePerson ends the leases of a person on a connection, and returns how many there were.
 func (h *Hub) RevokePerson(connID, person string) int {
-	if proxy := h.running(); proxy != nil {
-		return proxy.RevokePerson(connID, person)
+	if h.proxy != nil {
+		return h.proxy.RevokePerson(connID, person)
 	}
 	return 0
 }
 
 // Revoke ends the leases of a session, on one connection or on all of them when none is named, and returns how many there were.
 func (h *Hub) Revoke(connID, session string) int {
-	proxy := h.running()
-	if proxy == nil {
+	if h.proxy == nil {
 		return 0
 	}
 	if connID == "" {
-		return proxy.RevokeSession(session)
+		return h.proxy.RevokeSession(session)
 	}
-	return proxy.RevokeLease(connID, session)
-}
-
-func (h *Hub) journalled() *connlog.Store {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.journal
+	return h.proxy.RevokeLease(connID, session)
 }
 
 // Recorder writes each relayed call in the journal of its connection.

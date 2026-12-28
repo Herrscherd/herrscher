@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -26,7 +25,7 @@ func resumeHubWith(t *testing.T, sess state.Session) (*hub, *state.State) {
 		t.Fatal(err)
 	}
 	daemontest.Handle(t, daemonlink.SessionCommandPath(layout, "", sess.Name), hangUp)
-	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
+	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow)
 	h.runtime = layout
 	return h, st
 }

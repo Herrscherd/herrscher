@@ -19,22 +19,22 @@ func turnEnd() contracts.Event {
 	return contracts.Event{T: eventwire.EventReply, Done: true}
 }
 
-func tapShell(t *testing.T, h *hub, event contracts.Event) {
+func tapShell(t *testing.T, watch *shellWatch, event contracts.Event) {
 	t.Helper()
-	sess, ok := h.st.FindSession("alpha")
+	sess, ok := watch.store.FindSession("alpha")
 	if !ok {
 		t.Fatal("no session alpha")
 	}
-	h.followShells(sess.Incarnation, event)
+	watch.follow(sess.Incarnation, event)
 }
 
 func TestPreReviewKeepsAPassedCheckAfterItsTurnEnds(t *testing.T) {
 	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
 	reg := checkoutsRegistry(t, st)
-	h := &hub{st: st}
-	tapShell(t, h, checkEvent("make check", contracts.ToolCallStarted))
-	tapShell(t, h, checkEvent("", contracts.ToolCallSucceeded))
-	tapShell(t, h, turnEnd())
+	watch := newShellWatch(st)
+	tapShell(t, watch, checkEvent("make check", contracts.ToolCallStarted))
+	tapShell(t, watch, checkEvent("", contracts.ToolCallSucceeded))
+	tapShell(t, watch, turnEnd())
 
 	got := string(changesJSON(t, reg)["preReview"])
 	if !strings.Contains(got, `"check":{"command":"make check","state":"passed"}`) {
@@ -45,9 +45,9 @@ func TestPreReviewKeepsAPassedCheckAfterItsTurnEnds(t *testing.T) {
 func TestPreReviewDropsARunningCheckWhenItsTurnEnds(t *testing.T) {
 	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
 	reg := checkoutsRegistry(t, st)
-	h := &hub{st: st}
-	tapShell(t, h, checkEvent("make check", contracts.ToolCallStarted))
-	tapShell(t, h, turnEnd())
+	watch := newShellWatch(st)
+	tapShell(t, watch, checkEvent("make check", contracts.ToolCallStarted))
+	tapShell(t, watch, turnEnd())
 
 	if _, present := changesJSON(t, reg)["preReview"]; present {
 		t.Fatal("preReview still shows a check that was running when its turn ended")
@@ -56,17 +56,16 @@ func TestPreReviewDropsARunningCheckWhenItsTurnEnds(t *testing.T) {
 
 func TestACheckFollowsItsSessionRenamedDuringTheTurn(t *testing.T) {
 	st := sessionforgetest.State(t, sessiongittest.Edited(t), "")
-	h := &hub{st: st}
-	st.OnSessionRenamed(h.shells.Rename)
+	watch := newShellWatch(st)
 	sess, ok := st.FindSession("alpha")
 	if !ok {
 		t.Fatal("no session alpha")
 	}
-	h.followShells(sess.Incarnation, checkEvent("make check", contracts.ToolCallStarted))
+	watch.follow(sess.Incarnation, checkEvent("make check", contracts.ToolCallStarted))
 	if err := st.RenameSession("alpha", "beta"); err != nil {
 		t.Fatal(err)
 	}
-	h.followShells(sess.Incarnation, checkEvent("", contracts.ToolCallSucceeded))
+	watch.follow(sess.Incarnation, checkEvent("", contracts.ToolCallSucceeded))
 	if run, known := st.CheckRunOf("beta"); !known || run.State != "passed" {
 		t.Fatalf("check of the renamed session = %+v known=%v, want passed", run, known)
 	}

@@ -59,7 +59,7 @@ func newCheckpointFixture(t *testing.T) *checkpointFixture {
 		repo:     repo,
 		talks:    conversation.Store{Backend: backendfixture.Kind, Home: home},
 		st:       st,
-		sessions: newSessionTable(messages, nil, nil),
+		sessions: newSessionTable(tableNeeds{messages: messages}),
 		reg:      cli.NewRegistry(messages),
 		warnings: &bytes.Buffer{},
 	}

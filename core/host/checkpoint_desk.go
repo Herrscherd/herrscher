@@ -65,6 +65,6 @@ func (h *hub) takeCheckpoint(ctx context.Context, sess state.Session, turnID, te
 	end := h.sessions.persists.Begin()
 	defer end()
 	if err := h.checkpoints.Take(ctx, session, turnID, text); err != nil {
-		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), err, clitext.WarnSessionCheckpoint, map[string]any{clitext.ParamName: sess.Name})
+		warnLiveCaused(h.messages, h.warnings, h.languages.session(sess.Name), err, clitext.WarnSessionCheckpoint, map[string]any{clitext.ParamName: sess.Name})
 	}
 }

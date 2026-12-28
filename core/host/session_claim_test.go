@@ -6,12 +6,11 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
 
 func TestClaimIdleRefusesASessionWithATurnOrAQueuedMessage(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	driver := testDriver(driverNeeds{name: "s1"})
 	sessions.register(driver)
 
@@ -45,7 +44,7 @@ func TestClaimIdleRefusesASessionWithATurnOrAQueuedMessage(t *testing.T) {
 }
 
 func TestPumpExitsOnTeardownWhileAClaimIsHeld(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	driver := testDriver(driverNeeds{name: "s1"})
 	sessions.register(driver)
 	release, ok := sessions.ClaimIdle("s1")
@@ -69,7 +68,7 @@ func TestPumpExitsOnTeardownWhileAClaimIsHeld(t *testing.T) {
 }
 
 func TestAClaimedSessionIsRefusedButNotWorking(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	driver := testDriver(driverNeeds{name: "s1"})
 	sessions.register(driver)
 	release, ok := sessions.ClaimIdle("s1")
@@ -92,7 +91,7 @@ func TestAClaimedSessionIsRefusedButNotWorking(t *testing.T) {
 }
 
 func TestClaimTurnSlotHoldsTheSlotAndKeepsTheQueue(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	driver := testDriver(driverNeeds{name: "s1"})
 	sessions.register(driver)
 	mustPush(t, driver.Backlog, backlog.Item{})
@@ -112,7 +111,7 @@ func TestClaimTurnSlotHoldsTheSlotAndKeepsTheQueue(t *testing.T) {
 }
 
 func TestMessagesReceivedDuringAClaimAreTakenOnceAndInOrderAfterIt(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	driver := testDriver(driverNeeds{name: "s1"})
 	sessions.register(driver)
 
@@ -136,7 +135,7 @@ func TestMessagesReceivedDuringAClaimAreTakenOnceAndInOrderAfterIt(t *testing.T)
 }
 
 func TestRetireKeepsTheStoppingDriverClaimedUntilItsLateTurnEnds(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	oldRun := testDriver(driverNeeds{name: "s1"})
 	sessions.register(oldRun)
 	endLateTurn, held := oldRun.Engine.Claim()

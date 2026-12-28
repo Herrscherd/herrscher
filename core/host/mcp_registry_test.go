@@ -164,7 +164,7 @@ func TestTheMCPRegistryKnowsTheSessionsTheirOwnersAndTheirTokens(t *testing.T) {
 	if err := store.AddSessionInSlot(state.Session{Name: "lead", ChannelID: "c1", Person: authz.LocalPersonID}, nil); err != nil {
 		t.Fatal(err)
 	}
-	sessions := mcpSessions{Sessions: mcpview.Sessions{Store: store}, table: newSessionTable(clitext.NewMessages(), nil, nil)}
+	sessions := mcpSessions{Sessions: mcpview.Sessions{Store: store}, table: idleTable()}
 	if err := sessions.Known("lead"); err != nil {
 		t.Fatalf("a known session was refused: %v", err)
 	}
@@ -188,7 +188,7 @@ func TestTheMCPRegistryKnowsTheSessionsTheirOwnersAndTheirTokens(t *testing.T) {
 }
 
 func TestASignInWakesOnlyTheTurnsOfItsOwner(t *testing.T) {
-	sessions := mcpSessions{table: newSessionTable(clitext.NewMessages(), nil, nil)}
+	sessions := mcpSessions{table: idleTable()}
 	mine := sessions.table.arrivals.Next(authz.LocalPersonID)
 	theirs := sessions.table.arrivals.Next("sam")
 	sessions.SignedIn(authz.LocalPersonID)

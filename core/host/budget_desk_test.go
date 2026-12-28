@@ -22,7 +22,7 @@ func TestASessionIsRefusedABudgetAboveItsParent(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	sessions := newSessionTable(clitext.NewMessages(), fixedLanguage(i18n.English), nil)
+	sessions := newSessionTable(tableNeeds{messages: clitext.NewMessages(), language: fixedLanguage(i18n.English)})
 	spending := sessionstore.Spending{Store: store, Tallies: transcripts.NewCache(discardLogger()), Journals: t.TempDir()}
 	budgets := newSessionBudget(store, sessions, spending, discardLogger())
 	ask := func(limit, value string) error {

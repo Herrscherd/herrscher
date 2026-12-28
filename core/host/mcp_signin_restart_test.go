@@ -35,9 +35,9 @@ func TestTheFifthRefusalOfATurnMessageWarnsTheOperatorOnceAtTheRestart(t *testin
 	dir := t.TempDir()
 	notePosts(t, dir, operatorpost.Record{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-undrawn"})
 	operator := &operatorGateway{withdrawFails: 1 << 20}
-	notices := operatorThrough(sessionOwning(operator))
+	table := sessionOwning(operator)
 	warnings := 0
-	notices.bind(func(_ string, notice contracts.Notice) {
+	table.notices = noticesHeard(func(notice contracts.Notice) {
 		if notice.Code == contracts.CodeOperatorPostUndrawn {
 			warnings++
 			if !slices.Contains(notice.Args, contracts.Text("Family", noticeRunFamily)) {
@@ -46,7 +46,7 @@ func TestTheFifthRefusalOfATurnMessageWarnsTheOperatorOnceAtTheRestart(t *testin
 		}
 	})
 	restart := func() {
-		familiesOf(remindingFamily(t, operatorLedgerIn(dir), notices)).WithdrawLeft(context.Background(), func() []contracts.Gateway { return []contracts.Gateway{operator} })
+		familiesOf(remindingFamily(t, operatorLedgerIn(dir), operatorThrough(table))).WithdrawLeft(context.Background(), func() []contracts.Gateway { return []contracts.Gateway{operator} })
 	}
 	for range operatorpost.MaxLeftAttempts - 1 {
 		restart()

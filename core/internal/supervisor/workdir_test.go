@@ -8,9 +8,12 @@ import (
 )
 
 func TestALaunchLoopDoesNotStartABridgeWhoseFolderIsGone(t *testing.T) {
-	sup := NewSupervisor(context.Background(), "/bin/true", testLayout(t), nil)
 	var stages []Stage
-	sup.SetFailureSink(func(_ Session, stage Stage, _ error) { stages = append(stages, stage) })
+	sup := New(context.Background(), Needs{
+		Bin:    "/bin/true",
+		Layout: testLayout(t),
+		Failed: func(_ Session, stage Stage, _ error) { stages = append(stages, stage) },
+	})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	bridgeStarted := false
@@ -41,9 +44,12 @@ func TestAFolderlessSessionIsNotTakenForAGoneOne(t *testing.T) {
 func TestAGoneFolderRunLeavesNoRunBehindToBlockALaterStart(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	sup := NewSupervisor(ctx, "/bin/true", testLayout(t), nil)
 	reported := make(chan struct{}, 1)
-	sup.SetFailureSink(func(Session, Stage, error) { reported <- struct{}{} })
+	sup := New(ctx, Needs{
+		Bin:    "/bin/true",
+		Layout: testLayout(t),
+		Failed: func(Session, Stage, error) { reported <- struct{}{} },
+	})
 	sess := Session{Name: "gone", Dir: filepath.Join(t.TempDir(), "missing")}
 
 	if err := sup.StartWithin(sess, time.Second); err != nil {

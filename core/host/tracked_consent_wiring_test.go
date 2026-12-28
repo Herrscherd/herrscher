@@ -8,12 +8,10 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
@@ -22,11 +20,10 @@ func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
 	t.Cleanup(cancel)
 	dir := t.TempDir()
 	st := state.NewState(filepath.Join(dir, "state.json"))
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan"}
-	reg, deps, err := buildTestRegistry(ctx, options, st, sup, approvalTab, sessionTab)
+	reg, deps, err := buildTestRegistry(ctx, options, st, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}

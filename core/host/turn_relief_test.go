@@ -74,8 +74,7 @@ func dayCapTable(t *testing.T, path string, gate budgetGate, clock *dayClock) (*
 	t.Helper()
 	st := openParkingState(t, path, "s1")
 	d, _ := recordedParkingDriver(st, gate)
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
-	table.store = st
+	table := newSessionTable(tableNeeds{messages: clitext.NewMessages(), store: st})
 	needs := table.dayReliefNeeds()
 	needs.Now, needs.After = clock.Now, clock.After
 	table.relief = dayrelief.New(needs)

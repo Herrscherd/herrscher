@@ -15,7 +15,7 @@ import (
 )
 
 func TestSessionPickRefusesAMalformedApprovalAnswer(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 

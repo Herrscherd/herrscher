@@ -82,12 +82,13 @@ func (h *hub) driverNeedsOf(sess state.Session) driverNeeds {
 		following:   audience.Following{Gateways: boundGateways(h.gws, sess.BoundGateways()), Levels: sess.NotifyLevels, Salons: sess.Salons},
 		warnings:    h.warnings,
 		language:    liveSessionLanguage(h.st, sess.Name),
-		operator:    h.textLanguage(),
-		publish:     h.shellTap(sess.Name, sess.Incarnation),
+		operator:    h.languages.operator,
+		publish:     h.shells.tap(sess.Incarnation, eventTap(h.sessions.notices.Publish, sess.Name)),
 		gate:        h.budgetGate(),
 		terms:       liveModelTerms(h.st, h.models, sess.Name),
 		sink:        h.liveSink(sess),
 		metrics:     h.metrics,
+		mentions:    h.mentions.of(sess.Name),
 	}
 }
 

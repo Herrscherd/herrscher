@@ -73,12 +73,12 @@ func newDeviceFixture(t *testing.T, clock func() time.Time) deviceFixture {
 	if err = mountScheduleFamily(reg, clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
 		t.Fatal(err)
 	}
-	mountSettingsAt(t, reg, envFile, &noticeSlot{})
+	mountSettingsAt(t, reg, envFile, offlineLine{})
 	watch := sessioncmd.Watch(testSessionLeafNames(), watchNeeds(clitext.NewMessages(), st, eventjournal.New(time.Now())))
 	if err = mountSessionFamily(reg, watch); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
 	return deviceFixture{t: t, st: st, reg: reg, hub: h, clock: clock}
 }
 

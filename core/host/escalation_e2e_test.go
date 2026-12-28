@@ -75,7 +75,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 		t.Fatal(err)
 	}
 	reg := newRegistry(clitext.NewMessages())
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	if publish != nil {
 		sessionTab.register(newApprovalStreamDriver(publish))
@@ -88,13 +88,11 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	if err := mountSessionFamily(reg, sessionSendLeaf(testSessionLeafNames(), sessionTab), sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab)); err != nil {
 		t.Fatal(err)
 	}
-	notices := &noticeSlot{}
-	mountSettingsAt(t, reg, envFile, notices)
+	mountSettingsAt(t, reg, envFile, operatorThrough(sessionTab))
 	desk := newConsent(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab)
 	events := &eventLog{}
 	sessionTab.notices = noticesHeardBy(events.publish)
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, asked: desk, approvals: approvalTab, sessions: sessionTab, selfRestarts: newSelfRestarts(st)})
-	notices.bind(h.announce)
 	socket := testSocketPath(t, "s1.sock")
 	daemontest.ServeWith(t, isolatedRuntimeDir(t), socket, h.sessionServer("s1"))
 	return escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, envFile: envFile, events: events}

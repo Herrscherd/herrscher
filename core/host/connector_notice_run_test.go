@@ -33,7 +33,7 @@ func (w *markerWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func runNoticeHost(t *testing.T, notices *noticeSlot, acknowledged chan []string) (*markerWriter, func()) {
+func runNoticeHost(t *testing.T, line operatorLine, acknowledged chan []string) (*markerWriter, func()) {
 	t.Helper()
 	heldBack := newMarkerWriter("connector notice held back")
 	fake := connectorstest.New(t, noticeRunFamily)
@@ -48,7 +48,7 @@ func runNoticeHost(t *testing.T, notices *noticeSlot, acknowledged chan []string
 	if err := catalog.Add(t.Context(), connectors.Instance{Name: "bravo", Kind: connectorstest.KindKeyed}, map[string]string{"secret": "topsecret"}, "secret"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	families := familiesOf(remindingOver(connectors.NewService(catalog, fake.Connector()), nil, notices))
+	families := familiesOf(remindingOver(connectors.NewService(catalog, fake.Connector()), nil, line))
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() {

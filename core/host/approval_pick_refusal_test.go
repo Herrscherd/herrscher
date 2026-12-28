@@ -14,7 +14,7 @@ import (
 )
 
 func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	var elapsed time.Duration
 	approvalTab := testApprovals(t, servedTo(sessionTab), func(needs *approvaldesk.Needs) {
 		needs.Now = func() time.Time { return time.Now().Add(elapsed) }
@@ -43,7 +43,7 @@ func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 }
 
 func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	alpha := testDriver(driverNeeds{name: "alpha", queueCapacity: 1, enqueueTimeout: time.Second})
 	sessionTab.register(alpha)

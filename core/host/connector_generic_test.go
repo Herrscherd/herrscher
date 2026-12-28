@@ -19,7 +19,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
@@ -214,9 +213,8 @@ func TestRoleShowOnTheLocalPathClassesHostedReadAndWriteVerbs(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := state.NewState(statePath)
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: statePath, DefaultCmd: "banyan", Connectors: []*contracts.Connector{notes}}
-	reg, _, err := buildTestRegistry(ctx, options, st, sup, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, options, st, testApprovals(t), idleTable())
 	if err != nil {
 		t.Fatal(err)
 	}

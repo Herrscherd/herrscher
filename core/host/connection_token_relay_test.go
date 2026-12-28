@@ -64,8 +64,7 @@ func TestConnectionTokenRouteEndsWhenTheConnectionIsRemoved(t *testing.T) {
 	fx := isolateTokenTest(t)
 	fx.declareWithToken(t, relayConnection)
 	proxy := relayTestProxy(t)
-	leases := &relay.Hub{}
-	leases.Attach(proxy, nil)
+	leases := relay.New(proxy, nil)
 	req := BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Keys: proxy, Session: "s1", Person: authz.LocalPersonID, holder: fx.standing()}
 	access, err := req.credentials(clitext.NewMessages()).Session(t.Context(), relayTokenKind, launchenv.Access{})
 	if err != nil {

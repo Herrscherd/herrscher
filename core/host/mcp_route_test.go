@@ -22,7 +22,7 @@ func mcpCommandsOver(t *testing.T, st *state.State) *cli.Registry {
 	messages := clitext.NewMessages()
 	reg := cli.NewRegistry(messages)
 	agents := mcpAgents{agents: singleAgent{name: "arc"}}
-	sessions := mcpSessions{Sessions: mcpview.Sessions{Store: st}, table: newSessionTable(messages, nil, nil)}
+	sessions := mcpSessions{Sessions: mcpview.Sessions{Store: st}, table: newSessionTable(tableNeeds{messages: messages})}
 	if err := mountMCPFamily(reg, messages, testLanguage(), newMCPRegistry(agents, sessions, testKeeper(t), mcpweight.NewMeasurer())); err != nil {
 		t.Fatalf("mountMCPFamily: %v", err)
 	}

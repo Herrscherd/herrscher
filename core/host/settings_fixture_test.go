@@ -18,11 +18,11 @@ const (
 	nsSettings = "settings"
 )
 
-func mountSettingsAt(t *testing.T, reg *cli.Registry, file string, notices *noticeSlot, plugins ...contracts.Plugin) {
+func mountSettingsAt(t *testing.T, reg *cli.Registry, file string, line operatorLine, plugins ...contracts.Plugin) {
 	t.Helper()
 	at := func() string { return file }
 	sources := settingsSources{envFile: at, configFile: at, plugins: func() []contracts.Plugin { return plugins }}
-	if err := mountSettings(reg, clitext.NewMessages(), fixedLanguage(i18n.English), sources, notices, settings.NewDaemon(settings.DaemonNeeds{})); err != nil {
+	if err := mountSettings(reg, clitext.NewMessages(), fixedLanguage(i18n.English), sources, line, settings.NewDaemon(settings.DaemonNeeds{})); err != nil {
 		t.Fatalf("the settings commands refused to mount: %v", err)
 	}
 }
@@ -37,7 +37,7 @@ func useEnvState(t *testing.T) string {
 func readEnv(t *testing.T, file string, operands ...string) (string, error) {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	mountSettingsAt(t, reg, file, &noticeSlot{})
+	mountSettingsAt(t, reg, file, offlineLine{})
 	result, err := reg.Dispatch(t.Context(), append([]string{nsEnv, "get"}, operands...))
 	if err != nil {
 		return "", err

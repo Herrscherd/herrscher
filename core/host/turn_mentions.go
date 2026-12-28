@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -15,24 +16,29 @@ type mentionFacts interface {
 	MentionFacts(ctx context.Context, mentions []sessionforge.Mention, locate func(ctx context.Context, place string) (string, bool)) []contracts.TurnMention
 }
 
-func (t *sessionTable) mentionsOf(session string) func(context.Context, contracts.Inbound) []contracts.TurnMention {
+type mentionReader struct {
+	facts mentionFacts
+	store *state.State
+}
+
+func (r mentionReader) of(session string) func(context.Context, contracts.Inbound) []contracts.TurnMention {
 	return func(ctx context.Context, inbound contracts.Inbound) []contracts.TurnMention {
-		return t.readMentions(ctx, session, inbound)
+		return r.read(ctx, session, inbound)
 	}
 }
 
-func (t *sessionTable) readMentions(ctx context.Context, session string, inbound contracts.Inbound) []contracts.TurnMention {
+func (r mentionReader) read(ctx context.Context, session string, inbound contracts.Inbound) []contracts.TurnMention {
 	mentions := sessionforge.MentionsIn(inbound.Text)
-	if len(mentions) == 0 || t.mentionReads == nil || t.store == nil {
+	if len(mentions) == 0 || r.facts == nil || r.store == nil {
 		return nil
 	}
 	reader, known := asAuthor(ctx, inbound)
 	if !known {
 		return nil
 	}
-	workspaces := workplaceview.Workspaces{Store: t.store}
-	own := t.store.SessionProjectName(session)
-	return t.mentionReads.MentionFacts(reader, mentions, func(ctx context.Context, place string) (string, bool) {
+	workspaces := workplaceview.Workspaces{Store: r.store}
+	own := r.store.SessionProjectName(session)
+	return r.facts.MentionFacts(reader, mentions, func(ctx context.Context, place string) (string, bool) {
 		target, ok := worktree.TargetAt(workspaces.Projects(), own, place)
 		if !ok {
 			return "", false

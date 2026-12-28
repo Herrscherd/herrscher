@@ -42,9 +42,8 @@ func requireArgNames(t *testing.T, notice contracts.Notice, want ...string) map[
 func reminderRig(t *testing.T, remind time.Duration, window approval.QuietHours) (*approvaldesk.Desk, *noticeGateway) {
 	t.Helper()
 	store := storeWithWindow(t, window)
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(tableNeeds{messages: clitext.NewMessages(), store: store})
 	approvals := testApprovals(t, servedTo(sessions), remindedAfter(remind))
-	sessions.store = store
 	gateway := newNoticeGateway()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)

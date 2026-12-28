@@ -14,7 +14,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -37,7 +36,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
-	"github.com/Herrscherd/herrscher/core/internal/session/openshells"
 	"github.com/Herrscherd/herrscher/core/internal/session/presence"
 	"github.com/Herrscherd/herrscher/core/internal/session/trail"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
@@ -45,7 +43,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state/accessview"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionview"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -58,8 +55,8 @@ const defaultTeardownGrace = service.StopTeardownGrace
 type hub struct {
 	turnPushes  *sessiongit.TurnPushes
 	forges      *hosted.Families
-	lang        i18n.Language
-	language    languageSource
+	mentions    mentionReader
+	languages   spokenLanguages
 	st          *state.State
 	gws         []Deps
 	connectors  *connectorcmd.Mounted
@@ -77,7 +74,7 @@ type hub struct {
 	presence *presence.Keeper
 
 	coordinator *coordination.Coordinator
-	shells      openshells.Shells
+	shells      *shellWatch
 
 	budget *budget.Budget
 
@@ -117,12 +114,24 @@ func withWarnings(w io.Writer) hubOption {
 	return func(s *hubSetup) { s.hub.warnings = w }
 }
 
+func withLanguages(languages spokenLanguages) hubOption {
+	return func(s *hubSetup) { s.hub.languages = languages }
+}
+
+func withShells(shells *shellWatch) hubOption {
+	return func(s *hubSetup) { s.hub.shells = shells }
+}
+
 func withLifetime(ctx context.Context) hubOption {
 	return func(s *hubSetup) { s.stopped = ctx.Done() }
 }
 
 func withForges(forges *hosted.Families) hubOption {
 	return func(s *hubSetup) { s.hub.forges = forges }
+}
+
+func withMentions(mentions mentionReader) hubOption {
+	return func(s *hubSetup) { s.hub.mentions = mentions }
 }
 
 func withAccess(access *connection.Access) hubOption {
@@ -156,19 +165,19 @@ func noResumeClaim(lifecycle.Session) (func(), error) {
 func (h *hub) bindSessionState() {
 	h.trail = h.openTrail()
 	h.checkpoints = newRewindDesk(h.st, h.sessions, h.models)
+	if h.shells == nil {
+		h.shells = newShellWatch(h.st)
+	}
 	if h.st != nil {
-		h.st.OnSessionRenamed(func(oldName, newName string) {
-			h.presence.Renamed(oldName, newName)
-			h.shells.Rename(oldName, newName)
-		})
-		h.st.OnSessionRemoved(h.shells.Forget)
+		h.st.OnSessionRenamed(func(oldName, newName string) { h.presence.Renamed(oldName, newName) })
 	}
 }
 
-func newHub(st *state.State, bridges sessionBridges, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvaldesk.Desk, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
-	created := &hub{log: slog.Default(), st: st, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, listenedSessions: make(map[string]struct{}), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, writes: writes, turnPushes: sessiongit.NewTurnPushes(sessionCheckouts{store: st}, sessionRemoteLimit, slog.Default())}
+func newHub(store *state.State, bridges presence.Bridges, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvaldesk.Desk, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
+	created := &hub{log: slog.Default(), st: store, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, listenedSessions: make(map[string]struct{}), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, writes: writes, turnPushes: sessiongit.NewTurnPushes(sessionCheckouts{store: store}, sessionRemoteLimit, slog.Default())}
 	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
+	created.languages.store = store
 	setup := &hubSetup{hub: created, recorded: sessionstore.Presence{Claim: noResumeClaim}}
 	for _, opt := range opts {
 		opt(setup)
@@ -177,53 +186,27 @@ func newHub(st *state.State, bridges sessionBridges, gws []Deps, partDir string,
 	created.sink = warnsink.New(created.warnings, warnsink.Lines{Lost: created.lostWarningLine, StillRunning: created.writeStillRunningLine}, slog.Default(), created.warnBudget)
 	created.warnings = created.sink
 	created.presence = created.newPresence(bridges, setup.recorded, setup.stopped)
-	bridges.SetFailureSink(created.reportSessionFailure)
 	return created
 }
 
 func (h *hub) lostWarningLine(lost int) string {
-	return h.messages.For(h.textLanguage()()).Text(clitext.WarnWarningsDropped, map[string]any{clitext.ParamCount: lost})
+	return h.messages.For(h.languages.operator()).Text(clitext.WarnWarningsDropped, map[string]any{clitext.ParamCount: lost})
 }
 
 func (h *hub) writeStillRunningLine() string {
-	return h.messages.For(h.textLanguage()()).Text(clitext.WarnWriteStillRunning, nil)
+	return h.messages.For(h.languages.operator()).Text(clitext.WarnWriteStillRunning, nil)
 }
 
 func (h *hub) operatorCommands() asOperator {
-	return asOperator{disp: h, lang: h.textLanguage(), messages: h.messages}
+	return asOperator{disp: h, lang: h.languages.operator, messages: h.messages}
 }
 
 func (h *hub) sessionCommands(name string) asSession {
-	return asSession{disp: h, session: name, lang: h.sessionLanguageSource(name), messages: h.messages}
+	return asSession{disp: h, session: name, lang: h.languages.session(name), messages: h.messages}
 }
 
 func (h *hub) sessionServer(name string) daemonsocket.Server {
 	return daemonsocket.Server{Commands: h.sessionCommands(name), CancelOnHangUp: true, JoinBudget: presence.LateShare(h.teardownGrace), OnOverrun: h.presence.WarnCommandOverrun}
-}
-
-func (h *hub) reportSessionFailure(sess supervisor.Session, stage supervisor.Stage, cause error) {
-	if stage == supervisor.StageWorkdir {
-		h.presence.HoldWorkdirGone(sess.Name)
-	}
-	notice, ok := h.failureNotice(sess, stage, cause)
-	if !ok {
-		return
-	}
-	h.sessions.notices.Announce(sess.Name, notice)
-}
-
-func sessionFailureCode(stage supervisor.Stage) contracts.Code {
-	switch stage {
-	case supervisor.StagePrepare:
-		return contracts.CodeSessionPrepareFailed
-	case supervisor.StageWorkdir:
-		return contracts.CodeSessionWorkdirGone
-	case supervisor.StageLaunch:
-		return contracts.CodeSessionLaunchFailed
-	case supervisor.StageExited:
-		return contracts.CodeUnexpected
-	}
-	return contracts.CodeSessionLaunchFailed
 }
 
 func (h *hub) WantsJSON(args []string) bool {
@@ -333,7 +316,7 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 	return oneShotSeedRuntime{
 		warnings:        h.warnings,
 		messages:        h.messages,
-		sessionLanguage: h.sessionLanguageSource,
+		sessionLanguage: h.languages.session,
 		publish:         h.sessions.notices.Publish,
 		backend:         h.seedBackend,
 		models:          h.models,
@@ -350,7 +333,7 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 		record: func(session string, entry transcripts.Entry) error {
 			err := left.Write(session, entry)
 			if err != nil {
-				warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionSeedTranscript, map[string]any{clitext.ParamName: session})
+				warnLiveCaused(h.messages, h.warnings, h.languages.session(session), err, clitext.WarnSessionSeedTranscript, map[string]any{clitext.ParamName: session})
 			}
 			return err
 		},

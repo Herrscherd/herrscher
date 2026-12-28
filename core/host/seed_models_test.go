@@ -34,8 +34,7 @@ func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 		t.Fatal(err)
 	}
 	messages := clitext.NewMessages()
-	sessions := newSessionTable(messages, nil, nil)
-	sessions.memories = memorylink.NewLocal(messages)
+	sessions := newSessionTable(tableNeeds{messages: messages, memories: memorylink.NewLocal(messages)})
 	models := modelDiscoveryAt(messages, statePath)
 	ledger := localUsageLedger(dir, store, messages, io.Discard, slog.New(slog.DiscardHandler))
 	desk := oneShotDesk{sessions: sessions, store: store, forward: func() seedCommandForwarder { return nil }, models: models, ledger: ledger}

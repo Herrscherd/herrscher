@@ -8,20 +8,13 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/session/presence"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
-
-type sessionBridges interface {
-	presence.Bridges
-	SetFailureSink(sink func(session supervisor.Session, stage supervisor.Stage, cause error))
-}
 
 func (h *hub) newPresence(bridges presence.Bridges, recorded sessionstore.Presence, stopped <-chan struct{}) *presence.Keeper {
 	recorded.Records = sessionstore.Records{Store: h.st, Writes: h.sessions.persists}
@@ -33,8 +26,8 @@ func (h *hub) newPresence(bridges presence.Bridges, recorded sessionstore.Presen
 		Persists:         h.sessions.persists,
 		Sink:             h.sink,
 		Messages:         h.messages,
-		SessionLanguage:  func(session string) i18n.Language { return h.sessionLanguageSource(session)() },
-		OperatorLanguage: func() i18n.Language { return h.textLanguage()() },
+		SessionLanguage:  h.languages.ofSession,
+		OperatorLanguage: h.languages.operator,
 		Log:              slog.Default(),
 		Grace:            h.teardownGrace,
 		WarnBudget:       h.warnBudget,

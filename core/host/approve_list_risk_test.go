@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -41,7 +40,7 @@ func parseGatewayInstant(t *testing.T, text string) time.Time {
 }
 
 func TestApproveListJSONCarriesTheDeadlineAndRiskOfEachPendingApproval(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	sessions.register(newApprovalStreamDriver(func(string, contracts.Event) {}))
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
 	approvalSessions{sessions: sessions}.RecordRisk("s1", req, approval.RiskHigh)
@@ -67,7 +66,7 @@ func TestApproveListJSONCarriesTheDeadlineAndRiskOfEachPendingApproval(t *testin
 func TestApproveListShowsTheSameDeadlineAndRiskAsTheGateway(t *testing.T) {
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{}}
 	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw}), operator: fixedLanguageSource(i18n.English)})
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	sessions.register(driver)
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
 	approvalSessions{sessions: sessions}.RecordRisk("s1", req, approval.RiskMedium)

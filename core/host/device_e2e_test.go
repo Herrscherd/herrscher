@@ -17,7 +17,7 @@ func deviceRigWithPendingApproval(t *testing.T) (deviceRig, <-chan settledReques
 	asked := askAndWait(t, approvals, "", approval.Request{Tool: "Bash", Subject: "ls"})
 	rig.hub.approvals = approvals
 	lang := fixedLanguage(i18n.English)
-	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), lang, rig.st, approvals, consentOver(rig.st, approvals), nil, accessOver(t, rig.st, newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)), nil); err != nil {
+	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), lang, rig.st, approvals, consentOver(rig.st, approvals), nil, accessOver(t, rig.st, newSessionTable(tableNeeds{messages: clitext.NewMessages(), language: fixedLanguageSource(i18n.English)})), nil); err != nil {
 		t.Fatal(err)
 	}
 	return rig, asked.settled

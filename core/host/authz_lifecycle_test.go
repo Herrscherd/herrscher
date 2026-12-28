@@ -6,7 +6,6 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -16,7 +15,7 @@ import (
 func TestAnAgentsSessionEndOfADelegateWaitsForTheOperator(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}}, nil)
-		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+		sessionTab := idleTable()
 		approvalTab := testApprovals(t, servedTo(sessionTab))
 		h := lifecycleHub(t, st, approvalTab)
 		h.asked = consentOver(st, approvalTab)

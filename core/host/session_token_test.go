@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
@@ -23,14 +22,14 @@ func approveAskWithToken(t *testing.T, sessionTab *sessionTable, token, session 
 }
 
 func TestApproveAskRefusesASessionWithoutAToken(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	if _, err := approveAskWithToken(t, sessionTab, "", "ghost"); err == nil {
 		t.Fatal("approve ask answered for a session nobody issued a token to")
 	}
 }
 
 func TestApproveAskRefusesAnEmptyTokenForAKnownSession(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	sessionTab.tokens.Issue("s1")
 	_, err := approveAskWithToken(t, sessionTab, "", "s1")
 	if !errors.Is(err, approvecmd.ErrAskUnauthenticated) {
@@ -39,7 +38,7 @@ func TestApproveAskRefusesAnEmptyTokenForAKnownSession(t *testing.T) {
 }
 
 func TestClosedSessionTokenIsRevoked(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	driver := testDriver(driverNeeds{name: "s1"})
 	sessionTab.register(driver)
 	old := sessionTab.tokens.Issue("s1")
@@ -57,7 +56,7 @@ func TestClosedSessionTokenIsRevoked(t *testing.T) {
 }
 
 func TestApproveAskRefusesAGuessedToken(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	sessionTab.tokens.Issue("s1")
 	if _, err := approveAskWithToken(t, sessionTab, "guess", "s1"); err == nil {
 		t.Fatal("approve ask answered for a token that is not the session's")
@@ -65,7 +64,7 @@ func TestApproveAskRefusesAGuessedToken(t *testing.T) {
 }
 
 func TestApproveAskRefusesAnotherSessionsToken(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	sessionTab.tokens.Issue("A")
 	tokenB := sessionTab.tokens.Issue("B")
 	if _, err := approveAskWithToken(t, sessionTab, tokenB, "A"); err == nil {
@@ -77,7 +76,7 @@ func TestApproveAskRefusesAnotherSessionsToken(t *testing.T) {
 }
 
 func TestApproveAskAcceptsItsOwnSessionsToken(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	ctx := context.Background()

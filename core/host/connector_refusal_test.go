@@ -10,7 +10,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func renamed(t *testing.T, family string, edit func(spec *contracts.OperationSpec)) *contracts.Connector {
@@ -39,9 +38,8 @@ func TestARefusedConnectorIsLeftOutAndTheDaemonStillStarts(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(dir + "/state.json")
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: dir + "/state.json", DefaultCmd: "banyan", Connectors: []*contracts.Connector{shadowing, ledger, transcripts, agents, participants, good}}
-	reg, deps, err := buildTestRegistry(ctx, options, st, sup, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, deps, err := buildTestRegistry(ctx, options, st, testApprovals(t), idleTable())
 	if err != nil {
 		t.Fatalf("buildRegistry = %v, want the daemon to start without the refused connectors", err)
 	}

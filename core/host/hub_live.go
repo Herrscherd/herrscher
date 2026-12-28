@@ -27,7 +27,7 @@ func (h *hub) openTrail() *trail.Trail {
 		Folder: h.partDir,
 		Writes: h.sessions.persists,
 		Warn: func(session string, cause error, key clitext.Key, params clitext.Params) {
-			warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), cause, key, params)
+			warnLiveCaused(h.messages, h.warnings, h.languages.session(session), cause, key, params)
 		},
 		Now: time.Now,
 		Log: h.st.Log(),

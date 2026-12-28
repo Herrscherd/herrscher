@@ -20,12 +20,13 @@ func exitOf(t *testing.T, script string) error {
 	return exec.CommandContext(t.Context(), "sh", "-c", script).Run()
 }
 
-func exitHub() *hub {
-	return &hub{st: &state.State{}, messages: clitext.NewMessages(), lang: i18n.English}
+func exitHub(t *testing.T) *hub {
+	t.Helper()
+	return testHub(t, &hub{st: &state.State{}, messages: clitext.NewMessages(), languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English)}})
 }
 
 func TestASigkillWithoutACeilingKeepsTheExitedNotice(t *testing.T) {
-	notice, ok := exitHub().exitNotice(supervisor.Session{Name: "alpha"}, exitOf(t, "kill -9 $$"))
+	notice, ok := failuresOf(exitHub(t)).exitNotice(supervisor.Session{Name: "alpha"}, exitOf(t, "kill -9 $$"))
 	if !ok {
 		t.Fatal("the exit of a killed bridge gives no notice")
 	}
@@ -35,7 +36,7 @@ func TestASigkillWithoutACeilingKeepsTheExitedNotice(t *testing.T) {
 
 func TestACeilingWithoutALimitIsAMemoryCeilingNoticeNamingTheSession(t *testing.T) {
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$")}
-	notice, ok := exitHub().exitNotice(supervisor.Session{Name: "alpha"}, cause)
+	notice, ok := failuresOf(exitHub(t)).exitNotice(supervisor.Session{Name: "alpha"}, cause)
 	if !ok {
 		t.Fatal("a memory ceiling gives no notice")
 	}
@@ -47,7 +48,7 @@ func TestACeilingWithoutALimitIsAMemoryCeilingNoticeNamingTheSession(t *testing.
 
 func TestACeilingNamesTheHostOfTheSessionWhenItHasOne(t *testing.T) {
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$")}
-	notice, ok := exitHub().exitNotice(supervisor.Session{Name: "alpha", Host: "box"}, cause)
+	notice, ok := failuresOf(exitHub(t)).exitNotice(supervisor.Session{Name: "alpha", Host: "box"}, cause)
 	if !ok {
 		t.Fatal("a memory ceiling gives no notice")
 	}
@@ -59,7 +60,7 @@ func TestACeilingNamesTheHostOfTheSessionWhenItHasOne(t *testing.T) {
 
 func TestACeilingWithALimitNamesTheLimitInBytes(t *testing.T) {
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$"), Limit: 1073741824, Bounded: true}
-	notice, ok := exitHub().exitNotice(supervisor.Session{Name: "alpha"}, cause)
+	notice, ok := failuresOf(exitHub(t)).exitNotice(supervisor.Session{Name: "alpha"}, cause)
 	if !ok {
 		t.Fatal("a bounded ceiling gives no notice")
 	}
@@ -71,7 +72,7 @@ func TestACeilingWithALimitNamesTheLimitInBytes(t *testing.T) {
 }
 
 func TestABridgeThatFailsOnItsOwnKeepsTheExitedNotice(t *testing.T) {
-	notice, ok := exitHub().exitNotice(supervisor.Session{Name: "alpha"}, exitOf(t, "exit 1"))
+	notice, ok := failuresOf(exitHub(t)).exitNotice(supervisor.Session{Name: "alpha"}, exitOf(t, "exit 1"))
 	if !ok {
 		t.Fatal("a failing bridge gives no notice")
 	}
@@ -88,12 +89,12 @@ func shellFinished(id string) contracts.Event {
 
 func ceilingOpenDuringShell(t *testing.T, events ...contracts.Event) contracts.Notice {
 	t.Helper()
-	h := exitHub()
+	h := exitHub(t)
 	for i := range events {
-		h.shells.Observe("alpha", events[i])
+		h.shells.open.Observe("alpha", events[i])
 	}
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$")}
-	notice, ok := h.exitNotice(supervisor.Session{Name: "alpha"}, cause)
+	notice, ok := failuresOf(h).exitNotice(supervisor.Session{Name: "alpha"}, cause)
 	if !ok {
 		t.Fatal("a memory ceiling gives no notice")
 	}
@@ -109,10 +110,10 @@ func TestACeilingNamesTheShellCommandRunningWhenItStopped(t *testing.T) {
 }
 
 func TestACeilingWithALimitNamesTheShellCommandToo(t *testing.T) {
-	h := exitHub()
-	h.shells.Observe("alpha", shellStarted("c1", "go test -count=1 ./core/..."))
+	h := exitHub(t)
+	h.shells.open.Observe("alpha", shellStarted("c1", "go test -count=1 ./core/..."))
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$"), Limit: 4096, Bounded: true}
-	notice, ok := h.exitNotice(supervisor.Session{Name: "alpha"}, cause)
+	notice, ok := failuresOf(h).exitNotice(supervisor.Session{Name: "alpha"}, cause)
 	if !ok {
 		t.Fatal("a bounded ceiling gives no notice")
 	}

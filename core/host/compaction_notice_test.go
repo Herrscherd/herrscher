@@ -15,7 +15,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -230,7 +229,7 @@ func TestUnsupportedCompactionFailureTravelsAsANotice(t *testing.T) {
 }
 
 func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	name := "lang-" + turn.NewID()
 	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation", Language: "en"}, nil); err != nil {
@@ -248,7 +247,7 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 		config.PluginWritesAllow,
 	)
 	h.runtime = isolatedRuntimeDir(t)
-	h.lang = i18n.French
+	h.languages.fallback = fixedLanguageSource(i18n.French)
 	occupyRoom(t, h, state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation", Language: "en"})
 	awaitRegisteredIncarnation(t, sessions, name, "incarnation")
 	if got := sessions.Lookup(name).Tongue.Language(); got != i18n.English {

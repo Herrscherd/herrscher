@@ -6,10 +6,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
@@ -23,7 +21,7 @@ func (plainSeedBackend) Close() error { return nil }
 
 func TestDaemonSeedPersistsTheUserAndAssistantTurn(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -37,8 +35,8 @@ func TestDaemonSeedPersistsTheUserAndAssistantTurn(t *testing.T) {
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: statePath}, st, sup, approvalTab, sessionTab)
+	sup := idleSupervisor(ctx, t)
+	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: statePath}, st, approvalTab, sessionTab)
 	if err != nil {
 		t.Fatal(err)
 	}

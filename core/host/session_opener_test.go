@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -36,7 +35,7 @@ func listenBroken(context.Context, string) (net.Listener, error) { return broken
 func openerHub(t *testing.T) *hub {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
+	h := newHub(st, &stubBridges{}, nil, t.TempDir(), nil, nil, testApprovals(t), idleTable(), config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.presence.StopLive)
 	return h

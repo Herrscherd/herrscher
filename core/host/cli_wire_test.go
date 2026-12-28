@@ -14,7 +14,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
@@ -23,7 +22,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/hostview"
 	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
@@ -116,7 +114,7 @@ func TestWiredSessionVerbsRenderInTheOperatorLanguage(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	options := Options{Runtime: testRuntime(t), StatePath: path, DefaultCmd: backendfixture.Kind, Language: i18n.French, Warnings: io.Discard}
-	reg, _, err := buildTestRegistry(ctx, options, st, supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil), testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, options, st, testApprovals(t), idleTable())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,27 +5,35 @@ import (
 	"fmt"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 )
 
-func operatorReaching(sessions ...string) *noticeSlot {
+type scriptedLine struct {
+	offlineLine
+
+	reached map[string]bool
+	posts   *[]string
+	posted  bool
+}
+
+func (l scriptedLine) Reaches(session string) bool { return l.reached[session] }
+
+func (l scriptedLine) Post(_ context.Context, session string, notice contracts.Notice, _ *operatorpost.Ledger) (connectors.Withdrawal, bool, error) {
+	if l.posts != nil {
+		*l.posts = append(*l.posts, session+" "+fmt.Sprint(notice.Code))
+	}
+	return nothingToWithdraw, l.posted, nil
+}
+
+func operatorReaching(sessions ...string) scriptedLine {
 	return operatorPosting(nil, true, sessions...)
 }
 
-func operatorPosting(posts *[]string, posted bool, sessions ...string) *noticeSlot {
+func operatorPosting(posts *[]string, posted bool, sessions ...string) scriptedLine {
 	reached := make(map[string]bool, len(sessions))
 	for _, session := range sessions {
 		reached[session] = true
 	}
-	slot := &noticeSlot{}
-	slot.bindOperator(operatorChannel{
-		reaches: func(session string) bool { return reached[session] },
-		post: func(_ context.Context, session string, notice contracts.Notice, _ *operatorpost.Ledger) (func(context.Context) bool, bool, error) {
-			if posts != nil {
-				*posts = append(*posts, session+" "+fmt.Sprint(notice.Code))
-			}
-			return func(context.Context) bool { return true }, posted, nil
-		},
-	})
-	return slot
+	return scriptedLine{reached: reached, posts: posts, posted: posted}
 }

@@ -33,7 +33,7 @@ func newConnectionAccess(messages *clitext.Messages, store *state.State, directo
 		Directory: directory,
 		Rights:    connectionview.Rights(store),
 		Ledger:    store,
-		Leases:    &sessions.relay,
+		Leases:    sessions.relay,
 		Desk:      accessDesk{store: store, sessions: sessions, activeAt: activeAt},
 		Clock:     clock,
 		NewID:     rand.Text,

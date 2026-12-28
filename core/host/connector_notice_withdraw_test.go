@@ -35,7 +35,7 @@ func postedNoticeVerbs(t *testing.T, notice connectors.ReminderKey) (remindingCo
 	t.Helper()
 	dir := t.TempDir()
 	notePosts(t, dir, operatorpost.Record{Gateway: "chat", Conversation: "conv-1", Message: "message-1", Token: "token-1", Instance: notice.Instance, NoticeID: notice.NoticeID})
-	return remindingFamily(t, operatorLedgerIn(dir), &noticeSlot{}), dir
+	return remindingFamily(t, operatorLedgerIn(dir), offlineLine{}), dir
 }
 
 func deliverWithdrawal(t *testing.T, verbs remindingConnector, gateway *withdrawingGateway, id string) bool {
@@ -77,7 +77,7 @@ func TestAWithdrawalNoticeAlreadyAbsentIsAcknowledged(t *testing.T) {
 }
 
 func TestAWithdrawalNoticeWithNothingPostedIsAcknowledgedWithoutAGatewayCall(t *testing.T) {
-	verbs := remindingFamily(t, operatorLedgerIn(t.TempDir()), &noticeSlot{})
+	verbs := remindingFamily(t, operatorLedgerIn(t.TempDir()), offlineLine{})
 	gateway := &withdrawingGateway{}
 	if !deliverWithdrawal(t, verbs, gateway, "notice-9") {
 		t.Fatal("a withdrawal of an unknown notice was not acknowledged")

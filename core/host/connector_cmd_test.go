@@ -50,7 +50,7 @@ type connRig struct {
 	eventSockets *eventsocket.Socket
 	gateway      *operatorGateway
 	partDir      string
-	notices      *noticeSlot
+	line         operatorLine
 	families     *hosted.Families
 }
 
@@ -103,13 +103,13 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 		t.Fatalf("Add: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab), ruledIn(ruleBookOf(st)))
 	if err = mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, approvalTab, consentOver(st, approvalTab), sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
-	notices := &noticeSlot{}
-	carried := connectorWiring{messages: clitext.NewMessages(), lang: testLanguage(), store: st, notices: notices}.mount(reg, []connectors.Service{serve(connectorService(partDir, st, connector).WithPeerFamilies([]*contracts.Connector{connector}))})
+	line := daemonLine{sessions: sessionTab, languages: spokenLanguages{fallback: fixedLanguageSource(i18n.English), store: st}}
+	carried := connectorWiring{messages: clitext.NewMessages(), lang: testLanguage(), store: st, line: line}.mount(reg, []connectors.Service{serve(connectorService(partDir, st, connector).WithPeerFamilies([]*contracts.Connector{connector}))})
 	journal := eventjournal.New(time.Now())
 	watch := sessioncmd.Watch(testSessionLeafNames(), watchNeeds(clitext.NewMessages(), st, journal))
 	if err = mountSessionFamily(reg, watch); err != nil {
@@ -126,8 +126,6 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	sessionTab.register(startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}))
 	sessionTab.notices = noticesHeardBy(journaled)
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, asked: desk, partDir: partDir, writes: policy, sessions: sessionTab, connectors: carried.commands, selfRestarts: newSelfRestarts(st)})
-	notices.bind(h.announce)
-	notices.bindOperator(h.operatorChannel())
 	socket := testSocketPath(t, "s1.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
@@ -136,7 +134,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 		t.Fatal(err)
 	}
 	server := &daemonsocket.Server{
-		Commands:   asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()},
+		Commands:   asSession{disp: h, session: "s1", lang: h.languages.session("s1"), messages: clitext.NewMessages()},
 		JoinBudget: commandGuard,
 		OnOverrun:  func(budget time.Duration) { t.Errorf("command handler overran its join budget of %v", budget) },
 	}
@@ -149,7 +147,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 		eventSockets:  eventSockets,
 		gateway:       gateway,
 		partDir:       partDir,
-		notices:       notices,
+		line:          line,
 		families:      carried.families,
 		stopServing:   cancel,
 		served:        served,
@@ -352,7 +350,7 @@ func TestAMemberWhoNamesNoInstanceIsToldWhyTheVerbFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := authz.WithPrincipal(t.Context(), authz.Principal{ID: device})
-	_, err := openConnectorFamily(t, testLanguage(), rig.store, rig.partDir, rig.notices, rig.fake.Connector()).run(ctx, "read", contracts.Input{})
+	_, err := openConnectorFamily(t, testLanguage(), rig.store, rig.partDir, rig.line, rig.fake.Connector()).run(ctx, "read", contracts.Input{})
 	if err == nil || !strings.Contains(err.Error(), "name an instance") {
 		t.Fatalf("alpha read without an instance name = %v, want the instance reason", err)
 	}
@@ -608,7 +606,7 @@ func operatorUsageRig(t *testing.T) (commandedConnector, connectors.Catalog) {
 			t.Fatal(appendErr)
 		}
 	}
-	return openConnectorFamily(t, testLanguage(), st, partDir, &noticeSlot{}, connectorstest.New(t, "alpha").Connector()), catalog
+	return openConnectorFamily(t, testLanguage(), st, partDir, offlineLine{}, connectorstest.New(t, "alpha").Connector()), catalog
 }
 
 func resultText(t *testing.T, res contracts.Result, err error) string {

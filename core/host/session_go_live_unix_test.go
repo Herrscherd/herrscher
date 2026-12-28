@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -32,7 +31,7 @@ func TestOpeningASessionReportsACommandSocketItCannotOpen(t *testing.T) {
 		nil,
 		nil,
 		testApprovals(t),
-		newSessionTable(clitext.NewMessages(), nil, nil),
+		idleTable(),
 		config.PluginWritesAllow,
 	)
 	h.runtime = layout

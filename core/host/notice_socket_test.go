@@ -34,6 +34,14 @@ func noticesHeardBy(heard func(session string, event contracts.Event)) *noticefe
 	return noticefeed.New(noticeAudience(heard), sessionOwners(nil))
 }
 
+func noticesHeard(heard func(notice contracts.Notice)) *noticefeed.Feed {
+	return noticesHeardBy(func(_ string, event contracts.Event) {
+		if event.Notice != nil {
+			heard(*event.Notice)
+		}
+	})
+}
+
 func unheardNotices() *noticefeed.Feed {
 	return noticesHeardBy(func(string, contracts.Event) {})
 }

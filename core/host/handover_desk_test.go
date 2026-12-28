@@ -41,7 +41,7 @@ func newHandoverHost(t *testing.T, source state.Session) *handoverHost {
 		lang:     fixedLanguage(i18n.English),
 		reg:      cli.NewRegistry(messages),
 		store:    store,
-		sessions: newSessionTable(messages, nil, nil),
+		sessions: newSessionTable(tableNeeds{messages: messages}),
 		ask: func(_ context.Context, session, _ string) (string, error) {
 			h.briefed = append(h.briefed, session)
 			return "BRIEF of " + session, nil

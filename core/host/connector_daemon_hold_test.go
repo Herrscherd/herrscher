@@ -1,7 +1,6 @@
 package host
 
 import (
-	"context"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -13,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -28,15 +26,7 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	fake := connectorstest.New(t, "alpha")
-	notices := &noticeSlot{}
-	notices.bindOperator(operatorChannel{
-		reaches: func(string) bool { return true },
-		post: func(context.Context, string, contracts.Notice, *operatorpost.Ledger) (func(context.Context) bool, bool, error) {
-			return func(context.Context) bool { return true }, true, nil
-		},
-		tell: func(context.Context, string, contracts.Notice) {},
-	})
-	family := openConnectorFamily(t, testLanguage(), store, partDir, notices, fake.Connector())
+	family := openConnectorFamily(t, testLanguage(), store, partDir, operatorReaching("session"), fake.Connector())
 	held, release := fake.Hold()
 	t.Cleanup(release)
 	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindLinked}

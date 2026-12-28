@@ -99,7 +99,7 @@ func newApprovalRegistry(t *testing.T, menus *menuRecorder) *cli.Registry {
 	if err := st.AddApprovalRule("ask Bash(git push*)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	t.Setenv(envx.SessionTokenVar, sessionTab.tokens.Issue("s1"))
 	sessionTab.register(testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: menus, Reader: menus})}))
 	approvals := testApprovals(t, servedTo(sessionTab))

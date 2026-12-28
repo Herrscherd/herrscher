@@ -34,7 +34,7 @@ type commandedCoordination struct {
 func commandCoordination(t *testing.T, coord *coordination.Coordinator, language string) *commandedCoordination {
 	t.Helper()
 	commanded := &commandedCoordination{reg: cli.NewRegistry(clitext.NewMessages()), warnings: &strings.Builder{}}
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	sessions.notices = noticesHeardBy(func(_ string, event contracts.Event) {
 		if event.Text != "" {
 			commanded.statuses = append(commanded.statuses, event.Text)

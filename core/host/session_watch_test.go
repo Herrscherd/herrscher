@@ -18,7 +18,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/framestest"
 )
 
@@ -48,7 +47,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	sup := supervisor.NewSupervisor(t.Context(), "/nonexistent/herrscher", testRuntime(t), nil)
+	sup := idleSupervisor(t.Context(), t)
 	partDir := t.TempDir()
 	living := livingOver(t, Options{DefaultCmd: "banyan"}, partDir, st, sup, agent.NewStore(t.TempDir()))
 	reg := sessionVerbs(t, map[string]func() error{"touch": func() error { return nil }})
@@ -60,8 +59,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	mountSessionSettingsForTest(t, reg, st, living)
-	h := newHub(st, sup, nil, partDir, reg, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
-	sup.SetFailureSink(func(supervisor.Session, supervisor.Stage, error) {})
+	h := newHub(st, sup, nil, partDir, reg, nil, testApprovals(t), idleTable(), config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.presence.StopLive)
 	defer h.sessions.events.Close()

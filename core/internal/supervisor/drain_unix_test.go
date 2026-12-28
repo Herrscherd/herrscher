@@ -31,7 +31,7 @@ func TestDrainBridgesReapsBridgeThatIgnoresSIGTERM(t *testing.T) {
 
 	parent, cancelParent := context.WithCancel(context.Background())
 	defer cancelParent()
-	sup := NewSupervisor(parent, script, testLayout(t), nil)
+	sup := New(parent, Needs{Bin: script, Layout: testLayout(t)})
 	sup.Start(Session{Name: "drain", Dir: dir})
 
 	pid := waitForBridgePID(t, pidPath)

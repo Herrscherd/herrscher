@@ -21,7 +21,7 @@ type connectorWiring struct {
 	messages *clitext.Messages
 	lang     languageSource
 	store    *state.State
-	notices  *noticeSlot
+	line     operatorLine
 }
 
 type hostedConnectors struct {
@@ -45,8 +45,8 @@ func (w connectorWiring) mount(reg *cli.Registry, services []connectors.Service)
 func (w connectorWiring) family(service connectors.Service) *hosted.Family {
 	return hosted.NewFamily(hosted.Needs{
 		Service:     service,
-		Voice:       connectorVoice{notices: w.notices},
-		Posts:       connectorPosts{notices: w.notices, ledger: operatorLedgerIn(service.Catalog().Dir())},
+		Voice:       w.line,
+		Posts:       connectorPosts{line: w.line, ledger: operatorLedgerIn(service.Catalog().Dir())},
 		Reminders:   connectors.NewReminders(),
 		Sessions:    func() []string { return sessionNames(w.store) },
 		Texts:       w.messages.External,

@@ -10,9 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/plugincmd"
 )
 
@@ -29,9 +27,8 @@ func buildRegistryWithPluginFamilies(t *testing.T, warnings io.Writer, families 
 	ctx := t.Context()
 	dir := t.TempDir()
 	store := state.NewState(filepath.Join(dir, "state.json"))
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan", Language: i18n.English, Warnings: warnings, GatewayCommands: plugincmd.Collected{Families: families}}
-	reg, _, err := buildTestRegistry(ctx, options, store, sup, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, options, store, testApprovals(t), idleTable())
 	return reg, err
 }
 

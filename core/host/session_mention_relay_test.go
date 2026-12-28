@@ -39,7 +39,7 @@ func newConfiguredRelayFixture(t *testing.T, st *state.State, configure func(lea
 	t.Helper()
 	fx := &relayFixture{}
 	h := mentionHub(t, st, &fx.sent)
-	fx.table = newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
+	fx.table = newSessionTable(tableNeeds{messages: clitext.NewMessages(), language: fixedLanguageSource(i18n.English)})
 	fx.table.routes = h.routeMention
 	lead := driverNeeds{name: "lead", publish: func(event contracts.Event) { fx.events = append(fx.events, event) }, relay: fx.table.relayFrom("lead"), cursors: st}
 	worker := driverNeeds{name: "worker", relay: fx.table.relayFrom("worker")}

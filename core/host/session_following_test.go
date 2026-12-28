@@ -14,7 +14,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 const (
@@ -54,7 +53,7 @@ func followedRegistry(t *testing.T, recorded state.Session, onArchive func(sessi
 	t.Helper()
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessions := idleTable()
 	for _, kind := range []string{followProbeKind, followTargetKind} {
 		contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryGateway}})
 		admin := salonAdmin{labeledAdmin: labeledAdmin{kind}, onArchive: func(salon string) { onArchive(sessions, salon) }}
@@ -66,9 +65,19 @@ func followedRegistry(t *testing.T, recorded state.Session, onArchive func(sessi
 	}
 	sessions.register(testDriver(driverNeeds{name: recorded.Name}))
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(t.TempDir(), "state.json"), DefaultCmd: "banyan"}
-	sup := supervisor.NewSupervisor(t.Context(), "/nonexistent/herrscher", testRuntime(t), nil)
+	giveLocalSources(sessions, options)
 	reg := newRegistry(clitext.NewMessages())
-	if _, err := buildRegistry(t.Context(), channelAdminsOf(sessions.gateways, home.Ref{}), options, st, sup, "", reg, testApprovals(t), sessions); err != nil {
+	_, err := buildRegistry(t.Context(), registryAssembly{
+		admins:    channelAdminsOf(sessions.gateways, home.Ref{}),
+		options:   options,
+		store:     st,
+		registry:  reg,
+		approvals: testApprovals(t),
+		sessions:  sessions,
+		line:      offlineLine{},
+		bridges:   idleBridges(options.Runtime),
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	return reg, st

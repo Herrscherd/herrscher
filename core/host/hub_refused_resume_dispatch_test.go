@@ -39,7 +39,7 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 		}
 		return nil
 	}}
-	h := newHub(st, bridges, nil, t.TempDir(), reg, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withTeardownGrace(time.Hour))
+	h := newHub(st, bridges, nil, t.TempDir(), reg, nil, testApprovals(t), idleTable(), config.PluginWritesAllow, withTeardownGrace(time.Hour))
 	h.runtime = layout
 	t.Cleanup(h.presence.StopLive)
 	t.Cleanup(func() {

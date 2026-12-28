@@ -28,8 +28,11 @@ func bridgeEnvMap(t *testing.T, s *Supervisor, sess Session) map[string]string {
 func everyCallGated(string) error { return nil }
 
 func TestBridgeCommandCarriesApprovalsForABackendThatGates(t *testing.T) {
-	s := NewSupervisor(context.Background(), "/opt/herrscher", testLayout(t), nil)
-	s.SetGates(everyCallGated)
+	s := New(context.Background(), Needs{
+		Bin:     "/opt/herrscher",
+		Layout:  testLayout(t),
+		Ungated: everyCallGated,
+	})
 
 	env := bridgeEnvMap(t, s, Session{Name: "api", ChannelID: "c1", Vendor: "cedar", Approvals: "strict"})
 	if env[contracts.EnvApprovalsMode] != "strict" {
@@ -44,8 +47,11 @@ func TestBridgeCommandCarriesApprovalsForABackendThatGates(t *testing.T) {
 }
 
 func TestBridgeCommandExportsTheSessionNameOnce(t *testing.T) {
-	s := NewSupervisor(context.Background(), "/opt/herrscher", testLayout(t), nil)
-	s.SetGates(everyCallGated)
+	s := New(context.Background(), Needs{
+		Bin:     "/opt/herrscher",
+		Layout:  testLayout(t),
+		Ungated: everyCallGated,
+	})
 
 	cmd, err := s.bridgeCommand(context.Background(), Session{Name: "api", ChannelID: "c1", Vendor: "cedar", Approvals: "ask"})
 	if err != nil {
@@ -74,8 +80,11 @@ func TestBridgeCommandOmitsApprovalsWhenNothingWouldEnforceThem(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			s := NewSupervisor(context.Background(), "/opt/herrscher", testLayout(t), nil)
-			s.SetGates(c.gates)
+			s := New(context.Background(), Needs{
+				Bin:     "/opt/herrscher",
+				Layout:  testLayout(t),
+				Ungated: c.gates,
+			})
 			env := bridgeEnvMap(t, s, Session{Name: "api", ChannelID: "c1", Vendor: "cypress", Approvals: c.mode})
 			if _, ok := env[contracts.EnvApprovalsMode]; ok {
 				t.Fatalf("carried a mode: %q", env[contracts.EnvApprovalsMode])
@@ -88,7 +97,7 @@ func TestBridgeCommandOmitsApprovalsWhenNothingWouldEnforceThem(t *testing.T) {
 }
 
 func TestBridgeCommandWithNoResolverCarriesNoApprovals(t *testing.T) {
-	s := NewSupervisor(context.Background(), "/opt/herrscher", testLayout(t), nil)
+	s := New(context.Background(), Needs{Bin: "/opt/herrscher", Layout: testLayout(t)})
 	env := bridgeEnvMap(t, s, Session{Name: "api", ChannelID: "c1", Vendor: "cedar", Approvals: "strict"})
 	if _, ok := env[contracts.EnvApprovalsMode]; ok {
 		t.Fatal("an unwired daemon claimed to gate")
@@ -96,10 +105,13 @@ func TestBridgeCommandWithNoResolverCarriesNoApprovals(t *testing.T) {
 }
 
 func TestRemoteEnvBlockNamesTheBinaryOverThere(t *testing.T) {
-	s := NewSupervisor(context.Background(), "/opt/herrscher", testLayout(t), nil)
-	s.SetGates(everyCallGated)
-	s.SetHostLookup(func(_ string) (Placement, bool) {
-		return Placement{SSH: "me@build1", Bin: "/remote/bin/herrscher"}, true
+	s := New(context.Background(), Needs{
+		Bin:     "/opt/herrscher",
+		Layout:  testLayout(t),
+		Ungated: everyCallGated,
+		Hosts: func(_ string) (Placement, bool) {
+			return Placement{SSH: "me@build1", Bin: "/remote/bin/herrscher"}, true
+		},
 	})
 
 	block := s.remoteEnvBlock(Session{Name: "api", ChannelID: "c1", Vendor: "cedar", Approvals: "strict", Host: "build1"}, remoteDirForTest)
@@ -113,11 +125,14 @@ func TestRemoteEnvBlockNamesTheBinaryOverThere(t *testing.T) {
 }
 
 func TestRemoteEnvBlockNeverCarriesTheSessionToken(t *testing.T) {
-	s := NewSupervisor(context.Background(), "/opt/herrscher", testLayout(t), nil)
-	s.SetGates(everyCallGated)
-	s.SetSessionToken(func(string) string { return "tok-must-stay-home" })
-	s.SetHostLookup(func(_ string) (Placement, bool) {
-		return Placement{SSH: "me@build1", Bin: "/remote/bin/herrscher"}, true
+	s := New(context.Background(), Needs{
+		Bin:          "/opt/herrscher",
+		Layout:       testLayout(t),
+		Ungated:      everyCallGated,
+		SessionToken: func(string) string { return "tok-must-stay-home" },
+		Hosts: func(_ string) (Placement, bool) {
+			return Placement{SSH: "me@build1", Bin: "/remote/bin/herrscher"}, true
+		},
 	})
 
 	block := s.remoteEnvBlock(Session{Name: "api", ChannelID: "c1", Vendor: "cedar", Approvals: "strict", Host: "build1"}, remoteDirForTest)

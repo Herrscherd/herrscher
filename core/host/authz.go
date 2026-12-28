@@ -63,5 +63,5 @@ func (a asDevice) Dispatch(ctx context.Context, args []string) (string, error) {
 }
 
 func (h *hub) deviceCommands(who devicelink.Identity) asDevice {
-	return asDevice{hub: h, who: who, lang: h.textLanguage(), messages: h.messages}
+	return asDevice{hub: h, who: who, lang: h.languages.operator, messages: h.messages}
 }

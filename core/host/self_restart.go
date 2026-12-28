@@ -14,7 +14,7 @@ func newSelfRestartResumption(running *hub, store selfrestart.Store, log *slog.L
 		Store: store,
 		Seed:  sessions.attemptSeeder(),
 		Text: func(session string) string {
-			return sessions.messages.For(running.sessionLanguageSource(session)()).Text(clitext.DaemonRestartResumed, nil)
+			return sessions.messages.For(running.languages.ofSession(session)).Text(clitext.DaemonRestartResumed, nil)
 		},
 		Postpone: sessions.PostponeResume,
 		Now:      time.Now,

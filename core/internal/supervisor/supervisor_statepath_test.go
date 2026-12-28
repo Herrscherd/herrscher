@@ -6,8 +6,11 @@ import (
 )
 
 func TestLocalBridgeReceivesTheDaemonStatePath(t *testing.T) {
-	s := NewSupervisor(context.Background(), "herrscher", testLayout(t), nil)
-	s.SetStatePath("/daemon/state.json")
+	s := New(context.Background(), Needs{
+		Bin:       "herrscher",
+		Layout:    testLayout(t),
+		StatePath: "/daemon/state.json",
+	})
 
 	cmd, err := s.bridgeCommand(context.Background(), Session{Name: "main", ChannelID: "c1", Command: "banyan"})
 	if err != nil {

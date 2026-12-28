@@ -19,7 +19,7 @@ func noticeCode(err error) contracts.Code {
 }
 
 func TestSessionPickMalformedAnswerNoticeCarriesItsCode(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
@@ -37,7 +37,7 @@ func TestSessionPickMalformedAnswerNoticeCarriesItsCode(t *testing.T) {
 }
 
 func TestSessionPickAnotherSessionsApprovalNoticeCarriesItsCode(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
@@ -55,7 +55,7 @@ func TestSessionPickAnotherSessionsApprovalNoticeCarriesItsCode(t *testing.T) {
 }
 
 func TestApproveAskWithoutTokenNoticeCarriesItsCode(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	sessionTab.tokens.Issue("s1")
 	_, err := approveAskWithToken(t, sessionTab, "", "s1")
 	if got := noticeCode(err); got != contracts.CodeApproveAskUnauthenticated {

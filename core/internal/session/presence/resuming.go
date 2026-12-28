@@ -98,7 +98,7 @@ func (k *Keeper) RestartWithResume(name, conversation string) error {
 
 func (k *Keeper) admitWorkdir(sess Session) error {
 	if dir, gone := supervisor.MissingDir(sess.Bridge); gone {
-		k.HoldWorkdirGone(sess.Name)
+		k.holdWorkdirGone(sess.Name)
 		return fmt.Errorf("%s: %w (%s)", sess.Name, ErrWorkdirGone, dir)
 	}
 	if sess.Paused == pause.WorkdirGone {
@@ -107,8 +107,7 @@ func (k *Keeper) admitWorkdir(sess Session) error {
 	return nil
 }
 
-// HoldWorkdirGone pauses a session because its folder no longer exists.
-func (k *Keeper) HoldWorkdirGone(name string) {
+func (k *Keeper) holdWorkdirGone(name string) {
 	if err := k.needs.Sessions.Hold(name, pause.WorkdirGone); err != nil {
 		k.needs.Log.Warn("pause of a session whose folder is gone was not saved", "session", name, "err", err)
 	}

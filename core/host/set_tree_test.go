@@ -24,7 +24,7 @@ func setVerbs() [][]string {
 func mountedSetLeaf(t *testing.T, leaf string, daemon *settings.Daemon, spoken languageSource) mountedCommand {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountSettings(reg, clitext.NewMessages(), spoken, daemonSettings(""), &noticeSlot{}, daemon); err != nil {
+	if err := mountSettings(reg, clitext.NewMessages(), spoken, daemonSettings(""), offlineLine{}, daemon); err != nil {
 		t.Fatalf("the settings commands refused to mount: %v", err)
 	}
 	return mountedLeaf(t, reg, []string{"set", leaf})

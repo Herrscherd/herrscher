@@ -35,7 +35,7 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 			t.Fatal(err)
 		}
 	}
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	doomedToken := sessionTab.tokens.Issue("doomed")
 	keptToken := sessionTab.tokens.Issue("kept")
 	seedCtx, endSeed := context.WithCancel(t.Context())

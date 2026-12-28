@@ -31,7 +31,7 @@ type testDesk struct {
 
 func newTestDesk(t *testing.T, change ...func(*approvaldesk.Needs)) (testDesk, *approvaldesk.Desk, *cli.Registry) {
 	t.Helper()
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab := idleTable()
 	approvalTab := testApprovals(t, append([]func(*approvaldesk.Needs){servedTo(sessionTab)}, change...)...)
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddApprovalRule("ask Bash(git push*)", approval.OriginManual); err != nil {

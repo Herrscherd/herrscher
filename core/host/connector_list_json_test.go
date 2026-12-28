@@ -73,7 +73,7 @@ func listedAs(t *testing.T, instances ...connectors.Instance) string {
 		}
 	}
 	fake := connectorstest.New(t, "alpha")
-	family := openConnectorFamily(t, testLanguage(), nil, partDir, &noticeSlot{}, fake.Connector())
+	family := openConnectorFamily(t, testLanguage(), nil, partDir, offlineLine{}, fake.Connector())
 	res, err := family.run(WithLocalOperator(t.Context()), verbList, contracts.Input{JSON: true})
 	if err != nil {
 		t.Fatalf("alpha list --json: %v", err)

@@ -168,8 +168,7 @@ func TestE2ELocalSessionRunsUnderTheAccountOfThisMachine(t *testing.T) {
 
 	const instID = "e2elocalaccount"
 	layout := testRuntime(t)
-	sup := supervisor.NewSupervisor(ctx, bin, layout, nil)
-	sup.SetInstanceID(instID)
+	sup := supervisor.New(ctx, supervisor.Needs{Bin: bin, Layout: layout, InstanceID: instID})
 	holdLocalHub(ctx, t, layout, instID)
 	sess := e2eSession(work, backend)
 	sess.Host = ""

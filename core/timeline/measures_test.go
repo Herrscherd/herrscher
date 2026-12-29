@@ -15,13 +15,15 @@ func intOf(value int) *int {
 
 func TestFinishedCallKeepsTheMeasuresOfItsStartAndItsEnd(t *testing.T) {
 	var r Recorder
-	start := startEvent("a", "env.go")
-	start.ToolCall.Paths = []string{"env.go"}
+	start := editedCall(startEvent("a", "env.go"), func(call *contracts.ToolCall) {
+		call.Paths = []string{"env.go"}
+	})
 	feed(t, &r, start)
-	done := failedEvent("")
-	done.ToolCall.State = contracts.ToolCallSucceeded
-	done.ToolCall.Added = intOf(3)
-	done.ToolCall.Removed = intOf(1)
+	done := editedCall(failedEvent(""), func(call *contracts.ToolCall) {
+		call.State = contracts.ToolCallSucceeded
+		call.Added = intOf(3)
+		call.Removed = intOf(1)
+	})
 	feed(t, &r, done)
 	calls := r.Calls()
 	if len(calls) != 1 {
@@ -41,8 +43,9 @@ func TestFinishedCallKeepsTheMeasuresOfItsStartAndItsEnd(t *testing.T) {
 
 func TestMeasureOfTheStartIsKeptWhenTheEndReportsNone(t *testing.T) {
 	var r Recorder
-	start := startEvent("a", "env.go")
-	start.ToolCall.Lines = intOf(7)
+	start := editedCall(startEvent("a", "env.go"), func(call *contracts.ToolCall) {
+		call.Lines = intOf(7)
+	})
 	feed(t, &r, start)
 	feed(t, &r, failedEvent(""))
 	if calls := r.Calls(); len(calls) != 1 || calls[0].Lines == nil || *calls[0].Lines != 7 {
@@ -73,12 +76,13 @@ func TestCallWritesMeasuresOnlyWhenTheBackendReportedThem(t *testing.T) {
 
 func TestPathsAreKeptToTheBound(t *testing.T) {
 	var r Recorder
-	start := startEvent("a", "env.go")
-	start.ToolCall.Paths = make([]string, MaxPaths+10)
-	for i := range start.ToolCall.Paths {
-		start.ToolCall.Paths[i] = "f.go"
-	}
-	start.ToolCall.Paths[0] = strings.Repeat("p", MaxFieldBytes*3)
+	start := editedCall(startEvent("a", "env.go"), func(call *contracts.ToolCall) {
+		call.Paths = make([]string, MaxPaths+10)
+		for i := range call.Paths {
+			call.Paths[i] = "f.go"
+		}
+		call.Paths[0] = strings.Repeat("p", MaxFieldBytes*3)
+	})
 	feed(t, &r, start)
 	feed(t, &r, failedEvent(""))
 	paths := r.Calls()[0].Paths
@@ -92,12 +96,14 @@ func TestPathsAreKeptToTheBound(t *testing.T) {
 
 func TestFinishedCallPathsReplaceTheStartsWhenReported(t *testing.T) {
 	var r Recorder
-	start := startEvent("a", "env.go")
-	start.ToolCall.Paths = []string{"a.go"}
+	start := editedCall(startEvent("a", "env.go"), func(call *contracts.ToolCall) {
+		call.Paths = []string{"a.go"}
+	})
 	feed(t, &r, start)
-	done := failedEvent("")
-	done.ToolCall.State = contracts.ToolCallSucceeded
-	done.ToolCall.Paths = []string{"b.go"}
+	done := editedCall(failedEvent(""), func(call *contracts.ToolCall) {
+		call.State = contracts.ToolCallSucceeded
+		call.Paths = []string{"b.go"}
+	})
 	feed(t, &r, done)
 	if paths := r.Calls()[0].Paths; !slices.Equal(paths, []string{"b.go"}) {
 		t.Fatalf("paths = %v, want the end's paths", paths)

@@ -92,11 +92,23 @@ func resetEvent() contracts.Event {
 	return contracts.Event{Body: contracts.ResetEvent{}}
 }
 
+func editedCall(event contracts.Event, edit func(*contracts.ToolCall)) contracts.Event {
+	switch body := event.Body.(type) {
+	case contracts.StatusToolEvent:
+		edit(&body.ToolCall)
+		event.Body = body
+	case contracts.ToolDoneEvent:
+		edit(&body.ToolCall)
+		event.Body = body
+	}
+	return event
+}
+
 func feed(t *testing.T, r *Recorder, events ...contracts.Event) {
 	t.Helper()
 	for i := range events {
 		if _, _, err := r.Apply(events[i]); err != nil {
-			t.Fatalf("Apply(%s) = %v", events[i].T, err)
+			t.Fatalf("Apply(%s) = %v", events[i].Body.Type(), err)
 		}
 	}
 }

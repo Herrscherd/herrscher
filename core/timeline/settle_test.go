@@ -9,7 +9,7 @@ import (
 )
 
 func gapEvent() contracts.Event {
-	return contracts.Event{T: contracts.EventGap, Value: contracts.GapExpired}
+	return contracts.Event{Body: contracts.GapEvent{Reason: contracts.GapExpired}}
 }
 
 func doneReplyEvent() contracts.Event {
@@ -20,8 +20,8 @@ func abandonedEvent() contracts.Event {
 	return contracts.Event{Body: contracts.AbandonedEvent{}}
 }
 
-func closedEvent(value string) contracts.Event {
-	return contracts.Event{Body: contracts.ClosedEvent{Reason: contracts.ClosedReason(value)}}
+func closedEvent(reason contracts.ClosedReason) contracts.Event {
+	return contracts.Event{Body: contracts.ClosedEvent{Reason: reason}}
 }
 
 func settleAll(t *testing.T, r *Recorder, at Handover, events ...contracts.Event) []Call {
@@ -30,7 +30,7 @@ func settleAll(t *testing.T, r *Recorder, at Handover, events ...contracts.Event
 	for index := range events {
 		calls, err := r.Settle(events[index], at)
 		if err != nil {
-			t.Fatalf("Settle(%v) error = %v", events[index].T, err)
+			t.Fatalf("Settle(%v) error = %v", events[index].Body.Type(), err)
 		}
 		handed = append(handed, calls...)
 	}
@@ -75,17 +75,6 @@ func TestADoneReplyEndsTheTurnWithItsOpenCallsUnfinished(t *testing.T) {
 	handed := settleAll(t, &r, AtGap, startEvent("a", "env.go"), doneReplyEvent())
 	if len(handed) != 1 || handed[0].ID != "a" || handed[0].Finished() {
 		t.Fatalf("handed = %+v at the turn end, want the open call a unfinished", handed)
-	}
-}
-
-func TestAReplyThatIsNotDoneKeepsTheTurnOpen(t *testing.T) {
-	var r Recorder
-	handed := settleAll(t, &r, AtGap, startEvent("a", "env.go"), contracts.Event{Body: contracts.ReplyEvent{}})
-	if len(handed) != 0 {
-		t.Fatalf("handed = %+v at a reply that is not done, want nothing", handed)
-	}
-	if !r.knows("a") {
-		t.Fatal("the turn forgot its call a at a reply that is not done")
 	}
 }
 

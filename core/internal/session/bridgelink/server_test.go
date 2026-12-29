@@ -149,11 +149,11 @@ func TestDaemonKeepsTheLinkAfterAMalformedAsk(t *testing.T) {
 	}
 	path := runtimetest.SocketPath(t, "bridge.sock")
 	serveAt(t, path, ask)
-	raw, err := net.Dial("unix", path)
+	raw, err := (&net.Dialer{}).DialContext(t.Context(), "unix", path)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	t.Cleanup(func() { raw.Close() })
+	t.Cleanup(func() { _ = raw.Close() })
 	request := contracts.ApprovalRequest{ID: "req-30", Tool: "Bash", Subject: "git push", Protocol: protocol.Version}
 	valid, err := json.Marshal(contracts.Event{Body: contracts.ApprovalAskEvent{Request: request}})
 	if err != nil {
@@ -163,7 +163,7 @@ func TestDaemonKeepsTheLinkAfterAMalformedAsk(t *testing.T) {
 	if malformed == string(valid) {
 		t.Fatal("the wire form of an ask has no ID to blank")
 	}
-	if _, err := io.WriteString(raw, malformed+"\n"+string(valid)+"\n"); err != nil {
+	if _, err = io.WriteString(raw, malformed+"\n"+string(valid)+"\n"); err != nil {
 		t.Fatalf("write asks: %v", err)
 	}
 	lines := bufio.NewScanner(raw)

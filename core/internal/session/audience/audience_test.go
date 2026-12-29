@@ -26,7 +26,6 @@ func TestAGatewayAtAgreementsHearsOnlyWhatNeedsTheOperator(t *testing.T) {
 		want  []string
 	}{
 		"the course of a turn":  {ClassOf(contracts.Event{Body: contracts.ChunkEvent{}}), []string{"relay"}},
-		"a half written reply":  {ClassOf(contracts.Event{Body: contracts.ReplyEvent{}}), []string{"relay"}},
 		"the final reply":       {ClassOf(contracts.Event{Body: contracts.ReplyEvent{}}), []string{"chat", "relay"}},
 		"a question to approve": {Agreement, []string{"chat", "relay"}},
 	} {

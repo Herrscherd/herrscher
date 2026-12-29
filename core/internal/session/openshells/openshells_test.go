@@ -7,7 +7,7 @@ import (
 )
 
 func call(id, command string, outcome contracts.ToolCallState) contracts.Event {
-	return contracts.Event{ToolCall: &contracts.ToolCall{ID: id, Tool: "shell", State: outcome, Command: command}}
+	return contracts.Event{Body: contracts.StatusToolEvent{ToolCall: contracts.ToolCall{ID: id, Tool: "shell", State: outcome, Command: command}}}
 }
 
 func checkEvent(command string, outcome contracts.ToolCallState) contracts.Event {
@@ -94,10 +94,10 @@ func TestAForgottenSessionHoldsNothing(t *testing.T) {
 }
 
 func TestFollowsOnlyToolCallsAndTurnEnds(t *testing.T) {
-	if !Follows(checkEvent("ls", contracts.ToolCallStarted)) || !Follows(turnEnd()) {
+	if !Follows(checkEvent("ls", contracts.ToolCallStarted)) || !Follows(turnEnd()) || !Follows(contracts.Event{Body: contracts.ReplyEvent{}}) {
 		t.Fatal("a tool call or the end of a turn is not followed")
 	}
-	if Follows(contracts.Event{Body: contracts.ReplyEvent{}}) || Follows(contracts.Event{T: contracts.EventBackendNotice, Done: true}) {
+	if Follows(contracts.Event{Body: contracts.BackendNoticeEvent{}}) {
 		t.Fatal("an event that opens or closes no command is followed")
 	}
 }

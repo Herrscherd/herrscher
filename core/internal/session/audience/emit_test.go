@@ -62,11 +62,11 @@ func TestNothingIsShownToAReleasedGatewayUntilItFollowsAgain(t *testing.T) {
 	room := onlyRoom(audience)
 
 	audience.Bind(Following{})
-	if audience.Emit(t.Context(), room, contracts.Event{Text: "lost"}) || len(sink.emitted) != 0 {
+	if audience.Emit(t.Context(), room, contracts.Event{Body: contracts.ChunkEvent{Text: "lost"}}) || len(sink.emitted) != 0 {
 		t.Fatalf("a released gateway received %d events, want a refusal and none", len(sink.emitted))
 	}
 	audience.Bind(following)
-	if !audience.Emit(t.Context(), room, contracts.Event{Text: "seen"}) || len(sink.emitted) != 1 {
+	if !audience.Emit(t.Context(), room, contracts.Event{Body: contracts.ChunkEvent{Text: "seen"}}) || len(sink.emitted) != 1 {
 		t.Fatalf("a gateway followed again received %d events, want 1", len(sink.emitted))
 	}
 }

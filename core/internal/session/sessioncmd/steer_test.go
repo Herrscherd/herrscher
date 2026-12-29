@@ -94,7 +94,7 @@ func TestCompactQueuesACompactionWithItsInstruction(t *testing.T) {
 	}
 	queued, _ := api.session.Backlog.Next()
 	if queued.Event.Body.Type() != contracts.EventCompactNow || queued.Origin.Gateway != "terminal" {
-		t.Fatalf("queued %q from %q, want a compaction from the terminal", queued.Event.T, queued.Origin.Gateway)
+		t.Fatalf("queued %q from %q, want a compaction from the terminal", queued.Event.Body.Type(), queued.Origin.Gateway)
 	}
 	api.session.Compaction.Manual(t.Context())
 	if api.stage.last != "garde les décisions" {

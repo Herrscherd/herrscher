@@ -46,7 +46,7 @@ func (f *compactFixture) relayRequests(ctx context.Context, raw <-chan contracts
 		case <-ctx.Done():
 			return
 		case event := <-raw:
-			if event.T == compactwire.EventRequest {
+			if eventview.Of(event).Type == compactwire.EventRequest {
 				f.mu.Lock()
 				f.callID = eventview.Of(event).Who
 				f.mu.Unlock()
@@ -104,7 +104,7 @@ func (f *compactFixture) emittedOf(kind string) []contracts.Event {
 	defer f.mu.Unlock()
 	var out []contracts.Event
 	for index := range f.emitted {
-		if f.emitted[index].T == kind {
+		if eventview.Of(f.emitted[index]).Type == kind {
 			out = append(out, f.emitted[index])
 		}
 	}
@@ -238,7 +238,7 @@ func compactFrameOrQuiet(t *testing.T, f *compactFixture, answer contracts.Event
 	t.Helper()
 	select {
 	case event := <-f.toBridge:
-		if event.T != compactwire.EventRequest {
+		if eventview.Of(event).Type != compactwire.EventRequest {
 			t.Fatalf("frame = %+v, want a compaction request", event)
 		}
 		f.from <- answer
@@ -274,7 +274,7 @@ func mustAnswer(t *testing.T, result contracts.CompactResult) contracts.Event {
 func TestCompactionIsNotRunningWhenItsEndIsAnnounced(t *testing.T) {
 	f := newCompactFixture(t, compactPolicy(t, 92))
 	askCompaction(t, f.driver)
-	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
+	if req := nextFrame(t, f); eventview.Of(req).Type != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the compaction request", req)
 	}
 	f.from <- measuredAnswer(t, 4_000)
@@ -293,7 +293,7 @@ func TestCompactionNeverOverlapsATurn(t *testing.T) {
 	askCompaction(t, f.driver)
 	expectNoFrame(t, f)
 	f.from <- contracts.Event{Body: contracts.ReplyEvent{Text: "fini", Spend: contracts.Spend{TokensIn: 10}}}
-	if got := nextFrame(t, f); got.T != compactwire.EventRequest || got.Value != contracts.TriggerManual.String() {
+	if got := nextFrame(t, f); eventview.Of(got).Type != compactwire.EventRequest || got.Value != contracts.TriggerManual.String() {
 		t.Fatalf("frame after the turn = %+v, want the queued manual compaction", got)
 	}
 	f.from <- measuredAnswer(t, 4_000)
@@ -353,7 +353,7 @@ func requireUnavailable(t *testing.T, failed contracts.Event) {
 func TestNoPortAnswerFailsTheCompaction(t *testing.T) {
 	f := newCompactFixture(t, compactPolicy(t, 92))
 	askCompaction(t, f.driver)
-	if got := nextFrame(t, f); got.T != compactwire.EventRequest {
+	if got := nextFrame(t, f); eventview.Of(got).Type != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want a compaction request", got)
 	}
 	f.from <- compactwire.NoPort()

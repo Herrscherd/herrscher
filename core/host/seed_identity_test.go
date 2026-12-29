@@ -120,7 +120,7 @@ func assertSeedEventIdentity(t *testing.T, events []contracts.Event, sess state.
 	wantTypes := []string{contracts.EventHuman, contracts.EventStatus, contracts.EventReply}
 	for i := range events {
 		event := events[i]
-		if event.T != wantTypes[i] {
+		if eventview.Of(event).Type != wantTypes[i] {
 			t.Fatalf("event %d type = %q, want %q", i, event.T, wantTypes[i])
 		}
 		assertTurnIdentity(t, event, sess.Incarnation, turnID, sess.Agent)

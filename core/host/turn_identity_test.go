@@ -101,7 +101,7 @@ func TestDriverPreservesSuppliedTurnIdentityAcrossEveryTurnEvent(t *testing.T) {
 	wantTypes := []string{contracts.EventHuman, contracts.EventThinking, contracts.EventStatus, contracts.EventChunk, contracts.EventReset, contracts.EventReply}
 	for _, wantType := range wantTypes {
 		event := receiveTurnEvent(t, emitted)
-		if event.T != wantType {
+		if eventview.Of(event).Type != wantType {
 			t.Fatalf("event type = %q, want %q", event.T, wantType)
 		}
 		assertTurnIdentity(t, event, "incarnation-a", supplied, "reviewer")

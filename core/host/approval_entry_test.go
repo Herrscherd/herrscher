@@ -154,7 +154,7 @@ func scanBridgeAnswers(bridge net.Conn) <-chan contracts.ApprovalAnswer {
 	go func() {
 		obs.LogCleanup(control.ScanEvents(bridge, func(event contracts.Event) error {
 			var answer contracts.ApprovalAnswer
-			if event.T == eventwire.ApprovalAnswerMessage && json.Unmarshal([]byte(event.Value), &answer) == nil {
+			if eventview.Of(event).Type == eventwire.ApprovalAnswerMessage && json.Unmarshal([]byte(event.Value), &answer) == nil {
 				answers <- answer
 			}
 			return nil

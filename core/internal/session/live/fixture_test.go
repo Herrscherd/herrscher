@@ -90,7 +90,7 @@ func (s *screen) noticed() []contracts.Code {
 	return append([]contracts.Code(nil), s.codes...)
 }
 
-func (s *screen) texts(kind string) []string {
+func (s *screen) texts(kind contracts.EventType) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return textsOf(s.events, kind)
@@ -190,7 +190,7 @@ func (fx *fixture) publish(event contracts.Event) {
 	fx.events = append(fx.events, event)
 }
 
-func (fx *fixture) shown(kind string) []string {
+func (fx *fixture) shown(kind contracts.EventType) []string {
 	fx.mu.Lock()
 	defer fx.mu.Unlock()
 	return textsOf(fx.events, kind)
@@ -251,10 +251,10 @@ func (fx *fixture) queued() []string {
 	return texts
 }
 
-func textsOf(events []contracts.Event, kind string) []string {
+func textsOf(events []contracts.Event, kind contracts.EventType) []string {
 	var texts []string
 	for index := range events {
-		if events[index].T == kind {
+		if eventview.Of(events[index]).Type == kind {
 			texts = append(texts, eventview.Of(events[index]).Text)
 		}
 	}

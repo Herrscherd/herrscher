@@ -61,16 +61,17 @@ func TestThePruneSendsTheMaximumOfEditsInOneFrame(t *testing.T) {
 			return b.PruneHistory(t.Context(), numberedEdits("c", historywire.MaxPruneEdits))
 		})
 		request := <-b.to
-		sent, err := historywire.DecodePrune(request)
+		pruneRequest, _ := request.Body.(contracts.HistoryPruneEvent)
+		sent, err := historywire.DecodePrune(pruneRequest)
 		if err != nil || len(sent) != historywire.MaxPruneEdits {
 			t.Fatalf("frame = %d edits, %v, want %d in one frame", len(sent), err, historywire.MaxPruneEdits)
 		}
 		want := contracts.PruneOutcome{Edited: len(sent), CharsBefore: 9000, CharsAfter: 6000}
-		pruned, err := historywire.Pruned(want)
+		pruned, err := historywire.Pruned(bridgelink.CallIDOf(request.Body), want)
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.from <- historywire.Answer(request, pruned)
+		b.from <- contracts.Event{Body: pruned}
 		if got := <-done; got.err != nil || got.value != want {
 			t.Fatalf("PruneHistory = %+v, %v, want %+v", got.value, got.err, want)
 		}
@@ -104,8 +105,8 @@ func TestAHistoryCallLeavesTheTurnItsFrames(t *testing.T) {
 		b.sendTurnFrames(bridgelink.Backlog)
 		done := b.startRead(t.Context())
 		request := <-b.to
-		b.from <- historywire.Answer(contracts.Event{Who: "stale"}, historywire.NoPort())
-		b.from <- historywire.Answer(request, historywire.NoPort())
+		b.from <- contracts.Event{Body: historywire.NoPort("stale")}
+		b.from <- contracts.Event{Body: historywire.NoPort(bridgelink.CallIDOf(request.Body))}
 		if got := <-done; !errors.Is(got.err, historywire.ErrNoHistoryEditor) {
 			t.Fatalf("ReadHistory = %v, want the answer of the bridge ahead of the turn frames", got.err)
 		}

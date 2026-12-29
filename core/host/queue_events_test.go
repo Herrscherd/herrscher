@@ -99,7 +99,7 @@ func TestQueueChangesReachTheEventsSocketForEachOperation(t *testing.T) {
 		if err := json.Unmarshal([]byte(line), &frame); err != nil {
 			t.Fatalf("unmarshal %q: %v", line, err)
 		}
-		if frame.Session != "api" || frame.T != "queue" || frame.Value != want[idx].id || frame.Queue.Op != want[idx].op || frame.Text != "" {
+		if frame.Session != "api" || eventview.Of(frame).Type != "queue" || frame.Value != want[idx].id || frame.Queue.Op != want[idx].op || frame.Text != "" {
 			t.Fatalf("frame %d = %s, want operation %q on %q for session api with no text", idx, line, want[idx].op, want[idx].id)
 		}
 	}

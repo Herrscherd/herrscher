@@ -23,7 +23,7 @@ func pendingDeadline(approvals *approvaldesk.Desk, id string) time.Time {
 
 func gatewayText(events []contracts.Event, kind, approvalID string) (string, bool) {
 	for i := range events {
-		if events[i].T == kind && events[i].Value == approvalID {
+		if eventview.Of(events[i]).Type == kind && events[i].Value == approvalID {
 			return eventview.Of(events[i]).Text, true
 		}
 	}

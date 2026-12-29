@@ -49,7 +49,7 @@ func awaitEvent(t *testing.T, events <-chan daemonlink.Event, kind string) daemo
 			if !open {
 				t.Fatalf("the events socket closed before a %s event", kind)
 			}
-			if event.T == kind {
+			if eventview.Of(event).Type == kind {
 				return event
 			}
 		case <-limit:

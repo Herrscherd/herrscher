@@ -10,8 +10,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/compactwire"
 )
 
 type bridge struct {
@@ -32,7 +30,7 @@ func started(ctx context.Context, t *testing.T, requests int) bridge {
 
 func (b bridge) sendTurnFrames(count int) {
 	for index := range count {
-		b.from <- contracts.Event{T: contracts.EventBackendNotice, Text: strconv.Itoa(index)}
+		b.from <- contracts.Event{Body: contracts.ChunkEvent{Text: strconv.Itoa(index)}}
 	}
 }
 
@@ -53,14 +51,14 @@ func (b bridge) start(ctx context.Context, call Call) <-chan error {
 
 func callNamed(who string) Call {
 	return Call{
-		Request: contracts.Event{T: compactwire.EventResult, Who: who},
+		Request: contracts.Event{Body: contracts.CompactEvent{CallID: who}},
 		Ended:   context.Cause,
-		Answer:  func(frame contracts.Event) (bool, error) { return eventview.Of(frame).Done, nil },
+		Answer:  func(contracts.Event) (bool, error) { return true, nil },
 	}
 }
 
 func answerTo(who string) contracts.Event {
-	return contracts.Event{T: compactwire.EventResult, Who: who, Done: true}
+	return contracts.Event{Body: contracts.CompactResultEvent{CallID: who}}
 }
 
 func TestStartingAgainKeepsASingleReader(t *testing.T) {
@@ -112,7 +110,7 @@ func TestTheBridgeWaitsOnceTheTurnIsTooFarBehind(t *testing.T) {
 		b.sendTurnFrames(Backlog)
 		synctest.Wait()
 		select {
-		case b.from <- contracts.Event{T: contracts.EventBackendNotice, Text: strconv.Itoa(Backlog)}:
+		case b.from <- contracts.Event{Body: contracts.ChunkEvent{Text: strconv.Itoa(Backlog)}}:
 			t.Fatal("the link took a frame past its backlog: it keeps frames without bound")
 		default:
 		}

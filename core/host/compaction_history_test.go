@@ -33,7 +33,7 @@ func TestHangupDuringAHistoryReadReleasesTheStage(t *testing.T) {
 	settings := withStage(compactSettings(92, "oak", contracts.CompactStageBackend), "oak", stage)
 	f := newCompactFixture(t, policyOf(t, settings))
 	askCompaction(t, f.driver)
-	if frame := nextFrame(t, f); frame.T != historywire.EventRead {
+	if frame := nextFrame(t, f); eventview.Of(frame).Type != historywire.EventRead {
 		t.Fatalf("frame = %+v, want %s", frame, historywire.EventRead)
 	}
 	f.link.HangUp()

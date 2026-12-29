@@ -215,7 +215,7 @@ func TestJournalStoresToolDetailAndErrorWithinTheBound(t *testing.T) {
 	var counted, held int
 	for idx := range ring.entries {
 		counted += ring.entries[idx].cost()
-		if call, carries := toolCallOf(ring.entries[idx].Body); carries {
+		if call, carries := timeline.ToolCallOf(ring.entries[idx].Body); carries {
 			held += len(call.Detail) + len(call.Error)
 		}
 	}
@@ -225,7 +225,7 @@ func TestJournalStoresToolDetailAndErrorWithinTheBound(t *testing.T) {
 	if held > ringBytes {
 		t.Fatalf("ring keeps %d bytes of tool detail and error, cap %d", held, ringBytes)
 	}
-	last, _ := toolCallOf(ring.entries[len(ring.entries)-1].Body)
+	last, _ := timeline.ToolCallOf(ring.entries[len(ring.entries)-1].Body)
 	if len(last.Error) != timeline.MaxFieldBytes || len(last.Detail) != timeline.MaxFieldBytes {
 		t.Fatalf("stored detail %d and error %d bytes, want both cut to %d", len(last.Detail), len(last.Error), timeline.MaxFieldBytes)
 	}
@@ -235,7 +235,7 @@ func TestJournalStoresToolCommandCutToItsBound(t *testing.T) {
 	journal := journalFromBase()
 	huge := strings.Repeat("é", timeline.MaxCommandBytes)
 	journal.Record("tools", contracts.Event{Body: contracts.StatusToolEvent{ToolCall: contracts.ToolCall{ID: "c", Tool: "bash", Command: huge, State: contracts.ToolCallStarted}}})
-	last, _ := toolCallOf(journal.rings["tools"].entries[0].Body)
+	last, _ := timeline.ToolCallOf(journal.rings["tools"].entries[0].Body)
 	if len(last.Command) > timeline.MaxCommandBytes || !utf8.ValidString(last.Command) {
 		t.Fatalf("stored command %d bytes, want at most %d and valid UTF-8", len(last.Command), timeline.MaxCommandBytes)
 	}

@@ -1,7 +1,6 @@
 package bridgecall
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"slices"
@@ -36,13 +35,13 @@ func TestALateReplyIsNotTakenByTheNextCompaction(t *testing.T) {
 		var details []string
 		done := b.askCompaction(t.Context(), func(event contracts.BackendEvent) { details = append(details, event.Detail) })
 		second := <-b.to
-		if eventview.Of(second).Who == eventview.Of(first).Who {
-			t.Fatalf("both compactions carry the call id %q", eventview.Of(first).Who)
+		if bridgelink.CallIDOf(second.Body) == bridgelink.CallIDOf(first.Body) {
+			t.Fatalf("both compactions carry the call id %q", bridgelink.CallIDOf(first.Body))
 		}
-		b.from <- compactwire.Answer(first, contracts.Event{T: compactwire.EventProgress, Text: "stale"})
-		b.from <- compactwire.Answer(first, contracts.Event{T: compactwire.EventResult, Text: "stale", Done: true})
-		b.from <- compactwire.Answer(second, contracts.Event{T: compactwire.EventProgress, Text: "reading"})
-		b.from <- compactwire.Answer(second, contracts.Event{T: compactwire.EventResult, Text: "ok", Done: true})
+		b.from <- contracts.Event{Body: compactwire.Progress(bridgelink.CallIDOf(first.Body), "stale")}
+		b.from <- contracts.Event{Body: compactwire.Result(bridgelink.CallIDOf(first.Body), contracts.CompactResult{Note: "stale"})}
+		b.from <- contracts.Event{Body: compactwire.Progress(bridgelink.CallIDOf(second.Body), "reading")}
+		b.from <- contracts.Event{Body: compactwire.Result(bridgelink.CallIDOf(second.Body), contracts.CompactResult{Note: "ok"})}
 		if got := <-done; got.err != nil || got.value.Note != "ok" {
 			t.Fatalf("second compaction = %+v, %v, want its own result", got.value, got.err)
 		}
@@ -58,7 +57,7 @@ func TestACompactionReturnsWhileTheTurnIsBehind(t *testing.T) {
 		b.sendTurnFrames(bridgelink.Backlog)
 		done := b.askCompaction(t.Context(), ignoreProgress)
 		request := <-b.to
-		b.from <- compactwire.Answer(request, contracts.Event{T: compactwire.EventResult, Text: "ok", Done: true})
+		b.from <- contracts.Event{Body: compactwire.Result(bridgelink.CallIDOf(request.Body), contracts.CompactResult{Note: "ok"})}
 		if got := <-done; got.err != nil {
 			t.Fatalf("compaction = %v, want its result ahead of the turn frames", got.err)
 		}
@@ -87,7 +86,7 @@ func TestTheFailureOfTheBackendIsTheOneOfTheCompaction(t *testing.T) {
 		b := newBridge(t)
 		done := b.askCompaction(t.Context(), ignoreProgress)
 		request := <-b.to
-		b.from <- compactwire.Answer(request, compactwire.NoPort())
+		b.from <- contracts.Event{Body: compactwire.NoPort(bridgelink.CallIDOf(request.Body))}
 		if got := <-done; !errors.Is(got.err, compactwire.ErrNoCompactor) {
 			t.Fatalf("compaction = %v, want ErrNoCompactor", got.err)
 		}

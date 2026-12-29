@@ -30,6 +30,9 @@ type View struct {
 }
 
 func Of(event contracts.Event) View {
+	if event.Body == nil {
+		return View{}
+	}
 	view := View{Type: event.Body.Type(), Text: timeline.TextOf(event.Body), Project: timeline.ProjectOf(event.Body)}
 	view.Spend, _ = timeline.SpendOf(event.Body)
 	if call, has := timeline.ToolCallOf(event.Body); has {

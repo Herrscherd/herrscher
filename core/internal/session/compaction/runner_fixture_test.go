@@ -102,10 +102,10 @@ func (v *fakeVoice) Fail(_ context.Context, failure Failure) {
 	v.failures = append(v.failures, failure)
 }
 
-func (v *fakeVoice) of(kind string) []contracts.Event {
+func (v *fakeVoice) of(kind contracts.EventType) []contracts.Event {
 	var found []contracts.Event
 	for index := range v.events {
-		if v.events[index].T == kind {
+		if eventview.Of(v.events[index]).Type == kind {
 			found = append(found, v.events[index])
 		}
 	}

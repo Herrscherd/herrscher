@@ -118,22 +118,22 @@ func (s *screen) Publish(event contracts.Event) {
 	s.published = append(s.published, event)
 }
 
-func (s *screen) texts(kind string) []string {
+func (s *screen) texts(kind contracts.EventType) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return textsOf(s.shown, kind)
 }
 
-func (s *screen) announced(kind string) []string {
+func (s *screen) announced(kind contracts.EventType) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return textsOf(s.published, kind)
 }
 
-func textsOf(events []contracts.Event, kind string) []string {
+func textsOf(events []contracts.Event, kind contracts.EventType) []string {
 	var texts []string
 	for index := range events {
-		if events[index].T == kind {
+		if eventview.Of(events[index]).Type == kind {
 			texts = append(texts, eventview.Of(events[index]).Text)
 		}
 	}

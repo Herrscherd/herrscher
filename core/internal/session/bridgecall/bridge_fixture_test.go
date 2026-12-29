@@ -32,7 +32,7 @@ func newBridge(t *testing.T) *bridge {
 
 func (b *bridge) sendTurnFrames(count int) {
 	for index := range count {
-		b.from <- contracts.Event{T: contracts.EventBackendNotice, Text: strconv.Itoa(index)}
+		b.from <- contracts.Event{Body: contracts.ChunkEvent{Text: strconv.Itoa(index)}}
 	}
 }
 

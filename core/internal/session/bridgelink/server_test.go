@@ -3,14 +3,11 @@ package bridgelink
 import (
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
-	"encoding/json"
-	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/echotest"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
@@ -64,22 +61,20 @@ func awaitEvent(t *testing.T, events <-chan contracts.Event) contracts.Event {
 	return contracts.Event{}
 }
 
-func bridgeAnswer(t *testing.T, ask contracts.ApprovalAsker, request string) contracts.ApprovalAnswer {
+func bridgeAnswer(t *testing.T, ask contracts.ApprovalAsker, request contracts.ApprovalRequest) contracts.ApprovalAnswer {
 	t.Helper()
 	_, dial := served(t, ask)
 	conn := dial()
 	events := heard(conn)
-	if err := conn.Write(contracts.Event{T: contracts.EventApprovalAsk, Value: request}); err != nil {
+	if err := conn.Write(contracts.Event{Body: contracts.ApprovalAskEvent{Request: request}}); err != nil {
 		t.Fatalf("write request: %v", err)
 	}
 	event := awaitEvent(t, events)
-	if event.T != eventwire.ApprovalAnswerMessage {
-		t.Fatalf("event %q, want an approval answer", event.T)
+	answered, ok := event.Body.(contracts.ApprovalAnswerEvent)
+	if !ok {
+		t.Fatalf("event %q, want an approval answer", eventview.Of(event).Type)
 	}
-	var answer contracts.ApprovalAnswer
-	if err := json.Unmarshal([]byte(event.Value), &answer); err != nil {
-		t.Fatal(err)
-	}
+	answer := answered.Answer
 	if answer.Protocol != protocol.Version {
 		t.Fatalf("answer protocol %d, want %d: the daemon writes its version on every answer to the bridge", answer.Protocol, protocol.Version)
 	}
@@ -98,32 +93,16 @@ func TestTheBridgeGetsTheAnswerGivenToItsRequest(t *testing.T) {
 	ask := func(_ context.Context, request contracts.ApprovalRequest) contracts.ApprovalAnswer {
 		return contracts.ApprovalAnswer{ID: request.ID, Decision: contracts.DecisionAllow, Reason: request.Tool + " " + request.Subject}
 	}
-	answer := bridgeAnswer(t, ask, fmt.Sprintf(`{"ID":"req-9","Tool":"Bash","Subject":"git push","protocol":%d}`, protocol.Version))
+	answer := bridgeAnswer(t, ask, contracts.ApprovalRequest{ID: "req-9", Tool: "Bash", Subject: "git push", Protocol: protocol.Version})
 	if answer.ID != "req-9" || !answer.Allowed() || answer.Reason != "Bash git push" {
 		t.Fatalf("answer %+v, want req-9 allowed for what it asked", answer)
 	}
 }
 
-func TestDaemonRefusesARequestItCannotDecodeWithItsOwnID(t *testing.T) {
-	answer := bridgeAnswer(t, neverAsked(t), `{"ID":"req-10","Tool":5}`)
-	if answer.ID != "req-10" || answer.Allowed() || answer.Reason == "" {
-		t.Fatalf("answer %+v, want req-10 refused with a reason", answer)
-	}
-}
-
-func TestDaemonRefusesAnUnreadableRequestWithoutEchoingItsNumbers(t *testing.T) {
-	const secret = "4815162342"
-	answer := bridgeAnswer(t, neverAsked(t), `{"ID":"req-12","Tool":`+secret+`}`)
-	if answer.ID != "req-12" || answer.Allowed() || answer.Reason == "" {
-		t.Fatalf("answer %+v, want req-12 refused with a reason", answer)
-	}
-	echotest.RequireNoSecretFragment(t, answer.Reason, secret)
-}
-
 func TestDaemonRefusesARequestOfAnotherProtocolVersionOrNone(t *testing.T) {
-	cases := map[string]string{
-		"without a version":     `{"ID":"req-20","Tool":"Bash","Subject":"git push"}`,
-		"of an unknown version": fmt.Sprintf(`{"ID":"req-20","Tool":"Bash","Subject":"git push","protocol":%d}`, protocol.Version+1),
+	cases := map[string]contracts.ApprovalRequest{
+		"without a version":     {ID: "req-20", Tool: "Bash", Subject: "git push"},
+		"of an unknown version": {ID: "req-20", Tool: "Bash", Subject: "git push", Protocol: protocol.Version + 1},
 	}
 	for name, request := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -136,7 +115,7 @@ func TestDaemonRefusesARequestOfAnotherProtocolVersionOrNone(t *testing.T) {
 }
 
 func TestDaemonRefusesWithAReasonWhenTheSessionHasNoDesk(t *testing.T) {
-	answer := bridgeAnswer(t, nil, fmt.Sprintf(`{"ID":"req-11","Tool":"Bash","Subject":"git push","protocol":%d}`, protocol.Version))
+	answer := bridgeAnswer(t, nil, contracts.ApprovalRequest{ID: "req-11", Tool: "Bash", Subject: "git push", Protocol: protocol.Version})
 	if answer.ID != "req-11" || answer.Allowed() || !strings.Contains(answer.Reason, "approval desk") {
 		t.Fatalf("answer %+v, want req-11 refused with the reason that the session has no approval desk", answer)
 	}

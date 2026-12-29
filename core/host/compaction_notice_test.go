@@ -356,7 +356,7 @@ func awaitRelayedCode(t *testing.T, events chan contracts.Event, kind string) co
 	for {
 		select {
 		case event := <-events:
-			if event.T == kind && relayedCode(t, event) != 0 {
+			if eventview.Of(event).Type == kind && relayedCode(t, event) != 0 {
 				return event
 			}
 		case <-deadline:

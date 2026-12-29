@@ -14,7 +14,7 @@ import (
 func TestInterruptAbandonsATurnQueuedBehindACompaction(t *testing.T) {
 	f := newCompactFixture(t, compactPolicy(t, 92))
 	askCompaction(t, f.driver)
-	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
+	if req := nextFrame(t, f); eventview.Of(req).Type != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the compaction request", req)
 	}
 	if f.driver.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Who: "alice", Text: "vas-y"}}}) != nil {
@@ -58,7 +58,7 @@ func drainUntilInterruptThen(t *testing.T, f *compactFixture, next string) {
 func TestInterruptAbandonsATurnQueuedBehindAnAutomaticCompaction(t *testing.T) {
 	f := newCompactFixture(t, compactPolicy(t, 80))
 	openTurn(t, f, 160_000)
-	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
+	if req := nextFrame(t, f); eventview.Of(req).Type != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the automatic compaction request", req)
 	}
 	if f.driver.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Who: "alice", Text: "vas-y"}}}) != nil {
@@ -88,7 +88,7 @@ func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {
 		t.Fatalf("frame = %+v, want the message queued before /compact to run first", before)
 	}
 	f.from <- contracts.Event{Body: contracts.ReplyEvent{Text: "fini"}}
-	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
+	if req := nextFrame(t, f); eventview.Of(req).Type != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the compaction after the message", req)
 	}
 
@@ -104,7 +104,7 @@ func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {
 func TestInterruptAfterTheCompactionEndAbandonsNothing(t *testing.T) {
 	f := newCompactFixture(t, compactPolicy(t, 92))
 	askCompaction(t, f.driver)
-	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
+	if req := nextFrame(t, f); eventview.Of(req).Type != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the compaction request", req)
 	}
 	f.from <- measuredAnswer(t, 4_000)
@@ -138,7 +138,7 @@ func TestInterruptDuringTheCompactionEndAnnouncementAbandonsNothing(t *testing.T
 	})
 	t.Cleanup(releaseAnnouncement)
 	askCompaction(t, f.driver)
-	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
+	if req := nextFrame(t, f); eventview.Of(req).Type != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the compaction request", req)
 	}
 	f.from <- measuredAnswer(t, 4_000)

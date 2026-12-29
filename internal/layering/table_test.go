@@ -286,6 +286,7 @@ func table() []shelf {
 			"core/internal/sessiongit/sessiongittest",
 			"core/internal/testsupport/budgettest",
 			"core/internal/testsupport/daemontest",
+			"core/internal/testsupport/eventview",
 			"core/internal/testsupport/foldertest",
 			"core/internal/testsupport/framestest",
 			"core/internal/testsupport/gitspytest",

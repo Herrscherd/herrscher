@@ -36,7 +36,7 @@ func TestASessionOutOfAllowanceSaysWhyAndTakesNoMessage(t *testing.T) {
 		fx.start(t)
 		fx.send(t, message("refused"))
 		fx.hearsNothing(t)
-		if shown := fx.shown(contracts.EventPaused); len(shown) != 1 || textOf(shown[0]) != pause.Cost.String() {
+		if shown := fx.shown(contracts.EventPaused); len(shown) != 1 || shown[0].Body.(contracts.PausedEvent).Reason != pause.Cost.String() {
 			t.Fatalf("pauses shown = %+v, want one for %s", shown, pause.Cost)
 		}
 		if _, open := fx.StartedAt(); open {

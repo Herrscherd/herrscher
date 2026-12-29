@@ -121,7 +121,7 @@ func TestATurnThatSpendsTheRestTellsThatTheSessionIsPaused(t *testing.T) {
 		fx.send(t, message("hello"))
 		fx.allowance = Allowance{Reason: pause.Cost}
 		fx.say(reply("done"))
-		if shown := fx.shown(contracts.EventPaused); len(shown) != 1 || textOf(shown[0]) != pause.Cost.String() {
+		if shown := fx.shown(contracts.EventPaused); len(shown) != 1 || shown[0].Body.(contracts.PausedEvent).Reason != pause.Cost.String() {
 			t.Fatalf("pauses shown = %+v, want one for %s", shown, pause.Cost)
 		}
 	})

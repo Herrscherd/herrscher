@@ -165,8 +165,8 @@ func TestCompactionWithoutNoticeKeepsTheNote(t *testing.T) {
 	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 50_000, TokensMeasured: true, Note: "compacté"})
-	if done := waitEmitted(t, f, contracts.EventCompactionDone); eventview.Of(done).Text != "compacté" {
-		t.Fatalf("compaction_done text = %q, want the note", eventview.Of(done).Text)
+	if note := waitEmitted(t, f, contracts.EventStatus); eventview.Of(note).Text != "compacté" {
+		t.Fatalf("status text = %q, want the note", eventview.Of(note).Text)
 	}
 }
 
@@ -183,8 +183,11 @@ func TestNoticeWithUnknownCodeFallsBackToTheNote(t *testing.T) {
 		Note:           "compacté",
 		Notice:         contracts.Notice{Code: 99},
 	})
-	if done := waitEmitted(t, f, contracts.EventCompactionDone); eventview.Of(done).Text != "compacté" || eventview.Of(done).Tokens != 50_000 {
-		t.Fatalf("compaction_done = %+v, want the note and the measured figures", done)
+	if done := waitEmitted(t, f, contracts.EventCompactionDone); done.Body.(contracts.CompactionDoneEvent).TokensAfter != 50_000 {
+		t.Fatalf("compaction_done = %+v, want the measured figures", done)
+	}
+	if note := waitEmitted(t, f, contracts.EventStatus); eventview.Of(note).Text != "compacté" {
+		t.Fatalf("status text = %q, want the note", eventview.Of(note).Text)
 	}
 	expectNoNotice(t, gateway, f.driver)
 }
@@ -313,7 +316,7 @@ func TestFullNoticeQueueDropsTheNoticeAndTheTurnAdvances(t *testing.T) {
 	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 4_000, TokensMeasured: true, Note: "compacté", Notice: contracts.Notice{Code: contracts.CodeCompacted}})
-	if done := waitEmitted(t, f, contracts.EventCompactionDone); eventview.Of(done).Tokens != 4_000 {
+	if done := waitEmitted(t, f, contracts.EventCompactionDone); done.Body.(contracts.CompactionDoneEvent).TokensAfter != 4_000 {
 		t.Fatalf("compaction_done = %+v, want the turn to advance past the full queue", done)
 	}
 	if out := logs.String(); !strings.Contains(out, "dropped") || !strings.Contains(out, "session=s1") || !strings.Contains(out, "code=1") {

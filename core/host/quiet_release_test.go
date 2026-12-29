@@ -2,12 +2,12 @@ package host
 
 import (
 	"context"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"slices"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func TestQuietWindowPassesCompactionStateAndReleasesItsTextAtTheEnd(t *testing.T) {
@@ -27,13 +27,15 @@ func TestQuietWindowPassesCompactionStateAndReleasesItsTextAtTheEnd(t *testing.T
 		t.Fatal("no release armed for the text held by the quiet window")
 	}
 	release()
-	select {
-	case relay := <-driver.Delivery.Relays():
-		driver.Delivery.Show(context.Background(), relay, false)
-	case <-time.After(5 * time.Second):
-		t.Fatal("the held text was not released at the end of the quiet window")
+	for range 2 {
+		select {
+		case relay := <-driver.Delivery.Relays():
+			driver.Delivery.Show(context.Background(), relay, false)
+		case <-time.After(5 * time.Second):
+			t.Fatal("the held text was not released at the end of the quiet window")
+		}
 	}
-	if len(gateway.events) != 2 || eventview.Of(gateway.events[1]).Text != note {
+	if len(gateway.events) != 3 || eventview.Of(gateway.events[2]).Text != note {
 		t.Fatalf("after the window the gateway got %+v, want the held text", gateway.events)
 	}
 }

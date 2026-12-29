@@ -39,6 +39,7 @@ func (n LifecycleNeeds) wantedHandoff(word string) (contracts.HandoffMode, error
 	return mode, nil
 }
 
+// HandoffWords lists the words that name a handoff mode, in the order they are offered.
 func HandoffWords() []string {
 	modes := contracts.HandoffModes()
 	words := make([]string, 0, len(modes))

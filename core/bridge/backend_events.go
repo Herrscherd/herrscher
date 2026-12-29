@@ -97,7 +97,12 @@ func emitBackendEvent(sink contracts.EventSink, event contracts.BackendEvent, to
 		sink.Emit(contracts.Event{Body: contracts.ChunkEvent{Text: event.Detail, Spend: contracts.Spend{Tokens: tokens, TokensIn: tokensIn, CacheRead: cacheRead, CacheCreate: cacheCreate}}})
 	case backendKindTool:
 		if text := timeline.BoundField(strings.TrimSpace(event.Tool + " " + event.Detail)); text != "" {
-			sink.Emit(contracts.Event{Body: contracts.StatusToolEvent{Text: text, ToolCall: *event.ToolCall, Spend: contracts.Spend{Tokens: tokens, TokensIn: tokensIn, CacheRead: cacheRead, CacheCreate: cacheCreate}}})
+			spend := contracts.Spend{Tokens: tokens, TokensIn: tokensIn, CacheRead: cacheRead, CacheCreate: cacheCreate}
+			if event.ToolCall == nil {
+				sink.Emit(contracts.Event{Body: contracts.StatusTextEvent{Text: text, Spend: spend}})
+			} else {
+				sink.Emit(contracts.Event{Body: contracts.StatusToolEvent{Text: text, ToolCall: *event.ToolCall, Spend: spend}})
+			}
 		}
 	case backendKindToolDone:
 		if event.ToolCall != nil {

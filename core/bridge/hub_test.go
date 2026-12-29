@@ -290,9 +290,10 @@ func TestRunHubOneTurn(t *testing.T) {
 }
 
 func withoutSummary(event contracts.Event) contracts.Event {
-	reply := bodyAs[contracts.ReplyEvent](event)
-	reply.Summary = nil
-	event.Body = reply
+	if reply, ok := event.Body.(contracts.ReplyEvent); ok {
+		reply.Summary = nil
+		event.Body = reply
+	}
 	return event
 }
 

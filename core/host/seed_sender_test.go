@@ -1,8 +1,8 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"sync"
 	"testing"
 

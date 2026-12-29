@@ -1,9 +1,9 @@
 package voice
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"log/slog"
 	"os"
 	"path/filepath"

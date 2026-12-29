@@ -3,9 +3,9 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func eventText(event contracts.Event) string {

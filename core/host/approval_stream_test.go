@@ -29,32 +29,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func approvalID(body contracts.EventBody) string {
-	switch body := body.(type) {
-	case contracts.ApprovalEvent:
-		return body.ID
-	case contracts.ApprovalSubjectEvent:
-		return body.ID
-	case contracts.ApprovalAnsweredEvent:
-		return body.ID
-	}
-	return ""
-}
-
-func approvalText(body contracts.EventBody) string {
-	switch body := body.(type) {
-	case contracts.ApprovalEvent:
-		return body.Deadline
-	case contracts.ApprovalRiskEvent:
-		return string(body.Risk)
-	case contracts.ApprovalSubjectEvent:
-		return body.Subject
-	case contracts.ApprovalAnsweredEvent:
-		return string(body.Outcome)
-	}
-	return ""
-}
-
 func readStreamedEvents(t *testing.T, conn net.Conn, want int) []contracts.EventFrame {
 	t.Helper()
 	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {

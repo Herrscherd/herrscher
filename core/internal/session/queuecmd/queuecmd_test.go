@@ -1,10 +1,10 @@
 package queuecmd
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"strings"
 	"testing"
 	"testing/synctest"

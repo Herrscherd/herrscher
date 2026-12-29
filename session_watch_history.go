@@ -1,11 +1,11 @@
 package main
 
 import (
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"slices"
 	"strconv"
 

@@ -72,7 +72,9 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 		t.Fatalf("the agent heard %d events after the person left the organisation that owns the connection", heard)
 	}
 	tapped := tap.snapshot()
-	if !slices.ContainsFunc(tapped, func(event contracts.Event) bool { return event.Body.Type() == contracts.EventReply && eventview.Of(event).Text == "fini" }) {
+	if !slices.ContainsFunc(tapped, func(event contracts.Event) bool {
+		return event.Body.Type() == contracts.EventReply && eventview.Of(event).Text == "fini"
+	}) {
 		t.Fatalf("the turn open at the departure did not reach its reply: %+v", tapped)
 	}
 	if !hasStoppedStatus(tapped, choiceSession) {

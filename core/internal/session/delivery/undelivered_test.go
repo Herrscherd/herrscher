@@ -1,8 +1,8 @@
 package delivery
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"bytes"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"log/slog"
 	"slices"
 	"strings"

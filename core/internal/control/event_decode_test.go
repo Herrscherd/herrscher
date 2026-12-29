@@ -1,8 +1,8 @@
 package control
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"errors"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"strings"
 	"testing"
 

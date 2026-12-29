@@ -1,8 +1,8 @@
 package backlog
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"slices"
 	"strings"
 	"testing"

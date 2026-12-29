@@ -1,11 +1,11 @@
 package coordinationcmd
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"os"
 	"testing"
 	"time"

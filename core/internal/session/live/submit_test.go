@@ -1,9 +1,9 @@
 package live
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"errors"
 	"fmt"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"slices"
 	"testing"
 

@@ -1,9 +1,9 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"

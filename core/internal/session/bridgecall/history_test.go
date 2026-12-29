@@ -1,9 +1,9 @@
 package bridgecall
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"strconv"
 	"strings"
 	"testing"

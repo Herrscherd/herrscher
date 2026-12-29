@@ -376,7 +376,7 @@ func TestASecretValueNeverReachesTheStreamOnItsWayToTheOperator(t *testing.T) {
 			t.Fatalf("the event stream carries the secret: %+v", event)
 		}
 	}
-	if opened[1].Body.Type() != contracts.EventApprovalSubject || eventview.Of(opened[1].Event).Text != "Herrscher(config set --key mail.password --value …)" {
+	if opened[1].Body.Type() != contracts.EventApprovalSubject || approvalText(opened[1].Body) != "Herrscher(config set --key mail.password --value …)" {
 		t.Fatalf("subject event = %+v, want the displayed subject of %s", opened[1], pending.ID)
 	}
 	if !answerApproval(rig.approvals, pending.ID, approval.Deny) {

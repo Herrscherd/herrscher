@@ -4,9 +4,9 @@
 package voice
 
 import (
-	"math"
 	"context"
 	"log/slog"
+	"math"
 	"sync/atomic"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"

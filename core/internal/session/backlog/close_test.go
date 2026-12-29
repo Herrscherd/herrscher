@@ -1,9 +1,9 @@
 package backlog
 
 import (
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"context"
 	"errors"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"testing"
 	"testing/synctest"
 

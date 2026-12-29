@@ -5,7 +5,6 @@ import (
 	"errors"
 	"time"
 
-
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 )
 

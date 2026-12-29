@@ -105,7 +105,7 @@ func TestTheBridgeOfASessionGetsTheOperatorsDecisionAndNeverChoosesTheSession(t 
 		}
 		defer obs.CloseRead(bridge)
 
-		writeBridgeQuestion(t, bridge, contracts.ApprovalRequest{ID: "req-9", Tool: "Bash", Subject: "git push"})
+		sendBridgeQuestion(t, bridge, contracts.ApprovalRequest{ID: "req-9", Tool: "Bash", Subject: "git push"})
 		pending := awaitPendingLive(t, approvalTab, 1)
 		if pending[0].Session != "s1" {
 			t.Fatalf("the request was asked for session %q, want s1: the payload must not choose the session", pending[0].Session)

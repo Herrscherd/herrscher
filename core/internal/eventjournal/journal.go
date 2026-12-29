@@ -26,11 +26,11 @@ func New(started time.Time) *Journal {
 }
 
 // Record numbers event, keeps it under session and returns the frame to publish.
-func (j *Journal) Record(session string, event contracts.Event) protocol.EventFrame {
+func (j *Journal) Record(session string, event contracts.Event) contracts.EventFrame {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.seq++
-	stamped := protocol.EventFrame{Event: withBoundedToolFields(event), Session: session, Seq: j.seq}
+	stamped := contracts.EventFrame{Event: withBoundedToolFields(event), Session: session, Seq: j.seq}
 	ring, known := j.rings[session]
 	if !known {
 		if len(j.rings) >= maxSessions {
@@ -62,17 +62,17 @@ func (j *Journal) Current() uint64 {
 }
 
 // CatchUp replays what cursor missed up to the event numbered upTo: a gap when some of it is no longer held, the events, then a caught_up frame that says the state of the turn.
-func (j *Journal) CatchUp(cursor protocol.EventCursor, upTo uint64) []protocol.EventFrame {
+func (j *Journal) CatchUp(cursor protocol.EventCursor, upTo uint64) []contracts.EventFrame {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	rng := j.replayFor(cursor, upTo)
-	var replay []protocol.EventFrame
+	var replay []contracts.EventFrame
 	if rng.expired {
-		replay = append(replay, protocol.EventFrame{Event: contracts.Event{T: contracts.EventGap, Value: contracts.GapExpired}, Session: cursor.Session})
+		replay = append(replay, contracts.EventFrame{Event: contracts.Event{Body: contracts.GapEvent{Reason: contracts.GapExpired}}, Session: cursor.Session})
 	}
 	replay = append(replay, rng.events()...)
-	caughtUp := contracts.Event{T: contracts.EventCaughtUp, Value: turnState(rng.ring.between(0, upTo))}
-	return append(replay, protocol.EventFrame{Event: caughtUp, Session: cursor.Session})
+	caughtUp := contracts.Event{Body: contracts.CaughtUpEvent{State: turnState(rng.ring.between(0, upTo))}}
+	return append(replay, contracts.EventFrame{Event: caughtUp, Session: cursor.Session})
 }
 
 // Owes reports whether CatchUp would replay an event or a gap for the same arguments.

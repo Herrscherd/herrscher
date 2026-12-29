@@ -20,7 +20,7 @@ func journalFromBase() *Journal {
 	return New(time.UnixMicro(journalBase))
 }
 
-func catchUpNow(journal *Journal, cursor protocol.EventCursor) []protocol.EventFrame {
+func catchUpNow(journal *Journal, cursor protocol.EventCursor) []contracts.EventFrame {
 	return journal.CatchUp(cursor, journal.Current())
 }
 
@@ -65,7 +65,7 @@ func TestJournalCatchUpPastATrimmedRingReportsAGap(t *testing.T) {
 		journal.Record("a", contracts.Event{Body: contracts.StatusTextEvent{Text: strconv.Itoa(idx + 1)}})
 	}
 	got := catchUpNow(journal, protocol.EventCursor{Session: "a", Since: new(first.Seq - 1)})
-	if got[0].Body.Type() != contracts.EventGap || got[1].Text != "1" {
+	if got[0].Body.Type() != contracts.EventGap || framestest.Texts(got[1:2])[0] != "status:1" {
 		t.Fatalf("a seq trimmed out of the ring = %v", framestest.Texts(got[:2]))
 	}
 	got = catchUpNow(journal, protocol.EventCursor{Session: "a", Since: new(first.Seq)})
@@ -115,8 +115,8 @@ func TestJournalIsBoundedInEventsAndBytes(t *testing.T) {
 		journal.Record("a", contracts.Event{Body: contracts.StatusTextEvent{Text: strconv.Itoa(idx)}})
 	}
 	held := journal.rings["a"].entries
-	if len(held) != ringDepth || held[0].Text != "10" {
-		t.Fatalf("ring holds %d events from %q, want %d from \"10\"", len(held), held[0].Text, ringDepth)
+	if first := held[0].Body.(contracts.StatusTextEvent).Text; len(held) != ringDepth || first != "10" {
+		t.Fatalf("ring holds %d events from %q, want %d from \"10\"", len(held), first, ringDepth)
 	}
 	big := strings.Repeat("x", chunkBytes)
 	for range ringBytes/chunkBytes + 4 {
@@ -194,8 +194,8 @@ func TestJournalOwesAgreesWithWhatCatchUpReplays(t *testing.T) {
 }
 
 func TestJournalCostCountsEveryToolCallField(t *testing.T) {
-	bare := ringEntry{EventFrame: protocol.EventFrame{Event: contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: contracts.ToolCall{}}}}}
-	filled := ringEntry{EventFrame: protocol.EventFrame{Event: contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: contracts.ToolCall{ID: "id", Tool: "tool", Detail: "detail", Command: "command", Error: "error"}}}}}
+	bare := ringEntry{EventFrame: contracts.EventFrame{Event: contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: contracts.ToolCall{}}}}}
+	filled := ringEntry{EventFrame: contracts.EventFrame{Event: contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: contracts.ToolCall{ID: "id", Tool: "tool", Detail: "detail", Command: "command", Error: "error"}}}}}
 	want := len("id") + len("tool") + len("detail") + len("command") + len("error")
 	if got := filled.cost() - bare.cost(); got != want {
 		t.Fatalf("the tool call's text adds %d to the cost, want %d", got, want)
@@ -215,7 +215,7 @@ func TestJournalStoresToolDetailAndErrorWithinTheBound(t *testing.T) {
 	var counted, held int
 	for idx := range ring.entries {
 		counted += ring.entries[idx].cost()
-		if call := ring.entries[idx].ToolCall; call != nil {
+		if call, carries := toolCallOf(ring.entries[idx].Body); carries {
 			held += len(call.Detail) + len(call.Error)
 		}
 	}
@@ -225,7 +225,7 @@ func TestJournalStoresToolDetailAndErrorWithinTheBound(t *testing.T) {
 	if held > ringBytes {
 		t.Fatalf("ring keeps %d bytes of tool detail and error, cap %d", held, ringBytes)
 	}
-	last := ring.entries[len(ring.entries)-1].ToolCall
+	last, _ := toolCallOf(ring.entries[len(ring.entries)-1].Body)
 	if len(last.Error) != timeline.MaxFieldBytes || len(last.Detail) != timeline.MaxFieldBytes {
 		t.Fatalf("stored detail %d and error %d bytes, want both cut to %d", len(last.Detail), len(last.Error), timeline.MaxFieldBytes)
 	}
@@ -235,7 +235,7 @@ func TestJournalStoresToolCommandCutToItsBound(t *testing.T) {
 	journal := journalFromBase()
 	huge := strings.Repeat("é", timeline.MaxCommandBytes)
 	journal.Record("tools", contracts.Event{Body: contracts.StatusToolEvent{ToolCall: contracts.ToolCall{ID: "c", Tool: "bash", Command: huge, State: contracts.ToolCallStarted}}})
-	last := journal.rings["tools"].entries[0].ToolCall
+	last, _ := toolCallOf(journal.rings["tools"].entries[0].Body)
 	if len(last.Command) > timeline.MaxCommandBytes || !utf8.ValidString(last.Command) {
 		t.Fatalf("stored command %d bytes, want at most %d and valid UTF-8", len(last.Command), timeline.MaxCommandBytes)
 	}

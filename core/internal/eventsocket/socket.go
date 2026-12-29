@@ -67,7 +67,7 @@ func (s *Socket) serve(sub *subscriber, upTo uint64, onHangUp func()) {
 		if !ok {
 			return
 		}
-		if sub.dropped.Swap(false) && !sub.write(protocol.EventFrame{Event: contracts.Event{T: contracts.EventGap, Value: contracts.GapDropped}}) {
+		if sub.dropped.Swap(false) && !sub.write(contracts.EventFrame{Event: contracts.Event{Body: contracts.GapEvent{Reason: contracts.GapDropped}}}) {
 			return
 		}
 		if line == nil {
@@ -85,7 +85,7 @@ func (s *Socket) catchUp(sub *subscriber, upTo uint64) (cursorOutcome, bool) {
 	case cursorAbsent, cursorSilent:
 		return outcome, true
 	case cursorUnreadable:
-		sub.write(protocol.EventFrame{Event: contracts.Event{T: protocol.EventError, Value: string(protocol.ErrorMalformedCursor)}})
+		sub.write(contracts.EventFrame{Event: contracts.Event{Body: contracts.ErrorEvent{Code: contracts.ErrorMalformedCursor}}})
 		return outcome, false
 	case cursorGiven:
 		return outcome, s.replay(sub, cursor, upTo)
@@ -151,10 +151,7 @@ func (s *Socket) Publish(session string, event contracts.Event) {
 	if s == nil {
 		return
 	}
-	wire, ok := forWire(event)
-	if !ok {
-		return
-	}
+	wire := forWire(event)
 	wire.AtMillis = s.now().UnixMilli()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -166,8 +163,9 @@ func (s *Socket) Publish(session string, event contracts.Event) {
 	if err != nil {
 		return
 	}
+	_, coordination := stamped.Body.(contracts.StatusCoordinationEvent)
 	for sub := range s.subs {
-		if event.Coordination != nil {
+		if coordination {
 			sub.enqueuePriority(line)
 			continue
 		}

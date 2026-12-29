@@ -13,12 +13,11 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
-	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 func TestMarshalSessionEvent(t *testing.T) {
-	line, err := frameLine(protocol.EventFrame{Session: "sess-1", Event: contracts.Event{
-		T: contracts.EventThinking, Who: "seed", Text: "je réfléchis", Value: "", Done: false, Cost: 0,
+	line, err := frameLine(contracts.EventFrame{Session: "sess-1", Event: contracts.Event{
+		Body: contracts.ThinkingEvent{Text: "je réfléchis"},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -27,17 +26,14 @@ func TestMarshalSessionEvent(t *testing.T) {
 		t.Fatalf("line must be newline-terminated: %q", line)
 	}
 	var got struct {
-		Session string  `json:"session"`
-		T       string  `json:"t"`
-		Who     string  `json:"who"`
-		Text    string  `json:"text"`
-		Done    bool    `json:"done"`
-		Cost    float64 `json:"cost"`
+		Session string `json:"session"`
+		T       string `json:"t"`
+		Text    string `json:"text"`
 	}
 	if err := json.Unmarshal(line, &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Session != "sess-1" || got.Body.Type() != contracts.EventThinking || got.Who != "seed" || got.Text != "je réfléchis" {
+	if got.Session != "sess-1" || got.T != string(contracts.EventThinking) || got.Text != "je réfléchis" {
 		t.Fatalf("wire event = %+v", got)
 	}
 }
@@ -56,15 +52,11 @@ func TestEventSocketPublishReachesSubscriber(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read: %v", err)
 		}
-		var got struct {
-			Session string `json:"session"`
-			T       string `json:"t"`
-			Text    string `json:"text"`
-		}
+		var got contracts.EventFrame
 		if err := json.Unmarshal([]byte(line), &got); err != nil {
 			t.Fatalf("unmarshal %q: %v", line, err)
 		}
-		if got.Session != "sess-1" || got.Body.Type() != contracts.EventChunk || got.Text != "hello" {
+		if got.Session != "sess-1" || textOf(got) != "hello" {
 			t.Fatalf("received %+v", got)
 		}
 	})
@@ -76,7 +68,7 @@ func TestPublishNilSocketNoop(_ *testing.T) {
 }
 
 func TestMarshalWireEventWritesAtMsOnlyWhenStamped(t *testing.T) {
-	stamped, err := frameLine(protocol.EventFrame{Session: "s1", Seq: 3, Event: contracts.Event{AtMillis: 1795000000123, Body: contracts.HumanEvent{Text: "q"}}})
+	stamped, err := frameLine(contracts.EventFrame{Session: "s1", Seq: 3, Event: contracts.Event{AtMillis: 1795000000123, Body: contracts.HumanEvent{Text: "q"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +76,7 @@ func TestMarshalWireEventWritesAtMsOnlyWhenStamped(t *testing.T) {
 		t.Fatalf("stamped line = %s, want the at_ms key with the publication instant", stamped)
 	}
 
-	unstamped, err := frameLine(protocol.EventFrame{Session: "s1", Seq: 4, Event: contracts.Event{Body: contracts.HumanEvent{Text: "q"}}})
+	unstamped, err := frameLine(contracts.EventFrame{Session: "s1", Seq: 4, Event: contracts.Event{Body: contracts.HumanEvent{Text: "q"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,11 +86,11 @@ func TestMarshalWireEventWritesAtMsOnlyWhenStamped(t *testing.T) {
 }
 
 func TestEveryEventFrameCarriesTheProtocolVersion(t *testing.T) {
-	line, err := frameLine(protocol.EventFrame{Session: "s1", Event: contracts.Event{Body: contracts.ChunkEvent{Text: "hi"}}})
+	line, err := frameLine(contracts.EventFrame{Session: "s1", Event: contracts.Event{Body: contracts.ChunkEvent{Text: "hi"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var frame protocol.EventFrame
+	var frame contracts.EventFrame
 	if err := json.Unmarshal(line, &frame); err != nil {
 		t.Fatal(err)
 	}
@@ -130,43 +122,35 @@ func TestMalformedCursorAnswersWithItsErrorCode(t *testing.T) {
 	if outcome != cursorUnreadable || open {
 		t.Fatalf("catchUp = %v, %v, want an unreadable cursor that ends the subscription", outcome, open)
 	}
-	var frame protocol.EventFrame
+	var frame contracts.EventFrame
 	if err := json.Unmarshal(line, &frame); err != nil {
 		t.Fatal(err)
 	}
-	if frame.T != protocol.EventError || frame.Value != string(protocol.ErrorMalformedCursor) {
+	if errBody, isError := frame.Body.(contracts.ErrorEvent); !isError || errBody.Code != contracts.ErrorMalformedCursor {
 		t.Fatalf("answer = %+v, want an error event with malformed_cursor", frame)
 	}
 }
 
 func TestOutboundFilesLeaveTheSocketWithoutPaths(t *testing.T) {
-	value, err := outbox.Encode(outbox.Frame{
+	turn := contracts.Event{Body: contracts.TurnFilesEvent{
 		Dir:     "/var/outbox/s1/turn",
 		Files:   []contracts.OutboundFile{{Path: "/var/outbox/s1/turn/report.md", Name: "report.md", ContentType: "text/markdown"}},
 		Refused: []string{"big.bin"},
-	})
+	}}
+	line, err := json.Marshal(forWire(turn))
 	if err != nil {
 		t.Fatal(err)
 	}
-	event, ok := forWire(contracts.Event{T: outbox.EventFiles, Value: value})
-	if !ok {
-		t.Fatal("a readable outbound frame was dropped")
+	if strings.Contains(string(line), "/var/outbox") {
+		t.Fatalf("the wire still holds the daemon's paths: %s", line)
 	}
-	if strings.Contains(event.Value, "/var/outbox") || strings.Contains(event.Value, "Path") {
-		t.Fatalf("the wire value still holds the daemon's paths: %s", event.Value)
-	}
-	var frame protocol.OutboundFrame
-	if err := json.Unmarshal([]byte(event.Value), &frame); err != nil {
+	decoded, err := contracts.DecodeEvent(line)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if len(frame.Files) != 1 || frame.Files[0].Name != "report.md" || frame.Files[0].ContentType != "text/markdown" || !slices.Equal(frame.Refused, []string{"big.bin"}) {
-		t.Fatalf("wire frame = %+v", frame)
-	}
-}
-
-func TestUnreadableOutboundFramesAreNotPublished(t *testing.T) {
-	if _, ok := forWire(contracts.Event{T: outbox.EventFiles, Value: "{not json"}); ok {
-		t.Fatal("an unreadable outbound frame was published")
+	outbound, isOutbound := decoded.Body.(contracts.OutboundFilesEvent)
+	if !isOutbound || len(outbound.Files) != 1 || outbound.Files[0].Name != "report.md" || outbound.Files[0].ContentType != "text/markdown" || !slices.Equal(outbound.Refused, []string{"big.bin"}) {
+		t.Fatalf("wire event = %+v", decoded.Body)
 	}
 }
 
@@ -196,11 +180,11 @@ func TestCursorWithSinceAndNoSessionAnswersMalformedCursor(t *testing.T) {
 	if outcome != cursorUnreadable || open {
 		t.Fatalf("catchUp = %v, %v, want an unreadable cursor that ends the subscription", outcome, open)
 	}
-	var frame protocol.EventFrame
+	var frame contracts.EventFrame
 	if err := json.Unmarshal(line, &frame); err != nil {
 		t.Fatal(err)
 	}
-	if frame.T != protocol.EventError || frame.Value != string(protocol.ErrorMalformedCursor) {
+	if errBody, isError := frame.Body.(contracts.ErrorEvent); !isError || errBody.Code != contracts.ErrorMalformedCursor {
 		t.Fatalf("answer = %+v, want an error event with malformed_cursor", frame)
 	}
 }

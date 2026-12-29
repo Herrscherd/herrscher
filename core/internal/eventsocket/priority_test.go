@@ -4,44 +4,33 @@ import (
 	"bufio"
 	"encoding/json"
 	"net"
+	"reflect"
 	"strconv"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/framestest"
 )
 
 func TestMarshalSessionEventPreservesCompleteEventIdentity(t *testing.T) {
 	want := contracts.Event{
-		T: contracts.EventStatus, Text: "working", Resume: "resume-token",
-		Attachments:        []string{"image.png"},
+		Body:               contracts.InputEvent{Text: "working", Attachments: []string{"image.png"}},
 		SessionIncarnation: "incarnation-a",
 		TurnID:             "turn-a",
 		Agent:              "reviewer",
 	}
-	line, err := frameLine(protocol.EventFrame{Session: "solo", Event: want})
+	line, err := frameLine(contracts.EventFrame{Session: "solo", Event: want})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got struct {
-		contracts.Event
-
-		Session string `json:"session"`
-	}
+	var got contracts.EventFrame
 	if err := json.Unmarshal(line, &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Session != "solo" ||
-		got.T != want.T ||
-		got.Text != want.Text ||
-		got.Resume != want.Resume ||
-		len(got.Attachments) != 1 || got.Attachments[0] != "image.png" ||
-		got.SessionIncarnation != want.SessionIncarnation ||
-		got.TurnID != want.TurnID ||
-		got.Agent != want.Agent {
-		t.Fatalf("wire event dropped contract fields: got=%+v want=%+v", got, want)
+	if got.Session != "solo" || !reflect.DeepEqual(got.Event, want) {
+		t.Fatalf("wire event dropped contract fields: got=%+v want=%+v", got.Event, want)
 	}
 }
 
@@ -53,8 +42,8 @@ func TestEventSocketMarshalsNestedCoordinationUnchanged(t *testing.T) {
 		Agent:         "roblox-scripter",
 		Summary:       "modifier les nametags",
 	}
-	line, err := frameLine(protocol.EventFrame{Session: "lead", Event: contracts.Event{
-		T: contracts.EventReply, Text: "Je délègue.", Done: true, Coordination: &want,
+	line, err := frameLine(contracts.EventFrame{Session: "lead", Event: contracts.Event{
+		Body: contracts.StatusCoordinationEvent{Coordination: want},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -89,9 +78,7 @@ func TestEventSocketPrioritizesCoordinationWhenTelemetryQueueFull(t *testing.T) 
 		SourceSession: "lead",
 		TargetSession: "worker",
 	}
-	es.Publish("lead", contracts.Event{
-		T: contracts.EventReply, Done: true, Coordination: &want,
-	})
+	es.Publish("lead", contracts.Event{Body: contracts.StatusCoordinationEvent{Coordination: want}})
 
 	go es.serve(sub, es.journal.Current(), func() {})
 	obs.LogCleanup(client.SetReadDeadline(time.Now().Add(time.Second)))
@@ -122,7 +109,7 @@ func TestEventSocketSendsTheWholeBacklogAfterACoordinationEvent(t *testing.T) {
 	for idx := range subscriberBuffer {
 		es.Publish("lead", contracts.Event{Body: contracts.ChunkEvent{Text: strconv.Itoa(idx)}})
 	}
-	es.Publish("lead", contracts.Event{T: contracts.EventReply, Done: true, Coordination: &contracts.CoordinationEvent{Kind: "delegated"}})
+	es.Publish("lead", contracts.Event{Body: contracts.StatusCoordinationEvent{Coordination: contracts.CoordinationEvent{Kind: "delegated"}}})
 	go es.serve(sub, es.journal.Current(), func() {})
 	reader := bufio.NewReader(client)
 	obs.LogCleanup(client.SetReadDeadline(time.Now().Add(5 * time.Second)))
@@ -131,14 +118,14 @@ func TestEventSocketSendsTheWholeBacklogAfterACoordinationEvent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("line %d: %v", idx, err)
 		}
-		var got protocol.EventFrame
+		var got contracts.EventFrame
 		if err := json.Unmarshal(line, &got); err != nil {
 			t.Fatal(err)
 		}
-		if idx < 0 && got.Coordination == nil {
+		if _, coordination := got.Body.(contracts.StatusCoordinationEvent); idx < 0 && !coordination {
 			t.Fatalf("first line = %+v, want the coordination event ahead of the backlog", got.Event)
 		}
-		if idx >= 0 && (got.Body.Type() != contracts.EventChunk || got.Text != strconv.Itoa(idx)) {
+		if idx >= 0 && !framestest.Same([]contracts.EventFrame{got}, "chunk:"+strconv.Itoa(idx)) {
 			t.Fatalf("backlog line %d = %+v, a coordination event must not push a queued line out", idx, got.Event)
 		}
 	}
@@ -158,19 +145,13 @@ func TestEventSocketPreservesFIFOAndTurnIdentity(t *testing.T) {
 
 	obs.LogCleanup(client.SetReadDeadline(time.Now().Add(time.Second)))
 	reader := bufio.NewReader(client)
-	var got []struct {
-		T      string `json:"t"`
-		TurnID string `json:"turn_id"`
-	}
+	var got []contracts.EventFrame
 	for range 2 {
 		line, err := reader.ReadBytes('\n')
 		if err != nil {
 			t.Fatalf("read event line: %v", err)
 		}
-		var event struct {
-			T      string `json:"t"`
-			TurnID string `json:"turn_id"`
-		}
+		var event contracts.EventFrame
 		if err := json.Unmarshal(line, &event); err != nil {
 			t.Fatal(err)
 		}

@@ -57,22 +57,22 @@ func subscribeToSocket(t *testing.T, es *Socket, cursor *protocol.EventCursor) *
 	return &socketReader{t: t, conn: client, scanner: bufio.NewScanner(client)}
 }
 
-func (r *socketReader) next() protocol.EventFrame {
+func (r *socketReader) next() contracts.EventFrame {
 	r.t.Helper()
 	obs.LogCleanup(r.conn.SetReadDeadline(time.Now().Add(5 * time.Second)))
 	if !r.scanner.Scan() {
 		r.t.Fatalf("socket closed: %v", r.scanner.Err())
 	}
-	var event protocol.EventFrame
+	var event contracts.EventFrame
 	if err := json.Unmarshal(r.scanner.Bytes(), &event); err != nil {
 		r.t.Fatal(err)
 	}
 	return event
 }
 
-func (r *socketReader) read(count int) []protocol.EventFrame {
+func (r *socketReader) read(count int) []contracts.EventFrame {
 	r.t.Helper()
-	events := make([]protocol.EventFrame, count)
+	events := make([]contracts.EventFrame, count)
 	for idx := range events {
 		events[idx] = r.next()
 	}
@@ -111,8 +111,8 @@ func TestEventSocketMarksDroppedLines(t *testing.T) {
 	}
 	for range subscriberBuffer * 2 {
 		if event := reader.next(); event.Body.Type() == contracts.EventGap {
-			if event.Value != contracts.GapDropped {
-				t.Fatalf("gap value = %q", event.Value)
+			if gapReasonOf(event) != contracts.GapDropped {
+				t.Fatalf("gap value = %q", gapReasonOf(event))
 			}
 			return
 		}
@@ -142,7 +142,7 @@ func TestEventSocketAnswersACursorItCouldNotReadWithItsErrorCode(t *testing.T) {
 				t.Fatal(err)
 			}
 			reader := &socketReader{t: t, conn: client, scanner: bufio.NewScanner(client)}
-			if event := reader.next(); event.T != protocol.EventError || event.Value != string(protocol.ErrorMalformedCursor) {
+			if event := reader.next(); errorCodeOf(event) != contracts.ErrorMalformedCursor {
 				t.Fatalf("a cursor it could not read must be answered by the malformed_cursor error, got %+v", event)
 			}
 		})
@@ -194,7 +194,7 @@ func TestEventSocketSendsNoGapToALateCursorThatMissedNothing(t *testing.T) {
 	es.Publish("a", contracts.Event{Body: contracts.StatusTextEvent{Text: "seen"}})
 	reader := subscribeWithLateCursor(t, es, protocol.EventCursor{Session: "a", Since: new(es.journal.Current())})
 	es.Publish("a", contracts.Event{Body: contracts.StatusTextEvent{Text: "live"}})
-	if event := reader.next(); event.Body.Type() != contracts.EventStatus || event.Text != "live" {
+	if event := reader.next(); event.Body.Type() != contracts.EventStatus || textOf(event) != "live" {
 		t.Fatalf("a late cursor with nothing to replay must not gap the live stream, got %+v", event)
 	}
 }
@@ -204,7 +204,7 @@ func TestEventSocketSignalsADroppedGapToALateCursorThatMissedEvents(t *testing.T
 	defer es.Close()
 	es.Publish("a", contracts.Event{Body: contracts.StatusTextEvent{Text: "missed"}})
 	reader := subscribeWithLateCursor(t, es, protocol.EventCursor{Session: "a", Since: new(uint64(journalBase))})
-	if event := reader.next(); event.Body.Type() != contracts.EventGap || event.Value != contracts.GapDropped {
+	if event := reader.next(); event.Body.Type() != contracts.EventGap || gapReasonOf(event) != contracts.GapDropped {
 		t.Fatalf("a late cursor whose replay held events must be answered by a dropped gap, got %+v", event)
 	}
 }
@@ -216,7 +216,7 @@ func TestEventSocketSendsNoGapToALateCursorThatNamesNoSession(t *testing.T) {
 	reader := subscribeToSocket(t, es, nil)
 	sendLateLine(t, reader, "{}\n")
 	es.Publish("a", contracts.Event{Body: contracts.StatusTextEvent{Text: "live"}})
-	if event := reader.next(); event.Body.Type() != contracts.EventStatus || event.Text != "live" {
+	if event := reader.next(); event.Body.Type() != contracts.EventStatus || textOf(event) != "live" {
 		t.Fatalf("a late cursor naming no session asks for nothing and must not gap the live stream, got %+v", event)
 	}
 }
@@ -231,8 +231,8 @@ func TestEventSocketSignalsADroppedGapToALateCursorBetweenTheMarksOfAMergedChunk
 	sendLateLine(t, reader, cursorLine(t, protocol.EventCursor{Session: "a", Since: new(hel.Seq)}))
 	for range 2 {
 		if event := reader.next(); event.Body.Type() == contracts.EventGap {
-			if event.Value != contracts.GapDropped {
-				t.Fatalf("gap value = %q", event.Value)
+			if gapReasonOf(event) != contracts.GapDropped {
+				t.Fatalf("gap value = %q", gapReasonOf(event))
 			}
 			return
 		}
@@ -278,7 +278,7 @@ func TestEventSocketSignalsADroppedGapToALateCursorThatIsUnreadable(t *testing.T
 			defer es.Close()
 			reader := subscribeToSocket(t, es, nil)
 			sendLateLine(t, reader, tc.line)
-			if event := reader.next(); event.Body.Type() != contracts.EventGap || event.Value != contracts.GapDropped {
+			if event := reader.next(); event.Body.Type() != contracts.EventGap || gapReasonOf(event) != contracts.GapDropped {
 				t.Fatalf("a late cursor that cannot be read must be answered by a dropped gap, got %+v", event)
 			}
 		})
@@ -300,7 +300,7 @@ func TestEventSocketSendsNoGapToALateBlankLine(t *testing.T) {
 			reader := subscribeToSocket(t, es, nil)
 			sendLateLine(t, reader, tc.line)
 			es.Publish("a", contracts.Event{Body: contracts.StatusTextEvent{Text: "live"}})
-			if event := reader.next(); event.Body.Type() != contracts.EventStatus || event.Text != "live" {
+			if event := reader.next(); event.Body.Type() != contracts.EventStatus || textOf(event) != "live" {
 				t.Fatalf("a late blank line must not gap the live stream, got %+v", event)
 			}
 		})
@@ -316,14 +316,14 @@ func TestEventSocketDeliversAnEventPublishedBeforeTheLateCursorExactlyOnce(t *te
 	reader := subscribeToSocket(t, es, nil)
 	es.Publish("a", contracts.Event{Body: contracts.StatusTextEvent{Text: "live"}})
 	sendLateLine(t, reader, cursorLine(t, protocol.EventCursor{Session: "a", Since: seen}))
-	if event := reader.next(); event.Body.Type() != contracts.EventStatus || event.Text != "live" {
+	if event := reader.next(); event.Body.Type() != contracts.EventStatus || textOf(event) != "live" {
 		t.Fatalf("an event published after attach must arrive live first, got %+v", event)
 	}
-	if event := reader.next(); event.Body.Type() != contracts.EventGap || event.Value != contracts.GapDropped {
+	if event := reader.next(); event.Body.Type() != contracts.EventGap || gapReasonOf(event) != contracts.GapDropped {
 		t.Fatalf("a late cursor whose window holds an event from before attach must be answered by a dropped gap, got %+v", event)
 	}
 	es.Publish("a", contracts.Event{Body: contracts.StatusTextEvent{Text: "after"}})
-	if event := reader.next(); event.Body.Type() != contracts.EventStatus || event.Text != "after" {
+	if event := reader.next(); event.Body.Type() != contracts.EventStatus || textOf(event) != "after" {
 		t.Fatalf("the late cursor must not replay an event already sent live, got %+v", event)
 	}
 }
@@ -339,7 +339,29 @@ func TestEventSocketSignalsDroppedToALateCursorWhoseSessionWasEvicted(t *testing
 	}
 	reader := subscribeToSocket(t, es, nil)
 	sendLateLine(t, reader, cursorLine(t, protocol.EventCursor{Session: "a", Since: new(last.Seq)}))
-	if event := reader.next(); event.Body.Type() != contracts.EventGap || event.Value != contracts.GapDropped {
+	if event := reader.next(); event.Body.Type() != contracts.EventGap || gapReasonOf(event) != contracts.GapDropped {
 		t.Fatalf("a late cursor whose session was evicted is dropped conservatively, got %+v", event)
 	}
+}
+
+func textOf(frame contracts.EventFrame) string {
+	switch body := frame.Body.(type) {
+	case contracts.ChunkEvent:
+		return body.Text
+	case contracts.StatusTextEvent:
+		return body.Text
+	case contracts.ReplyEvent:
+		return body.Text
+	}
+	return ""
+}
+
+func gapReasonOf(frame contracts.EventFrame) contracts.GapReason {
+	gap, _ := frame.Body.(contracts.GapEvent)
+	return gap.Reason
+}
+
+func errorCodeOf(frame contracts.EventFrame) contracts.EventErrorCode {
+	failure, _ := frame.Body.(contracts.ErrorEvent)
+	return failure.Code
 }

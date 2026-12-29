@@ -1,22 +1,47 @@
-// Package framestest renders the frames of the event stream as text, so a test can compare them and print them.
 package framestest
 
 import (
 	"strings"
 
-	"github.com/Herrscherd/herrscher-contracts/protocol"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-// Texts gives each frame as its type, a colon, then its text and its value.
-func Texts(frames []protocol.EventFrame) []string {
+func Texts(frames []contracts.EventFrame) []string {
 	texts := make([]string, len(frames))
 	for idx := range frames {
-		texts[idx] = frames[idx].T + ":" + frames[idx].Text + frames[idx].Value
+		texts[idx] = string(frames[idx].Body.Type()) + ":" + detail(frames[idx].Body)
 	}
 	return texts
 }
 
-// Same reports whether the texts of frames are exactly want.
-func Same(frames []protocol.EventFrame, want ...string) bool {
+func Same(frames []contracts.EventFrame, want ...string) bool {
 	return strings.Join(Texts(frames), "|") == strings.Join(want, "|")
+}
+
+func detail(body contracts.EventBody) string {
+	switch body := body.(type) {
+	case contracts.GapEvent:
+		return string(body.Reason)
+	case contracts.CaughtUpEvent:
+		return string(body.State)
+	case contracts.ClosedEvent:
+		return body.Text + string(body.Reason)
+	case contracts.ChunkEvent:
+		return body.Text
+	case contracts.ThinkingEvent:
+		return body.Text
+	case contracts.StatusTextEvent:
+		return body.Text
+	case contracts.StatusToolEvent:
+		return body.Text
+	case contracts.ReplyEvent:
+		return body.Text
+	case contracts.AbandonedEvent:
+		return body.Text
+	case contracts.HumanEvent:
+		return body.Text
+	case contracts.InputEvent:
+		return body.Text
+	}
+	return ""
 }

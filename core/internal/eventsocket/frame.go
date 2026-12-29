@@ -2,7 +2,6 @@ package eventsocket
 
 import (
 	"encoding/json"
-	"log/slog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
@@ -10,7 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
-func frameLine(stamped protocol.EventFrame) ([]byte, error) {
+func frameLine(stamped contracts.EventFrame) ([]byte, error) {
 	stamped.Protocol = protocol.Version
 	payload, err := json.Marshal(stamped)
 	if err != nil {
@@ -19,15 +18,11 @@ func frameLine(stamped protocol.EventFrame) ([]byte, error) {
 	return append(payload, '\n'), nil
 }
 
-func forWire(event contracts.Event) (contracts.Event, bool) {
-	if event.T != outbox.EventFiles {
-		return event, true
+func forWire(event contracts.Event) contracts.Event {
+	turn, isTurn := event.Body.(contracts.TurnFilesEvent)
+	if !isTurn {
+		return event
 	}
-	value, err := outbox.WireValue(event.Value)
-	if err != nil {
-		slog.Warn("outbound files not published, frame unreadable", "err", err)
-		return event, false
-	}
-	event.Value = value
-	return event, true
+	event.Body = outbox.Public(turn)
+	return event
 }

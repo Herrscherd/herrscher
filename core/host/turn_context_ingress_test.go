@@ -6,11 +6,12 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func TestSubmitCarriesTheGatewayTurnContextToTheBridge(t *testing.T) {
@@ -18,11 +19,11 @@ func TestSubmitCarriesTheGatewayTurnContextToTheBridge(t *testing.T) {
 		a := &fanRecorder{}
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
+		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 		defer stop()
 
 		turn := &contracts.TurnContext{Speaker: contracts.TurnSpeaker{Name: "jane", ID: "42"}}
-		if err := d.Engine.Submit(context.Background(), contracts.Inbound{
+		if err := d.Engine.Submit(context.Background(), gateway.Inbound{
 			Author:       "jane",
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "gateway-a", ID: "c"},
@@ -46,10 +47,10 @@ func TestSubmitWithoutGatewayContextKeepsTurnNil(t *testing.T) {
 		a := &fanRecorder{}
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
+		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 		defer stop()
 
-		if err := d.Engine.Submit(context.Background(), contracts.Inbound{
+		if err := d.Engine.Submit(context.Background(), gateway.Inbound{
 			Author:       "jane",
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "gateway-a", ID: "c"},
@@ -72,7 +73,7 @@ func TestTurnContextNeverLeavesTheHostInBroadcasts(t *testing.T) {
 		a := &fanRecorder{}
 		d, seen, stop := startTapped(driverNeeds{
 			name:      "s1",
-			following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+			following: followedBy(plugin.GatewaySet{Gateway: a, Reader: a}),
 			link:      bridgelink.New(make(chan contracts.Event, 4), make(chan contracts.Event, 4)),
 		})
 		defer stop()

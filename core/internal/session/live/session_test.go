@@ -6,12 +6,14 @@ import (
 	"testing/synctest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
 func TestAMessageOfASalonGoesToTheAgentAndItsReplyToTheFollowers(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		reader := &salonReader{batches: [][]contracts.Message{{human("m2", "bonjour")}}}
+		reader := &salonReader{batches: [][]gateway.Message{{human("m2", "bonjour")}}}
 		cursors := &savedCursors{at: "m1"}
 		fx := newFixture("alpha", func(needs *Needs) {
 			needs.Following = readIn(&screen{kind: banyan}, "S1", reader)
@@ -36,7 +38,7 @@ func TestASalonFollowedWhileTheSessionRunsIsRead(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fx := newFixture("alpha", func(needs *Needs) { needs.Cursors = &savedCursors{at: "m1"} })
 		fx.start(t)
-		reader := &salonReader{batches: [][]contracts.Message{{human("m2", "bonjour")}}}
+		reader := &salonReader{batches: [][]gateway.Message{{human("m2", "bonjour")}}}
 		fx.Bind(readIn(&screen{kind: cypress}, "S2", reader))
 		synctest.Wait()
 		if after, read := reader.firstRead(); !read || after != "m1" {
@@ -51,7 +53,7 @@ func TestTheFollowersOfAMomentAloneReceiveWhatTheSessionSays(t *testing.T) {
 		fx := newFixture("alpha", plain)
 		fx.start(t)
 		next := &screen{kind: cypress}
-		fx.Bind(audience.Following{Gateways: []contracts.GatewaySet{{Gateway: next}}})
+		fx.Bind(audience.Following{Gateways: []plugin.GatewaySet{{Gateway: next}}})
 		fx.Voice.Say(t.Context(), contracts.Event{Body: contracts.StatusTextEvent{Text: "prêt"}})
 		synctest.Wait()
 		if got := next.texts(contracts.EventStatus); !slices.Equal(got, []string{"prêt"}) {
@@ -65,7 +67,7 @@ func TestTheFollowersOfAMomentAloneReceiveWhatTheSessionSays(t *testing.T) {
 
 func TestASessionWithoutSignInsNorCursorsRuns(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		reader := &salonReader{batches: [][]contracts.Message{{human("m1", "ancien")}, {human("m2", "bonjour")}}}
+		reader := &salonReader{batches: [][]gateway.Message{{human("m1", "ancien")}, {human("m2", "bonjour")}}}
 		fx := newFixture("alpha", func(needs *Needs) { needs.Following = readIn(&screen{kind: banyan}, "S1", reader) })
 		fx.start(t)
 		fx.hears(t, "bonjour")

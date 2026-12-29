@@ -10,8 +10,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -43,11 +43,11 @@ func (f *childError) Unwrap() error { return f.cause }
 type childVerb struct {
 	path          []string
 	wait          time.Duration
-	argv          func(contracts.Input) ([]string, error)
+	argv          func(command.Input) ([]string, error)
 	exitIsVerdict bool
 }
 
-func (verb childVerb) run(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (verb childVerb) run(ctx context.Context, input command.Input) (contracts.Result, error) {
 	if _, given := input.Lookup(HostFlagParam); given {
 		return contracts.Result{}, ErrHostFlagOnDaemon
 	}
@@ -57,13 +57,13 @@ func (verb childVerb) run(ctx context.Context, input contracts.Input) (contracts
 	}
 	bounded, cancel := context.WithTimeout(ctx, verb.wait)
 	defer cancel()
-	command, err := verb.child(bounded, binary, input)
+	cmd, err := verb.child(bounded, binary, input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	var output bytes.Buffer
-	command.Stdout, command.Stderr = &output, &output
-	if runErr := command.Run(); runErr != nil {
+	cmd.Stdout, cmd.Stderr = &output, &output
+	if runErr := cmd.Run(); runErr != nil {
 		if _, exited := errors.AsType[*exec.ExitError](runErr); exited && verb.exitIsVerdict && strings.TrimSpace(output.String()) != "" {
 			return contracts.DataResult(strings.TrimRight(output.String(), "\n")), nil
 		}
@@ -72,15 +72,15 @@ func (verb childVerb) run(ctx context.Context, input contracts.Input) (contracts
 	return contracts.DataResult(strings.TrimRight(output.String(), "\n")), nil
 }
 
-func (verb childVerb) child(ctx context.Context, binary string, input contracts.Input) (*exec.Cmd, error) {
+func (verb childVerb) child(ctx context.Context, binary string, input command.Input) (*exec.Cmd, error) {
 	args, err := verb.argv(input)
 	if err != nil {
 		return nil, err
 	}
-	command := exec.CommandContext(ctx, binary, args...)
-	command.Env = callerLanguageEnv(ctx, withoutVariable(os.Environ(), envx.CommandSocketVar))
-	command.Stdin = bytes.NewReader(nil)
-	return command, nil
+	cmd := exec.CommandContext(ctx, binary, args...)
+	cmd.Env = callerLanguageEnv(ctx, withoutVariable(os.Environ(), envx.CommandSocketVar))
+	cmd.Stdin = bytes.NewReader(nil)
+	return cmd, nil
 }
 
 func callerLanguageEnv(ctx context.Context, environ []string) []string {
@@ -101,21 +101,21 @@ func withoutVariable(environ []string, name string) []string {
 	return kept
 }
 
-func flagIf(input contracts.Input, name, flag string) []string {
+func flagIf(input command.Input, name, flag string) []string {
 	if input.Bool(name) {
 		return []string{flag}
 	}
 	return nil
 }
 
-func jsonIf(input contracts.Input) []string {
+func jsonIf(input command.Input) []string {
 	if input.JSON {
 		return []string{"--json"}
 	}
 	return nil
 }
 
-func moduleOf(input contracts.Input) ([]string, error) {
+func moduleOf(input command.Input) ([]string, error) {
 	modules := input.Rest
 	if module := strings.TrimSpace(input.Get(ModuleParam)); module != "" {
 		modules = []string{module}
@@ -128,7 +128,7 @@ func moduleOf(input contracts.Input) ([]string, error) {
 	return modules, nil
 }
 
-func pluginArgv(input contracts.Input, sub string) ([]string, error) {
+func pluginArgv(input command.Input, sub string) ([]string, error) {
 	modules, err := moduleOf(input)
 	if err != nil {
 		return nil, err
@@ -145,31 +145,31 @@ func setupRunPath() []string { return []string{familySetup, verbRun} }
 func setupScreenPath() []string { return []string{familySetup, verbScreen} }
 
 func setupCheckVerb() childVerb {
-	return childVerb{path: SetupCheckPath(), wait: childReadWait, exitIsVerdict: true, argv: func(input contracts.Input) ([]string, error) {
+	return childVerb{path: SetupCheckPath(), wait: childReadWait, exitIsVerdict: true, argv: func(input command.Input) ([]string, error) {
 		return append(append(SetupCheckPath(), flagIf(input, ProbeParam, flagProbe)...), jsonIf(input)...), nil
 	}}
 }
 
 func setupScreenVerb() childVerb {
-	return childVerb{path: setupScreenPath(), wait: childReadWait, argv: func(input contracts.Input) ([]string, error) {
+	return childVerb{path: setupScreenPath(), wait: childReadWait, argv: func(input command.Input) ([]string, error) {
 		return append(setupScreenPath(), input.Rest...), nil
 	}}
 }
 
 func pluginListVerb() childVerb {
-	return childVerb{path: []string{familyPlugin, VerbList}, wait: childReadWait, argv: func(contracts.Input) ([]string, error) {
+	return childVerb{path: []string{familyPlugin, VerbList}, wait: childReadWait, argv: func(command.Input) ([]string, error) {
 		return []string{familyPlugin, VerbList}, nil
 	}}
 }
 
 func pluginAddVerb() childVerb {
-	return childVerb{path: []string{familyPlugin, VerbAdd}, wait: childBuildWait, argv: func(input contracts.Input) ([]string, error) {
+	return childVerb{path: []string{familyPlugin, VerbAdd}, wait: childBuildWait, argv: func(input command.Input) ([]string, error) {
 		return pluginArgv(input, VerbAdd)
 	}}
 }
 
 func pluginRemoveVerb() childVerb {
-	return childVerb{path: []string{familyPlugin, verbRm}, wait: childBuildWait, argv: func(input contracts.Input) ([]string, error) {
+	return childVerb{path: []string{familyPlugin, verbRm}, wait: childBuildWait, argv: func(input command.Input) ([]string, error) {
 		return pluginArgv(input, VerbRemove)
 	}}
 }
@@ -187,12 +187,12 @@ func DaemonRuns() Runs {
 	return runs
 }
 
-func childLeaf(runs Runs, verb childVerb, effect contracts.Effect, failures *[]error) contracts.LeafNode {
+func childLeaf(runs Runs, verb childVerb, effect contracts.Effect, failures *[]error) command.LeafNode {
 	return leafOf(runs, verb.path, effect, failures).Wait(verb.wait).Bound(verb.wait).ExitIsVerdict(verb.exitIsVerdict)
 }
 
 func connectStatusVerb() childVerb {
-	return childVerb{path: []string{familyConnect, verbStatus}, wait: childReadWait, argv: func(input contracts.Input) ([]string, error) {
+	return childVerb{path: []string{familyConnect, verbStatus}, wait: childReadWait, argv: func(input command.Input) ([]string, error) {
 		return append([]string{familyConnect, verbStatus}, jsonIf(input)...), nil
 	}}
 }

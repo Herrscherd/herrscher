@@ -5,21 +5,20 @@ import (
 	"context"
 	"log/slog"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 // Rules keeps how an agent answers on each gateway, and the messages it accepted there.
 type Rules interface {
-	BotRule(agentName, gateway string) (bots.Rule, error)
-	BotLedger(agentName, gateway string) (*bots.Ledger, error)
+	BotRule(agentName, gatewayKind string) (bots.Rule, error)
+	BotLedger(agentName, gatewayKind string) (*bots.Ledger, error)
 }
 
 // Voices tells whether an agent has a bot of its own on a gateway.
 type Voices interface {
-	HasToken(gateway, agentName string) bool
+	HasToken(gatewayKind, agentName string) bool
 }
 
 // People tells who writes to a bot, and what a guest may reach.
@@ -37,7 +36,7 @@ type Needs struct {
 	FromChat   func(ctx context.Context) bool
 	AgentOf    func(session string) string
 	IsOperator func(identity string) bool
-	SpentToday func(agentName, gateway string) (float64, error)
+	SpentToday func(agentName, gatewayKind string) (float64, error)
 }
 
 // Door holds back the messages the bot of an agent must not answer.
@@ -50,13 +49,13 @@ func New(needs Needs) *Door {
 	return &Door{needs: needs}
 }
 
-// Admit counts a message for session and returns its reservation. The zero reservation goes with a message no bot rule concerns, and [contracts.ErrStaySilent] with one the bot leaves unanswered. A nil door lets everything in.
-func (d *Door) Admit(ctx context.Context, session, gateway string) (bots.Reservation, error) {
-	if d == nil || gateway == "" || !d.needs.FromChat(ctx) {
+// Admit counts a message for session and returns its reservation. The zero reservation goes with a message no bot rule concerns, and [gateway.ErrStaySilent] with one the bot leaves unanswered. A nil door lets everything in.
+func (d *Door) Admit(ctx context.Context, session, gatewayKind string) (bots.Reservation, error) {
+	if d == nil || gatewayKind == "" || !d.needs.FromChat(ctx) {
 		return bots.Reservation{}, nil
 	}
 	agentName := d.needs.AgentOf(session)
-	if agentName == "" || !d.needs.Voices.HasToken(gateway, agentName) {
+	if agentName == "" || !d.needs.Voices.HasToken(gatewayKind, agentName) {
 		return bots.Reservation{}, nil
 	}
 	people := d.needs.People()
@@ -64,40 +63,40 @@ func (d *Door) Admit(ctx context.Context, session, gateway string) (bots.Reserva
 	if principal.ID == "" {
 		return bots.Reservation{}, nil
 	}
-	rule, err := d.needs.Rules.BotRule(agentName, gateway)
+	rule, err := d.needs.Rules.BotRule(agentName, gatewayKind)
 	if err != nil {
-		slog.Warn("bot rule not read: the bot stays silent", "agent", agentName, "gateway", gateway, "err", err)
-		return bots.Reservation{}, contracts.ErrStaySilent
+		slog.Warn("bot rule not read: the bot stays silent", "agent", agentName, "gateway", gatewayKind, "err", err)
+		return bots.Reservation{}, gateway.ErrStaySilent
 	}
 	if !rule.Active {
-		return bots.Reservation{}, contracts.ErrStaySilent
+		return bots.Reservation{}, gateway.ErrStaySilent
 	}
 	guest, err := people.Guest(principal)
 	if err != nil {
 		return bots.Reservation{}, err
 	}
 	if guest && !people.GuestMayReach(session) {
-		return bots.Reservation{}, contracts.ErrStaySilent
+		return bots.Reservation{}, gateway.ErrStaySilent
 	}
 	if d.needs.IsOperator(principal.ID) {
 		rule = rule.Unlimited()
-	} else if d.capReached(agentName, gateway, rule) {
-		return bots.Reservation{}, contracts.ErrStaySilent
+	} else if d.capReached(agentName, gatewayKind, rule) {
+		return bots.Reservation{}, gateway.ErrStaySilent
 	}
-	ledger, err := d.needs.Rules.BotLedger(agentName, gateway)
+	ledger, err := d.needs.Rules.BotLedger(agentName, gatewayKind)
 	if err != nil {
 		return bots.Reservation{}, err
 	}
 	return ledger.Reserve(rule, principal.ID)
 }
 
-func (d *Door) capReached(agentName, gateway string, rule bots.Rule) bool {
+func (d *Door) capReached(agentName, gatewayKind string, rule bots.Rule) bool {
 	if !rule.Capped() {
 		return false
 	}
-	spent, err := d.needs.SpentToday(agentName, gateway)
+	spent, err := d.needs.SpentToday(agentName, gatewayKind)
 	if err != nil {
-		slog.Warn("bot daily cost not read: the message is let through", "agent", agentName, "gateway", gateway, "err", err)
+		slog.Warn("bot daily cost not read: the message is let through", "agent", agentName, "gateway", gatewayKind, "err", err)
 		return false
 	}
 	return spent >= rule.Daily

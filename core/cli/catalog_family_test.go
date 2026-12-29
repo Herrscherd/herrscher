@@ -7,6 +7,7 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -39,12 +40,12 @@ func fakeRegistry(t *testing.T, french string) *cli.Registry {
 	}
 	reg := cli.NewRegistry(messages)
 	var failures []error
-	run := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
-	leaf := contracts.Leaf(cli.TreeName("run", &failures), contracts.EffectRead, run).Help("fake.op.run").
-		Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).
+	run := func(context.Context, command.Input) (contracts.Result, error) { return contracts.Result{}, nil }
+	leaf := command.Leaf(cli.TreeName("run", &failures), contracts.EffectRead, run).Help("fake.op.run").
+		Role(contracts.RoleOperator).Sessions(command.SessionAll).Stewards(command.SessionAll).
 		Param("name", "fake.setting.name", true)
-	family := contracts.Family(cli.TreeName(fakeFamily, &failures), contracts.RoleOperator, leaf)
-	if err := reg.Mount(contracts.Native(), family); err != nil {
+	family := command.Family(cli.TreeName(fakeFamily, &failures), contracts.RoleOperator, leaf)
+	if err := reg.Mount(command.Native(), family); err != nil {
 		t.Fatal(err)
 	}
 	reg.MarkCatalogFamily(fakeFamily)

@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -84,7 +84,7 @@ func readIn(t *testing.T, sessions recorded, lang i18n.Language, args ...string)
 
 func readAs(ctx context.Context, t *testing.T, sessions recorded, lang i18n.Language, args ...string) (string, error) {
 	t.Helper()
-	return dispatch(ctx, t, func(messages *clitext.Messages, name naming) []contracts.Command {
+	return dispatch(ctx, t, func(messages *clitext.Messages, name naming) []command.Command {
 		return Reads(name, ReadNeeds{Messages: messages, Language: func() i18n.Language { return lang }, Roster: sessions, Conversations: sessions})
 	}, lang, args...)
 }

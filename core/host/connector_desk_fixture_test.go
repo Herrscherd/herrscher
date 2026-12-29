@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 const deskFamily = "desk"
@@ -19,50 +20,50 @@ type memoryRemote struct {
 	put     []string
 	authors []string
 	invites int
-	seen    []contracts.Occupation
+	seen    []connector.Occupation
 	capped  bool
 }
 
-func (r *memoryRemote) recordEvents(call contracts.OperationCall) (contracts.OperationOutput, error) {
+func (r *memoryRemote) recordEvents(call connector.OperationCall) (connector.OperationOutput, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.seen = slices.Clone(call.Occupations)
 	r.capped = call.OccupationsCapped
-	return contracts.OperationOutput{}, nil
+	return connector.OperationOutput{}, nil
 }
 
-func deskOperations(remote *memoryRemote) *contracts.Connector {
-	account := contracts.OperationParam{Name: "account", Help: "desk.param.account", Role: contracts.ParamTarget, Required: true}
-	agendaPath := contracts.OperationParam{Name: "agenda", Help: "desk.param.agenda", Role: contracts.ParamScopedPath, Required: true}
-	author := contracts.OperationParam{Name: "author", Help: "desk.param.author", Role: contracts.ParamValue, OperatorOnly: true}
-	field := func(name string) contracts.OperationParam {
-		return contracts.OperationParam{Name: name, Help: "desk.param." + name, Role: contracts.ParamValue}
+func deskOperations(remote *memoryRemote) *connector.Connector {
+	account := connector.OperationParam{Name: "account", Help: "desk.param.account", Role: connector.ParamTarget, Required: true}
+	agendaPath := connector.OperationParam{Name: "agenda", Help: "desk.param.agenda", Role: connector.ParamScopedPath, Required: true}
+	author := connector.OperationParam{Name: "author", Help: "desk.param.author", Role: connector.ParamValue, OperatorOnly: true}
+	field := func(name string) connector.OperationParam {
+		return connector.OperationParam{Name: name, Help: "desk.param." + name, Role: connector.ParamValue}
 	}
-	requiredField := func(name string) contracts.OperationParam {
+	requiredField := func(name string) connector.OperationParam {
 		param := field(name)
 		param.Required = true
 		return param
 	}
-	return contracts.NewConnector(
+	return connector.New(
 		deskFamily,
-		[]contracts.ConnectorKind{{Name: "memory", Help: "desk.kind.memory"}},
-		func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) (*memoryRemote, error) {
+		[]connector.Kind{{Name: "memory", Help: "desk.kind.memory"}},
+		func(context.Context, connector.Config, connector.Secrets) (*memoryRemote, error) {
 			return remote, nil
 		},
-		contracts.NewOperation(contracts.OperationSpec{
+		connector.NewOperation(connector.OperationSpec{
 			Resource: contracts.ResourceConnection, Name: "events", Help: "desk.op.events", Effect: contracts.EffectRead,
-			Params:      []contracts.OperationParam{account, field("from"), field("to"), field("zone")},
-			Occupations: &contracts.OccupationWindow{From: "from", To: "to"},
-		}, func(_ context.Context, r *memoryRemote, call contracts.OperationCall) (contracts.OperationOutput, error) {
+			Params:      []connector.OperationParam{account, field("from"), field("to"), field("zone")},
+			Occupations: &connector.OccupationWindow{From: "from", To: "to"},
+		}, func(_ context.Context, r *memoryRemote, call connector.OperationCall) (connector.OperationOutput, error) {
 			return r.recordEvents(call)
 		}),
-		contracts.NewOperation(contracts.OperationSpec{
+		connector.NewOperation(connector.OperationSpec{
 			Resource: contracts.ResourceConnection, Name: "put", Help: "desk.op.put", Effect: contracts.EffectWrite, Proposable: true,
-			Params:      []contracts.OperationParam{account, agendaPath, requiredField("title"), field("from"), field("to"), field("zone"), author},
-			Occupations: &contracts.OccupationWindow{From: "from", To: "to"},
-		}, func(_ context.Context, r *memoryRemote, call contracts.OperationCall) (contracts.OperationOutput, error) {
+			Params:      []connector.OperationParam{account, agendaPath, requiredField("title"), field("from"), field("to"), field("zone"), author},
+			Occupations: &connector.OccupationWindow{From: "from", To: "to"},
+		}, func(_ context.Context, r *memoryRemote, call connector.OperationCall) (connector.OperationOutput, error) {
 			if deskSlotTaken(call) {
-				return contracts.OperationOutput{}, errDeskSlotTaken
+				return connector.OperationOutput{}, errDeskSlotTaken
 			}
 			title, _ := call.Value("title")
 			r.mu.Lock()
@@ -71,21 +72,21 @@ func deskOperations(remote *memoryRemote) *contracts.Connector {
 			if author, signed := call.Value("author"); signed {
 				r.authors = append(r.authors, author)
 			}
-			return contracts.OperationOutput{}, nil
+			return connector.OperationOutput{}, nil
 		}),
-		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceConnection, Name: "invite", Help: "desk.op.invite", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{account, field("agenda"), field("event"), field("emails")}},
-			func(_ context.Context, r *memoryRemote, _ contracts.OperationCall) (contracts.OperationOutput, error) {
+		connector.NewOperation(connector.OperationSpec{Resource: contracts.ResourceConnection, Name: "invite", Help: "desk.op.invite", Effect: contracts.EffectAdmin, Params: []connector.OperationParam{account, field("agenda"), field("event"), field("emails")}},
+			func(_ context.Context, r *memoryRemote, _ connector.OperationCall) (connector.OperationOutput, error) {
 				r.mu.Lock()
 				defer r.mu.Unlock()
 				r.invites++
-				return contracts.OperationOutput{}, nil
+				return connector.OperationOutput{}, nil
 			}),
 	)
 }
 
 var errDeskSlotTaken = errors.New("desk: the slot is taken by a scheduled run")
 
-func deskSlotTaken(call contracts.OperationCall) bool {
+func deskSlotTaken(call connector.OperationCall) bool {
 	fromText, _ := call.Value("from")
 	toText, _ := call.Value("to")
 	from, errFrom := time.Parse(time.RFC3339, fromText)

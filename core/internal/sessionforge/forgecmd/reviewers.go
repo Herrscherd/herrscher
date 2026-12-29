@@ -5,8 +5,9 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
@@ -29,8 +30,8 @@ type unknownReviewersView struct {
 	Known bool `json:"known"`
 }
 
-func (c commands) reviewers(name naming) contracts.LeafNode {
-	return c.readPull(name(verbReviewers), c.listReviewers).Sessions(contracts.SessionAll)
+func (c commands) reviewers(name naming) command.LeafNode {
+	return c.readPull(name(verbReviewers), c.listReviewers).Sessions(command.SessionAll)
 }
 
 func (c commands) listReviewers(ctx context.Context, asked request) (contracts.Result, error) {
@@ -70,7 +71,7 @@ func (c commands) reviewersText(language i18n.Language, reviewers sessionforge.R
 	return strings.Join(lines, "\n"), nil
 }
 
-func viewOfReviewers(reviewers []contracts.PullRequestReviewer) reviewersView {
+func viewOfReviewers(reviewers []forge.PullRequestReviewer) reviewersView {
 	views := make([]reviewerView, 0, len(reviewers))
 	for _, reviewer := range reviewers {
 		views = append(views, reviewerView{Account: reviewer.Account(), State: reviewer.State().String(), Stale: reviewer.Stale()})

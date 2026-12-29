@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
@@ -21,7 +21,7 @@ type countedForge struct {
 	opened int
 }
 
-func (c *countedForge) open(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
+func (c *countedForge) open(context.Context, contracts.ForgeHost, forge.Credentials) (forge.Forge, error) {
 	c.opened++
 	return &c.fake, nil
 }

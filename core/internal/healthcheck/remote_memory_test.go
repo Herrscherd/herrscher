@@ -8,7 +8,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/health"
 )
@@ -27,9 +28,9 @@ func TestInRemoteModeTheServingMemoryIsAskedAndNoLocalOneIs(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			registerOnly(t, contracts.Plugin{
+			registerOnly(t, plugin.Plugin{
 				Manifest: contracts.Manifest{Kind: "vault", Category: contracts.CategoryMemory},
-				Memory: func(context.Context, contracts.PluginConfig) (contracts.Memory, error) {
+				Memory: func(context.Context, contracts.PluginConfig) (memory.Memory, error) {
 					return nil, errors.New("the local memory was opened in remote mode")
 				},
 				Probe: func(context.Context, contracts.ProbeAccess) contracts.ProbeReport {

@@ -10,13 +10,15 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
-func remotePlugin() []contracts.Plugin {
-	return []contracts.Plugin{{
+func remotePlugin() []plugin.Plugin {
+	return []plugin.Plugin{{
 		Manifest: contracts.Manifest{Category: contracts.CategoryMemory},
-		Memory:   func(context.Context, contracts.PluginConfig) (contracts.Memory, error) { return nil, nil },
+		Memory:   func(context.Context, contracts.PluginConfig) (memory.Memory, error) { return nil, nil },
 	}}
 }
 
@@ -36,7 +38,7 @@ func TestRemoteResolveRetriesThenSucceeds(t *testing.T) {
 
 	want := &stubMem{}
 	var calls int
-	r.dialMemory = func(context.Context) (contracts.Memory, error) {
+	r.dialMemory = func(context.Context) (memory.Memory, error) {
 		calls++
 		if calls <= 2 {
 			return nil, errors.New("transient")
@@ -48,7 +50,7 @@ func TestRemoteResolveRetriesThenSucceeds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected success within the retry budget, got %v", err)
 	}
-	if got != contracts.Memory(want) {
+	if got != memory.Memory(want) {
 		t.Fatalf("got %v, want the dialed memory", got)
 	}
 	if calls != 3 {
@@ -64,7 +66,7 @@ func TestRemoteResolveExhaustsAttemptsAndWarns(t *testing.T) {
 	r.log = obs.NewLogger(&buf, slog.LevelDebug)
 
 	var calls int
-	r.dialMemory = func(context.Context) (contracts.Memory, error) {
+	r.dialMemory = func(context.Context) (memory.Memory, error) {
 		calls++
 		return nil, context.DeadlineExceeded
 	}
@@ -94,7 +96,7 @@ func TestRemoteResolveStopsAtBudget(t *testing.T) {
 	fastClock(r, func() time.Time { tick = tick.Add(6 * time.Second); return tick })
 
 	var calls int
-	r.dialMemory = func(context.Context) (contracts.Memory, error) {
+	r.dialMemory = func(context.Context) (memory.Memory, error) {
 		calls++
 		return nil, errors.New("down")
 	}
@@ -112,14 +114,14 @@ func TestRemoteResolveStopsAtBudget(t *testing.T) {
 func TestLocalResolveSkipsRetrySeam(t *testing.T) {
 	r := testResolver(t, false, "")
 	var calls int
-	r.dialMemory = func(context.Context) (contracts.Memory, error) {
+	r.dialMemory = func(context.Context) (memory.Memory, error) {
 		calls++
 		return &stubMem{}, nil
 	}
 	want := &stubMem{}
-	_, _, err := r.Memory(context.Background(), []contracts.Plugin{{
+	_, _, err := r.Memory(context.Background(), []plugin.Plugin{{
 		Manifest: contracts.Manifest{Category: contracts.CategoryMemory},
-		Memory:   func(context.Context, contracts.PluginConfig) (contracts.Memory, error) { return want, nil },
+		Memory:   func(context.Context, contracts.PluginConfig) (memory.Memory, error) { return want, nil },
 	}}, func(string) string { return "" })
 	if err != nil {
 		t.Fatalf("local resolve: %v", err)
@@ -138,7 +140,7 @@ func TestRemoteResolveDoesNotTryAgainOnceItsCallerIsGone(t *testing.T) {
 	}
 	refusal := errors.New("transient")
 	var calls int
-	r.dialMemory = func(context.Context) (contracts.Memory, error) {
+	r.dialMemory = func(context.Context) (memory.Memory, error) {
 		calls++
 		return nil, refusal
 	}

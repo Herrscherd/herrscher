@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/memory/memorycmd"
@@ -30,7 +30,7 @@ func TestAViewerReadsTheMountedEnvAndAMemberOnlyRequestsAVariable(t *testing.T) 
 	if _, err := h.door.authorize(viewer, envGet()); err != nil {
 		t.Fatalf("a viewer was refused env get through the hub: %v", err)
 	}
-	if routing := mountedRoute(t, reg, envGet()); routing.writes || routing.daemon != contracts.DaemonNone {
+	if routing := mountedRoute(t, reg, envGet()); routing.writes || routing.daemon != command.DaemonNone {
 		t.Fatalf("env get routed as %+v, want a read run where it is called", routing)
 	}
 	if kind, typed := hubRefusal(viewer, h, envRequest()); !typed || kind != authz.RefusalNeedsRole {
@@ -55,7 +55,7 @@ func TestOnlyAnOperatorSetsAndUnsetsAVariableThroughTheMountedEnvLeaves(t *testi
 				t.Fatalf("%s was refused %v through the hub: %v", principal, args[:2], err)
 			}
 		}
-		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != command.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked write run where it is called", args[:2], routing)
 		}
 	}

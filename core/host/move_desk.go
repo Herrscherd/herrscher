@@ -3,9 +3,8 @@ package host
 import (
 	"context"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -53,7 +52,7 @@ func newSessionMover(lifetime context.Context, assembly moveAssembly) *relocatio
 	})
 }
 
-func sessionMoveCmd(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, mover movecmd.Mover) contracts.LeafNode {
+func sessionMoveCmd(name func(string) command.Name, messages *clitext.Messages, lang languageSource, store *state.State, mover movecmd.Mover) command.LeafNode {
 	return movecmd.Leaf(name, movecmd.Needs{
 		Messages:  messages,
 		Mover:     mover,

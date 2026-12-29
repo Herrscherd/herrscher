@@ -11,7 +11,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/health"
@@ -25,14 +26,14 @@ func (s *Suite) backendProbes() []health.Probe {
 		slog.Warn("health: account profiles unreadable", "err", err)
 	}
 	var probes []health.Probe
-	backends := contracts.Default.Backends()
+	backends := plugin.Default.Backends()
 	for index := range backends {
-		plugin := backends[index]
-		check := identified(health.Check{Group: health.GroupBackends, Name: plugin.Manifest.Kind}, plugin.Manifest)
-		probes = append(probes, health.Probe{Check: check, Run: s.backendRun(plugin, "", !hasDefault(accounts, plugin.Manifest.Kind), nil)})
+		registered := backends[index]
+		check := identified(health.Check{Group: health.GroupBackends, Name: registered.Manifest.Kind}, registered.Manifest)
+		probes = append(probes, health.Probe{Check: check, Run: s.backendRun(registered, "", !hasDefault(accounts, registered.Manifest.Kind), nil)})
 		for _, account := range accounts {
-			if account.Vendor == plugin.Manifest.Kind {
-				probes = append(probes, s.accountProbe(plugin, check, account))
+			if account.Vendor == registered.Manifest.Kind {
+				probes = append(probes, s.accountProbe(registered, check, account))
 			}
 		}
 	}
@@ -43,30 +44,30 @@ func hasDefault(accounts []Account, vendor string) bool {
 	return slices.ContainsFunc(accounts, func(account Account) bool { return account.Default && account.Vendor == vendor })
 }
 
-func (s *Suite) accountProbe(plugin contracts.Plugin, check health.Check, account Account) health.Probe {
+func (s *Suite) accountProbe(registered plugin.Plugin, check health.Check, account Account) health.Probe {
 	check.Account, check.Default = account.Name, account.Default
 	env, err := declaration.ProfileEnv(account.Vendor, account.Dir)
 	if err != nil {
 		slog.Warn("health: profile env unavailable", "vendor", account.Vendor, "err", err)
 		return health.Probe{Check: check, Run: reports(profileFailure(err))}
 	}
-	return health.Probe{Check: check, Run: s.backendRun(plugin, account.Name, account.Default, env)}
+	return health.Probe{Check: check, Run: s.backendRun(registered, account.Name, account.Default, env)}
 }
 
 func profileFailure(err error) contracts.ProbeReport {
-	if errors.Is(err, contracts.ErrNoProfileHome) {
+	if errors.Is(err, backend.ErrNoProfileHome) {
 		return contracts.ProbeReport{State: contracts.HealthOff}
 	}
 	return health.Unreachable(err)
 }
 
-func (s *Suite) backendRun(plugin contracts.Plugin, account contracts.ProfileName, isDefault bool, env map[string]string) probeRun {
+func (s *Suite) backendRun(registered plugin.Plugin, account contracts.ProfileName, isDefault bool, env map[string]string) probeRun {
 	getenv := envx.Over(env, os.Getenv)
-	run := s.backendReport(plugin, account, env, getenv)
+	run := s.backendReport(registered, account, env, getenv)
 	return func(ctx context.Context, deep bool) (contracts.ProbeReport, health.Measured) {
 		report, measured := run(ctx, deep)
-		measured.Backend = s.backendFacts(plugin, report, getenv)
-		measured.Backend.WaitingSession = s.waitingSession(plugin.Manifest.Kind, report, account, isDefault)
+		measured.Backend = s.backendFacts(registered, report, getenv)
+		measured.Backend.WaitingSession = s.waitingSession(registered.Manifest.Kind, report, account, isDefault)
 		return report, measured
 	}
 }
@@ -82,37 +83,37 @@ func signInRefused(report contracts.ProbeReport) bool {
 	return report.Detail.Code == contracts.CodeHealthNotLoggedIn || report.Detail.Code == contracts.CodeHealthCredentialsRefused
 }
 
-func (s *Suite) backendReport(plugin contracts.Plugin, account contracts.ProfileName, env map[string]string, getenv func(string) string) probeRun {
-	vendor := plugin.Manifest.Kind
-	if plugin.Probe == nil {
+func (s *Suite) backendReport(registered plugin.Plugin, account contracts.ProfileName, env map[string]string, getenv func(string) string) probeRun {
+	vendor := registered.Manifest.Kind
+	if registered.Probe == nil {
 		return func(ctx context.Context, _ bool) (contracts.ProbeReport, health.Measured) {
 			return s.loginReport(ctx, vendor, account, env), health.Measured{}
 		}
 	}
 	probe := func(ctx context.Context, access contracts.ProbeAccess) contracts.ProbeReport {
-		return plugin.Probe(ctx, s.needs.Models(vendor, access))
+		return registered.Probe(ctx, s.needs.Models(vendor, access))
 	}
-	return pluginRun(plugin.Manifest.Config, probe, account, getenv)
+	return pluginRun(registered.Manifest.Config, probe, account, getenv)
 }
 
-func (s *Suite) backendFacts(plugin contracts.Plugin, report contracts.ProbeReport, getenv func(string) string) *health.Backend {
-	backend := &health.Backend{CLI: cliFacts(plugin.Manifest.Config, getenv), Login: loginOf(report)}
-	if backend.CLI != nil {
-		backend.CLI.Version = report.Version
-		backend.CLI.Install = installOf(plugin.Declaration)
+func (s *Suite) backendFacts(registered plugin.Plugin, report contracts.ProbeReport, getenv func(string) string) *health.Backend {
+	vendorHealth := &health.Backend{CLI: cliFacts(registered.Manifest.Config, getenv), Login: loginOf(report)}
+	if vendorHealth.CLI != nil {
+		vendorHealth.CLI.Version = report.Version
+		vendorHealth.CLI.Install = installOf(registered.Declaration)
 	}
 	if s.needs.BackendEnabled != nil {
-		enabled, err := s.needs.BackendEnabled(plugin.Manifest.Kind)
+		enabled, err := s.needs.BackendEnabled(registered.Manifest.Kind)
 		if err != nil {
-			slog.Warn("health: backend configuration unreadable", "vendor", plugin.Manifest.Kind, "err", err)
+			slog.Warn("health: backend configuration unreadable", "vendor", registered.Manifest.Kind, "err", err)
 		} else {
-			backend.Enabled = &enabled
+			vendorHealth.Enabled = &enabled
 		}
 	}
-	return backend
+	return vendorHealth
 }
 
-func installOf(declared *contracts.BackendDeclaration) []string {
+func installOf(declared *backend.Declaration) []string {
 	if declared == nil {
 		return nil
 	}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -106,7 +107,7 @@ func TestOrgMembershipFactsSplitSelfLeavesFromOrganisationLeaves(t *testing.T) {
 	}
 }
 
-func mountedFacts(t *testing.T, reg *cli.Registry, verb []string) contracts.Facts {
+func mountedFacts(t *testing.T, reg *cli.Registry, verb []string) command.Facts {
 	t.Helper()
 	facts, ok := reg.Index().Mounted(verb)
 	if !ok {
@@ -115,7 +116,7 @@ func mountedFacts(t *testing.T, reg *cli.Registry, verb []string) contracts.Fact
 	return facts
 }
 
-func checkOwnMembershipFacts(t *testing.T, verb []string, facts contracts.Facts) {
+func checkOwnMembershipFacts(t *testing.T, verb []string, facts command.Facts) {
 	t.Helper()
 	if !facts.Self {
 		t.Errorf("%v must be a Self leaf: its subject is the caller", verb)
@@ -128,7 +129,7 @@ func checkOwnMembershipFacts(t *testing.T, verb []string, facts contracts.Facts)
 	}
 }
 
-func checkActingOnOrganisationFacts(t *testing.T, verb []string, facts contracts.Facts) {
+func checkActingOnOrganisationFacts(t *testing.T, verb []string, facts command.Facts) {
 	t.Helper()
 	if facts.Self {
 		t.Errorf("%v must not be a Self leaf: it acts on an organisation another member may own", verb)
@@ -142,7 +143,7 @@ func TestOrgFamilyDeclaresItsSessionsAndItsStewardsOutOfReach(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, argv := range orgLeafArgv() {
 		facts := mountedFacts(t, reg, argv[:2])
-		if facts.Sessions != contracts.SessionNever || facts.Stewards != contracts.SessionNever {
+		if facts.Sessions != command.SessionNever || facts.Stewards != command.SessionNever {
 			t.Errorf("%v sessions = %v, stewards = %v, want never for both", argv[:2], facts.Sessions, facts.Stewards)
 		}
 	}
@@ -180,7 +181,7 @@ func TestOrgLeavesRouteLocallyWithTheDefaultBound(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, argv := range orgLeafArgv() {
 		facts := mountedFacts(t, reg, argv[:2])
-		if facts.Daemon != contracts.DaemonNone || facts.StateLocked || facts.Plugins || facts.Tool || facts.Core {
+		if facts.Daemon != command.DaemonNone || facts.StateLocked || facts.Plugins || facts.Tool || facts.Core {
 			t.Errorf("%v: daemon %v, state-locked %v, plugins %v, tool %v, core %v: want local routing and no plugin or tool flag", argv[:2], facts.Daemon, facts.StateLocked, facts.Plugins, facts.Tool, facts.Core)
 		}
 		if facts.Reach.All() || facts.Reach.Allows("plugin", "other") || !facts.Reach.Allows("plugin", "plugin") {
@@ -189,8 +190,8 @@ func TestOrgLeavesRouteLocallyWithTheDefaultBound(t *testing.T) {
 		if !facts.Reconciled || !facts.Announced {
 			t.Errorf("%v: reconciled %v, announced %v: want both on", argv[:2], facts.Reconciled, facts.Announced)
 		}
-		if facts.Bound != contracts.DefaultBound {
-			t.Errorf("%v bound = %v, want the default bound %v", argv[:2], facts.Bound, contracts.DefaultBound)
+		if facts.Bound != command.DefaultBound {
+			t.Errorf("%v bound = %v, want the default bound %v", argv[:2], facts.Bound, command.DefaultBound)
 		}
 	}
 }

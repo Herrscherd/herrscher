@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
@@ -14,7 +15,7 @@ func TestQuietWindowPassesCompactionStateAndReleasesItsTextAtTheEnd(t *testing.T
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	var release func()
 	gate := quietGateOf(storeWithWindow(t, windowAroundNoon()), quietNoon, func(_ time.Duration, fire func()) { release = fire })
-	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway}), quiet: gate})
+	driver := testDriver(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: gateway}), quiet: gate})
 
 	const note = "plugin note held by the window"
 	driver.Voice.Say(context.Background(), compactionDoneEvent(3))

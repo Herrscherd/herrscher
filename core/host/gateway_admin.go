@@ -4,8 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -14,7 +13,7 @@ import (
 var errGatewayHasNoChannels = localized.CauseError("this gateway manages no channels")
 
 type channelAdmins struct {
-	home     contracts.ChannelAdmin
+	home     gateway.ChannelAdmin
 	terminal home.Admin
 	gateways map[string]home.Admin
 }

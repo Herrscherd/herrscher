@@ -7,6 +7,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/turnsummary"
 	"github.com/Herrscherd/herrscher/core/timeline"
@@ -16,16 +18,16 @@ const (
 	backendKindText     = "text"
 	backendKindThinking = "thinking"
 	backendKindTool     = "tool"
-	backendKindToolDone = contracts.BackendKindToolDone
+	backendKindToolDone = backend.KindToolDone
 	backendKindTodos    = "todos"
 	backendKindSubagent = "subagent"
 	backendKindReset    = "reset"
 	backendKindUsage    = timeline.BackendKindUsage
 	backendKindResult   = timeline.BackendKindResult
-	backendKindNotice   = contracts.BackendKindNotice
+	backendKindNotice   = backend.KindNotice
 )
 
-func inputSize(event contracts.BackendEvent) int {
+func inputSize(event backend.Event) int {
 	return event.InTokens + event.CacheRead + event.CacheCreate
 }
 
@@ -40,7 +42,7 @@ type toolCallGuard struct {
 	tests      turnsummary.TestRuns
 }
 
-func validateToolCall(event contracts.BackendEvent) error {
+func validateToolCall(event backend.Event) error {
 	if err := event.ValidateToolCall(); err != nil {
 		return err
 	}
@@ -50,7 +52,7 @@ func validateToolCall(event contracts.BackendEvent) error {
 	return nil
 }
 
-func (g *toolCallGuard) receive(event contracts.BackendEvent) contracts.BackendEvent {
+func (g *toolCallGuard) receive(event backend.Event) backend.Event {
 	if err := validateToolCall(event); err != nil {
 		if g.refused == 0 {
 			g.firstError = err
@@ -84,12 +86,12 @@ func (g *toolCallGuard) report() {
 	g.log.Warn("backend tool calls refused in this turn, their events keep their text and tokens", "count", g.refused, "err", g.firstError)
 }
 
-func relayBackendEvent(sink contracts.EventSink, usage *contracts.Spend, event contracts.BackendEvent) {
+func relayBackendEvent(sink gateway.EventSink, usage *contracts.Spend, event backend.Event) {
 	timeline.Absorb(usage, event)
 	emitBackendEvent(sink, event, usage.Tokens, usage.TokensIn, usage.CacheRead, usage.CacheCreate)
 }
 
-func emitBackendEvent(sink contracts.EventSink, event contracts.BackendEvent, tokens, tokensIn, cacheRead, cacheCreate int) {
+func emitBackendEvent(sink gateway.EventSink, event backend.Event, tokens, tokensIn, cacheRead, cacheCreate int) {
 	switch event.Kind {
 	case backendKindThinking:
 		sink.Emit(contracts.Event{Body: contracts.ThinkingEvent{Text: event.Detail, Spend: contracts.Spend{Tokens: tokens, TokensIn: tokensIn, CacheRead: cacheRead, CacheCreate: cacheCreate}}})

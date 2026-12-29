@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -16,10 +17,10 @@ import (
 
 func pluginKindFamily(t *testing.T, kind string) plugincmd.Family {
 	t.Helper()
-	read := contracts.Leaf(mustName(t, "read"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+	read := command.Leaf(mustName(t, "read"), contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) {
 		return contracts.DataResult("ok"), nil
 	}).Access(contracts.ResourceConnection)
-	return plugincmd.Family{Kind: kind, Node: contracts.Family(mustName(t, kind), contracts.RoleOperator, read)}
+	return plugincmd.Family{Kind: kind, Node: command.Family(mustName(t, kind), contracts.RoleOperator, read)}
 }
 
 func buildRegistryWithPluginFamilies(t *testing.T, warnings io.Writer, families ...plugincmd.Family) (*cli.Registry, error) {

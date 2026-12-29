@@ -175,7 +175,7 @@ the same token and only for github.com:
   is still shown, with a notice that the state was not recorded; in `--json` the field
   `unrecorded` is then `true`. No option forces the forge read: a status
   older than 30 seconds always reads the forge. A `304 Not Modified` answer from the forge
-  (`ErrForgeNotModified`, the pull request unchanged since the watcher's last read) does
+  (`forge.ErrNotModified`, the pull request unchanged since the watcher's last read) does
   not renew the instant of that read: the status reads the forge again once the read is
   older than 30 seconds, even if nothing changed.
 - `herrscher session pr show --name <session>` shows what the daemon already recorded

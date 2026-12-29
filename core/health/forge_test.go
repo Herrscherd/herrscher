@@ -8,23 +8,23 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
-func forgeSnapshot(forge *health.Forge) health.Snapshot {
-	return forgeSnapshotWith(contracts.ProbeReport{State: contracts.HealthOK}, forge)
+func forgeSnapshot(codeForge *health.Forge) health.Snapshot {
+	return forgeSnapshotWith(contracts.ProbeReport{State: contracts.HealthOK}, codeForge)
 }
 
-func forgeSnapshotWith(report contracts.ProbeReport, forge *health.Forge) health.Snapshot {
+func forgeSnapshotWith(report contracts.ProbeReport, codeForge *health.Forge) health.Snapshot {
 	return health.Snapshot{Checks: []health.Check{{
 		Group:  health.GroupForge,
 		Name:   "testforge",
 		Report: report,
-		Facts:  health.Facts{Forge: forge},
+		Facts:  health.Facts{Forge: codeForge},
 	}}}
 }
 
@@ -42,16 +42,16 @@ func tableOf(t *testing.T, snapshot health.Snapshot) string {
 	return tableIn(t, i18n.English, snapshot)
 }
 
-func permission(p contracts.RepoPermission) *contracts.RepoPermission {
+func permission(p forge.RepoPermission) *forge.RepoPermission {
 	return &p
 }
 
 func TestForgeFactsShowTokenSourceQuotaAndRepoPermission(t *testing.T) {
 	out := tableOf(t, forgeSnapshot(&health.Forge{
-		Source:     contracts.TokenSourceSaved,
+		Source:     forge.TokenSourceSaved,
 		Quota:      &health.Quota{Remaining: 4800},
 		Repo:       "octo/herrscher",
-		Permission: permission(contracts.PermissionWrite),
+		Permission: permission(forge.PermissionWrite),
 	}))
 	for _, want := range []string{"token source: saved", "4800 requests left", "octo/herrscher: write"} {
 		if !strings.Contains(out, want) {
@@ -62,10 +62,10 @@ func TestForgeFactsShowTokenSourceQuotaAndRepoPermission(t *testing.T) {
 
 func TestForgeFactsAreTranslatedInFrench(t *testing.T) {
 	out := tableIn(t, i18n.French, forgeSnapshot(&health.Forge{
-		Source:     contracts.TokenSourceSaved,
+		Source:     forge.TokenSourceSaved,
 		Quota:      &health.Quota{Remaining: 4800},
 		Repo:       "octo/herrscher",
-		Permission: permission(contracts.PermissionWrite),
+		Permission: permission(forge.PermissionWrite),
 	}))
 	for _, want := range []string{"origine du jeton : enregistré", "4800 requêtes restantes", "octo/herrscher : écriture"} {
 		if !strings.Contains(out, want) {
@@ -81,7 +81,7 @@ func TestForgeFactsAreTranslatedInFrench(t *testing.T) {
 
 func TestUnreadableRepoAccessShowsItsReason(t *testing.T) {
 	report := contracts.ProbeReport{State: contracts.HealthDegraded, Detail: contracts.Notice{Code: contracts.CodeHealthRepoAccessUnreadable, Args: []contracts.Arg{contracts.Text("Repo", "octo/herrscher"), contracts.Text("Reason", "boom")}}}
-	out := tableOf(t, forgeSnapshotWith(report, &health.Forge{Source: contracts.TokenSourceSaved, Repo: "octo/herrscher", RepoErr: "boom"}))
+	out := tableOf(t, forgeSnapshotWith(report, &health.Forge{Source: forge.TokenSourceSaved, Repo: "octo/herrscher", RepoErr: "boom"}))
 	if !strings.Contains(out, "could not read the permission on octo/herrscher: boom") {
 		t.Errorf("Table() output does not show the repo access reason:\n%s", out)
 	}
@@ -92,7 +92,7 @@ func TestUnreadableRepoAccessShowsItsReason(t *testing.T) {
 
 func TestUnreadableRepoAccessIsTranslatedInFrench(t *testing.T) {
 	report := contracts.ProbeReport{State: contracts.HealthDegraded, Detail: contracts.Notice{Code: contracts.CodeHealthRepoAccessUnreadable, Args: []contracts.Arg{contracts.Text("Repo", "octo/herrscher"), contracts.Text("Reason", "boom")}}}
-	out := tableIn(t, i18n.French, forgeSnapshotWith(report, &health.Forge{Source: contracts.TokenSourceSaved, Repo: "octo/herrscher", RepoErr: "boom"}))
+	out := tableIn(t, i18n.French, forgeSnapshotWith(report, &health.Forge{Source: forge.TokenSourceSaved, Repo: "octo/herrscher", RepoErr: "boom"}))
 	if !strings.Contains(out, "impossible de lire la permission sur octo/herrscher : boom") {
 		t.Errorf("French Table() output does not show the repo access reason:\n%s", out)
 	}
@@ -103,8 +103,8 @@ func TestUnreadableRepoAccessIsTranslatedInFrench(t *testing.T) {
 
 func TestRepoAccessReasonIsAppendedToADegradedDetail(t *testing.T) {
 	report := contracts.ProbeReport{State: contracts.HealthDegraded, Detail: contracts.Notice{Code: contracts.CodeHealthRateLimited}}
-	plain := tableOf(t, forgeSnapshotWith(report, &health.Forge{Source: contracts.TokenSourceSaved, Login: "octo", Quota: &health.Quota{Remaining: 12}}))
-	out := tableOf(t, forgeSnapshotWith(report, &health.Forge{Source: contracts.TokenSourceSaved, Login: "octo", Quota: &health.Quota{Remaining: 12}, RepoErr: "boom"}))
+	plain := tableOf(t, forgeSnapshotWith(report, &health.Forge{Source: forge.TokenSourceSaved, Login: "octo", Quota: &health.Quota{Remaining: 12}}))
+	out := tableOf(t, forgeSnapshotWith(report, &health.Forge{Source: forge.TokenSourceSaved, Login: "octo", Quota: &health.Quota{Remaining: 12}, RepoErr: "boom"}))
 	if strings.Contains(plain, "boom") {
 		t.Fatalf("Table() without a repo error shows a reason:\n%s", plain)
 	}
@@ -117,30 +117,30 @@ func TestRepoAccessReasonIsAppendedToADegradedDetail(t *testing.T) {
 }
 
 func TestForgeFactsSayThePermissionIsUnknownWhenItCouldNotBeRead(t *testing.T) {
-	out := tableOf(t, forgeSnapshot(&health.Forge{Source: contracts.TokenSourceSaved, Repo: "octo/herrscher"}))
+	out := tableOf(t, forgeSnapshot(&health.Forge{Source: forge.TokenSourceSaved, Repo: "octo/herrscher"}))
 	if !strings.Contains(out, "octo/herrscher: permission unknown") {
 		t.Errorf("Table() output does not say the permission is unknown:\n%s", out)
 	}
 }
 
 func TestForgeFactsOmitTheRepoWhenThereIsNone(t *testing.T) {
-	out := tableOf(t, forgeSnapshot(&health.Forge{Source: contracts.TokenSourceSaved, Quota: &health.Quota{Remaining: 10}}))
+	out := tableOf(t, forgeSnapshot(&health.Forge{Source: forge.TokenSourceSaved, Quota: &health.Quota{Remaining: 10}}))
 	if strings.Contains(out, "permission") || strings.Contains(out, "/") {
 		t.Errorf("Table() output names a repository without one:\n%s", out)
 	}
 }
 
 func TestForgeFactsOmitTheQuotaWhenTheForgeReportedNone(t *testing.T) {
-	out := tableOf(t, forgeSnapshot(&health.Forge{Source: contracts.TokenSourceSaved}))
+	out := tableOf(t, forgeSnapshot(&health.Forge{Source: forge.TokenSourceSaved}))
 	if strings.Contains(out, "requests left") || strings.Contains(out, "0 requests") {
 		t.Errorf("Table() output reports a quota the forge never sent:\n%s", out)
 	}
 }
 
 func TestLowQuotaKeepsTheLoginBesideTheWarning(t *testing.T) {
-	forge := &health.Forge{Source: contracts.TokenSourceSaved, Login: "octo", Quota: &health.Quota{Remaining: 12}}
+	codeForge := &health.Forge{Source: forge.TokenSourceSaved, Login: "octo", Quota: &health.Quota{Remaining: 12}}
 	report := contracts.ProbeReport{State: contracts.HealthDegraded, Detail: contracts.Notice{Code: contracts.CodeHealthRateLimited}}
-	out := tableOf(t, forgeSnapshotWith(report, forge))
+	out := tableOf(t, forgeSnapshotWith(report, codeForge))
 	if !strings.Contains(out, "octo") {
 		t.Errorf("Table() output drops the login under a rate limit warning:\n%s", out)
 	}
@@ -149,11 +149,11 @@ func TestLowQuotaKeepsTheLoginBesideTheWarning(t *testing.T) {
 func TestForgeFactsSurviveTheWire(t *testing.T) {
 	reset := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
 	raw, err := health.Encode(forgeSnapshot(&health.Forge{
-		Source:     contracts.TokenSourceApp,
+		Source:     forge.TokenSourceApp,
 		Login:      "octo",
 		Quota:      &health.Quota{Remaining: 42, Reset: reset},
 		Repo:       "octo/herrscher",
-		Permission: permission(contracts.PermissionAdmin),
+		Permission: permission(forge.PermissionAdmin),
 	}))
 	if err != nil {
 		t.Fatalf("Encode() error = %v", err)
@@ -166,13 +166,13 @@ func TestForgeFactsSurviveTheWire(t *testing.T) {
 	if got == nil {
 		t.Fatalf("Decode() lost the forge facts:\n%s", raw)
 	}
-	if got.Source != contracts.TokenSourceApp || got.Login != "octo" || got.Quota == nil || got.Quota.Remaining != 42 || !got.Quota.Reset.Equal(reset) || got.Repo != "octo/herrscher" || got.Permission == nil || *got.Permission != contracts.PermissionAdmin {
+	if got.Source != forge.TokenSourceApp || got.Login != "octo" || got.Quota == nil || got.Quota.Remaining != 42 || !got.Quota.Reset.Equal(reset) || got.Repo != "octo/herrscher" || got.Permission == nil || *got.Permission != forge.PermissionAdmin {
 		t.Errorf("decoded forge facts = %+v", *got)
 	}
 }
 
 func TestForgeFactsWithoutQuotaSurviveTheWire(t *testing.T) {
-	raw, err := health.Encode(forgeSnapshot(&health.Forge{Source: contracts.TokenSourceCLI}))
+	raw, err := health.Encode(forgeSnapshot(&health.Forge{Source: forge.TokenSourceCLI}))
 	if err != nil {
 		t.Fatalf("Encode() error = %v", err)
 	}
@@ -199,7 +199,7 @@ func TestForgeGroupIsTheLastOneAndParses(t *testing.T) {
 func TestRunnerKeepsEveryFactAProbeMeasures(t *testing.T) {
 	reset := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
 	measured := health.Measured{
-		Forge:      &health.Forge{Source: contracts.TokenSourceEnv},
+		Forge:      &health.Forge{Source: forge.TokenSourceEnv},
 		ForgeReset: reset,
 		SelfTools:  &health.SelfTools{Enabled: true, Tools: 12},
 		Connector:  &health.Connector{Name: "drives", Count: 2, Version: "1.70"},

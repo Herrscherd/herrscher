@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -13,7 +14,7 @@ import (
 
 type plainSeedBackend struct{}
 
-func (plainSeedBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+func (plainSeedBackend) Respond(context.Context, contracts.Prompt, func(backend.Event)) (string, error) {
 	return "Bonjour, c'est noté.", nil
 }
 
@@ -37,7 +38,7 @@ func TestDaemonSeedPersistsTheUserAndAssistantTurn(t *testing.T) {
 	}
 	sup := idleSupervisor(ctx, t)
 	h := servedTestHub(ctx, t, Options{Runtime: testRuntime(t), StatePath: statePath}, hubNeeds{store: st, bridges: sup, partDir: partDir, approvals: approvalTab, sessions: sessionTab, writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t), asked: consentOver(st, approvalTab)})
-	h.seeds.backend = func(context.Context, state.Session) (contracts.Backend, error) {
+	h.seeds.backend = func(context.Context, state.Session) (backend.Backend, error) {
 		return plainSeedBackend{}, nil
 	}
 

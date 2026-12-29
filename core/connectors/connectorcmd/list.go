@@ -8,13 +8,14 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 )
 
-func (c *Commands) list(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c *Commands) list(ctx context.Context, _ command.Input) (contracts.Result, error) {
 	caller, err := c.caller(ctx)
 	if err != nil {
 		return contracts.Result{}, err
@@ -56,7 +57,7 @@ func (c *Commands) listingLine(lang i18n.Language, listed connectors.Listing) st
 	return line
 }
 
-func (c *Commands) usage(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c *Commands) usage(ctx context.Context, _ command.Input) (contracts.Result, error) {
 	report, err := c.needs.Service.Usage(ctx)
 	if err != nil {
 		return contracts.Result{}, err

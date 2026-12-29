@@ -8,13 +8,13 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 const (
 	// MaxIssues is the most issues one listing returns.
-	MaxIssues = forge.MaxPages * contracts.MaxPageLimit
+	MaxIssues = forge.MaxPages * contractsforge.MaxPageLimit
 
 	defaultIssues    = 100
 	issueStateClosed = "closed"
@@ -46,8 +46,8 @@ type IssueFilter struct {
 
 // IssueList is a listing of issues of Repo. Truncated tells that more than Limit match.
 type IssueList struct {
-	Repo       contracts.ForgeRepoRef
-	Items      []contracts.Issue
+	Repo       contractsforge.RepoRef
+	Items      []contractsforge.Issue
 	Viewer     string
 	Limit      int
 	Truncated  bool
@@ -62,8 +62,8 @@ type NewIssue struct {
 }
 
 type origin struct {
-	forge contracts.Forge
-	repo  contracts.ForgeRepoRef
+	forge contractsforge.Forge
+	repo  contractsforge.RepoRef
 }
 
 // IssueStates are the words that name the state of an issue.
@@ -72,8 +72,8 @@ func IssueStates() []string {
 }
 
 // IssueState is the word that names the state of issue.
-func IssueState(issue contracts.Issue) string {
-	if issue.State == contracts.IssueOpen {
+func IssueState(issue contractsforge.Issue) string {
+	if issue.State == contractsforge.IssueOpen {
 		return issueStateOpen
 	}
 	return issueStateClosed
@@ -99,7 +99,7 @@ func (o origin) issues(ctx context.Context, filter IssueFilter) (IssueList, erro
 	if err != nil {
 		return IssueList{}, err
 	}
-	issues, truncated, err := forge.CollectUpTo(ctx, limit, isIssueOnly, func(ctx context.Context, page contracts.PageRequest) (contracts.Page[contracts.Issue], error) {
+	issues, truncated, err := forge.CollectUpTo(ctx, limit, isIssueOnly, func(ctx context.Context, page contractsforge.PageRequest) (contractsforge.Page[contractsforge.Issue], error) {
 		return o.forge.Issues(ctx, o.repo, query, page)
 	})
 	if err != nil {
@@ -109,45 +109,45 @@ func (o origin) issues(ctx context.Context, filter IssueFilter) (IssueList, erro
 }
 
 // Issue reads one issue of the repository of the session name.
-func (d *Desk) Issue(ctx context.Context, name, number string) (contracts.Issue, error) {
+func (d *Desk) Issue(ctx context.Context, name, number string) (contractsforge.Issue, error) {
 	ctx, cancel := d.bounded(ctx)
 	defer cancel()
 	tracker, err := d.sessionOrigin(ctx, name, contracts.EffectRead)
 	if err != nil {
-		return contracts.Issue{}, err
+		return contractsforge.Issue{}, err
 	}
 	ref, err := tracker.issueRef(number)
 	if err != nil {
-		return contracts.Issue{}, err
+		return contractsforge.Issue{}, err
 	}
 	issue, err := tracker.forge.Issue(ctx, ref)
-	if errors.Is(err, contracts.ErrForgeNotFound) {
-		return contracts.Issue{}, refuseAfter(err, ErrIssueNotFound, Facts{Number: ref.Number(), Repo: tracker.repo.String()})
+	if errors.Is(err, contractsforge.ErrNotFound) {
+		return contractsforge.Issue{}, refuseAfter(err, ErrIssueNotFound, Facts{Number: ref.Number(), Repo: tracker.repo.String()})
 	}
 	return issue, err
 }
 
 // OpenIssue opens an issue in the repository of the session name. It also tells whether the issue
 // is now linked to that session.
-func (d *Desk) OpenIssue(ctx context.Context, name string, asked NewIssue) (contracts.Issue, bool, error) {
+func (d *Desk) OpenIssue(ctx context.Context, name string, asked NewIssue) (contractsforge.Issue, bool, error) {
 	ctx, cancel := d.bounded(ctx)
 	defer cancel()
 	tracker, err := d.sessionOrigin(ctx, name, contracts.EffectSend)
 	if err != nil {
-		return contracts.Issue{}, false, err
+		return contractsforge.Issue{}, false, err
 	}
 	writer, err := tracker.writer()
 	if err != nil {
-		return contracts.Issue{}, false, err
+		return contractsforge.Issue{}, false, err
 	}
-	opened, err := writer.OpenIssue(ctx, contracts.IssueDraft{Repo: tracker.repo, Title: asked.Title, Body: asked.Body, Labels: splitLabels(asked.Labels)})
+	opened, err := writer.OpenIssue(ctx, contractsforge.IssueDraft{Repo: tracker.repo, Title: asked.Title, Body: asked.Body, Labels: splitLabels(asked.Labels)})
 	if err != nil {
-		return contracts.Issue{}, false, err
+		return contractsforge.Issue{}, false, err
 	}
 	return opened, d.linkIssue(name, tracker.repo, opened.Ref.Number()), nil
 }
 
-func (d *Desk) linkIssue(name string, repo contracts.ForgeRepoRef, number int) bool {
+func (d *Desk) linkIssue(name string, repo contractsforge.RepoRef, number int) bool {
 	claimed, err := d.needs.Store.ClaimIssue(repo.String(), number, name)
 	if err == nil && claimed {
 		return true
@@ -200,31 +200,31 @@ func (d *Desk) origin(ctx context.Context, tree workTree, effect contracts.Effec
 	return origin{forge: client, repo: repo}, err
 }
 
-func (o origin) issueRef(raw string) (contracts.IssueRef, error) {
+func (o origin) issueRef(raw string) (contractsforge.IssueRef, error) {
 	number, err := strconv.Atoi(strings.TrimPrefix(strings.TrimSpace(raw), "#"))
 	if err != nil || number <= 0 {
-		return contracts.IssueRef{}, refuse(ErrIssueNumber, Facts{Value: raw})
+		return contractsforge.IssueRef{}, refuse(ErrIssueNumber, Facts{Value: raw})
 	}
-	return contracts.NewIssueRef(o.repo, number)
+	return contractsforge.NewIssueRef(o.repo, number)
 }
 
-func (o origin) writer() (contracts.IssueWriter, error) {
-	writer, ok := o.forge.(contracts.IssueWriter)
+func (o origin) writer() (contractsforge.IssueWriter, error) {
+	writer, ok := o.forge.(contractsforge.IssueWriter)
 	if !ok {
 		return nil, ErrNoIssueWriter
 	}
 	return writer, nil
 }
 
-func (f IssueFilter) query() (contracts.IssueQuery, error) {
-	query := contracts.IssueQuery{Labels: splitLabels(f.Labels)}
+func (f IssueFilter) query() (contractsforge.IssueQuery, error) {
+	query := contractsforge.IssueQuery{Labels: splitLabels(f.Labels)}
 	switch strings.ToLower(strings.TrimSpace(f.State)) {
 	case "", issueStateOpen:
-		query.State = contracts.IssueOpen
+		query.State = contractsforge.IssueOpen
 	case issueStateClosed:
-		query.State = contracts.IssueClosed
+		query.State = contractsforge.IssueClosed
 	default:
-		return contracts.IssueQuery{}, refuse(ErrIssueState, Facts{Value: f.State})
+		return contractsforge.IssueQuery{}, refuse(ErrIssueState, Facts{Value: f.State})
 	}
 	return query, nil
 }
@@ -251,6 +251,6 @@ func splitLabels(raw string) []string {
 	return labels
 }
 
-func isIssueOnly(issue contracts.Issue) bool {
+func isIssueOnly(issue contractsforge.Issue) bool {
 	return !issue.IsPullRequest
 }

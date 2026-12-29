@@ -7,7 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
@@ -48,8 +48,8 @@ func TestReconcilingWaitOnDispatchLockEndsWithItsContext(t *testing.T) {
 
 func TestDispatchOfDeclaredBoundCommandEndsItsWaitOnDispatchLock(t *testing.T) {
 	h := newTestHub(t)
-	bounded := contracts.Family(mustName(t, "probe"), contracts.RoleOperator, contracts.Leaf(mustName(t, "bounded"), contracts.EffectWrite, noopRun).Bound(30*time.Millisecond))
-	if err := h.reg.Mount(contracts.Native(), bounded); err != nil {
+	bounded := command.Family(mustName(t, "probe"), contracts.RoleOperator, command.Leaf(mustName(t, "bounded"), contracts.EffectWrite, noopRun).Bound(30*time.Millisecond))
+	if err := h.reg.Mount(command.Native(), bounded); err != nil {
 		t.Fatal(err)
 	}
 	holdDispatch(t, h)

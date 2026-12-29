@@ -8,8 +8,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/errortext"
@@ -48,7 +48,7 @@ type driverNeeds struct {
 	publish     func(contracts.Event)
 	quiet       quiet.Gate
 	files       *outfiles.Box
-	fileSenders map[string]contracts.FileSender
+	fileSenders map[string]gateway.FileSender
 
 	gate        budgetGate
 	keepsAccess func() bool
@@ -66,7 +66,7 @@ type driverNeeds struct {
 	telemetry otelexport.Exporter
 
 	relay          mentionRelay
-	mentions       func(context.Context, contracts.Inbound) []contracts.TurnMention
+	mentions       func(context.Context, gateway.Inbound) []contracts.TurnMention
 	renewLease     func()
 	onDayCapParked func()
 
@@ -82,7 +82,7 @@ type noBudgetGate struct{}
 
 func (noBudgetGate) Check(string) budget.Verdict { return budget.Verdict{} }
 
-type mentionRelay func(ctx context.Context, inbound contracts.Inbound) (string, bool, error)
+type mentionRelay func(ctx context.Context, inbound gateway.Inbound) (string, bool, error)
 
 func newDriver(needs driverNeeds) *live.Session {
 	needs.queueCapacity = cmp.Or(needs.queueCapacity, turnQueueCapacity)
@@ -173,7 +173,7 @@ func (needs driverNeeds) spending() sessionSpending {
 	return sessionSpending{session: needs.name, model: needs.modelNow, keep: needs.sink.Usage, log: needs.log}
 }
 
-func (needs driverNeeds) fetchAttachments(ctx context.Context, message contracts.Message, hosts map[string]bool) []string {
+func (needs driverNeeds) fetchAttachments(ctx context.Context, message gateway.Message, hosts map[string]bool) []string {
 	return bridge.ResolveAttachments(ctx, Logger(false).With("component", "bridge"), nil, message, needs.name, hosts)
 }
 

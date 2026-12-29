@@ -12,6 +12,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -134,9 +136,9 @@ func TestApproveDefaultsRefusesAnUnknownModeWithoutChangingIt(t *testing.T) {
 }
 
 func TestApproveDefaultsWarnsWhenSmartHasNoBackend(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	reg, _ := approveReg(t, testApprovals(t), idleTable())
 	out, err := dispatchText(context.Background(), reg, []string{"approve", "defaults", "--mode", "smart"})
 	if err != nil {
@@ -228,16 +230,16 @@ func TestApproveDefaultsRefusesAnUnknownLearnedSkillsValueWithoutChangingIt(t *t
 
 func registerLearnedSkillsPlugin(t *testing.T) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	contracts.Register(contracts.Plugin{
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{
 			Kind:     "fake",
 			Category: contracts.CategoryOrchestrator,
 			Config:   []contracts.Setting{{Key: "learned-skills", Env: "MEMORY_LEARNED_SKILLS"}},
 		},
-		Orchestrator: func(context.Context, contracts.PluginConfig, contracts.Memory) (contracts.Orchestrator, error) {
+		Orchestrator: func(context.Context, contracts.PluginConfig, memory.Memory) (memory.Orchestrator, error) {
 			return nil, errors.New("the fake orchestrator is never opened")
 		},
 	})

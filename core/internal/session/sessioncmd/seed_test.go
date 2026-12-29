@@ -8,9 +8,8 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/oneshot"
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
@@ -29,7 +28,7 @@ func (o *oneShots) seed(t *testing.T, line ...string) (string, error) {
 	if getenv == nil {
 		getenv = func(string) string { return "" }
 	}
-	declare := func(messages *clitext.Messages, name func(verb string) contracts.Name) contracts.LeafNode {
+	declare := func(messages *clitext.Messages, name func(verb string) command.Name) command.LeafNode {
 		return Seed(name, SeedNeeds{Messages: messages, Limit: time.Minute, Getenv: getenv, Ask: o.ask})
 	}
 	return run(t, declare, i18n.English, append([]string{verbSeed}, line...)...)

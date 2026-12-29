@@ -8,8 +8,7 @@ import (
 	"net"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
@@ -60,7 +59,7 @@ type hubNeeds struct {
 	agents *agent.Store
 
 	partDir     string
-	seedBackend func(context.Context, state.Session) (contracts.Backend, error)
+	seedBackend func(context.Context, state.Session) (backend.Backend, error)
 	models      *modelcatalog.Discovery
 
 	metrics     *metrics.Registry

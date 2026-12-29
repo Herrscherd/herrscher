@@ -7,10 +7,11 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 type countingMemory struct {
-	contracts.Orchestrator
+	memory.Orchestrator
 
 	recall string
 	reads  *int

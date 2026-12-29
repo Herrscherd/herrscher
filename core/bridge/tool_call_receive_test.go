@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -22,7 +23,7 @@ func startedCall() *contracts.ToolCall {
 }
 
 func TestRefusedToolCallKeepsTheRestOfTheEvent(t *testing.T) {
-	event := contracts.BackendEvent{Kind: backendKindText, Detail: "hello", InTokens: 7, OutTokens: 3, ToolCall: startedCall()}
+	event := backend.Event{Kind: backendKindText, Detail: "hello", InTokens: 7, OutTokens: 3, ToolCall: startedCall()}
 	got := receiveOne(event)
 	if got.ToolCall != nil {
 		t.Fatalf("ToolCall = %+v, want nil: a text event cannot carry a call", got.ToolCall)
@@ -33,7 +34,7 @@ func TestRefusedToolCallKeepsTheRestOfTheEvent(t *testing.T) {
 }
 
 func TestReceivedToolCallIsStampedInUTC(t *testing.T) {
-	event := contracts.BackendEvent{Kind: backendKindTool, Tool: "read", Detail: "env.go", ToolCall: startedCall()}
+	event := backend.Event{Kind: backendKindTool, Tool: "read", Detail: "env.go", ToolCall: startedCall()}
 	before := time.Now()
 	got := receiveOne(event)
 	after := time.Now()
@@ -55,7 +56,7 @@ func TestReceivedToolCallIsStampedInUTC(t *testing.T) {
 func TestStampedBackendCallIsRefused(t *testing.T) {
 	call := startedCall()
 	call.At = time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
-	got := receiveOne(contracts.BackendEvent{Kind: backendKindTool, Tool: "read", Detail: "env.go", ToolCall: call})
+	got := receiveOne(backend.Event{Kind: backendKindTool, Tool: "read", Detail: "env.go", ToolCall: call})
 	if got.ToolCall != nil {
 		t.Fatalf("ToolCall = %+v, want nil: the backend must leave At zero", got.ToolCall)
 	}
@@ -70,7 +71,7 @@ func TestToolCallWithAnOverlongIDOrToolIsRefused(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			call := startedCall()
 			mutate(call)
-			got := receiveOne(contracts.BackendEvent{Kind: backendKindTool, Tool: call.Tool, Detail: call.Detail, ToolCall: call})
+			got := receiveOne(backend.Event{Kind: backendKindTool, Tool: call.Tool, Detail: call.Detail, ToolCall: call})
 			if got.ToolCall != nil {
 				t.Fatalf("ToolCall with an overlong %s was kept, want it refused", name)
 			}
@@ -79,7 +80,7 @@ func TestToolCallWithAnOverlongIDOrToolIsRefused(t *testing.T) {
 	}
 }
 
-func checkRefusedCallStatus(t *testing.T, got contracts.BackendEvent, call *contracts.ToolCall) {
+func checkRefusedCallStatus(t *testing.T, got backend.Event, call *contracts.ToolCall) {
 	t.Helper()
 	if got.Detail != call.Detail {
 		t.Fatalf("event = %+v, want its text kept", got)
@@ -100,7 +101,7 @@ func checkRefusedCallStatus(t *testing.T, got contracts.BackendEvent, call *cont
 
 func TestToolStatusTextIsBoundedToTheFieldLimit(t *testing.T) {
 	var sink recordingSink
-	emitBackendEvent(&sink, contracts.BackendEvent{Kind: backendKindTool, Tool: "read", Detail: strings.Repeat("x", 3*timeline.MaxFieldBytes)}, 0, 0, 0, 0)
+	emitBackendEvent(&sink, backend.Event{Kind: backendKindTool, Tool: "read", Detail: strings.Repeat("x", 3*timeline.MaxFieldBytes)}, 0, 0, 0, 0)
 	if len(sink.events) != 1 {
 		t.Fatalf("emitted %d events, want one status", len(sink.events))
 	}
@@ -112,7 +113,7 @@ func TestToolStatusTextIsBoundedToTheFieldLimit(t *testing.T) {
 func TestToolCallAtTheNameLimitIsKept(t *testing.T) {
 	call := startedCall()
 	call.ID = strings.Repeat("x", maxToolCallNameBytes)
-	got := receiveOne(contracts.BackendEvent{Kind: backendKindTool, Tool: "read", Detail: "env.go", ToolCall: call})
+	got := receiveOne(backend.Event{Kind: backendKindTool, Tool: "read", Detail: "env.go", ToolCall: call})
 	if got.ToolCall == nil {
 		t.Fatal("ToolCall = nil, want a call at the limit kept")
 	}
@@ -120,7 +121,7 @@ func TestToolCallAtTheNameLimitIsKept(t *testing.T) {
 
 func TestToolDoneCarriesCallWithoutStatusLine(t *testing.T) {
 	sink := &recordingSink{}
-	done := contracts.BackendEvent{Kind: backendKindToolDone, ToolCall: &contracts.ToolCall{ID: "a", Tool: "read", State: contracts.ToolCallSucceeded}}
+	done := backend.Event{Kind: backendKindToolDone, ToolCall: &contracts.ToolCall{ID: "a", Tool: "read", State: contracts.ToolCallSucceeded}}
 	emitBackendEvent(sink, receiveOne(done), 12, 0, 0, 0)
 	if len(sink.events) != 1 {
 		t.Fatalf("events = %d, want one tool_done and no status", len(sink.events))
@@ -136,7 +137,7 @@ func TestToolDoneCarriesCallWithoutStatusLine(t *testing.T) {
 
 func TestToolDoneWithoutCallEmitsNothing(t *testing.T) {
 	sink := &recordingSink{}
-	emitBackendEvent(sink, receiveOne(contracts.BackendEvent{Kind: backendKindToolDone}), 0, 0, 0, 0)
+	emitBackendEvent(sink, receiveOne(backend.Event{Kind: backendKindToolDone}), 0, 0, 0, 0)
 	if len(sink.events) != 0 {
 		t.Fatalf("events = %+v, want none", sink.events)
 	}
@@ -144,7 +145,7 @@ func TestToolDoneWithoutCallEmitsNothing(t *testing.T) {
 
 func TestToolStartKeepsToolAndDetailAndCall(t *testing.T) {
 	sink := &recordingSink{}
-	start := receiveOne(contracts.BackendEvent{Kind: backendKindTool, Tool: "read", Detail: "env.go", ToolCall: startedCall()})
+	start := receiveOne(backend.Event{Kind: backendKindTool, Tool: "read", Detail: "env.go", ToolCall: startedCall()})
 	emitBackendEvent(sink, start, 0, 0, 0, 0)
 	if len(sink.events) != 1 {
 		t.Fatalf("events = %d, want one status", len(sink.events))
@@ -155,7 +156,7 @@ func TestToolStartKeepsToolAndDetailAndCall(t *testing.T) {
 	}
 }
 
-func receiveOne(event contracts.BackendEvent) contracts.BackendEvent {
+func receiveOne(event backend.Event) backend.Event {
 	var guard toolCallGuard
 	return guard.receive(event)
 }

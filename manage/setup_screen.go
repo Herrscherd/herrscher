@@ -7,7 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -27,13 +28,13 @@ type screenReport struct {
 }
 
 type screenMode struct {
-	Form   contracts.LoginForm `json:"form"`
-	Label  string              `json:"label"`
-	Hint   string              `json:"hint,omitempty"`
-	Action string              `json:"action,omitempty"`
-	Check  bool                `json:"check"`
-	Login  []string            `json:"login,omitempty"`
-	Fields []screenField       `json:"fields"`
+	Form   backend.LoginForm `json:"form"`
+	Label  string            `json:"label"`
+	Hint   string            `json:"hint,omitempty"`
+	Action string            `json:"action,omitempty"`
+	Check  bool              `json:"check"`
+	Login  []string          `json:"login,omitempty"`
+	Fields []screenField     `json:"fields"`
 }
 
 type screenField struct {
@@ -75,21 +76,21 @@ func SetupScreen(ctx context.Context, messages *clitext.Messages, args []string)
 	return errwriter.Finish(0, out, errOut)
 }
 
-func screenPlugin(kind string) (*contracts.Plugin, bool) {
-	plugins := contracts.Default.Plugins()
-	index := slices.IndexFunc(plugins, func(plugin contracts.Plugin) bool { return plugin.Manifest.Kind == kind })
+func screenPlugin(kind string) (*plugin.Plugin, bool) {
+	plugins := plugin.Default.Plugins()
+	index := slices.IndexFunc(plugins, func(declared plugin.Plugin) bool { return declared.Manifest.Kind == kind })
 	if index < 0 {
 		return nil, false
 	}
 	return &plugins[index], true
 }
 
-func screenOf(messages *clitext.Messages, plugin *contracts.Plugin, getenv func(string) string) screenReport {
-	report := screenReport{Kind: plugin.Manifest.Kind, Modes: []screenMode{}}
-	if plugin.Setup == nil || plugin.Setup.Screen == nil {
+func screenOf(messages *clitext.Messages, declared *plugin.Plugin, getenv func(string) string) screenReport {
+	report := screenReport{Kind: declared.Manifest.Kind, Modes: []screenMode{}}
+	if declared.Setup == nil || declared.Setup.Screen == nil {
 		return report
 	}
-	mod := &setupModule{Kind: plugin.Manifest.Kind, plugin: plugin}
+	mod := &setupModule{Kind: declared.Manifest.Kind, plugin: declared}
 	screen := mod.screen()
 	settings := screenSettings(mod, getenv)
 	report.Declared = true
@@ -101,7 +102,7 @@ func screenOf(messages *clitext.Messages, plugin *contracts.Plugin, getenv func(
 	if len(report.Modes) == 0 {
 		return report
 	}
-	report.Selected = max(slices.IndexFunc(screen.Modes, func(mode contracts.SetupMode) bool { return modeSaved(&mode, settings) }), 0)
+	report.Selected = max(slices.IndexFunc(screen.Modes, func(mode plugin.SetupMode) bool { return modeSaved(&mode, settings) }), 0)
 	report.Configured = mod.refusalOf(getenv) == nil && modeConfigured(&screen.Modes[report.Selected], screenValues(getenv))
 	return report
 }
@@ -116,7 +117,7 @@ func screenSettings(mod *setupModule, getenv func(string) string) map[string]str
 	return settings
 }
 
-func screenModeOf(messages *clitext.Messages, mod *setupModule, mode *contracts.SetupMode, settings map[string]string) screenMode {
+func screenModeOf(messages *clitext.Messages, mod *setupModule, mode *plugin.SetupMode, settings map[string]string) screenMode {
 	label, hint := modeTexts(mode)
 	out := screenMode{
 		Form:   mode.Form,
@@ -135,14 +136,14 @@ func screenModeOf(messages *clitext.Messages, mod *setupModule, mode *contracts.
 	return out
 }
 
-func settingFor(field *contracts.SetupField, settings map[string]string) string {
+func settingFor(field *plugin.SetupField, settings map[string]string) string {
 	if field.Env == "" {
 		return ""
 	}
 	return settings[field.Env]
 }
 
-func screenFieldOf(messages *clitext.Messages, mode *contracts.SetupMode, field *contracts.SetupField, value string) screenField {
+func screenFieldOf(messages *clitext.Messages, mode *plugin.SetupMode, field *plugin.SetupField, value string) screenField {
 	out := screenField{
 		Key:         field.Key,
 		Env:         field.Env,

@@ -11,7 +11,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
@@ -20,14 +20,14 @@ const noticeRounds = 3
 type noticeRig struct {
 	catalog  Catalog
 	fake     *connectorstest.Fake
-	returned []contracts.OperatorNotice
+	returned []connector.OperatorNotice
 	refusal  error
 	acks     [][]string
-	posts    []contracts.OperatorNotice
+	posts    []connector.OperatorNotice
 	deliver  func() bool
 }
 
-func newNoticeRig(t *testing.T, returned ...contracts.OperatorNotice) *noticeRig {
+func newNoticeRig(t *testing.T, returned ...connector.OperatorNotice) *noticeRig {
 	t.Helper()
 	rig := &noticeRig{
 		catalog:  Open(t.TempDir(), testFamily),
@@ -35,10 +35,10 @@ func newNoticeRig(t *testing.T, returned ...contracts.OperatorNotice) *noticeRig
 		returned: returned,
 		deliver:  func() bool { return true },
 	}
-	rig.fake.SetNotify(syncPeriod, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
+	rig.fake.SetNotify(syncPeriod, func(context.Context, connector.Config, connector.Secrets) ([]connector.OperatorNotice, error) {
 		return rig.returned, nil
 	})
-	rig.fake.SetAcknowledge(func(_ context.Context, _ contracts.ConnectorConfig, _ contracts.ConnectorSecrets, ids []string) error {
+	rig.fake.SetAcknowledge(func(_ context.Context, _ connector.Config, _ connector.Secrets, ids []string) error {
 		rig.acks = append(rig.acks, ids)
 		if rig.refusal == nil {
 			rig.returned = nil
@@ -60,7 +60,7 @@ func (r *noticeRig) startAndStop(t *testing.T) []error {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, stop := context.WithCancel(t.Context())
 		service := NewService(r.catalog, r.fake.Connector())
-		go service.RunNotifies(ctx, func(_ string, notice contracts.OperatorNotice) bool {
+		go service.RunNotifies(ctx, func(_ string, notice connector.OperatorNotice) bool {
 			r.posts = append(r.posts, notice)
 			return r.deliver()
 		}, func(_ string, err error) { warned = append(warned, err) })
@@ -72,7 +72,7 @@ func (r *noticeRig) startAndStop(t *testing.T) []error {
 }
 
 func TestAPostedNoticeIsAcknowledgedAfterARestartWithoutBeingPostedAgain(t *testing.T) {
-	rig := newNoticeRig(t, contracts.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"})
+	rig := newNoticeRig(t, connector.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"})
 	rig.refusal = errors.New("the agenda cannot write its state")
 	rig.startAndStop(t)
 	if len(rig.posts) != 1 {
@@ -97,12 +97,12 @@ func TestAPostedNoticeIsAcknowledgedAfterARestartWithoutBeingPostedAgain(t *test
 }
 
 func TestAWithdrawalIsDeliveredWhenOnlyTheAnswerToTheEarlierAcknowledgementWasLost(t *testing.T) {
-	rig := newNoticeRig(t, contracts.OperatorNotice{ID: "meeting-1", Key: "fake.notice.due"})
+	rig := newNoticeRig(t, connector.OperatorNotice{ID: "meeting-1", Key: "fake.notice.due"})
 	rig.refusal = errors.New("the answer was lost")
 	rig.startAndStop(t)
 
-	withdrawal := contracts.OperatorNotice{ID: "meeting-1", Key: "fake.notice.due", Withdraw: true}
-	rig.returned, rig.refusal = []contracts.OperatorNotice{withdrawal}, nil
+	withdrawal := connector.OperatorNotice{ID: "meeting-1", Key: "fake.notice.due", Withdraw: true}
+	rig.returned, rig.refusal = []connector.OperatorNotice{withdrawal}, nil
 	rig.deliver = func() bool { return false }
 	rig.startAndStop(t)
 	if len(rig.posts) != noticeRounds || !rig.posts[0].Withdraw {
@@ -120,7 +120,7 @@ func TestAWithdrawalIsDeliveredWhenOnlyTheAnswerToTheEarlierAcknowledgementWasLo
 }
 
 func TestNothingIsPostedWhileTheLedgerOfPostedNoticesCannotBeRead(t *testing.T) {
-	rig := newNoticeRig(t, contracts.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"})
+	rig := newNoticeRig(t, connector.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"})
 	if err := os.WriteFile(rig.ledger(), []byte("{"), fileMode); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestNothingIsPostedWhileTheLedgerOfPostedNoticesCannotBeRead(t *testing.T) 
 }
 
 func TestALedgerOfPostedNoticesThatCannotBeWrittenIsWrittenAtTheNextRound(t *testing.T) {
-	rig := newNoticeRig(t, contracts.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"})
+	rig := newNoticeRig(t, connector.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"})
 	rig.refusal = errors.New("the agenda cannot write its state")
 	rig.deliver = func() bool {
 		if err := os.MkdirAll(filepath.Join(rig.ledger(), "obstacle"), dirMode); err != nil {
@@ -142,7 +142,7 @@ func TestALedgerOfPostedNoticesThatCannotBeWrittenIsWrittenAtTheNextRound(t *tes
 		}
 		return true
 	}
-	rig.fake.SetNotify(syncPeriod, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
+	rig.fake.SetNotify(syncPeriod, func(context.Context, connector.Config, connector.Secrets) ([]connector.OperatorNotice, error) {
 		if info, err := os.Stat(rig.ledger()); err == nil && info.IsDir() {
 			if err := os.RemoveAll(rig.ledger()); err != nil {
 				t.Error(err)
@@ -170,9 +170,9 @@ func TestALedgerOfPostedNoticesThatCannotBeWrittenIsWrittenAtTheNextRound(t *tes
 }
 
 func TestAPostedNoticeIsOnDiskBeforeItsAcknowledgement(t *testing.T) {
-	rig := newNoticeRig(t, contracts.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"})
+	rig := newNoticeRig(t, connector.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"})
 	var held []string
-	rig.fake.SetAcknowledge(func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets, []string) error {
+	rig.fake.SetAcknowledge(func(context.Context, connector.Config, connector.Secrets, []string) error {
 		stored := newPostedNotices(rig.catalog.Dir())
 		if err := stored.load(); err != nil {
 			t.Error(err)
@@ -189,8 +189,8 @@ func TestAPostedNoticeIsOnDiskBeforeItsAcknowledgement(t *testing.T) {
 }
 
 func TestARoundThatChangesNothingDoesNotWriteTheLedgerOfPostedNotices(t *testing.T) {
-	rig := newNoticeRig(t, contracts.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"})
-	rig.fake.SetAcknowledge(func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets, []string) error {
+	rig := newNoticeRig(t, connector.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"})
+	rig.fake.SetAcknowledge(func(context.Context, connector.Config, connector.Secrets, []string) error {
 		if len(rig.posts) == 1 {
 			if err := os.Remove(rig.ledger()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				t.Error(err)
@@ -206,7 +206,7 @@ func TestARoundThatChangesNothingDoesNotWriteTheLedgerOfPostedNotices(t *testing
 
 func TestARemovalIsRefusedBeforeTheConnectorForgetsWhenTheLedgerOfPostedNoticesCannotBeRead(t *testing.T) {
 	forgotten := 0
-	service, catalog := forgetService(t, func(context.Context, contracts.ConnectorConfig) error {
+	service, catalog := forgetService(t, func(context.Context, connector.Config) error {
 		forgotten++
 		return nil
 	})
@@ -232,12 +232,12 @@ func TestARemovalIsRefusedBeforeTheConnectorForgetsWhenTheLedgerOfPostedNoticesC
 }
 
 func TestARemovalErasesOnlyThePostedNoticesOfItsInstance(t *testing.T) {
-	service, catalog := forgetService(t, func(context.Context, contracts.ConnectorConfig) error { return nil })
+	service, catalog := forgetService(t, func(context.Context, connector.Config) error { return nil })
 	before := newPostedNotices(catalog.Dir())
 	if err := before.load(); err != nil {
 		t.Fatal(err)
 	}
-	notice := contracts.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"}
+	notice := connector.OperatorNotice{ID: "reminder-1", Key: "fake.notice.due"}
 	before.add("gdrive", notice)
 	before.add("other", notice)
 	if err := before.save(); err != nil {

@@ -8,13 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/sshtest"
 )
 
@@ -64,10 +63,10 @@ func TestAHostThatDropsIsANoticeOfTheWholeFleet(t *testing.T) {
 }
 
 type heldMemory struct {
-	mem contracts.Memory
+	mem memory.Memory
 }
 
-func (h heldMemory) Borrow(context.Context) (contracts.Memory, io.Closer, error) {
+func (h heldMemory) Borrow(context.Context) (memory.Memory, io.Closer, error) {
 	return h.mem, io.NopCloser(nil), nil
 }
 

@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
@@ -35,7 +35,7 @@ type setupModule struct {
 	Kind        string `json:"kind"`
 	Order       int    `json:"order"`
 	Recommended bool   `json:"recommended"`
-	plugin      *contracts.Plugin
+	plugin      *plugin.Plugin
 }
 
 func (mod *setupModule) builtIn() bool { return strings.HasPrefix(mod.Path, hostModule+"/") }
@@ -49,7 +49,7 @@ func (mod *setupModule) about() clitext.Key {
 	return clitext.ExternalKey(mod.plugin.Setup.About)
 }
 
-func (mod *setupModule) screen() *contracts.SetupScreen {
+func (mod *setupModule) screen() *plugin.SetupScreen {
 	if !mod.compiledIn() {
 		return nil
 	}
@@ -70,19 +70,19 @@ func (mod *setupModule) unsetVariables() []string {
 	return mod.plugin.Declaration.StatusEnvDrop
 }
 
-func (mod *setupModule) fields() []contracts.SetupField {
+func (mod *setupModule) fields() []plugin.SetupField {
 	screen := mod.screen()
 	if screen == nil {
 		return nil
 	}
-	var fields []contracts.SetupField
+	var fields []plugin.SetupField
 	for index := range screen.Modes {
 		fields = append(fields, screen.Modes[index].Fields...)
 	}
 	return fields
 }
 
-func (mod *setupModule) fieldID(field *contracts.SetupField) string {
+func (mod *setupModule) fieldID(field *plugin.SetupField) string {
 	if field.Env != "" {
 		return field.Env
 	}
@@ -92,27 +92,27 @@ func (mod *setupModule) fieldID(field *contracts.SetupField) string {
 type setupModules []*setupModule
 
 func availableModules() setupModules {
-	modules, err := joinModules(contracts.Default.Plugins(), installableModules)
+	modules, err := joinModules(plugin.Default.Plugins(), installableModules)
 	if err != nil {
 		slog.Error("read the installable modules", "err", err)
 	}
 	return modules
 }
 
-func joinModules(plugins []contracts.Plugin, installable []byte) (setupModules, error) {
+func joinModules(plugins []plugin.Plugin, installable []byte) (setupModules, error) {
 	var modules setupModules
 	for index := range plugins {
-		plugin := &plugins[index]
-		if plugin.Setup == nil || !slices.Contains(categories(), string(plugin.Manifest.Category)) {
+		declared := &plugins[index]
+		if declared.Setup == nil || !slices.Contains(categories(), string(declared.Manifest.Category)) {
 			continue
 		}
 		modules = append(modules, &setupModule{
-			Path:        plugin.Setup.Module,
-			Category:    string(plugin.Manifest.Category),
-			Kind:        plugin.Manifest.Kind,
-			Order:       plugin.Setup.Order,
-			Recommended: plugin.Setup.Recommended,
-			plugin:      plugin,
+			Path:        declared.Setup.Module,
+			Category:    string(declared.Manifest.Category),
+			Kind:        declared.Manifest.Kind,
+			Order:       declared.Setup.Order,
+			Recommended: declared.Setup.Recommended,
+			plugin:      declared,
 		})
 	}
 	var listed setupModules

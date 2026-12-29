@@ -3,8 +3,7 @@ package host
 import (
 	"log/slog"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/following"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -26,7 +25,7 @@ func newFollowers(store *state.State, sessions *sessionTable, salons following.S
 type gatewaySets []Deps
 
 func (gatewaySets) Installed(kind string) bool {
-	plugins := contracts.Default.Gateways()
+	plugins := plugin.Default.Gateways()
 	for idx := range plugins {
 		if plugins[idx].Manifest.Kind == kind {
 			return true

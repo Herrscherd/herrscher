@@ -9,8 +9,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
@@ -19,9 +19,9 @@ import (
 
 func followed(t *testing.T, journal *eventjournal.Journal, lang i18n.Language, args ...string) (string, error) {
 	t.Helper()
-	declare := func(messages *clitext.Messages, name naming) []contracts.Command {
+	declare := func(messages *clitext.Messages, name naming) []command.Command {
 		needs := WatchNeeds{Messages: messages, Recorded: func(name string) bool { return name == "a" }, Events: journal}
-		return []contracts.Command{Watch(name, needs), Attach(name, needs)}
+		return []command.Command{Watch(name, needs), Attach(name, needs)}
 	}
 	return dispatch(t.Context(), t, declare, lang, args...)
 }

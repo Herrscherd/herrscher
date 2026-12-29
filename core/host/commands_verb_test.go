@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -97,7 +98,7 @@ func mountCommands(t *testing.T, reg *cli.Registry, lang languageSource) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.Mount(contracts.Native(), leaf); err != nil {
+	if err := reg.Mount(command.Native(), leaf); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -130,9 +131,9 @@ func TestSkillVerbsAreRegistered(t *testing.T) {
 
 func TestCommandsVerbListsThenWarnsOnARawHelpText(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	raw := contracts.Family(mustName(t, "rawdemo"), contracts.RoleOperator,
-		contracts.Leaf(mustName(t, "show"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }).Help("rawdemo.help.undeclared"))
-	if err := reg.Mount(contracts.Native(), raw); err != nil {
+	raw := command.Family(mustName(t, "rawdemo"), contracts.RoleOperator,
+		command.Leaf(mustName(t, "show"), contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) { return contracts.Result{}, nil }).Help("rawdemo.help.undeclared"))
+	if err := reg.Mount(command.Native(), raw); err != nil {
 		t.Fatal(err)
 	}
 	mountCommands(t, reg, fixedLanguage(i18n.English))
@@ -150,9 +151,9 @@ func TestCommandsVerbListsThenWarnsOnARawHelpText(t *testing.T) {
 
 func TestCommandsJSONWarnsThroughTheLogOnARawHelpText(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	raw := contracts.Family(mustName(t, "rawdemo"), contracts.RoleOperator,
-		contracts.Leaf(mustName(t, "show"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }).Help("rawdemo.help.undeclared"))
-	if err := reg.Mount(contracts.Native(), raw); err != nil {
+	raw := command.Family(mustName(t, "rawdemo"), contracts.RoleOperator,
+		command.Leaf(mustName(t, "show"), contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) { return contracts.Result{}, nil }).Help("rawdemo.help.undeclared"))
+	if err := reg.Mount(command.Native(), raw); err != nil {
 		t.Fatal(err)
 	}
 	mountCommands(t, reg, fixedLanguage(i18n.English))

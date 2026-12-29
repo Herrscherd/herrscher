@@ -27,6 +27,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -52,7 +53,7 @@ func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if recordErr := mem.Record(ctx, contracts.Node{Key: "k"}); recordErr != nil {
+	if recordErr := mem.Record(ctx, memory.Node{Key: "k"}); recordErr != nil {
 		t.Fatalf("Record over mTLS: %v", recordErr)
 	}
 
@@ -65,7 +66,7 @@ func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 	}
 	rctx, rcancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer rcancel()
-	if err := memPlain.Record(rctx, contracts.Node{Key: "k"}); err == nil {
+	if err := memPlain.Record(rctx, memory.Node{Key: "k"}); err == nil {
 		t.Fatal("a plaintext client must be rejected by the mTLS server")
 	}
 }
@@ -86,14 +87,14 @@ func TestResolverRemoteMemoryRefusesX25519OnlyServer(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	recordErr := mem.Record(ctx, contracts.Node{Key: "k"})
+	recordErr := mem.Record(ctx, memory.Node{Key: "k"})
 	st, _ := status.FromError(recordErr)
 	if st.Code() != codes.Unavailable || !strings.Contains(st.Message(), "tls: handshake failure") {
 		t.Fatalf("a server offering only X25519 must fail the TLS handshake, got %v", recordErr)
 	}
 }
 
-func startRemoteMemory(t *testing.T, mem contracts.Memory, opts ...grpc.ServerOption) (string, transport.AnnounceKey) {
+func startRemoteMemory(t *testing.T, mem memory.Memory, opts ...grpc.ServerOption) (string, transport.AnnounceKey) {
 	t.Helper()
 	natsURL := startNATS(t)
 	key := testAnnounceKey(t)
@@ -115,12 +116,12 @@ func startNATS(t *testing.T) string {
 	return srv.ClientURL()
 }
 
-func announceMemory(t *testing.T, natsURL string, mem contracts.Memory, opts ...grpc.ServerOption) func() {
+func announceMemory(t *testing.T, natsURL string, mem memory.Memory, opts ...grpc.ServerOption) func() {
 	t.Helper()
 	return announceMemoryAs(t, natsURL, "memory-0", mem, opts...)
 }
 
-func announceMemoryAs(t *testing.T, natsURL, instance string, mem contracts.Memory, opts ...grpc.ServerOption) func() {
+func announceMemoryAs(t *testing.T, natsURL, instance string, mem memory.Memory, opts ...grpc.ServerOption) func() {
 	t.Helper()
 	lis, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {

@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -40,7 +40,7 @@ func (c commands) writer(ctx context.Context) (authz.Actor, error) {
 	return actor, nil
 }
 
-func (c commands) nameOf(input contracts.Input) (string, error) {
+func (c commands) nameOf(input command.Input) (string, error) {
 	name := cli.FirstOperand("", input.Rest)
 	if name == "" {
 		return "", c.failure(nil, clitext.HostFaultSkillNameMissing, nil)
@@ -48,7 +48,7 @@ func (c commands) nameOf(input contracts.Input) (string, error) {
 	return name, nil
 }
 
-func (c commands) nameAndWriter(ctx context.Context, input contracts.Input) (string, authz.Actor, error) {
+func (c commands) nameAndWriter(ctx context.Context, input command.Input) (string, authz.Actor, error) {
 	name, err := c.nameOf(input)
 	if err != nil {
 		return "", authz.Actor{}, err
@@ -57,7 +57,7 @@ func (c commands) nameAndWriter(ctx context.Context, input contracts.Input) (str
 	return name, actor, err
 }
 
-func (c commands) proposalIDOf(input contracts.Input) (int, error) {
+func (c commands) proposalIDOf(input command.Input) (int, error) {
 	if len(input.Rest) < 2 || strings.TrimSpace(input.Rest[1]) == "" {
 		return 0, c.failure(nil, clitext.HostFaultSkillProposalMissingID, nil)
 	}
@@ -69,7 +69,7 @@ func (c commands) proposalIDOf(input contracts.Input) (int, error) {
 	return proposalID, nil
 }
 
-func (c commands) nameAndProposal(input contracts.Input) (string, int, error) {
+func (c commands) nameAndProposal(input command.Input) (string, int, error) {
 	name, err := c.nameOf(input)
 	if err != nil {
 		return "", 0, err
@@ -86,7 +86,7 @@ func (c commands) versionOf(raw string) (int, error) {
 	return number, nil
 }
 
-func (c commands) expectedOf(input contracts.Input) (int, error) {
+func (c commands) expectedOf(input command.Input) (int, error) {
 	raw := input.Get(paramExpect)
 	if raw == "" {
 		return 0, nil
@@ -94,7 +94,7 @@ func (c commands) expectedOf(input contracts.Input) (int, error) {
 	return c.versionOf(raw)
 }
 
-func (c commands) contentOf(ctx context.Context, actor authz.Actor, input contracts.Input) (fs.FS, func() error, error) {
+func (c commands) contentOf(ctx context.Context, actor authz.Actor, input command.Input) (fs.FS, func() error, error) {
 	body, from := input.Get(paramBody), input.Get(paramFrom)
 	if (body == "") == (from == "") {
 		return nil, nil, c.failure(nil, clitext.HostFaultSkillContent, nil)

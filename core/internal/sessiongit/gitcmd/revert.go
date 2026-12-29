@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 	"github.com/Herrscherd/herrscher/core/termpaint"
@@ -16,7 +16,7 @@ type revertedView struct {
 	Path    string `json:"path"`
 }
 
-func (c commands) revert(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) revert(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, path := input.Get(paramName), input.Get(paramPath)
 	reverted, err := c.restore(ctx, name, path, input.Get(paramHash))
 	if err != nil {

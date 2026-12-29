@@ -15,6 +15,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -134,41 +135,41 @@ func (s *sessions) SessionSkills(name string) (skilllibrary.SessionSkills, bool,
 	return found, known, s.err
 }
 
-type memory struct {
-	contracts.Memory
+type memoryVerbs struct {
+	memory.Memory
 
-	nodes     map[string]contracts.Node
+	nodes     map[string]memory.Node
 	recallErr error
 }
 
-func (m memory) Recall(_ context.Context, key string, _ int) (contracts.Subgraph, error) {
+func (m memoryVerbs) Recall(_ context.Context, key string, _ int) (memory.Subgraph, error) {
 	if m.recallErr != nil {
-		return contracts.Subgraph{}, m.recallErr
+		return memory.Subgraph{}, m.recallErr
 	}
 	node, known := m.nodes[key]
 	if !known {
-		return contracts.Subgraph{}, fmt.Errorf("no node at key %q: %w", key, fs.ErrNotExist)
+		return memory.Subgraph{}, fmt.Errorf("no node at key %q: %w", key, fs.ErrNotExist)
 	}
-	return contracts.Subgraph{Root: node}, nil
+	return memory.Subgraph{Root: node}, nil
 }
 
-func (m memory) Search(context.Context, contracts.Query) ([]contracts.Node, error) {
-	found := make([]contracts.Node, 0, len(m.nodes))
+func (m memoryVerbs) Search(context.Context, memory.Query) ([]memory.Node, error) {
+	found := make([]memory.Node, 0, len(m.nodes))
 	for _, node := range m.nodes {
 		found = append(found, node)
 	}
-	slices.SortFunc(found, func(left, right contracts.Node) int {
+	slices.SortFunc(found, func(left, right memory.Node) int {
 		return cmp.Compare(left.Key, right.Key)
 	})
 	return found, nil
 }
 
-func holding(nodes ...contracts.Node) memory {
-	kept := make(map[string]contracts.Node, len(nodes))
+func holding(nodes ...memory.Node) memoryVerbs {
+	kept := make(map[string]memory.Node, len(nodes))
 	for _, node := range nodes {
 		kept[node.Key] = node
 	}
-	return memory{nodes: kept}
+	return memoryVerbs{nodes: kept}
 }
 
 type bench struct {
@@ -180,7 +181,7 @@ type bench struct {
 	projects       projects
 	uses           uses
 	sessions       *sessions
-	memory         memory
+	memory         memoryVerbs
 	settings       Settings
 	openings       []skillopening.Opening
 	unreadableDays []string
@@ -226,7 +227,7 @@ func newBench(t *testing.T) *bench {
 			Agents:  agents{"writer"},
 		}),
 		Acting: acting,
-		Lend: func(_ context.Context, use func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
+		Lend: func(_ context.Context, use func(memory.Memory) (contracts.Result, error)) (contracts.Result, error) {
 			return use(b.memory)
 		},
 		Settings: func() Settings { return b.settings },

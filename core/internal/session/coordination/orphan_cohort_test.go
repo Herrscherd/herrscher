@@ -5,8 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
 
@@ -40,7 +39,7 @@ func newCohortWorld() *cohortWorld {
 
 func (w *cohortWorld) leaveOrphan(t *testing.T) {
 	t.Helper()
-	if _, err := w.coordinator.Delegate(cancelledContext(t), contracts.DelegateRequest{
+	if _, err := w.coordinator.Delegate(cancelledContext(t), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "écris le module",
 	}); err == nil {
 		t.Fatal("a delegation whose seed timed out must leave an orphan")
@@ -51,14 +50,14 @@ func TestCohortIgnoresAnOrphanLeftByADelegation(t *testing.T) {
 	world := newCohortWorld()
 	world.leaveOrphan(t)
 
-	workers, err := world.coordinator.FanOut(t.Context(), contracts.FanOutRequest{
+	workers, err := world.coordinator.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "reviewer", Tasks: []string{"relis a", "relis b"},
 	})
 	if err != nil || len(workers) != 2 {
 		t.Fatalf("fanout = %v, %v; want two workers", workers, err)
 	}
 	for _, worker := range workers {
-		if _, err := world.coordinator.Report(t.Context(), contracts.ReportRequest{FromSession: worker, Summary: "relu"}); err != nil {
+		if _, err := world.coordinator.Report(t.Context(), gateway.ReportRequest{FromSession: worker, Summary: "relu"}); err != nil {
 			t.Fatalf("report of %s: %v", worker, err)
 		}
 	}
@@ -78,17 +77,17 @@ func TestOrphanCannotReportIntoASealedCohort(t *testing.T) {
 	world := newCohortWorld()
 	world.leaveOrphan(t)
 
-	workers, err := world.coordinator.FanOut(t.Context(), contracts.FanOutRequest{
+	workers, err := world.coordinator.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "reviewer", Tasks: []string{"relis"},
 	})
 	if err != nil || len(workers) != 1 {
 		t.Fatalf("fanout = %v, %v; want one worker", workers, err)
 	}
-	if _, err := world.coordinator.Seal(t.Context(), contracts.SealRequest{FromSession: "lead", Expected: 1}); err != nil {
+	if _, err := world.coordinator.Seal(t.Context(), gateway.SealRequest{FromSession: "lead", Expected: 1}); err != nil {
 		t.Fatalf("seal: %v", err)
 	}
 
-	if _, err := world.coordinator.Report(t.Context(), contracts.ReportRequest{FromSession: "lead-scripter", Summary: "fini"}); err == nil {
+	if _, err := world.coordinator.Report(t.Context(), gateway.ReportRequest{FromSession: "lead-scripter", Summary: "fini"}); err == nil {
 		t.Fatal("an orphan must not report into the cohort")
 	} else if _, found := errors.AsType[*OrphanReportError](err); !found {
 		t.Fatalf("orphan report error = %v, want the typed orphan refusal", err)
@@ -97,7 +96,7 @@ func TestOrphanCannotReportIntoASealedCohort(t *testing.T) {
 		t.Fatalf("the lead received the orphan report: %v", world.leadMessages)
 	}
 
-	if _, err := world.coordinator.Report(t.Context(), contracts.ReportRequest{FromSession: workers[0], Summary: "relu"}); err != nil {
+	if _, err := world.coordinator.Report(t.Context(), gateway.ReportRequest{FromSession: workers[0], Summary: "relu"}); err != nil {
 		t.Fatalf("report of %s: %v", workers[0], err)
 	}
 	if len(world.leadMessages) != 1 {
@@ -112,16 +111,16 @@ func TestUnsealedReportTotalExcludesAnOrphan(t *testing.T) {
 	world := newCohortWorld()
 	world.leaveOrphan(t)
 
-	worker, err := world.coordinator.Delegate(t.Context(), contracts.DelegateRequest{
+	worker, err := world.coordinator.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "reviewer", Task: "relis",
 	})
 	if err != nil {
 		t.Fatalf("delegate to reviewer: %v", err)
 	}
-	if _, err := world.coordinator.Report(t.Context(), contracts.ReportRequest{FromSession: worker, Summary: "relu"}); err != nil {
+	if _, err := world.coordinator.Report(t.Context(), gateway.ReportRequest{FromSession: worker, Summary: "relu"}); err != nil {
 		t.Fatalf("report of %s: %v", worker, err)
 	}
-	if _, err := world.coordinator.Report(t.Context(), contracts.ReportRequest{FromSession: "lead-scripter", Summary: "fini"}); err == nil {
+	if _, err := world.coordinator.Report(t.Context(), gateway.ReportRequest{FromSession: "lead-scripter", Summary: "fini"}); err == nil {
 		t.Fatal("an orphan must not report into an unsealed cohort")
 	}
 
@@ -140,7 +139,7 @@ func TestRecreatedWorkerUnderAnOrphanedNameIsCounted(t *testing.T) {
 	delete(world.wt.branches, world.wt.Branch("lead-scripter"))
 	world.refusedSeed = ""
 
-	worker, err := world.coordinator.Delegate(t.Context(), contracts.DelegateRequest{
+	worker, err := world.coordinator.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "écris le module",
 	})
 	if err != nil {
@@ -149,7 +148,7 @@ func TestRecreatedWorkerUnderAnOrphanedNameIsCounted(t *testing.T) {
 	if worker != "lead-scripter" {
 		t.Fatalf("recreated worker = %q, want the freed name lead-scripter", worker)
 	}
-	if _, err := world.coordinator.Report(t.Context(), contracts.ReportRequest{FromSession: worker, Summary: "écrit"}); err != nil {
+	if _, err := world.coordinator.Report(t.Context(), gateway.ReportRequest{FromSession: worker, Summary: "écrit"}); err != nil {
 		t.Fatalf("report of the recreated worker: %v", err)
 	}
 	if len(world.leadMessages) != 1 {
@@ -186,7 +185,7 @@ func (w *cohortWorld) recreateByHand(name, incarnation string) {
 
 func (w *cohortWorld) assertSoleWorkerDelivers(t *testing.T, worker string) {
 	t.Helper()
-	if _, err := w.coordinator.Report(t.Context(), contracts.ReportRequest{FromSession: worker, Summary: "fait"}); err != nil {
+	if _, err := w.coordinator.Report(t.Context(), gateway.ReportRequest{FromSession: worker, Summary: "fait"}); err != nil {
 		t.Fatalf("report of %s: %v", worker, err)
 	}
 	if len(w.leadMessages) != 1 || !strings.Contains(w.leadMessages[0], "(1/1)") {

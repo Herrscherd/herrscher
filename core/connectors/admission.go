@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 // Request is one operation as a verb asks for it: the instance, the paths and
@@ -21,18 +22,18 @@ type Request struct {
 }
 
 type admission struct {
-	spec     contracts.OperationSpec
+	spec     connector.OperationSpec
 	instance Instance
 	target   contracts.ConnectorName
-	paths    map[string]contracts.ScopedPath
+	paths    map[string]connector.ScopedPath
 	shown    []string
 	scopes   bool
 }
 
-func (a *admission) sink() (contracts.OperationParam, bool) {
-	index := slices.IndexFunc(a.spec.Params, func(param contracts.OperationParam) bool { return param.Role == contracts.ParamLocalSink })
+func (a *admission) sink() (connector.OperationParam, bool) {
+	index := slices.IndexFunc(a.spec.Params, func(param connector.OperationParam) bool { return param.Role == connector.ParamLocalSink })
 	if index < 0 {
-		return contracts.OperationParam{}, false
+		return connector.OperationParam{}, false
 	}
 	return a.spec.Params[index], true
 }
@@ -83,7 +84,7 @@ func (s Service) requestPaths(request Request) []string {
 	spec, _ := s.connector.Operation(request.Operation)
 	var paths []string
 	for _, param := range spec.Params {
-		if param.Role == contracts.ParamScopedPath {
+		if param.Role == connector.ParamScopedPath {
 			paths = append(paths, request.Paths[param.Name])
 		}
 	}
@@ -103,7 +104,7 @@ func withPaths(entry Entry, paths []string) Entry {
 func (s Service) admit(caller Caller, request Request) (admission, error) {
 	spec, declared := s.connector.Operation(request.Operation)
 	if !declared {
-		return admission{}, contracts.ErrUnknownOperation
+		return admission{}, connector.ErrUnknownOperation
 	}
 	instance, err := s.admitCaller(caller, request.Target, spec.Effect)
 	if err != nil {
@@ -113,7 +114,7 @@ func (s Service) admit(caller Caller, request Request) (admission, error) {
 	if err != nil {
 		return admission{}, err
 	}
-	admitted := admission{spec: spec, instance: instance, target: target, paths: make(map[string]contracts.ScopedPath)}
+	admitted := admission{spec: spec, instance: instance, target: target, paths: make(map[string]connector.ScopedPath)}
 	if err := s.admitPaths(&admitted, request); err != nil {
 		return admission{}, err
 	}
@@ -169,10 +170,10 @@ func (a *admission) parsePaths(request Request) (bool, error) {
 	atRoot := true
 	var shown []string
 	for _, param := range a.spec.Params {
-		if param.Role != contracts.ParamScopedPath {
+		if param.Role != connector.ParamScopedPath {
 			continue
 		}
-		path, err := contracts.ParseScopedPath(request.Paths[param.Name])
+		path, err := connector.ParseScopedPath(request.Paths[param.Name])
 		if err != nil {
 			return false, err
 		}
@@ -187,14 +188,14 @@ func (a *admission) parsePaths(request Request) (bool, error) {
 	return atRoot, nil
 }
 
-func admitValues(caller Caller, spec contracts.OperationSpec, request Request) error {
+func admitValues(caller Caller, spec connector.OperationSpec, request Request) error {
 	for _, param := range spec.Params {
-		if param.Role != contracts.ParamValue {
+		if param.Role != connector.ParamValue {
 			continue
 		}
 		_, given := request.Values[param.Name]
 		if param.Required && !given {
-			return fmt.Errorf("--%s: %w", param.Name, contracts.ErrMissingParam)
+			return fmt.Errorf("--%s: %w", param.Name, connector.ErrMissingParam)
 		}
 		if param.OperatorOnly && given && !caller.isOperator() {
 			return fmt.Errorf("--%s: %w", param.Name, ErrOperatorOnlyParam)
@@ -203,15 +204,15 @@ func admitValues(caller Caller, spec contracts.OperationSpec, request Request) e
 	return nil
 }
 
-func (s Service) admitLocal(caller Caller, spec contracts.OperationSpec, request Request) error {
+func (s Service) admitLocal(caller Caller, spec connector.OperationSpec, request Request) error {
 	for _, param := range spec.Params {
-		if param.Role != contracts.ParamLocalSource && param.Role != contracts.ParamLocalSink {
+		if param.Role != connector.ParamLocalSource && param.Role != connector.ParamLocalSink {
 			continue
 		}
 		raw := request.Local[param.Name]
 		if raw == "" {
 			if param.Required {
-				return fmt.Errorf("--%s: %w", param.Name, contracts.ErrMissingParam)
+				return fmt.Errorf("--%s: %w", param.Name, connector.ErrMissingParam)
 			}
 			continue
 		}

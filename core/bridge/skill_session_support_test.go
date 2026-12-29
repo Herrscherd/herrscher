@@ -4,7 +4,7 @@ import (
 	"errors"
 	"log/slog"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -21,12 +21,12 @@ func testSkills() Skills {
 	return Skills{Open: openTestSkills, ProjectLearned: skills.ProjectLearned}
 }
 
-func testSkillSession(log *slog.Logger, backend contracts.Backend, dir string) *skillSession {
-	return newSkillSession(log, backend, dir, Budgets{}, testSkills())
+func testSkillSession(log *slog.Logger, engine backend.Backend, dir string) *skillSession {
+	return newSkillSession(log, engine, dir, Budgets{}, testSkills())
 }
 
-func budgetedSkillSession(backend contracts.Backend, dir string, read func() (SkillBudget, error)) *skillSession {
-	return newSkillSession(testLogger(), backend, dir, Budgets{Agent: "alpha", Skills: read}, testSkills())
+func budgetedSkillSession(engine backend.Backend, dir string, read func() (SkillBudget, error)) *skillSession {
+	return newSkillSession(testLogger(), engine, dir, Budgets{Agent: "alpha", Skills: read}, testSkills())
 }
 
 func unusableBudget(kind budgetKind) error {

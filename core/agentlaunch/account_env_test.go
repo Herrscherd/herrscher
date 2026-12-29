@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -69,30 +71,30 @@ func dirOf(t *testing.T, store accounts.Store, vendor string, name contracts.Pro
 
 func TestSpawnGetsTheProfileTheProxyAndItsOwnCommand(t *testing.T) {
 	var got contracts.PluginConfig
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.DeclareWith(&contracts.Default, nil, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	backendfixture.DeclareWith(&plugin.Default, nil, func(_ context.Context, cfg contracts.PluginConfig) (backend.Backend, error) {
 		got = cfg
 		return stubBackend{}, nil
 	})
 	root, store := profileRoot(t, "perso")
 	keys := keysWith(t, map[string]string{"KEY_MAIN": "real-value"})
-	backend, err := Build(context.Background(), clitext.NewMessages(), Request{
+	engine, err := Build(context.Background(), clitext.NewMessages(), Request{
 		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, AccountRoot: root, Account: "perso", Keys: keys,
 	})
 	if err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
 	t.Cleanup(func() {
-		if closeErr := backend.Close(); closeErr != nil {
+		if closeErr := engine.Close(); closeErr != nil {
 			t.Errorf("close: %v", closeErr)
 		}
 	})
 	if cmd := got.Get("cmd"); cmd != backendfixture.Kind {
 		t.Fatalf("cmd = %q, want the declared command", cmd)
 	}
-	env := contracts.ParseEnvSetting(got.Get("env"))
+	env := backend.ParseEnvSetting(got.Get("env"))
 	if !strings.HasPrefix(env[backendfixture.GatewayKeyEnv], "hsk_") || !strings.HasPrefix(env[backendfixture.BaseURLEnv], "http://127.0.0.1:") {
 		t.Fatalf("env = %v, want the proxy token and base URL", env)
 	}

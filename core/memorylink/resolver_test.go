@@ -5,17 +5,19 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
-type stubMem struct{ contracts.Memory }
+type stubMem struct{ memory.Memory }
 
 func TestResolverLocalReturnsFactoryObject(t *testing.T) {
 	want := &stubMem{}
 	r := testResolver(t, false, "")
 	got, _, err := r.Memory(context.Background(),
-		[]contracts.Plugin{{
+		[]plugin.Plugin{{
 			Manifest: contracts.Manifest{Kind: "notebook", Category: contracts.CategoryMemory},
-			Memory:   func(context.Context, contracts.PluginConfig) (contracts.Memory, error) { return want, nil },
+			Memory:   func(context.Context, contracts.PluginConfig) (memory.Memory, error) { return want, nil },
 		}},
 		func(string) string { return "" })
 	if err != nil {

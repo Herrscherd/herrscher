@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
@@ -29,8 +29,8 @@ func commandsRemovingBy(t *testing.T, lang i18n.Language, remover *fakeConnector
 	return commandsFrom(t, needs)
 }
 
-func removeInput(instance string) contracts.Input {
-	return contracts.Input{Rest: []string{instance}}
+func removeInput(instance string) command.Input {
+	return command.Input{Rest: []string{instance}}
 }
 
 func TestRemovingAnIdleConnectorCallsTheService(t *testing.T) {

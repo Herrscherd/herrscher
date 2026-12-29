@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -136,7 +137,7 @@ func newWorld(t *testing.T) *world {
 		LinkFailed:    func(_ string, err error) { scene.faults = append(scene.faults, err) },
 		Refusals:      NewRefusals(nil, []error{errOwnerCommand}),
 		Check:         func(context.Context, Call) error { return scene.checked },
-		Canonical:     func([]string, contracts.Input) (string, bool) { return "", false },
+		Canonical:     func([]string, command.Input) (string, bool) { return "", false },
 		Choices:       ChoiceVerbs{Pick: []string{"session", "pick"}, Send: []string{"session", "send"}},
 		Questions:     offers{},
 		Waiting:       scene.desk,
@@ -151,40 +152,40 @@ func newWorld(t *testing.T) *world {
 	return scene
 }
 
-func commandTree(t *testing.T) []contracts.TreeNode {
+func commandTree(t *testing.T) []command.TreeNode {
 	t.Helper()
 	var failures []error
-	leaf := func(verb string, effect contracts.Effect) contracts.LeafNode {
-		run := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
-		return contracts.Leaf(cli.TreeName(verb, &failures), effect, run)
+	leaf := func(verb string, effect contracts.Effect) command.LeafNode {
+		run := func(context.Context, command.Input) (contracts.Result, error) { return contracts.Result{}, nil }
+		return command.Leaf(cli.TreeName(verb, &failures), effect, run)
 	}
-	named := func(node contracts.LeafNode) contracts.LeafNode {
+	named := func(node command.LeafNode) command.LeafNode {
 		return node.Access(authz.SessionResource).Param("name", clitext.CmdParamSessionName, true).SessionParam("name")
 	}
-	nodes := []contracts.TreeNode{
-		contracts.Family(
+	nodes := []command.TreeNode{
+		command.Family(
 			cli.TreeName("session", &failures), contracts.RoleMember,
 			leaf("list", contracts.EffectRead).Role(contracts.RoleViewer),
 			named(leaf("send", contracts.EffectSend)).ValueParam("token", clitext.CmdParamSessionName, false).Secret(),
-			named(leaf("create", contracts.EffectWrite)).SessionRefusal(clitext.HostFaultRefusalSessionCreate).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll),
+			named(leaf("create", contracts.EffectWrite)).SessionRefusal(clitext.HostFaultRefusalSessionCreate).Sessions(command.SessionAsks).Stewards(command.SessionAll),
 			named(leaf("close", contracts.EffectWrite)).Lifecycle(true),
-			named(leaf("pick", contracts.EffectSend)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
+			named(leaf("pick", contracts.EffectSend)).Sessions(command.SessionNever).Stewards(command.SessionNever).
 				Answers(true).ValueParam("value", clitext.CmdParamSessionName, true),
-		).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll),
-		contracts.Family(
+		).Sessions(command.SessionAll).Stewards(command.SessionAll),
+		command.Family(
 			cli.TreeName("approve", &failures), contracts.RoleOperator,
 			leaf("allow", contracts.EffectAdmin).Answers(true).ValueParam("id", clitext.CmdParamSessionName, false).
 				Param("session", clitext.CmdParamSessionName, false).Param("always", clitext.CmdParamSessionName, false),
 			leaf("deny", contracts.EffectAdmin).Answers(true).ValueParam("id", clitext.CmdParamSessionName, false),
-		).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever),
-		contracts.Family(
+		).Sessions(command.SessionNever).Stewards(command.SessionNever),
+		command.Family(
 			cli.TreeName("role", &failures), contracts.RoleOwner,
 			leaf("grant", contracts.EffectAdmin).HumanDecides(cli.AlwaysHuman),
-		).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).RoleRefusal(string(errOwnerCommand.Key())),
-		contracts.Family(
+		).Sessions(command.SessionNever).Stewards(command.SessionNever).RoleRefusal(string(errOwnerCommand.Key())),
+		command.Family(
 			cli.TreeName("daemon", &failures), contracts.RoleOwner,
 			leaf("restart", contracts.EffectWrite).Restarts(true),
-		).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll),
+		).Sessions(command.SessionAll).Stewards(command.SessionAll),
 	}
 	if err := errors.Join(failures...); err != nil {
 		t.Fatal(err)

@@ -5,15 +5,16 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func registerBackends(t *testing.T, kinds ...string) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	for _, kind := range kinds {
-		contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend}})
+		plugin.Default.Register(plugin.Plugin{Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend}})
 	}
 }
 

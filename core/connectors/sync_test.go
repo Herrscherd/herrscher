@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
 const syncPeriod = 5 * time.Millisecond
 
-type syncFunc = func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error
+type syncFunc = func(context.Context, connector.Config, connector.Secrets) error
 
 func syncService(t *testing.T, run syncFunc, instances ...Instance) Service {
 	t.Helper()
@@ -69,7 +69,7 @@ func instancesGdriveAndBackup() []Instance {
 
 func TestEveryInstanceIsSyncedAtStartAndEachPeriod(t *testing.T) {
 	calls := make(chan string, 64)
-	service := syncService(t, func(_ context.Context, config contracts.ConnectorConfig, _ contracts.ConnectorSecrets) error {
+	service := syncService(t, func(_ context.Context, config connector.Config, _ connector.Secrets) error {
 		select {
 		case calls <- config.Instance.String():
 		default:
@@ -91,7 +91,7 @@ func TestAFailedSyncIsReportedAndTheNextRoundGoesOn(t *testing.T) {
 	var attempts atomic.Int32
 	rounds := make(chan struct{}, 64)
 	reports := make(chan error, 8)
-	service := syncService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+	service := syncService(t, func(context.Context, connector.Config, connector.Secrets) error {
 		select {
 		case rounds <- struct{}{}:
 		default:
@@ -120,7 +120,7 @@ func TestAFailedSyncIsReportedAndTheNextRoundGoesOn(t *testing.T) {
 func TestTheSyncStopsWhenTheHostStops(t *testing.T) {
 	var calls atomic.Int32
 	started := make(chan struct{}, 1)
-	service := syncService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+	service := syncService(t, func(context.Context, connector.Config, connector.Secrets) error {
 		calls.Add(1)
 		select {
 		case started <- struct{}{}:
@@ -148,7 +148,7 @@ func TestNoSyncRunsForAnInstanceAfterItsForget(t *testing.T) {
 	violated := false
 	calls := make(chan string, 64)
 	var backups atomic.Int32
-	service := syncService(t, func(_ context.Context, config contracts.ConnectorConfig, _ contracts.ConnectorSecrets) error {
+	service := syncService(t, func(_ context.Context, config connector.Config, _ connector.Secrets) error {
 		name := config.Instance.String()
 		mu.Lock()
 		if removed && name == "gdrive" {
@@ -196,7 +196,7 @@ func TestRemoveWaitsForTheSyncOfItsInstanceInFlight(t *testing.T) {
 	var mu sync.Mutex
 	removed := false
 	violated := false
-	service := syncService(t, func(_ context.Context, _ contracts.ConnectorConfig, _ contracts.ConnectorSecrets) error {
+	service := syncService(t, func(_ context.Context, _ connector.Config, _ connector.Secrets) error {
 		if first.CompareAndSwap(false, true) {
 			entered <- struct{}{}
 			<-release
@@ -239,7 +239,7 @@ func TestRemoveGivesUpItsWaitWhenItsContextEnds(t *testing.T) {
 	entered := make(chan struct{}, 1)
 	release := make(chan struct{})
 	var first atomic.Bool
-	service := syncService(t, func(_ context.Context, _ contracts.ConnectorConfig, _ contracts.ConnectorSecrets) error {
+	service := syncService(t, func(_ context.Context, _ connector.Config, _ connector.Secrets) error {
 		if first.CompareAndSwap(false, true) {
 			entered <- struct{}{}
 			<-release
@@ -273,7 +273,7 @@ func TestRemoveRefusesAtOnceWhenItsContextIsAlreadyEnded(t *testing.T) {
 	for attempt := range 200 {
 		ctx, end := context.WithCancel(t.Context())
 		end()
-		service := syncService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+		service := syncService(t, func(context.Context, connector.Config, connector.Secrets) error {
 			return nil
 		}, Instance{Name: "gdrive", Kind: connectorstest.KindKeyed})
 		_, err := service.Remove(ctx, "gdrive")
@@ -293,7 +293,7 @@ func TestRemoveReportsTheBusySyncWhenItsContextIsAlreadyEnded(t *testing.T) {
 	entered := make(chan struct{}, 1)
 	release := make(chan struct{})
 	var first atomic.Bool
-	service := syncService(t, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+	service := syncService(t, func(context.Context, connector.Config, connector.Secrets) error {
 		if first.CompareAndSwap(false, true) {
 			entered <- struct{}{}
 			<-release
@@ -317,19 +317,19 @@ func TestRemoveReportsTheBusySyncWhenItsContextIsAlreadyEnded(t *testing.T) {
 	waitStopped(t, done)
 }
 
-func forgetService(t *testing.T, forget func(context.Context, contracts.ConnectorConfig) error) (Service, Catalog) {
+func forgetService(t *testing.T, forget func(context.Context, connector.Config) error) (Service, Catalog) {
 	t.Helper()
-	connector := contracts.NewConnector[struct{}](testFamily, []contracts.ConnectorKind{{Name: connectorstest.KindKeyed}}, nil).WithHooks(contracts.ConnectorHooks{Forget: forget})
+	conn := connector.New[struct{}](testFamily, []connector.Kind{{Name: connectorstest.KindKeyed}}, nil).WithHooks(connector.Hooks{Forget: forget})
 	catalog := Open(filepath.Join(t.TempDir(), "drives"), testFamily)
 	if err := catalog.Add(t.Context(), Instance{Name: "gdrive", Kind: connectorstest.KindKeyed}, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	return NewService(catalog, connector), catalog
+	return NewService(catalog, conn), catalog
 }
 
 func TestRemoveFinishesWhenItsContextEndsAfterTheForgetStarted(t *testing.T) {
 	forgotten := make(chan struct{}, 1)
-	service, catalog := forgetService(t, func(context.Context, contracts.ConnectorConfig) error {
+	service, catalog := forgetService(t, func(context.Context, connector.Config) error {
 		forgotten <- struct{}{}
 		return nil
 	})
@@ -360,7 +360,7 @@ func TestRemoveGivesUpAForgetThatFailsAtItsBoundAndAsksToRemoveAgain(t *testing.
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
 	var calls atomic.Int32
-	service, catalog := forgetService(t, func(ctx context.Context, _ contracts.ConnectorConfig) error {
+	service, catalog := forgetService(t, func(ctx context.Context, _ connector.Config) error {
 		if calls.Add(1) > 1 {
 			return nil
 		}

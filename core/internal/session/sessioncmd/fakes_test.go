@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
@@ -227,12 +227,12 @@ func homesOf(needs home.Needs) *home.Desk {
 	return home.New(needs)
 }
 
-func args(kv ...string) contracts.Input {
+func args(kv ...string) command.Input {
 	m := make(map[string]string)
 	for i := 0; i+1 < len(kv); i += 2 {
 		m[kv[i]] = kv[i+1]
 	}
-	return contracts.Input{Args: m}
+	return command.Input{Args: m}
 }
 
 func speaking(lang i18n.Language) func() i18n.Language {

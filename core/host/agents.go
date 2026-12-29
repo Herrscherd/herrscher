@@ -9,6 +9,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsmemory "github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -50,7 +52,7 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 		BotPending: host.botPending,
 		Plugin:     reg.Dispatch,
 		Soul: soulDrafter{
-			turns:   singleturn.New(singleturn.Needs{Backends: contracts.Default.Backends, Getenv: os.Getenv}),
+			turns:   singleturn.New(singleturn.Needs{Backends: plugin.Default.Backends, Getenv: os.Getenv}),
 			store:   host.store,
 			partDir: host.partDir,
 			day:     host.day,
@@ -80,11 +82,11 @@ func (h agentHost) knowsHost(name string) bool {
 }
 
 func (h agentHost) fallbackVendor(ctx context.Context, modelID string) (string, error) {
-	vendor, err := h.models.VendorOf(ctx, contracts.Default.Backends(), modelID)
+	vendor, err := h.models.VendorOf(ctx, plugin.Default.Backends(), modelID)
 	if err != nil {
 		return "", err
 	}
-	return vendor, h.models.CheckChoice(ctx, contracts.Default.Backends(), vendor, modelID)
+	return vendor, h.models.CheckChoice(ctx, plugin.Default.Backends(), vendor, modelID)
 }
 
 func (h agentHost) pullRequestAgentsOf() []string {
@@ -120,7 +122,7 @@ func (h agentHost) memoriesOf(ctx context.Context, name string) (int, bool) {
 	bounded, cancel := context.WithTimeout(ctx, memoryCountWait)
 	defer cancel()
 	count := 0
-	_, err := memorylink.Lend(h.memory)(bounded, func(held contracts.Memory) (contracts.Result, error) {
+	_, err := memorylink.Lend(h.memory)(bounded, func(held contractsmemory.Memory) (contracts.Result, error) {
 		counted, err := memory.CountOfAgent(bounded, held, name)
 		count = counted
 		return contracts.Result{}, err

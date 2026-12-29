@@ -8,9 +8,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/health"
-
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -55,13 +55,13 @@ func suiteWith(t *testing.T, change func(*Needs)) *Suite {
 	return New(needs)
 }
 
-func registerOnly(t *testing.T, plugins ...contracts.Plugin) {
+func registerOnly(t *testing.T, plugins ...plugin.Plugin) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	for index := range plugins {
-		contracts.Default.Register(plugins[index])
+		plugin.Default.Register(plugins[index])
 	}
 }
 
@@ -192,13 +192,13 @@ func TestARejectedInterfaceIsDegradedWithItsReason(t *testing.T) {
 	}
 }
 
-func watchingSuite(t *testing.T, clock *manualClock, forge contracts.Forge, creds contracts.ForgeCredentials, opening func(contracts.ForgeCredentials)) *Suite {
+func watchingSuite(t *testing.T, clock *manualClock, codeForge forge.Forge, creds forge.Credentials, opening func(forge.Credentials)) *Suite {
 	t.Helper()
-	registerOnly(t, contracts.Plugin{
+	registerOnly(t, plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: testForgeKind, Category: contracts.CategoryForge},
-		Forge: func(_ context.Context, _ contracts.PluginConfig, _ contracts.ForgeHost, given contracts.ForgeCredentials) (contracts.Forge, error) {
+		Forge: func(_ context.Context, _ contracts.PluginConfig, _ contracts.ForgeHost, given forge.Credentials) (forge.Forge, error) {
 			opening(given)
-			return forge, nil
+			return codeForge, nil
 		},
 	})
 	return suiteWith(t, func(needs *Needs) {
@@ -209,8 +209,8 @@ func watchingSuite(t *testing.T, clock *manualClock, forge contracts.Forge, cred
 
 func TestAWatchingClientReusesTheForgeAnswerFromOneRequestToTheNext(t *testing.T) {
 	clock := &manualClock{now: time.Date(2026, 11, 24, 9, 0, 0, 0, time.UTC)}
-	forge := connectedAs(4000)
-	suite := watchingSuite(t, clock, forge, stubConnectionCredentials{}, func(contracts.ForgeCredentials) {})
+	codeForge := connectedAs(4000)
+	suite := watchingSuite(t, clock, codeForge, stubConnectionCredentials{}, func(forge.Credentials) {})
 	for range 3 {
 		check := checkNamed(t, suite.Run(t.Context(), Request{Watching: true, Origin: testOrigin}), health.GroupForge, "octo")
 		if check.Facts.Forge == nil || check.Facts.Forge.Repo != "octo/herrscher" {
@@ -218,19 +218,19 @@ func TestAWatchingClientReusesTheForgeAnswerFromOneRequestToTheNext(t *testing.T
 		}
 		clock.now = clock.now.Add(15 * time.Second)
 	}
-	if forge.connects != 1 {
-		t.Fatalf("three watched requests asked the forge %d times, want once", forge.connects)
+	if codeForge.connects != 1 {
+		t.Fatalf("three watched requests asked the forge %d times, want once", codeForge.connects)
 	}
 	suite.Run(t.Context(), Request{Origin: testOrigin})
-	if forge.connects != 2 {
-		t.Errorf("a plain request left the forge asked %d times, want it asked again", forge.connects)
+	if codeForge.connects != 2 {
+		t.Errorf("a plain request left the forge asked %d times, want it asked again", codeForge.connects)
 	}
 }
 
 func TestForgeCredentialsReachTheForge(t *testing.T) {
-	var opened contracts.ForgeCredentials
+	var opened forge.Credentials
 	creds := stubConnectionCredentials{}
-	watchingSuite(t, &manualClock{now: time.Now()}, connectedAs(4000), creds, func(given contracts.ForgeCredentials) { opened = given }).Run(t.Context(), Request{})
+	watchingSuite(t, &manualClock{now: time.Now()}, connectedAs(4000), creds, func(given forge.Credentials) { opened = given }).Run(t.Context(), Request{})
 	if opened != creds {
 		t.Errorf("forge opened with %v, want the connection's own credentials", opened)
 	}

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
@@ -75,7 +76,7 @@ func TestForgetWithoutANameAsksWhichOfSeveralHosts(t *testing.T) {
 func TestProvisionPastItsLimitNamesTheLimit(t *testing.T) {
 	r := newRig(t, link{run: stalled}, provisioned())
 	r.needs.ProvisionLimit = 50 * time.Millisecond
-	_, err := commands{Needs: r.needs}.provisionRun(t.Context(), contracts.Input{Args: named()})
+	_, err := commands{Needs: r.needs}.provisionRun(t.Context(), command.Input{Args: named()})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("provision past its limit answered %v, want the deadline", err)
 	}

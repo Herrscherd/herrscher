@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/identity"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -37,7 +38,7 @@ func dialHub(ctx context.Context, path string) (*control.Conn, error) {
 	}
 }
 
-func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Orchestrator, opts Options) error {
+func runHub(parent context.Context, newBackend BackendFactory, orch memory.Orchestrator, opts Options) error {
 	opts.Log = orStderr(opts.Log)
 	ctx, endHub := context.WithCancel(parent)
 	defer endHub()

@@ -5,7 +5,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
@@ -47,8 +47,8 @@ func TestAStageTellsItsKeyItsLastSuccessAndItsLastFailure(t *testing.T) {
 func TestTheKeyOfAStageIsItsFirstRequiredVariable(t *testing.T) {
 	registerOnly(
 		t,
-		contracts.Plugin{Manifest: contracts.Manifest{Kind: "oak", Category: contracts.CategoryCompactor, Config: []contracts.Setting{{Key: "country", Env: "COUNTRY"}, {Key: "key", Env: "HERRSCHER_TEST_PRUNER_KEY", Required: true}}}},
-		contracts.Plugin{Manifest: contracts.Manifest{Kind: "elm", Category: contracts.CategoryCompactor, Config: []contracts.Setting{{Key: "country", Env: "COUNTRY"}}}},
+		plugin.Plugin{Manifest: contracts.Manifest{Kind: "oak", Category: contracts.CategoryCompactor, Config: []contracts.Setting{{Key: "country", Env: "COUNTRY"}, {Key: "key", Env: "HERRSCHER_TEST_PRUNER_KEY", Required: true}}}},
+		plugin.Plugin{Manifest: contracts.Manifest{Kind: "elm", Category: contracts.CategoryCompactor, Config: []contracts.Setting{{Key: "country", Env: "COUNTRY"}}}},
 	)
 	if key := compactionKey("oak"); key == nil || key.Env != "HERRSCHER_TEST_PRUNER_KEY" || key.Present {
 		t.Errorf("key of oak = %+v, want its required variable, absent", key)

@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
@@ -61,7 +61,7 @@ func queueFull(session string) error {
 // SettingsError reports a stage of the stack whose settings are missing.
 type SettingsError struct {
 	Stage   string
-	Missing *contracts.MissingSettingsError
+	Missing *plugin.MissingSettingsError
 }
 
 func (e *SettingsError) Error() string {

@@ -10,7 +10,7 @@ import (
 	"testing/synctest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
@@ -50,14 +50,14 @@ func (c *savedCursors) reached() string {
 
 func relaying(child string, relayed bool, err error) func(*Needs) {
 	return func(needs *Needs) {
-		needs.Relay = func(context.Context, contracts.Inbound) (string, bool, error) { return child, relayed, err }
+		needs.Relay = func(context.Context, gateway.Inbound) (string, bool, error) { return child, relayed, err }
 	}
 }
 
 func TestAMessageTakenByAnotherSessionIsSettledAndAcknowledged(t *testing.T) {
 	fx := newFixture("lead", relaying("worker", true, nil))
 	read := new(readledger.Ledger).Read("m1")
-	if err := fx.take(t.Context(), contracts.Inbound{Text: "@worker relis"}, read); err != nil {
+	if err := fx.take(t.Context(), gateway.Inbound{Text: "@worker relis"}, read); err != nil {
 		t.Fatalf("a relayed message stopped the reading: %v", err)
 	}
 	if !read.Settled() {
@@ -74,7 +74,7 @@ func TestAMessageTakenByAnotherSessionIsSettledAndAcknowledged(t *testing.T) {
 func TestAMessageThatCannotBeRelayedIsRefusedWithoutFallback(t *testing.T) {
 	fx := newFixture("lead", relaying("", false, errRefused))
 	read := new(readledger.Ledger).Read("m1")
-	if err := fx.take(t.Context(), contracts.Inbound{Text: "@worker relis"}, read); err != nil {
+	if err := fx.take(t.Context(), gateway.Inbound{Text: "@worker relis"}, read); err != nil {
 		t.Fatalf("a refused message stopped the reading: %v", err)
 	}
 	if !read.Settled() || len(fx.queued()) != 0 {
@@ -88,7 +88,7 @@ func TestAMessageThatCannotBeRelayedIsRefusedWithoutFallback(t *testing.T) {
 func TestAMessageThatNamesNobodyStaysWithTheSession(t *testing.T) {
 	fx := newFixture("lead", relaying("", false, nil))
 	read := new(readledger.Ledger).Read("m1")
-	if err := fx.take(t.Context(), contracts.Inbound{Text: "@reviewer relis"}, read); err != nil {
+	if err := fx.take(t.Context(), gateway.Inbound{Text: "@reviewer relis"}, read); err != nil {
 		t.Fatal(err)
 	}
 	if got := fx.queued(); !slices.Equal(got, []string{"@reviewer relis"}) {
@@ -103,7 +103,7 @@ func TestAMessageRefusedByAStoppingSessionIsNeitherAbandonedNorSettled(t *testin
 	fx := newFixture("alpha", plain)
 	fx.Backlog.Close(t.Context())
 	read := new(readledger.Ledger).Read("m6")
-	if err := fx.take(t.Context(), contracts.Inbound{Text: "m6"}, read); !errors.Is(err, turnqueue.ErrClosed) {
+	if err := fx.take(t.Context(), gateway.Inbound{Text: "m6"}, read); !errors.Is(err, turnqueue.ErrClosed) {
 		t.Fatalf("take = %v, want the reading of the salon stopped", err)
 	}
 	if read.Settled() {
@@ -116,7 +116,7 @@ func TestAMessageRefusedByAStoppingSessionIsNeitherAbandonedNorSettled(t *testin
 
 func TestAPlaceInASalonThatCannotBeKeptIsWarned(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		reader := &salonReader{batches: [][]contracts.Message{{human("m7", "ancien")}}}
+		reader := &salonReader{batches: [][]gateway.Message{{human("m7", "ancien")}}}
 		fx := newFixture("alpha", func(needs *Needs) {
 			needs.Following = readIn(&screen{kind: banyan}, "S1", reader)
 			needs.Cursors = &savedCursors{refuse: errRefused}

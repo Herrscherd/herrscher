@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
@@ -29,7 +29,7 @@ func TestDelegateRefusesAModeAnUnenforcedWorkerCannotHoldBeforeCreating(t *testi
 		t.Run(tc.name, func(t *testing.T) {
 			world, lifecycle := workerModeWorld(t, "cypress", tc.leadApprovals)
 
-			_, err := world.coordinator().DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+			_, err := world.coordinator().DelegateWithPosture(t.Context(), gateway.DelegateRequest{
 				FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 			}, tc.asked)
 			if _, ok := errors.AsType[*approval.UnheldModeError](err); !ok {
@@ -50,7 +50,7 @@ func TestDelegateAcceptsAModeTheWorkerCanHold(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			world, _ := workerModeWorld(t, tc.vendor, "bypass")
 
-			worker, err := world.coordinator().DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+			worker, err := world.coordinator().DelegateWithPosture(t.Context(), gateway.DelegateRequest{
 				FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 			}, tc.asked)
 			if err != nil {
@@ -71,19 +71,19 @@ type spawnPath struct {
 func spawnPathsWithoutApprovals() []spawnPath {
 	return []spawnPath{
 		{name: "delegate", spawn: func(c *coordination.Coordinator) error {
-			_, err := c.Delegate(context.Background(), contracts.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Task: "lis"})
+			_, err := c.Delegate(context.Background(), gateway.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Task: "lis"})
 			return err
 		}},
 		{name: "handoff", spawn: func(c *coordination.Coordinator) error {
-			_, err := c.Handoff(context.Background(), contracts.HandoffRequest{FromSession: "lead", ToAgent: "scripter", Task: "lis"})
+			_, err := c.Handoff(context.Background(), gateway.HandoffRequest{FromSession: "lead", ToAgent: "scripter", Task: "lis"})
 			return err
 		}},
 		{name: "fanout", spawn: func(c *coordination.Coordinator) error {
-			_, err := c.FanOut(context.Background(), contracts.FanOutRequest{FromSession: "lead", ToAgent: "scripter", Tasks: []string{"lis"}})
+			_, err := c.FanOut(context.Background(), gateway.FanOutRequest{FromSession: "lead", ToAgent: "scripter", Tasks: []string{"lis"}})
 			return err
 		}},
 		{name: "route", spawn: func(c *coordination.Coordinator) error {
-			_, _, err := c.Route(context.Background(), contracts.RouteRequest{FromSession: "lead", Task: "lis"})
+			_, _, err := c.Route(context.Background(), gateway.RouteRequest{FromSession: "lead", Task: "lis"})
 			return err
 		}},
 	}

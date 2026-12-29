@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -47,10 +47,10 @@ const (
 	paramParent        = "parent"
 )
 
-func createLeaf(name contracts.Name, needs LifecycleNeeds) contracts.LeafNode {
-	return contracts.Leaf(name, contracts.EffectWrite, needs.create).
+func createLeaf(name command.Name, needs LifecycleNeeds) command.LeafNode {
+	return command.Leaf(name, contracts.EffectWrite, needs.create).
 		Bound(lifecycle.RoomWait+workplace.CloneTimeout+lifecycle.StopGrace).
-		Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).
+		Role(contracts.RoleOperator).Sessions(command.SessionAsks).Stewards(command.SessionAsks).
 		Access(authz.SessionResource).SessionRefusal(clitext.HostFaultRefusalSessionCreate).
 		HumanDecides(func(args []string) bool { return cli.HasFlag(args, "--"+paramApprovals) }).
 		Param(paramName, clitext.CmdParamSessionCreateName, true).
@@ -90,7 +90,7 @@ func createLeaf(name contracts.Name, needs LifecycleNeeds) contracts.LeafNode {
 		Param(string(budget.CohortTokCap), clitext.CmdParamSessionCreateCohortTokCap, false)
 }
 
-func (n LifecycleNeeds) create(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n LifecycleNeeds) create(ctx context.Context, input command.Input) (contracts.Result, error) {
 	wanted, err := n.wantedSession(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -107,7 +107,7 @@ func (n LifecycleNeeds) create(ctx context.Context, input contracts.Input) (cont
 }
 
 // CheckPayment reports the project, host or account refusal that a create with input would meet, without creating anything.
-func (n LifecycleNeeds) CheckPayment(ctx context.Context, input contracts.Input) error {
+func (n LifecycleNeeds) CheckPayment(ctx context.Context, input command.Input) error {
 	return n.Desk.CheckPayment(ctx, lifecycle.Wanted{
 		Launch:  wantedLaunch(input),
 		Host:    strings.TrimSpace(input.Get(paramHost)),
@@ -116,7 +116,7 @@ func (n LifecycleNeeds) CheckPayment(ctx context.Context, input contracts.Input)
 	})
 }
 
-func (n LifecycleNeeds) wantedSession(input contracts.Input) (lifecycle.Wanted, error) {
+func (n LifecycleNeeds) wantedSession(input command.Input) (lifecycle.Wanted, error) {
 	raw, given := input.Lookup(paramName)
 	if !given {
 		return lifecycle.Wanted{}, errMissingName
@@ -155,7 +155,7 @@ func (n LifecycleNeeds) wantedSession(input contracts.Input) (lifecycle.Wanted, 
 	}, nil
 }
 
-func wantedLaunch(input contracts.Input) launch.Wish {
+func wantedLaunch(input command.Input) launch.Wish {
 	return launch.Wish{
 		Cmd:     input.Get(paramCmd),
 		Backend: input.Get(paramBackend),
@@ -167,7 +167,7 @@ func wantedLaunch(input contracts.Input) launch.Wish {
 	}
 }
 
-func (n LifecycleNeeds) wantedOptions(input contracts.Input) (lifecycle.Options, error) {
+func (n LifecycleNeeds) wantedOptions(input command.Input) (lifecycle.Options, error) {
 	every, err := n.turnsBetweenConsolidations(input.Get(paramConsolidate))
 	if err != nil {
 		return lifecycle.Options{}, err
@@ -211,7 +211,7 @@ func (n LifecycleNeeds) turnsBetweenConsolidations(raw string) (int, error) {
 	return turns, nil
 }
 
-func (n LifecycleNeeds) wantedLanguage(input contracts.Input) (string, error) {
+func (n LifecycleNeeds) wantedLanguage(input command.Input) (string, error) {
 	raw := strings.TrimSpace(input.Get(paramLanguage))
 	if raw == "" {
 		return "", nil

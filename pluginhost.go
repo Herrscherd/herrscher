@@ -14,6 +14,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -21,7 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/startupsecret"
 )
 
-func memoryAnnouncement(manifest contracts.Manifest, mem contracts.Memory, addr, instanceID string) transport.Announcement {
+func memoryAnnouncement(manifest contracts.Manifest, mem memory.Memory, addr, instanceID string) transport.Announcement {
 	return transport.Announcement{
 		Kind:       manifest.Kind,
 		Category:   contracts.CategoryMemory,

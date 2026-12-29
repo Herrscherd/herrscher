@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -45,7 +45,7 @@ func dispatchAs(t *testing.T, mover Mover, lang i18n.Language, principal authz.P
 	t.Helper()
 	messages := clitext.NewMessages()
 	var failures []error
-	name := func(verb string) contracts.Name { return cli.TreeName(verb, &failures) }
+	name := func(verb string) command.Name { return cli.TreeName(verb, &failures) }
 	leaf := Leaf(name, Needs{
 		Messages:  messages,
 		Mover:     mover,
@@ -57,7 +57,7 @@ func dispatchAs(t *testing.T, mover Mover, lang i18n.Language, principal authz.P
 		},
 	})
 	reg := cli.NewRegistry(messages)
-	family := contracts.Family(name("session"), contracts.RoleOperator, leaf)
+	family := command.Family(name("session"), contracts.RoleOperator, leaf)
 	if err := errors.Join(append(failures, reg.MountNative(family))...); err != nil {
 		t.Fatal(err)
 	}

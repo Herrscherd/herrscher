@@ -9,15 +9,15 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // Run is the client-side run of a command that only a terminal can execute.
-type Run = func(context.Context, contracts.Input) (contracts.Result, error)
+type Run = func(context.Context, command.Input) (contracts.Result, error)
 
 var (
 	errRunMissing = localized.NewSentinel(clitext.HostFaultTerminalRunMissing, "terminal command without run")
@@ -70,17 +70,17 @@ func (e *OnlyError) Phrase(messages *clitext.Messages, lang i18n.Language) strin
 
 // Refuse is the run of the command at path outside a terminal.
 func Refuse(path []string) Run {
-	return func(context.Context, contracts.Input) (contracts.Result, error) {
+	return func(context.Context, command.Input) (contracts.Result, error) {
 		return contracts.Result{}, &OnlyError{path: path}
 	}
 }
 
-func leafOf(runs Runs, path []string, effect contracts.Effect, failures *[]error) contracts.LeafNode {
+func leafOf(runs Runs, path []string, effect contracts.Effect, failures *[]error) command.LeafNode {
 	run := runs[Key(path...)]
 	if run == nil {
 		run = Refuse(path)
 	}
-	return contracts.Leaf(cli.TreeName(path[len(path)-1], failures), effect, run).Help(string(clitext.CommandHelpKey(path)))
+	return command.Leaf(cli.TreeName(path[len(path)-1], failures), effect, run).Help(string(clitext.CommandHelpKey(path)))
 }
 
 // Mount adds the terminal families to reg, each command with its run in runs, and refuses a run no command takes.

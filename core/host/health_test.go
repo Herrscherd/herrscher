@@ -7,12 +7,11 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
 )
@@ -27,10 +26,10 @@ func TestTheCheckedKeysTellAnOverloadedProvider(t *testing.T) {
 	if checkedKeys(nil) != nil {
 		t.Fatal("a daemon without a key proxy must have no keys to check")
 	}
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.DeclareVendors(&contracts.Default)
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	backendfixture.DeclareVendors(&plugin.Default)
 	proxy := openKeyProxy(t, overloadedUpstream(t))
 	read := checkedKeys(proxy)
 	if before := read(time.Now()); before.Listen != proxy.Listen() || len(before.Pools) != 1 || before.Pools[0].Usable != 1 || before.Pools[0].Overloaded {

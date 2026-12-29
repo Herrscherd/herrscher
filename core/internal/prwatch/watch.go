@@ -11,14 +11,14 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 // Reader reads a pull request from its forge. A read with a non-empty since returns
-// [contracts.ErrForgeNotModified] when the request has not changed since that revision.
+// [forge.ErrNotModified] when the request has not changed since that revision.
 type Reader interface {
-	PullRequest(ctx context.Context, ref contracts.PullRequestRef, since contracts.Revision) (contracts.PullRequest, error)
+	PullRequest(ctx context.Context, ref forge.PullRequestRef, since forge.Revision) (forge.PullRequest, error)
 }
 
 const feedStableAfter = 5 * time.Minute
@@ -38,12 +38,12 @@ type Policy struct {
 // review differs from the last one saved; a failed Save counts as a failed read and is retried
 // in full. Limit is shared with every watch on the same forge, and NewWatch refuses a nil one.
 type Watch struct {
-	Ref     contracts.PullRequestRef
-	Since   contracts.Revision
+	Ref     forge.PullRequestRef
+	Since   forge.Revision
 	Stagger time.Duration
 	Reader  Reader
-	Feed    contracts.PullRequestFeed
-	Save    func(ctx context.Context, pull contracts.PullRequest) error
+	Feed    forge.PullRequestFeed
+	Save    func(ctx context.Context, pull forge.PullRequest) error
 	Limit   *Limit
 	Clock   Clock
 	Policy  Policy
@@ -77,11 +77,11 @@ func (w Watch) Run(ctx context.Context) {
 
 type runner struct {
 	watch         Watch
-	since         contracts.Revision
+	since         forge.Revision
 	saved         *recordKey
 	failures      obs.Backoff
 	feedFailures  obs.Backoff
-	signals       <-chan contracts.PullRequestSignal
+	signals       <-chan forge.PullRequestSignal
 	cancelFeed    context.CancelFunc
 	subscribeAt   time.Time
 	subscribedAt  time.Time
@@ -92,11 +92,11 @@ type recordKey struct {
 	state        contracts.PullRequestState
 	draft        bool
 	url          string
-	revision     contracts.Revision
-	headSHA      contracts.CommitSHA
-	merge        contracts.MergeState
+	revision     forge.Revision
+	headSHA      forge.CommitSHA
+	merge        forge.MergeState
 	checks       contracts.ChecksState
-	latestReview contracts.ReviewID
+	latestReview forge.ReviewID
 }
 
 func (r *runner) loop(ctx context.Context, due time.Duration) {
@@ -178,7 +178,7 @@ func (r *runner) subscribe(ctx context.Context) bool {
 }
 
 func (r *runner) feedDelay(err error) time.Duration {
-	if errors.Is(err, contracts.ErrFeedRefused) {
+	if errors.Is(err, forge.ErrFeedRefused) {
 		return r.watch.Policy.FeedPause
 	}
 	return r.feedFailures.Next(0)
@@ -208,7 +208,7 @@ func (r *runner) read(ctx context.Context) (time.Duration, bool) {
 	if ctx.Err() != nil {
 		return 0, true
 	}
-	if errors.Is(err, contracts.ErrForgeNotModified) {
+	if errors.Is(err, forge.ErrNotModified) {
 		r.failures = r.watch.Policy.Backoff
 		if r.saved == nil && r.since != "" {
 			r.since = ""
@@ -219,7 +219,7 @@ func (r *runner) read(ctx context.Context) (time.Duration, bool) {
 	if err == nil {
 		return r.observe(ctx, pull)
 	}
-	if limited, ok := errors.AsType[*contracts.ForgeRateLimitedError](err); ok && !limited.Reset.IsZero() {
+	if limited, ok := errors.AsType[*forge.RateLimitedError](err); ok && !limited.Reset.IsZero() {
 		return r.hold(limited.Reset), false
 	}
 	return r.failures.Next(0), false
@@ -234,7 +234,7 @@ func (r *runner) hold(reset time.Time) time.Duration {
 	return reset.Sub(now)
 }
 
-func (r *runner) observe(ctx context.Context, pull contracts.PullRequest) (time.Duration, bool) {
+func (r *runner) observe(ctx context.Context, pull forge.PullRequest) (time.Duration, bool) {
 	if err := r.record(ctx, pull); err != nil {
 		r.since = ""
 		return r.failures.Next(0), false
@@ -247,7 +247,7 @@ func (r *runner) observe(ctx context.Context, pull contracts.PullRequest) (time.
 	return r.watch.Policy.Every, false
 }
 
-func (r *runner) record(ctx context.Context, pull contracts.PullRequest) error {
+func (r *runner) record(ctx context.Context, pull forge.PullRequest) error {
 	key := keyOf(pull)
 	if r.saved != nil && *r.saved == key {
 		return nil
@@ -259,7 +259,7 @@ func (r *runner) record(ctx context.Context, pull contracts.PullRequest) error {
 	return nil
 }
 
-func keyOf(pull contracts.PullRequest) recordKey {
+func keyOf(pull forge.PullRequest) recordKey {
 	return recordKey{
 		state:        pull.State,
 		draft:        pull.Draft,

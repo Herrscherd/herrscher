@@ -6,26 +6,26 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 func TestRenderLearnedRefusesWhatMustNotBeProjected(t *testing.T) {
 	cases := []struct {
 		name string
-		node contracts.Node
+		node memory.Node
 		ok   bool
 	}{
 		{"plain", learnedNode("agents/a/skills/x", "a description", "body"), true},
 		{"no name in the key", learnedNode("agents/a/skills/", "d", "b"), false},
 		{"empty body", learnedNode("agents/a/skills/x", "d", "   "), false},
-		{"not a skill", contracts.Node{Key: "agents/a/skills/x", Kind: contracts.KindDecision, Body: "b"}, false},
-		{"a traversal in the tail", contracts.Node{Key: "agents/a/skills/..", Kind: contracts.KindSkill, Body: "b"}, false},
-		{"a separator in the tail", contracts.Node{Key: `agents/a/skills/x\y`, Kind: contracts.KindSkill, Body: "b"}, false},
-		{"a newline in the tail", contracts.Node{Key: "agents/a/skills/x\ndescription: hijacked", Kind: contracts.KindSkill, Body: "b"}, false},
-		{"a space in the tail", contracts.Node{Key: "agents/a/skills/x y", Kind: contracts.KindSkill, Body: "b"}, false},
-		{"a control character in the tail", contracts.Node{Key: "agents/a/skills/x\x01y", Kind: contracts.KindSkill, Body: "b"}, false},
-		{"a delete character in the tail", contracts.Node{Key: "agents/a/skills/x\x7fy", Kind: contracts.KindSkill, Body: "b"}, false},
-		{"an empty tail because the key ends with a slash", contracts.Node{Key: "agents/a/skills/x/", Kind: contracts.KindSkill, Body: "b"}, false},
+		{"not a skill", memory.Node{Key: "agents/a/skills/x", Kind: memory.KindDecision, Body: "b"}, false},
+		{"a traversal in the tail", memory.Node{Key: "agents/a/skills/..", Kind: memory.KindSkill, Body: "b"}, false},
+		{"a separator in the tail", memory.Node{Key: `agents/a/skills/x\y`, Kind: memory.KindSkill, Body: "b"}, false},
+		{"a newline in the tail", memory.Node{Key: "agents/a/skills/x\ndescription: hijacked", Kind: memory.KindSkill, Body: "b"}, false},
+		{"a space in the tail", memory.Node{Key: "agents/a/skills/x y", Kind: memory.KindSkill, Body: "b"}, false},
+		{"a control character in the tail", memory.Node{Key: "agents/a/skills/x\x01y", Kind: memory.KindSkill, Body: "b"}, false},
+		{"a delete character in the tail", memory.Node{Key: "agents/a/skills/x\x7fy", Kind: memory.KindSkill, Body: "b"}, false},
+		{"an empty tail because the key ends with a slash", memory.Node{Key: "agents/a/skills/x/", Kind: memory.KindSkill, Body: "b"}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -69,6 +69,6 @@ func TestRenderLearnedJoinsTheWordsOfTheDescription(t *testing.T) {
 	}
 }
 
-func learnedNode(key, title, body string) contracts.Node {
-	return contracts.Node{Key: key, Kind: contracts.KindSkill, Title: title, Body: body}
+func learnedNode(key, title, body string) memory.Node {
+	return memory.Node{Key: key, Kind: memory.KindSkill, Title: title, Body: body}
 }

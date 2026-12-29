@@ -6,8 +6,8 @@ import (
 	"log/slog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -20,7 +20,7 @@ type Recorded interface {
 
 // Lifecycle opens and closes the session of a worker.
 type Lifecycle interface {
-	CreateCoordinated(ctx context.Context, spec contracts.CreateSession, vendor, model string) (contracts.Result, error)
+	CreateCoordinated(ctx context.Context, spec gateway.CreateSession, vendor, model string) (contracts.Result, error)
 	Close(ctx context.Context, name string, force bool) (contracts.Result, error)
 }
 
@@ -63,7 +63,7 @@ func (s Sessions) Create(ctx context.Context, worker coordination.Worker) error 
 	if contracts.PrincipalFrom(ctx) == "" {
 		ctx = authz.WithPrincipal(ctx, authz.Principal{ID: authz.LocalPrincipal})
 	}
-	_, err := s.Lifecycle.CreateCoordinated(ctx, contracts.CreateSession{
+	_, err := s.Lifecycle.CreateCoordinated(ctx, gateway.CreateSession{
 		Name:    worker.Name,
 		Project: worker.Project,
 		Cmd:     worker.Cmd,

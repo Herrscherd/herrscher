@@ -8,7 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 )
@@ -126,12 +126,12 @@ type wireSelfTools struct {
 }
 
 type wireForge struct {
-	Source     contracts.TokenSource     `json:"source"`
-	Login      string                    `json:"login,omitempty"`
-	Quota      *wireQuota                `json:"quota,omitempty"`
-	Repo       string                    `json:"repo,omitempty"`
-	Permission *contracts.RepoPermission `json:"permission,omitempty"`
-	RepoErr    string                    `json:"repo_err,omitempty"`
+	Source     forge.TokenSource     `json:"source"`
+	Login      string                `json:"login,omitempty"`
+	Quota      *wireQuota            `json:"quota,omitempty"`
+	Repo       string                `json:"repo,omitempty"`
+	Permission *forge.RepoPermission `json:"permission,omitempty"`
+	RepoErr    string                `json:"repo_err,omitempty"`
 }
 
 type wireQuota struct {
@@ -318,13 +318,13 @@ func decodeCheck(wire wireCheck) (Check, error) {
 	return check, nil
 }
 
-func wireForgeOf(forge *Forge) *wireForge {
-	if forge == nil {
+func wireForgeOf(codeForge *Forge) *wireForge {
+	if codeForge == nil {
 		return nil
 	}
-	wire := &wireForge{Source: forge.Source, Login: forge.Login, Repo: forge.Repo, Permission: forge.Permission, RepoErr: forge.RepoErr}
-	if forge.Quota != nil {
-		wire.Quota = &wireQuota{Remaining: forge.Quota.Remaining, Reset: forge.Quota.Reset}
+	wire := &wireForge{Source: codeForge.Source, Login: codeForge.Login, Repo: codeForge.Repo, Permission: codeForge.Permission, RepoErr: codeForge.RepoErr}
+	if codeForge.Quota != nil {
+		wire.Quota = &wireQuota{Remaining: codeForge.Quota.Remaining, Reset: codeForge.Quota.Reset}
 	}
 	return wire
 }
@@ -333,11 +333,11 @@ func forgeOf(wire *wireForge) *Forge {
 	if wire == nil {
 		return nil
 	}
-	forge := &Forge{Source: wire.Source, Login: wire.Login, Repo: wire.Repo, Permission: wire.Permission, RepoErr: wire.RepoErr}
+	codeForge := &Forge{Source: wire.Source, Login: wire.Login, Repo: wire.Repo, Permission: wire.Permission, RepoErr: wire.RepoErr}
 	if wire.Quota != nil {
-		forge.Quota = &Quota{Remaining: wire.Quota.Remaining, Reset: wire.Quota.Reset}
+		codeForge.Quota = &Quota{Remaining: wire.Quota.Remaining, Reset: wire.Quota.Reset}
 	}
-	return forge
+	return codeForge
 }
 
 func wireRemoteMemoryOf(remote *RemoteMemory) *wireRemoteMemory {

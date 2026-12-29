@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 func TestNewHandlerRefusesARouteTheHostAlreadyServes(t *testing.T) {
@@ -22,7 +22,7 @@ func TestNewHandlerRefusesARouteThatIsNotAPlainPath(t *testing.T) {
 		webhook := testWebhook()
 		webhook.Route = route
 		_, err := newHandler(webhook, Config{}, nil, nil, time.Now)
-		if !errors.Is(err, contracts.ErrInvalidIssueWebhook) {
+		if !errors.Is(err, forge.ErrInvalidIssueWebhook) {
 			t.Fatalf("NewHandler on %q = %v, want ErrInvalidIssueWebhook", route, err)
 		}
 	}

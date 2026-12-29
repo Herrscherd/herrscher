@@ -8,9 +8,8 @@ import (
 	"slices"
 	"strconv"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/service"
@@ -74,7 +73,7 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 	}
 }
 
-func serviceConfigWithFlags(cfg service.Config, input contracts.Input) service.Config {
+func serviceConfigWithFlags(cfg service.Config, input command.Input) service.Config {
 	if healthAddr := input.Get(servicecmd.ParamHealthAddr); healthAddr != "" {
 		cfg.HealthAddr = healthAddr
 	}
@@ -108,7 +107,7 @@ func unexpectedArgument(messages *clitext.Messages, lang i18n.Language, sub, arg
 	})
 }
 
-func runServiceUpdate(ctx context.Context, messages *clitext.Messages, cfg service.Config, input contracts.Input) error {
+func runServiceUpdate(ctx context.Context, messages *clitext.Messages, cfg service.Config, input command.Input) error {
 	lang := clitext.ClientLanguage()
 	if len(input.Rest) > 0 {
 		return messages.Failure(lang, errUnexpectedArgument, clitext.ServiceUpdateUnexpectedArg, clitext.Params{clitext.ParamArg: strconv.Quote(input.Rest[0])})

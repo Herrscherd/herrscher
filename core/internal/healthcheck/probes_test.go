@@ -6,7 +6,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/health"
 )
@@ -56,7 +57,7 @@ func TestGatewayRunReportsLiveOrOff(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			run := gatewayRun(contracts.Plugin{}, tt.live)
+			run := gatewayRun(plugin.Plugin{}, tt.live)
 			if got, _ := run(context.Background(), false); got.State != tt.want {
 				t.Errorf("state = %v, want %v", got.State, tt.want)
 			}
@@ -66,11 +67,11 @@ func TestGatewayRunReportsLiveOrOff(t *testing.T) {
 
 func TestGatewayRunDelegatesToThePluginProbe(t *testing.T) {
 	var got contracts.ProbeAccess
-	plugin := contracts.Plugin{Probe: func(_ context.Context, access contracts.ProbeAccess) contracts.ProbeReport {
+	declared := plugin.Plugin{Probe: func(_ context.Context, access contracts.ProbeAccess) contracts.ProbeReport {
 		got = access
 		return contracts.ProbeReport{State: contracts.HealthDegraded}
 	}}
-	run := gatewayRun(plugin, true)
+	run := gatewayRun(declared, true)
 	report, _ := run(context.Background(), true)
 	if report.State != contracts.HealthDegraded {
 		t.Errorf("state = %v, want %v", report.State, contracts.HealthDegraded)
@@ -91,7 +92,7 @@ func TestMemoryRunReportsLiveOrOff(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			run := memoryRun(contracts.Plugin{}, tt.live)
+			run := memoryRun(plugin.Plugin{}, tt.live)
 			if got, _ := run(context.Background(), false); got.State != tt.want {
 				t.Errorf("state = %v, want %v", got.State, tt.want)
 			}
@@ -100,10 +101,10 @@ func TestMemoryRunReportsLiveOrOff(t *testing.T) {
 }
 
 func TestMemoryRunDelegatesToThePluginProbe(t *testing.T) {
-	plugin := contracts.Plugin{Probe: func(context.Context, contracts.ProbeAccess) contracts.ProbeReport {
+	declared := plugin.Plugin{Probe: func(context.Context, contracts.ProbeAccess) contracts.ProbeReport {
 		return contracts.ProbeReport{State: contracts.HealthDown}
 	}}
-	run := memoryRun(plugin, false)
+	run := memoryRun(declared, false)
 	if got, _ := run(context.Background(), false); got.State != contracts.HealthDown {
 		t.Errorf("state = %v, want %v", got.State, contracts.HealthDown)
 	}
@@ -114,11 +115,11 @@ func TestBackendRunHandsTheProfileEnvToThePluginProbe(t *testing.T) {
 	t.Setenv(name, "from the host")
 	env := map[string]string{name: "from the profile"}
 	var got contracts.ProbeAccess
-	plugin := contracts.Plugin{Probe: func(_ context.Context, access contracts.ProbeAccess) contracts.ProbeReport {
+	declared := plugin.Plugin{Probe: func(_ context.Context, access contracts.ProbeAccess) contracts.ProbeReport {
 		got = access
 		return contracts.ProbeReport{State: contracts.HealthOK}
 	}}
-	run := suiteWith(t, func(*Needs) {}).backendRun(plugin, "work", false, env)
+	run := suiteWith(t, func(*Needs) {}).backendRun(declared, "work", false, env)
 	if report, _ := run(context.Background(), false); report.State != contracts.HealthOK {
 		t.Errorf("state = %v, want %v", report.State, contracts.HealthOK)
 	}
@@ -179,7 +180,7 @@ func TestPluginProbeIsDownWhenARequiredSettingIsMissing(t *testing.T) {
 }
 
 func TestProfileEnvWithoutAHomeIsOff(t *testing.T) {
-	if got := profileFailure(contracts.ErrNoProfileHome); got.State != contracts.HealthOff {
+	if got := profileFailure(backend.ErrNoProfileHome); got.State != contracts.HealthOff {
 		t.Fatalf("state = %v, want off", got.State)
 	}
 }
@@ -197,8 +198,8 @@ func TestGatewayRunOffWhenNotLiveSkipsItsProbe(t *testing.T) {
 		called = true
 		return contracts.ProbeReport{State: contracts.HealthOK}
 	}
-	plugin := contracts.Plugin{Probe: probe}
-	if got, _ := gatewayRun(plugin, false)(context.Background(), false); got.State != contracts.HealthOff || called {
+	declared := plugin.Plugin{Probe: probe}
+	if got, _ := gatewayRun(declared, false)(context.Background(), false); got.State != contracts.HealthOff || called {
 		t.Fatalf("report = %+v, probe called = %v, want off without the probe", got, called)
 	}
 }
@@ -217,14 +218,14 @@ func TestGatewayProbeSeesTheTokenHiddenFromTheEnvironment(t *testing.T) {
 	restore := envx.Hide([]string{"HERRSCHER_TEST_GATEWAY_TOKEN"})
 	t.Cleanup(restore)
 	var got string
-	plugin := contracts.Plugin{
+	declared := plugin.Plugin{
 		Manifest: contracts.Manifest{Config: []contracts.Setting{{Key: "token", Env: "HERRSCHER_TEST_GATEWAY_TOKEN", Required: true}}},
 		Probe: func(_ context.Context, access contracts.ProbeAccess) contracts.ProbeReport {
 			got = access.Config.Get("token")
 			return contracts.ProbeReport{State: contracts.HealthOK}
 		},
 	}
-	report, _ := gatewayRun(plugin, true)(context.Background(), false)
+	report, _ := gatewayRun(declared, true)(context.Background(), false)
 	if report.State != contracts.HealthOK || got != "hidden-value" {
 		t.Fatalf("state = %v, token seen = %q, want ok with the hidden token", report.State, got)
 	}

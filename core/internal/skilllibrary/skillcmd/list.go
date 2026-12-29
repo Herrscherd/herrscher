@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
@@ -56,15 +58,15 @@ type row struct {
 	Fault       string     `json:"fault,omitempty"`
 }
 
-func (c commands) list(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	return c.Lend(ctx, func(held contracts.Memory) (contracts.Result, error) {
+func (c commands) list(ctx context.Context, input command.Input) (contracts.Result, error) {
+	return c.Lend(ctx, func(held memory.Memory) (contracts.Result, error) {
 		settings := c.Settings()
 		actor := c.reader(ctx)
 		session, err := c.sessionFrom(actor, input)
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		learned, err := held.Search(ctx, contracts.Query{Kinds: []contracts.NodeKind{contracts.KindSkill}, IncludeArchived: true})
+		learned, err := held.Search(ctx, memory.Query{Kinds: []memory.NodeKind{memory.KindSkill}, IncludeArchived: true})
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -94,7 +96,7 @@ func (c commands) list(ctx context.Context, input contracts.Input) (contracts.Re
 	})
 }
 
-func sessionRows(learned []contracts.Node, settings Settings, limit int) []row {
+func sessionRows(learned []memory.Node, settings Settings, limit int) []row {
 	rows := make([]row, 0, len(learned))
 	candidates := make([]skills.Candidate, 0, len(learned))
 	for _, node := range learned {
@@ -121,7 +123,7 @@ func sessionRows(learned []contracts.Node, settings Settings, limit int) []row {
 	return append(rows[:limit:limit], rows[len(learned):]...)
 }
 
-func learnedRow(node contracts.Node) row {
+func learnedRow(node memory.Node) row {
 	label := skills.LearnedName(node.Key)
 	description := skills.NormalizeDescription(node.Title)
 	found := row{
@@ -132,7 +134,7 @@ func learnedRow(node contracts.Node) row {
 		Approved:    isApproved(node),
 		Sharing:     sharingOf(node),
 		Scope:       scopeProject,
-		LastSeen:    node.Meta[contracts.MetaLastSeen],
+		LastSeen:    node.Meta[memory.MetaLastSeen],
 		Description: description,
 		MenuTokens:  skills.MenuTokens(label, description),
 	}
@@ -235,7 +237,7 @@ func scopeOf(owner skilllibrary.Owner) string {
 	return scopeProject
 }
 
-func (c commands) listText(lang i18n.Language, learned []contracts.Node, library, damaged []row) string {
+func (c commands) listText(lang i18n.Language, learned []memory.Node, library, damaged []row) string {
 	texts := c.Messages.For(lang)
 	var lines []string
 	for _, node := range learned {
@@ -287,19 +289,19 @@ func (c commands) reasonLines(lang i18n.Language, fields reasonFields) []string 
 	return []string{"\t" + c.reasonText(lang, fields)}
 }
 
-func isApproved(node contracts.Node) bool {
-	return node.Meta[contracts.MetaApproved] != ""
+func isApproved(node memory.Node) bool {
+	return node.Meta[memory.MetaApproved] != ""
 }
 
-func sharingOf(node contracts.Node) string {
+func sharingOf(node memory.Node) string {
 	if isApproved(node) {
 		return sharingApproved
 	}
 	return sharingPrivate
 }
 
-func lastSeenOf(node contracts.Node) string {
-	if lastSeen := node.Meta[contracts.MetaLastSeen]; lastSeen != "" {
+func lastSeenOf(node memory.Node) string {
+	if lastSeen := node.Meta[memory.MetaLastSeen]; lastSeen != "" {
 		return lastSeen
 	}
 	return neverSeen

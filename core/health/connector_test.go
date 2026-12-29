@@ -6,7 +6,7 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
@@ -47,10 +47,10 @@ func remedyCatalog(text string) fstest.MapFS {
 }
 
 func TestConnectorFactsNameTheCommandThatDidNotRunAndThePluginsRemedy(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: "fake", Category: contracts.CategoryConnector}, Catalog: remedyCatalog("Install the fake tool.")})
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	plugin.Default.Register(plugin.Plugin{Manifest: contracts.Manifest{Kind: "fake", Category: contracts.CategoryConnector}, Catalog: remedyCatalog("Install the fake tool.")})
 	out := tableOf(t, connectorSnapshot(health.Connector{Name: "drives", Command: "copier", Remedy: "fake.remedy", Count: 0}))
 	if !strings.Contains(out, "copier does not run, drives: 0. Install the fake tool.") {
 		t.Fatalf("table:\n%s\nwant the command that did not run and the remedy of the plugin", out)

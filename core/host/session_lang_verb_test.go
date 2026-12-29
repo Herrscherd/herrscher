@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/errortext"
@@ -25,7 +25,7 @@ func runLang(t *testing.T, st *state.State, lang string) error {
 		Language:    fixedLanguage(i18n.English),
 		Preferences: sessionstore.Preferences{Store: st},
 	}))
-	_, err := leaf.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{paramName: "alpha", "lang": lang}})
+	_, err := leaf.Run(WithLocalOperator(t.Context()), command.Input{Args: map[string]string{paramName: "alpha", "lang": lang}})
 	return err
 }
 
@@ -49,7 +49,7 @@ func TestSessionLangRefusesAnythingOutsideTheClosedSetInTheSessionLanguage(t *te
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	got := errortext.Localize(clitext.NewMessages(), commandErrorLanguage(st, i18n.English, contracts.Input{Args: map[string]string{paramName: "alpha"}}, paramName), err).Error()
+	got := errortext.Localize(clitext.NewMessages(), commandErrorLanguage(st, i18n.English, command.Input{Args: map[string]string{paramName: "alpha"}}, paramName), err).Error()
 	if !strings.Contains(got, phrase) || strings.Contains(got, language.ErrUnsupportedLang.Error()) {
 		t.Fatalf("error for a french session = %q, want the french phrase %q", got, phrase)
 	}
@@ -84,7 +84,7 @@ func TestCommandErrorsUseTheTargetSessionLanguage(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			in := contracts.Input{Args: tc.args}
+			in := command.Input{Args: tc.args}
 			if got := commandErrorLanguage(st, tc.operator, in, paramName); got != tc.want {
 				t.Fatalf("commandErrorLanguage = %v, want %v", got, tc.want)
 			}

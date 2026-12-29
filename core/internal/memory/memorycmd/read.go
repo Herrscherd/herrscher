@@ -7,14 +7,16 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	contractsmemory "github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 )
 
 type location struct {
-	contracts.Location
+	contractsmemory.Location
 }
 
 func (l location) RenderText(*clitext.Messages, i18n.Language) (string, error) {
@@ -24,8 +26,8 @@ func (l location) RenderText(*clitext.Messages, i18n.Language) (string, error) {
 	return l.File, nil
 }
 
-func (commands) locate(ctx context.Context, held contracts.Memory, input contracts.Input) (contracts.Result, error) {
-	locator, ok := held.(contracts.Locator)
+func (commands) locate(ctx context.Context, held contractsmemory.Memory, input command.Input) (contracts.Result, error) {
+	locator, ok := held.(contractsmemory.Locator)
 	if !ok {
 		return contracts.Result{}, ErrLocateUnsupported
 	}
@@ -36,8 +38,8 @@ func (commands) locate(ctx context.Context, held contracts.Memory, input contrac
 	return contracts.DataResult(location{Location: place}), nil
 }
 
-func (c commands) search(ctx context.Context, held contracts.Memory, input contracts.Input) (contracts.Result, error) {
-	hits, err := held.Search(ctx, contracts.Query{
+func (c commands) search(ctx context.Context, held contractsmemory.Memory, input command.Input) (contracts.Result, error) {
+	hits, err := held.Search(ctx, contractsmemory.Query{
 		Text:       input.Get(paramText),
 		Ranked:     true,
 		Limit:      cli.Limit(input, paramLimit, searchLimit),
@@ -72,7 +74,7 @@ type listing struct {
 	RecallsWarning string         `json:"recallsWarning,omitempty"`
 }
 
-func (c commands) list(ctx context.Context, held contracts.Memory, input contracts.Input) (contracts.Result, error) {
+func (c commands) list(ctx context.Context, held contractsmemory.Memory, input command.Input) (contracts.Result, error) {
 	found, err := c.Shelf.List(ctx, held, cli.Limit(input, paramLimit, cli.ListLimit))
 	if err != nil {
 		return contracts.Result{}, err

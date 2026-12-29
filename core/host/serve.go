@@ -11,8 +11,11 @@ import (
 	"strconv"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -44,10 +47,10 @@ import (
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
-// Deps is the channel the daemon drives. It is the neutral contracts.GatewaySet
+// Deps is the channel the daemon drives. It is the neutral plugin.GatewaySet
 // the registry produces, so serve carries no platform-specific imports and works
 // with any gateway plugin.
-type Deps = contracts.GatewaySet
+type Deps = plugin.GatewaySet
 
 // Options holds the parsed flags for the serve daemon.
 type Options struct {
@@ -105,7 +108,7 @@ type Options struct {
 
 	// Connectors are the connectors the daemon hosts. Nil hosts every connector
 	// the build registers that passes its declaration check.
-	Connectors []*contracts.Connector
+	Connectors []*connector.Connector
 
 	// ConfigPath is the config.json the daemon was started with, the one `config set` edits. Empty means the default path.
 	ConfigPath string
@@ -200,7 +203,7 @@ func applyHubDefaults(store *state.State, opts Options) {
 	store.ApplyDefaults(seed, opts.Workspace, opts.Source)
 }
 
-func hubBridgeEnv(specs []contracts.Spec, verbOf func(path []string) authz.Verb, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
+func hubBridgeEnv(specs []command.Spec, verbOf func(path []string) authz.Verb, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
 	bridgeEnv := startupSecretEnv()
 	if pair := agentlaunch.CapabilityEnvPair(specs, verbOf); pair != "" {
 		bridgeEnv = append(bridgeEnv, pair)
@@ -245,14 +248,14 @@ func allReleased(released ...<-chan struct{}) <-chan struct{} {
 
 func bindSessionControl(gws []Deps, hubCore *hub) {
 	for _, g := range gws {
-		if rcv, ok := g.Gateway.(contracts.SessionControlReceiver); ok {
+		if rcv, ok := g.Gateway.(gateway.SessionControlReceiver); ok {
 			rcv.BindSessionControl(hubCore)
 		}
 	}
 }
 
 func logCompiledPlugins(log *slog.Logger) {
-	plugins := contracts.Default.Plugins()
+	plugins := plugin.Default.Plugins()
 	for idx := range plugins {
 		p := plugins[idx]
 		log.Info("plugin compiled in", "kind", p.Manifest.Kind, "category", p.Manifest.Category, keyStatus, p.Manifest.Status)
@@ -322,7 +325,7 @@ func startRemoteMemoryHost(ctx context.Context, self string, options Options, lo
 	}()
 }
 
-func firstProber(gws []Deps) contracts.Prober {
+func firstProber(gws []Deps) gateway.Prober {
 	for _, dep := range gws {
 		if dep.Prober != nil {
 			return dep.Prober
@@ -331,7 +334,7 @@ func firstProber(gws []Deps) contracts.Prober {
 	return nil
 }
 
-func firstAdmin(gws []Deps) contracts.ChannelAdmin {
+func firstAdmin(gws []Deps) gateway.ChannelAdmin {
 	for _, dep := range gws {
 		if dep.Admin != nil {
 			return dep.Admin
@@ -340,17 +343,17 @@ func firstAdmin(gws []Deps) contracts.ChannelAdmin {
 	return nil
 }
 
-func adminForHome(gws []Deps, current home.Ref, terminal contracts.ChannelAdmin) contracts.ChannelAdmin {
+func adminForHome(gws []Deps, current home.Ref, terminal gateway.ChannelAdmin) gateway.ChannelAdmin {
 	if !home.KindOf(current.Type).HasChatGateway() {
 		return terminal
 	}
-	if gateway, ok := home.ServedBy(gws, current); ok {
-		return gateway.Admin
+	if gatewaySet, ok := home.ServedBy(gws, current); ok {
+		return gatewaySet.Admin
 	}
 	return firstAdmin(gws)
 }
 
-func firstReader(gws []Deps) contracts.ChannelReader {
+func firstReader(gws []Deps) gateway.ChannelReader {
 	for _, dep := range gws {
 		if dep.Reader != nil {
 			return dep.Reader

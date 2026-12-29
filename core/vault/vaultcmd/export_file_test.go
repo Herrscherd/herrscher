@@ -15,9 +15,8 @@ import (
 	"filippo.io/age"
 	"filippo.io/age/armor"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -61,7 +60,7 @@ func runExportVerb(ctx context.Context, recipient string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	result, err := reg.Run(ctx, []string{FamilyName, VerbExport}, contracts.Input{Args: map[string]string{ParamTo: recipient}})
+	result, err := reg.Run(ctx, []string{FamilyName, VerbExport}, command.Input{Args: map[string]string{ParamTo: recipient}})
 	if err != nil {
 		return "", err
 	}
@@ -318,7 +317,7 @@ func TestDaemonRefusesExportOutWithoutWritingFile(t *testing.T) {
 	if err = reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
-	_, err = reg.Run(t.Context(), []string{FamilyName, VerbExport}, contracts.Input{Args: map[string]string{ParamTo: identity.Recipient().String(), ParamOut: out}})
+	_, err = reg.Run(t.Context(), []string{FamilyName, VerbExport}, command.Input{Args: map[string]string{ParamTo: identity.Recipient().String(), ParamOut: out}})
 	if !errors.Is(err, ErrExportOut) {
 		t.Fatalf("daemon export with --out = %v, want ErrExportOut", err)
 	}

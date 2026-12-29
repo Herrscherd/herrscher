@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -74,7 +74,7 @@ func TestNeitherASessionNorAStewardRunsAVaultLeafOrPutsItToTheOperator(t *testin
 func TestEveryVaultLeafRunsWhereItIsCalledAndOnlyItsChangesAreWrites(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, leaf := range vaultLeaves() {
-		want := leafRoute{daemon: contracts.DaemonNone, writes: leaf.writes}
+		want := leafRoute{daemon: command.DaemonNone, writes: leaf.writes}
 		if routing := mountedRoute(t, reg, leaf.path); routing != want {
 			t.Fatalf("%v routed as %+v, want %+v", leaf.path, routing, want)
 		}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -27,7 +28,7 @@ type hookSettings struct {
 
 func TestTheApprovalHookABackendIsGivenOutlivesTheLongestAnswer(t *testing.T) {
 	checked := 0
-	for _, backend := range contracts.Default.Backends() {
+	for _, backend := range plugin.Default.Backends() {
 		if backend.Manifest.Capabilities.Gate == contracts.GrainTool {
 			checked += checkApprovalHooks(t, backend.Manifest.Kind)
 		}

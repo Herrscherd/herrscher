@@ -5,10 +5,11 @@ import (
 	"log/slog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
-func runContextProbe(sink contracts.EventSink, aff affordances, lang i18n.Language, probe contracts.ContextProbeEvent) {
+func runContextProbe(sink gateway.EventSink, aff affordances, lang i18n.Language, probe contracts.ContextProbeEvent) {
 	sink.Emit(contracts.Event{Body: contracts.ContextSizesEvent{CallID: probe.CallID, Injected: contextSizes(aff.log, aff, lang)}})
 }
 

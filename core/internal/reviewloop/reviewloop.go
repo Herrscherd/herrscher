@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 const (
@@ -119,12 +119,12 @@ func NewTrust(logins map[string]bool) Trust {
 // Trusts reports whether a comment may reach the agent. A bot never does. Any
 // other author does when it is the owner or a member of the repository, or when
 // its login is listed.
-func (t Trust) Trusts(comment contracts.ReviewComment) bool {
+func (t Trust) Trusts(comment forge.ReviewComment) bool {
 	author := comment.Author
 	if author.Bot || author.Login == "" {
 		return false
 	}
-	if author.Association == contracts.AssociationOwner || author.Association == contracts.AssociationMember {
+	if author.Association == forge.AssociationOwner || author.Association == forge.AssociationMember {
 		return true
 	}
 	return t.logins[strings.ToLower(author.Login)]
@@ -134,7 +134,7 @@ func (t Trust) Trusts(comment contracts.ReviewComment) bool {
 // over and the comments of the session, what to deliver next. Resolved threads are skipped.
 // Comments the trust refuses, and the comments the session posted, advance the mark without
 // being delivered.
-func Plan(threads []contracts.ReviewThread, marks map[string]Mark, own []Own, trust Trust) Batch {
+func Plan(threads []forge.ReviewThread, marks map[string]Mark, own []Own, trust Trust) Batch {
 	batch := Batch{Marks: make(map[string]Mark, len(threads))}
 	for _, thread := range threads {
 		mark, marked := marks[thread.ID]
@@ -160,7 +160,7 @@ func Plan(threads []contracts.ReviewThread, marks map[string]Mark, own []Own, tr
 // Settle matches the pending replies with the comments the threads now hold. A pending reply
 // that matches becomes an own comment and leaves the pending list. A pending reply that no
 // comment matches stays until its age reaches PendingTTL. Both lists are bounded.
-func Settle(threads []contracts.ReviewThread, own []Own, pending []Pending, now time.Time) ([]Own, []Pending) {
+func Settle(threads []forge.ReviewThread, own []Own, pending []Pending, now time.Time) ([]Own, []Pending) {
 	var kept []Pending
 	for _, entry := range pending {
 		if now.Sub(entry.PostedAt) > PendingTTL {
@@ -192,7 +192,7 @@ func Forget(pending []Pending, entry Pending) []Pending {
 }
 
 // IsOwn reports whether a comment of threadID is one the session posted.
-func IsOwn(own []Own, threadID string, comment contracts.ReviewComment) bool {
+func IsOwn(own []Own, threadID string, comment forge.ReviewComment) bool {
 	record := Own{Thread: threadID, Digest: Digest(comment.Body), CreatedAt: comment.CreatedAt}
 	return slices.ContainsFunc(own, record.Equal)
 }
@@ -220,8 +220,8 @@ func Render(items []Item) string {
 	return out.String()
 }
 
-func unseen(comments []contracts.ReviewComment, mark Mark, marked bool) []contracts.ReviewComment {
-	var fresh []contracts.ReviewComment
+func unseen(comments []forge.ReviewComment, mark Mark, marked bool) []forge.ReviewComment {
+	var fresh []forge.ReviewComment
 	for _, comment := range comments {
 		if marked && isSeen(comment, mark) {
 			continue
@@ -231,14 +231,14 @@ func unseen(comments []contracts.ReviewComment, mark Mark, marked bool) []contra
 	return fresh
 }
 
-func isSeen(comment contracts.ReviewComment, mark Mark) bool {
+func isSeen(comment forge.ReviewComment, mark Mark) bool {
 	if comment.CreatedAt.Before(mark.At) {
 		return true
 	}
 	return comment.CreatedAt.Equal(mark.At) && slices.Contains(mark.Digests, Digest(comment.Body))
 }
 
-func advance(mark Mark, marked bool, handed []contracts.ReviewComment) Mark {
+func advance(mark Mark, marked bool, handed []forge.ReviewComment) Mark {
 	last := handed[len(handed)-1].CreatedAt
 	next := Mark{At: last}
 	if marked && mark.At.Equal(last) {
@@ -253,7 +253,7 @@ func advance(mark Mark, marked bool, handed []contracts.ReviewComment) Mark {
 	return next
 }
 
-func matchOf(threads []contracts.ReviewThread, own []Own, entry Pending) (Own, bool) {
+func matchOf(threads []forge.ReviewThread, own []Own, entry Pending) (Own, bool) {
 	earliest := entry.PostedAt.Add(-ClockMargin)
 	for _, thread := range threads {
 		if thread.ID != entry.Thread {
@@ -272,14 +272,14 @@ func matchOf(threads []contracts.ReviewThread, own []Own, entry Pending) (Own, b
 	return Own{}, false
 }
 
-func replyMatches(comment contracts.ReviewComment, entry Pending, earliest time.Time) bool {
+func replyMatches(comment forge.ReviewComment, entry Pending, earliest time.Time) bool {
 	if Digest(comment.Body) != entry.Digest || comment.CreatedAt.Before(earliest) {
 		return false
 	}
 	return entry.Login == "" || strings.EqualFold(comment.Author.Login, entry.Login)
 }
 
-func itemOf(thread contracts.ReviewThread, fresh []contracts.ReviewComment, own []Own, trust Trust) (Item, bool) {
+func itemOf(thread forge.ReviewThread, fresh []forge.ReviewComment, own []Own, trust Trust) (Item, bool) {
 	var comments []Comment
 	for _, comment := range fresh {
 		if !trust.Trusts(comment) || IsOwn(own, thread.ID, comment) {

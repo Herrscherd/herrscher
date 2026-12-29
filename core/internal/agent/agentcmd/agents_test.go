@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -72,9 +73,9 @@ func TestAgentRenameNeedsANewName(t *testing.T) {
 }
 
 func TestAnAgentWithABotIsNeitherRenamedNorDeleted(t *testing.T) {
-	for _, gateway := range []string{runningGateway, stoppedGateway} {
-		t.Run(gateway, func(t *testing.T) {
-			opened := deskWithRin(t, gateway)
+	for _, gatewayKind := range []string{runningGateway, stoppedGateway} {
+		t.Run(gatewayKind, func(t *testing.T) {
+			opened := deskWithRin(t, gatewayKind)
 			requireKey(t, opened.refused(t, "agent", "rename", "--name", rin, "--new-name", "ren"), clitext.HostErrAgentHasBot)
 			requireKey(t, opened.refused(t, "agent", "delete", "--name", rin), clitext.HostErrAgentHasBot)
 			if !opened.has(rin) {
@@ -176,7 +177,7 @@ func TestSetReplyTakesTheRuleAndChannelsAsOperands(t *testing.T) {
 	opened := deskWithRin(t)
 	opened.must(t, "agent", "set-reply", rin, "channels", "chat:111", "other:-9")
 	got := opened.shown(t, rin)
-	if got.Reply != contracts.ReplyInChannels.String() || strings.Join(got.Channels, " ") != "chat:111 other:-9" {
+	if got.Reply != gateway.ReplyInChannels.String() || strings.Join(got.Channels, " ") != "chat:111 other:-9" {
 		t.Fatalf("reply = %q in %v, want channels in both conversations", got.Reply, got.Channels)
 	}
 }
@@ -184,13 +185,13 @@ func TestSetReplyTakesTheRuleAndChannelsAsOperands(t *testing.T) {
 func TestSetReplyRefusesAnUnknownRuleWithoutEchoingIt(t *testing.T) {
 	opened := deskWithRin(t)
 	err := opened.refused(t, "agent", "set-reply", rin, "shouting")
-	if !errors.Is(err, contracts.ErrUnknownReplyRule) {
+	if !errors.Is(err, gateway.ErrUnknownReplyRule) {
 		t.Fatalf("err = %v, want an unknown reply rule", err)
 	}
-	if !strings.Contains(err.Error(), contracts.ReplyOnMention.String()) || strings.Contains(err.Error(), "shouting") {
+	if !strings.Contains(err.Error(), gateway.ReplyOnMention.String()) || strings.Contains(err.Error(), "shouting") {
 		t.Fatalf("the refusal must list the known rules and not echo the refused one: %q", err)
 	}
-	opened.requireReply(t, contracts.ReplyOnMention)
+	opened.requireReply(t, gateway.ReplyOnMention)
 }
 
 func TestSetReplyRefusesABadChannelAndKeepsTheRule(t *testing.T) {
@@ -198,16 +199,16 @@ func TestSetReplyRefusesABadChannelAndKeepsTheRule(t *testing.T) {
 	if err := opened.refused(t, "agent", "set-reply", rin, "never", "chat"); !errors.Is(err, agent.ErrBadChannel) {
 		t.Fatalf("err = %v, want a bad channel", err)
 	}
-	opened.requireReply(t, contracts.ReplyOnMention)
+	opened.requireReply(t, gateway.ReplyOnMention)
 }
 
 func TestSetReplyTakesEffectAtOnceInTheDirectory(t *testing.T) {
 	opened := deskWithRin(t)
-	if got := opened.voices.AgentVoices(runningGateway)[0].Reply; got != contracts.ReplyOnMention {
+	if got := opened.voices.AgentVoices(runningGateway)[0].Reply; got != gateway.ReplyOnMention {
 		t.Fatalf("reply before set-reply = %v, want mention", got)
 	}
 	opened.must(t, "agent", "set-reply", rin, "never")
-	if got := opened.voices.AgentVoices(runningGateway)[0].Reply; got != contracts.ReplyNever {
+	if got := opened.voices.AgentVoices(runningGateway)[0].Reply; got != gateway.ReplyNever {
 		t.Fatalf("reply after set-reply = %v, want never at once", got)
 	}
 }
@@ -233,7 +234,7 @@ func TestSetReplyOfAnUnknownAgentKeepsItsNotice(t *testing.T) {
 	requireCode(t, newDesk(t).refused(t, "agent", "set-reply", "ghost", "never"), contracts.CodeAgentNotFound)
 }
 
-func (d *desk) requireReply(t *testing.T, want contracts.ReplyRule) {
+func (d *desk) requireReply(t *testing.T, want gateway.ReplyRule) {
 	t.Helper()
 	if got := d.shown(t, rin).Reply; got != want.String() {
 		t.Fatalf("reply = %q, want %q", got, want)

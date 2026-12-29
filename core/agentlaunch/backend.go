@@ -8,12 +8,13 @@ import (
 	"maps"
 	"os"
 
-	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
 	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
 	"github.com/Herrscherd/herrscher/core/internal/lease"
@@ -39,7 +40,7 @@ type Request struct {
 	Connection   string
 	AccountRoot  string
 	Limits       *usage.LimitsCache
-	Plugins      []contracts.Plugin
+	Plugins      []plugin.Plugin
 	Keys         *keyproxy.Proxy
 	Models       *modelcatalog.Discovery
 	Session      string
@@ -51,32 +52,32 @@ type Request struct {
 	Holder       launchenv.Holder
 }
 
-func (req Request) backendPlugins() []contracts.Plugin {
+func (req Request) backendPlugins() []plugin.Plugin {
 	if req.Plugins != nil {
 		return req.Plugins
 	}
-	return contracts.Default.Backends()
+	return plugin.Default.Backends()
 }
 
 // Build selects and constructs a backend: the matching registered
 // plugin, built with the invocation, kind, working directory, and, if a
 // ModelID is supplied, the environment variables its route requires.
-func Build(ctx context.Context, messages *clitext.Messages, req Request) (contracts.Backend, error) {
+func Build(ctx context.Context, messages *clitext.Messages, req Request) (backend.Backend, error) {
 	chooser := backends.Chooser{Installed: req.backendPlugins(), Models: req.Models}
 	choice, err := chooser.ForLaunch(ctx, backends.Wish{Vendor: req.Vendor, Cmd: req.Cmd, Model: req.ModelID})
 	if err != nil {
 		return nil, err
 	}
 	credentials := req.credentials(messages)
-	backend, err := startBackend(ctx, req, choice, credentials)
+	engine, err := startBackend(ctx, req, choice, credentials)
 	if err != nil {
 		return nil, errors.Join(err, credentials.Refund())
 	}
-	return backend, nil
+	return engine, nil
 }
 
-func startBackend(ctx context.Context, req Request, choice backends.Choice, credentials *launchenv.Environment) (contracts.Backend, error) {
-	cfg, err := contracts.Resolve(choice.Plugin.Manifest.Config, os.Getenv)
+func startBackend(ctx context.Context, req Request, choice backends.Choice, credentials *launchenv.Environment) (backend.Backend, error) {
+	cfg, err := plugin.Resolve(choice.Plugin.Manifest.Config, os.Getenv)
 	if err != nil {
 		return nil, err
 	}
@@ -94,19 +95,19 @@ func startBackend(ctx context.Context, req Request, choice backends.Choice, cred
 	}
 	req.Cmd = choice.Cmd
 	applyBackendRequest(cfg.Settings, req, choice.Model.Arg, access.Env)
-	backend, err := choice.Plugin.Backend(ctx, cfg)
+	engine, err := choice.Plugin.Backend(ctx, cfg)
 	if err != nil {
 		access.Release()
 		return nil, err
 	}
-	return lease.Wrap(backend, access.Release), nil
+	return lease.Wrap(engine, access.Release), nil
 }
 
-func sessionAccess(ctx context.Context, req Request, plugin contracts.Plugin, credentials *launchenv.Environment, routed launchenv.Access) (launchenv.Access, error) {
-	if err := credentials.RefuseToken(ctx, plugin.Manifest.Kind, req.quotaOf(plugin)); err != nil {
+func sessionAccess(ctx context.Context, req Request, declared plugin.Plugin, credentials *launchenv.Environment, routed launchenv.Access) (launchenv.Access, error) {
+	if err := credentials.RefuseToken(ctx, declared.Manifest.Kind, req.quotaOf(declared)); err != nil {
 		return launchenv.Access{}, err
 	}
-	return credentials.Session(ctx, plugin.Manifest.Kind, routed)
+	return credentials.Session(ctx, declared.Manifest.Kind, routed)
 }
 
 func routedModel(model modelcatalog.Entry) launchenv.Model {
@@ -122,7 +123,7 @@ func applyBackendRequest(settings map[string]string, req Request, model string, 
 	setIfPresent(settings, "library-root", req.LibraryRoot)
 	setIfPresent(settings, "model", model)
 	if env := req.MCP.Into(withSessionIdentity(access, req.Session, req.SessionToken)); len(env) > 0 {
-		settings["env"] = contracts.EncodeEnvSetting(env)
+		settings["env"] = backend.EncodeEnvSetting(env)
 	}
 }
 
@@ -156,7 +157,7 @@ type Means struct {
 }
 
 // ForSession constructs the backend of a stored session, in the directory it runs in.
-func ForSession(ctx context.Context, messages *clitext.Messages, sess state.Session, means Means) (contracts.Backend, error) {
+func ForSession(ctx context.Context, messages *clitext.Messages, sess state.Session, means Means) (backend.Backend, error) {
 	return Build(ctx, messages, Request{
 		Vendor:       sess.Vendor,
 		Cmd:          sess.Cmd,

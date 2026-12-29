@@ -4,7 +4,8 @@ import (
 	"context"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
@@ -23,13 +24,13 @@ func TestTheReviewerGivesItsVerdictOnItsOwnSessionThroughTheAccessDecision(t *te
 	st := reviewedState(t)
 	addChildSession(t, st, "other")
 	pull := forgefake.OpenPull(t)
-	head, err := contracts.ParseCommitSHA(reviewedHead)
+	head, err := contractsforge.ParseCommitSHA(reviewedHead)
 	if err != nil {
 		t.Fatal(err)
 	}
 	pull.HeadSHA = head
 	needs := sessionforgetest.Needs(st, &forgefake.Fake{Pull: pull})
-	delegate := func(_ context.Context, _ contracts.DelegateRequest, beforeSeed func(string) error) (string, error) {
+	delegate := func(_ context.Context, _ gateway.DelegateRequest, beforeSeed func(string) error) (string, error) {
 		return reviewerSession, beforeSeed(reviewerSession)
 	}
 	h := authzHubOver(t, st, deskRegistry(t, st, needs, delegate))

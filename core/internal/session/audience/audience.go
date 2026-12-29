@@ -9,12 +9,14 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 // Following is what a session is followed by at one moment. Levels and Salons
 // are keyed by gateway kind.
 type Following struct {
-	Gateways []contracts.GatewaySet
+	Gateways []plugin.GatewaySet
 	Levels   map[string]string
 	Salons   map[string]string
 }
@@ -22,7 +24,7 @@ type Following struct {
 // Room is one follower of the session. A gateway kind keeps its places for the
 // whole life of the session, handed out in the order its gateways are bound.
 type Room struct {
-	contracts.GatewaySet
+	plugin.GatewaySet
 
 	Place int
 }
@@ -145,21 +147,21 @@ func (a *Audience) pinnedChannelLocked(kind string) string {
 
 // HomeChannel returns the channel a gateway shows things in by itself, empty
 // when it reads none.
-func HomeChannel(set contracts.GatewaySet) string {
+func HomeChannel(set plugin.GatewaySet) string {
 	if set.Reader == nil {
 		return ""
 	}
 	return set.Reader.DefaultChannel()
 }
 
-func kindOf(gateway contracts.Gateway) string {
-	if gateway == nil {
+func kindOf(chatGateway gateway.Gateway) string {
+	if chatGateway == nil {
 		return ""
 	}
-	return gateway.Manifest().Kind
+	return chatGateway.Manifest().Kind
 }
 
-func attachmentHosts(sets []contracts.GatewaySet) map[string]bool {
+func attachmentHosts(sets []plugin.GatewaySet) map[string]bool {
 	hosts := make(map[string]bool)
 	for _, set := range sets {
 		if set.Gateway == nil {

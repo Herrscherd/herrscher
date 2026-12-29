@@ -5,14 +5,15 @@ import (
 	"io"
 	"os"
 
-	"github.com/Herrscherd/herrscher/core/terminalcmd"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/operatorterminal"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
@@ -30,12 +31,12 @@ type connectOptions struct {
 
 func connectTerminalRun(messages *clitext.Messages, verb, sub string) terminalcmd.Run {
 	path := []string{verb, sub}
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		return contracts.Result{}, connectRun(ctx, messages, clitext.ClientLanguage(), operatorterminal.SignIns(messages), path, input, os.Stdout)
 	}
 }
 
-func connectRun(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []connectors.ForgeSignIn, path []string, input contracts.Input, output io.Writer) error {
+func connectRun(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []connectors.ForgeSignIn, path []string, input command.Input, output io.Writer) error {
 	switch path[1] {
 	case connectSubStatus:
 		return connectStatus(ctx, messages, lang, signIns, output)
@@ -47,7 +48,7 @@ func connectRun(ctx context.Context, messages *clitext.Messages, lang i18n.Langu
 	return connectUsage(messages, lang)
 }
 
-func connectLoginCmd(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []connectors.ForgeSignIn, input contracts.Input, output io.Writer) error {
+func connectLoginCmd(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []connectors.ForgeSignIn, input command.Input, output io.Writer) error {
 	sign, err := connectProviderOf(messages, lang, signIns, input)
 	if err != nil {
 		return err
@@ -63,7 +64,7 @@ func connectLoginCmd(ctx context.Context, messages *clitext.Messages, lang i18n.
 	return connectSignIn(ctx, messages, lang, sign, connectOptions{host: forgeHost, folders: folders}, output)
 }
 
-func connectLogoutCmd(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []connectors.ForgeSignIn, input contracts.Input, output io.Writer) error {
+func connectLogoutCmd(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []connectors.ForgeSignIn, input command.Input, output io.Writer) error {
 	sign, err := connectProviderOf(messages, lang, signIns, input)
 	if err != nil {
 		return err
@@ -75,7 +76,7 @@ func connectLogoutCmd(ctx context.Context, messages *clitext.Messages, lang i18n
 	return connectLogout(ctx, messages, lang, sign, forgeHost, output)
 }
 
-func connectProviderOf(messages *clitext.Messages, lang i18n.Language, signIns []connectors.ForgeSignIn, input contracts.Input) (connectors.ForgeSignIn, error) {
+func connectProviderOf(messages *clitext.Messages, lang i18n.Language, signIns []connectors.ForgeSignIn, input command.Input) (connectors.ForgeSignIn, error) {
 	if len(input.Rest) != 1 {
 		return connectors.ForgeSignIn{}, connectUsage(messages, lang)
 	}
@@ -86,7 +87,7 @@ func connectProviderOf(messages *clitext.Messages, lang i18n.Language, signIns [
 	return sign, nil
 }
 
-func connectHostOf(messages *clitext.Messages, lang i18n.Language, sign connectors.ForgeSignIn, input contracts.Input) (contracts.ForgeHost, error) {
+func connectHostOf(messages *clitext.Messages, lang i18n.Language, sign connectors.ForgeSignIn, input command.Input) (contracts.ForgeHost, error) {
 	value, given := input.Args[terminalcmd.ConnectHostParam]
 	if !given {
 		return sign.DefaultHost()
@@ -98,7 +99,7 @@ func connectHostOf(messages *clitext.Messages, lang i18n.Language, sign connecto
 	return parsed, nil
 }
 
-func connectFoldersOf(input contracts.Input) ([]string, error) {
+func connectFoldersOf(input command.Input) ([]string, error) {
 	value, given := input.Args[terminalcmd.ConnectFoldersParam]
 	if !given {
 		return nil, nil
@@ -131,7 +132,7 @@ func connectUsage(messages *clitext.Messages, lang i18n.Language) error {
 func connectSignIn(ctx context.Context, messages *clitext.Messages, lang i18n.Language, sign connectors.ForgeSignIn, opts connectOptions, output io.Writer) error {
 	translator := messages.For(lang)
 	var showErr error
-	run := contracts.SignInRun{
+	run := connector.SignInRun{
 		Link: func(_, note string) {
 			if showErr == nil {
 				showErr = emitf(output, "%s\n", note)

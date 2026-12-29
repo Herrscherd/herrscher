@@ -4,27 +4,26 @@ import (
 	"errors"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/plugincmd"
 )
 
 func TestNonContributorIsLeftAlone(t *testing.T) {
-	collected := collectWithoutRefusal(t, contracts.GatewaySet{Gateway: quietGateway{}})
+	collected := collectWithoutRefusal(t, plugin.GatewaySet{Gateway: quietGateway{}})
 	if len(collected.Families) != 0 {
 		t.Fatalf("a plain gateway contributes nothing, got %d families", len(collected.Families))
 	}
 }
 
 func TestNilGatewayIsSkipped(t *testing.T) {
-	collected := collectWithoutRefusal(t, contracts.GatewaySet{})
+	collected := collectWithoutRefusal(t, plugin.GatewaySet{})
 	if len(collected.Families) != 0 {
 		t.Fatalf("an empty set contributes nothing, got %d families", len(collected.Families))
 	}
 }
 
 func TestAGatewayWhoseCommandsFailIsRefusedAloneAndTheOthersStillCollect(t *testing.T) {
-	collected := plugincmd.Collect([]contracts.GatewaySet{
+	collected := plugincmd.Collect([]plugin.GatewaySet{
 		{Gateway: commandingGateway{kind: "broken", failure: errUnreadableCommands}},
 		channelGateway(t, "healthy", readLeaf(t, "read")),
 	})
@@ -38,7 +37,7 @@ func TestAGatewayWhoseCommandsFailIsRefusedAloneAndTheOthersStillCollect(t *test
 }
 
 func TestAGatewayWhoseKindIsNoCommandNameIsRefused(t *testing.T) {
-	collected := plugincmd.Collect([]contracts.GatewaySet{channelGateway(t, "Two Words", readLeaf(t, "read"))})
+	collected := plugincmd.Collect([]plugin.GatewaySet{channelGateway(t, "Two Words", readLeaf(t, "read"))})
 	refusal := requireOneRefusal[*plugincmd.RefusedError](t, collected.Refused)
 	if refusal.Kind != "Two Words" || len(collected.Families) != 0 {
 		t.Fatalf("refusal = %v, families = %v, want the gateway named and left out", refusal, collected.Families)

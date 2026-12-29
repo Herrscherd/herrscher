@@ -5,12 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
-	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 )
 
 func wireShape(t *testing.T, value any) string {
@@ -39,10 +38,10 @@ func TestPRChecksJSONCarriesTheTimingOfEachCheck(t *testing.T) {
 	started := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
 	fake := &forgefake.Fake{
 		Pull: forgefake.OpenPull(t),
-		CheckPages: [][]contracts.Check{{
-			{Name: "unit", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionSuccess, StartedAt: started, CompletedAt: started.Add(62 * time.Second)},
-			{Name: "lint", Status: contracts.CheckInProgress, StartedAt: started},
-			{Name: "deploy", Status: contracts.CheckQueued},
+		CheckPages: [][]contractsforge.Check{{
+			{Name: "unit", Status: contractsforge.CheckCompleted, Conclusion: contractsforge.ConclusionSuccess, StartedAt: started, CompletedAt: started.Add(62 * time.Second)},
+			{Name: "lint", Status: contractsforge.CheckInProgress, StartedAt: started},
+			{Name: "deploy", Status: contractsforge.CheckQueued},
 		}},
 	}
 	reg := prRegistry(t, st, fake)
@@ -56,9 +55,9 @@ func TestPRChecksJSONCarriesTheTimingOfEachCheck(t *testing.T) {
 		t.Fatalf("checks --json %q does not decode: %v", out, err)
 	}
 	want := []map[string]any{
-		{"name": "unit", "status": contracts.CheckCompleted.String(), "conclusion": contracts.ConclusionSuccess.String(), "url": "", "startedAt": "2026-12-17T10:00:00Z", "completedAt": "2026-12-17T10:01:02Z", "durationSeconds": 62},
-		{"name": "lint", "status": contracts.CheckInProgress.String(), "conclusion": "", "url": "", "startedAt": "2026-12-17T10:00:00Z"},
-		{"name": "deploy", "status": contracts.CheckQueued.String(), "conclusion": "", "url": ""},
+		{"name": "unit", "status": contractsforge.CheckCompleted.String(), "conclusion": contractsforge.ConclusionSuccess.String(), "url": "", "startedAt": "2026-12-17T10:00:00Z", "completedAt": "2026-12-17T10:01:02Z", "durationSeconds": 62},
+		{"name": "lint", "status": contractsforge.CheckInProgress.String(), "conclusion": "", "url": "", "startedAt": "2026-12-17T10:00:00Z"},
+		{"name": "deploy", "status": contractsforge.CheckQueued.String(), "conclusion": "", "url": ""},
 	}
 	if gotShape, wantShape := wireShape(t, got), wireShape(t, want); gotShape != wantShape {
 		t.Fatalf("checks --json = %s, want %s", gotShape, wantShape)

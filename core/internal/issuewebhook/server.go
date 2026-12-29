@@ -9,9 +9,8 @@ import (
 	"net/http"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -36,7 +35,7 @@ var (
 type Needs struct {
 	Messages *clitext.Messages
 	Config   Config
-	Declared *contracts.IssueWebhook
+	Declared *forge.IssueWebhook
 	Trigger  Trigger
 	Now      func() time.Time
 	Log      *slog.Logger

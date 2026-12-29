@@ -4,8 +4,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
@@ -17,58 +17,58 @@ func (c commands) stateWord(language i18n.Language, state contracts.PullRequestS
 	return c.say(language, clitext.PullRequestStateKey(state, false), nil)
 }
 
-func (c commands) mergeWord(language i18n.Language, merge contracts.MergeState) (string, error) {
+func (c commands) mergeWord(language i18n.Language, merge contractsforge.MergeState) (string, error) {
 	switch merge {
-	case contracts.MergeStateUnknown:
+	case contractsforge.MergeStateUnknown:
 		return c.say(language, clitext.SessionPRMergeUnknown, nil)
-	case contracts.MergeStateClean:
+	case contractsforge.MergeStateClean:
 		return c.say(language, clitext.SessionPRMergeClean, nil)
-	case contracts.MergeStateConflicting:
+	case contractsforge.MergeStateConflicting:
 		return c.say(language, clitext.SessionPRMergeConflicting, nil)
-	case contracts.MergeStateBlocked:
+	case contractsforge.MergeStateBlocked:
 		return c.say(language, clitext.SessionPRMergeBlocked, nil)
-	case contracts.MergeStateBehind:
+	case contractsforge.MergeStateBehind:
 		return c.say(language, clitext.SessionPRMergeBehind, nil)
-	case contracts.MergeStateDraft:
+	case contractsforge.MergeStateDraft:
 		return c.say(language, clitext.SessionPRStateDraft, nil)
 	}
 	return c.unknownWord(language, merge.String())
 }
 
-func (c commands) checkWord(language i18n.Language, check contracts.Check) (string, error) {
+func (c commands) checkWord(language i18n.Language, check contractsforge.Check) (string, error) {
 	if conclusion, done := check.Concluded(); done {
 		return c.conclusionWord(language, conclusion)
 	}
 	switch check.Status {
-	case contracts.CheckQueued:
+	case contractsforge.CheckQueued:
 		return c.say(language, clitext.SessionPRCheckQueued, nil)
-	case contracts.CheckInProgress:
+	case contractsforge.CheckInProgress:
 		return c.say(language, clitext.SessionPRCheckInProgress, nil)
-	case contracts.CheckCompleted:
+	case contractsforge.CheckCompleted:
 		return c.say(language, clitext.SessionPRCheckCompleted, nil)
 	}
 	return c.unknownWord(language, check.Status.String())
 }
 
-func (c commands) conclusionWord(language i18n.Language, conclusion contracts.CheckConclusion) (string, error) {
+func (c commands) conclusionWord(language i18n.Language, conclusion contractsforge.CheckConclusion) (string, error) {
 	switch conclusion {
-	case contracts.ConclusionNone:
+	case contractsforge.ConclusionNone:
 		return c.say(language, clitext.SessionPRConclusionNone, nil)
-	case contracts.ConclusionSuccess:
+	case contractsforge.ConclusionSuccess:
 		return c.say(language, clitext.SessionPRConclusionSuccess, nil)
-	case contracts.ConclusionFailure:
+	case contractsforge.ConclusionFailure:
 		return c.say(language, clitext.SessionPRConclusionFailure, nil)
-	case contracts.ConclusionNeutral:
+	case contractsforge.ConclusionNeutral:
 		return c.say(language, clitext.SessionPRConclusionNeutral, nil)
-	case contracts.ConclusionCancelled:
+	case contractsforge.ConclusionCancelled:
 		return c.say(language, clitext.SessionPRConclusionCancel, nil)
-	case contracts.ConclusionSkipped:
+	case contractsforge.ConclusionSkipped:
 		return c.say(language, clitext.SessionPRConclusionSkipped, nil)
-	case contracts.ConclusionTimedOut:
+	case contractsforge.ConclusionTimedOut:
 		return c.say(language, clitext.SessionPRConclusionTimeout, nil)
-	case contracts.ConclusionActionRequired:
+	case contractsforge.ConclusionActionRequired:
 		return c.say(language, clitext.SessionPRConclusionAction, nil)
-	case contracts.ConclusionOther:
+	case contractsforge.ConclusionOther:
 		return c.say(language, clitext.SessionPRConclusionOther, nil)
 	}
 	return c.unknownWord(language, conclusion.String())

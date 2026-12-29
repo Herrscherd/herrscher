@@ -8,12 +8,13 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 )
 
 func applied(t *testing.T, args map[string]string) fleet.Host {
 	t.Helper()
-	change, err := changeOf(contracts.Input{Args: args})
+	change, err := changeOf(command.Input{Args: args})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +52,7 @@ func TestTheSettingsAreReadFromTheFlags(t *testing.T) {
 func TestAnEmptyFlagClearsWhatItSets(t *testing.T) {
 	startAt := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
 	host := fleet.Host{Ephemeral: true, StartAt: &startAt, HourlyPrice: &fleet.Price{Amount: "2", Currency: "EUR"}}
-	change, err := changeOf(contracts.Input{Args: map[string]string{paramStartAt: "", paramHourlyPrice: ""}})
+	change, err := changeOf(command.Input{Args: map[string]string{paramStartAt: "", paramHourlyPrice: ""}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +79,7 @@ func TestAFlagThatCannotBeReadIsNamed(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := changeOf(contracts.Input{Args: tc.args})
+			_, err := changeOf(command.Input{Args: tc.args})
 			notice := requireCode(t, err, contracts.CodeInvalidValue)
 			if notice.Args[0].Value() != tc.field || !errors.Is(err, tc.cause) {
 				t.Fatalf("the refusal must name %s and keep its cause, got %+v: %v", tc.field, notice, err)
@@ -95,7 +96,7 @@ func TestTheStartCommandIsSplitIntoItsWords(t *testing.T) {
 }
 
 func TestAnEmptyStartCommandClearsIt(t *testing.T) {
-	change, err := changeOf(contracts.Input{Args: map[string]string{paramStartCommand: ""}})
+	change, err := changeOf(command.Input{Args: map[string]string{paramStartCommand: ""}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +106,7 @@ func TestAnEmptyStartCommandClearsIt(t *testing.T) {
 }
 
 func TestAStartCommandWithAnOpenQuoteIsRefusedWithoutEchoingIt(t *testing.T) {
-	_, err := changeOf(contracts.Input{Args: map[string]string{paramEphemeral: "true", paramStartCommand: `wake "open-canary`}})
+	_, err := changeOf(command.Input{Args: map[string]string{paramEphemeral: "true", paramStartCommand: `wake "open-canary`}})
 	if !errors.Is(err, fleet.ErrCommandQuote) {
 		t.Fatalf("changeOf = %v, want %v", err, fleet.ErrCommandQuote)
 	}

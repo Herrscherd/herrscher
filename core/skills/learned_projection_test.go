@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -27,17 +28,17 @@ func (plainOrch) Close() error                                            { retu
 type learnedOrch struct {
 	plainOrch
 
-	nodes []contracts.Node
+	nodes []memory.Node
 	err   error
 }
 
-func (o *learnedOrch) LearnedSkills(context.Context) ([]contracts.Node, error) {
+func (o *learnedOrch) LearnedSkills(context.Context) ([]memory.Node, error) {
 	return o.nodes, o.err
 }
 
 func TestProjectionLeavesAnEmptyPrivateSkillUnwrittenAndWritesItsSharedTwin(t *testing.T) {
 	cwd := t.TempDir()
-	orch := &learnedOrch{nodes: []contracts.Node{
+	orch := &learnedOrch{nodes: []memory.Node{
 		learnedNode("agents/alpha/skills/deploy", "Private", " \n"),
 		learnedNode("projects/p/skills/deploy", "Shared", "Run make ship."),
 	}}
@@ -58,27 +59,27 @@ func TestProjectionLeavesAnEmptyPrivateSkillUnwrittenAndWritesItsSharedTwin(t *t
 }
 
 type recallMemory struct {
-	contracts.Memory
+	memory.Memory
 
-	nodes []contracts.Node
+	nodes []memory.Node
 }
 
-func (m recallMemory) Recall(context.Context, string, int) (contracts.Subgraph, error) {
-	return contracts.Subgraph{Nodes: m.nodes}, nil
+func (m recallMemory) Recall(context.Context, string, int) (memory.Subgraph, error) {
+	return memory.Subgraph{Nodes: m.nodes}, nil
 }
 
-func (m recallMemory) Search(context.Context, contracts.Query) ([]contracts.Node, error) {
+func (m recallMemory) Search(context.Context, memory.Query) ([]memory.Node, error) {
 	return m.nodes, nil
 }
 
 func TestProjectableMemoryRecallsOnlyWhatTheProjectionWrites(t *testing.T) {
 	archived := learnedNode("agents/alpha/skills/old", "Old", "Body.")
-	archived.Meta = map[string]string{contracts.MetaState: contracts.StateArchived}
-	mem := ProjectableMemory(testLogger(), recallMemory{nodes: []contracts.Node{
+	archived.Meta = map[string]string{memory.MetaState: memory.StateArchived}
+	mem := ProjectableMemory(testLogger(), recallMemory{nodes: []memory.Node{
 		learnedNode("agents/alpha/skills/deploy", "Private", " "),
 		archived,
 		learnedNode("projects/p/skills/deploy", "Shared", "Run make ship."),
-		{Key: "projects/p", Kind: contracts.KindProject, Title: "p"},
+		{Key: "projects/p", Kind: memory.KindProject, Title: "p"},
 	}})
 
 	sg, err := mem.Recall(context.Background(), "projects/p", 1)
@@ -97,15 +98,15 @@ func TestProjectableMemoryRecallsOnlyWhatTheProjectionWrites(t *testing.T) {
 
 func TestProjectableMemorySearchLeavesOutWhatTheProjectionRejects(t *testing.T) {
 	archived := learnedNode("agents/alpha/skills/old", "Old", "Body.")
-	archived.Meta = map[string]string{contracts.MetaState: contracts.StateArchived}
-	mem := ProjectableMemory(testLogger(), recallMemory{nodes: []contracts.Node{
+	archived.Meta = map[string]string{memory.MetaState: memory.StateArchived}
+	mem := ProjectableMemory(testLogger(), recallMemory{nodes: []memory.Node{
 		learnedNode("agents/alpha/skills/deploy", "Private", " "),
 		archived,
 		learnedNode("projects/p/skills/deploy", "Shared", "Run make ship."),
-		{Key: "projects/p", Kind: contracts.KindProject, Title: "p"},
+		{Key: "projects/p", Kind: memory.KindProject, Title: "p"},
 	}})
 
-	hits, err := mem.Search(context.Background(), contracts.Query{Text: "deploy"})
+	hits, err := mem.Search(context.Background(), memory.Query{Text: "deploy"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +122,7 @@ func TestProjectableMemorySearchLeavesOutWhatTheProjectionRejects(t *testing.T) 
 
 func TestProjectionRoundTripsThroughDiscover(t *testing.T) {
 	cwd := t.TempDir()
-	orch := &learnedOrch{nodes: []contracts.Node{
+	orch := &learnedOrch{nodes: []memory.Node{
 		learnedNode("agents/a/skills/retry-http", "wait out a 429 before retrying", "Read Retry-After, sleep, retry once."),
 	}}
 
@@ -148,7 +149,7 @@ func TestProjectionRoundTripsThroughDiscover(t *testing.T) {
 
 func TestProjectionIsStableAcrossRuns(t *testing.T) {
 	cwd := t.TempDir()
-	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/x", "t", "b")}}
+	orch := &learnedOrch{nodes: []memory.Node{learnedNode("agents/a/skills/x", "t", "b")}}
 	path := filepath.Join(LearnedRoots(cwd)[0], LearnedDirName("agents/a/skills/x"), "SKILL.md")
 
 	ProjectLearned(context.Background(), testLogger(), orch, cwd)
@@ -168,7 +169,7 @@ func TestProjectionIsStableAcrossRuns(t *testing.T) {
 
 func TestProjectionRemovesWhatIsNoLongerProjected(t *testing.T) {
 	cwd := t.TempDir()
-	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/gone", "t", "b")}}
+	orch := &learnedOrch{nodes: []memory.Node{learnedNode("agents/a/skills/gone", "t", "b")}}
 	ProjectLearned(context.Background(), testLogger(), orch, cwd)
 	if len(Discover([]string{LearnedRoots(cwd)[0]})) != 1 {
 		t.Fatal("setup: the skill was not projected")
@@ -193,7 +194,7 @@ func TestProjectionTouchesNothingOutsideItsOwnRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/learned", "t", "b")}}
+	orch := &learnedOrch{nodes: []memory.Node{learnedNode("agents/a/skills/learned", "t", "b")}}
 	ProjectLearned(context.Background(), testLogger(), orch, cwd)
 	orch.nodes = nil
 	ProjectLearned(context.Background(), testLogger(), orch, cwd)
@@ -254,7 +255,7 @@ func TestProjectionRefusesALinkedHome(t *testing.T) {
 	if err := os.Symlink(outside, LearnedHome(cwd)); err != nil {
 		t.Fatal(err)
 	}
-	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Retry once.")}}
+	orch := &learnedOrch{nodes: []memory.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Retry once.")}}
 
 	ProjectLearned(context.Background(), testLogger(), orch, cwd)
 
@@ -275,7 +276,7 @@ func TestProjectionRefusesALinkedSkillDirectory(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(LearnedRoots(cwd)[0], LearnedDirName("agents/a/skills/retry-http"))); err != nil {
 		t.Fatal(err)
 	}
-	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Retry once.")}}
+	orch := &learnedOrch{nodes: []memory.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Retry once.")}}
 
 	ProjectLearned(context.Background(), testLogger(), orch, cwd)
 
@@ -297,7 +298,7 @@ func TestProjectionReplacesALinkedSkillFileWithoutWritingItsTarget(t *testing.T)
 	if err := os.Symlink(victim, filepath.Join(dir, "SKILL.md")); err != nil {
 		t.Fatal(err)
 	}
-	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Retry once.")}}
+	orch := &learnedOrch{nodes: []memory.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Retry once.")}}
 
 	ProjectLearned(context.Background(), testLogger(), orch, cwd)
 
@@ -312,7 +313,7 @@ func TestProjectionReplacesALinkedSkillFileWithoutWritingItsTarget(t *testing.T)
 
 func TestProjectionGivesEachLearnedKeyItsOwnFolder(t *testing.T) {
 	cwd := t.TempDir()
-	orch := &learnedOrch{nodes: []contracts.Node{
+	orch := &learnedOrch{nodes: []memory.Node{
 		learnedNode("agents/alpha/skills/deploy", "alpha deploy", "Alpha body."),
 		learnedNode("agents/beta/skills/deploy", "beta deploy", "Beta body."),
 	}}

@@ -14,8 +14,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
@@ -125,7 +124,7 @@ func nameOf(raw string) string {
 	if !nameable {
 		return ""
 	}
-	name := contracts.NormalizeScope(raw)
+	name := memory.NormalizeScope(raw)
 	if len(name) > maxScopeLen {
 		return ""
 	}

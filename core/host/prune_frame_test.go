@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 type frameCommitBackend struct {
@@ -23,8 +23,8 @@ type frameCommitBackend struct {
 	committed int
 }
 
-func (b *frameCommitBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
-	onEvent(contracts.BackendEvent{Kind: "usage", InTokens: 950})
+func (b *frameCommitBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
+	onEvent(backend.Event{Kind: "usage", InTokens: 950})
 	return "reply", nil
 }
 
@@ -52,19 +52,19 @@ type floodStage struct {
 	count int
 }
 
-func (s floodStage) Compact(ctx context.Context, req contracts.CompactRequest, _ func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (s floodStage) Compact(ctx context.Context, req backend.CompactRequest, _ func(backend.Event)) (backend.CompactResult, error) {
 	_, err := req.History.PruneHistory(ctx, numberedEdits(s.count))
-	return contracts.CompactResult{}, err
+	return backend.CompactResult{}, err
 }
 
 func TestSeedRefusesMoreEditsThanOneFrameAndSaysSo(t *testing.T) {
-	backend := &frameCommitBackend{}
+	engine := &frameCommitBackend{}
 	var emissions seedEmissions
-	reply, err := seedWithStage(t, floodStage{count: historywire.MaxPruneEdits + 1}, backend, time.Minute, &emissions)
+	reply, err := seedWithStage(t, floodStage{count: historywire.MaxPruneEdits + 1}, engine, time.Minute, &emissions)
 	if err != nil || reply != "reply" {
 		t.Fatalf("seed = (%q, %v), want the reply the turn produced", reply, err)
 	}
-	if frames, committed := backend.applied(); frames != 0 || committed != 0 {
+	if frames, committed := engine.applied(); frames != 0 || committed != 0 {
 		t.Fatalf("backend got %d frames committing %d edits, want none: a compaction that cannot fit one frame must edit nothing", frames, committed)
 	}
 	kinds := emissions.kinds()
@@ -77,13 +77,13 @@ func TestSeedRefusesMoreEditsThanOneFrameAndSaysSo(t *testing.T) {
 }
 
 func TestSeedPrunesTheMaximumOfEditsInOneFrame(t *testing.T) {
-	backend := &frameCommitBackend{}
+	engine := &frameCommitBackend{}
 	var emissions seedEmissions
-	reply, err := seedWithStage(t, floodStage{count: historywire.MaxPruneEdits}, backend, time.Minute, &emissions)
+	reply, err := seedWithStage(t, floodStage{count: historywire.MaxPruneEdits}, engine, time.Minute, &emissions)
 	if err != nil || reply != "reply" {
 		t.Fatalf("seed = (%q, %v), want the reply the turn produced", reply, err)
 	}
-	if frames, committed := backend.applied(); frames != 1 || committed != historywire.MaxPruneEdits {
+	if frames, committed := engine.applied(); frames != 1 || committed != historywire.MaxPruneEdits {
 		t.Fatalf("backend got %d frames committing %d edits, want one frame with all %d", frames, committed, historywire.MaxPruneEdits)
 	}
 	if !slices.Contains(emissions.kinds(), contracts.EventCompactionDone) {

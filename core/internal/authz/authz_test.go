@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 )
 
 func req(principal Principal, path ...string) Request {
@@ -13,10 +14,10 @@ func req(principal Principal, path ...string) Request {
 }
 
 func operatorRule() Rule {
-	return Rule{Role: contracts.RoleOperator, Level: contracts.LevelWrite, Sessions: contracts.SessionAsks, Stewards: contracts.SessionAll}
+	return Rule{Role: contracts.RoleOperator, Level: contracts.LevelWrite, Sessions: command.SessionAsks, Stewards: command.SessionAll}
 }
 
-func operatorRuleAt(level contracts.Level, sessions contracts.SessionAccess) Rule {
+func operatorRuleAt(level contracts.Level, sessions command.SessionAccess) Rule {
 	return Rule{Role: contracts.RoleOperator, Level: level, Sessions: sessions, Stewards: sessions}
 }
 
@@ -85,7 +86,7 @@ func TestAgentMayWorkAndMayNotDisarmItself(t *testing.T) {
 }
 
 func TestPluginVerbsAreAllowedToAnAgentAndNotToAViewer(t *testing.T) {
-	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"channel", "post"}, Contributed: true, Rule: operatorRuleAt(contracts.LevelSend, contracts.SessionAll)}
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"channel", "post"}, Contributed: true, Rule: operatorRuleAt(contracts.LevelSend, command.SessionAll)}
 	if ok, why := Decide(r, Agent()); !ok {
 		t.Fatalf("agent must reach the verbs its capabilities block promises: %+v", why)
 	}
@@ -191,7 +192,7 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 		{[]string{"session", "list"}, runs, runs, readRule()},
 		{[]string{"session", "set-budget"}, asks, runs, operatorRule()},
 		{[]string{"session", "info"}, runs, runs, readRule()},
-		{[]string{"acme", "leaf"}, never, never, Rule{Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: contracts.SessionNever, Stewards: contracts.SessionNever}},
+		{[]string{"acme", "leaf"}, never, never, Rule{Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: command.SessionNever, Stewards: command.SessionNever}},
 	}
 	verdict := func(role Holder, path []string, rule Rule) int {
 		request := req(session, path...)
@@ -215,7 +216,7 @@ func TestEachFamilyUnderEachRoleASessionCanHold(t *testing.T) {
 }
 
 func TestANeverVerbSaysEvenApprovalWillNotRunIt(t *testing.T) {
-	mounted := Request{Principal: SessionPrincipal("revue"), Path: []string{"acme", "leaf"}, Rule: Rule{Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: contracts.SessionNever, Stewards: contracts.SessionNever}}
+	mounted := Request{Principal: SessionPrincipal("revue"), Path: []string{"acme", "leaf"}, Rule: Rule{Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: command.SessionNever, Stewards: command.SessionNever}}
 	if _, why := Decide(mounted, Agent()); why.Kind != RefusalNeverForSession {
 		t.Fatalf("refusal = %+v, want a verb no approval runs", why)
 	}
@@ -226,7 +227,7 @@ func TestANeverVerbSaysEvenApprovalWillNotRunIt(t *testing.T) {
 }
 
 func lifecycleRule() Rule {
-	return Rule{Role: contracts.RoleOperator, Level: contracts.LevelWrite, Sessions: contracts.SessionAll, Stewards: contracts.SessionAll, Lifecycle: true}
+	return Rule{Role: contracts.RoleOperator, Level: contracts.LevelWrite, Sessions: command.SessionAll, Stewards: command.SessionAll, Lifecycle: true}
 }
 
 func TestAStewardsLifecycleRunIsAStewardActThoughAnAgentRunsItToo(t *testing.T) {
@@ -251,7 +252,7 @@ func TestARefusedVerbIsPutToTheOperatorOnlyWhenNothingElseForbidsIt(t *testing.T
 	}{
 		{"a verb the agent is denied", req(session, "session", "set-budget"), Agent(), true},
 		{"a command the tree does not hold", Request{Principal: session, Path: []string{"quantum", "entangle"}}, Agent(), false},
-		{"a mounted family the session never runs", Request{Principal: session, Path: []string{"acme", "leaf"}, Rule: Rule{Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: contracts.SessionNever, Stewards: contracts.SessionNever}}, Agent(), false},
+		{"a mounted family the session never runs", Request{Principal: session, Path: []string{"acme", "leaf"}, Rule: Rule{Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: command.SessionNever, Stewards: command.SessionNever}}, Agent(), false},
 		{"a verb the agent already runs", Request{Principal: session, Path: []string{"session", "list"}, Rule: readRule()}, Agent(), false},
 		{"a verb outside the subtree that is not a lifecycle verb", Request{Principal: session, Path: []string{"session", "send"}, Rule: operatorRule(), Subject: Subject{Session: "other"}}, Agent(), false},
 		{"a human viewer", req(Principal{ID: "chat:1"}, "session", "set-budget"), Human(RoleViewer), false},
@@ -335,10 +336,10 @@ func TestAgentIsNotGrantable(t *testing.T) {
 }
 
 func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
-	if !Writes(Request{Path: []string{"acmechat", "channel", "comments"}, Contributed: true, Rule: operatorRuleAt(contracts.LevelSend, contracts.SessionAll)}) {
+	if !Writes(Request{Path: []string{"acmechat", "channel", "comments"}, Contributed: true, Rule: operatorRuleAt(contracts.LevelSend, command.SessionAll)}) {
 		t.Error("a plugin's verb declared to send is taken for a read from its name")
 	}
-	if Writes(Request{Path: []string{"acmechat", "channel", "read"}, Contributed: true, Rule: operatorRuleAt(contracts.LevelRead, contracts.SessionAll)}) {
+	if Writes(Request{Path: []string{"acmechat", "channel", "read"}, Contributed: true, Rule: operatorRuleAt(contracts.LevelRead, command.SessionAll)}) {
 		t.Error("a plugin's verb declared read only counts as a write")
 	}
 	if Writes(Request{Path: []string{"session", "get-mode"}, Rule: readRule()}) {
@@ -397,8 +398,8 @@ func TestReservedNamesAreNeverClaimedByAGateway(t *testing.T) {
 
 type gate struct {
 	role     contracts.Role
-	sessions contracts.SessionAccess
-	stewards contracts.SessionAccess
+	sessions command.SessionAccess
+	stewards command.SessionAccess
 	level    contracts.Level
 }
 
@@ -409,10 +410,10 @@ func (g gate) rule() Rule {
 func TestAMountedVerbIsGatedByItsRuleAlone(t *testing.T) {
 	session := SessionPrincipal("s1")
 	human := Principal{ID: "chat:42"}
-	read := gate{contracts.RoleViewer, contracts.SessionReads, contracts.SessionAll, contracts.LevelRead}
-	ask := gate{contracts.RoleOperator, contracts.SessionAsks, contracts.SessionAsks, contracts.LevelWrite}
-	send := gate{contracts.RoleOperator, contracts.SessionAll, contracts.SessionAll, contracts.LevelSend}
-	operatorOnly := gate{contracts.RoleOperator, contracts.SessionNever, contracts.SessionNever, contracts.LevelAdmin}
+	read := gate{contracts.RoleViewer, command.SessionReads, command.SessionAll, contracts.LevelRead}
+	ask := gate{contracts.RoleOperator, command.SessionAsks, command.SessionAsks, contracts.LevelWrite}
+	send := gate{contracts.RoleOperator, command.SessionAll, command.SessionAll, contracts.LevelSend}
+	operatorOnly := gate{contracts.RoleOperator, command.SessionNever, command.SessionNever, contracts.LevelAdmin}
 	cases := []struct {
 		role      Holder
 		principal Principal
@@ -452,12 +453,12 @@ func TestAMountedVerbIsGatedByItsRuleAlone(t *testing.T) {
 }
 
 func TestAMountedWriteNeverRunsAsAContributedOne(t *testing.T) {
-	ask := gate{contracts.RoleOperator, contracts.SessionAsks, contracts.SessionAsks, contracts.LevelWrite}
+	ask := gate{contracts.RoleOperator, command.SessionAsks, command.SessionAsks, contracts.LevelWrite}
 	req := Request{Principal: SessionPrincipal("s1"), Path: []string{"drive", "write"}, Contributed: true, Rule: ask.rule()}
 	if runs, _ := Decide(req, Agent()); runs {
 		t.Fatal("a mounted write ran for the agent role because its family looked contributed")
 	}
-	operatorOnly := gate{contracts.RoleOperator, contracts.SessionNever, contracts.SessionNever, contracts.LevelAdmin}
+	operatorOnly := gate{contracts.RoleOperator, command.SessionNever, command.SessionNever, contracts.LevelAdmin}
 	_, why := Decide(Request{Principal: SessionPrincipal("s1"), Path: []string{"drive", "grant"}, Rule: operatorOnly.rule()}, Steward())
 	if why.Kind != RefusalNeverForSession {
 		t.Fatalf("refusal = %+v, want the operator-only reason", why)
@@ -501,7 +502,7 @@ func TestOnlyOwnerAndOperatorRunAnOAuthSignIn(t *testing.T) {
 		{Agent(), SessionPrincipal("s1"), false},
 	}
 	for _, tc := range cases {
-		req := Request{Principal: tc.principal, Path: []string{"oauthdrive", "add"}, Rule: gate{contracts.RoleOperator, contracts.SessionAsks, contracts.SessionAsks, contracts.LevelWrite}.rule()}
+		req := Request{Principal: tc.principal, Path: []string{"oauthdrive", "add"}, Rule: gate{contracts.RoleOperator, command.SessionAsks, command.SessionAsks, contracts.LevelWrite}.rule()}
 		if runs, why := Decide(req, tc.role); runs != tc.runs {
 			t.Errorf("%+v runs an oauth sign in = %v, want %v: %+v", tc.role, runs, tc.runs, why)
 		}
@@ -509,7 +510,7 @@ func TestOnlyOwnerAndOperatorRunAnOAuthSignIn(t *testing.T) {
 }
 
 func TestDeclaredPluginVerbKeepsTheRoleRule(t *testing.T) {
-	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"channel", "read"}, Contributed: true, Rule: operatorRuleAt(contracts.LevelRead, contracts.SessionAll)}
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"channel", "read"}, Contributed: true, Rule: operatorRuleAt(contracts.LevelRead, command.SessionAll)}
 	if ok, why := Decide(r, Agent()); !ok {
 		t.Fatalf("agent refused a declared plugin verb: %+v", why)
 	}
@@ -520,7 +521,7 @@ func TestDeclaredPluginVerbKeepsTheRoleRule(t *testing.T) {
 }
 
 func TestAPluginVerbDeclaredAdminIsRefusedToSessionsWhateverItsName(t *testing.T) {
-	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"fakeplug", "wipe"}, Contributed: true, Rule: operatorRuleAt(contracts.LevelAdmin, contracts.SessionNever)}
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"fakeplug", "wipe"}, Contributed: true, Rule: operatorRuleAt(contracts.LevelAdmin, command.SessionNever)}
 	for _, role := range []Holder{Agent(), Steward()} {
 		if ok, why := Decide(r, role); ok {
 			t.Fatalf("%s ran a plugin verb declared admin: %+v", role, why)
@@ -535,11 +536,11 @@ func TestAPluginVerbDeclaredAdminIsRefusedToSessionsWhateverItsName(t *testing.T
 }
 
 func agentRule() Rule {
-	return Rule{Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: contracts.SessionAll}
+	return Rule{Role: contracts.RoleMember, Level: contracts.LevelWrite, Sessions: command.SessionAll}
 }
 
 func readRule() Rule {
-	return Rule{Role: contracts.RoleViewer, Level: contracts.LevelRead, Sessions: contracts.SessionAll, Stewards: contracts.SessionAll}
+	return Rule{Role: contracts.RoleViewer, Level: contracts.LevelRead, Sessions: command.SessionAll, Stewards: command.SessionAll}
 }
 
 func decideReadAt(role Holder, level contracts.Level) (bool, Refusal) {
@@ -550,7 +551,7 @@ func decideReadAt(role Holder, level contracts.Level) (bool, Refusal) {
 
 func TestAnAdministerDeclarationRunsForOwnerOperatorAndSteward(t *testing.T) {
 	for _, role := range []Holder{Human(RoleOwner), Human(RoleOperator), Steward()} {
-		if ok, why := Decide(Request{Principal: Principal{ID: "chat:1"}, Path: []string{"session", "watch"}, Rule: operatorRuleAt(contracts.LevelAdmin, contracts.SessionAll)}, role); !ok {
+		if ok, why := Decide(Request{Principal: Principal{ID: "chat:1"}, Path: []string{"session", "watch"}, Rule: operatorRuleAt(contracts.LevelAdmin, command.SessionAll)}, role); !ok {
 			t.Fatalf("%s refused a verb declared administer: %+v", role, why)
 		}
 	}
@@ -592,7 +593,7 @@ func TestAnUndeclaredLevelIsRefusedToEveryRole(t *testing.T) {
 }
 
 func TestALevelAloneGrantsNothing(t *testing.T) {
-	ok, why := Decide(Request{Principal: Principal{ID: "chat:1"}, Path: []string{"memory", "record"}, Rule: Rule{Role: contracts.RoleMember, Level: contracts.LevelRead, Sessions: contracts.SessionAll}}, Human(RoleViewer))
+	ok, why := Decide(Request{Principal: Principal{ID: "chat:1"}, Path: []string{"memory", "record"}, Rule: Rule{Role: contracts.RoleMember, Level: contracts.LevelRead, Sessions: command.SessionAll}}, Human(RoleViewer))
 	want := Refusal{Kind: RefusalNeedsRole, Verb: "memory record", Principal: "chat:1", Held: Human(RoleViewer), Needed: RoleMember}
 	if ok || why != want {
 		t.Fatalf("a viewer recorded memory on a read level: ok=%v %+v, want %+v", ok, why, want)
@@ -713,7 +714,7 @@ func TestAMountedLeafWithoutResourceIsJudgedAtTheLevelOfItsEffectUnlessItIsSelf(
 		{"viewer writes", Human(RoleViewer), "", Rule{Role: contracts.RoleViewer, Level: contracts.LevelWrite}, false},
 		{"viewer writes on itself", Human(RoleViewer), "", Rule{Role: contracts.RoleViewer, Level: contracts.LevelWrite, Self: true}, true},
 		{"member administers", Human(RoleMember), "", Rule{Role: contracts.RoleMember, Level: contracts.LevelAdmin}, false},
-		{"session administers", Agent(), "revue", Rule{Role: contracts.RoleViewer, Sessions: contracts.SessionAll, Level: contracts.LevelAdmin}, false},
+		{"session administers", Agent(), "revue", Rule{Role: contracts.RoleViewer, Sessions: command.SessionAll, Level: contracts.LevelAdmin}, false},
 	}
 	for _, tc := range cases {
 		request := Request{Principal: Principal{ID: "chat:1", Session: tc.session}, Path: []string{"acme", "leaf"}, Rule: tc.rule}

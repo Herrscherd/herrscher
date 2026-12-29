@@ -4,7 +4,7 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 )
 
@@ -13,7 +13,7 @@ const forgeAbsoluteQuotaFloor = 100
 // ForgeReport is the report of a connected forge: healthy when the connection
 // answers, whether or not it names an account, and degraded when the rate limit
 // it reports is nearly spent.
-func ForgeReport(connection contracts.ForgeConnection) contracts.ProbeReport {
+func ForgeReport(connection forge.Connection) contracts.ProbeReport {
 	if knownQuota(connection.RateLimit) && connection.RateLimit.Remaining < forgeAbsoluteQuotaFloor {
 		return contracts.ProbeReport{State: contracts.HealthDegraded, Detail: contracts.Notice{Code: contracts.CodeHealthRateLimited}}
 	}
@@ -28,11 +28,11 @@ func ForgeReport(connection contracts.ForgeConnection) contracts.ProbeReport {
 // limit are down, and any other failure is unreachable. The measured facts carry the time
 // the rate limit lifts when the forge refused the call for its rate limit.
 func ForgeFailure(err error) (contracts.ProbeReport, Measured) {
-	var limited *contracts.ForgeRateLimitedError
+	var limited *forge.RateLimitedError
 	switch {
-	case errors.Is(err, contracts.ErrForgeNotConnected):
+	case errors.Is(err, forge.ErrNotConnected):
 		return contracts.ProbeReport{State: contracts.HealthDegraded, Detail: contracts.Notice{Code: contracts.CodeHealthNotLoggedIn}, Remedy: connectRemedy()}, Measured{}
-	case errors.Is(err, contracts.ErrForgeUnauthorized):
+	case errors.Is(err, forge.ErrUnauthorized):
 		return contracts.ProbeReport{State: contracts.HealthDown, Detail: contracts.Notice{Code: contracts.CodeHealthCredentialsRefused}, Remedy: connectRemedy()}, Measured{}
 	case errors.As(err, &limited):
 		return contracts.ProbeReport{State: contracts.HealthDown, Detail: contracts.Notice{Code: contracts.CodeHealthRateLimited}}, Measured{ForgeReset: limited.Reset}
@@ -56,14 +56,14 @@ func WithRepoAccess(report contracts.ProbeReport, repo string, err error) contra
 }
 
 // QuotaOf is the quota a forge reported, or nil when it reported none.
-func QuotaOf(limit contracts.ForgeRateLimit) *Quota {
+func QuotaOf(limit forge.RateLimit) *Quota {
 	if !knownQuota(limit) {
 		return nil
 	}
 	return &Quota{Remaining: limit.Remaining, Reset: limit.Reset}
 }
 
-func knownQuota(limit contracts.ForgeRateLimit) bool {
+func knownQuota(limit forge.RateLimit) bool {
 	return limit.Remaining != 0 || !limit.Reset.IsZero()
 }
 

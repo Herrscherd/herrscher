@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
@@ -39,7 +39,7 @@ func TestARequestToAddFromATerminalNamesItsCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := connectors.AddRequest{Name: name, Kind: contracts.ConnectorKind{Name: connectorstest.KindKeyed}}
+	request := connectors.AddRequest{Name: name, Kind: connector.Kind{Name: connectorstest.KindKeyed}}
 	if err := (operator{family: family.Family}).Ask("s1", request); !errors.Is(err, family.voice.unheard) {
 		t.Fatalf("Ask = %v, want the reason nobody heard it", err)
 	}

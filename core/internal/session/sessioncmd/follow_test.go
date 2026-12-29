@@ -5,9 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/following"
@@ -38,7 +37,7 @@ func (f *fakeFollowers) Adopt(_ context.Context, asked following.Adoption) (foll
 
 func (f *fakeFollowers) run(t *testing.T, lang i18n.Language, args ...string) (string, error) {
 	t.Helper()
-	return dispatch(t.Context(), t, func(messages *clitext.Messages, name naming) []contracts.Command {
+	return dispatch(t.Context(), t, func(messages *clitext.Messages, name naming) []command.Command {
 		return Follows(name, FollowNeeds{Messages: messages, Language: speaking(lang), Followers: f})
 	}, lang, args...)
 }

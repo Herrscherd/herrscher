@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -95,7 +96,7 @@ func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *c
 	return follow.run(ctx, subscribe)
 }
 
-func watchOptionsFrom(input contracts.Input) watchOptions {
+func watchOptionsFrom(input command.Input) watchOptions {
 	return watchOptions{
 		name:      input.Get(host.SessionWatchParamName),
 		since:     optionalValue(input, host.SessionWatchParamSince),
@@ -105,7 +106,7 @@ func watchOptionsFrom(input contracts.Input) watchOptions {
 	}
 }
 
-func optionalValue(input contracts.Input, name string) *string {
+func optionalValue(input command.Input, name string) *string {
 	value, given := input.Lookup(name)
 	if !given {
 		return nil
@@ -113,7 +114,7 @@ func optionalValue(input contracts.Input, name string) *string {
 	return &value
 }
 
-func blankWatchFlag(input contracts.Input) string {
+func blankWatchFlag(input command.Input) string {
 	for _, name := range []string{host.SessionWatchParamSince, host.SessionWatchParamHistory, host.SessionWatchParamSinceTurn} {
 		if value, given := input.Lookup(name); given && value == "" {
 			return "--" + name

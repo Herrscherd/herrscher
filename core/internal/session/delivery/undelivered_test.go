@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func fillNoticeQueue(driver *Delivery) {
@@ -42,7 +42,7 @@ func undeliveredCountsIn(events []contracts.Event) []int {
 
 func TestNoticesDroppedOnAFullQueueFromNotifyGatewaysAreReportedOnceWithTheirTotal(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	fillNoticeQueue(driver)
 	for range 5 {
 		driver.Notify(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
@@ -56,7 +56,7 @@ func TestNoticesDroppedOnAFullQueueFromNotifyGatewaysAreReportedOnceWithTheirTot
 
 func TestNoticesDroppedOnAFullQueueFromTellAllGatewaysAreReportedOnceWithTheirTotal(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	fillNoticeQueue(driver)
 	for range 3 {
 		driver.Tell(t.Context(), contracts.Notice{Code: contracts.CodeCompacted})
@@ -69,7 +69,7 @@ func TestNoticesDroppedOnAFullQueueFromTellAllGatewaysAreReportedOnceWithTheirTo
 
 func TestEventsWithTextDroppedOnAFullRelayQueueAreReportedOnceWithTheirTotal(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	fillRelayQueue(driver, gateway)
 	for range 4 {
 		driver.Relay(t.Context(), contracts.Event{Body: contracts.ReplyEvent{Text: "bonjour"}})
@@ -83,7 +83,7 @@ func TestEventsWithTextDroppedOnAFullRelayQueueAreReportedOnceWithTheirTotal(t *
 
 func TestAnEventWithoutTextDroppedOnAFullRelayQueueIsNotCounted(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	fillRelayQueue(driver, gateway)
 	driver.Relay(t.Context(), contracts.Event{Body: contracts.ThinkingEvent{}})
 	driver.flushUndelivered(t.Context())
@@ -94,7 +94,7 @@ func TestAnEventWithoutTextDroppedOnAFullRelayQueueIsNotCounted(t *testing.T) {
 
 func TestPendingUndeliveredNoticesAreReportedAtTheStopOnce(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	fillNoticeQueue(driver)
 	for range 2 {
 		driver.Notify(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
@@ -108,7 +108,7 @@ func TestPendingUndeliveredNoticesAreReportedAtTheStopOnce(t *testing.T) {
 
 func TestAnUndeliveredNoticeAfterTheStopIsLoggedAndNotEmitted(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	driver.Stop(t.Context())
 	driver.countUndelivered(roomAt(0, gateway), 1)
 	if got := undeliveredCountsOf(gateway); len(got) != 0 {
@@ -118,7 +118,7 @@ func TestAnUndeliveredNoticeAfterTheStopIsLoggedAndNotEmitted(t *testing.T) {
 
 func TestAProjectChangeDroppedOnBothFullQueuesIsReportedOnceAsTwo(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	fillNoticeQueue(driver)
 	fillRelayQueue(driver, gateway)
 	driver.Tell(t.Context(), contracts.Notice{Code: contracts.CodeSessionProjectSet})
@@ -131,7 +131,7 @@ func TestAProjectChangeDroppedOnBothFullQueuesIsReportedOnceAsTwo(t *testing.T) 
 
 func TestAProjectChangeWithTheNoticeQueuedAndTheRelayFullIsCountedOnce(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	fillRelayQueue(driver, gateway)
 	driver.Tell(t.Context(), contracts.Notice{Code: contracts.CodeSessionProjectSet})
 	driver.Relay(t.Context(), contracts.Event{Body: contracts.ProjectEvent{Project: "lib"}})
@@ -146,7 +146,7 @@ func TestAProjectChangeWithTheNoticeQueuedAndTheRelayFullIsCountedOnce(t *testin
 
 func TestAProjectChangeWithTheNoticeFullAndTheRelayQueuedIsCountedOnce(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	fillNoticeQueue(driver)
 	driver.Tell(t.Context(), contracts.Notice{Code: contracts.CodeSessionProjectSet})
 	driver.Relay(t.Context(), contracts.Event{Body: contracts.ProjectEvent{Project: "lib"}})
@@ -162,7 +162,7 @@ func TestAProjectChangeWithTheNoticeFullAndTheRelayQueuedIsCountedOnce(t *testin
 func TestAStopBoundsAnUndeliveredReportToAGatewayThatDoesNotTakeIt(t *testing.T) {
 	gateway := &blockingNoticeGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
 	t.Cleanup(func() { close(gateway.gate) })
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	fillNoticeQueue(driver)
 	driver.Notify(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
 
@@ -181,7 +181,7 @@ func TestAStopBoundsAnUndeliveredReportToAGatewayThatDoesNotTakeIt(t *testing.T)
 func TestAFlushDoesNotBlockOnAGatewayThatDoesNotTakeTheReport(t *testing.T) {
 	gateway := &blockingNoticeGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
 	t.Cleanup(func() { close(gateway.gate) })
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	fillNoticeQueue(driver)
 	driver.Notify(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
 
@@ -213,7 +213,7 @@ func TestAStalledStopLogsTheTimeoutAndAfterwardsEmitsNothingMore(t *testing.T) {
 	gateway := &countingStallGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
 	t.Cleanup(func() { close(gateway.gate) })
 	var logs bytes.Buffer
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	driver.log = slog.New(slog.NewTextHandler(&logs, nil))
 	fillNoticeQueue(driver)
 	driver.Notify(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)

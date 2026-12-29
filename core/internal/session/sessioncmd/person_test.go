@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -109,12 +110,12 @@ func sessionVerb(t *testing.T, h *stage, verb string) authz.Verb {
 		t.Fatal(err)
 	}
 	const session = "session"
-	family, err := contracts.ParseName(session)
+	family, err := command.ParseName(session)
 	if err != nil {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Mount(contracts.Native(), contracts.Family(family, contracts.RoleOperator, leaves...)); err != nil {
+	if err := reg.Mount(command.Native(), command.Family(family, contracts.RoleOperator, leaves...)); err != nil {
 		t.Fatal(err)
 	}
 	return reg.Index().Verb([]string{session, verb})

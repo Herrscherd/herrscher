@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
@@ -14,24 +15,24 @@ import (
 func operatorReg(t *testing.T, ran *[]string) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	local := func(name string) func(context.Context, contracts.Input) (contracts.Result, error) {
-		return func(context.Context, contracts.Input) (contracts.Result, error) {
+	local := func(name string) func(context.Context, command.Input) (contracts.Result, error) {
+		return func(context.Context, command.Input) (contracts.Result, error) {
 			*ran = append(*ran, name)
 			return contracts.DataResult("local " + name), nil
 		}
 	}
-	nodes := []contracts.TreeNode{
-		contracts.Family(
+	nodes := []command.TreeNode{
+		command.Family(
 			mustName(t, "session"), contracts.RoleOperator,
-			contracts.Leaf(mustName(t, "close"), contracts.EffectWrite, local("close")).Param("name", "session name", true).Param("force", "kill it", false),
-			contracts.Leaf(mustName(t, "seed"), contracts.EffectWrite, local("seed")).Param("name", "session name", true).Param("task", "opening task", true).Daemon(contracts.DaemonNone),
-		).Daemon(contracts.DaemonIfRunning),
-		contracts.Family(mustName(t, "host"), contracts.RoleOperator, contracts.Leaf(mustName(t, "add"), contracts.EffectWrite, local("host add")).Param("name", "host name", true)).Daemon(contracts.DaemonIfRunning),
-		contracts.Family(mustName(t, "approve"), contracts.RoleOperator, contracts.Leaf(mustName(t, "list"), contracts.EffectRead, local("approve list"))).Daemon(contracts.DaemonIfRunning),
-		contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "record"), contracts.EffectWrite, local("record")).Param("key", "node key", true)).Daemon(contracts.DaemonNone),
+			command.Leaf(mustName(t, "close"), contracts.EffectWrite, local("close")).Param("name", "session name", true).Param("force", "kill it", false),
+			command.Leaf(mustName(t, "seed"), contracts.EffectWrite, local("seed")).Param("name", "session name", true).Param("task", "opening task", true).Daemon(command.DaemonNone),
+		).Daemon(command.DaemonIfRunning),
+		command.Family(mustName(t, "host"), contracts.RoleOperator, command.Leaf(mustName(t, "add"), contracts.EffectWrite, local("host add")).Param("name", "host name", true)).Daemon(command.DaemonIfRunning),
+		command.Family(mustName(t, "approve"), contracts.RoleOperator, command.Leaf(mustName(t, "list"), contracts.EffectRead, local("approve list"))).Daemon(command.DaemonIfRunning),
+		command.Family(mustName(t, "memory"), contracts.RoleOperator, command.Leaf(mustName(t, "record"), contracts.EffectWrite, local("record")).Param("key", "node key", true)).Daemon(command.DaemonNone),
 	}
 	for _, node := range nodes {
-		if err := reg.Mount(contracts.Native(), node); err != nil {
+		if err := reg.Mount(command.Native(), node); err != nil {
 			t.Fatalf("Mount: %v", err)
 		}
 	}
@@ -183,10 +184,10 @@ func TestSeedAndOtherNamespacesAreLeftAlone(t *testing.T) {
 func TestTheWholeInvocationSurvivesTheTrip(t *testing.T) {
 	var sent []string
 	reg := cli.NewRegistry(clitext.NewMessages())
-	create := contracts.Leaf(mustName(t, "create"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }).
+	create := command.Leaf(mustName(t, "create"), contracts.EffectWrite, func(context.Context, command.Input) (contracts.Result, error) { return contracts.Result{}, nil }).
 		Param("name", "session name", true).
 		ValueParam("model", "model id", false)
-	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, "session"), contracts.RoleOperator, create).Daemon(contracts.DaemonIfRunning)); err != nil {
+	if err := reg.Mount(command.Native(), command.Family(mustName(t, "session"), contracts.RoleOperator, create).Daemon(command.DaemonIfRunning)); err != nil {
 		t.Fatalf("Mount: %v", err)
 	}
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, _ string, argv []string) (string, bool, error) {

@@ -5,28 +5,29 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestANativeSkillBackendDeclaresTheLibraryRootSetting(t *testing.T) {
-	var native []contracts.Plugin
-	for _, plugin := range contracts.Default.Plugins() {
-		if plugin.Manifest.Category != contracts.CategoryBackend {
+	var native []plugin.Plugin
+	for _, declared := range plugin.Default.Plugins() {
+		if declared.Manifest.Category != contracts.CategoryBackend {
 			continue
 		}
-		if plugin.Declaration == nil || plugin.Declaration.SkillsDir == "" {
+		if declared.Declaration == nil || declared.Declaration.SkillsDir == "" {
 			continue
 		}
-		native = append(native, plugin)
+		native = append(native, declared)
 	}
 	if len(native) == 0 {
 		t.Fatal("no backend declares a skills directory, so no session can receive the library")
 	}
-	for _, plugin := range native {
-		hasRoot := slices.ContainsFunc(plugin.Manifest.Config, func(s contracts.Setting) bool {
+	for _, declared := range native {
+		hasRoot := slices.ContainsFunc(declared.Manifest.Config, func(s contracts.Setting) bool {
 			return s.Key == "library-root"
 		})
 		if !hasRoot {
-			t.Fatalf("backend %s declares a skills directory but no library-root setting: its sessions cannot be handed the skill library", plugin.Manifest.Kind)
+			t.Fatalf("backend %s declares a skills directory but no library-root setting: its sessions cannot be handed the skill library", declared.Manifest.Kind)
 		}
 	}
 }

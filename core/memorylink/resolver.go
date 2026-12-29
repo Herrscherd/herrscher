@@ -11,8 +11,9 @@ import (
 	"github.com/nats-io/nats.go"
 	"google.golang.org/grpc/credentials"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -48,7 +49,7 @@ type Resolver struct {
 	retryAttempts  int
 	retryBudget    time.Duration
 	attemptTimeout time.Duration
-	dialMemory     func(context.Context) (contracts.Memory, error)
+	dialMemory     func(context.Context) (memory.Memory, error)
 	keepListening  func(listening)
 	now            func() time.Time
 	sleep          func(time.Duration) <-chan time.Time
@@ -137,25 +138,25 @@ func (r *Resolver) warnRejectedAnnouncement(err error) {
 // Memory resolves the first registered memory plugin. Local: call the factory.
 // Remote: dial a gRPC proxy via NATS announcements, retried within a deadline.
 // Returns (nil, false, nil) when none is registered: memory stays optional.
-func (r *Resolver) Memory(ctx context.Context, plugins []contracts.Plugin, getenv func(string) string) (contracts.Memory, bool, error) {
+func (r *Resolver) Memory(ctx context.Context, plugins []plugin.Plugin, getenv func(string) string) (memory.Memory, bool, error) {
 	for idx := range plugins {
-		plugin := plugins[idx]
-		if plugin.Memory == nil {
+		declared := plugins[idx]
+		if declared.Memory == nil {
 			continue
 		}
 		if r.remote {
 			return resolved(r.dialMemoryWithRetry(ctx))
 		}
-		cfg, err := contracts.Resolve(plugin.Manifest.Config, getenv)
+		cfg, err := plugin.Resolve(declared.Manifest.Config, getenv)
 		if err != nil {
 			return nil, false, err
 		}
-		return resolved(plugin.Memory(ctx, cfg))
+		return resolved(declared.Memory(ctx, cfg))
 	}
 	return nil, false, nil
 }
 
-func resolved(mem contracts.Memory, err error) (contracts.Memory, bool, error) {
+func resolved(mem memory.Memory, err error) (memory.Memory, bool, error) {
 	return mem, err == nil, err
 }
 
@@ -193,7 +194,7 @@ func (e *ResolveError) Unwrap() error {
 	return e.Err
 }
 
-func (r *Resolver) dialMemoryWithRetry(ctx context.Context) (contracts.Memory, error) {
+func (r *Resolver) dialMemoryWithRetry(ctx context.Context) (memory.Memory, error) {
 	start := r.now()
 	backoff := &obs.Backoff{Base: retryBackoffBase, Factor: backoffFactor, Max: retryBackoffMax, Jitter: retryJitter}
 	var lastErr error
@@ -253,7 +254,7 @@ func (r *Resolver) addrAllowed(addr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-func (r *Resolver) dialRemoteMemoryOnce(ctx context.Context) (contracts.Memory, error) {
+func (r *Resolver) dialRemoteMemoryOnce(ctx context.Context) (memory.Memory, error) {
 	watch, stop, err := r.watchAnnouncements()
 	if err != nil {
 		return nil, err

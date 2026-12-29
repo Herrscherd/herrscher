@@ -13,6 +13,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
@@ -32,7 +33,7 @@ func quickResolver(t *testing.T, natsURL string) *Resolver {
 }
 
 func vaultHolding(key string) *fakeMemory {
-	return &fakeMemory{nodes: map[string]contracts.Node{key: {Key: key, Kind: contracts.KindSkill}}}
+	return &fakeMemory{nodes: map[string]memory.Node{key: {Key: key, Kind: memory.KindSkill}}}
 }
 
 func announcedAt(instance, addr string) transport.Announcement {
@@ -89,7 +90,7 @@ func TestTwoAnnouncedMemoriesAreRefused(t *testing.T) {
 			resolver := quickResolver(t, natsURL)
 			resolver.settle = AnnounceInterval
 			var dials int
-			resolver.dialMemory = func(ctx context.Context) (contracts.Memory, error) {
+			resolver.dialMemory = func(ctx context.Context) (memory.Memory, error) {
 				dials++
 				return resolver.dialRemoteMemoryOnce(ctx)
 			}
@@ -111,7 +112,7 @@ func TestTheLogNamesTheTwoMemoriesRefused(t *testing.T) {
 	resolver := quickResolver(t, "")
 	var logged bytes.Buffer
 	resolver.log = obs.NewLogger(&logged, slog.LevelInfo)
-	resolver.dialMemory = func(context.Context) (contracts.Memory, error) {
+	resolver.dialMemory = func(context.Context) (memory.Memory, error) {
 		return nil, resolver.rivalMemories(rivals{first: announcer{instance: localInstance}, second: announcer{instance: farInstance}})
 	}
 	if _, _, err := resolver.Memory(t.Context(), remotePlugin(), func(string) string { return "" }); !errors.Is(err, errRivalMemories) {

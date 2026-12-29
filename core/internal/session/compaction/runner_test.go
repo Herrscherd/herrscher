@@ -6,15 +6,15 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func TestTheStagesRunInOrderWithTheRequestOfTheSession(t *testing.T) {
@@ -31,7 +31,7 @@ func TestTheStagesRunInOrderWithTheRequestOfTheSession(t *testing.T) {
 	if !slices.Equal(order, []string{"oak", "backend"}) {
 		t.Fatalf("stages ran as %v, want oak then the backend", order)
 	}
-	want := contracts.CompactRequest{
+	want := backend.CompactRequest{
 		Session: contracts.SessionInfo{
 			Name: sessionName, Incarnation: "inc-1", Backend: backendfixture.Kind,
 			AutoCompactPercent: 80, ContextWindow: windowTokens, Language: i18n.French,
@@ -69,7 +69,7 @@ func TestACompactionIsRunningOnlyWhileItsStagesRun(t *testing.T) {
 func TestTheEventsCarryTheTokensOnlyWhenTheyAreMeasured(t *testing.T) {
 	tests := []struct {
 		name   string
-		result contracts.CompactResult
+		result backend.CompactResult
 		want   int
 	}{
 		{name: "measured", result: measured(20_000), want: 20_000},
@@ -115,7 +115,7 @@ func TestABackendWithoutCompactorIsRefusedBeforeItIsAsked(t *testing.T) {
 
 func TestTheSupportOfABackendIsReadFromItsManifest(t *testing.T) {
 	settings := settingsOf(80)
-	settings.Backends = []contracts.Plugin{
+	settings.Backends = []plugin.Plugin{
 		backendPlugin("cedar", contracts.Capabilities{Compactor: true}),
 		backendPlugin(backendfixture.Kind, contracts.Capabilities{}),
 	}
@@ -183,7 +183,7 @@ func TestAStageReadsAndPrunesTheHistoryOfTheSession(t *testing.T) {
 func TestAStageGetsNoEditorWhenTheBackendDeclaresNone(t *testing.T) {
 	stage := leaving(0)
 	settings := settingsOf(80, oakPlugin(stage))
-	settings.Backends = []contracts.Plugin{backendPlugin(backendfixture.Kind, contracts.Capabilities{Compactor: true})}
+	settings.Backends = []plugin.Plugin{backendPlugin(backendfixture.Kind, contracts.Capabilities{Compactor: true})}
 	fixture := newRunnerFixture(t, settings, &fakeBridge{})
 	fixture.Manual(t.Context())
 	if editor := stage.requests[0].History; editor != nil {

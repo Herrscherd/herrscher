@@ -15,6 +15,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
@@ -137,11 +138,11 @@ type Session struct {
 	PullRequestState        contracts.PullRequestState `json:"pullRequestState,omitempty"`
 	PullRequestDraft        bool                       `json:"pullRequestDraft,omitempty"`
 	PullRequestURL          string                     `json:"pullRequestUrl,omitempty"`
-	PullRequestRevision     contracts.Revision         `json:"pullRequestRevision,omitempty"`
+	PullRequestRevision     contractsforge.Revision    `json:"pullRequestRevision,omitempty"`
 	PullRequestHeadSHA      string                     `json:"pullRequestHeadSha,omitempty"`
-	PullRequestMerge        contracts.MergeState       `json:"pullRequestMerge,omitempty"`
+	PullRequestMerge        contractsforge.MergeState  `json:"pullRequestMerge,omitempty"`
 	PullRequestChecks       contracts.ChecksState      `json:"pullRequestChecks,omitempty"`
-	PullRequestLatestReview contracts.ReviewID         `json:"pullRequestLatestReview,omitempty"`
+	PullRequestLatestReview contractsforge.ReviewID    `json:"pullRequestLatestReview,omitempty"`
 	PullRequestAuthor       string                     `json:"pullRequestAuthor,omitempty"`
 	PullRequestAdded        *int                       `json:"pullRequestAdded,omitempty"`
 	PullRequestRemoved      *int                       `json:"pullRequestRemoved,omitempty"`
@@ -168,7 +169,7 @@ type Session struct {
 	Parent string   `json:"parent,omitempty"`
 	MCPOff []string `json:"mcpOff,omitempty"`
 
-	// Budget caps (0 = uncapped), persisted from contracts.CreateSession.
+	// Budget caps (0 = uncapped), persisted from gateway.CreateSession.
 	CostCap        float64      `json:"cost_cap,omitempty"`
 	TokenCap       uint64       `json:"token_cap,omitempty"`
 	CompactPercent *int         `json:"compact_percent,omitempty"`

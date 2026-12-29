@@ -4,9 +4,10 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 )
 
-func jsonArgs(kv ...string) contracts.Input {
+func jsonArgs(kv ...string) command.Input {
 	in := args(kv...)
 	in.JSON = true
 	return in

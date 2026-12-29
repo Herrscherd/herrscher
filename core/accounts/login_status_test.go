@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type identityReader struct {
@@ -32,7 +32,7 @@ func TestConnectedAccountNamesItsLogin(t *testing.T) {
 }
 
 func TestConnectedAccountWithoutANamedLoginHasNone(t *testing.T) {
-	for name, identity := range map[string]contracts.LoginIdentityReader{
+	for name, identity := range map[string]backend.LoginIdentityReader{
 		"no identity reader": nil,
 		"output names none":  identityReader{login: "ghost@example.com", named: false},
 	} {

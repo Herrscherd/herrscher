@@ -5,12 +5,13 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 )
 
 type leafFacts struct {
 	verb         string
 	role         contracts.Role
-	sessions     contracts.SessionAccess
+	sessions     command.SessionAccess
 	effect       contracts.Effect
 	resource     contracts.Resource
 	reachesAll   bool
@@ -19,7 +20,7 @@ type leafFacts struct {
 }
 
 func TestTheLeavesDeclareTheirFacts(t *testing.T) {
-	const operator, member, never = contracts.RoleOperator, contracts.RoleMember, contracts.SessionNever
+	const operator, member, never = contracts.RoleOperator, contracts.RoleMember, command.SessionNever
 	want := []leafFacts{
 		{verb: verbList, role: operator, sessions: never, effect: contracts.EffectRead, reachesAll: true, params: []string{paramShared}},
 		{verb: verbLog, role: operator, sessions: never, effect: contracts.EffectRead, params: []string{paramRef, paramLimit, paramGroup}},
@@ -30,7 +31,7 @@ func TestTheLeavesDeclareTheirFacts(t *testing.T) {
 		{verb: verbMove, role: member, sessions: never, effect: contracts.EffectWrite, resource: resource, params: []string{paramTo}},
 		{verb: verbShare, role: member, sessions: never, effect: contracts.EffectWrite, resource: resource, params: []string{paramAccess}},
 		{verb: verbUnshare, role: member, sessions: never, effect: contracts.EffectWrite, resource: resource},
-		{verb: verbRequest, role: member, sessions: contracts.SessionAll, effect: contracts.EffectSend, resource: resource, params: []string{paramRef, paramAccess}},
+		{verb: verbRequest, role: member, sessions: command.SessionAll, effect: contracts.EffectSend, resource: resource, params: []string{paramRef, paramAccess}},
 	}
 	d := newDesk(t)
 	for _, leaf := range want {
@@ -45,7 +46,7 @@ func (d *desk) requireFacts(leaf leafFacts) {
 	if !ok {
 		d.t.Fatalf("connection %s is not mounted", leaf.verb)
 	}
-	if facts.Role != leaf.role || facts.Sessions != leaf.sessions || facts.Stewards != contracts.SessionNever {
+	if facts.Role != leaf.role || facts.Sessions != leaf.sessions || facts.Stewards != command.SessionNever {
 		d.t.Errorf("connection %s: role %v, sessions %v, stewards %v; want %v, %v, never", leaf.verb, facts.Role, facts.Sessions, facts.Stewards, leaf.role, leaf.sessions)
 	}
 	if facts.Effect != leaf.effect || facts.Resource != leaf.resource || facts.SessionParam != leaf.sessionParam {
@@ -54,7 +55,7 @@ func (d *desk) requireFacts(leaf leafFacts) {
 	if facts.Reach.All() != leaf.reachesAll {
 		d.t.Errorf("connection %s: reach %v, want every interface: %v", leaf.verb, facts.Reach, leaf.reachesAll)
 	}
-	if !facts.Announced || facts.Plugins || facts.StateLocked || facts.Daemon != contracts.DaemonNone || facts.Self {
+	if !facts.Announced || facts.Plugins || facts.StateLocked || facts.Daemon != command.DaemonNone || facts.Self {
 		d.t.Errorf("connection %s: announced %v, plugins %v, daemon %v, self %v; want announced, no plugins, no daemon, not self", leaf.verb, facts.Announced, facts.Plugins, facts.Daemon, facts.Self)
 	}
 	var params []string
@@ -67,7 +68,7 @@ func (d *desk) requireFacts(leaf leafFacts) {
 	if !slices.Equal(params, leaf.params) {
 		d.t.Errorf("connection %s: params %v, want %v", leaf.verb, params, leaf.params)
 	}
-	if bound := reg.DeclaredBound(path); bound != contracts.DefaultBound {
-		d.t.Errorf("connection %s: bound %v, want the default %v: its own work is local", leaf.verb, bound, contracts.DefaultBound)
+	if bound := reg.DeclaredBound(path); bound != command.DefaultBound {
+		d.t.Errorf("connection %s: bound %v, want the default %v: its own work is local", leaf.verb, bound, command.DefaultBound)
 	}
 }

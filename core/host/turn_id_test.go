@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -25,7 +26,7 @@ func TestTurnRecordsUserAndAssistantWithTheTurnID(t *testing.T) {
 	agent := newStandInAgent()
 	d := testDriver(driverNeeds{
 		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
+		following: followedBy(plugin.GatewaySet{Gateway: gateway, Reader: gateway}),
 		link:      agent.link(),
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
 		sink:      sessionSink{Transcript: func(e transcripts.Entry) error { entries = append(entries, e); return nil }},

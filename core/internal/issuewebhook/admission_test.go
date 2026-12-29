@@ -10,8 +10,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 )
@@ -22,7 +21,7 @@ const (
 )
 
 type fakeTrigger struct {
-	served  contracts.ForgeRepoRef
+	served  forge.RepoRef
 	refusal error
 	hold    chan struct{}
 	offered atomic.Int32
@@ -34,9 +33,9 @@ func servingTrigger(t *testing.T) *fakeTrigger {
 	return &fakeTrigger{served: parsedRepo(t, servedRepo)}
 }
 
-func (f *fakeTrigger) Serves(repo contracts.ForgeRepoRef) bool { return f.served.SameRepo(repo) }
+func (f *fakeTrigger) Serves(repo forge.RepoRef) bool { return f.served.SameRepo(repo) }
 
-func (f *fakeTrigger) Offer(contracts.ForgeRepoRef, contracts.Issue, []string) (func(context.Context) error, error) {
+func (f *fakeTrigger) Offer(forge.RepoRef, forge.Issue, []string) (func(context.Context) error, error) {
 	if f.hold != nil {
 		<-f.hold
 	}
@@ -50,9 +49,9 @@ func (f *fakeTrigger) Offer(contracts.ForgeRepoRef, contracts.Issue, []string) (
 	}, nil
 }
 
-func parsedRepo(t *testing.T, repo string) contracts.ForgeRepoRef {
+func parsedRepo(t *testing.T, repo string) forge.RepoRef {
 	t.Helper()
-	parsed, err := contracts.ParseRepoRef(repo)
+	parsed, err := forge.ParseRepoRef(repo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,11 +61,11 @@ func parsedRepo(t *testing.T, repo string) contracts.ForgeRepoRef {
 func announcedOn(t *testing.T, repo string) Event {
 	t.Helper()
 	parsed := parsedRepo(t, repo)
-	ref, err := contracts.NewIssueRef(parsed, 7)
+	ref, err := forge.NewIssueRef(parsed, 7)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Event{Repo: parsed, Issue: contracts.Issue{Ref: ref}, Texts: []string{"body"}}
+	return Event{Repo: parsed, Issue: forge.Issue{Ref: ref}, Texts: []string{"body"}}
 }
 
 func admissionTo(trigger Trigger) *admission {

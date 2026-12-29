@@ -6,23 +6,23 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
 )
 
-func (r *Runner) stages(names []string, notes stageNotes) ([]contracts.CompactStage, error) {
+func (r *Runner) stages(names []string, notes stageNotes) ([]backend.CompactStage, error) {
 	if err := r.Supported(); err != nil {
 		return nil, err
 	}
-	stages := make([]contracts.CompactStage, 0, len(names))
+	stages := make([]backend.CompactStage, 0, len(names))
 	for _, name := range names {
-		var compactor contracts.Compactor = backendStage{runner: r}
-		if name != contracts.CompactStageBackend {
+		var compactor backend.Compactor = backendStage{runner: r}
+		if name != backend.CompactStageBackend {
 			compactor = historyStage{compactor: r.needs.Policy.plugins[name], history: r.history()}
 		}
-		stages = append(stages, contracts.CompactStage{Name: name, Compactor: recordedStage{name: name, compactor: compactor, notes: notes, now: r.needs.Now}})
+		stages = append(stages, backend.CompactStage{Name: name, Compactor: recordedStage{name: name, compactor: compactor, notes: notes, now: r.needs.Now}})
 	}
 	return stages, nil
 }
@@ -31,7 +31,7 @@ type backendStage struct {
 	runner *Runner
 }
 
-func (s backendStage) Compact(ctx context.Context, req contracts.CompactRequest, onEvent func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (s backendStage) Compact(ctx context.Context, req backend.CompactRequest, onEvent func(backend.Event)) (backend.CompactResult, error) {
 	needs := &s.runner.needs
 	result, err := needs.Bridge.Compact(ctx, req, onEvent)
 	if errors.Is(err, compactwire.ErrNoticeMalformed) {
@@ -44,7 +44,7 @@ func (s backendStage) Compact(ctx context.Context, req contracts.CompactRequest,
 	return result, err
 }
 
-func (r *Runner) history() contracts.HistoryEditor {
+func (r *Runner) history() backend.HistoryEditor {
 	vendor := r.needs.Model().Vendor
 	if !r.needs.Policy.historyEditors[vendor] {
 		return nil
@@ -53,7 +53,7 @@ func (r *Runner) history() contracts.HistoryEditor {
 }
 
 type bridgeHistory struct {
-	bridge  contracts.HistoryEditor
+	bridge  backend.HistoryEditor
 	missing func()
 }
 
@@ -76,13 +76,13 @@ func (h bridgeHistory) notice(err error) {
 }
 
 type historyStage struct {
-	compactor contracts.Compactor
-	history   contracts.HistoryEditor
+	compactor backend.Compactor
+	history   backend.HistoryEditor
 }
 
-func (s historyStage) Compact(ctx context.Context, req contracts.CompactRequest, onEvent func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (s historyStage) Compact(ctx context.Context, req backend.CompactRequest, onEvent func(backend.Event)) (backend.CompactResult, error) {
 	if s.compactor == nil {
-		return contracts.CompactResult{}, contracts.ErrNilCompactor
+		return backend.CompactResult{}, backend.ErrNilCompactor
 	}
 	req.History = s.history
 	return s.compactor.Compact(ctx, req, onEvent)
@@ -90,15 +90,15 @@ func (s historyStage) Compact(ctx context.Context, req contracts.CompactRequest,
 
 type recordedStage struct {
 	name      string
-	compactor contracts.Compactor
+	compactor backend.Compactor
 	notes     stageNotes
 	now       func() time.Time
 }
 
-func (s recordedStage) Compact(ctx context.Context, req contracts.CompactRequest, onEvent func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (s recordedStage) Compact(ctx context.Context, req backend.CompactRequest, onEvent func(backend.Event)) (backend.CompactResult, error) {
 	started := s.now()
 	result, err := s.compactor.Compact(ctx, req, onEvent)
-	if errors.Is(err, contracts.ErrNilCompactor) {
+	if errors.Is(err, backend.ErrNilCompactor) {
 		return result, err
 	}
 	s.notes.fail(s.name, err)

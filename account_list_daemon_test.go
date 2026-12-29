@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/accountlist"
 )
 
@@ -40,7 +41,7 @@ func TestAccountListShowsTheFactsTheDaemonKnows(t *testing.T) {
 	vendor := profileKind(t)
 	var localCalled bool
 	run := accountListRun(localListing(vendor, &localCalled), daemonAccountList(forwarding(daemonListing(t, vendor), true, nil)))
-	res, err := run(context.Background(), contracts.Input{})
+	res, err := run(context.Background(), command.Input{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +54,7 @@ func TestAccountListShowsTheFactsTheDaemonKnows(t *testing.T) {
 func TestAccountListFallsBackToTheLocalListWithoutADaemon(t *testing.T) {
 	var localCalled bool
 	run := accountListRun(localListing(profileKind(t), &localCalled), daemonAccountList(forwarding("", false, nil)))
-	if _, err := run(context.Background(), contracts.Input{}); err != nil || !localCalled {
+	if _, err := run(context.Background(), command.Input{}); err != nil || !localCalled {
 		t.Fatalf("local called %v, err %v; want the local list", localCalled, err)
 	}
 }
@@ -61,7 +62,7 @@ func TestAccountListFallsBackToTheLocalListWithoutADaemon(t *testing.T) {
 func TestAccountListFallsBackWhenTheDaemonFails(t *testing.T) {
 	var localCalled bool
 	run := accountListRun(localListing(profileKind(t), &localCalled), daemonAccountList(forwarding("", true, errors.New("daemon down"))))
-	if _, err := run(context.Background(), contracts.Input{}); err != nil || !localCalled {
+	if _, err := run(context.Background(), command.Input{}); err != nil || !localCalled {
 		t.Fatalf("local called %v, err %v; want the local list", localCalled, err)
 	}
 }
@@ -69,7 +70,7 @@ func TestAccountListFallsBackWhenTheDaemonFails(t *testing.T) {
 func TestAccountListFallsBackWhenTheDaemonAnswerIsUnreadable(t *testing.T) {
 	var localCalled bool
 	run := accountListRun(localListing(profileKind(t), &localCalled), daemonAccountList(forwarding("not json", true, nil)))
-	if _, err := run(context.Background(), contracts.Input{}); err != nil || !localCalled {
+	if _, err := run(context.Background(), command.Input{}); err != nil || !localCalled {
 		t.Fatalf("local called %v, err %v; want the local list", localCalled, err)
 	}
 }

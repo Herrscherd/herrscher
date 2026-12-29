@@ -9,13 +9,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 type nativeBackend struct{}
 
-func (nativeBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+func (nativeBackend) Respond(context.Context, contracts.Prompt, func(backend.Event)) (string, error) {
 	return "", nil
 }
 func (nativeBackend) Close() error       { return nil }
@@ -23,7 +24,7 @@ func (nativeBackend) NativeSkills() bool { return true }
 
 type plainBackend struct{}
 
-func (plainBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+func (plainBackend) Respond(context.Context, contracts.Prompt, func(backend.Event)) (string, error) {
 	return "", nil
 }
 func (plainBackend) Close() error { return nil }
@@ -35,7 +36,7 @@ type captureBackend struct {
 	languages []i18n.Language
 }
 
-func (b *captureBackend) Respond(_ context.Context, p contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b *captureBackend) Respond(_ context.Context, p contracts.Prompt, _ func(backend.Event)) (string, error) {
 	b.contexts = append(b.contexts, p.Context)
 	b.texts = append(b.texts, p.Content)
 	b.languages = append(b.languages, p.Language)

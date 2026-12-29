@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
@@ -250,8 +250,8 @@ func TestAReadPastTheInlineLimitIsRefused(t *testing.T) {
 	r.fake.Put(t, "gdrive", "big.txt", strings.Repeat("a", InlineBytes+1))
 
 	_, err := r.service.readText(t.Context(), r.agent, "big.txt")
-	if !errors.Is(err, contracts.ErrConnectorTooLarge) {
-		t.Fatalf("err = %v, want ErrConnectorTooLarge", err)
+	if !errors.Is(err, connector.ErrTooLarge) {
+		t.Fatalf("err = %v, want connector.ErrTooLarge", err)
 	}
 }
 

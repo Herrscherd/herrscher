@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -45,16 +46,16 @@ type commands struct {
 }
 
 // Family returns the commands that write, list and fire the schedules.
-func Family(needs Needs) (contracts.FamilyNode, error) {
+func Family(needs Needs) (command.FamilyNode, error) {
 	return commands{Needs: needs}.node()
 }
 
-func (c commands) node() (contracts.FamilyNode, error) {
+func (c commands) node() (command.FamilyNode, error) {
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	node := contracts.Family(
+	name := func(text string) command.Name { return cli.TreeName(text, &failures) }
+	node := command.Family(
 		name(FamilyName), contracts.RoleOperator,
-		contracts.Leaf(name("add"), contracts.EffectWrite, c.addRun).Access(scheduleResource).
+		command.Leaf(name("add"), contracts.EffectWrite, c.addRun).Access(scheduleResource).
 			Param(paramName, clitext.CmdParamScheduleAddName, true).
 			Param(paramSession, clitext.CmdParamScheduleAddSession, false).
 			SessionParam(paramSession).
@@ -64,23 +65,23 @@ func (c commands) node() (contracts.FamilyNode, error) {
 			Param(paramCron, clitext.CmdParamScheduleAddCron, false).
 			Param(paramTask, clitext.CmdParamScheduleAddTask, true).
 			Param(paramGrace, clitext.CmdParamScheduleAddGrace, false),
-		contracts.Leaf(name("list"), contracts.EffectRead, c.listRun).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
-		contracts.Leaf(name("rm"), contracts.EffectWrite, c.rmRun).Access(scheduleResource).
+		command.Leaf(name("list"), contracts.EffectRead, c.listRun).Core(true).Role(contracts.RoleViewer).Sessions(command.SessionAll),
+		command.Leaf(name("rm"), contracts.EffectWrite, c.rmRun).Access(scheduleResource).
 			Param(paramName, clitext.CmdParamScheduleName, true),
-		contracts.Leaf(name("pause"), contracts.EffectWrite, c.pauseRun).Access(scheduleResource).
+		command.Leaf(name("pause"), contracts.EffectWrite, c.pauseRun).Access(scheduleResource).
 			Param(paramName, clitext.CmdParamScheduleName, true),
-		contracts.Leaf(name("resume"), contracts.EffectWrite, c.resumeRun).Access(scheduleResource).
+		command.Leaf(name("resume"), contracts.EffectWrite, c.resumeRun).Access(scheduleResource).
 			Param(paramName, clitext.CmdParamScheduleName, true),
-		contracts.Leaf(name("run"), contracts.EffectSend, c.fireRun).Bound(scheduler.FireLimit).Access(scheduleResource).
+		command.Leaf(name("run"), contracts.EffectSend, c.fireRun).Bound(scheduler.FireLimit).Access(scheduleResource).
 			Param(paramName, clitext.CmdParamScheduleName, true),
 	)
 	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
+		return command.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }
 
-func (c commands) addRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) addRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	now, err := c.Now()
 	if err != nil {
 		return contracts.Result{}, err
@@ -92,7 +93,7 @@ func (c commands) addRun(ctx context.Context, input contracts.Input) (contracts.
 	return contracts.DataResult(c.added(sched)), nil
 }
 
-func scheduleOf(input contracts.Input) schedule.Schedule {
+func scheduleOf(input command.Input) schedule.Schedule {
 	return schedule.Schedule{
 		Name:    trimmed(input, paramName),
 		Session: trimmed(input, paramSession),
@@ -105,7 +106,7 @@ func scheduleOf(input contracts.Input) schedule.Schedule {
 	}
 }
 
-func trimmed(input contracts.Input, param string) string {
+func trimmed(input command.Input, param string) string {
 	return strings.TrimSpace(input.Get(param))
 }
 
@@ -119,7 +120,7 @@ func (c commands) added(sched schedule.Schedule) string {
 	return out
 }
 
-func (c commands) listRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) listRun(_ context.Context, _ command.Input) (contracts.Result, error) {
 	now, err := c.Now()
 	if err != nil {
 		return contracts.Result{}, err
@@ -130,7 +131,7 @@ func (c commands) listRun(_ context.Context, _ contracts.Input) (contracts.Resul
 	}), nil
 }
 
-func (c commands) rmRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) rmRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name := trimmed(input, paramName)
 	if err := c.Desk.Remove(authz.PrincipalFrom(ctx), name); err != nil {
 		return contracts.Result{}, err
@@ -138,7 +139,7 @@ func (c commands) rmRun(ctx context.Context, input contracts.Input) (contracts.R
 	return c.said(clitext.HostScheduleRemoved, name), nil
 }
 
-func (c commands) pauseRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) pauseRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name := trimmed(input, paramName)
 	if err := c.Desk.Pause(authz.PrincipalFrom(ctx), name); err != nil {
 		return contracts.Result{}, err
@@ -146,7 +147,7 @@ func (c commands) pauseRun(ctx context.Context, input contracts.Input) (contract
 	return c.said(clitext.HostSchedulePaused, name), nil
 }
 
-func (c commands) resumeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) resumeRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	now, err := c.Now()
 	if err != nil {
 		return contracts.Result{}, err
@@ -158,7 +159,7 @@ func (c commands) resumeRun(ctx context.Context, input contracts.Input) (contrac
 	return c.said(clitext.HostScheduleResumed, name), nil
 }
 
-func (c commands) fireRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) fireRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name := trimmed(input, paramName)
 	if err := c.Desk.Fire(ctx, authz.PrincipalFrom(ctx), name); err != nil {
 		return contracts.Result{}, err

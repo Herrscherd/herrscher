@@ -9,7 +9,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
@@ -23,7 +24,7 @@ func TestAPolicyWithoutSettingsRunsTheBackendAtTheDefaultThreshold(t *testing.T)
 	if got := policy.PercentFor(new(40)); got != 40 {
 		t.Fatalf("PercentFor(40) = %d, want the choice of the session", got)
 	}
-	if got := policy.Stack(); !slices.Equal(got, []string{contracts.CompactStageBackend}) {
+	if got := policy.Stack(); !slices.Equal(got, []string{backend.CompactStageBackend}) {
 		t.Fatalf("Stack() = %v, want the backend alone", got)
 	}
 }
@@ -34,16 +35,16 @@ func TestAPolicyRefusesSettingsThatMeanNothing(t *testing.T) {
 		change func(*Settings)
 		want   error
 	}{
-		{name: "threshold", change: func(s *Settings) { s.Percent = new(101) }, want: contracts.ErrAutoCompactPercentOutOfRange},
+		{name: "threshold", change: func(s *Settings) { s.Percent = new(101) }, want: backend.ErrAutoCompactPercentOutOfRange},
 		{name: "same stage twice", change: func(s *Settings) { s.Stack = []string{"backend", "backend"} }},
 		{name: "no plugin", change: func(s *Settings) { s.Stack = []string{"ghost"} }, want: ErrNoPlugin},
 		{name: "no factory", change: func(s *Settings) {
 			s.Stack = []string{"oak"}
-			s.Compactors = []contracts.Plugin{{Manifest: contracts.Manifest{Kind: "oak"}}}
+			s.Compactors = []plugin.Plugin{{Manifest: contracts.Manifest{Kind: "oak"}}}
 		}, want: ErrNoFactory},
 		{name: "nothing built", change: func(s *Settings) {
 			s.Stack = []string{"oak"}
-			s.Compactors = []contracts.Plugin{oakPlugin(nil)}
+			s.Compactors = []plugin.Plugin{oakPlugin(nil)}
 		}, want: ErrNilCompactor},
 	}
 	for _, tc := range tests {
@@ -62,7 +63,7 @@ func TestAStageTriggerOutOfRangeIsRefused(t *testing.T) {
 	for _, percent := range []int{-1, 101} {
 		t.Run(strconv.Itoa(percent), func(t *testing.T) {
 			_, err := NewPolicy(t.Context(), settingsOf(80, oakAt(percent, leaving(0))))
-			if !errors.Is(err, contracts.ErrStageTriggerPercentOutOfRange) {
+			if !errors.Is(err, backend.ErrStageTriggerPercentOutOfRange) {
 				t.Fatalf("NewPolicy = %v, want ErrStageTriggerPercentOutOfRange", err)
 			}
 			if !strings.Contains(err.Error(), "oak") || !strings.Contains(err.Error(), strconv.Itoa(percent)) {
@@ -83,14 +84,14 @@ func TestAStageTriggerCountsOnlyUnderTheHostThreshold(t *testing.T) {
 	}
 }
 
-func keyedStage(keys *[]string) contracts.Plugin {
-	plugin := oakPlugin(nil)
-	plugin.Manifest.Config = []contracts.Setting{{Key: "api_key", Env: "PRUNER_API_KEY", Required: true}}
-	plugin.Compactor = func(_ context.Context, cfg contracts.PluginConfig) (contracts.Compactor, error) {
+func keyedStage(keys *[]string) plugin.Plugin {
+	declared := oakPlugin(nil)
+	declared.Manifest.Config = []contracts.Setting{{Key: "api_key", Env: "PRUNER_API_KEY", Required: true}}
+	declared.Compactor = func(_ context.Context, cfg contracts.PluginConfig) (backend.Compactor, error) {
 		*keys = append(*keys, cfg.Settings["api_key"])
 		return leaving(0), nil
 	}
-	return plugin
+	return declared
 }
 
 func TestAStageReceivesItsSettings(t *testing.T) {
@@ -110,7 +111,7 @@ func TestAStageWithoutItsSettingsIsRefusedBeforeItIsBuilt(t *testing.T) {
 	if !ok || refused.Stage != "oak" {
 		t.Fatalf("NewPolicy = %v, want a SettingsError of oak", err)
 	}
-	if _, ok := errors.AsType[*contracts.MissingSettingsError](err); !ok {
+	if _, ok := errors.AsType[*plugin.MissingSettingsError](err); !ok {
 		t.Fatalf("NewPolicy = %v, want it to wrap the missing settings", err)
 	}
 	if !strings.Contains(err.Error(), "oak") || !strings.Contains(err.Error(), "PRUNER_API_KEY") {
@@ -127,7 +128,7 @@ func TestAStageWithoutItsSettingsIsRefusedBeforeItIsBuilt(t *testing.T) {
 func TestAStageOutOfTheStackNeedsNoSetting(t *testing.T) {
 	var keys []string
 	settings := settingsOf(80)
-	settings.Compactors = []contracts.Plugin{keyedStage(&keys)}
+	settings.Compactors = []plugin.Plugin{keyedStage(&keys)}
 	policyOf(t, settings)
 	if len(keys) != 0 {
 		t.Fatalf("the stage was built with %v, want it left alone", keys)

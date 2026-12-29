@@ -10,48 +10,48 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
-	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func refusingOpener(t *testing.T) forgeOpener {
 	t.Helper()
-	return func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
+	return func(context.Context, contracts.ForgeHost, contractsforge.Credentials) (contractsforge.Forge, error) {
 		t.Error("session pr show must not open the forge")
 		return nil, errors.New("forge opened")
 	}
 }
 
 func connectedOpener() forgeOpener {
-	return func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
+	return func(context.Context, contracts.ForgeHost, contractsforge.Credentials) (contractsforge.Forge, error) {
 		return connectionForge{login: "leo"}, nil
 	}
 }
 
 func unreadableOpener() forgeOpener {
-	return func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
+	return func(context.Context, contracts.ForgeHost, contractsforge.Credentials) (contractsforge.Forge, error) {
 		return connectionForge{err: errors.New("token revoked")}, nil
 	}
 }
 
 type connectionForge struct {
-	contracts.Forge
+	contractsforge.Forge
 
 	login string
 	err   error
 }
 
-func (f connectionForge) Connection(context.Context) (contracts.ForgeConnection, error) {
+func (f connectionForge) Connection(context.Context) (contractsforge.Connection, error) {
 	if f.err != nil {
-		return contracts.ForgeConnection{}, f.err
+		return contractsforge.Connection{}, f.err
 	}
-	return contracts.ForgeConnection{Login: f.login}, nil
+	return contractsforge.Connection{Login: f.login}, nil
 }
 
 func recordedPullRequest() forge.PullRequestRecord {
@@ -62,7 +62,7 @@ func recordedPullRequest() forge.PullRequestRecord {
 		URL:          "https://forge.example.test/acme/widget/pull/42",
 		Revision:     "rev-7",
 		HeadSHA:      "0123456789abcdef0123456789abcdef01234567",
-		Merge:        contracts.MergeStateClean,
+		Merge:        contractsforge.MergeStateClean,
 		Checks:       contracts.ChecksPassed,
 		LatestReview: "review-3",
 	}
@@ -89,7 +89,7 @@ func TestPRShowReportsTheRecordedPullRequest(t *testing.T) {
 		"url":          "https://forge.example.test/acme/widget/pull/42",
 		"state":        clitext.PullRequestStateID(contracts.PullRequestOpen),
 		"draft":        true,
-		"merge":        contracts.MergeStateClean.String(),
+		"merge":        contractsforge.MergeStateClean.String(),
 		"checks":       contracts.ChecksPassed.String(),
 		"headSha":      "0123456789abcdef0123456789abcdef01234567",
 		"revision":     "rev-7",
@@ -124,8 +124,8 @@ func TestPRShowMarksTheConnectedAccountAmongTheReviewersWithSelf(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := st.RecordPullRequestReviewers("alpha", forge.PullRequestReviewers{Revision: "rev-7", Known: true, Reviewers: []forge.PullRequestReviewer{
-		{Account: "Leo", State: contracts.ReviewerApproved},
-		{Account: "ana", State: contracts.ReviewerChangesRequested},
+		{Account: "Leo", State: contractsforge.ReviewerApproved},
+		{Account: "ana", State: contractsforge.ReviewerChangesRequested},
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestPRShowOmitsSelfWhenTheConnectedAccountIsUnknown(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := st.RecordPullRequestReviewers("alpha", forge.PullRequestReviewers{Revision: "rev-7", Known: true, Reviewers: []forge.PullRequestReviewer{
-		{Account: "Leo", State: contracts.ReviewerApproved},
+		{Account: "Leo", State: contractsforge.ReviewerApproved},
 	}}); err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -66,7 +67,7 @@ type commands struct {
 	Needs
 }
 
-type runner func(ctx context.Context, input contracts.Input) (contracts.Result, error)
+type runner func(ctx context.Context, input command.Input) (contracts.Result, error)
 
 // Mount adds the agent commands built from needs to reg.
 func Mount(reg *cli.Registry, needs Needs) error {
@@ -80,22 +81,22 @@ func Mount(reg *cli.Registry, needs Needs) error {
 	return errors.Join(reg.MountNative(node), reg.MountNative(soul), reg.MountNative(bot))
 }
 
-func (c commands) family() (contracts.FamilyNode, error) {
+func (c commands) family() (command.FamilyNode, error) {
 	var failures []error
-	leaf := func(verb string, effect contracts.Effect, run runner) contracts.LeafNode {
-		return contracts.Leaf(cli.TreeName(verb, &failures), effect, c.explained(run))
+	leaf := func(verb string, effect contracts.Effect, run runner) command.LeafNode {
+		return command.Leaf(cli.TreeName(verb, &failures), effect, c.explained(run))
 	}
-	change := func(verb string, run runner) contracts.LeafNode {
+	change := func(verb string, run runner) command.LeafNode {
 		return leaf(verb, contracts.EffectWrite, run).Access(agentResource)
 	}
-	changeNamed := func(verb string, run runner) contracts.LeafNode {
+	changeNamed := func(verb string, run runner) command.LeafNode {
 		return change(verb, run).Param(paramName, clitext.CmdParamAgentName, true).Operand()
 	}
-	set := func(verb string, field agent.Field) contracts.LeafNode {
+	set := func(verb string, field agent.Field) command.LeafNode {
 		return changeNamed(verb, c.setField(field)).Param(paramValue, clitext.CmdParamAgentValue, true).Operand()
 	}
 	avatar, avatarErr := c.avatarGroup()
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName(Family, &failures), contracts.RoleOperator,
 		avatar,
 		change(verbCreate, c.create).
@@ -106,14 +107,14 @@ func (c commands) family() (contracts.FamilyNode, error) {
 			Param(paramCommand, clitext.CmdParamAgentCreateCmd, false).CommandLine().
 			Param(paramHost, clitext.CmdParamAgentCreateHost, false).
 			Param(paramTags, clitext.CmdParamAgentCreateTags, false),
-		leaf(verbList, contracts.EffectRead, c.list).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
-		leaf(verbShow, contracts.EffectRead, c.show).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
+		leaf(verbList, contracts.EffectRead, c.list).Core(true).Role(contracts.RoleViewer).Sessions(command.SessionAll),
+		leaf(verbShow, contracts.EffectRead, c.show).Role(contracts.RoleViewer).Sessions(command.SessionAll).
 			Param(paramName, clitext.CmdParamAgentShowName, true).Operand(),
-		contracts.Group(
+		command.Group(
 			cli.TreeName(verbSoul, &failures),
-			leaf(verbHistory, contracts.EffectRead, c.soulHistory).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
+			leaf(verbHistory, contracts.EffectRead, c.soulHistory).Role(contracts.RoleViewer).Sessions(command.SessionAll).
 				Param(paramName, clitext.CmdParamAgentShowName, true).Operand(),
-			contracts.Leaf(cli.TreeName(verbWrite, &failures), contracts.EffectWrite, c.explained(c.writeSoul)).Access(agentResource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Bound(agent.SoulDraftTimeout).
+			command.Leaf(cli.TreeName(verbWrite, &failures), contracts.EffectWrite, c.explained(c.writeSoul)).Access(agentResource).Sessions(command.SessionNever).Stewards(command.SessionNever).Bound(agent.SoulDraftTimeout).
 				Param(paramPrompt, clitext.CmdParamSoulWritePrompt, true).
 				Param(paramSoul, clitext.CmdParamSoulWriteSoul, false),
 		),
@@ -149,13 +150,13 @@ func (c commands) family() (contracts.FamilyNode, error) {
 	return node, errors.Join(errors.Join(failures...), avatarErr)
 }
 
-func (c commands) soulFamily() (contracts.FamilyNode, error) {
+func (c commands) soulFamily() (command.FamilyNode, error) {
 	var failures []error
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName(verbSoul, &failures), contracts.RoleOperator,
-		contracts.Leaf(cli.TreeName(verbShared, &failures), contracts.EffectRead, c.explained(c.sharedSoul)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
-		contracts.Leaf(cli.TreeName(verbTemplates, &failures), contracts.EffectRead, c.explained(c.soulTemplates)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
-		contracts.Leaf(cli.TreeName(verbSetShared, &failures), contracts.EffectWrite, c.explained(c.setShared)).Access(agentResource).
+		command.Leaf(cli.TreeName(verbShared, &failures), contracts.EffectRead, c.explained(c.sharedSoul)).Role(contracts.RoleViewer).Sessions(command.SessionAll),
+		command.Leaf(cli.TreeName(verbTemplates, &failures), contracts.EffectRead, c.explained(c.soulTemplates)).Role(contracts.RoleViewer).Sessions(command.SessionAll),
+		command.Leaf(cli.TreeName(verbSetShared, &failures), contracts.EffectWrite, c.explained(c.setShared)).Access(agentResource).
 			Param(paramName, clitext.CmdParamSoulSetSharedName, true).
 			Param(paramSoul, clitext.CmdParamSoulSetSharedSoul, true),
 	)

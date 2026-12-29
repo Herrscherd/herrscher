@@ -6,15 +6,14 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/terminalcmd"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 )
 
 const setupCheckVerb = "check"
@@ -130,7 +129,7 @@ func (model *setupModel) checksUnattended(mod *setupModule) bool {
 }
 
 // SetupCheck runs the setup check and returns its report with the exit code.
-func SetupCheck(ctx context.Context, messages *clitext.Messages, input contracts.Input) (contracts.Result, int) {
+func SetupCheck(ctx context.Context, messages *clitext.Messages, input command.Input) (contracts.Result, int) {
 	report := CheckSetup(ctx, messages, input.Bool(terminalcmd.ProbeParam))
 	code := 0
 	if report.Broken() {

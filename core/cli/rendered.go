@@ -5,8 +5,8 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -35,7 +35,7 @@ func Rows[Item any](rows []Item) []Item {
 const ListLimit = 50
 
 // Limit returns the number of rows that param asks for, and fallback when it holds no positive number.
-func Limit(input contracts.Input, param string, fallback int) int {
+func Limit(input command.Input, param string, fallback int) int {
 	if asked, err := strconv.Atoi(input.Get(param)); err == nil && asked > 0 {
 		return asked
 	}

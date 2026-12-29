@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestRootsPutRepoLearnedGlobalThenExtra(t *testing.T) {
@@ -34,9 +34,9 @@ func TestRootsWithoutHomeOmitTheGlobalRoot(t *testing.T) {
 }
 
 func TestLearnedRootsFallBackToTheHostsOwnDirectory(t *testing.T) {
-	registered := contracts.Default
-	t.Cleanup(func() { contracts.Default = registered })
-	contracts.Default = contracts.Registry{}
+	registered := plugin.Default
+	t.Cleanup(func() { plugin.Default = registered })
+	plugin.Default = plugin.Registry{}
 	want := filepath.Join(LearnedHome("/work/repo"), "skills")
 	if got := LearnedRoots("/work/repo"); len(got) != 1 || got[0] != want {
 		t.Fatalf("LearnedRoots without a declared skills directory = %v, want %s alone", got, want)

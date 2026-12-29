@@ -8,7 +8,9 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher-contracts/ui"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -17,28 +19,28 @@ import (
 	"github.com/Herrscherd/herrscher/core/plugincmd"
 )
 
-func drawingPlugin(kind, declaration string) contracts.Plugin {
-	return contracts.Plugin{
+func drawingPlugin(kind, declaration string) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: kind},
 		Catalog: fstest.MapFS{
 			"en.json": {Data: []byte(`[{"id":"` + kind + `.label","other":"Demo"}]`)},
 			"fr.json": {Data: []byte(`[{"id":"` + kind + `.label","other":"Demonstration"}]`)},
 		},
-		UI: fstest.MapFS{contracts.UIDeclarationFile: {Data: []byte(declaration)}},
+		UI: fstest.MapFS{ui.DeclarationFile: {Data: []byte(declaration)}},
 	}
 }
 
-func running(kind string, command ...string) contracts.Plugin {
+func running(kind string, command ...string) plugin.Plugin {
 	return drawingPlugin(kind, `{"palette":[{"id":"`+kind+`.run","label":"`+kind+`.label","run":["`+strings.Join(command, `","`)+`"]}]}`)
 }
 
-func reading(kind string, command ...string) contracts.Plugin {
+func reading(kind string, command ...string) plugin.Plugin {
 	return drawingPlugin(kind, `{"widgets":[{"id":"`+kind+`.count","title":"`+kind+`.label","root":{"type":"stat","bind":{"verb":["`+strings.Join(command, `","`)+`"]}}}]}`)
 }
 
 func TestTheInterfacesSeeTheConnectorsTheDaemonHosts(t *testing.T) {
 	hosted := connectorstest.New(t, "alpha").Connector()
-	reg, _, err := buildRegistryWithConnectors(t, io.Discard, []*contracts.Connector{hosted}, nil, plugincmd.Collected{})
+	reg, _, err := buildRegistryWithConnectors(t, io.Discard, []*connector.Connector{hosted}, nil, plugincmd.Collected{})
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
@@ -53,9 +55,9 @@ func TestTheInterfacesSeeTheConnectorsTheDaemonHosts(t *testing.T) {
 	if connectorCommand == nil {
 		t.Fatal("the hosted connector alpha registered no command")
 	}
-	plugin := running("album", connectorCommand...)
-	plugin.Connector = hosted
-	contracts.Default.Register(plugin)
+	declared := running("album", connectorCommand...)
+	declared.Connector = hosted
+	plugin.Default.Register(declared)
 	out, err := dispatchText(t.Context(), reg, []string{"ui", "contributions"})
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +68,7 @@ func TestTheInterfacesSeeTheConnectorsTheDaemonHosts(t *testing.T) {
 }
 
 func TestTheTextsOfTheInterfacesFollowTheLanguageOfTheirCaller(t *testing.T) {
-	reg, _, err := buildRegistryWithConnectors(t, io.Discard, nil, []contracts.Plugin{drawingPlugin("album", `{}`)}, plugincmd.Collected{})
+	reg, _, err := buildRegistryWithConnectors(t, io.Discard, nil, []plugin.Plugin{drawingPlugin("album", `{}`)}, plugincmd.Collected{})
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}
@@ -80,7 +82,7 @@ func TestTheTextsOfTheInterfacesFollowTheLanguageOfTheirCaller(t *testing.T) {
 }
 
 func TestARejectedInterfaceReachesTheHealthReport(t *testing.T) {
-	_, deps, err := buildRegistryWithConnectors(t, io.Discard, nil, []contracts.Plugin{drawingPlugin("album", `{`)}, plugincmd.Collected{})
+	_, deps, err := buildRegistryWithConnectors(t, io.Discard, nil, []plugin.Plugin{drawingPlugin("album", `{`)}, plugincmd.Collected{})
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}

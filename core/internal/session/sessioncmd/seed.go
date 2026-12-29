@@ -6,8 +6,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -49,19 +49,19 @@ type SeedNeeds struct {
 }
 
 // Seed returns the command that gives a session one task and answers its reply.
-func Seed(name func(verb string) contracts.Name, needs SeedNeeds) contracts.LeafNode {
-	return contracts.Leaf(name(verbSeed), contracts.EffectSend, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func Seed(name func(verb string) command.Name, needs SeedNeeds) command.LeafNode {
+	return command.Leaf(name(verbSeed), contracts.EffectSend, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		bounded, cancel := context.WithTimeout(ctx, needs.Limit)
 		defer cancel()
 		return needs.seed(bounded, input)
-	}).Bound(needs.Limit).Reconciled(false).Daemon(contracts.DaemonNone).Sessions(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).
+	}).Bound(needs.Limit).Reconciled(false).Daemon(command.DaemonNone).Sessions(command.SessionAll).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramTask, clitext.CmdParamSessionSeedTask, true).
 		ValueParam(paramTurnID, clitext.CmdParamSessionSeedTurnID, false).
 		ValueParam(paramTimeout, clitext.CmdParamSessionSeedTimeout, false)
 }
 
-func (needs SeedNeeds) seed(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (needs SeedNeeds) seed(ctx context.Context, input command.Input) (contracts.Result, error) {
 	turnID, err := turnIDOf(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -78,7 +78,7 @@ func (needs SeedNeeds) seed(ctx context.Context, input contracts.Input) (contrac
 	return contracts.DataResult(seedReply{session: asked.Session, text: reply}), nil
 }
 
-func turnIDOf(input contracts.Input) (string, error) {
+func turnIDOf(input command.Input) (string, error) {
 	supplied, given := input.Lookup(paramTurnID)
 	if !given {
 		return turn.NewID(), nil

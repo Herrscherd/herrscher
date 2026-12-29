@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
@@ -40,16 +40,16 @@ type Needs struct {
 	Stderr   io.Writer
 }
 
-func neverMounted(context.Context, contracts.Input) (contracts.Result, error) {
+func neverMounted(context.Context, command.Input) (contracts.Result, error) {
 	return contracts.Result{}, errNeverMounted
 }
 
-func leaf() (contracts.LeafNode, error) {
+func leaf() (command.LeafNode, error) {
 	var failures []error
-	node := contracts.Leaf(cli.TreeName(rtk.CondenseVerb, &failures), contracts.EffectWrite, neverMounted).
+	node := command.Leaf(cli.TreeName(rtk.CondenseVerb, &failures), contracts.EffectWrite, neverMounted).
 		Role(contracts.RoleOperator).
-		Sessions(contracts.SessionNever).
-		Stewards(contracts.SessionNever).
+		Sessions(command.SessionNever).
+		Stewards(command.SessionNever).
 		ValueParam(rtk.CondenseFilter, clitext.CmdParamCondenseFilter, true).
 		Help(string(clitext.CommandHelpKey([]string{rtk.CondenseVerb})))
 	return node, errors.Join(failures...)

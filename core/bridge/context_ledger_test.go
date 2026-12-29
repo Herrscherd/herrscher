@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/identity"
 )
@@ -16,11 +17,11 @@ import (
 type ledgerBackend struct {
 	mu      sync.Mutex
 	token   string
-	script  func(turn int, onEvent func(contracts.BackendEvent)) error
+	script  func(turn int, onEvent func(backend.Event)) error
 	prompts []contracts.Prompt
 }
 
-func (b *ledgerBackend) Respond(_ context.Context, prompt contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (b *ledgerBackend) Respond(_ context.Context, prompt contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	b.mu.Lock()
 	b.prompts = append(b.prompts, prompt)
 	turn := len(b.prompts)
@@ -49,7 +50,7 @@ func (b *ledgerBackend) contexts() []string {
 
 type noHistoryBackend struct{ prompts []contracts.Prompt }
 
-func (b *noHistoryBackend) Respond(_ context.Context, prompt contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b *noHistoryBackend) Respond(_ context.Context, prompt contracts.Prompt, _ func(backend.Event)) (string, error) {
 	b.prompts = append(b.prompts, prompt)
 	return "ok", nil
 }
@@ -60,29 +61,29 @@ func deltaAffordances(ledger *contextLedger) affordances {
 	return affordances{log: testLogger(), messages: testMessages(), caps: "  session: list", user: identity.Identity{Name: "Jane Doe"}, ledger: ledger}
 }
 
-func runTurnWith(t *testing.T, backend contracts.Backend, aff affordances, incarnation, memory string) {
+func runTurnWith(t *testing.T, engine backend.Backend, aff affordances, incarnation, memory string) {
 	t.Helper()
-	runTurnText(t, backend, aff, incarnation, memory, "hello")
+	runTurnText(t, engine, aff, incarnation, memory, "hello")
 }
 
-func runTurnText(t *testing.T, backend contracts.Backend, aff affordances, incarnation, memory, text string) {
+func runTurnText(t *testing.T, engine backend.Backend, aff affordances, incarnation, memory, text string) {
 	t.Helper()
 	sink := &recordSink{}
 	event := contracts.Event{SessionIncarnation: incarnation, Body: contracts.InputEvent{Text: text}}
 	ctrl := &turnController{}
-	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: memory}, event, bodyAs[contracts.InputEvent](event), ctrl, nil, aff, nil, i18n.Language(0)); err != nil {
+	if err := runOneTurn(context.Background(), sink, engine, stubMemory{recall: memory}, event, bodyAs[contracts.InputEvent](event), ctrl, nil, aff, nil, i18n.Language(0)); err != nil {
 		t.Logf("turn ended with %v", err)
 	}
 }
 
 func TestContextDeltaOmitsAnUnchangedBlockAndResendsAChangedOne(t *testing.T) {
-	backend := &ledgerBackend{token: "vendor-1", script: usageScript(1000)}
+	engine := &ledgerBackend{token: "vendor-1", script: usageScript(1000)}
 	aff := deltaAffordances(newContextLedger(true))
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnWith(t, backend, aff, "inc-1", "MEM TWO")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM TWO")
 
-	contexts := backend.contexts()
+	contexts := engine.contexts()
 	if parts := splitBlocks(contexts[0]); len(parts) != 3 || parts[0] != "MEM ONE" || !kindCapabilities().holds(parts[1]) || !kindIdentity().holds(parts[2]) {
 		t.Fatalf("first turn context = %q, want the memory, the capabilities, then the identity", contexts[0])
 	}
@@ -137,68 +138,68 @@ func TestContextDeltaOmittedMemoryEmitsNoKeysButKeepsItsCount(t *testing.T) {
 	}
 }
 
-type resetTrigger func(t *testing.T, backend *ledgerBackend, aff affordances)
+type resetTrigger func(t *testing.T, engine *ledgerBackend, aff affordances)
 
-func newIncarnationTrigger(t *testing.T, backend *ledgerBackend, aff affordances) {
+func newIncarnationTrigger(t *testing.T, engine *ledgerBackend, aff affordances) {
 	t.Helper()
-	runTurnWith(t, backend, aff, "inc-2", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-2", "MEM ONE")
 }
 
-func vendorChangedTrigger(t *testing.T, backend *ledgerBackend, _ affordances) {
+func vendorChangedTrigger(t *testing.T, engine *ledgerBackend, _ affordances) {
 	t.Helper()
-	backend.token = "vendor-2"
+	engine.token = "vendor-2"
 }
 
-func vendorLostTrigger(t *testing.T, backend *ledgerBackend, aff affordances) {
+func vendorLostTrigger(t *testing.T, engine *ledgerBackend, aff affordances) {
 	t.Helper()
-	backend.token = ""
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	engine.token = ""
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
 }
 
-func noticeTrigger(t *testing.T, backend *ledgerBackend, aff affordances) {
+func noticeTrigger(t *testing.T, engine *ledgerBackend, aff affordances) {
 	t.Helper()
-	backend.script = func(turn int, onEvent func(contracts.BackendEvent)) error {
+	engine.script = func(turn int, onEvent func(backend.Event)) error {
 		if turn == 2 {
-			onEvent(contracts.BackendEvent{Kind: contracts.BackendKindNotice})
+			onEvent(backend.Event{Kind: backend.KindNotice})
 		}
 		return nil
 	}
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
 }
 
-func attemptResetTrigger(t *testing.T, backend *ledgerBackend, aff affordances) {
+func attemptResetTrigger(t *testing.T, engine *ledgerBackend, aff affordances) {
 	t.Helper()
-	backend.script = func(turn int, onEvent func(contracts.BackendEvent)) error {
+	engine.script = func(turn int, onEvent func(backend.Event)) error {
 		if turn == 2 {
-			onEvent(contracts.BackendEvent{Kind: backendKindReset})
+			onEvent(backend.Event{Kind: backendKindReset})
 		}
 		return nil
 	}
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
 }
 
-func failedTurnTrigger(t *testing.T, backend *ledgerBackend, aff affordances) {
+func failedTurnTrigger(t *testing.T, engine *ledgerBackend, aff affordances) {
 	t.Helper()
-	backend.script = func(turn int, _ func(contracts.BackendEvent)) error {
+	engine.script = func(turn int, _ func(backend.Event)) error {
 		if turn == 2 {
 			return errors.New("backend down")
 		}
 		return nil
 	}
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
 }
 
-func compactionTrigger(t *testing.T, backend *ledgerBackend, aff affordances) {
+func compactionTrigger(t *testing.T, engine *ledgerBackend, aff affordances) {
 	t.Helper()
-	router := turnRouter{sink: &recordSink{}, backend: backend, aff: aff}
+	router := turnRouter{sink: &recordSink{}, backend: engine, aff: aff}
 	if err := router.route(context.Background(), contracts.Event{Body: contracts.CompactEvent{}}, i18n.Language(0)); err != nil {
 		t.Fatalf("compact route: %v", err)
 	}
 }
 
-func pruneTrigger(t *testing.T, backend *ledgerBackend, aff affordances) {
+func pruneTrigger(t *testing.T, engine *ledgerBackend, aff affordances) {
 	t.Helper()
-	router := turnRouter{sink: &recordSink{}, backend: backend, aff: aff}
+	router := turnRouter{sink: &recordSink{}, backend: engine, aff: aff}
 	if err := router.route(context.Background(), contracts.Event{Body: contracts.HistoryPruneEvent{}}, i18n.Language(0)); err != nil {
 		t.Fatalf("prune route: %v", err)
 	}
@@ -217,12 +218,12 @@ func TestContextDeltaResetTriggersResendEverything(t *testing.T) {
 	}
 	for name, trigger := range triggers {
 		t.Run(name, func(t *testing.T) {
-			backend := &ledgerBackend{token: "vendor-1", script: usageScript(1000)}
+			engine := &ledgerBackend{token: "vendor-1", script: usageScript(1000)}
 			aff := deltaAffordances(newContextLedger(true))
-			runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-			trigger(t, backend, aff)
-			runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-			contexts := backend.contexts()
+			runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+			trigger(t, engine, aff)
+			runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+			contexts := engine.contexts()
 			last := contexts[len(contexts)-1]
 			if !strings.Contains(last, "session: list") || !strings.Contains(last, "MEM ONE") {
 				t.Fatalf("turn after %s = %q, want the full context resent", name, last)
@@ -232,43 +233,43 @@ func TestContextDeltaResetTriggersResendEverything(t *testing.T) {
 }
 
 func TestContextDeltaStaysOffWhenTheSwitchIsOff(t *testing.T) {
-	backend := &ledgerBackend{token: "vendor-1"}
+	engine := &ledgerBackend{token: "vendor-1"}
 	aff := deltaAffordances(newContextLedger(false))
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	contexts := backend.contexts()
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	contexts := engine.contexts()
 	if contexts[0] != contexts[1] || !strings.Contains(contexts[1], "session: list") {
 		t.Fatalf("contexts = %q, want every block sent on every turn when the switch is off", contexts)
 	}
 }
 
 func TestContextDeltaSendsEverythingToBackendsWithoutHistory(t *testing.T) {
-	backend := &noHistoryBackend{}
+	engine := &noHistoryBackend{}
 	aff := deltaAffordances(newContextLedger(true))
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	if backend.prompts[0].Context != backend.prompts[1].Context || !strings.Contains(backend.prompts[1].Context, "session: list") {
-		t.Fatalf("contexts = %q and %q, want a backend that keeps no history to get everything every turn", backend.prompts[0].Context, backend.prompts[1].Context)
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	if engine.prompts[0].Context != engine.prompts[1].Context || !strings.Contains(engine.prompts[1].Context, "session: list") {
+		t.Fatalf("contexts = %q and %q, want a backend that keeps no history to get everything every turn", engine.prompts[0].Context, engine.prompts[1].Context)
 	}
 }
 
 func TestContextDeltaSendsEverythingWithoutASessionIncarnation(t *testing.T) {
-	backend := &ledgerBackend{token: "vendor-1"}
+	engine := &ledgerBackend{token: "vendor-1"}
 	aff := deltaAffordances(newContextLedger(true))
-	runTurnWith(t, backend, aff, "", "MEM ONE")
-	runTurnWith(t, backend, aff, "", "MEM ONE")
-	contexts := backend.contexts()
+	runTurnWith(t, engine, aff, "", "MEM ONE")
+	runTurnWith(t, engine, aff, "", "MEM ONE")
+	contexts := engine.contexts()
 	if contexts[0] != contexts[1] || !strings.Contains(contexts[1], "session: list") {
 		t.Fatalf("contexts = %q, want full context when the session cannot be identified", contexts)
 	}
 }
 
 func TestContextDeltaOneShotRouterWithoutLedgerSendsEverything(t *testing.T) {
-	backend := &ledgerBackend{token: "vendor-1"}
+	engine := &ledgerBackend{token: "vendor-1"}
 	aff := deltaAffordances(nil)
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	contexts := backend.contexts()
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	contexts := engine.contexts()
 	if contexts[0] != contexts[1] || !strings.Contains(contexts[1], "session: list") {
 		t.Fatalf("contexts = %q, want full context for a path with no ledger", contexts)
 	}
@@ -296,22 +297,22 @@ func TestKeepsHistoryReadsOnlyTheResumeSignal(t *testing.T) {
 	}
 }
 
-func usageScript(sizes ...int) func(turn int, onEvent func(contracts.BackendEvent)) error {
-	return func(turn int, onEvent func(contracts.BackendEvent)) error {
+func usageScript(sizes ...int) func(turn int, onEvent func(backend.Event)) error {
+	return func(turn int, onEvent func(backend.Event)) error {
 		if turn-1 < len(sizes) {
-			onEvent(contracts.BackendEvent{Kind: backendKindUsage, InTokens: sizes[turn-1]})
+			onEvent(backend.Event{Kind: backendKindUsage, InTokens: sizes[turn-1]})
 		}
 		return nil
 	}
 }
 
 func TestContextDeltaKeepsSendingOnlyTheDeltaWhileTheInputIsHigh(t *testing.T) {
-	backend := &ledgerBackend{token: "vendor-1", script: usageScript(120_000, 120_000, 120_000)}
+	engine := &ledgerBackend{token: "vendor-1", script: usageScript(120_000, 120_000, 120_000)}
 	aff := deltaAffordances(newContextLedger(true))
 	for range 4 {
-		runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
+		runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
 	}
-	for i, text := range backend.contexts()[1:] {
+	for i, text := range engine.contexts()[1:] {
 		if text != "" {
 			t.Fatalf("turn %d context = %q, want only the delta while the input holds at 120000 tokens", i+2, text)
 		}
@@ -319,45 +320,45 @@ func TestContextDeltaKeepsSendingOnlyTheDeltaWhileTheInputIsHigh(t *testing.T) {
 }
 
 func TestContextDeltaResendsEverythingWhenTheResumeTokenIsEmpty(t *testing.T) {
-	backend := &ledgerBackend{token: "", script: usageScript(120_000, 120_000)}
+	engine := &ledgerBackend{token: "", script: usageScript(120_000, 120_000)}
 	aff := deltaAffordances(newContextLedger(true))
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	if text := backend.contexts()[1]; !strings.Contains(text, "MEM ONE") {
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	if text := engine.contexts()[1]; !strings.Contains(text, "MEM ONE") {
 		t.Fatalf("turn 2 context = %q, want the full context after a turn that left no resume token", text)
 	}
 }
 
 func TestContextDeltaResendsEverythingWhenTheInputDropsSharply(t *testing.T) {
-	backend := &ledgerBackend{token: "vendor-1", script: usageScript(90_000, 30_000)}
+	engine := &ledgerBackend{token: "vendor-1", script: usageScript(90_000, 30_000)}
 	aff := deltaAffordances(newContextLedger(true))
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	contexts := backend.contexts()
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	contexts := engine.contexts()
 	if !strings.Contains(contexts[2], "session: list") {
 		t.Fatalf("turn after a usage drop from 90000 to 30000 = %q, want the full context resent", contexts[2])
 	}
 }
 
 func TestContextDeltaIgnoresAGrowingOrSlightlyShrinkingInput(t *testing.T) {
-	backend := &ledgerBackend{token: "vendor-1", script: usageScript(60_000, 55_000)}
+	engine := &ledgerBackend{token: "vendor-1", script: usageScript(60_000, 55_000)}
 	aff := deltaAffordances(newContextLedger(true))
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	if contexts := backend.contexts(); contexts[2] != "" {
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	if contexts := engine.contexts(); contexts[2] != "" {
 		t.Fatalf("third turn context = %q, want no reset for a shrink that is not sharp", contexts[2])
 	}
 }
 
 func TestContextDeltaResendsEverythingAfterASlashTurn(t *testing.T) {
-	backend := &ledgerBackend{token: "vendor-1"}
+	engine := &ledgerBackend{token: "vendor-1"}
 	aff := deltaAffordances(newContextLedger(true))
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnText(t, backend, aff, "inc-1", "MEM ONE", "/compact")
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	contexts := backend.contexts()
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnText(t, engine, aff, "inc-1", "MEM ONE", "/compact")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	contexts := engine.contexts()
 	if !strings.Contains(contexts[2], "session: list") || !strings.Contains(contexts[2], "MEM ONE") {
 		t.Fatalf("turn after a slash turn = %q, want the full context, since the slash turn carried none to the model", contexts[2])
 	}
@@ -395,12 +396,12 @@ func TestContextLedgerIsSafeAcrossGoroutines(t *testing.T) {
 }
 
 func TestContextDeltaSendsEverythingWhileTheBackendNeverReportsUsage(t *testing.T) {
-	backend := &ledgerBackend{token: "vendor-1"}
+	engine := &ledgerBackend{token: "vendor-1"}
 	aff := deltaAffordances(newContextLedger(true))
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	contexts := backend.contexts()
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	contexts := engine.contexts()
 	for i, text := range contexts {
 		if !strings.Contains(text, "session: list") || !strings.Contains(text, "MEM ONE") {
 			t.Fatalf("turn %d context = %q, want the full context while the backend reports no input usage", i+1, text)
@@ -409,27 +410,27 @@ func TestContextDeltaSendsEverythingWhileTheBackendNeverReportsUsage(t *testing.
 }
 
 func TestContextDeltaOpensOnlyOnAnInputTokenReport(t *testing.T) {
-	backend := &ledgerBackend{token: "vendor-1", script: func(turn int, onEvent func(contracts.BackendEvent)) error {
+	engine := &ledgerBackend{token: "vendor-1", script: func(turn int, onEvent func(backend.Event)) error {
 		if turn == 1 {
-			onEvent(contracts.BackendEvent{Kind: backendKindUsage, CacheRead: 5000})
+			onEvent(backend.Event{Kind: backendKindUsage, CacheRead: 5000})
 		}
 		return nil
 	}}
 	aff := deltaAffordances(newContextLedger(true))
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	if contexts := backend.contexts(); !strings.Contains(contexts[1], "MEM ONE") {
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	if contexts := engine.contexts(); !strings.Contains(contexts[1], "MEM ONE") {
 		t.Fatalf("second turn context = %q, want the full context after a cache-only usage report with no input tokens", contexts[1])
 	}
 }
 
 func TestContextDeltaResendsAfterACompactionLevelDrop(t *testing.T) {
-	backend := &ledgerBackend{token: "vendor-1", script: usageScript(40_000, 21_000)}
+	engine := &ledgerBackend{token: "vendor-1", script: usageScript(40_000, 21_000)}
 	aff := deltaAffordances(newContextLedger(true))
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	runTurnWith(t, backend, aff, "inc-1", "MEM ONE")
-	contexts := backend.contexts()
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	runTurnWith(t, engine, aff, "inc-1", "MEM ONE")
+	contexts := engine.contexts()
 	if strings.Contains(contexts[1], "session: list") {
 		t.Fatalf("turn after 40000 input tokens = %q, want only the delta while the input is high and not falling", contexts[1])
 	}

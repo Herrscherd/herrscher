@@ -5,13 +5,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestABackendNoticeIsDeliveredToTheNoticeSink(t *testing.T) {
 	gateway := newNoticeGateway()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
+	d := testDriver(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: gateway})})
 	d.Delivery.Start(ctx)
 	d.Voice.NotifyFromAgent(ctx, contracts.Event{Body: contracts.BackendNoticeEvent{Code: int(contracts.CodeResumeLost)}})
 	record := awaitNotice(t, gateway)
@@ -27,7 +28,7 @@ func TestABackendNoticeReachesTheAttachedTabs(t *testing.T) {
 	var tapped []contracts.Event
 	d := testDriver(driverNeeds{
 		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: gateway}),
+		following: followedBy(plugin.GatewaySet{Gateway: gateway}),
 		publish:   func(event contracts.Event) { tapped = append(tapped, event) },
 	})
 	d.Delivery.Start(ctx)
@@ -43,7 +44,7 @@ func TestABackendNoticeFailureRelaysNoCompactionFailure(t *testing.T) {
 	gateway := newFailingNoticeGateway()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
+	d := testDriver(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: gateway})})
 	d.Delivery.Start(ctx)
 	d.Voice.NotifyFromAgent(t.Context(), contracts.Event{Body: contracts.BackendNoticeEvent{Code: int(contracts.CodeResumeLost)}})
 	awaitCall(t, gateway.calls)
@@ -70,7 +71,7 @@ func TestABackendNoticeSkipsAGatewayWithoutNoticeSink(t *testing.T) {
 	gateway := &postRecorder{posts: make(chan string, 8)}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
+	d := testDriver(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: gateway})})
 	d.Voice.NotifyFromAgent(ctx, contracts.Event{Body: contracts.BackendNoticeEvent{Code: int(contracts.CodeResumeLost)}})
 	d.Delivery.Start(ctx)
 	drainNotices(t, d)

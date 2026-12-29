@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -60,16 +61,16 @@ type commands struct {
 	Needs
 }
 
-type runner func(ctx context.Context, input contracts.Input) (contracts.Result, error)
+type runner func(ctx context.Context, input command.Input) (contracts.Result, error)
 
 // Family returns the connection commands built from needs.
-func Family(needs Needs) (contracts.FamilyNode, error) {
+func Family(needs Needs) (command.FamilyNode, error) {
 	verbs := commands{Needs: needs}
 	var failures []error
-	leaf := func(verb string, effect contracts.Effect, run runner) contracts.LeafNode {
-		return contracts.Leaf(cli.TreeName(verb, &failures), effect, verbs.refusing(run))
+	leaf := func(verb string, effect contracts.Effect, run runner) command.LeafNode {
+		return command.Leaf(cli.TreeName(verb, &failures), effect, verbs.refusing(run))
 	}
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName(FamilyName, &failures), contracts.RoleMember,
 		leaf(verbList, contracts.EffectRead, verbs.list).Role(contracts.RoleOperator).Reach(contracts.UIReachAll()).
 			Param(paramShared, clitext.CmdParamConnectionShared, false),
@@ -96,12 +97,12 @@ func Family(needs Needs) (contracts.FamilyNode, error) {
 		leaf(verbShare, contracts.EffectWrite, verbs.share).Access(resource).
 			ValueParam(paramAccess, clitext.CmdParamConnectionAccess, false),
 		leaf(verbUnshare, contracts.EffectWrite, verbs.unshare).Access(resource),
-		leaf(verbRequest, contracts.EffectSend, verbs.request).Sessions(contracts.SessionAll).Access(resource).
+		leaf(verbRequest, contracts.EffectSend, verbs.request).Sessions(command.SessionAll).Access(resource).
 			ValueParam(paramRef, clitext.CmdParamConnectionRef, false).
 			ValueParam(paramAccess, clitext.CmdParamConnectionAccess, false),
-	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).RoleRefusal(string(ErrNeedsOperator.Key()))
+	).Sessions(command.SessionNever).Stewards(command.SessionNever).RoleRefusal(string(ErrNeedsOperator.Key()))
 	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
+		return command.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }

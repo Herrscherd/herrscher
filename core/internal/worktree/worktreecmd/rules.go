@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktreerules"
@@ -35,8 +35,8 @@ type rulesView struct {
 	Rules   []worktreerules.Entry `json:"rules"`
 }
 
-func (c commands) rules(name contracts.Name) contracts.LeafNode {
-	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) rules(name command.Name) command.LeafNode {
+	return command.Leaf(name, contracts.EffectRead, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		name := input.Get(paramProject)
 		rules, err := c.projectRules.Rules(ctx, name)
 		return c.reply(ctx, viewOfRules(name, rules), err)
@@ -44,8 +44,8 @@ func (c commands) rules(name contracts.Name) contracts.LeafNode {
 		Param(paramProject, clitext.CmdParamWorktreeRulesProject, true)
 }
 
-func (c commands) setRules(name contracts.Name) contracts.LeafNode {
-	return contracts.Leaf(name, contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) setRules(name command.Name) command.LeafNode {
+	return command.Leaf(name, contracts.EffectWrite, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		update := updateOf(input)
 		name := input.Get(paramProject)
 		rules, err := c.projectRules.SetWorktreeRules(ctx, name, update)
@@ -62,7 +62,7 @@ func (c commands) setRules(name contracts.Name) contracts.LeafNode {
 		ValueParam(paramForbidden, clitext.CmdParamWorktreeSetRulesForbidden, false)
 }
 
-func updateOf(input contracts.Input) worktreerules.Update {
+func updateOf(input command.Input) worktreerules.Update {
 	var update worktreerules.Update
 	if value, ok := input.Lookup(paramBase); ok {
 		update.Base = &value

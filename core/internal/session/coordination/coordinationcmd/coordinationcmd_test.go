@@ -8,14 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 const (
@@ -33,23 +32,23 @@ func TestEveryVerbSpeaksForTheSessionThatCalls(t *testing.T) {
 	}{
 		{
 			ask(verbDelegate, map[string]string{paramAgent: "scripter", paramTask: "read", paramRole: "research"}),
-			contracts.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Task: "read", Role: "research"},
+			gateway.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Task: "read", Role: "research"},
 			"routed to scripter: lead-scripter",
 		},
 		{
 			ask(verbFanout, map[string]string{paramAgent: "scripter", paramRole: "research"}, "module A", "module B"),
-			contracts.FanOutRequest{FromSession: "lead", ToAgent: "scripter", Tasks: []string{"module A", "module B"}, Role: "research"},
+			gateway.FanOutRequest{FromSession: "lead", ToAgent: "scripter", Tasks: []string{"module A", "module B"}, Role: "research"},
 			"cohort launched: 2 workers (w1, w2)",
 		},
 		{
 			ask(verbRoute, map[string]string{paramTask: "read", paramRole: "research"}),
-			contracts.RouteRequest{FromSession: "lead", Task: "read", Role: "research"},
+			gateway.RouteRequest{FromSession: "lead", Task: "read", Role: "research"},
 			"routed to netter: lead-netter",
 		},
-		{sealing(), contracts.SealRequest{FromSession: "lead", Expected: 3}, "cohort sealed at 3"},
-		{merging(), contracts.MergeRequest{FromSession: "lead", Worker: "w"}, "merge handled for lead"},
-		{reporting(), contracts.ReportRequest{FromSession: "lead", Summary: "done"}, "report delivered to lead"},
-		{relaying(), contracts.HandoffRequest{FromSession: "lead", ToAgent: "scripter", Task: "read"}, "routed to scripter: lead-scripter"},
+		{sealing(), gateway.SealRequest{FromSession: "lead", Expected: 3}, "cohort sealed at 3"},
+		{merging(), gateway.MergeRequest{FromSession: "lead", Worker: "w"}, "merge handled for lead"},
+		{reporting(), gateway.ReportRequest{FromSession: "lead", Summary: "done"}, "report delivered to lead"},
+		{relaying(), gateway.HandoffRequest{FromSession: "lead", ToAgent: "scripter", Task: "read"}, "routed to scripter: lead-scripter"},
 	} {
 		t.Run(tc.asked.verb, func(t *testing.T) {
 			coordinator := &askedCoordinator{launched: []string{"w1", "w2"}}

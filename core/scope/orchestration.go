@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const (
@@ -71,7 +72,7 @@ func (l LearnedSkills) Configure(cfg *contracts.PluginConfig) {
 // LearnedSkillsVariable returns the environment variable that decides the learned skills of the installed orchestrator
 // plugins and its value, both empty when no plugin has that setting.
 func LearnedSkillsVariable() (string, string) {
-	orchestrators := contracts.Default.Orchestrators()
+	orchestrators := plugin.Default.Orchestrators()
 	for index := range orchestrators {
 		config := orchestrators[index].Manifest.Config
 		for position := range config {

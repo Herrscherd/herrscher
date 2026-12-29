@@ -4,8 +4,8 @@ import (
 	"context"
 	"path/filepath"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
@@ -21,7 +21,7 @@ const (
 )
 
 func newInterfaceNeeds(reg *cli.Registry, options Options, store *state.State, stateDir string, connectors func() []string) uicmd.Needs {
-	installed := ui.NewInstalled(contracts.Default.Plugins, connectors, func() []contracts.Facts { return reg.Index().Leaves() })
+	installed := ui.NewInstalled(plugin.Default.Plugins, connectors, func() []command.Facts { return reg.Index().Leaves() })
 	log := operatorLogger(options.Warnings)
 	apps := ui.NewApps(filepath.Join(stateDir, uiAppsDir), personIn(store), installed, log)
 	return uicmd.Needs{

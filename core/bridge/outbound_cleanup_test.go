@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
@@ -15,7 +16,7 @@ type panickingBackend struct {
 	produce func(dir string) []contracts.OutboundFile
 }
 
-func (b panickingBackend) Respond(_ context.Context, p contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b panickingBackend) Respond(_ context.Context, p contracts.Prompt, _ func(backend.Event)) (string, error) {
 	b.produce(p.Outbox)
 	panic("backend crashed mid-turn")
 }
@@ -26,7 +27,7 @@ func (b panickingBackend) TakeFiles() []contracts.OutboundFile { return nil }
 
 func TestTurnOutboxRemovedWhenBackendPanics(t *testing.T) {
 	root := t.TempDir()
-	backend := panickingBackend{produce: func(dir string) []contracts.OutboundFile {
+	engine := panickingBackend{produce: func(dir string) []contracts.OutboundFile {
 		return []contracts.OutboundFile{outboundPNG(t, dir, "a.png", 8)}
 	}}
 
@@ -36,7 +37,7 @@ func TestTurnOutboxRemovedWhenBackendPanics(t *testing.T) {
 				t.Fatal("backend did not panic")
 			}
 		}()
-		runOutboundTurn(t, backend, root)
+		runOutboundTurn(t, engine, root)
 	}()
 
 	entries, err := os.ReadDir(filepath.Join(root, "chan"))

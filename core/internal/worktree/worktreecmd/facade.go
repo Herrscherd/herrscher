@@ -8,7 +8,7 @@ import (
 	"io"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -95,27 +95,27 @@ func IsFacade(args []string) bool {
 }
 
 // ParseFacade reads args, which start with the order they carry.
-func ParseFacade(messages *clitext.Messages, args []string) (contracts.Input, error) {
+func ParseFacade(messages *clitext.Messages, args []string) (command.Input, error) {
 	if len(args) == 0 {
-		return contracts.Input{}, errFacadeOrder
+		return command.Input{}, errFacadeOrder
 	}
 	order, declared := facadeOrders()[args[0]]
 	if !declared {
-		return contracts.Input{}, &UnknownOrderError{Order: args[0]}
+		return command.Input{}, &UnknownOrderError{Order: args[0]}
 	}
 	node, err := order.leaf(args[0])
 	if err != nil {
-		return contracts.Input{}, err
+		return command.Input{}, err
 	}
 	return cli.ParseLeaf(messages, FamilyName, args[0], node, cli.BareSwitches(args[1:], order.switches...))
 }
 
-func (o facadeOrder) leaf(verb string) (contracts.LeafNode, error) {
-	name, err := contracts.ParseName(verb)
+func (o facadeOrder) leaf(verb string) (command.LeafNode, error) {
+	name, err := command.ParseName(verb)
 	if err != nil {
-		return contracts.LeafNode{}, err
+		return command.LeafNode{}, err
 	}
-	node := contracts.Leaf(name, contracts.EffectAdmin, cli.ParseOnly).Role(contracts.RoleOperator)
+	node := command.Leaf(name, contracts.EffectAdmin, cli.ParseOnly).Role(contracts.RoleOperator)
 	for _, param := range o.values {
 		node = node.ValueParam(param, "", false)
 	}
@@ -147,7 +147,7 @@ func (f Facade) Run(ctx context.Context, args []string) error {
 	}
 }
 
-func (f Facade) move(ctx context.Context, input contracts.Input) error {
+func (f Facade) move(ctx context.Context, input command.Input) error {
 	step, repo, owner, path := input.Get(paramOp), input.Get(paramRepo), input.Get(paramInstance), input.Get(paramWorktree)
 	onWorktree := !f.NeedsNoWorktree(step)
 	if onWorktree && (repo == "" || path == "") {
@@ -171,7 +171,7 @@ func (f Facade) move(ctx context.Context, input contracts.Input) error {
 	})
 }
 
-func (f Facade) materialize(ctx context.Context, input contracts.Input) error {
+func (f Facade) materialize(ctx context.Context, input command.Input) error {
 	path := input.Get(paramWorktree)
 	if path == "" {
 		return errMaterializeWorktree
@@ -188,7 +188,7 @@ func (f Facade) materialize(ctx context.Context, input contracts.Input) error {
 	return f.answer(map[string]bool{"materialized": true})
 }
 
-func (f Facade) dropBranch(ctx context.Context, input contracts.Input) error {
+func (f Facade) dropBranch(ctx context.Context, input command.Input) error {
 	repo := input.Get(paramRepo)
 	if repo == "" {
 		return &MissingFlagsError{Order: facadeDropBranch}
@@ -201,7 +201,7 @@ func (f Facade) dropBranch(ctx context.Context, input contracts.Input) error {
 	return f.answer(map[string]bool{"dropped": dropped})
 }
 
-func (f Facade) session(ctx context.Context, order string, input contracts.Input) error {
+func (f Facade) session(ctx context.Context, order string, input command.Input) error {
 	repo, name, owner := input.Get(paramRepo), input.Get(paramName), input.Get(paramInstance)
 	if repo == "" || name == "" {
 		return &MissingFlagsError{Order: order}
@@ -235,7 +235,7 @@ type checkoutJSON struct {
 	Created *createdBranchJSON `json:"created,omitempty"`
 }
 
-func (f Facade) create(ctx context.Context, worktrees *worktree.Worktreer, input contracts.Input) error {
+func (f Facade) create(ctx context.Context, worktrees *worktree.Worktreer, input command.Input) error {
 	checkout, err := checkoutOf(ctx, worktrees, input)
 	if refused, ok := errors.AsType[*worktree.RefusedError](err); ok && refused.Refusal == worktree.RefusedBranchExists {
 		return f.answer(checkoutJSON{Refused: worktree.BranchExistsRefusal})
@@ -250,7 +250,7 @@ func (f Facade) create(ctx context.Context, worktrees *worktree.Worktreer, input
 	return f.answer(reply)
 }
 
-func checkoutOf(ctx context.Context, worktrees *worktree.Worktreer, input contracts.Input) (worktree.Checkout, error) {
+func checkoutOf(ctx context.Context, worktrees *worktree.Worktreer, input command.Input) (worktree.Checkout, error) {
 	repo, name, base := input.Get(paramRepo), input.Get(paramName), input.Get(paramBase)
 	if branch := input.Get(paramBranch); branch != "" {
 		return worktrees.CheckoutBranch(ctx, repo, name, branch, base)

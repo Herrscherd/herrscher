@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type settingAt struct {
@@ -72,7 +72,7 @@ type settingsPlan struct {
 	next     mergedFootprint
 }
 
-func planMerges(home homeFS, recorded footprints, merged []contracts.MergedFile, files []providerFile) ([]settingsPlan, error) {
+func planMerges(home homeFS, recorded footprints, merged []backend.MergedFile, files []providerFile) ([]settingsPlan, error) {
 	var plans []settingsPlan
 	for _, file := range merged {
 		idx := slices.IndexFunc(files, func(generated providerFile) bool { return generated.rel == file.Path })
@@ -96,7 +96,7 @@ func planMerges(home homeFS, recorded footprints, merged []contracts.MergedFile,
 	return plans, nil
 }
 
-func planMerge(home homeFS, file contracts.MergedFile, prev mergedFootprint, template jsonObject) (settingsPlan, error) {
+func planMerge(home homeFS, file backend.MergedFile, prev mergedFootprint, template jsonObject) (settingsPlan, error) {
 	raw, err := home.read(file.Path)
 	existed := err == nil
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -164,7 +164,7 @@ func applyMerges(home homeFS, plans []settingsPlan) error {
 }
 
 type settingsMerge struct {
-	file contracts.MergedFile
+	file backend.MergedFile
 	next mergedFootprint
 }
 
@@ -364,5 +364,5 @@ func (m SettingsMerge) Apply() error {
 
 // IsSharedSettings reports whether rel is a settings file a backend shares with the repository, which is merged rather than replaced.
 func IsSharedSettings(rel string) bool {
-	return slices.ContainsFunc(mergedFiles(), func(file contracts.MergedFile) bool { return file.Path == rel })
+	return slices.ContainsFunc(mergedFiles(), func(file backend.MergedFile) bool { return file.Path == rel })
 }

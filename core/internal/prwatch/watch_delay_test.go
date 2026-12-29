@@ -4,12 +4,12 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 func TestStableSubscriptionResetsTheFeedBackoff(t *testing.T) {
 	clock := newFakeClock()
-	feed := &fakeFeed{clock: clock, refuse: errBoom, signals: make(chan contracts.PullRequestSignal)}
+	feed := &fakeFeed{clock: clock, refuse: errBoom, signals: make(chan forge.PullRequestSignal)}
 	reader := newFakeReader(clock)
 	store := &fakeStore{}
 	policy := testPolicy(time.Minute)
@@ -33,7 +33,7 @@ func TestStableSubscriptionResetsTheFeedBackoff(t *testing.T) {
 
 func TestSignalThenCloseKeepsTheGrowingBackoff(t *testing.T) {
 	clock := newFakeClock()
-	feed := &fakeFeed{clock: clock, refuse: errBoom, signals: make(chan contracts.PullRequestSignal)}
+	feed := &fakeFeed{clock: clock, refuse: errBoom, signals: make(chan forge.PullRequestSignal)}
 	reader := newFakeReader(clock)
 	store := &fakeStore{}
 	policy := testPolicy(time.Minute)
@@ -45,7 +45,7 @@ func TestSignalThenCloseKeepsTheGrowingBackoff(t *testing.T) {
 	feed.setRefusal(nil)
 	clock.advance(time.Second)
 	clock.awaitArm(t)
-	feed.signals <- contracts.PullRequestSignal{Kind: contracts.PullRequestNewCommit}
+	feed.signals <- forge.PullRequestSignal{Kind: forge.PullRequestNewCommit}
 	reader.awaitRead(t)
 	clock.awaitArm(t)
 	close(feed.signals)

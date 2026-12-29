@@ -5,8 +5,9 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
@@ -23,11 +24,11 @@ const (
 	paramThread = "thread"
 )
 
-func (c commands) threads(name naming) contracts.LeafNode {
-	return c.readPull(name(verbComments), c.listThreads).Sessions(contracts.SessionAll)
+func (c commands) threads(name naming) command.LeafNode {
+	return c.readPull(name(verbComments), c.listThreads).Sessions(command.SessionAll)
 }
 
-func (c commands) reply(name naming) contracts.LeafNode {
+func (c commands) reply(name naming) command.LeafNode {
 	return c.writePull(name(verbReply), func(ctx context.Context, asked request) (contracts.Result, error) {
 		number, err := c.Desk.Reply(ctx, asked.session, asked.Get(paramThread), asked.Get(paramBody))
 		if err != nil {
@@ -39,7 +40,7 @@ func (c commands) reply(name naming) contracts.LeafNode {
 		ValueParam(paramBody, clitext.CmdParamSessionPRReplyBody, true)
 }
 
-func (c commands) resolve(name naming) contracts.LeafNode {
+func (c commands) resolve(name naming) command.LeafNode {
 	return c.writePull(name(verbResolve), func(ctx context.Context, asked request) (contracts.Result, error) {
 		number, err := c.Desk.Resolve(ctx, asked.session, asked.Get(paramThread))
 		if err != nil {
@@ -65,7 +66,7 @@ func (c commands) listThreads(ctx context.Context, asked request) (contracts.Res
 	}), nil
 }
 
-func viewOfThread(thread contracts.ReviewThread, trust reviewloop.Trust, viewer string) reviewview.Thread {
+func viewOfThread(thread forge.ReviewThread, trust reviewloop.Trust, viewer string) reviewview.Thread {
 	view := reviewview.Thread{ID: thread.ID, Path: thread.Path, Line: thread.Line, Resolved: thread.Resolved, Comments: make([]reviewview.Comment, 0, len(thread.Comments))}
 	for _, comment := range thread.Comments {
 		view.Comments = append(view.Comments, reviewview.Comment{Author: comment.Author.Login, Body: comment.Body, CreatedAt: comment.CreatedAt, Reviewer: trust.Trusts(comment), Mine: mineComment(comment, viewer)})
@@ -73,7 +74,7 @@ func viewOfThread(thread contracts.ReviewThread, trust reviewloop.Trust, viewer 
 	return view
 }
 
-func mineComment(comment contracts.ReviewComment, viewer string) *bool {
+func mineComment(comment forge.ReviewComment, viewer string) *bool {
 	if viewer == "" {
 		return nil
 	}
@@ -96,7 +97,7 @@ func (c commands) threadsText(language i18n.Language, threads sessionforge.Threa
 	return strings.Join(blocks, "\n"), nil
 }
 
-func (c commands) threadText(language i18n.Language, thread contracts.ReviewThread) (string, error) {
+func (c commands) threadText(language i18n.Language, thread forge.ReviewThread) (string, error) {
 	var resolution clitext.Key = clitext.SessionPRUnresolved
 	if thread.Resolved {
 		resolution = clitext.SessionPRResolved

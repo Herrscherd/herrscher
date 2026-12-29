@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 )
 
@@ -52,11 +52,11 @@ type recallItems struct {
 	keys  []string
 }
 
-func memoryContext(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator, message string, recallTokens int, lang i18n.Language) (string, recallItems) {
+func memoryContext(ctx context.Context, log *slog.Logger, orch memory.Orchestrator, message string, recallTokens int, lang i18n.Language) (string, recallItems) {
 	if orch == nil {
 		return "", recallItems{count: countOf(0)}
 	}
-	if targeted, ok := orch.(contracts.MessageContext); ok && recallTokens > 0 {
+	if targeted, ok := orch.(memory.MessageContext); ok && recallTokens > 0 {
 		recall, items := messageRecall(ctx, log, targeted, message, recallTokens)
 		if recall == "" {
 			log.Info("no memory recalled for the message within the budget", "budget", recallTokens)
@@ -71,23 +71,23 @@ func memoryContext(ctx context.Context, log *slog.Logger, orch contracts.Orchest
 	return fitRecall(log, recall, recallTokens, lang, items)
 }
 
-func messageRecall(ctx context.Context, log *slog.Logger, targeted contracts.MessageContext, message string, recallTokens int) (string, recallItems) {
-	if counting, ok := targeted.(contracts.CountedContext); ok {
+func messageRecall(ctx context.Context, log *slog.Logger, targeted memory.MessageContext, message string, recallTokens int) (string, recallItems) {
+	if counting, ok := targeted.(memory.CountedContext); ok {
 		recall, nodes := counting.ContextForWithItems(ctx, message, recallTokens)
 		return recall, recalledItems(log, nodes)
 	}
 	return targeted.ContextFor(ctx, message, recallTokens), recallItems{}
 }
 
-func contextRecall(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator) (string, recallItems) {
-	if counting, ok := orch.(contracts.CountedContext); ok {
+func contextRecall(ctx context.Context, log *slog.Logger, orch memory.Orchestrator) (string, recallItems) {
+	if counting, ok := orch.(memory.CountedContext); ok {
 		recall, nodes := counting.ContextWithItems(ctx)
 		return recall, recalledItems(log, nodes)
 	}
 	return orch.Context(ctx), recallItems{}
 }
 
-func recalledItems(log *slog.Logger, nodes []contracts.Node) recallItems {
+func recalledItems(log *slog.Logger, nodes []memory.Node) recallItems {
 	items := recallItems{count: countOf(len(nodes))}
 	keys := make([]string, 0, len(nodes))
 	unique := make(map[string]bool, len(nodes))

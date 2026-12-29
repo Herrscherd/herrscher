@@ -7,15 +7,15 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/internal/deadline"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 )
 
 // Room is a conversation of a gateway.
 type Room struct {
-	Gateway      contracts.Gateway
+	Gateway      gateway.Gateway
 	Conversation contracts.Conversation
 }
 
@@ -28,14 +28,14 @@ type Audience struct {
 }
 
 type privateRoom struct {
-	poster contracts.OperatorPoster
+	poster gateway.OperatorPoster
 	conv   contracts.Conversation
 }
 
 func (a Audience) privateRooms() []privateRoom {
 	var rooms []privateRoom
 	for _, room := range a.Rooms {
-		if poster, private := contracts.OperatorPosterOf(room.Gateway); private {
+		if poster, private := gateway.OperatorPosterOf(room.Gateway); private {
 			rooms = append(rooms, privateRoom{poster: poster, conv: room.Conversation})
 		}
 	}
@@ -160,7 +160,7 @@ func (a Audience) postEverywhere(ctx context.Context, notice contracts.Notice, w
 	}
 	var posts []post
 	for _, room := range a.Rooms {
-		sink, ok := contracts.Degrade(room.Gateway).(contracts.NoticeSink)
+		sink, ok := gateway.Degrade(room.Gateway).(gateway.NoticeSink)
 		if !ok {
 			a.Log.Warn("operator notice not posted: the gateway cannot render a notice", "gateway", room.Conversation.Gateway)
 			continue

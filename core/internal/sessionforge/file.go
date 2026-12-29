@@ -11,8 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
@@ -72,7 +71,7 @@ func fileLine(raw string) (int, error) {
 	}
 	line, err := strconv.Atoi(trimmed)
 	if err != nil || line < firstLine {
-		return 0, refuse(contracts.ErrInvalidDiffLine, Facts{Value: raw})
+		return 0, refuse(forge.ErrInvalidDiffLine, Facts{Value: raw})
 	}
 	return line, nil
 }

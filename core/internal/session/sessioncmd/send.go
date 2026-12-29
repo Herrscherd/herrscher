@@ -9,8 +9,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
@@ -42,14 +43,14 @@ type SendNeeds struct {
 	Messages    *clitext.Messages
 	Limit       time.Duration
 	RunsGateway func(kind string) bool
-	Submit      func(ctx context.Context, name string, inbound contracts.Inbound, sent exchange.Exchange) error
+	Submit      func(ctx context.Context, name string, inbound gateway.Inbound, sent exchange.Exchange) error
 }
 
 // Send returns the command that gives a session a message.
-func Send(name func(verb string) contracts.Name, needs SendNeeds) contracts.LeafNode {
-	return contracts.Leaf(name(verbSend), contracts.EffectSend, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func Send(name func(verb string) command.Name, needs SendNeeds) command.LeafNode {
+	return command.Leaf(name(verbSend), contracts.EffectSend, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		return contracts.Result{}, needs.send(ctx, input)
-	}).Bound(needs.Limit).Sessions(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).
+	}).Bound(needs.Limit).Sessions(command.SessionAll).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramText, clitext.CmdParamSessionSendText, true).
 		Param(paramAuthor, clitext.CmdParamSessionSendAuthor, false).
@@ -57,7 +58,7 @@ func Send(name func(verb string) contracts.Name, needs SendNeeds) contracts.Leaf
 		Param(paramOrigin, clitext.CmdParamSessionSendOrigin, false)
 }
 
-func (needs SendNeeds) send(ctx context.Context, input contracts.Input) error {
+func (needs SendNeeds) send(ctx context.Context, input command.Input) error {
 	files, err := attachmentsOf(needs.Messages, input.Get(paramAttachments))
 	if err != nil {
 		return err
@@ -67,7 +68,7 @@ func (needs SendNeeds) send(ctx context.Context, input contracts.Input) error {
 		return err
 	}
 	author, sent := authorOf(ctx, input.Get(paramAuthor))
-	return needs.Submit(ctx, input.Get(paramName), contracts.Inbound{
+	return needs.Submit(ctx, input.Get(paramName), gateway.Inbound{
 		Author:       author,
 		AuthorID:     authz.LocalPersonID,
 		Text:         input.Get(paramText),

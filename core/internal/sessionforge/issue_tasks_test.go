@@ -5,40 +5,38 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
-	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 type taskForge struct {
-	contracts.Forge
+	forge.Forge
 
-	issue   contracts.Issue
-	asked   []contracts.IssueRef
+	issue   forge.Issue
+	asked   []forge.IssueRef
 	limited error
 }
 
-func (f *taskForge) Issue(_ context.Context, ref contracts.IssueRef) (contracts.Issue, error) {
+func (f *taskForge) Issue(_ context.Context, ref forge.IssueRef) (forge.Issue, error) {
 	f.asked = append(f.asked, ref)
 	if f.limited != nil {
-		return contracts.Issue{}, f.limited
+		return forge.Issue{}, f.limited
 	}
 	if f.issue.Ref.Number() != ref.Number() {
-		return contracts.Issue{}, contracts.ErrForgeNotFound
+		return forge.Issue{}, forge.ErrNotFound
 	}
 	return f.issue, nil
 }
 
-func taskIssue(t *testing.T) contracts.Issue {
+func taskIssue(t *testing.T) forge.Issue {
 	t.Helper()
-	ref, err := contracts.NewIssueRef(forgefake.Repo(t), 276)
+	ref, err := forge.NewIssueRef(forgefake.Repo(t), 276)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return contracts.Issue{Ref: ref, Title: "tasks", Body: "Steps\n\n- [x] reproduce\n- [ ] fix\n- [X] test\n", State: contracts.IssueOpen}
+	return forge.Issue{Ref: ref, Title: "tasks", Body: "Steps\n\n- [x] reproduce\n- [ ] fix\n- [X] test\n", State: forge.IssueOpen}
 }
 
 func TestWatcherReadsTheTaskBoxesOfTheIssueItsSessionTook(t *testing.T) {

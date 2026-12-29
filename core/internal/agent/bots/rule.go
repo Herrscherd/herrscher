@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 const (
@@ -77,8 +77,8 @@ func DefaultRule() Rule {
 }
 
 // Ignores lists the triggers the rule does not answer, for a gateway to drop.
-func (r Rule) Ignores() contracts.BotTriggers {
-	return contracts.BotTriggers{
+func (r Rule) Ignores() gateway.BotTriggers {
+	return gateway.BotTriggers{
 		Mentions: !r.AnswersTo.Mentions,
 		Replies:  !r.AnswersTo.Replies,
 		Private:  !r.AnswersTo.Private,

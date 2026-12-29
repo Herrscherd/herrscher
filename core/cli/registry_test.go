@@ -7,13 +7,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-func leaf(family, verb string) contracts.FamilyNode {
-	return contracts.Family(mustName(family), contracts.RoleOperator, contracts.Leaf(mustName(verb), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+func leaf(family, verb string) command.FamilyNode {
+	return command.Family(mustName(family), contracts.RoleOperator, command.Leaf(mustName(verb), contracts.EffectWrite, func(context.Context, command.Input) (contracts.Result, error) {
 		return contracts.DataResult("ran " + verb), nil
 	}))
 }
@@ -22,7 +23,7 @@ func dispatchText(r *cli.Registry, args []string) (string, error) {
 	return plain(r.Dispatch(context.Background(), args))
 }
 
-func runText(r *cli.Registry, path []string, input contracts.Input) (string, error) {
+func runText(r *cli.Registry, path []string, input command.Input) (string, error) {
 	return plain(r.Run(context.Background(), path, input))
 }
 
@@ -30,11 +31,11 @@ func plain(res contracts.Result, err error) (string, error) {
 	return cli.Render(clitext.NewMessages(), res, err, false, i18n.English)
 }
 
-func build(t *testing.T, nodes ...contracts.TreeNode) *cli.Registry {
+func build(t *testing.T, nodes ...command.TreeNode) *cli.Registry {
 	t.Helper()
 	r := cli.NewRegistry(clitext.NewMessages())
 	for _, node := range nodes {
-		if err := r.Mount(contracts.Native(), node); err != nil {
+		if err := r.Mount(command.Native(), node); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -45,13 +46,13 @@ func TestDispatchResolvesLongestPath(t *testing.T) {
 	got := ""
 	r := build(
 		t,
-		contracts.Family(
+		command.Family(
 			mustName("session"), contracts.RoleOperator,
-			contracts.Leaf(mustName("list"), contracts.EffectWrite, func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+			command.Leaf(mustName("list"), contracts.EffectWrite, func(_ context.Context, _ command.Input) (contracts.Result, error) {
 				got = "list"
 				return contracts.Result{}, nil
 			}),
-			contracts.Leaf(mustName("create"), contracts.EffectWrite, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+			command.Leaf(mustName("create"), contracts.EffectWrite, func(_ context.Context, in command.Input) (contracts.Result, error) {
 				got = "create:" + in.Get("name")
 				return contracts.Result{}, nil
 			}).Param("name", "", true),
@@ -73,8 +74,8 @@ func TestDispatchUnknownCommand(t *testing.T) {
 }
 
 func TestDispatchMissingRequiredParam(t *testing.T) {
-	r := build(t, contracts.Family(mustName("set"), contracts.RoleOperator,
-		contracts.Leaf(mustName("home"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+	r := build(t, command.Family(mustName("set"), contracts.RoleOperator,
+		command.Leaf(mustName("home"), contracts.EffectWrite, func(context.Context, command.Input) (contracts.Result, error) {
 			return contracts.Result{}, nil
 		}).Param("channel", "", true)))
 	if _, err := dispatchText(r, []string{"set", "home"}); err == nil {
@@ -83,9 +84,9 @@ func TestDispatchMissingRequiredParam(t *testing.T) {
 }
 
 func TestDispatchBoolFlagAndRest(t *testing.T) {
-	var in contracts.Input
-	r := build(t, contracts.Family(mustName("session"), contracts.RoleOperator,
-		contracts.Leaf(mustName("create"), contracts.EffectWrite, func(_ context.Context, got contracts.Input) (contracts.Result, error) {
+	var in command.Input
+	r := build(t, command.Family(mustName("session"), contracts.RoleOperator,
+		command.Leaf(mustName("create"), contracts.EffectWrite, func(_ context.Context, got command.Input) (contracts.Result, error) {
 			in = got
 			return contracts.Result{}, nil
 		}).Param("name", "", true).Param("shared", "", false)))
@@ -102,8 +103,8 @@ func TestDispatchBoolFlagAndRest(t *testing.T) {
 }
 
 func TestDispatchOptionalValueParamRequiresValueWhenPresent(t *testing.T) {
-	r := build(t, contracts.Family(mustName("session"), contracts.RoleOperator,
-		contracts.Leaf(mustName("seed"), contracts.EffectWrite, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	r := build(t, command.Family(mustName("session"), contracts.RoleOperator,
+		command.Leaf(mustName("seed"), contracts.EffectWrite, func(_ context.Context, in command.Input) (contracts.Result, error) {
 			return contracts.DataResult(in.Get("turn-id")), nil
 		}).ValueParam("turn-id", "", false)))
 
@@ -118,8 +119,8 @@ func TestDispatchOptionalValueParamRequiresValueWhenPresent(t *testing.T) {
 }
 
 func TestDispatchInlineValueCarriesAFlagLookingValue(t *testing.T) {
-	r := build(t, contracts.Family(mustName("session"), contracts.RoleOperator,
-		contracts.Leaf(mustName("seed"), contracts.EffectWrite, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	r := build(t, command.Family(mustName("session"), contracts.RoleOperator,
+		command.Leaf(mustName("seed"), contracts.EffectWrite, func(_ context.Context, in command.Input) (contracts.Result, error) {
 			return contracts.DataResult(in.Get("name") + "|" + in.Get("task")), nil
 		}).Param("name", "", true).Param("task", "", true)))
 
@@ -138,8 +139,8 @@ func TestDispatchInlineValueCarriesAFlagLookingValue(t *testing.T) {
 }
 
 func TestDispatchInlineValueEdgeCases(t *testing.T) {
-	r := build(t, contracts.Family(mustName("memory"), contracts.RoleOperator,
-		contracts.Leaf(mustName("record"), contracts.EffectWrite, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	r := build(t, command.Family(mustName("memory"), contracts.RoleOperator,
+		command.Leaf(mustName("record"), contracts.EffectWrite, func(_ context.Context, in command.Input) (contracts.Result, error) {
 			return contracts.DataResult(in.Get("key") + "|" + in.Get("body")), nil
 		}).Param("key", "", true).Param("body", "", false)))
 
@@ -175,8 +176,8 @@ func TestFlagArgUsesTheInlineFormOnlyWhenNeeded(t *testing.T) {
 }
 
 func TestFlagArgRoundTripsThroughDispatch(t *testing.T) {
-	r := build(t, contracts.Family(mustName("session"), contracts.RoleOperator,
-		contracts.Leaf(mustName("send"), contracts.EffectWrite, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	r := build(t, command.Family(mustName("session"), contracts.RoleOperator,
+		command.Leaf(mustName("send"), contracts.EffectWrite, func(_ context.Context, in command.Input) (contracts.Result, error) {
 			return contracts.DataResult(in.Get("text")), nil
 		}).Param("text", "", true)))
 
@@ -199,8 +200,8 @@ func TestDispatchReturnsHandlerOutput(t *testing.T) {
 
 func TestDispatchGlobalJSONFlag(t *testing.T) {
 	var gotJSON bool
-	r := build(t, contracts.Family(mustName("session"), contracts.RoleOperator,
-		contracts.Leaf(mustName("list"), contracts.EffectWrite, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+	r := build(t, command.Family(mustName("session"), contracts.RoleOperator,
+		command.Leaf(mustName("list"), contracts.EffectWrite, func(_ context.Context, in command.Input) (contracts.Result, error) {
 			gotJSON = in.JSON
 			return contracts.DataResult("ok"), nil
 		})))
@@ -216,14 +217,14 @@ func TestRunInvokesCommandByExactPathWithTypedInput(t *testing.T) {
 	var gotName string
 	r := build(
 		t,
-		contracts.Family(mustName("session"), contracts.RoleOperator,
-			contracts.Leaf(mustName("create"), contracts.EffectWrite, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
+		command.Family(mustName("session"), contracts.RoleOperator,
+			command.Leaf(mustName("create"), contracts.EffectWrite, func(_ context.Context, in command.Input) (contracts.Result, error) {
 				gotName = in.Get("name")
 				return contracts.DataResult("created"), nil
 			}).Param("name", "", true)),
 	)
 	out, err := runText(r, []string{"session", "create"},
-		contracts.Input{Args: map[string]string{"name": "main"}})
+		command.Input{Args: map[string]string{"name": "main"}})
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -234,7 +235,7 @@ func TestRunInvokesCommandByExactPathWithTypedInput(t *testing.T) {
 
 func TestRunRejectsUnknownPath(t *testing.T) {
 	r := build(t, leaf("session", "list"))
-	if _, err := runText(r, []string{"session", "nope"}, contracts.Input{}); err == nil {
+	if _, err := runText(r, []string{"session", "nope"}, command.Input{}); err == nil {
 		t.Fatal("Run must reject an unknown path")
 	}
 }
@@ -242,12 +243,12 @@ func TestRunRejectsUnknownPath(t *testing.T) {
 func TestRunChecksRequiredParams(t *testing.T) {
 	r := build(
 		t,
-		contracts.Family(mustName("session"), contracts.RoleOperator,
-			contracts.Leaf(mustName("create"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+		command.Family(mustName("session"), contracts.RoleOperator,
+			command.Leaf(mustName("create"), contracts.EffectWrite, func(context.Context, command.Input) (contracts.Result, error) {
 				return contracts.Result{}, nil
 			}).Param("name", "", true)),
 	)
-	if _, err := runText(r, []string{"session", "create"}, contracts.Input{Args: make(map[string]string)}); err == nil {
+	if _, err := runText(r, []string{"session", "create"}, command.Input{Args: make(map[string]string)}); err == nil {
 		t.Fatal("Run must reject missing required param")
 	}
 }
@@ -259,12 +260,12 @@ func TestSpecsDescribeTheWholeRegistry(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	okRun := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
-	must(r.Mount(contracts.Native(), contracts.Leaf(mustName("zulu"), contracts.EffectWrite, okRun).
+	okRun := func(context.Context, command.Input) (contracts.Result, error) { return contracts.Result{}, nil }
+	must(r.Mount(command.Native(), command.Leaf(mustName("zulu"), contracts.EffectWrite, okRun).
 		Role(contracts.RoleOperator).
 		Help(string(clitext.CmdParamHealthDeep))))
-	must(r.Mount(contracts.Native(), contracts.Family(mustName("alpha"), contracts.RoleOperator,
-		contracts.Leaf(mustName("one"), contracts.EffectWrite, okRun).
+	must(r.Mount(command.Native(), command.Family(mustName("alpha"), contracts.RoleOperator,
+		command.Leaf(mustName("one"), contracts.EffectWrite, okRun).
 			Help(string(clitext.CmdParamHealthDeep)).
 			Param("name", "", true))))
 
@@ -283,8 +284,8 @@ func TestSpecsDescribeTheWholeRegistry(t *testing.T) {
 func TestResolveReadsThePathAndTheFlagsWithoutRunning(t *testing.T) {
 	ran := false
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Mount(contracts.Native(), contracts.Family(mustName("session"), contracts.RoleOperator,
-		contracts.Leaf(mustName("send"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+	if err := reg.Mount(command.Native(), command.Family(mustName("session"), contracts.RoleOperator,
+		command.Leaf(mustName("send"), contracts.EffectWrite, func(context.Context, command.Input) (contracts.Result, error) {
 			ran = true
 			return contracts.Result{}, nil
 		}).Param("name", "session name", true))); err != nil {
@@ -318,8 +319,8 @@ func TestResolveReportsAnUnknownCommand(t *testing.T) {
 
 func TestResolveNamesThePathEvenWhenTheFlagsDoNotParse(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Mount(contracts.Native(), contracts.Family(mustName("host"), contracts.RoleOperator,
-		contracts.Leaf(mustName("add"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+	if err := reg.Mount(command.Native(), command.Family(mustName("host"), contracts.RoleOperator,
+		command.Leaf(mustName("add"), contracts.EffectWrite, func(context.Context, command.Input) (contracts.Result, error) {
 			return contracts.Result{}, nil
 		}).Param("ssh", "ssh target", true))); err != nil {
 		t.Fatal(err)
@@ -392,8 +393,8 @@ func TestRenderPicksTheErrorOrTheResult(t *testing.T) {
 func TestSpecsRenderTheHelpKeyInTheRequestedLanguage(t *testing.T) {
 	r := build(
 		t,
-		contracts.Family(mustName("session"), contracts.RoleOperator,
-			contracts.Leaf(mustName("set-account"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+		command.Family(mustName("session"), contracts.RoleOperator,
+			command.Leaf(mustName("set-account"), contracts.EffectWrite, func(context.Context, command.Input) (contracts.Result, error) {
 				return contracts.Result{}, nil
 			}).Help(string(clitext.CommandHelpKey([]string{"session", "set-account"})))),
 	)
@@ -408,8 +409,8 @@ func TestSpecsRenderTheHelpKeyInTheRequestedLanguage(t *testing.T) {
 }
 
 func TestRawHelpTextIsReportedWithItsCommand(t *testing.T) {
-	r := build(t, contracts.Family(mustName("chat"), contracts.RoleOperator,
-		contracts.Leaf(mustName("read"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+	r := build(t, command.Family(mustName("chat"), contracts.RoleOperator,
+		command.Leaf(mustName("read"), contracts.EffectWrite, func(context.Context, command.Input) (contracts.Result, error) {
 			return contracts.DataResult("ran read"), nil
 		}).Help("chat.help.never_declared")))
 	_, specsErr := r.Specs(i18n.French)
@@ -422,10 +423,10 @@ func TestRawHelpTextIsReportedWithItsCommand(t *testing.T) {
 }
 
 func TestHostAndContributedHelpTakeTheirOwnPath(t *testing.T) {
-	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
-	r := build(t, contracts.Family(mustName("session"), contracts.RoleOperator,
-		contracts.Leaf(mustName("set-account"), contracts.EffectWrite, noop).Help(string(clitext.CommandHelpKey([]string{"session", "set-account"})))))
-	mountPluginLeaf(t, r, "chat", contracts.Leaf(mustParseName(t, "read"), contracts.EffectRead, noop).Help(string(clitext.CommandHelpKey([]string{"session", "set-account"}))).Access(contracts.ResourceConnection))
+	noop := func(context.Context, command.Input) (contracts.Result, error) { return contracts.Result{}, nil }
+	r := build(t, command.Family(mustName("session"), contracts.RoleOperator,
+		command.Leaf(mustName("set-account"), contracts.EffectWrite, noop).Help(string(clitext.CommandHelpKey([]string{"session", "set-account"})))))
+	mountPluginLeaf(t, r, "chat", command.Leaf(mustParseName(t, "read"), contracts.EffectRead, noop).Help(string(clitext.CommandHelpKey([]string{"session", "set-account"}))).Access(contracts.ResourceConnection))
 	specs := mustSpecs(t, r, i18n.French)
 	for _, spec := range specs {
 		if !strings.Contains(spec.Help, "profil de compte") {
@@ -438,32 +439,32 @@ func TestHostAndContributedHelpTakeTheirOwnPath(t *testing.T) {
 }
 
 func TestContributedHelpWithUndeclaredKeyIsRefused(t *testing.T) {
-	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
+	noop := func(context.Context, command.Input) (contracts.Result, error) { return contracts.Result{}, nil }
 	r := cli.NewRegistry(clitext.NewMessages())
-	mountPluginLeaf(t, r, "chat", contracts.Leaf(mustParseName(t, "read"), contracts.EffectRead, noop).Help("chat.help.never_declared").Access(contracts.ResourceConnection))
+	mountPluginLeaf(t, r, "chat", command.Leaf(mustParseName(t, "read"), contracts.EffectRead, noop).Help("chat.help.never_declared").Access(contracts.ResourceConnection))
 	if _, err := r.Specs(i18n.French); !errors.Is(err, clitext.ErrUndeclaredKey) {
 		t.Fatalf("Specs error = %v, want ErrUndeclaredKey for a contributed key", err)
 	}
 }
 
-func mountPluginLeaf(t *testing.T, r *cli.Registry, family string, leafNode contracts.LeafNode) {
+func mountPluginLeaf(t *testing.T, r *cli.Registry, family string, leafNode command.LeafNode) {
 	t.Helper()
-	node := contracts.Family(mustParseName(t, family), contracts.RoleOperator, leafNode)
-	if err := r.Mount(contracts.PluginRoot(), node); err != nil {
+	node := command.Family(mustParseName(t, family), contracts.RoleOperator, leafNode)
+	if err := r.Mount(command.PluginRoot(), node); err != nil {
 		t.Fatalf("mount %s: %v", family, err)
 	}
 }
 
-func mustParseName(t *testing.T, text string) contracts.Name {
+func mustParseName(t *testing.T, text string) command.Name {
 	t.Helper()
-	name, err := contracts.ParseName(text)
+	name, err := command.ParseName(text)
 	if err != nil {
 		t.Fatalf("ParseName(%q): %v", text, err)
 	}
 	return name
 }
 
-func mustSpecs(t *testing.T, r *cli.Registry, lang i18n.Language) []contracts.Spec {
+func mustSpecs(t *testing.T, r *cli.Registry, lang i18n.Language) []command.Spec {
 	t.Helper()
 	specs, err := r.Specs(lang)
 	if err != nil {
@@ -482,9 +483,9 @@ func mustText(t *testing.T, key clitext.Key) string {
 }
 
 func TestUnderscoreFlagSpellingParsesAsItsHyphenatedParam(t *testing.T) {
-	var in contracts.Input
-	r := build(t, contracts.Family(mustName("session"), contracts.RoleOperator,
-		contracts.Leaf(mustName("set-budget"), contracts.EffectWrite, func(_ context.Context, got contracts.Input) (contracts.Result, error) {
+	var in command.Input
+	r := build(t, command.Family(mustName("session"), contracts.RoleOperator,
+		command.Leaf(mustName("set-budget"), contracts.EffectWrite, func(_ context.Context, got command.Input) (contracts.Result, error) {
 			in = got
 			return contracts.Result{}, nil
 		}).ValueParam("cost-cap", "", false).Param("dry-run", "", false)))
@@ -503,7 +504,7 @@ func TestUnderscoreFlagSpellingParsesAsItsHyphenatedParam(t *testing.T) {
 }
 
 func TestWantsJSONReadsTheFlagTheParserReads(t *testing.T) {
-	r := build(t, contracts.Leaf(mustName("show"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+	r := build(t, command.Leaf(mustName("show"), contracts.EffectWrite, func(context.Context, command.Input) (contracts.Result, error) {
 		return contracts.DataResult("ok"), nil
 	}).Role(contracts.RoleOperator).Param("text", "", false))
 	if !r.WantsJSON([]string{"show", "--json"}) {

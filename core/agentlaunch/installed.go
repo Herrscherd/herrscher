@@ -3,7 +3,7 @@ package agentlaunch
 import (
 	"log/slog"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -12,7 +12,7 @@ import (
 
 // Installed chooses among the backends of this build.
 func Installed(models *modelcatalog.Discovery) backends.Chooser {
-	return backends.Chooser{Installed: contracts.Default.Backends(), Models: models}
+	return backends.Chooser{Installed: plugin.Default.Backends(), Models: models}
 }
 
 // WishOf is what session asks of the backends.

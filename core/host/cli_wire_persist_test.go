@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -96,7 +96,7 @@ func requireTheStopAwaitsTheWriteOf(t *testing.T, wired func(world wiredWrites) 
 	var runErr error
 	go func() {
 		defer close(done)
-		_, runErr = call.command.Run(t.Context(), contracts.Input{Args: call.args})
+		_, runErr = call.command.Run(t.Context(), command.Input{Args: call.args})
 	}()
 
 	awaitSignal(t, gate.entered, "the command entered the state writer", func() bool {

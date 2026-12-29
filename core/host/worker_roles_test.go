@@ -7,7 +7,10 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -48,7 +51,7 @@ func TestDelegateAsRoleRefusesEachMalformedWorkerModelsLineInBothLanguages(t *te
 		}
 		world := roleWorld(lifecycle, target)
 
-		_, err := world.coordinator().Delegate(t.Context(), contracts.DelegateRequest{
+		_, err := world.coordinator().Delegate(t.Context(), gateway.DelegateRequest{
 			FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
 		})
 		if err == nil {
@@ -75,7 +78,7 @@ func TestDelegateAsRoleRefusesAnUnreadableWorkerModelsWithItsCause(t *testing.T)
 	}
 	world := roleWorld(lifecycle, target)
 
-	_, err := world.coordinator().Delegate(t.Context(), contracts.DelegateRequest{
+	_, err := world.coordinator().Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
 	})
 	if err == nil {
@@ -96,8 +99,8 @@ func TestRoleModelRefusedByValidateModelChoiceCreatesNothing(t *testing.T) {
 	registerPlugins(t, fakePlugins())
 	models := listedModels(t, fakePlugins())
 	created := 0
-	h := hubRunning(t, []string{nsSession, "create"}, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-		if err := models.CheckChoice(ctx, contracts.Default.Backends(), in.Args["vendor"], in.Args["model"]); err != nil {
+	h := hubRunning(t, []string{nsSession, "create"}, func(ctx context.Context, in command.Input) (contracts.Result, error) {
+		if err := models.CheckChoice(ctx, plugin.Default.Backends(), in.Args["vendor"], in.Args["model"]); err != nil {
 			return contracts.Result{}, err
 		}
 		created++
@@ -105,7 +108,7 @@ func TestRoleModelRefusedByValidateModelChoiceCreatesNothing(t *testing.T) {
 	})
 	world := roleWorld(h, agent.Agent{Name: "scripter", Backend: "beta", WorkerModels: map[string]string{"research": "a-native"}})
 
-	_, err := world.coordinator().Delegate(t.Context(), contracts.DelegateRequest{
+	_, err := world.coordinator().Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
 	})
 	if err == nil {
@@ -123,10 +126,10 @@ func TestRoleModelRefusedByValidateModelChoiceCreatesNothing(t *testing.T) {
 }
 
 func TestRoleModelReachesSessionCreationThroughTheHub(t *testing.T) {
-	var got contracts.Input
+	var got command.Input
 	h := hubWith(t, []string{nsSession, "create"}, &got)
 
-	_, err := h.CreateCoordinated(context.Background(), contracts.CreateSession{Name: "lead-scripter", Agent: "scripter", Parent: "lead"}, "cedar", "gum-mini")
+	_, err := h.CreateCoordinated(context.Background(), gateway.CreateSession{Name: "lead-scripter", Agent: "scripter", Parent: "lead"}, "cedar", "gum-mini")
 	if err != nil {
 		t.Fatalf("create coordinated: %v", err)
 	}
@@ -136,11 +139,11 @@ func TestRoleModelReachesSessionCreationThroughTheHub(t *testing.T) {
 }
 
 func TestDelegatedRoleWorkerCarriesItsModelThroughTheRealHub(t *testing.T) {
-	var got contracts.Input
+	var got command.Input
 	h := hubWith(t, []string{nsSession, "create"}, &got)
 	world := roleWorld(h, agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}})
 
-	worker, err := world.coordinator().Delegate(t.Context(), contracts.DelegateRequest{
+	worker, err := world.coordinator().Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
 	})
 	if err != nil {

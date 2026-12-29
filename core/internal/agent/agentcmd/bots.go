@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -51,12 +52,12 @@ type botList struct {
 	Bots []botView `json:"bots"`
 }
 
-func (c commands) botFamily() (contracts.FamilyNode, error) {
+func (c commands) botFamily() (command.FamilyNode, error) {
 	var failures []error
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName(BotFamily, &failures), contracts.RoleOperator,
-		contracts.Leaf(cli.TreeName(verbList, &failures), contracts.EffectRead, c.explained(c.listBots)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
-		contracts.Leaf(cli.TreeName(verbBotSet, &failures), contracts.EffectWrite, c.explained(c.setBot)).Access(agentResource).
+		command.Leaf(cli.TreeName(verbList, &failures), contracts.EffectRead, c.explained(c.listBots)).Role(contracts.RoleViewer).Sessions(command.SessionAll),
+		command.Leaf(cli.TreeName(verbBotSet, &failures), contracts.EffectWrite, c.explained(c.setBot)).Access(agentResource).
 			Param(paramName, clitext.CmdParamBotName, true).Operand().
 			Param(paramGateway, clitext.CmdParamBotGateway, true).Operand().
 			Param(paramActive, clitext.CmdParamBotActive, false).
@@ -68,7 +69,7 @@ func (c commands) botFamily() (contracts.FamilyNode, error) {
 	return node, errors.Join(failures...)
 }
 
-func (c commands) listBots(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) listBots(_ context.Context, _ command.Input) (contracts.Result, error) {
 	listed, err := c.Agents.List()
 	if err != nil {
 		return contracts.Result{}, err
@@ -140,7 +141,7 @@ func amountOrNil(amount float64) *float64 {
 	return &amount
 }
 
-func (c commands) setBot(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) setBot(_ context.Context, input command.Input) (contracts.Result, error) {
 	name, err := namedAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -167,7 +168,7 @@ func (c commands) setBot(_ context.Context, input contracts.Input) (contracts.Re
 	return c.said(clitext.HostBotSet, clitext.Params{clitext.ParamName: name, clitext.ParamGateway: gateway}), nil
 }
 
-func botChanges(input contracts.Input) ([]botRuleChange, error) {
+func botChanges(input command.Input) ([]botRuleChange, error) {
 	var changes []botRuleChange
 	if text, given := input.Lookup(paramActive); given {
 		active, err := bots.ParseSwitch(paramActive, text)

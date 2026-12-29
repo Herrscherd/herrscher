@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 func TestParseSwitchAdmitsOnAndOffOnly(t *testing.T) {
@@ -56,14 +56,14 @@ func TestDefaultRuleAnswersEverythingWithoutLimits(t *testing.T) {
 	if !rule.Active || rule.Hourly != 0 || rule.PerMinute != 0 {
 		t.Fatalf("default = %+v", rule)
 	}
-	if rule.Ignores() != (contracts.BotTriggers{}) {
+	if rule.Ignores() != (gateway.BotTriggers{}) {
 		t.Fatalf("default ignores %+v", rule.Ignores())
 	}
 }
 
 func TestIgnoresIsTheComplementOfAnswersTo(t *testing.T) {
 	rule := Rule{Active: true, AnswersTo: Triggers{Replies: true}}
-	want := contracts.BotTriggers{Mentions: true, Private: true}
+	want := gateway.BotTriggers{Mentions: true, Private: true}
 	if got := rule.Ignores(); got != want {
 		t.Fatalf("ignores = %+v, want %+v", got, want)
 	}

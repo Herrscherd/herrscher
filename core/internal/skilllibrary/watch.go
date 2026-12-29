@@ -6,7 +6,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/pulse"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -18,7 +19,7 @@ const (
 
 // WatchNeeds is what the watch is built from. Lend opens the memory for one search, and NoMemory tells the failure of a machine that has no memory at all, for which watching is pointless.
 type WatchNeeds struct {
-	Lend     contracts.MemoryLender
+	Lend     plugin.MemoryLender
 	NoMemory func(error) bool
 	Announce func(contracts.Notice)
 }
@@ -56,17 +57,17 @@ func (w *Watch) step(ctx context.Context) bool {
 }
 
 // Skills returns the skills the memory holds.
-func (w *Watch) Skills(ctx context.Context) ([]contracts.Node, error) {
-	var found []contracts.Node
-	_, err := w.needs.Lend(ctx, func(mem contracts.Memory) (contracts.Result, error) {
+func (w *Watch) Skills(ctx context.Context) ([]memory.Node, error) {
+	var found []memory.Node
+	_, err := w.needs.Lend(ctx, func(mem memory.Memory) (contracts.Result, error) {
 		var searchErr error
-		found, searchErr = mem.Search(ctx, contracts.Query{Kinds: []contracts.NodeKind{contracts.KindSkill}, Limit: watchLimit})
+		found, searchErr = mem.Search(ctx, memory.Query{Kinds: []memory.NodeKind{memory.KindSkill}, Limit: watchLimit})
 		return contracts.Result{}, searchErr
 	})
 	return found, err
 }
 
-func (w *Watch) observe(found []contracts.Node) {
+func (w *Watch) observe(found []memory.Node) {
 	known := w.primed
 	w.primed = true
 	for _, skill := range found {
@@ -80,6 +81,6 @@ func (w *Watch) observe(found []contracts.Node) {
 	}
 }
 
-func awaitsApproval(skill contracts.Node) bool {
-	return skills.StateOf(skill) == contracts.StateActive && skill.Meta[contracts.MetaApproved] == ""
+func awaitsApproval(skill memory.Node) bool {
+	return skills.StateOf(skill) == memory.StateActive && skill.Meta[memory.MetaApproved] == ""
 }

@@ -9,15 +9,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
@@ -117,7 +117,7 @@ type fixture struct {
 }
 
 type setting struct {
-	gateways []contracts.Gateway
+	gateways []gateway.Gateway
 	levels   map[string]string
 	quiet    bool
 	root     string
@@ -125,9 +125,9 @@ type setting struct {
 
 func voiceIn(t *testing.T, setting setting) *fixture {
 	t.Helper()
-	sets := make([]contracts.GatewaySet, 0, len(setting.gateways))
-	for _, gateway := range setting.gateways {
-		sets = append(sets, contracts.GatewaySet{Gateway: gateway})
+	sets := make([]plugin.GatewaySet, 0, len(setting.gateways))
+	for _, chatGateway := range setting.gateways {
+		sets = append(sets, plugin.GatewaySet{Gateway: chatGateway})
 	}
 	log := slog.New(slog.DiscardHandler)
 	hours := quietHours{running: setting.quiet}
@@ -153,12 +153,12 @@ func voiceIn(t *testing.T, setting setting) *fixture {
 	return made
 }
 
-func voiceTo(t *testing.T, gateways ...contracts.Gateway) *fixture {
+func voiceTo(t *testing.T, gateways ...gateway.Gateway) *fixture {
 	t.Helper()
 	return voiceIn(t, setting{gateways: gateways, root: t.TempDir()})
 }
 
-func quietVoiceTo(t *testing.T, gateways ...contracts.Gateway) *fixture {
+func quietVoiceTo(t *testing.T, gateways ...gateway.Gateway) *fixture {
 	t.Helper()
 	return voiceIn(t, setting{gateways: gateways, root: t.TempDir(), quiet: true})
 }

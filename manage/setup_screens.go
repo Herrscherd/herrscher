@@ -9,7 +9,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -241,15 +243,15 @@ func (model *setupModel) optionalText(key string) string {
 	return model.text(clitext.ExternalKey(key), nil)
 }
 
-func (model *setupModel) configField(mod *setupModule, mode *contracts.SetupMode, field *contracts.SetupField) setupRow {
+func (model *setupModel) configField(mod *setupModule, mode *plugin.SetupMode, field *plugin.SetupField) setupRow {
 	return fieldRow(mod.fieldID(field), model.text(fieldLabel(mode, field), nil), model.optionalText(field.Hint))
 }
 
-func (model *setupModel) checkLabel(mode *contracts.SetupMode) string {
+func (model *setupModel) checkLabel(mode *plugin.SetupMode) string {
 	switch {
 	case mode.Action != "":
 		return model.text(clitext.ExternalKey(mode.Action), nil)
-	case mode.Form == contracts.LoginKey:
+	case mode.Form == backend.LoginKey:
 		return model.text(clitext.SetupCheckKey, nil)
 	}
 	return model.text(clitext.SetupLogin, nil)
@@ -403,7 +405,7 @@ const maskLength = 8
 
 func (model *setupModel) settingScreen(key string) setupScreen {
 	for _, mod := range model.available.configurable() {
-		if slices.ContainsFunc(mod.fields(), func(field contracts.SetupField) bool { return field.Env == key }) {
+		if slices.ContainsFunc(mod.fields(), func(field plugin.SetupField) bool { return field.Env == key }) {
 			return moduleScreen(mod)
 		}
 	}
@@ -584,12 +586,12 @@ func (model *setupModel) moduleState(mod *setupModule) sectionState {
 	return sectionState{tone: toneOK, text: model.text(clitext.SetupHubConfigured, nil)}
 }
 
-func (model *setupModel) refusal(mod *setupModule) *contracts.SetupMessage {
+func (model *setupModel) refusal(mod *setupModule) *plugin.SetupMessage {
 	return mod.refusalOf(model.draft.value)
 }
 
 func (model *setupModel) valueOf(mod *setupModule) fieldValue {
-	return func(field *contracts.SetupField) string { return model.draft.value(mod.fieldID(field)) }
+	return func(field *plugin.SetupField) string { return model.draft.value(mod.fieldID(field)) }
 }
 
 func (model *setupModel) summary(mod *setupModule) string {

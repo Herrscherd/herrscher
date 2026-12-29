@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
@@ -16,12 +16,12 @@ import (
 type reviewersForge struct {
 	*forgefake.Fake
 
-	reviewers []contracts.PullRequestReviewer
+	reviewers []contractsforge.PullRequestReviewer
 	err       error
 	calls     int
 }
 
-func (f *reviewersForge) PullRequestReviewers(context.Context, contracts.PullRequestRef) ([]contracts.PullRequestReviewer, error) {
+func (f *reviewersForge) PullRequestReviewers(context.Context, contractsforge.PullRequestRef) ([]contractsforge.PullRequestReviewer, error) {
 	f.calls++
 	return f.reviewers, f.err
 }
@@ -52,11 +52,11 @@ func TestPRReviewersReadAgainOnANewRevision(t *testing.T) {
 	if err := st.RecordPullRequestReviewers("alpha", forge.PullRequestReviewers{Revision: "r1", Known: true}); err != nil {
 		t.Fatal(err)
 	}
-	reviewer, err := contracts.NewPullRequestReviewer("bo", contracts.ReviewerStanding{State: contracts.ReviewerChangesRequested})
+	reviewer, err := contractsforge.NewPullRequestReviewer("bo", contractsforge.ReviewerStanding{State: contractsforge.ReviewerChangesRequested})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fake := &reviewersForge{Fake: &forgefake.Fake{}, reviewers: []contracts.PullRequestReviewer{reviewer}}
+	fake := &reviewersForge{Fake: &forgefake.Fake{}, reviewers: []contractsforge.PullRequestReviewer{reviewer}}
 	pull := forgefake.OpenPull(t)
 	pull.Revision = "r2"
 
@@ -94,7 +94,7 @@ func TestPRReviewersSurviveAPullRequestRefresh(t *testing.T) {
 	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, Revision: "r1"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RecordPullRequestReviewers("alpha", forge.PullRequestReviewers{Revision: "r1", Known: true, Reviewers: []forge.PullRequestReviewer{{Account: "ana", State: contracts.ReviewerApproved}}}); err != nil {
+	if err := st.RecordPullRequestReviewers("alpha", forge.PullRequestReviewers{Revision: "r1", Known: true, Reviewers: []forge.PullRequestReviewer{{Account: "ana", State: contractsforge.ReviewerApproved}}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.RefreshPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, Revision: "r1", Draft: true}); err != nil {

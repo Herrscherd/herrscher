@@ -6,9 +6,8 @@ import (
 	"maps"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -89,7 +88,7 @@ func (l *Loop) Forget(session string, number int, entry Pending) error {
 // Observe reads the review threads of ref through client and hands the unseen comments to the
 // named session. The position moves only once a live session took them, so an undelivered
 // comment is handed over by a later observation.
-func (l *Loop) Observe(ctx context.Context, session string, client contracts.Forge, ref contracts.PullRequestRef) {
+func (l *Loop) Observe(ctx context.Context, session string, client contractsforge.Forge, ref contractsforge.PullRequestRef) {
 	unlock := l.observed.lock(observationKey(session, ref.Number()))
 	defer unlock()
 	stored, ok := l.needs.Sessions.ReviewPositionOf(session)
@@ -134,13 +133,13 @@ func (l *Loop) update(session string, edit func(stored Position) Position) error
 	return errPositionBusy
 }
 
-func (l *Loop) plan(threads []contracts.ReviewThread, stored Position, number int) Batch {
+func (l *Loop) plan(threads []contractsforge.ReviewThread, stored Position, number int) Batch {
 	view := stored.ForRequest(number)
 	own, _ := Settle(threads, view.Own, view.Pending, l.needs.Now())
 	return Plan(threads, view.Marks, own, l.needs.Trust)
 }
 
-func (l *Loop) commit(threads []contracts.ReviewThread, number int, batch Batch) func(Position) Position {
+func (l *Loop) commit(threads []contractsforge.ReviewThread, number int, batch Batch) func(Position) Position {
 	return func(stored Position) Position {
 		view := stored.ForRequest(number)
 		own, pending := Settle(threads, view.Own, view.Pending, l.needs.Now())
@@ -153,10 +152,10 @@ func (l *Loop) commit(threads []contracts.ReviewThread, number int, batch Batch)
 	}
 }
 
-func (l *Loop) threads(ctx context.Context, client contracts.Forge, ref contracts.PullRequestRef) ([]contracts.ReviewThread, error) {
+func (l *Loop) threads(ctx context.Context, client contractsforge.Forge, ref contractsforge.PullRequestRef) ([]contractsforge.ReviewThread, error) {
 	ctx, cancel := context.WithTimeout(ctx, l.needs.Limit)
 	defer cancel()
-	return forge.CollectPages(ctx, func(ctx context.Context, page contracts.PageRequest) (contracts.Page[contracts.ReviewThread], error) {
+	return forge.CollectPages(ctx, func(ctx context.Context, page contractsforge.PageRequest) (contractsforge.Page[contractsforge.ReviewThread], error) {
 		return client.ReviewThreads(ctx, ref, page)
 	})
 }

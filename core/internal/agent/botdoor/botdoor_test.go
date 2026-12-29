@@ -7,8 +7,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
@@ -41,8 +40,8 @@ func (s *street) BotRule(string, string) (bots.Rule, error) { return s.rule, s.r
 
 func (s *street) BotLedger(string, string) (*bots.Ledger, error) { return s.ledger, nil }
 
-func (s *street) HasToken(gateway, agentName string) bool {
-	return !s.voiceless && gateway == botGateway && agentName == botAgent
+func (s *street) HasToken(gatewayKind, agentName string) bool {
+	return !s.voiceless && gatewayKind == botGateway && agentName == botAgent
 }
 
 func (s *street) Identified(principal authz.Principal) authz.Principal { return principal }
@@ -103,7 +102,7 @@ func TestTheDoorCountsOnlyTheMessagesABotAnswers(t *testing.T) {
 		t.Run(tested.name, func(t *testing.T) {
 			door := tested.street.door(t)
 			_, err := door.Admit(fromWriter(t), botSession, botGateway)
-			if silent := errors.Is(err, contracts.ErrStaySilent); silent != tested.silent || (err != nil && !silent) {
+			if silent := errors.Is(err, gateway.ErrStaySilent); silent != tested.silent || (err != nil && !silent) {
 				t.Fatalf("admission gave %v, want silence %v", err, tested.silent)
 			}
 			tested.street.requireCount(t, tested.counted)

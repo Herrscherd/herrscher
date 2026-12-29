@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -47,16 +48,16 @@ func backstageRulesHub(t *testing.T, adjustments ...func(*hubNeeds)) (*hub, stri
 	return h, partDir
 }
 
-func sessionLogTestLeaf(t *testing.T) contracts.Command {
+func sessionLogTestLeaf(t *testing.T) command.Command {
 	t.Helper()
 	var failures []error
 	name := cli.TreeName("log", &failures)
 	if len(failures) > 0 {
 		t.Fatal(errors.Join(failures...))
 	}
-	return contracts.Leaf(name, contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+	return command.Leaf(name, contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) {
 		return contracts.DataResult("ran"), nil
-	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
+	}).Role(contracts.RoleViewer).Sessions(command.SessionReads).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 func TestBackstageAdmissionFollowsTheRealRules(t *testing.T) {
@@ -159,12 +160,12 @@ func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
 		name:      "w1",
-		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
+		following: followedBy(plugin.GatewaySet{Gateway: gateway, Reader: gateway}),
 		link:      agent.link(),
 	})
 	sessions := idleTable()
 	sessions.register(d)
-	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "corrige X"}}
+	input := command.Input{Args: map[string]string{paramName: "w1", "text": "corrige X"}}
 
 	if _, err := sessionLeafFor(verbSend, sessionSendLeaf(testSessionLeafNames(), sessions)).Run(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), input); err != nil {
 		t.Fatalf("send from a session: %v", err)
@@ -186,12 +187,12 @@ func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 	gateway := &backstageGateway{}
 	d := testDriver(driverNeeds{
 		name:      "w1",
-		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
+		following: followedBy(plugin.GatewaySet{Gateway: gateway, Reader: gateway}),
 		link:      bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 1)),
 	})
 	sessions := idleTable()
 	sessions.register(d)
-	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "bonjour"}}
+	input := command.Input{Args: map[string]string{paramName: "w1", "text": "bonjour"}}
 
 	if _, err := sessionLeafFor(verbSend, sessionSendLeaf(testSessionLeafNames(), sessions)).Run(context.Background(), input); err != nil {
 		t.Fatalf("send from the operator: %v", err)
@@ -210,7 +211,7 @@ func TestAbandonedSessionMessageReachesOnlyTheTap(t *testing.T) {
 	var tapped []contracts.Event
 	d := testDriver(driverNeeds{
 		name:      "w1",
-		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
+		following: followedBy(plugin.GatewaySet{Gateway: gateway, Reader: gateway}),
 		link:      bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 1)),
 		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
 	})

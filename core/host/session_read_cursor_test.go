@@ -11,10 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -32,16 +33,16 @@ type readCall struct {
 }
 
 type cursorReader struct {
-	contracts.ChannelReader
+	gateway.ChannelReader
 
 	mu      sync.Mutex
 	calls   []readCall
-	batches [][]contracts.Message
+	batches [][]gateway.Message
 	stopAt  int
 	stopped chan struct{}
 }
 
-func (r *cursorReader) Read(ctx context.Context, channel string, _ int, after string) ([]contracts.Message, error) {
+func (r *cursorReader) Read(ctx context.Context, channel string, _ int, after string) ([]gateway.Message, error) {
 	batch, last := r.next(channel, after)
 	if last {
 		close(r.stopped)
@@ -51,7 +52,7 @@ func (r *cursorReader) Read(ctx context.Context, channel string, _ int, after st
 	return batch, nil
 }
 
-func (r *cursorReader) next(channel, after string) ([]contracts.Message, bool) {
+func (r *cursorReader) next(channel, after string) ([]gateway.Message, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.calls = append(r.calls, readCall{channel: channel, after: after})
@@ -74,7 +75,7 @@ func (r *cursorReader) readCalls() []readCall {
 	return append([]readCall(nil), r.calls...)
 }
 
-func newCursorReader(stopAt int, batches ...[]contracts.Message) *cursorReader {
+func newCursorReader(stopAt int, batches ...[]gateway.Message) *cursorReader {
 	return &cursorReader{batches: batches, stopAt: stopAt, stopped: make(chan struct{})}
 }
 
@@ -82,8 +83,8 @@ func readSalon(t *testing.T, driver *live.Session, kind string, reader *cursorRe
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	gateway := contracts.GatewaySet{Gateway: kindedGateway{kind: kind}, Reader: reader}
-	driver.Bind(audience.Following{Gateways: []contracts.GatewaySet{gateway}, Salons: map[string]string{kind: readChannel}})
+	gatewaySet := plugin.GatewaySet{Gateway: kindedGateway{kind: kind}, Reader: reader}
+	driver.Bind(audience.Following{Gateways: []plugin.GatewaySet{gatewaySet}, Salons: map[string]string{kind: readChannel}})
 	driver.Salons.Start(ctx)
 	awaitStopped(t, reader)
 }
@@ -127,7 +128,7 @@ func tappedCursorDriver(st *state.State, warnings *bytes.Buffer, publish func(co
 
 func TestAFirstFollowStartsAtTheLatestMessageAndKeepsIt(t *testing.T) {
 	st := cursorState(t, nil)
-	reader := newCursorReader(2, []contracts.Message{{ID: "m7", AuthorName: "Shan", AuthorID: "u1", Content: "old"}})
+	reader := newCursorReader(2, []gateway.Message{{ID: "m7", AuthorName: "Shan", AuthorID: "u1", Content: "old"}})
 	driver := cursorDriver(st, &bytes.Buffer{})
 	readSalon(t, driver, cursorKindA, reader)
 	got := reader.readCalls()
@@ -149,7 +150,7 @@ func TestARefusedCursorWriteWarnsAndKeepsReading(t *testing.T) {
 	})
 	refusing = true
 	var warnings bytes.Buffer
-	reader := newCursorReader(2, []contracts.Message{{ID: "m7", AuthorName: "Shan", AuthorID: "u1", Content: "old"}})
+	reader := newCursorReader(2, []gateway.Message{{ID: "m7", AuthorName: "Shan", AuthorID: "u1", Content: "old"}})
 	driver := cursorDriver(st, &warnings)
 	readSalon(t, driver, cursorKindA, reader)
 	if got := reader.readCalls(); len(got) != 2 || got[1].after != "m7" {

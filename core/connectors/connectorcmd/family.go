@@ -6,8 +6,9 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -66,7 +67,7 @@ type Commands struct {
 	needs  Needs
 	family string
 	own    map[string]bool
-	node   contracts.FamilyNode
+	node   command.FamilyNode
 }
 
 // New returns the commands of the connector of needs.Service. It fails on a connector whose words make no command.
@@ -81,7 +82,7 @@ func New(needs Needs) (*Commands, error) {
 }
 
 // Node returns the family to mount in the command tree.
-func (c *Commands) Node() contracts.FamilyNode { return c.node }
+func (c *Commands) Node() command.FamilyNode { return c.node }
 
 // Owns reports whether path names one of these commands.
 func (c *Commands) Owns(path []string) bool {
@@ -92,9 +93,9 @@ func (c *Commands) Owns(path []string) bool {
 	return own
 }
 
-func (c *Commands) build() (contracts.FamilyNode, error) {
+func (c *Commands) build() (command.FamilyNode, error) {
 	tree := newTreeBuilder()
-	leaves := []contracts.Command{
+	leaves := []command.Command{
 		tree.ownLeaf(verbList, contracts.EffectRead, gateRead(), c.list),
 		tree.ownLeaf(verbLog, contracts.EffectRead, gateRead(), c.log).
 			ValueParam(c.family, clitext.CmdParamConnectorInstance, false).
@@ -123,14 +124,14 @@ func (c *Commands) build() (contracts.FamilyNode, error) {
 		leaves = append(leaves, c.proposalLeaves(tree)...)
 	}
 	if len(tree.failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(tree.failures...)
+		return command.FamilyNode{}, errors.Join(tree.failures...)
 	}
 	c.own = tree.own
-	return contracts.Family(tree.name(c.family), contracts.RoleOperator, leaves...), nil
+	return command.Family(tree.name(c.family), contracts.RoleOperator, leaves...), nil
 }
 
-func (c *Commands) operationLeaf(tree *treeBuilder, spec contracts.OperationSpec) contracts.LeafNode {
-	leaf := tree.leaf(spec.Name, spec.Effect, gateOfEffect(spec.Effect), spec.Help, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c *Commands) operationLeaf(tree *treeBuilder, spec connector.OperationSpec) command.LeafNode {
+	leaf := tree.leaf(spec.Name, spec.Effect, gateOfEffect(spec.Effect), spec.Help, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		return c.runOperation(ctx, spec, input)
 	})
 	if access := spec.Access(); access.Resource != "" {
@@ -139,22 +140,22 @@ func (c *Commands) operationLeaf(tree *treeBuilder, spec contracts.OperationSpec
 	return withOperationParams(leaf, spec)
 }
 
-func withOperationParams(leaf contracts.LeafNode, spec contracts.OperationSpec) contracts.LeafNode {
+func withOperationParams(leaf command.LeafNode, spec connector.OperationSpec) command.LeafNode {
 	for _, param := range spec.Params {
-		leaf = leaf.ValueParam(param.Name, param.Help, param.Required && (param.Role == contracts.ParamValue || param.Role == contracts.ParamLocalSource))
+		leaf = leaf.ValueParam(param.Name, param.Help, param.Required && (param.Role == connector.ParamValue || param.Role == connector.ParamLocalSource))
 	}
 	return leaf
 }
 
-func (c *Commands) proposeLeaf(tree *treeBuilder, spec contracts.OperationSpec) contracts.LeafNode {
-	leaf := tree.leaf(proposePrefix+spec.Name, contracts.EffectWrite, gatePropose(), string(clitext.ConnectorHelpKey(verbPropose)), func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c *Commands) proposeLeaf(tree *treeBuilder, spec connector.OperationSpec) command.LeafNode {
+	leaf := tree.leaf(proposePrefix+spec.Name, contracts.EffectWrite, gatePropose(), string(clitext.ConnectorHelpKey(verbPropose)), func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		return c.propose(ctx, spec, input)
 	})
 	return withOperationParams(leaf, spec)
 }
 
-func (c *Commands) proposalLeaves(tree *treeBuilder) []contracts.Command {
-	return []contracts.Command{
+func (c *Commands) proposalLeaves(tree *treeBuilder) []command.Command {
+	return []command.Command{
 		tree.ownLeaf(verbProposals, contracts.EffectRead, gateClosed(), c.listProposals),
 		tree.ownLeaf(verbKeep, contracts.EffectAdmin, gateClosed(), c.keep).ValueParam(paramProposal, clitext.CmdParamConnectorProposal, false),
 		tree.ownLeaf(verbIgnore, contracts.EffectAdmin, gateClosed(), c.ignore).ValueParam(paramProposal, clitext.CmdParamConnectorProposal, false),
@@ -174,7 +175,7 @@ func (c *Commands) ownVerb(path []string) (string, bool) {
 	return "", false
 }
 
-func (c *Commands) connector() *contracts.Connector { return c.needs.Service.Connector() }
+func (c *Commands) connector() *connector.Connector { return c.needs.Service.Connector() }
 
 func (c *Commands) language(ctx context.Context) i18n.Language {
 	return clitext.CallerLanguage(ctx, c.needs.Language)

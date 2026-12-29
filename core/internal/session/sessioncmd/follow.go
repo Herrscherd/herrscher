@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -55,19 +55,19 @@ type followReply struct {
 }
 
 // Follows returns the commands that choose the gateways of a session, each under the name that name gives it.
-func Follows(name func(verb string) contracts.Name, needs FollowNeeds) []contracts.Command {
-	return []contracts.Command{
-		contracts.Leaf(name(verbFollow), contracts.EffectWrite, needs.follow).
+func Follows(name func(verb string) command.Name, needs FollowNeeds) []command.Command {
+	return []command.Command{
+		command.Leaf(name(verbFollow), contracts.EffectWrite, needs.follow).
 			Role(contracts.RoleOperator).Reach(contracts.UIReachAll()).Access(authz.SessionResource).SessionParam(paramName).AcrossPersons(true).
 			Param(paramName, clitext.CmdParamSessionName, true).
 			ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true).
 			ValueParam(paramFollowMode, clitext.CmdParamSessionFollowMode, false).
 			ValueParam(paramFollowLevel, clitext.CmdParamSessionFollowLevel, false),
-		contracts.Leaf(name(verbUnfollow), contracts.EffectWrite, needs.unfollow).
+		command.Leaf(name(verbUnfollow), contracts.EffectWrite, needs.unfollow).
 			Role(contracts.RoleOperator).Reach(contracts.UIReachAll()).Access(authz.SessionResource).SessionParam(paramName).AcrossPersons(true).
 			Param(paramName, clitext.CmdParamSessionName, true).
 			ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true),
-		contracts.Leaf(name(verbAdoptSalon), contracts.EffectWrite, needs.adopt).
+		command.Leaf(name(verbAdoptSalon), contracts.EffectWrite, needs.adopt).
 			Role(contracts.RoleOperator).Access(authz.SessionResource).Reach(contracts.UIReachAll()).
 			Param(paramName, clitext.CmdParamSessionName, true).
 			ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true).
@@ -76,7 +76,7 @@ func Follows(name func(verb string) contracts.Name, needs FollowNeeds) []contrac
 	}
 }
 
-func (n FollowNeeds) follow(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n FollowNeeds) follow(ctx context.Context, input command.Input) (contracts.Result, error) {
 	mode, err := following.ParseMode(input.Get(paramFollowMode))
 	if err != nil {
 		return contracts.Result{}, err
@@ -90,13 +90,13 @@ func (n FollowNeeds) follow(ctx context.Context, input contracts.Input) (contrac
 	return n.reply(followReply{Session: asked.Session, Gateway: asked.Gateway, Mode: mode, Level: level}, outcome, err)
 }
 
-func (n FollowNeeds) unfollow(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n FollowNeeds) unfollow(ctx context.Context, input command.Input) (contracts.Result, error) {
 	session, gateway := slug.Of(input.Get(paramName)), gatewayOf(input)
 	outcome, err := n.Followers.Unfollow(ctx, session, gateway)
 	return n.reply(followReply{Session: session, Gateway: gateway}, outcome, err)
 }
 
-func (n FollowNeeds) adopt(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n FollowNeeds) adopt(ctx context.Context, input command.Input) (contracts.Result, error) {
 	level, err := following.ParseLevel(input.Get(paramFollowLevel))
 	if err != nil {
 		return contracts.Result{}, err
@@ -106,7 +106,7 @@ func (n FollowNeeds) adopt(ctx context.Context, input contracts.Input) (contract
 	return n.reply(followReply{Session: asked.Session, Gateway: asked.Gateway, Level: level}, outcome, err)
 }
 
-func gatewayOf(input contracts.Input) string {
+func gatewayOf(input command.Input) string {
 	return strings.TrimSpace(input.Get(paramGateway))
 }
 

@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -56,13 +58,13 @@ func askProxy(t *testing.T, base, token string) int {
 	return response.StatusCode
 }
 
-func registerBackendWithSettings(t *testing.T, build func() (contracts.Backend, error)) func() map[string]string {
+func registerBackendWithSettings(t *testing.T, build func() (backend.Backend, error)) func() map[string]string {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	var captured map[string]string
-	backendfixture.DeclareWith(&contracts.Default, nil, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
+	backendfixture.DeclareWith(&plugin.Default, nil, func(_ context.Context, cfg contracts.PluginConfig) (backend.Backend, error) {
 		captured = cfg.Settings
 		return build()
 	})
@@ -76,19 +78,19 @@ func TestClosingTheBackendEndsItsKeyGrant(t *testing.T) {
 		writer.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(upstream.Close)
-	settings := registerBackendWithSettings(t, func() (contracts.Backend, error) { return stubBackend{}, nil })
+	settings := registerBackendWithSettings(t, func() (backend.Backend, error) { return stubBackend{}, nil })
 	keys := keysWithUpstream(t, upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
 
-	backend, err := Build(context.Background(), clitext.NewMessages(), Request{Vendor: backendfixture.Kind, AccountRoot: t.TempDir(), Keys: keys})
+	engine, err := Build(context.Background(), clitext.NewMessages(), Request{Vendor: backendfixture.Kind, AccountRoot: t.TempDir(), Keys: keys})
 	if err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
-	env := contracts.ParseEnvSetting(settings()["env"])
+	env := backend.ParseEnvSetting(settings()["env"])
 	token, base := env["TESTBACKEND_API_KEY"], env["TESTBACKEND_BASE_URL"]
 	if status := askProxy(t, base, token); status != http.StatusOK {
 		t.Fatalf("while the backend lives: status %d, want 200", status)
 	}
-	if err := backend.Close(); err != nil {
+	if err := engine.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 	calls := upstreamCalls.Load()
@@ -107,13 +109,13 @@ func TestFailedBackendConstructionEndsItsKeyGrant(t *testing.T) {
 		writer.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(upstream.Close)
-	settings := registerBackendWithSettings(t, func() (contracts.Backend, error) { return nil, errors.New("boom") })
+	settings := registerBackendWithSettings(t, func() (backend.Backend, error) { return nil, errors.New("boom") })
 	keys := keysWithUpstream(t, upstream.URL, map[string]string{"KEY_MAIN": "sk-main"})
 
 	if _, err := Build(context.Background(), clitext.NewMessages(), Request{Vendor: backendfixture.Kind, AccountRoot: t.TempDir(), Keys: keys}); err == nil {
 		t.Fatal("BuildBackendFor error = nil, want the plugin error")
 	}
-	env := contracts.ParseEnvSetting(settings()["env"])
+	env := backend.ParseEnvSetting(settings()["env"])
 	if status := askProxy(t, env["TESTBACKEND_BASE_URL"], env["TESTBACKEND_API_KEY"]); status != http.StatusUnauthorized {
 		t.Fatalf("token of a failed build: status %d, want 401", status)
 	}

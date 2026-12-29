@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 func TestPullRequestRecordIsKnownOnlyWithANumberAndAForgeState(t *testing.T) {
@@ -32,11 +33,11 @@ func TestPullRequestRecordIsKnownOnlyWithANumberAndAForgeState(t *testing.T) {
 func TestNewPullRequestRecordKeepsTheLineCountsOnlyWhenTheForgeGivesThem(t *testing.T) {
 	zero := 0
 	seven := 7
-	absent := NewPullRequestRecord(42, contracts.PullRequest{})
+	absent := NewPullRequestRecord(42, forge.PullRequest{})
 	if absent.Added != nil || absent.Removed != nil {
 		t.Fatalf("counts = %v/%v, want absent when the forge gave none", absent.Added, absent.Removed)
 	}
-	given := NewPullRequestRecord(42, contracts.PullRequest{Additions: &zero, Deletions: &seven})
+	given := NewPullRequestRecord(42, forge.PullRequest{Additions: &zero, Deletions: &seven})
 	if given.Added == nil || *given.Added != 0 || given.Removed == nil || *given.Removed != 7 {
 		t.Fatalf("counts = %v/%v, want 0 and 7 as the forge gave them", given.Added, given.Removed)
 	}

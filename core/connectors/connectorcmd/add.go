@@ -6,7 +6,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
@@ -28,42 +29,42 @@ func SecretEnvParam(key string) string {
 	return key + secretEnvSuffix
 }
 
-func declareAddParams(leaf contracts.LeafNode, connector *contracts.Connector) contracts.LeafNode {
+func declareAddParams(leaf command.LeafNode, conn *connector.Connector) command.LeafNode {
 	leaf = leaf.ValueParam(paramName, clitext.CmdParamConnectorNew, false).
 		ValueParam(ParamKind, clitext.CmdParamConnectorKind, false).
 		ValueParam(ParamFolders, clitext.CmdParamConnectorFolders, false).
 		ValueParam(ParamAgents, clitext.CmdParamConnectorAgents, false).
 		Param(ParamDefault, clitext.CmdParamConnectionDefault, false)
-	for _, setting := range connectors.PlainSettings(connector) {
+	for _, setting := range connectors.PlainSettings(conn) {
 		leaf = leaf.ValueParam(setting.Key, setting.Help, false)
 	}
 	return leaf
 }
 
-func (c *Commands) addLeaf(tree *treeBuilder) contracts.LeafNode {
+func (c *Commands) addLeaf(tree *treeBuilder) command.LeafNode {
 	leaf := tree.ownLeaf(VerbAdd, contracts.EffectWrite, gateAsk(), c.add)
 	return declareAddParams(leaf, c.connector()).
 		Bound(connectors.SignInWait + connectors.WithdrawWait).
 		Reconciled(false)
 }
 
-func terminalAddLeaf(connector *contracts.Connector) (contracts.LeafNode, error) {
-	name, err := contracts.ParseName(VerbAdd)
+func terminalAddLeaf(conn *connector.Connector) (command.LeafNode, error) {
+	name, err := command.ParseName(VerbAdd)
 	if err != nil {
-		return contracts.LeafNode{}, err
+		return command.LeafNode{}, err
 	}
-	leaf := declareAddParams(contracts.Leaf(name, contracts.EffectWrite, cli.ParseOnly).Role(contracts.RoleOperator), connector)
-	for _, setting := range connectors.SecretSettings(connector) {
+	leaf := declareAddParams(command.Leaf(name, contracts.EffectWrite, cli.ParseOnly).Role(contracts.RoleOperator), conn)
+	for _, setting := range connectors.SecretSettings(conn) {
 		leaf = leaf.ValueParam(SecretEnvParam(setting.Key), "", false)
 	}
 	return leaf, nil
 }
 
 // ParseTerminalAdd analyses the arguments of an add run from a terminal against the declaration of connector, without any daemon state.
-func ParseTerminalAdd(messages *clitext.Messages, connector *contracts.Connector, args []string) (contracts.Input, error) {
-	node, err := terminalAddLeaf(connector)
+func ParseTerminalAdd(messages *clitext.Messages, conn *connector.Connector, args []string) (command.Input, error) {
+	node, err := terminalAddLeaf(conn)
 	if err != nil {
-		return contracts.Input{}, err
+		return command.Input{}, err
 	}
 	_, input, err := cli.ParseNode(messages, node, append([]string{VerbAdd}, cli.BareSwitches(args, ParamDefault)...))
 	return input, err
@@ -104,7 +105,7 @@ func (c *Commands) refuseUndeclaredAddFlags(args []string) error {
 	return nil
 }
 
-func (c *Commands) addForm(input contracts.Input) (connectors.AddForm, error) {
+func (c *Commands) addForm(input command.Input) (connectors.AddForm, error) {
 	name, rest := strings.TrimSpace(input.Get(paramName)), input.Rest
 	if name == "" && len(rest) > 0 {
 		name, rest = rest[0], rest[1:]
@@ -122,7 +123,7 @@ func (c *Commands) addForm(input contracts.Input) (connectors.AddForm, error) {
 	return form, nil
 }
 
-func (c *Commands) guardAdd(ctx context.Context, session string, input contracts.Input, args []string) error {
+func (c *Commands) guardAdd(ctx context.Context, session string, input command.Input, args []string) error {
 	if err := c.refuseUndeclaredAddFlags(args); err != nil {
 		return err
 	}
@@ -137,7 +138,7 @@ func (c *Commands) guardAdd(ctx context.Context, session string, input contracts
 	return c.needs.Enrolment.Review(ctx, caller, form)
 }
 
-func (c *Commands) add(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c *Commands) add(ctx context.Context, input command.Input) (contracts.Result, error) {
 	caller, err := c.caller(ctx)
 	if err != nil {
 		return contracts.Result{}, err

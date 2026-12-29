@@ -3,7 +3,7 @@ package connectionview
 import (
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
@@ -37,11 +37,11 @@ type Agenda struct {
 }
 
 // Occupations lists at most limit runs between two instants, and reports whether there were more.
-func (a Agenda) Occupations(from, until time.Time, limit int) ([]contracts.Occupation, bool) {
+func (a Agenda) Occupations(from, until time.Time, limit int) ([]connector.Occupation, bool) {
 	runs, capped := schedule.Runs(a.Store.SnapshotSchedules(), from, until, limit)
-	occupations := make([]contracts.Occupation, 0, len(runs))
+	occupations := make([]connector.Occupation, 0, len(runs))
 	for _, run := range runs {
-		occupations = append(occupations, contracts.Occupation{Start: run.At, Title: run.Schedule, Origin: contracts.OccupationOriginSchedule})
+		occupations = append(occupations, connector.Occupation{Start: run.At, Title: run.Schedule, Origin: connector.OccupationOriginSchedule})
 	}
 	return occupations, capped
 }

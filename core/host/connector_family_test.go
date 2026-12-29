@@ -5,7 +5,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
@@ -22,19 +23,19 @@ type commandedConnector struct {
 	commands *connectorcmd.Commands
 }
 
-func openConnectorFamily(t *testing.T, lang languageSource, store *state.State, partDir string, line operatorLine, connector *contracts.Connector) commandedConnector {
+func openConnectorFamily(t *testing.T, lang languageSource, store *state.State, partDir string, line operatorLine, conn *connector.Connector) commandedConnector {
 	t.Helper()
 	wiring := connectorWiring{messages: clitext.NewMessages(), lang: lang, store: store, line: line}
-	commands, err := connectorcmd.New(wiring.commandNeeds(wiring.family(connectionview.Service(partDir, store, connector))))
+	commands, err := connectorcmd.New(wiring.commandNeeds(wiring.family(connectionview.Service(partDir, store, conn))))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return commandedConnector{family: connector.Family(), commands: commands}
+	return commandedConnector{family: conn.Family(), commands: commands}
 }
 
-func (c commandedConnector) run(ctx context.Context, verb string, input contracts.Input) (contracts.Result, error) {
+func (c commandedConnector) run(ctx context.Context, verb string, input command.Input) (contracts.Result, error) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Mount(contracts.Native(), c.commands.Node()); err != nil {
+	if err := reg.Mount(command.Native(), c.commands.Node()); err != nil {
 		return contracts.Result{}, err
 	}
 	return reg.Run(ctx, []string{c.family, verb}, input)
@@ -68,8 +69,8 @@ func remindingOver(service connectors.Service, ledger *operatorpost.Ledger, line
 	})}
 }
 
-func familiesOf(connector remindingConnector) *hosted.Families {
-	return hosted.NewFamilies([]*hosted.Family{connector.Family})
+func familiesOf(conn remindingConnector) *hosted.Families {
+	return hosted.NewFamilies([]*hosted.Family{conn.Family})
 }
 
 func hostOfService(service connectors.Service) *hosted.Families {

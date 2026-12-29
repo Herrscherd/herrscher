@@ -7,20 +7,22 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const testKind = "forgeport-test-fake"
 
 type stubForge struct {
-	contracts.Forge
+	forge.Forge
 
 	host contracts.ForgeHost
 }
 
 func TestMain(m *testing.M) {
-	contracts.Register(contracts.Plugin{
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: testKind, Category: contracts.CategoryForge},
-		Forge: func(_ context.Context, _ contracts.PluginConfig, host contracts.ForgeHost, _ contracts.ForgeCredentials) (contracts.Forge, error) {
+		Forge: func(_ context.Context, _ contracts.PluginConfig, host contracts.ForgeHost, _ forge.Credentials) (forge.Forge, error) {
 			return stubForge{host: host}, nil
 		},
 	})
@@ -29,8 +31,8 @@ func TestMain(m *testing.M) {
 
 type noCreds struct{}
 
-func (noCreds) Token(context.Context, contracts.ForgeHost) (contracts.ForgeToken, error) {
-	return contracts.ForgeToken{}, contracts.ErrForgeNotConnected
+func (noCreds) Token(context.Context, contracts.ForgeHost) (forge.Token, error) {
+	return forge.Token{}, forge.ErrNotConnected
 }
 
 func (noCreds) Invalidate(context.Context, contracts.ForgeHost) {}
@@ -47,13 +49,13 @@ func TestOpenBuildsTheRegisteredForgeForTheHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	forge, err := Open(context.Background(), testKind, host, noCreds{})
+	codeForge, err := Open(context.Background(), testKind, host, noCreds{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	stub, ok := forge.(stubForge)
+	stub, ok := codeForge.(stubForge)
 	if !ok {
-		t.Fatalf("forge = %T, want stubForge", forge)
+		t.Fatalf("forge = %T, want stubForge", codeForge)
 	}
 	if stub.host != host {
 		t.Fatalf("host = %v, want %v", stub.host, host)

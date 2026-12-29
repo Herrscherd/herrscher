@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
@@ -17,8 +17,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
-func boundSeedBackend(messages *clitext.Messages, store *state.State, directory *connection.Directory, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, sessions *sessionTable, access *connection.Access, configs provision.SessionConfigs) func(context.Context, state.Session) (contracts.Backend, error) {
-	return func(seedCtx context.Context, sess state.Session) (contracts.Backend, error) {
+func boundSeedBackend(messages *clitext.Messages, store *state.State, directory *connection.Directory, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, sessions *sessionTable, access *connection.Access, configs provision.SessionConfigs) func(context.Context, state.Session) (backend.Backend, error) {
+	return func(seedCtx context.Context, sess state.Session) (backend.Backend, error) {
 		bound, err := connectionview.Bind(store, directory, sess, time.Now())
 		if err != nil {
 			return nil, err

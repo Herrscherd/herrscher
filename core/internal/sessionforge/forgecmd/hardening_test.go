@@ -12,24 +12,24 @@ import (
 	"sync/atomic"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const prTestSecret = "zqtk_hardeningsecret0123456789"
 
 type fixedPRCredentials struct {
-	token contracts.ForgeToken
+	token contractsforge.Token
 }
 
-func (c fixedPRCredentials) Token(context.Context, contracts.ForgeHost) (contracts.ForgeToken, error) {
+func (c fixedPRCredentials) Token(context.Context, contracts.ForgeHost) (contractsforge.Token, error) {
 	return c.token, nil
 }
 
@@ -43,7 +43,7 @@ type blockingOpenForge struct {
 	release chan struct{}
 }
 
-func (f *blockingOpenForge) OpenPullRequest(ctx context.Context, draft contracts.PullRequestDraft) (contracts.PullRequest, error) {
+func (f *blockingOpenForge) OpenPullRequest(ctx context.Context, draft contractsforge.PullRequestDraft) (contractsforge.PullRequest, error) {
 	if f.calls.Add(1) == 1 {
 		f.entered <- struct{}{}
 		<-f.release
@@ -51,10 +51,10 @@ func (f *blockingOpenForge) OpenPullRequest(ctx context.Context, draft contracts
 	return f.Fake.OpenPullRequest(ctx, draft)
 }
 
-func prRegistryWithToken(t *testing.T, st *state.State, client contracts.Forge, token contracts.ForgeToken) *cli.Registry {
+func prRegistryWithToken(t *testing.T, st *state.State, client contractsforge.Forge, token contractsforge.Token) *cli.Registry {
 	t.Helper()
 	needs := sessionforgetest.Needs(st, client)
-	needs.Credentials = func(context.Context, contracts.ForgeRepoRef, contracts.Effect) (contracts.ForgeCredentials, error) {
+	needs.Credentials = func(context.Context, contractsforge.RepoRef, contracts.Effect) (contractsforge.Credentials, error) {
 		return fixedPRCredentials{token: token}, nil
 	}
 	return deskRegistry(t, needs)
@@ -127,11 +127,11 @@ func TestPROpenReportsAPullRequestThatCouldNotBeRecorded(t *testing.T) {
 func TestPROpenReleasesItsReservationWhenOpeningFails(t *testing.T) {
 	dir := sessionforgetest.Clone(t)
 	st := sessionforgetest.State(t, dir, "")
-	remote := &forgefake.Fake{OpenErr: contracts.ErrForgeUnauthorized}
+	remote := &forgefake.Fake{OpenErr: contractsforge.ErrUnauthorized}
 	reg := prRegistry(t, st, remote)
 
 	_, err := runPR(t, reg, "open", "--name", "alpha", "--title", "Titre")
-	if !errors.Is(err, contracts.ErrForgeUnauthorized) {
+	if !errors.Is(err, contractsforge.ErrUnauthorized) {
 		t.Fatalf("first open = %v, want the forge refusal", err)
 	}
 	remote.OpenErr = nil
@@ -196,7 +196,7 @@ func TestPRVerbsKeepTheTokenOutOfOutputAndErrors(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "beta", ChannelID: "chan-beta", Dir: dir}, nil); err != nil {
 		t.Fatal(err)
 	}
-	token, err := contracts.NewForgeToken(prTestSecret, "bot", contracts.TokenSourceEnv)
+	token, err := contractsforge.NewToken(prTestSecret, "bot", contractsforge.TokenSourceEnv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,16 +216,16 @@ func TestPRVerbsKeepTheTokenOutOfOutputAndErrors(t *testing.T) {
 			seen = append(seen, runErr.Error())
 		}
 	}
-	remote.OpenErr = contracts.ErrForgeUnauthorized
+	remote.OpenErr = contractsforge.ErrUnauthorized
 	_, err = runPR(t, reg, "open", "--name", "beta", "--title", "Titre")
-	if !errors.Is(err, contracts.ErrForgeUnauthorized) {
-		t.Fatalf("open refused by the forge = %v, want ErrForgeUnauthorized", err)
+	if !errors.Is(err, contractsforge.ErrUnauthorized) {
+		t.Fatalf("open refused by the forge = %v, want forge.ErrUnauthorized", err)
 	}
 	seen = append(seen, err.Error())
-	remote.PullErr = contracts.ErrForgeUnauthorized
+	remote.PullErr = contractsforge.ErrUnauthorized
 	out, err := runPR(t, reg, "status", "--name", "alpha", "--json")
-	if !errors.Is(err, contracts.ErrForgeUnauthorized) {
-		t.Fatalf("status refused by the forge = %v, want ErrForgeUnauthorized", err)
+	if !errors.Is(err, contractsforge.ErrUnauthorized) {
+		t.Fatalf("status refused by the forge = %v, want forge.ErrUnauthorized", err)
 	}
 	seen = append(seen, out, err.Error())
 	for _, text := range seen {
@@ -250,7 +250,7 @@ func TestPRGitCarriesTheTokenInTheEnvironmentNotOnArgv(t *testing.T) {
 	t.Setenv("PATH", shimDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	st := sessionforgetest.State(t, dir, "")
-	token, err := contracts.NewForgeToken(prTestSecret, "bot", contracts.TokenSourceEnv)
+	token, err := contractsforge.NewToken(prTestSecret, "bot", contractsforge.TokenSourceEnv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +304,7 @@ func TestPRStatusJSONCarriesEveryField(t *testing.T) {
 		Title:  "Titre",
 		URL:    "https://forge.example.test/acme/widget/pull/42",
 		State:  contracts.PullRequestOpen.String(),
-		Merge:  contracts.MergeStateUnknown.String(),
+		Merge:  contractsforge.MergeStateUnknown.String(),
 		Head:   "feat",
 		Base:   "master",
 	}
@@ -320,7 +320,7 @@ func TestPRStatusInFrenchTranslatesTheWords(t *testing.T) {
 		t.Fatal(err)
 	}
 	pullRequest := forgefake.OpenPull(t)
-	pullRequest.Merge = contracts.MergeStateClean
+	pullRequest.Merge = contractsforge.MergeStateClean
 	reg := prRegistry(t, st, &forgefake.Fake{Pull: pullRequest})
 
 	out, err := runPR(t, reg, "status", "--name", "alpha")
@@ -345,9 +345,9 @@ func TestPRChecksInFrenchTranslatesTheConclusions(t *testing.T) {
 	}
 	remote := &forgefake.Fake{
 		Pull: forgefake.OpenPull(t),
-		CheckPages: [][]contracts.Check{{
-			{Name: "unit", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionSuccess},
-			{Name: "lint", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionFailure},
+		CheckPages: [][]contractsforge.Check{{
+			{Name: "unit", Status: contractsforge.CheckCompleted, Conclusion: contractsforge.ConclusionSuccess},
+			{Name: "lint", Status: contractsforge.CheckCompleted, Conclusion: contractsforge.ConclusionFailure},
 		}},
 	}
 	reg := prRegistry(t, st, remote)
@@ -369,10 +369,10 @@ func TestPRForgeNotConnectedInFrenchNamesTheRemedy(t *testing.T) {
 	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	reg := prRegistry(t, st, &forgefake.Fake{Pull: forgefake.OpenPull(t), PullErr: contracts.ErrForgeNotConnected})
+	reg := prRegistry(t, st, &forgefake.Fake{Pull: forgefake.OpenPull(t), PullErr: contractsforge.ErrNotConnected})
 
 	_, err := runPR(t, reg, "status", "--name", "alpha")
-	if !errors.Is(err, contracts.ErrForgeNotConnected) {
+	if !errors.Is(err, contractsforge.ErrNotConnected) {
 		t.Fatalf("status = %v, want the forge error kept in the chain", err)
 	}
 	if !strings.Contains(err.Error(), "herrscher connect ") || !strings.Contains(err.Error(), "aucun identifiant") {

@@ -4,11 +4,13 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/historywire"
 )
 
-func runHistoryRead(ctx context.Context, sink contracts.EventSink, backend contracts.Backend, ctrl *turnController, request contracts.HistoryReadEvent) {
-	editor, ok := historyEditorOf(backend)
+func runHistoryRead(ctx context.Context, sink gateway.EventSink, engine backend.Backend, ctrl *turnController, request contracts.HistoryReadEvent) {
+	editor, ok := historyEditorOf(engine)
 	if !ok {
 		sink.Emit(contracts.Event{Body: historywire.NoPort(request.CallID)})
 		return
@@ -30,8 +32,8 @@ func runHistoryRead(ctx context.Context, sink contracts.EventSink, backend contr
 	}
 }
 
-func runHistoryPrune(ctx context.Context, sink contracts.EventSink, backend contracts.Backend, ctrl *turnController, request contracts.HistoryPruneEvent) {
-	editor, ok := historyEditorOf(backend)
+func runHistoryPrune(ctx context.Context, sink gateway.EventSink, engine backend.Backend, ctrl *turnController, request contracts.HistoryPruneEvent) {
+	editor, ok := historyEditorOf(engine)
 	if !ok {
 		sink.Emit(contracts.Event{Body: historywire.NoPort(request.CallID)})
 		return

@@ -5,12 +5,12 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -32,7 +32,7 @@ func TestSessionExchangeReachesTapButNoGateway(t *testing.T) {
 	var tapped []contracts.Event
 	d := testDriver(driverNeeds{
 		name:      "w1",
-		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
+		following: followedBy(plugin.GatewaySet{Gateway: gateway, Reader: gateway}),
 		link:      agent.link(),
 		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
@@ -60,7 +60,7 @@ func TestOperatorMessageStillReachesGateways(t *testing.T) {
 	agent := newStandInAgent()
 	d := testDriver(driverNeeds{
 		name:      "w1",
-		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
+		following: followedBy(plugin.GatewaySet{Gateway: gateway, Reader: gateway}),
 		link:      agent.link(),
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
 		sink:      sessionSink{Transcript: func(transcripts.Entry) error { return nil }},

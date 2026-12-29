@@ -3,13 +3,15 @@ package plugincmd
 
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 // Family is the command tree one gateway brings, named by the gateway's own Kind, which herrscher imposes and the plugin
 // never chooses.
 type Family struct {
 	Kind string
-	Node contracts.FamilyNode
+	Node command.FamilyNode
 }
 
 // Collected is what the loaded gateways bring: one Family per gateway that has commands, and one refusal per gateway
@@ -23,10 +25,10 @@ type Collected struct {
 //
 // It must be called on gateways the composition root has not yet wrapped: a decorator's method set is fixed and drops
 // Commands, so a wrapped gateway never satisfies CommandSource.
-func Collect(gateways []contracts.GatewaySet) Collected {
+func Collect(gateways []plugin.GatewaySet) Collected {
 	var collected Collected
 	for index := range gateways {
-		source, brings := gateways[index].Gateway.(contracts.CommandSource)
+		source, brings := gateways[index].Gateway.(plugin.CommandSource)
 		if !brings {
 			continue
 		}
@@ -41,14 +43,14 @@ func Collect(gateways []contracts.GatewaySet) Collected {
 	return collected
 }
 
-func familyOf(kind string, source contracts.CommandSource) (Family, error) {
+func familyOf(kind string, source plugin.CommandSource) (Family, error) {
 	commands, err := source.Commands()
 	if err != nil {
 		return Family{}, err
 	}
-	name, err := contracts.ParseName(kind)
+	name, err := command.ParseName(kind)
 	if err != nil {
 		return Family{}, err
 	}
-	return Family{Kind: kind, Node: contracts.Family(name, contracts.RoleOperator, commands...)}, nil
+	return Family{Kind: kind, Node: command.Family(name, contracts.RoleOperator, commands...)}, nil
 }

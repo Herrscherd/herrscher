@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -74,9 +75,9 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 	}
 }
 
-func sessionListLeaf(t *testing.T) contracts.Command {
+func sessionListLeaf(t *testing.T) command.Command {
 	t.Helper()
-	return contracts.Leaf(mustName(t, "list"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+	return command.Leaf(mustName(t, "list"), contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) {
 		return contracts.DataResult("listed"), nil
 	}).Help(clitext.CmdParamHealthDeep)
 }

@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
@@ -27,7 +27,7 @@ func acceptingSeed(tasks *[]string) func(session, task string) bool {
 
 func TestARedPullRequestNudgesItsSessionAndTellsTheFleet(t *testing.T) {
 	notices, got := recordedNotices()
-	client := &forgefake.Fake{CheckPages: [][]contracts.Check{{forgefake.FailingWithJob(t, "unit")}}}
+	client := &forgefake.Fake{CheckPages: [][]contractsforge.Check{{forgefake.FailingWithJob(t, "unit")}}}
 	st := watchedState(t)
 	pull := forgefake.PullAt(t, "1", contracts.ChecksFailed)
 	if err := st.RefreshPullRequest(sessionforgetest.Session, forge.NewPullRequestRecord(forgefake.Number, pull)); err != nil {
@@ -50,8 +50,8 @@ func TestARedPullRequestNudgesItsSessionAndTellsTheFleet(t *testing.T) {
 func TestReviewAuthorsSettingReachesTheTrust(t *testing.T) {
 	t.Setenv(envReviewAuthors, "carol, Dan")
 	trust := reviewTrust()
-	listed := contracts.ReviewComment{Author: contracts.ForgeActor{Login: "carol", Association: contracts.AssociationCollaborator}, Body: "x"}
-	unlisted := contracts.ReviewComment{Author: contracts.ForgeActor{Login: "eve", Association: contracts.AssociationCollaborator}, Body: "x"}
+	listed := contractsforge.ReviewComment{Author: contractsforge.Actor{Login: "carol", Association: contractsforge.AssociationCollaborator}, Body: "x"}
+	unlisted := contractsforge.ReviewComment{Author: contractsforge.Actor{Login: "eve", Association: contractsforge.AssociationCollaborator}, Body: "x"}
 	if !trust.Trusts(listed) {
 		t.Fatal("a collaborator named in HERRSCHER_REVIEW_AUTHORS is refused")
 	}
@@ -75,7 +75,7 @@ func TestReviewAuthorsReachTheAgentOnlyWhenListed(t *testing.T) {
 			st := watchedState(t)
 			var tasks []string
 			loop := newReviewLoop(clitext.NewMessages(), fixedLanguage(i18n.English), st, acceptingSeed(&tasks))
-			client := &forgefake.Fake{ThreadPages: [][]contracts.ReviewThread{{collaboratorThread("carol")}}}
+			client := &forgefake.Fake{ThreadPages: [][]contractsforge.ReviewThread{{collaboratorThread("carol")}}}
 
 			loop.Observe(t.Context(), sessionforgetest.Session, client, forgefake.PullRef(t))
 
@@ -86,9 +86,9 @@ func TestReviewAuthorsReachTheAgentOnlyWhenListed(t *testing.T) {
 	}
 }
 
-func collaboratorThread(login string) contracts.ReviewThread {
-	return contracts.ReviewThread{ID: "t2", Path: "main.go", Line: 9, Comments: []contracts.ReviewComment{{
-		Author: contracts.ForgeActor{Login: login, Association: contracts.AssociationCollaborator},
+func collaboratorThread(login string) contractsforge.ReviewThread {
+	return contractsforge.ReviewThread{ID: "t2", Path: "main.go", Line: 9, Comments: []contractsforge.ReviewComment{{
+		Author: contractsforge.Actor{Login: login, Association: contractsforge.AssociationCollaborator},
 		Body:   "please rename",
 	}}}
 }

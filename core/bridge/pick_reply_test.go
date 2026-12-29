@@ -5,9 +5,10 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
-type pickingBackend struct{ contracts.Backend }
+type pickingBackend struct{ backend.Backend }
 
 func (pickingBackend) InjectChoice(_ context.Context, value string) (string, error) {
 	return "picked " + value, nil

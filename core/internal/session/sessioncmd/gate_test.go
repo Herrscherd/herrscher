@@ -6,8 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -51,7 +50,7 @@ func TestSessionCreateGatesASessionWithoutAnAgent(t *testing.T) {
 
 func TestSessionCreateLeavesATrackedOwnedFileAlone(t *testing.T) {
 	const kind, owned = "ownedprobe", ".ownedprobe/settings.json"
-	backendfixture.DeclareOwning(&contracts.Default, kind, owned)
+	backendfixture.DeclareOwning(&plugin.Default, kind, owned)
 	dir := t.TempDir()
 	h := gateHandler(t, dir, everyCallGated())
 	runGitIn(t, dir, "init", "-q")
@@ -86,7 +85,7 @@ func runGitIn(t *testing.T, dir string, args ...string) {
 
 func TestSessionCreateWarnsWhenTheVendorCannotEnforce(t *testing.T) {
 	const kind = "unenforcedprobe"
-	backendfixture.DeclareUnenforced(&contracts.Default, kind)
+	backendfixture.DeclareUnenforced(&plugin.Default, kind)
 	dir := t.TempDir()
 	h := gateHandler(t, dir, noCallGated("agent exposes no permission hook"))
 	out, err := plain(h.needs().create(localCtx(), args("name", "demo", "vendor", kind, "approvals", "strict")))

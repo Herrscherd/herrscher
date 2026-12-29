@@ -6,8 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/internal/testsupport/vaultstate"
@@ -22,7 +21,7 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
-	backendfixture.Declare(&contracts.Default)
+	backendfixture.Declare(&plugin.Default)
 	cleanup, err := vaultstate.Isolate()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

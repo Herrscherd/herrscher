@@ -8,7 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -86,12 +86,12 @@ func (c *fakeClock) tick(t *testing.T) time.Duration {
 }
 
 type readCall struct {
-	since contracts.Revision
+	since forge.Revision
 	at    time.Time
 }
 
 type reply struct {
-	pull contracts.PullRequest
+	pull forge.PullRequest
 	err  error
 }
 
@@ -107,11 +107,11 @@ func newFakeReader(clock *fakeClock, replies ...reply) *fakeReader {
 	return &fakeReader{clock: clock, started: make(chan readCall, 128), replies: replies}
 }
 
-func (r *fakeReader) PullRequest(_ context.Context, _ contracts.PullRequestRef, since contracts.Revision) (contracts.PullRequest, error) {
+func (r *fakeReader) PullRequest(_ context.Context, _ forge.PullRequestRef, since forge.Revision) (forge.PullRequest, error) {
 	call := readCall{since: since, at: r.clock.Now()}
 	r.mu.Lock()
 	r.calls = append(r.calls, call)
-	next := reply{err: contracts.ErrForgeNotModified}
+	next := reply{err: forge.ErrNotModified}
 	if len(r.replies) > 0 {
 		next = r.replies[0]
 		r.replies = r.replies[1:]
@@ -141,10 +141,10 @@ func (r *fakeReader) readCalls() []readCall {
 type fakeStore struct {
 	mu       sync.Mutex
 	failures int
-	saved    []contracts.PullRequest
+	saved    []forge.PullRequest
 }
 
-func (s *fakeStore) save(_ context.Context, pull contracts.PullRequest) error {
+func (s *fakeStore) save(_ context.Context, pull forge.PullRequest) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.failures > 0 {
@@ -155,22 +155,22 @@ func (s *fakeStore) save(_ context.Context, pull contracts.PullRequest) error {
 	return nil
 }
 
-func (s *fakeStore) persisted() []contracts.PullRequest {
+func (s *fakeStore) persisted() []forge.PullRequest {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]contracts.PullRequest(nil), s.saved...)
+	return append([]forge.PullRequest(nil), s.saved...)
 }
 
 type fakeFeed struct {
 	clock      *fakeClock
 	refuse     error
-	signals    chan contracts.PullRequestSignal
+	signals    chan forge.PullRequestSignal
 	mu         sync.Mutex
 	subscribed []time.Time
 	contexts   []context.Context
 }
 
-func (f *fakeFeed) PullRequestEvents(ctx context.Context, _ contracts.PullRequestRef) (<-chan contracts.PullRequestSignal, error) {
+func (f *fakeFeed) PullRequestEvents(ctx context.Context, _ forge.PullRequestRef) (<-chan forge.PullRequestSignal, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.subscribed = append(f.subscribed, f.clock.Now())
@@ -193,13 +193,13 @@ func (f *fakeFeed) subscriptionContext(index int) context.Context {
 	return f.contexts[index]
 }
 
-func testRef(t *testing.T) contracts.PullRequestRef {
+func testRef(t *testing.T) forge.PullRequestRef {
 	t.Helper()
-	repo, err := contracts.ParseRepoRef("https://forge.example.test/acme/app")
+	repo, err := forge.ParseRepoRef("https://forge.example.test/acme/app")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ref, err := contracts.NewPullRequestRef(repo, 7)
+	ref, err := forge.NewPullRequestRef(repo, 7)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,13 +235,13 @@ func awaitStop(t *testing.T, finished <-chan struct{}) {
 	}
 }
 
-func open(revision contracts.Revision) contracts.PullRequest {
-	return contracts.PullRequest{Revision: revision, State: contracts.PullRequestOpen, URL: "u"}
+func open(revision forge.Revision) forge.PullRequest {
+	return forge.PullRequest{Revision: revision, State: contracts.PullRequestOpen, URL: "u"}
 }
 
 func TestNotModifiedReadChangesNothing(t *testing.T) {
 	clock := newFakeClock()
-	reader := newFakeReader(clock, reply{pull: open("r1")}, reply{err: contracts.ErrForgeNotModified}, reply{err: contracts.ErrForgeNotModified})
+	reader := newFakeReader(clock, reply{pull: open("r1")}, reply{err: forge.ErrNotModified}, reply{err: forge.ErrNotModified})
 	store := &fakeStore{}
 	stop, _ := startWatch(t, Watch{Ref: testRef(t), Reader: reader, Save: store.save, Limit: &Limit{}, Clock: clock, Policy: testPolicy(time.Minute)})
 
@@ -269,7 +269,7 @@ func TestChangedStateIsPersistedAndAClosedRequestEndsTheWatch(t *testing.T) {
 	clock := newFakeClock()
 	draft := open("r2")
 	draft.Draft = true
-	closed := contracts.PullRequest{Revision: "r3", State: contracts.PullRequestClosed, URL: "u"}
+	closed := forge.PullRequest{Revision: "r3", State: contracts.PullRequestClosed, URL: "u"}
 	reader := newFakeReader(clock, reply{pull: open("r1")}, reply{pull: draft}, reply{pull: closed})
 	store := &fakeStore{}
 	_, finished := startWatch(t, Watch{Ref: testRef(t), Reader: reader, Save: store.save, Limit: &Limit{}, Clock: clock, Policy: testPolicy(time.Minute)})
@@ -333,7 +333,7 @@ func TestRateLimitHoldsEveryReadUntilTheReset(t *testing.T) {
 	clock := newFakeClock()
 	reset := clock.Now().Add(10 * time.Minute)
 	limit := &Limit{}
-	reader := newFakeReader(clock, reply{err: &contracts.ForgeRateLimitedError{Reset: reset}}, reply{pull: open("r1")})
+	reader := newFakeReader(clock, reply{err: &forge.RateLimitedError{Reset: reset}}, reply{pull: open("r1")})
 	store := &fakeStore{}
 	stop, _ := startWatch(t, Watch{Ref: testRef(t), Reader: reader, Save: store.save, Limit: limit, Clock: clock, Policy: testPolicy(time.Minute)})
 
@@ -389,7 +389,7 @@ func TestCancelStopsTheWatchWithoutAnotherRead(t *testing.T) {
 
 func TestRefusedFeedPausesBeforeSubscribingAgain(t *testing.T) {
 	clock := newFakeClock()
-	feed := &fakeFeed{clock: clock, refuse: contracts.ErrFeedRefused, signals: make(chan contracts.PullRequestSignal)}
+	feed := &fakeFeed{clock: clock, refuse: forge.ErrFeedRefused, signals: make(chan forge.PullRequestSignal)}
 	reader := newFakeReader(clock)
 	store := &fakeStore{}
 	stop, _ := startWatch(t, Watch{Ref: testRef(t), Reader: reader, Feed: feed, Save: store.save, Limit: &Limit{}, Clock: clock, Policy: testPolicy(time.Minute)})
@@ -409,14 +409,14 @@ func TestRefusedFeedPausesBeforeSubscribingAgain(t *testing.T) {
 
 func TestFeedSignalTriggersAReadAtOnce(t *testing.T) {
 	clock := newFakeClock()
-	feed := &fakeFeed{clock: clock, signals: make(chan contracts.PullRequestSignal)}
+	feed := &fakeFeed{clock: clock, signals: make(chan forge.PullRequestSignal)}
 	reader := newFakeReader(clock)
 	store := &fakeStore{}
 	stop, _ := startWatch(t, Watch{Ref: testRef(t), Reader: reader, Feed: feed, Save: store.save, Limit: &Limit{}, Clock: clock, Policy: testPolicy(time.Minute)})
 
 	reader.awaitRead(t)
 	clock.awaitArm(t)
-	feed.signals <- contracts.PullRequestSignal{Kind: contracts.PullRequestNewCommit}
+	feed.signals <- forge.PullRequestSignal{Kind: forge.PullRequestNewCommit}
 	reader.awaitRead(t)
 	clock.awaitArm(t)
 	if got := len(reader.readCalls()); got != 2 {
@@ -427,7 +427,7 @@ func TestFeedSignalTriggersAReadAtOnce(t *testing.T) {
 
 func TestQuietFeedStaysSubscribed(t *testing.T) {
 	clock := newFakeClock()
-	feed := &fakeFeed{clock: clock, signals: make(chan contracts.PullRequestSignal)}
+	feed := &fakeFeed{clock: clock, signals: make(chan forge.PullRequestSignal)}
 	reader := newFakeReader(clock)
 	store := &fakeStore{}
 	policy := testPolicy(time.Minute)
@@ -447,14 +447,14 @@ func TestQuietFeedStaysSubscribed(t *testing.T) {
 
 func TestFeedErrCancelsTheSubscriptionAndTriggersNoRead(t *testing.T) {
 	clock := newFakeClock()
-	feed := &fakeFeed{clock: clock, signals: make(chan contracts.PullRequestSignal)}
+	feed := &fakeFeed{clock: clock, signals: make(chan forge.PullRequestSignal)}
 	reader := newFakeReader(clock)
 	store := &fakeStore{}
 	stop, _ := startWatch(t, Watch{Ref: testRef(t), Reader: reader, Feed: feed, Save: store.save, Limit: &Limit{}, Clock: clock, Policy: testPolicy(time.Minute)})
 
 	reader.awaitRead(t)
 	clock.awaitArm(t)
-	feed.signals <- contracts.PullRequestSignal{Err: errBoom}
+	feed.signals <- forge.PullRequestSignal{Err: errBoom}
 	awaitDone(feed.subscriptionContext(0), t)
 	clock.awaitArm(t)
 	if got := len(reader.readCalls()); got != 1 {
@@ -465,14 +465,14 @@ func TestFeedErrCancelsTheSubscriptionAndTriggersNoRead(t *testing.T) {
 
 func TestRefusalMidStreamPausesTheFeed(t *testing.T) {
 	clock := newFakeClock()
-	feed := &fakeFeed{clock: clock, signals: make(chan contracts.PullRequestSignal)}
+	feed := &fakeFeed{clock: clock, signals: make(chan forge.PullRequestSignal)}
 	reader := newFakeReader(clock)
 	store := &fakeStore{}
 	stop, _ := startWatch(t, Watch{Ref: testRef(t), Reader: reader, Feed: feed, Save: store.save, Limit: &Limit{}, Clock: clock, Policy: testPolicy(time.Minute)})
 
 	reader.awaitRead(t)
 	clock.awaitArm(t)
-	feed.signals <- contracts.PullRequestSignal{Err: contracts.ErrFeedRefused}
+	feed.signals <- forge.PullRequestSignal{Err: forge.ErrFeedRefused}
 	awaitDone(feed.subscriptionContext(0), t)
 	for guard := 0; len(feed.subscriptions()) < 2; guard++ {
 		if guard > 100 {
@@ -496,7 +496,7 @@ func awaitDone(ctx context.Context, t *testing.T) {
 	}
 }
 
-func (f *fakeFeed) replaceSignals(signals chan contracts.PullRequestSignal) {
+func (f *fakeFeed) replaceSignals(signals chan forge.PullRequestSignal) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.signals = signals

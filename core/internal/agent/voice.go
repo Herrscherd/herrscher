@@ -9,8 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -32,8 +31,8 @@ type Channel struct {
 
 // ParseChannel reads a channel from its text form, gateway:conversation.
 func ParseChannel(text string) (Channel, error) {
-	gateway, conversation, found := strings.Cut(strings.TrimSpace(text), ":")
-	channel := Channel{Gateway: gateway, Conversation: conversation}
+	gatewayKind, conversation, found := strings.Cut(strings.TrimSpace(text), ":")
+	channel := Channel{Gateway: gatewayKind, Conversation: conversation}
 	if !found || !channel.valid() {
 		return Channel{}, ErrBadChannel
 	}
@@ -60,7 +59,7 @@ func envSegment(text string) string {
 
 // ReplyRuleNames lists the reply rules an operator writes, in the order of their values.
 func ReplyRuleNames() []string {
-	rules := contracts.ReplyRules()
+	rules := gateway.ReplyRules()
 	names := make([]string, 0, len(rules))
 	for _, rule := range rules {
 		names = append(names, rule.String())
@@ -69,29 +68,29 @@ func ReplyRuleNames() []string {
 }
 
 // Reply reads the reply rule of an agent. A missing reply file means
-// [contracts.ReplyOnMention]; a file holding no rule is an error.
-func (s *Store) Reply(name string) (contracts.ReplyRule, error) {
+// [gateway.ReplyOnMention]; a file holding no rule is an error.
+func (s *Store) Reply(name string) (gateway.ReplyRule, error) {
 	home, err := s.home(name)
 	if err != nil {
-		return contracts.ReplyNever, err
+		return gateway.ReplyNever, err
 	}
 	buf, err := os.ReadFile(filepath.Clean(filepath.Join(home, replyFile)))
 	if errors.Is(err, fs.ErrNotExist) {
-		return contracts.ReplyOnMention, nil
+		return gateway.ReplyOnMention, nil
 	}
 	if err != nil {
-		return contracts.ReplyNever, fmt.Errorf("read reply of %q: %w", name, err)
+		return gateway.ReplyNever, fmt.Errorf("read reply of %q: %w", name, err)
 	}
-	rule, err := contracts.ParseReplyRule(strings.TrimSpace(string(buf)))
+	rule, err := gateway.ParseReplyRule(strings.TrimSpace(string(buf)))
 	if err != nil {
-		return contracts.ReplyNever, fmt.Errorf("reply of %q: %w", name, err)
+		return gateway.ReplyNever, fmt.Errorf("reply of %q: %w", name, err)
 	}
 	return rule, nil
 }
 
 // SetReply writes the reply rule of an existing agent. A rule that names no
-// known rule is refused with [contracts.ErrUnknownReplyRule].
-func (s *Store) SetReply(name string, rule contracts.ReplyRule) error {
+// known rule is refused with [gateway.ErrUnknownReplyRule].
+func (s *Store) SetReply(name string, rule gateway.ReplyRule) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	home, err := s.home(name)
@@ -139,7 +138,7 @@ func (s *Store) Channels(name string) ([]Channel, error) {
 // written and the rule after them. When the rule cannot be written, the channels
 // are put back as they were, or removed when the agent had none, and the rule
 // error is returned.
-func (s *Store) SetReplyWithChannels(name string, rule contracts.ReplyRule, channels []Channel) error {
+func (s *Store) SetReplyWithChannels(name string, rule gateway.ReplyRule, channels []Channel) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	home, err := s.home(name)
@@ -169,7 +168,7 @@ func (s *Store) SetReplyWithChannels(name string, rule contracts.ReplyRule, chan
 	return nil
 }
 
-func ruleFileText(rule contracts.ReplyRule) ([]byte, error) {
+func ruleFileText(rule gateway.ReplyRule) ([]byte, error) {
 	text, err := rule.MarshalText()
 	if err != nil {
 		return nil, err

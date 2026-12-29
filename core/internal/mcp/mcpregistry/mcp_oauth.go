@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -103,7 +103,7 @@ func OAuthSlot(server string) string {
 }
 
 func accessToken(ctx context.Context, keeper *Keeper, record mcp.Record, force bool) (string, error) {
-	endpoint := contracts.OAuthEndpoint{
+	endpoint := connector.OAuthEndpoint{
 		AuthURL:  record.OAuth.AuthURL,
 		TokenURL: record.OAuth.TokenURL,
 		ClientID: record.OAuth.ClientID,

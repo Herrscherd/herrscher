@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 func TestRateLimitWithAPastResetStillWaits(t *testing.T) {
@@ -14,7 +15,7 @@ func TestRateLimitWithAPastResetStillWaits(t *testing.T) {
 	past := clock.Now().Add(-time.Second)
 	replies := make([]reply, 20)
 	for index := range replies {
-		replies[index] = reply{err: &contracts.ForgeRateLimitedError{Reset: past}}
+		replies[index] = reply{err: &forge.RateLimitedError{Reset: past}}
 	}
 	reader := newFakeReader(clock, replies...)
 	store := &fakeStore{}
@@ -68,12 +69,12 @@ func TestRevisionAloneChangeIsSaved(t *testing.T) {
 func TestFieldChangingAloneIsSaved(t *testing.T) {
 	head := mustCommitSHA(t, strings.Repeat("a", 40))
 	pushed := mustCommitSHA(t, strings.Repeat("b", 40))
-	base := contracts.PullRequest{Revision: "r1", State: contracts.PullRequestOpen, URL: "u", HeadSHA: head, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed, LatestReview: "v1"}
-	changes := map[string]func(*contracts.PullRequest){
-		"head sha":      func(pull *contracts.PullRequest) { pull.HeadSHA = pushed },
-		"merge":         func(pull *contracts.PullRequest) { pull.Merge = contracts.MergeStateBlocked },
-		"checks":        func(pull *contracts.PullRequest) { pull.Checks = contracts.ChecksFailed },
-		"latest review": func(pull *contracts.PullRequest) { pull.LatestReview = "v2" },
+	base := forge.PullRequest{Revision: "r1", State: contracts.PullRequestOpen, URL: "u", HeadSHA: head, Merge: forge.MergeStateClean, Checks: contracts.ChecksPassed, LatestReview: "v1"}
+	changes := map[string]func(*forge.PullRequest){
+		"head sha":      func(pull *forge.PullRequest) { pull.HeadSHA = pushed },
+		"merge":         func(pull *forge.PullRequest) { pull.Merge = forge.MergeStateBlocked },
+		"checks":        func(pull *forge.PullRequest) { pull.Checks = contracts.ChecksFailed },
+		"latest review": func(pull *forge.PullRequest) { pull.LatestReview = "v2" },
 	}
 	for name, change := range changes {
 		t.Run(name, func(t *testing.T) {
@@ -96,9 +97,9 @@ func TestFieldChangingAloneIsSaved(t *testing.T) {
 	}
 }
 
-func mustCommitSHA(t *testing.T, text string) contracts.CommitSHA {
+func mustCommitSHA(t *testing.T, text string) forge.CommitSHA {
 	t.Helper()
-	sha, err := contracts.ParseCommitSHA(text)
+	sha, err := forge.ParseCommitSHA(text)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +108,7 @@ func mustCommitSHA(t *testing.T, text string) contracts.CommitSHA {
 
 func TestPersistedRevisionMakesTheFirstReadConditional(t *testing.T) {
 	clock := newFakeClock()
-	reader := newFakeReader(clock, reply{err: contracts.ErrForgeNotModified})
+	reader := newFakeReader(clock, reply{err: forge.ErrNotModified})
 	store := &fakeStore{}
 	stop, _ := startWatch(t, Watch{Ref: testRef(t), Since: "r9", Reader: reader, Save: store.save, Limit: &Limit{}, Clock: clock, Policy: testPolicy(time.Minute)})
 
@@ -119,7 +120,7 @@ func TestPersistedRevisionMakesTheFirstReadConditional(t *testing.T) {
 
 func TestNotModifiedWithoutAStoredStateReadsInFull(t *testing.T) {
 	clock := newFakeClock()
-	reader := newFakeReader(clock, reply{err: contracts.ErrForgeNotModified}, reply{pull: open("r2")})
+	reader := newFakeReader(clock, reply{err: forge.ErrNotModified}, reply{pull: open("r2")})
 	store := &fakeStore{}
 	stop, _ := startWatch(t, Watch{Ref: testRef(t), Since: "r1", Reader: reader, Save: store.save, Limit: &Limit{}, Clock: clock, Policy: testPolicy(time.Minute)})
 

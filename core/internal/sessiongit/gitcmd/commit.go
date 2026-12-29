@@ -6,7 +6,7 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 )
@@ -17,7 +17,7 @@ type committedView struct {
 	Subject string `json:"subject"`
 }
 
-func (c commands) commit(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) commit(ctx context.Context, input command.Input) (contracts.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.CommitLimit)
 	defer cancel()
 	name := input.Get(paramName)

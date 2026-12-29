@@ -7,15 +7,15 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/access/admission"
-	"github.com/Herrscherd/herrscher/core/internal/devicelink"
-	"github.com/Herrscherd/herrscher/core/internal/devices"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/ui"
 )
@@ -57,8 +57,8 @@ func TestTheDeviceAuditKeepsTheVerbOfAMountedLeafGivenArgumentsItCannotParse(t *
 		t.Fatalf("Begin: %v", err)
 	}
 	h.devices.End(t.Context(), call, nil)
-	if command := requireOneCommand(t, spans); command.Verb != "ui" || command.Subverb != "prefs" {
-		t.Fatalf("the device audit recorded %q %q for a mounted leaf, want ui prefs", command.Verb, command.Subverb)
+	if executed := requireOneCommand(t, spans); executed.Verb != "ui" || executed.Subverb != "prefs" {
+		t.Fatalf("the device audit recorded %q %q for a mounted leaf, want ui prefs", executed.Verb, executed.Subverb)
 	}
 }
 
@@ -75,24 +75,24 @@ func TestMountedLeafRouteIsReadFromItsNode(t *testing.T) {
 		{[]string{"ui", "apps", "delete"}, true},
 	} {
 		route := mountedRoute(t, reg, tc.path)
-		if route.daemon != contracts.DaemonNone || route.stateLocked || route.writes != tc.writes {
+		if route.daemon != command.DaemonNone || route.stateLocked || route.writes != tc.writes {
 			t.Fatalf("%v routed as %+v, want daemon none, unlocked, writes %v", tc.path, route, tc.writes)
 		}
 	}
 }
 
-func mountWriteProbe(t *testing.T, reg *cli.Registry, family string, run func(context.Context, contracts.Input) (contracts.Result, error)) {
+func mountWriteProbe(t *testing.T, reg *cli.Registry, family string, run func(context.Context, command.Input) (contracts.Result, error)) {
 	t.Helper()
-	root, err := contracts.ParseName(family)
+	root, err := command.ParseName(family)
 	if err != nil {
 		t.Fatal(err)
 	}
-	write, err := contracts.ParseName("write")
+	write, err := command.ParseName("write")
 	if err != nil {
 		t.Fatal(err)
 	}
-	node := contracts.Family(root, contracts.RoleMember, contracts.Leaf(write, contracts.EffectWrite, run).Daemon(contracts.DaemonIfRunning))
-	if err := reg.Mount(contracts.Native(), node); err != nil {
+	node := command.Family(root, contracts.RoleMember, command.Leaf(write, contracts.EffectWrite, run).Daemon(command.DaemonIfRunning))
+	if err := reg.Mount(command.Native(), node); err != nil {
 		t.Fatalf("mount %s: %v", family, err)
 	}
 }
@@ -100,7 +100,7 @@ func mountWriteProbe(t *testing.T, reg *cli.Registry, family string, run func(co
 func TestTheForwarderTakesAMountedDaemonLeafThroughTheHub(t *testing.T) {
 	reg, h, _ := mountedUIRegistry(t)
 	ran := false
-	mountWriteProbe(t, reg, "probe", func(context.Context, contracts.Input) (contracts.Result, error) {
+	mountWriteProbe(t, reg, "probe", func(context.Context, command.Input) (contracts.Result, error) {
 		ran = true
 		return contracts.Result{}, nil
 	})
@@ -124,7 +124,7 @@ func TestTheForwarderTakesAMountedDaemonLeafThroughTheHub(t *testing.T) {
 func TestTheSessionWriteGuardRefusesAMountedSessionWriteThroughTheHub(t *testing.T) {
 	reg, h, _ := mountedUIRegistry(t)
 	ran := false
-	mountWriteProbe(t, reg, "session", func(context.Context, contracts.Input) (contracts.Result, error) {
+	mountWriteProbe(t, reg, "session", func(context.Context, command.Input) (contracts.Result, error) {
 		ran = true
 		return contracts.Result{}, nil
 	})
@@ -142,7 +142,7 @@ func TestTheSessionWriteGuardRefusesAMountedSessionWriteThroughTheHub(t *testing
 func TestTheErrorLocalizerTranslatesAMountedUILeafError(t *testing.T) {
 	reg, _, st := mountedUIRegistry(t)
 	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.French))
-	_, err := reg.Run(context.Background(), []string{"ui", "prefs", "get"}, contracts.Input{})
+	_, err := reg.Run(context.Background(), []string{"ui", "prefs", "get"}, command.Input{})
 	if !errors.Is(err, ui.ErrProfileNoPerson) {
 		t.Fatalf("ui prefs get gave %v, want the no-person refusal", err)
 	}

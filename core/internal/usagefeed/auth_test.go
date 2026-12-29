@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -23,7 +24,7 @@ func TestTheAPIKeyFollowsTheTokenVariable(t *testing.T) {
 }
 
 func TestLimitTargetCarriesTheAuthModeWithoutCredential(t *testing.T) {
-	target := LimitTarget(contracts.Plugin{Manifest: contracts.Manifest{Kind: backendfixture.Kind}}, "", false, EnvGetter(map[string]string{backendfixture.TokenEnv: "sk-secret"}), nil)
+	target := LimitTarget(plugin.Plugin{Manifest: contracts.Manifest{Kind: backendfixture.Kind}}, "", false, EnvGetter(map[string]string{backendfixture.TokenEnv: "sk-secret"}), nil)
 	if target.Auth != usage.AuthKey {
 		t.Fatalf("limitTarget Auth = %v, want key", target.Auth)
 	}

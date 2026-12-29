@@ -20,7 +20,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
@@ -229,7 +231,7 @@ func followedLines(received <-chan string) []string {
 func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 	rig := newAddRig(t)
 	plain := &plainGateway{}
-	rig.sessions.register(startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}))
+	rig.sessions.register(startedSessionDriver(t, "s1", []plugin.GatewaySet{{Gateway: gateway.Degrade(plain)}}))
 	rig.fake.Hold()
 
 	out, err := rig.dispatch(t, "alpha", "add", "box", "--kind", "linked")
@@ -249,7 +251,7 @@ func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 
 func TestAnOperatorChannelSessionMayAskForASignIn(t *testing.T) {
 	rig := newAddRig(t)
-	rig.sessions.register(startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(&operatorGateway{})}}))
+	rig.sessions.register(startedSessionDriver(t, "s1", []plugin.GatewaySet{{Gateway: gateway.Degrade(&operatorGateway{})}}))
 
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
 	pending := onlyPending(t, rig.approvals)
@@ -591,7 +593,7 @@ func TestAStartupFindingAnUnreadableLedgerReportsItsFamily(t *testing.T) {
 	rig, _ := newOAuthAddRig(t, provider)
 	writeTokenlessLedger(t, rig.catalog.Dir())
 
-	rig.families.WithdrawLeft(t.Context(), func() []contracts.Gateway { return nil })
+	rig.families.WithdrawLeft(t.Context(), func() []gateway.Gateway { return nil })
 	want := []string{"s1: " + renderNoticeIn(t, i18n.English, ledgerUnreadable())}
 	if reported := rig.events.all(); !slices.Equal(reported, want) {
 		t.Fatalf("the startup reported %q, want the alpha family once: %q", reported, want)
@@ -710,7 +712,7 @@ func TestNoConversationOfAnyGatewayReceivesAHostNotice(t *testing.T) {
 		name := "watch" + strconv.Itoa(index)
 		watcher := &recordingGateway{}
 		watchers = append(watchers, watcher)
-		rig.sessions.register(startedSessionDriver(t, name, []contracts.GatewaySet{{Gateway: watcher}}))
+		rig.sessions.register(startedSessionDriver(t, name, []plugin.GatewaySet{{Gateway: watcher}}))
 	}
 	sessions := []string{"s1", "watch0", "watch1"}
 	for _, name := range sessions {

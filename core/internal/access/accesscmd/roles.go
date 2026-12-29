@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -21,7 +22,7 @@ type assignmentView struct {
 
 type assignmentTable map[string]assignmentView
 
-func (c commands) list(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) list(_ context.Context, _ command.Input) (contracts.Result, error) {
 	assignments := c.Roles.Assignments()
 	table := make(assignmentTable, len(assignments))
 	for principal, assignment := range assignments {
@@ -30,7 +31,7 @@ func (c commands) list(_ context.Context, _ contracts.Input) (contracts.Result, 
 	return contracts.DataResult(table), nil
 }
 
-func (c commands) grant(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) grant(_ context.Context, input command.Input) (contracts.Result, error) {
 	named := operandsOf(input, paramPrincipal)
 	first, err := c.Roles.Grant(named.holder, access.Assignment{Role: named.role, Label: strings.TrimSpace(input.Get(paramLabel))})
 	if err != nil {
@@ -43,7 +44,7 @@ func (c commands) grant(_ context.Context, input contracts.Input) (contracts.Res
 	return contracts.DataResult(said), nil
 }
 
-func (c commands) revoke(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) revoke(_ context.Context, input command.Input) (contracts.Result, error) {
 	principal := cli.FirstOperand(input.Get(paramPrincipal), input.Rest)
 	if principal == "" {
 		return contracts.Result{}, ErrPrincipalMissing
@@ -59,7 +60,7 @@ func (c commands) revoke(_ context.Context, input contracts.Input) (contracts.Re
 	return contracts.DataResult(c.text(key, clitext.Params{clitext.ParamPrincipal: principal})), nil
 }
 
-func (c commands) show(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) show(_ context.Context, input command.Input) (contracts.Result, error) {
 	principal := cli.FirstOperand(input.Get(paramPrincipal), input.Rest)
 	if principal == "" {
 		return contracts.Result{}, ErrPrincipalMissing

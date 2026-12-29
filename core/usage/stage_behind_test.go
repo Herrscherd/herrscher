@@ -8,8 +8,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
@@ -33,21 +33,21 @@ func TestStageBehindCountsSessionsWhereTheBackendRanAfterTheStage(t *testing.T) 
 	at := testNow().Add(-time.Hour)
 	records := []Record{
 		stageRecord(at, "vendor-a", "s1", "p1", prunerStage, contracts.CompactDone),
-		stageRecord(at, "vendor-a", "s1", "p1", contracts.CompactStageBackend, contracts.CompactShort),
+		stageRecord(at, "vendor-a", "s1", "p1", backend.CompactStageBackend, contracts.CompactShort),
 		stageRecord(at, "vendor-a", "s2", "p2", prunerStage, contracts.CompactFailed),
 		stageRecord(at, "vendor-a", "s3", "", prunerStage, contracts.CompactShort),
-		stageRecord(at, "vendor-a", "s3", "", contracts.CompactStageBackend, contracts.CompactDone),
-		stageRecord(at, "vendor-a", "s4", "p4", contracts.CompactStageBackend, contracts.CompactDone),
+		stageRecord(at, "vendor-a", "s3", "", backend.CompactStageBackend, contracts.CompactDone),
+		stageRecord(at, "vendor-a", "s4", "p4", backend.CompactStageBackend, contracts.CompactDone),
 		stageRecord(at, "vendor-b", "s5", "p5", prunerStage, contracts.CompactDone),
-		stageRecord(at, "vendor-b", "s5", "p5", contracts.CompactStageBackend, contracts.CompactDone),
+		stageRecord(at, "vendor-b", "s5", "p5", backend.CompactStageBackend, contracts.CompactDone),
 		stageRecord(at, "vendor-a", "s6", "p6", prunerStage, contracts.CompactSkipped),
-		stageRecord(at, "vendor-a", "s6", "p6", contracts.CompactStageBackend, contracts.CompactDone),
+		stageRecord(at, "vendor-a", "s6", "p6", backend.CompactStageBackend, contracts.CompactDone),
 		stageRecord(at, "vendor-a", "s7", "p7", prunerStage, contracts.CompactDryRun),
-		stageRecord(at, "vendor-a", "s7", "p7", contracts.CompactStageBackend, contracts.CompactDone),
+		stageRecord(at, "vendor-a", "s7", "p7", backend.CompactStageBackend, contracts.CompactDone),
 		stageRecord(at, "vendor-a", "s8", "p8", prunerStage, contracts.CompactDone),
-		stageRecord(at, "vendor-a", "s8", "p8", contracts.CompactStageBackend, contracts.CompactSkipped),
+		stageRecord(at, "vendor-a", "s8", "p8", backend.CompactStageBackend, contracts.CompactSkipped),
 		stageRecord(at, "vendor-a", "s9", "p9", prunerStage, contracts.CompactFailed),
-		stageRecord(at, "vendor-a", "s9", "p9", contracts.CompactStageBackend, contracts.CompactDryRun),
+		stageRecord(at, "vendor-a", "s9", "p9", backend.CompactStageBackend, contracts.CompactDryRun),
 	}
 	tests := []struct {
 		name         string
@@ -73,9 +73,9 @@ func TestStageBehindDoesNotDependOnTheOrderOfTheRecords(t *testing.T) {
 	at := testNow().Add(-time.Hour)
 	records := []Record{
 		stageRecord(at, "vendor-a", "s1", "p1", prunerStage, contracts.CompactDone),
-		stageRecord(at, "vendor-a", "s1", "p1", contracts.CompactStageBackend, contracts.CompactShort),
+		stageRecord(at, "vendor-a", "s1", "p1", backend.CompactStageBackend, contracts.CompactShort),
 		stageRecord(at, "vendor-a", "s2", "p2", prunerStage, contracts.CompactFailed),
-		stageRecord(at, "vendor-a", "s2", "p2", contracts.CompactStageBackend, contracts.CompactDone),
+		stageRecord(at, "vendor-a", "s2", "p2", backend.CompactStageBackend, contracts.CompactDone),
 	}
 	reversed := slices.Clone(records)
 	slices.Reverse(reversed)

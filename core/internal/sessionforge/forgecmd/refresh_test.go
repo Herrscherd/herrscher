@@ -9,13 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
-	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -37,9 +36,9 @@ func TestPRStatusReadsTheRecordedPullRequest(t *testing.T) {
 }
 
 type orderedPRForge struct {
-	contracts.Forge
+	contractsforge.Forge
 
-	template contracts.PullRequest
+	template contractsforge.PullRequest
 	states   []contracts.PullRequestState
 	entered  chan struct{}
 	release  chan struct{}
@@ -47,7 +46,7 @@ type orderedPRForge struct {
 	reads    int
 }
 
-func (f *orderedPRForge) PullRequest(_ context.Context, ref contracts.PullRequestRef, _ contracts.Revision) (contracts.PullRequest, error) {
+func (f *orderedPRForge) PullRequest(_ context.Context, ref contractsforge.PullRequestRef, _ contractsforge.Revision) (contractsforge.PullRequest, error) {
 	f.mu.Lock()
 	index := f.reads
 	f.reads++

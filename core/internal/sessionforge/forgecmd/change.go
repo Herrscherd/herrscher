@@ -4,7 +4,8 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
@@ -24,7 +25,7 @@ const (
 	paramConfirm = "confirm"
 )
 
-func (c commands) open(name naming) contracts.LeafNode {
+func (c commands) open(name naming) command.LeafNode {
 	return c.writePull(name(verbOpen), func(ctx context.Context, asked request) (contracts.Result, error) {
 		opened, err := c.Desk.Open(ctx, asked.session, sessionforge.Draft{
 			Title: asked.Get(paramTitle),
@@ -47,7 +48,7 @@ func (c commands) open(name naming) contracts.LeafNode {
 		Param(paramDraft, clitext.CmdParamSessionPRDraft, false)
 }
 
-func (c commands) ready(name naming) contracts.LeafNode {
+func (c commands) ready(name naming) command.LeafNode {
 	return c.writePull(name(verbReady), func(ctx context.Context, asked request) (contracts.Result, error) {
 		number, err := c.Desk.Ready(ctx, asked.session)
 		if err != nil {
@@ -57,7 +58,7 @@ func (c commands) ready(name naming) contracts.LeafNode {
 	}).Reach(contracts.UIReachAll())
 }
 
-func (c commands) commentLine(name naming) contracts.LeafNode {
+func (c commands) commentLine(name naming) command.LeafNode {
 	return c.writePull(name(verbCommentLine), func(ctx context.Context, asked request) (contracts.Result, error) {
 		placed, err := c.Desk.CommentLine(ctx, asked.session, sessionforge.LineNote{
 			Path: asked.Get(paramPath),
@@ -80,19 +81,19 @@ func (c commands) commentLine(name naming) contracts.LeafNode {
 		ValueParam(paramBody, clitext.CmdParamSessionPRLineBody, true)
 }
 
-func (c commands) approve(name naming) contracts.LeafNode {
-	return c.decidePull(name(verbApprove), contracts.EffectSend, c.submit(contracts.ReviewVerdictApprove, clitext.SessionPRApproved)).
+func (c commands) approve(name naming) command.LeafNode {
+	return c.decidePull(name(verbApprove), contracts.EffectSend, c.submit(forge.ReviewVerdictApprove, clitext.SessionPRApproved)).
 		ValueParam(paramBody, clitext.CmdParamSessionPRVerdictBody, false).
 		ValueParam(paramConfirm, clitext.CmdParamSessionPRConfirm, true)
 }
 
-func (c commands) requestChanges(name naming) contracts.LeafNode {
-	return c.decidePull(name(verbRequestChanges), contracts.EffectSend, c.submit(contracts.ReviewVerdictRequestChanges, clitext.SessionPRChangesRequested)).
+func (c commands) requestChanges(name naming) command.LeafNode {
+	return c.decidePull(name(verbRequestChanges), contracts.EffectSend, c.submit(forge.ReviewVerdictRequestChanges, clitext.SessionPRChangesRequested)).
 		ValueParam(paramBody, clitext.CmdParamSessionPRVerdictBody, true).
 		ValueParam(paramConfirm, clitext.CmdParamSessionPRConfirm, true)
 }
 
-func (c commands) submit(verdict contracts.ReviewVerdict, done clitext.Key) runner {
+func (c commands) submit(verdict forge.ReviewVerdict, done clitext.Key) runner {
 	return func(ctx context.Context, asked request) (contracts.Result, error) {
 		number, err := c.Desk.Submit(ctx, asked.session, verdict, asked.Get(paramBody), asked.Get(paramConfirm))
 		if err != nil {
@@ -102,7 +103,7 @@ func (c commands) submit(verdict contracts.ReviewVerdict, done clitext.Key) runn
 	}
 }
 
-func (c commands) merge(name naming) contracts.LeafNode {
+func (c commands) merge(name naming) command.LeafNode {
 	return c.decidePull(name(verbMerge), contracts.EffectAdmin, func(ctx context.Context, asked request) (contracts.Result, error) {
 		number, err := c.Desk.Merge(ctx, asked.session, asked.Get(paramConfirm))
 		if err != nil {

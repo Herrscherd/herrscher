@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -73,7 +73,7 @@ func TestAnOperatorRunsTheRoleMapLeavesWhileAMemberAndAViewerRunNone(t *testing.
 func TestEveryRoleLeafGoesToTheRunningDaemonAndOnlyItsChangesAreWrites(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, leaf := range roleLeaves() {
-		want := leafRoute{daemon: contracts.DaemonIfRunning, writes: leaf.writes}
+		want := leafRoute{daemon: command.DaemonIfRunning, writes: leaf.writes}
 		if routing := mountedRoute(t, reg, leaf.path); routing != want {
 			t.Fatalf("%v routed as %+v, want %+v", leaf.path, routing, want)
 		}

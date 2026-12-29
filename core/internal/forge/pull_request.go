@@ -2,7 +2,7 @@ package forge
 
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -24,11 +24,11 @@ type PullRequestRecord struct {
 	Draft        bool
 	URL          string
 	Title        string
-	Revision     contracts.Revision
+	Revision     forge.Revision
 	HeadSHA      string
-	Merge        contracts.MergeState
+	Merge        forge.MergeState
 	Checks       contracts.ChecksState
-	LatestReview contracts.ReviewID
+	LatestReview forge.ReviewID
 	Author       string
 	Added        *int
 	Removed      *int
@@ -36,7 +36,7 @@ type PullRequestRecord struct {
 }
 
 // NewPullRequestRecord returns the record of pull request number as the forge last reported it.
-func NewPullRequestRecord(number int, pull contracts.PullRequest) PullRequestRecord {
+func NewPullRequestRecord(number int, pull forge.PullRequest) PullRequestRecord {
 	return PullRequestRecord{
 		Number:       number,
 		State:        pull.State,

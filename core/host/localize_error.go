@@ -4,8 +4,8 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/errortext"
@@ -13,15 +13,15 @@ import (
 )
 
 func localizeCommandErrors(messages *clitext.Messages, reg *cli.Registry, store *state.State, live *operatorLanguage) {
-	reg.Intercept(nil, func(facts contracts.Facts, next cli.Runner) cli.Runner {
-		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	reg.Intercept(nil, func(facts command.Facts, next cli.Runner) cli.Runner {
+		return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 			res, err := next(ctx, input)
 			return res, errortext.Localize(messages, commandErrorLanguage(store, live.Get(), input, facts.SessionParam), err)
 		}
 	})
 }
 
-func commandErrorLanguage(store *state.State, operator i18n.Language, input contracts.Input, sessionParam string) i18n.Language {
+func commandErrorLanguage(store *state.State, operator i18n.Language, input command.Input, sessionParam string) i18n.Language {
 	if sessionParam == "" {
 		return operator
 	}

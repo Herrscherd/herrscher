@@ -3,7 +3,7 @@ package host
 import (
 	"context"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -16,7 +16,7 @@ type seedRuntimes struct {
 	hostVoice
 
 	records  *turnRecords
-	backend  func(context.Context, state.Session) (contracts.Backend, error)
+	backend  func(context.Context, state.Session) (backend.Backend, error)
 	models   *modelcatalog.Discovery
 	asked    *consent.Broker
 	sessions *sessionTable

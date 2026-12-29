@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 const reasonRunes = 300
@@ -20,7 +20,7 @@ func withReason(entry Entry, err error, fallback Reason) Entry {
 		entry.Reason = ReasonOperatorOnlyParam
 	case errors.Is(err, ErrJournalFull):
 		entry.Reason = ReasonJournalFull
-	case errors.Is(err, contracts.ErrUnknownOperation):
+	case errors.Is(err, connector.ErrUnknownOperation):
 		entry.Reason = ReasonUnknownOperation
 	case errors.Is(err, ErrLocalSymlink):
 		entry.Reason = ReasonLocalSymlink

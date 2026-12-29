@@ -5,7 +5,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -20,8 +20,8 @@ const (
 // Menus is nil in a room that cannot route one.
 type Room struct {
 	Conversation contracts.Conversation
-	Gateway      contracts.Gateway
-	Menus        contracts.MenuRouter
+	Gateway      gateway.Gateway
+	Menus        gateway.MenuRouter
 }
 
 // Needs is what a prompter relies on. Publish hands an event to those who follow the session without
@@ -88,14 +88,14 @@ func (p *Prompter) askIn(ctx context.Context, room Room, question *Question) {
 	if room.Gateway == nil {
 		return
 	}
-	obs.LogCleanup(contracts.Degrade(room.Gateway).Menu(ctx, room.Conversation, "", question.Prompt+question.Hint, question.Choices))
+	obs.LogCleanup(gateway.Degrade(room.Gateway).Menu(ctx, room.Conversation, "", question.Prompt+question.Hint, question.Choices))
 }
 
 func announce(room Room, event contracts.Event) {
 	switch sink := room.Gateway.(type) {
-	case contracts.RoutedEventSink:
+	case gateway.RoutedEventSink:
 		sink.EmitTo(room.Conversation, event)
-	case contracts.EventSink:
+	case gateway.EventSink:
 		sink.Emit(event)
 	}
 }

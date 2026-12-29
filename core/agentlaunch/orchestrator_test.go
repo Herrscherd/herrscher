@@ -6,33 +6,35 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/scope"
 )
 
 type seedRecallingOrchestrator struct {
-	contracts.Orchestrator
+	memory.Orchestrator
 
-	memory contracts.Memory
+	memory memory.Memory
 }
 
 type seedSharedTwinMemory struct {
-	contracts.Memory
+	memory.Memory
 }
 
-func (seedSharedTwinMemory) Recall(context.Context, string, int) (contracts.Subgraph, error) {
-	return contracts.Subgraph{Nodes: []contracts.Node{
-		{Key: "agents/alpha/skills/deploy", Kind: contracts.KindSkill, Title: "Private", Body: " \n"},
-		{Key: "projects/p/skills/deploy", Kind: contracts.KindSkill, Title: "Shared", Body: "Run make ship."},
+func (seedSharedTwinMemory) Recall(context.Context, string, int) (memory.Subgraph, error) {
+	return memory.Subgraph{Nodes: []memory.Node{
+		{Key: "agents/alpha/skills/deploy", Kind: memory.KindSkill, Title: "Private", Body: " \n"},
+		{Key: "projects/p/skills/deploy", Kind: memory.KindSkill, Title: "Shared", Body: "Run make ship."},
 	}}, nil
 }
 
 func TestSeedOrchestratorRecallLeavesOutAnEmptyPrivateSkill(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	contracts.Register(contracts.Plugin{
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "fake", Category: contracts.CategoryOrchestrator},
-		Orchestrator: func(_ context.Context, _ contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error) {
+		Orchestrator: func(_ context.Context, _ contracts.PluginConfig, mem memory.Memory) (memory.Orchestrator, error) {
 			return seedRecallingOrchestrator{memory: mem}, nil
 		},
 	})
@@ -57,17 +59,17 @@ func TestSeedOrchestratorRecallLeavesOutAnEmptyPrivateSkill(t *testing.T) {
 }
 
 func TestBuildLocalOrchestratorHandsThePluginTheDaemonLearnedSkills(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	var received contracts.PluginConfig
-	contracts.Register(contracts.Plugin{
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{
 			Kind:     "fake",
 			Category: contracts.CategoryOrchestrator,
 			Config:   []contracts.Setting{{Key: "learned-skills", Env: "MEMORY_LEARNED_SKILLS"}},
 		},
-		Orchestrator: func(_ context.Context, cfg contracts.PluginConfig, _ contracts.Memory) (contracts.Orchestrator, error) {
+		Orchestrator: func(_ context.Context, cfg contracts.PluginConfig, _ memory.Memory) (memory.Orchestrator, error) {
 			received = cfg
 			return seedRecallingOrchestrator{}, nil
 		},

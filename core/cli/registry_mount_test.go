@@ -6,26 +6,27 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-func sessionListFamily() contracts.TreeNode {
-	return contracts.Family(mustName("session"), contracts.RoleOperator, contracts.Leaf(mustName("list"), contracts.EffectRead, noopHandler).Access(contracts.ResourceConnection))
+func sessionListFamily() command.TreeNode {
+	return command.Family(mustName("session"), contracts.RoleOperator, command.Leaf(mustName("list"), contracts.EffectRead, noopHandler).Access(contracts.ResourceConnection))
 }
 
 func TestARefusedMountLeavesTheTreeUnchanged(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
-	if err := reg.Mount(contracts.Native(), sessionListFamily()); err != nil {
+	if err := reg.Mount(command.Native(), sessionListFamily()); err != nil {
 		t.Fatal(err)
 	}
-	clash := contracts.Family(
+	clash := command.Family(
 		mustName("session"), contracts.RoleOperator,
-		contracts.Leaf(mustName("kill"), contracts.EffectWrite, noopHandler),
-		contracts.Leaf(mustName("list"), contracts.EffectRead, noopHandler).Access(contracts.ResourceConnection),
+		command.Leaf(mustName("kill"), contracts.EffectWrite, noopHandler),
+		command.Leaf(mustName("list"), contracts.EffectRead, noopHandler).Access(contracts.ResourceConnection),
 	)
-	err := reg.Mount(contracts.Native(), clash)
-	if !errors.Is(err, contracts.ErrPathTaken) {
-		t.Fatalf("Mount(clash) = %v, want contracts.ErrPathTaken", err)
+	err := reg.Mount(command.Native(), clash)
+	if !errors.Is(err, command.ErrPathTaken) {
+		t.Fatalf("Mount(clash) = %v, want command.ErrPathTaken", err)
 	}
 	specs := reg.tree.Specs()
 	if len(specs) != 1 || specs[0].Path[len(specs[0].Path)-1] != "list" {
@@ -36,16 +37,16 @@ func TestARefusedMountLeavesTheTreeUnchanged(t *testing.T) {
 func TestAMountedLeafRunsUnderTheBoundItsFactsCarry(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
 	declared := 7 * time.Minute
-	leaves := []contracts.TreeNode{
-		contracts.Leaf(mustName("bounded"), contracts.EffectRead, noopHandler).Role(contracts.RoleViewer).Bound(declared),
-		contracts.Leaf(mustName("plain"), contracts.EffectRead, noopHandler).Role(contracts.RoleViewer),
+	leaves := []command.TreeNode{
+		command.Leaf(mustName("bounded"), contracts.EffectRead, noopHandler).Role(contracts.RoleViewer).Bound(declared),
+		command.Leaf(mustName("plain"), contracts.EffectRead, noopHandler).Role(contracts.RoleViewer),
 	}
 	for _, leaf := range leaves {
-		if err := reg.Mount(contracts.Native(), leaf); err != nil {
+		if err := reg.Mount(command.Native(), leaf); err != nil {
 			t.Fatalf("Mount: %v", err)
 		}
 	}
-	for path, want := range map[string]time.Duration{"bounded": declared, "plain": contracts.DefaultBound} {
+	for path, want := range map[string]time.Duration{"bounded": declared, "plain": command.DefaultBound} {
 		if got := reg.DeclaredBound([]string{path}); got != want {
 			t.Errorf("DeclaredBound(%s) = %v, want %v", path, got, want)
 		}
@@ -54,9 +55,9 @@ func TestAMountedLeafRunsUnderTheBoundItsFactsCarry(t *testing.T) {
 
 func TestMountNativeStopsAtTheFirstRefusal(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
-	after := contracts.Family(mustName("after"), contracts.RoleOperator, contracts.Leaf(mustName("list"), contracts.EffectRead, noopHandler))
-	if err := reg.MountNative(sessionListFamily(), sessionListFamily(), after); !errors.Is(err, contracts.ErrPathTaken) {
-		t.Fatalf("MountNative = %v, want contracts.ErrPathTaken", err)
+	after := command.Family(mustName("after"), contracts.RoleOperator, command.Leaf(mustName("list"), contracts.EffectRead, noopHandler))
+	if err := reg.MountNative(sessionListFamily(), sessionListFamily(), after); !errors.Is(err, command.ErrPathTaken) {
+		t.Fatalf("MountNative = %v, want command.ErrPathTaken", err)
 	}
 	if _, mounted := reg.Index().Mounted([]string{"session", "list"}); !mounted {
 		t.Error("the family before the refusal is not mounted")
@@ -67,7 +68,7 @@ func TestMountNativeStopsAtTheFirstRefusal(t *testing.T) {
 }
 
 func TestParseLeafReadsTheArgsOfOneVerb(t *testing.T) {
-	leaf := contracts.Leaf(mustName("watch"), contracts.EffectRead, ParseOnly).ValueParam("name", "", true)
+	leaf := command.Leaf(mustName("watch"), contracts.EffectRead, ParseOnly).ValueParam("name", "", true)
 	input, err := ParseLeaf(clitext.NewMessages(), "session", "watch", leaf, []string{"--name", "work"})
 	if err != nil {
 		t.Fatal(err)

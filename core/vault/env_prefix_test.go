@@ -4,17 +4,18 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestAPluginDeclaredEnvPrefixMakesItsVariablesPlain(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 
 	if !IsSecretEnv("NOTEBOOK_VAULT") {
 		t.Fatal("NOTEBOOK_VAULT is plain before any plugin declares the NOTEBOOK_ prefix")
 	}
-	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{
+	plugin.Default.Register(plugin.Plugin{Manifest: contracts.Manifest{
 		Kind:        "notebook",
 		Category:    contracts.CategoryMemory,
 		EnvPrefixes: []string{"NOTEBOOK_"},
@@ -38,19 +39,19 @@ func TestARefusedEnvPrefixClearsNothing(t *testing.T) {
 	names := []string{"HOME", "AWS_REGION", "ZZZ_VALUE", "DATABASE_HOST", "LD_PRELOAD"}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			saved := contracts.Default
-			t.Cleanup(func() { contracts.Default = saved })
-			contracts.Default = contracts.Registry{}
+			saved := plugin.Default
+			t.Cleanup(func() { plugin.Default = saved })
+			plugin.Default = plugin.Registry{}
 			before := make(map[string]bool, len(names))
 			for _, name := range names {
 				before[name] = IsSecretEnv(name)
 			}
-			contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{
+			plugin.Default.Register(plugin.Plugin{Manifest: contracts.Manifest{
 				Kind:        "fake-prefix",
 				Category:    contracts.CategoryMemory,
 				EnvPrefixes: []string{tc.prefix},
 			}})
-			if contracts.Default.Refusals() == nil {
+			if plugin.Default.Refusals() == nil {
 				t.Fatalf("the prefix %q is accepted, want it refused", tc.prefix)
 			}
 			for _, name := range names {
@@ -63,15 +64,15 @@ func TestARefusedEnvPrefixClearsNothing(t *testing.T) {
 }
 
 func TestADeclaredPrefixNeverClearsANameCarryingASecretMarker(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	plugin.Default.Register(plugin.Plugin{Manifest: contracts.Manifest{
 		Kind:        "fake-auth",
 		Category:    contracts.CategoryMemory,
 		EnvPrefixes: []string{"AUTHSVC_"},
 	}})
-	if contracts.Default.Refusals() != nil {
+	if plugin.Default.Refusals() != nil {
 		t.Fatal("AUTHSVC_ is well formed and must be accepted")
 	}
 	if !IsSecretEnv("AUTHSVC_HOST") {

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
@@ -16,11 +16,11 @@ import (
 )
 
 type launched struct {
-	specs   []contracts.CreateSession
+	specs   []gateway.CreateSession
 	vendors []string
 }
 
-func (l *launched) CreateCoordinated(_ context.Context, spec contracts.CreateSession, vendor, _ string) (contracts.Result, error) {
+func (l *launched) CreateCoordinated(_ context.Context, spec gateway.CreateSession, vendor, _ string) (contracts.Result, error) {
 	l.specs = append(l.specs, spec)
 	l.vendors = append(l.vendors, vendor)
 	return contracts.Result{}, nil

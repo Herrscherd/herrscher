@@ -4,7 +4,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
@@ -18,7 +18,7 @@ type commitsView struct {
 	BaseSource string `json:"baseSource"`
 }
 
-func (c commands) commits(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) commits(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name := input.Get(paramName)
 	view, err := c.readCommits(ctx, name)
 	if err != nil {

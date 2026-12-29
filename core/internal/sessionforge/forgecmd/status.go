@@ -4,8 +4,9 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
@@ -59,11 +60,11 @@ type shownReviewerView struct {
 	Self *bool `json:"self,omitempty"`
 }
 
-func (c commands) status(name naming) contracts.LeafNode {
-	return c.readPull(name(verbStatus), c.readStatus).Sessions(contracts.SessionAll)
+func (c commands) status(name naming) command.LeafNode {
+	return c.readPull(name(verbStatus), c.readStatus).Sessions(command.SessionAll)
 }
 
-func (c commands) show(name naming) contracts.LeafNode {
+func (c commands) show(name naming) command.LeafNode {
 	return c.readPull(name(verbShow), c.showRecorded)
 }
 
@@ -121,7 +122,7 @@ func (c commands) statusText(asked request, status sessionforge.Status) (string,
 	return text + "\n" + notice, nil
 }
 
-func (c commands) pullText(language i18n.Language, key clitext.Key, state contracts.PullRequestState, merge contracts.MergeState, params clitext.Params) (string, error) {
+func (c commands) pullText(language i18n.Language, key clitext.Key, state contracts.PullRequestState, merge forge.MergeState, params clitext.Params) (string, error) {
 	stateText, err := c.stateWord(language, state)
 	if err != nil {
 		return "", err

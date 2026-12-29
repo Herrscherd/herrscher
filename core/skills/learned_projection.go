@@ -7,16 +7,16 @@ import (
 	"os"
 	"path/filepath"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 type skillSource interface {
-	LearnedSkills(ctx context.Context) ([]contracts.Node, error)
+	LearnedSkills(ctx context.Context) ([]memory.Node, error)
 }
 
 // ProjectLearned writes the active learned skills under the learned roots of cwd.
-func ProjectLearned(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator, cwd string) {
+func ProjectLearned(ctx context.Context, log *slog.Logger, orch memory.Orchestrator, cwd string) {
 	src, ok := orch.(skillSource)
 	if !ok {
 		return
@@ -38,7 +38,7 @@ func ProjectLearned(ctx context.Context, log *slog.Logger, orch contracts.Orches
 	}
 }
 
-func projectSkills(log *slog.Logger, root string, nodes []contracts.Node) {
+func projectSkills(log *slog.Logger, root string, nodes []memory.Node) {
 	if len(nodes) == 0 {
 		pruneProjection(log, root, keepNothing)
 		return

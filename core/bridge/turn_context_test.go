@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/identity"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -50,19 +51,19 @@ func splitBlocks(text string) []string {
 }
 
 type stubMemory struct {
-	contracts.Orchestrator
+	memory.Orchestrator
 
 	recall string
-	nodes  []contracts.Node
+	nodes  []memory.Node
 }
 
 func (m stubMemory) Context(context.Context) string { return m.recall }
 
-func (m stubMemory) ContextWithItems(context.Context) (string, []contracts.Node) {
+func (m stubMemory) ContextWithItems(context.Context) (string, []memory.Node) {
 	return m.recall, m.nodes
 }
 
-func (m stubMemory) ContextForWithItems(context.Context, string, int) (string, []contracts.Node) {
+func (m stubMemory) ContextForWithItems(context.Context, string, int) (string, []memory.Node) {
 	return m.recall, m.nodes
 }
 
@@ -163,7 +164,7 @@ func TestTurnReplyCarriesTheInjectedSizes(t *testing.T) {
 				user:     identity.Identity{Name: "Jane Doe"},
 			}
 			recall := strings.Repeat("remembered fact ", 40)
-			nodes := []contracts.Node{{Key: "first"}, {Key: "second"}, {Key: "third"}}
+			nodes := []memory.Node{{Key: "first"}, {Key: "second"}, {Key: "third"}}
 			sink := &recordSink{}
 			if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, stubMemory{recall: recall, nodes: nodes}, contracts.Event{Body: contracts.InputEvent{Text: "hi"}}, contracts.InputEvent{Text: "hi"}, nil, eng,
 				aff, nil, i18n.English); err != nil {

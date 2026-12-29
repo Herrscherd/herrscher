@@ -3,8 +3,7 @@ package agent
 import (
 	"errors"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -70,7 +69,7 @@ func fileProblem(err error) (clitext.Key, clitext.Params, bool) {
 	if missingErr, ok := errors.AsType[*MissingMCPEnvError](err); ok {
 		return clitext.MCPErrEnvMissing, clitext.Params{clitext.ParamServer: missingErr.Server, clitext.ParamKey: missingErr.Key}, true
 	}
-	if serverErr, ok := errors.AsType[*contracts.UnsupportedServerError](err); ok {
+	if serverErr, ok := errors.AsType[*backend.UnsupportedServerError](err); ok {
 		return clitext.HostErrMCPTransport, clitext.Params{clitext.ParamServer: serverErr.Server, clitext.ParamTransport: serverErr.Transport, clitext.ParamProvider: serverErr.Backend}, true
 	}
 	return "", nil, false

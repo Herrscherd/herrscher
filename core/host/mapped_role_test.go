@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -176,11 +177,11 @@ func TestMappedIdentityStaysOutOfAnotherPersonsSession(t *testing.T) {
 	}
 	h := authzHub(t, st, []string{"session", "send"})
 	ctx := contracts.WithPrincipalGroups(contracts.WithPrincipal(context.Background(), "chat:9"), []string{chatnetGroup})
-	err := h.Send(ctx, "revue", contracts.Inbound{Text: "salut"})
-	if err == nil || errors.Is(err, contracts.ErrNoSession) {
+	err := h.Send(ctx, "revue", gateway.Inbound{Text: "salut"})
+	if err == nil || errors.Is(err, gateway.ErrNoSession) {
 		t.Fatalf("a mapped identity wrote into sam's session: %v", err)
 	}
-	if err := h.Send(ctx, "accueil", contracts.Inbound{Text: "salut"}); err != nil && !errors.Is(err, contracts.ErrNoSession) {
+	if err := h.Send(ctx, "accueil", gateway.Inbound{Text: "salut"}); err != nil && !errors.Is(err, gateway.ErrNoSession) {
 		t.Fatalf("a mapped identity was refused a session nobody holds: %v", err)
 	}
 }

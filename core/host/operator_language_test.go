@@ -11,7 +11,10 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -87,7 +90,7 @@ func TestSetLangChangesBuilderReplies(t *testing.T) {
 	operator := newOperatorLanguage(i18n.English)
 	options := Options{DefaultCmd: "banyan", live: operator}
 	setLang := mountedSetLeaf(t, "lang", newDaemonChoices(nil, options, st, newPersistWrites()), operator.Get)
-	if _, err := setLang.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
+	if _, err := setLang.Run(WithLocalOperator(t.Context()), command.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
@@ -120,7 +123,7 @@ func TestCommandsFollowsTheLiveLanguageAfterSetLang(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountCommands(t, reg, operator.Get)
 	setLang := mountedSetLeaf(t, "lang", newDaemonChoices(nil, options, st, newPersistWrites()), operator.Get)
-	if _, err := setLang.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
+	if _, err := setLang.Run(WithLocalOperator(t.Context()), command.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
 	}
 	out, err := dispatchText(WithLocalOperator(t.Context()), reg, []string{"commands"})
@@ -153,7 +156,7 @@ func TestTheOperatorLanguageMayChangeWhileACommandReplies(t *testing.T) {
 	both.Go(func() {
 		for range 50 {
 			for _, tag := range []string{"fr", "en"} {
-				if _, err := setLang.Run(ctx, contracts.Input{Args: map[string]string{"lang": tag}}); err != nil {
+				if _, err := setLang.Run(ctx, command.Input{Args: map[string]string{"lang": tag}}); err != nil {
 					t.Errorf("set lang %s: %v", tag, err)
 				}
 			}
@@ -161,7 +164,7 @@ func TestTheOperatorLanguageMayChangeWhileACommandReplies(t *testing.T) {
 	})
 	both.Go(func() {
 		for range 50 {
-			if _, err := setSource.Run(ctx, contracts.Input{Args: map[string]string{"path": "/src/herrscher"}}); err != nil {
+			if _, err := setSource.Run(ctx, command.Input{Args: map[string]string{"path": "/src/herrscher"}}); err != nil {
 				t.Errorf("set source: %v", err)
 			}
 		}
@@ -240,7 +243,7 @@ func compactWithAValidNotice(t *testing.T, d *live.Session, toBridge <-chan cont
 	t.Helper()
 	go func() {
 		callID := eventview.BodyAs[contracts.CompactEvent]((<-toBridge).Body).CallID
-		fromBridge <- contracts.Event{Body: compactwire.Result(callID, contracts.CompactResult{Note: "compacted", Notice: contracts.Notice{Code: contracts.CodeCompacted}})}
+		fromBridge <- contracts.Event{Body: compactwire.Result(callID, backend.CompactResult{Note: "compacted", Notice: contracts.Notice{Code: contracts.CodeCompacted}})}
 	}()
 	askCompaction(t, d)
 }
@@ -254,7 +257,7 @@ func compactNoticeDriver(t *testing.T, st *state.State, operator *operatorLangua
 	d := testDriver(driverNeeds{
 		name:      "s1",
 		link:      link,
-		following: followedBy(contracts.GatewaySet{Gateway: gateway}),
+		following: followedBy(plugin.GatewaySet{Gateway: gateway}),
 		language:  liveSessionLanguage(st, "s1"),
 		operator:  h.languages.operator,
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: backendfixture.Kind} },

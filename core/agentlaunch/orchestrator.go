@@ -8,6 +8,8 @@ import (
 	"os"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/memorylink"
@@ -15,21 +17,21 @@ import (
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
-func provisionSeedScope(ctx context.Context, mem contracts.Memory, project, agent string) {
-	provisioner, ok := mem.(contracts.Provisioner)
+func provisionSeedScope(ctx context.Context, mem memory.Memory, project, agent string) {
+	provisioner, ok := mem.(memory.Provisioner)
 	if !ok {
 		return
 	}
 	if project != "" {
-		obs.LogCleanup(provisioner.EnsureProject(ctx, contracts.ProjectKey(project), project))
+		obs.LogCleanup(provisioner.EnsureProject(ctx, memory.ProjectKey(project), project))
 	}
 	if agent != "" {
-		obs.LogCleanup(provisioner.EnsureAgent(ctx, contracts.AgentKey(agent), agent))
+		obs.LogCleanup(provisioner.EnsureAgent(ctx, memory.AgentKey(agent), agent))
 	}
 }
 
 // Orchestrator starts the orchestrator of a session on the memory it borrows. What it returns to close gives the memory back; it returns a nil orchestrator when no orchestrator plugin is installed.
-func Orchestrator(ctx context.Context, memories memorylink.Source, sess state.Session, explicitProject bool, learnedSkills scope.LearnedSkills) (contracts.Orchestrator, io.Closer, error) {
+func Orchestrator(ctx context.Context, memories memorylink.Source, sess state.Session, explicitProject bool, learnedSkills scope.LearnedSkills) (memory.Orchestrator, io.Closer, error) {
 	memProject, memAgent := sess.MemoryRoots()
 	work := scope.Work{
 		Session: sess.Name, Project: memProject, ProjectExplicit: explicitProject, Agent: memAgent,
@@ -53,20 +55,20 @@ func Orchestrator(ctx context.Context, memories memorylink.Source, sess state.Se
 	return orch, release, nil
 }
 
-func buildLocalOrchestrator(ctx context.Context, log *slog.Logger, mem contracts.Memory, work scope.Work, learnedSkills scope.LearnedSkills) (contracts.Orchestrator, bool, error) {
-	orchestrators := contracts.Default.Orchestrators()
+func buildLocalOrchestrator(ctx context.Context, log *slog.Logger, mem memory.Memory, work scope.Work, learnedSkills scope.LearnedSkills) (memory.Orchestrator, bool, error) {
+	orchestrators := plugin.Default.Orchestrators()
 	for idx := range orchestrators {
-		plugin := orchestrators[idx]
-		if plugin.Orchestrator == nil {
+		declared := orchestrators[idx]
+		if declared.Orchestrator == nil {
 			continue
 		}
-		cfg, err := contracts.Resolve(plugin.Manifest.Config, os.Getenv)
+		cfg, err := plugin.Resolve(declared.Manifest.Config, os.Getenv)
 		if err != nil {
 			return nil, false, err
 		}
 		work.Configure(&cfg)
 		learnedSkills.Configure(&cfg)
-		orch, err := NewLocalOrchestrator(ctx, log, plugin, cfg, mem)
+		orch, err := NewLocalOrchestrator(ctx, log, declared, cfg, mem)
 		if err != nil {
 			return nil, false, err
 		}
@@ -76,6 +78,6 @@ func buildLocalOrchestrator(ctx context.Context, log *slog.Logger, mem contracts
 }
 
 // NewLocalOrchestrator starts a local orchestrator plugin on the memory it recalls from, with the skills the projection rejects left out.
-func NewLocalOrchestrator(ctx context.Context, log *slog.Logger, plugin contracts.Plugin, cfg contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error) {
-	return plugin.Orchestrator(ctx, cfg, skills.ProjectableMemory(log, mem))
+func NewLocalOrchestrator(ctx context.Context, log *slog.Logger, declared plugin.Plugin, cfg contracts.PluginConfig, mem memory.Memory) (memory.Orchestrator, error) {
+	return declared.Orchestrator(ctx, cfg, skills.ProjectableMemory(log, mem))
 }

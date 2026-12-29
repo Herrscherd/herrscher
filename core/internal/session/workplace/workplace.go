@@ -10,8 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -217,7 +216,7 @@ func (d *Desk) clone(ctx context.Context, root string, wanted Wanted) (string, e
 		return filepath.Base(directory), nil
 	case errors.Is(err, ErrRepositorySpec):
 		return "", refused(err, clitext.HostErrRepoSpec, nil)
-	case errors.Is(err, contracts.ErrForgeNotConnected):
+	case errors.Is(err, forge.ErrNotConnected):
 		return "", refused(err, clitext.HostErrForgeNotConnected, clitext.Params{clitext.ParamForge: d.Forge.ForgeName()})
 	}
 	return "", failed(err, clitext.HostErrCloneFailed, clitext.Params{})

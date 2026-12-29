@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 func recordedTurn(t *testing.T, events ...contracts.Event) transcripts.Entry {
@@ -21,7 +21,7 @@ func recordedTurn(t *testing.T, events ...contracts.Event) transcripts.Entry {
 	entries := make(chan transcripts.Entry, 8)
 	d := testDriver(driverNeeds{
 		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		following: followedBy(plugin.GatewaySet{Gateway: a, Reader: a}),
 		link:      bridgelink.New(toBridge, fromBridge),
 		sink:      sessionSink{Transcript: func(e transcripts.Entry) error { entries <- e; return nil }},
 	})

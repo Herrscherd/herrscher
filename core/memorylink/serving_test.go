@@ -9,7 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -79,9 +79,9 @@ type stalledMemory struct {
 	*fakeMemory
 }
 
-func (stalledMemory) Recall(ctx context.Context, _ string, _ int) (contracts.Subgraph, error) {
+func (stalledMemory) Recall(ctx context.Context, _ string, _ int) (memory.Subgraph, error) {
 	<-ctx.Done()
-	return contracts.Subgraph{}, ctx.Err()
+	return memory.Subgraph{}, ctx.Err()
 }
 
 func TestHealthNamesTheMemoryThatStoppedAnswering(t *testing.T) {
@@ -162,7 +162,7 @@ func remoteMemoryThatHeard(t *testing.T, instances ...string) *Remote {
 	registerLocalMemoryTrap(t)
 	resolver := quickResolver(t, "")
 	resolver.settle = AnnounceInterval
-	resolver.dialMemory = func(ctx context.Context) (contracts.Memory, error) {
+	resolver.dialMemory = func(ctx context.Context) (memory.Memory, error) {
 		watch := newAnnouncedMemories("", func(string) bool { return true }, func(error) {})
 		for _, instance := range instances {
 			watch.record(announcedAt(instance, servedAddr))

@@ -4,11 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func TestProjectChangesEmitsTheEventOnTheSocketAndTellsTheGateways(t *testing.T) {
@@ -87,7 +86,7 @@ func TestProjectEventReachesEveryGatewayStampedWithTheSessionIncarnation(t *test
 	d := testDriver(driverNeeds{
 		name:        "demo",
 		incarnation: "inc-7",
-		following:   followedBy(contracts.GatewaySet{Gateway: first, Reader: first}, contracts.GatewaySet{Gateway: second, Reader: second}),
+		following:   followedBy(plugin.GatewaySet{Gateway: first, Reader: first}, plugin.GatewaySet{Gateway: second, Reader: second}),
 	})
 	table := tableOf(d)
 	notice := contracts.Notice{Code: contracts.CodeSessionProjectSet}
@@ -114,7 +113,7 @@ func TestProjectEventReachesEveryGatewayStampedWithTheSessionIncarnation(t *test
 
 func TestProjectEventStillReachesTheGatewaysWhenTheTurnSaidElsewhere(t *testing.T) {
 	gateway := &projectRoutedGateway{}
-	d := testDriver(driverNeeds{name: "demo", following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway})})
+	d := testDriver(driverNeeds{name: "demo", following: followedBy(plugin.GatewaySet{Gateway: gateway, Reader: gateway})})
 	d.Voice.Answer(contracts.Conversation{Gateway: "elsewhere"})
 
 	d.Delivery.Relay(t.Context(), contracts.Event{Body: contracts.ProjectEvent{Project: "lib"}})

@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 type fixedGate struct {
@@ -35,7 +35,7 @@ func TestDispatchRefusedWhilePaused(t *testing.T) {
 	tap := newEmitRecorder()
 	d := testDriver(driverNeeds{
 		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		following: followedBy(plugin.GatewaySet{Gateway: a, Reader: a}),
 		link:      bridgelink.New(toBridge, fromBridge),
 		publish:   tap.record,
 		gate:      fixedGate{reason: pause.Cost},
@@ -65,7 +65,7 @@ func TestDispatchProceedsWhenNotPaused(t *testing.T) {
 
 	d := testDriver(driverNeeds{
 		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		following: followedBy(plugin.GatewaySet{Gateway: a, Reader: a}),
 		link:      bridgelink.New(toBridge, fromBridge),
 		gate:      fixedGate{reason: 0},
 	})
@@ -94,7 +94,7 @@ func TestPausedReachesEmitTap(t *testing.T) {
 	tap := newEmitRecorder()
 	d := testDriver(driverNeeds{
 		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		following: followedBy(plugin.GatewaySet{Gateway: a, Reader: a}),
 		link:      bridgelink.New(toBridge, fromBridge),
 		publish:   tap.record,
 		gate:      fixedGate{reason: pause.Cost},
@@ -122,7 +122,7 @@ func TestRefusedInputAcknowledgedNotSilentlyDropped(t *testing.T) {
 	tap := newEmitRecorder()
 	d := testDriver(driverNeeds{
 		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		following: followedBy(plugin.GatewaySet{Gateway: a, Reader: a}),
 		link:      bridgelink.New(toBridge, fromBridge),
 		publish:   tap.record,
 		gate:      fixedGate{reason: pause.Cost},

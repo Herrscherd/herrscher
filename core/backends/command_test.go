@@ -4,11 +4,12 @@ import (
 	"errors"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestDefaultCommandIsTheConfiguredOneThenThePreferredOneThenTheFirstInstalled(t *testing.T) {
-	installed := []contracts.Plugin{
+	installed := []plugin.Plugin{
 		withoutCommand("without-command"),
 		withCommand("first", "first-cli"),
 		withCommand("second", "second-cli"),
@@ -27,7 +28,7 @@ func TestDefaultCommandIsTheConfiguredOneThenThePreferredOneThenTheFirstInstalle
 		}
 	}
 	for idx, order := range map[int]int{1: 2, 2: 1} {
-		installed[idx].Declaration = &contracts.BackendDeclaration{Usage: contracts.UsageDeclaration{Name: "shown", Order: order}}
+		installed[idx].Declaration = &backend.Declaration{Usage: backend.UsageDeclaration{Name: "shown", Order: order}}
 	}
 	if got, err := DefaultCommand("", "", installed); err != nil || got != "second-cli" {
 		t.Errorf("DefaultCommand with declared places = %q, %v; want the backend shown first", got, err)
@@ -42,7 +43,7 @@ func TestDefaultCommandIsTheConfiguredOneThenThePreferredOneThenTheFirstInstalle
 }
 
 func TestTheOwnerOfACommandIsReadBehindEnvAndQuotes(t *testing.T) {
-	installed := []contracts.Plugin{withCommand("banyan", "banyan")}
+	installed := []plugin.Plugin{withCommand("banyan", "banyan")}
 	cases := map[string]string{
 		"banyan --model x":             "banyan",
 		"/usr/bin/banyan":              "banyan",
@@ -68,7 +69,7 @@ func TestTheOwnerOfACommandIsReadBehindEnvAndQuotes(t *testing.T) {
 }
 
 func TestACommandOwnedByAnotherKindIsDropped(t *testing.T) {
-	installed := []contracts.Plugin{withCommand("banyan", "banyan"), withCommand("cedar", "cedar")}
+	installed := []plugin.Plugin{withCommand("banyan", "banyan"), withCommand("cedar", "cedar")}
 	cases := []struct{ vendor, cmd, want string }{
 		{"banyan", "cedar --model x", ""},
 		{"banyan", "/opt/wrapper.sh", "/opt/wrapper.sh"},

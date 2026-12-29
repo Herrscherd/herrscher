@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
@@ -85,14 +86,14 @@ func nativeHome(vendor string) string {
 func (a *payingAccounts) targets() []usage.Target {
 	profiles := a.profiles()
 	var targets []usage.Target
-	installed := contracts.Default.Backends()
+	installed := plugin.Default.Backends()
 	for index := range installed {
-		plugin := installed[index]
-		if plugin.Limits == nil {
+		declared := installed[index]
+		if declared.Limits == nil {
 			continue
 		}
-		kind := plugin.Manifest.Kind
-		targets = append(targets, LimitTarget(plugin, "", false, EnvGetter(nil), a.models))
+		kind := declared.Manifest.Kind
+		targets = append(targets, LimitTarget(declared, "", false, EnvGetter(nil), a.models))
 		for _, profile := range profiles {
 			if profile.Vendor != kind {
 				continue
@@ -102,7 +103,7 @@ func (a *payingAccounts) targets() []usage.Target {
 				a.reportProfileEnv(kind, profile.Name, envErr)
 				continue
 			}
-			targets = append(targets, LimitTarget(plugin, contracts.ProfileName(profile.Name), profile.Default, EnvGetter(env), a.models))
+			targets = append(targets, LimitTarget(declared, contracts.ProfileName(profile.Name), profile.Default, EnvGetter(env), a.models))
 		}
 	}
 	return targets

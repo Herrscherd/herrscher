@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -74,7 +75,7 @@ func TestDaemonHandoffBriefRunsWithTheDaemonsApprovalAsker(t *testing.T) {
 	h := daemonHandoffHub(t, true)
 	failure := errors.New("stop after the backend was built")
 	seen := make(chan bool, 1)
-	h.seeds.backend = func(ctx context.Context, _ state.Session) (contracts.Backend, error) {
+	h.seeds.backend = func(ctx context.Context, _ state.Session) (backend.Backend, error) {
 		_, ok := contracts.ApprovalAskerFrom(ctx)
 		seen <- ok
 		return nil, failure
@@ -95,7 +96,7 @@ func TestDaemonHandoffBriefRunsWithTheDaemonsApprovalAsker(t *testing.T) {
 func TestDaemonHandoffWithoutADeskFailsBeforeItsBackendIsBuilt(t *testing.T) {
 	h := daemonHandoffHub(t, false)
 	built := false
-	h.seeds.backend = func(context.Context, state.Session) (contracts.Backend, error) {
+	h.seeds.backend = func(context.Context, state.Session) (backend.Backend, error) {
 		built = true
 		return nil, errors.New("stop")
 	}

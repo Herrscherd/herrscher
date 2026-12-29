@@ -5,13 +5,12 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func TestASeedNamesTheSessionThatRunsIt(t *testing.T) {
@@ -28,7 +27,7 @@ func TestASeedNamesTheSessionThatRunsIt(t *testing.T) {
 			var published []contracts.Event
 			runtime := oneShotSeedRuntime{
 				asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(),
-				backend: func(context.Context, state.Session) (contracts.Backend, error) { return plainSeedBackend{}, nil },
+				backend: func(context.Context, state.Session) (backend.Backend, error) { return plainSeedBackend{}, nil },
 				publish: func(_ string, event contracts.Event) { published = append(published, event) },
 			}
 			sess := state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "channel"}

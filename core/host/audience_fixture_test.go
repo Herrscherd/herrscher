@@ -4,15 +4,14 @@ import (
 	"cmp"
 	"io"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/oneshot"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -34,21 +33,21 @@ func testDriver(needs driverNeeds) *live.Session {
 	return newDriver(needs)
 }
 
-func followedBy(gateways ...contracts.GatewaySet) audience.Following {
+func followedBy(gateways ...plugin.GatewaySet) audience.Following {
 	return audience.Following{Gateways: gateways}
 }
 
-func chatHeldToAgreements(gateways ...contracts.GatewaySet) audience.Following {
+func chatHeldToAgreements(gateways ...plugin.GatewaySet) audience.Following {
 	return audience.Following{Gateways: gateways, Levels: map[string]string{"chat": audience.LevelAgreements}}
 }
 
-func roomAt(place int, gateway contracts.Gateway) audience.Room {
-	return audience.Room{GatewaySet: contracts.GatewaySet{Gateway: gateway}, Place: place}
+func roomAt(place int, chatGateway gateway.Gateway) audience.Room {
+	return audience.Room{GatewaySet: plugin.GatewaySet{Gateway: chatGateway}, Place: place}
 }
 
-func roomsOf(driver *live.Session) []contracts.GatewaySet {
+func roomsOf(driver *live.Session) []plugin.GatewaySet {
 	rooms := driver.Audience.Rooms(audience.Agreement)
-	sets := make([]contracts.GatewaySet, 0, len(rooms))
+	sets := make([]plugin.GatewaySet, 0, len(rooms))
 	for _, room := range rooms {
 		sets = append(sets, room.GatewaySet)
 	}

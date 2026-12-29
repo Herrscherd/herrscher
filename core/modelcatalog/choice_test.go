@@ -7,11 +7,12 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-func effortPlugins() []contracts.Plugin {
-	return []contracts.Plugin{servingPlugin(
+func effortPlugins() []plugin.Plugin {
+	return []plugin.Plugin{servingPlugin(
 		"alpha",
 		contracts.ModelSpec{ID: "a-thinks", Label: "thinks", Arg: "at", Efforts: []string{"low", "high"}, Route: contracts.RouteNative},
 		contracts.ModelSpec{ID: "a-plain", Label: "plain", Arg: "ap", Route: contracts.RouteNative},

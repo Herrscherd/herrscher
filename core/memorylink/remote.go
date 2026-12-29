@@ -12,8 +12,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/ctxlock"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -62,7 +63,7 @@ func (r *Remote) Close() error {
 }
 
 // Borrow lends the kept connection, opened when there is none or when it stopped answering, until the closer is closed.
-func (r *Remote) Borrow(ctx context.Context) (contracts.Memory, io.Closer, error) {
+func (r *Remote) Borrow(ctx context.Context) (memory.Memory, io.Closer, error) {
 	link, loan, err := r.open(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -103,7 +104,7 @@ func (r *Remote) openInTurn(ctx context.Context) (*memoryLink, io.Closer, error)
 	if r.lastFail.err != nil && r.lastFail.at.After(asked) {
 		return nil, nil, r.lastFail.err
 	}
-	mem, found, err := resolver.Memory(ctx, contracts.Default.Memories(), os.Getenv)
+	mem, found, err := resolver.Memory(ctx, plugin.Default.Memories(), os.Getenv)
 	if err != nil {
 		r.dropWatch()
 		if ctx.Err() == nil {
@@ -153,7 +154,7 @@ func (r *Remote) Explain(cause error) error {
 }
 
 type memoryLink struct {
-	mem     contracts.Memory
+	mem     memory.Memory
 	speaker announcer
 	refusal func() error
 
@@ -162,7 +163,7 @@ type memoryLink struct {
 	retired   bool
 }
 
-func newMemoryLink(mem contracts.Memory) *memoryLink {
+func newMemoryLink(mem memory.Memory) *memoryLink {
 	return &memoryLink{mem: mem, refusal: func() error { return nil }}
 }
 
@@ -202,8 +203,8 @@ func (l *memoryLoan) Close() error {
 	return nil
 }
 
-func (r *Remote) demandAnswer(dial func(context.Context) (contracts.Memory, error)) func(context.Context) (contracts.Memory, error) {
-	return func(ctx context.Context) (contracts.Memory, error) {
+func (r *Remote) demandAnswer(dial func(context.Context) (memory.Memory, error)) func(context.Context) (memory.Memory, error) {
+	return func(ctx context.Context) (memory.Memory, error) {
 		mem, err := dial(ctx)
 		if err != nil {
 			return nil, err
@@ -227,13 +228,13 @@ func (r *Remote) silent(speaker announcer, cause error) error {
 	return r.messages.CausedFailure(i18n.English, cause, clitext.RemoteSilent, speaker.params())
 }
 
-func checkAnswer(ctx context.Context, mem contracts.Memory) error {
+func checkAnswer(ctx context.Context, mem memory.Memory) error {
 	probe, cancel := context.WithTimeout(ctx, answerTimeout)
 	defer cancel()
 	return silenceOf(probe, mem)
 }
 
-func silenceOf(ctx context.Context, mem contracts.Memory) error {
+func silenceOf(ctx context.Context, mem memory.Memory) error {
 	_, err := mem.Recall(ctx, livenessKey, 0)
 	if ctx.Err() != nil {
 		return err

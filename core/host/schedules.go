@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -112,7 +113,7 @@ func (p scheduleProjects) RequireProjectWriter(project string, actor authz.Actor
 }
 
 type sessionOpener interface {
-	Create(ctx context.Context, spec contracts.CreateSession) (contracts.Result, error)
+	Create(ctx context.Context, spec gateway.CreateSession) (contracts.Result, error)
 }
 
 type scheduleSessions struct {
@@ -126,7 +127,7 @@ func (s scheduleSessions) Live(name string) bool {
 }
 
 func (s scheduleSessions) Open(ctx context.Context, name string, sched schedule.Schedule) error {
-	_, err := s.creator.Create(WithLocalOperator(ctx), contracts.CreateSession{Name: name, Agent: sched.Agent, Project: sched.Project})
+	_, err := s.creator.Create(WithLocalOperator(ctx), gateway.CreateSession{Name: name, Agent: sched.Agent, Project: sched.Project})
 	return err
 }
 

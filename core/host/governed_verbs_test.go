@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -270,7 +271,7 @@ func TestGovernedVerbsDeclareTheirLevel(t *testing.T) {
 	checkGovernedTableMounted(t, seen, reads, levels)
 }
 
-func checkGovernedVerb(t *testing.T, verb string, declared contracts.Facts, outsideDaemon bool, reads []string, levels map[string]contracts.Level) {
+func checkGovernedVerb(t *testing.T, verb string, declared command.Facts, outsideDaemon bool, reads []string, levels map[string]contracts.Level) {
 	t.Helper()
 	want, leveled := levels[verb]
 	switch {
@@ -285,21 +286,21 @@ func checkGovernedVerb(t *testing.T, verb string, declared contracts.Facts, outs
 	}
 }
 
-func checkGovernedRead(t *testing.T, verb string, declared contracts.Facts) {
+func checkGovernedRead(t *testing.T, verb string, declared command.Facts) {
 	t.Helper()
 	if declared.Effect != contracts.EffectRead {
 		t.Errorf("%q: a read must declare Reads()", verb)
 	}
 }
 
-func checkGovernedUnresourced(t *testing.T, verb string, declared contracts.Facts) {
+func checkGovernedUnresourced(t *testing.T, verb string, declared command.Facts) {
 	t.Helper()
 	if declared.Effect == contracts.EffectRead || declared.Resource != "" {
 		t.Errorf("%q: an own-membership or terminal verb declares no level, got effect=%v resource=%q", verb, declared.Effect, declared.Resource)
 	}
 }
 
-func checkGovernedWrite(t *testing.T, verb string, declared contracts.Facts, want contracts.Level) {
+func checkGovernedWrite(t *testing.T, verb string, declared command.Facts, want contracts.Level) {
 	t.Helper()
 	if declared.Effect == contracts.EffectRead {
 		t.Errorf("%q: a write must not declare Reads()", verb)

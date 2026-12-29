@@ -9,13 +9,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/modelcatalog"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 type modelJSON struct {
@@ -112,8 +113,8 @@ func writeVendorLine(builder *strings.Builder, vendor, text string) {
 	fmt.Fprintf(builder, "%-12s %s\n", vendor, text)
 }
 
-func signedOutText(messages *clitext.Messages, lang i18n.Language, command string) string {
-	return messages.For(lang).Text(clitext.HostModelsSignedOut, clitext.Params{clitext.ParamCommand: command})
+func signedOutText(messages *clitext.Messages, lang i18n.Language, commandLine string) string {
+	return messages.For(lang).Text(clitext.HostModelsSignedOut, clitext.Params{clitext.ParamCommand: commandLine})
 }
 
 func outcomeSummary(messages *clitext.Messages, lang i18n.Language, outcome modelcatalog.Outcome) string {
@@ -131,7 +132,7 @@ func outcomeSummary(messages *clitext.Messages, lang i18n.Language, outcome mode
 	}
 }
 
-func listCatalog(all bool, plugins []contracts.Plugin, policy contracts.RoutePolicy, sources modelcatalog.Sources) []modelcatalog.Entry {
+func listCatalog(all bool, plugins []plugin.Plugin, policy contracts.RoutePolicy, sources modelcatalog.Sources) []modelcatalog.Entry {
 	if all {
 		return modelcatalog.Known(plugins, policy, sources)
 	}
@@ -157,25 +158,25 @@ type Needs struct {
 }
 
 // Family declares the commands that list the models and ask the backends for them.
-func Family(needs Needs) (contracts.FamilyNode, error) {
+func Family(needs Needs) (command.FamilyNode, error) {
 	var failures []error
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName(modelsFamily, &failures), contracts.RoleViewer,
-		contracts.Leaf(cli.TreeName(modelsListName, &failures), contracts.EffectRead, needs.list).
-			Core(true).Sessions(contracts.SessionReads).
+		command.Leaf(cli.TreeName(modelsListName, &failures), contracts.EffectRead, needs.list).
+			Core(true).Sessions(command.SessionReads).
 			ValueParam(modelsParamState, clitext.CmdParamModelsListState, false).
 			Param(modelsParamAll, clitext.CmdParamModelsListAll, false),
-		contracts.Leaf(cli.TreeName(modelsRefreshName, &failures), contracts.EffectWrite, needs.refresh).
+		command.Leaf(cli.TreeName(modelsRefreshName, &failures), contracts.EffectWrite, needs.refresh).
 			Role(contracts.RoleOperator).Access(modelsResource).Bound(needs.RefreshLimit).
 			ValueParam(modelsParamState, clitext.CmdParamModelsRefreshState, false),
 	)
 	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
+		return command.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }
 
-func (n Needs) list(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (n Needs) list(_ context.Context, input command.Input) (contracts.Result, error) {
 	plugins, err := n.enabledBackends()
 	if err != nil {
 		return contracts.Result{}, err
@@ -186,22 +187,22 @@ func (n Needs) list(_ context.Context, input contracts.Input) (contracts.Result,
 	return contracts.DataResult(modelsListing{entries: entries, logins: sources.PendingLogins(plugins, policy), messages: n.Messages, lang: n.Lang()}), nil
 }
 
-func (n Needs) refresh(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n Needs) refresh(ctx context.Context, input command.Input) (contracts.Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, n.RefreshLimit)
 	defer cancel()
-	outcomes, err := n.DiscoveryAt(input.Get(modelsParamState)).Refresh(ctx, contracts.Default.Backends())
+	outcomes, err := n.DiscoveryAt(input.Get(modelsParamState)).Refresh(ctx, plugin.Default.Backends())
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	return contracts.DataResult(RefreshText(n.Messages, n.Lang(), outcomes)), nil
 }
 
-func (n Needs) enabledBackends() ([]contracts.Plugin, error) {
-	plugins := contracts.Default.Backends()
+func (n Needs) enabledBackends() ([]plugin.Plugin, error) {
+	plugins := plugin.Default.Backends()
 	if n.BackendEnabled == nil {
 		return plugins, nil
 	}
-	var enabled []contracts.Plugin
+	var enabled []plugin.Plugin
 	for idx := range plugins {
 		isEnabled, err := n.BackendEnabled(plugins[idx].Manifest.Kind)
 		if err != nil {

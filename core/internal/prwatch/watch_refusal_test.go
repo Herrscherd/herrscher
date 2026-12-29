@@ -4,12 +4,12 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 func TestCancelDuringRefusalPauseStopsWithoutSubscribing(t *testing.T) {
 	clock := newFakeClock()
-	feed := &fakeFeed{clock: clock, refuse: contracts.ErrFeedRefused, signals: make(chan contracts.PullRequestSignal)}
+	feed := &fakeFeed{clock: clock, refuse: forge.ErrFeedRefused, signals: make(chan forge.PullRequestSignal)}
 	reader := newFakeReader(clock)
 	store := &fakeStore{}
 	policy := testPolicy(time.Minute)

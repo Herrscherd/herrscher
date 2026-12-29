@@ -4,13 +4,12 @@ import (
 	"os"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
 
 func TestMain(m *testing.M) {
-	backendfixture.Declare(&contracts.Default)
+	backendfixture.Declare(&plugin.Default)
 	os.Exit(gitenvtest.RunMain(m))
 }

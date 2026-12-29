@@ -9,8 +9,7 @@ import (
 	"strings"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -43,12 +42,12 @@ func IsNone(err error) bool {
 // daemon resolves a session's bound gateways through it instead of hand-wiring a
 // single gateway. Kinds() lists them in declaration order.
 type Hub struct {
-	sets         map[string]contracts.GatewaySet
+	sets         map[string]plugin.GatewaySet
 	declared     []string
 	refused      []string
 	failures     []string
 	unconfigured []string
-	pending      []contracts.Plugin
+	pending      []plugin.Plugin
 	getenv       func(string) string
 	retryBase    time.Duration
 	retryMax     time.Duration
@@ -62,21 +61,21 @@ type Hub struct {
 // Every skip is also recorded on the hub (Failures, Unconfigured) so the daemon
 // can report a gateway that dropped out: a stale token silently costing you a
 // whole edge is worse than a noisy line at boot.
-func Build(ctx context.Context, plugins []contracts.Plugin, getenv func(string) string) (*Hub, error) {
-	hub := &Hub{sets: make(map[string]contracts.GatewaySet), getenv: envx.Revealed(getenv), retryBase: defaultRetryBase, retryMax: defaultRetryMax}
-	var candidates []contracts.Plugin
+func Build(ctx context.Context, plugins []plugin.Plugin, getenv func(string) string) (*Hub, error) {
+	hub := &Hub{sets: make(map[string]plugin.GatewaySet), getenv: envx.Revealed(getenv), retryBase: defaultRetryBase, retryMax: defaultRetryMax}
+	var candidates []plugin.Plugin
 	for idx := range plugins {
-		plugin := plugins[idx]
-		if plugin.Gateway == nil {
+		declaration := plugins[idx]
+		if declaration.Gateway == nil {
 			continue
 		}
-		kind := plugin.Manifest.Kind
+		kind := declaration.Manifest.Kind
 		if slices.Contains(hub.declared, kind) {
 			hub.refused = append(hub.refused, kind)
 			continue
 		}
 		hub.declared = append(hub.declared, kind)
-		candidates = append(candidates, plugin)
+		candidates = append(candidates, declaration)
 	}
 	hub.attempt(ctx, candidates)
 	if len(hub.sets) == 0 {
@@ -89,37 +88,37 @@ func Build(ctx context.Context, plugins []contracts.Plugin, getenv func(string) 
 	return hub, nil
 }
 
-func (h *Hub) attempt(ctx context.Context, candidates []contracts.Plugin) {
+func (h *Hub) attempt(ctx context.Context, candidates []plugin.Plugin) {
 	h.failures = nil
 	h.pending = nil
 	for idx := range candidates {
-		plugin := candidates[idx]
-		set, missingConfig, err := buildOne(ctx, plugin, h.getenv)
+		declaration := candidates[idx]
+		set, missingConfig, err := buildOne(ctx, declaration, h.getenv)
 		if err != nil {
-			line := fmt.Sprintf("%s: %v", plugin.Manifest.Kind, err)
+			line := fmt.Sprintf("%s: %v", declaration.Manifest.Kind, err)
 			if missingConfig {
 				h.unconfigured = append(h.unconfigured, line)
 				continue
 			}
 			h.failures = append(h.failures, line)
-			h.pending = append(h.pending, plugin)
+			h.pending = append(h.pending, declaration)
 			continue
 		}
-		h.sets[plugin.Manifest.Kind] = set
+		h.sets[declaration.Manifest.Kind] = set
 	}
 }
 
-func buildOne(ctx context.Context, plugin contracts.Plugin, getenv func(string) string) (contracts.GatewaySet, bool, error) {
-	cfg, err := contracts.Resolve(plugin.Manifest.Config, getenv)
+func buildOne(ctx context.Context, declaration plugin.Plugin, getenv func(string) string) (plugin.GatewaySet, bool, error) {
+	cfg, err := plugin.Resolve(declaration.Manifest.Config, getenv)
 	if err != nil {
-		return contracts.GatewaySet{}, true, err
+		return plugin.GatewaySet{}, true, err
 	}
-	set, err := plugin.Gateway(ctx, cfg)
+	set, err := declaration.Gateway(ctx, cfg)
 	if err != nil {
-		return contracts.GatewaySet{}, false, err
+		return plugin.GatewaySet{}, false, err
 	}
 	if set.Gateway == nil {
-		return contracts.GatewaySet{}, false, errFactoryEmpty
+		return plugin.GatewaySet{}, false, errFactoryEmpty
 	}
 	return set, false, nil
 }
@@ -213,7 +212,7 @@ func (h *Hub) Refused() []string { return append([]string(nil), h.refused...) }
 func (h *Hub) Unconfigured() []string { return append([]string(nil), h.unconfigured...) }
 
 // Get returns the GatewaySet for a kind and whether it was built.
-func (h *Hub) Get(kind string) (contracts.GatewaySet, bool) {
+func (h *Hub) Get(kind string) (plugin.GatewaySet, bool) {
 	s, ok := h.sets[kind]
 	return s, ok
 }

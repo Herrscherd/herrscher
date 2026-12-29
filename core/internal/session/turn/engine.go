@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
@@ -42,9 +43,9 @@ type Needs struct {
 
 	Allowance   func() Allowance
 	KeepsAccess func() bool
-	Attachments func(ctx context.Context, message contracts.Message) []string
+	Attachments func(ctx context.Context, message gateway.Message) []string
 	Recalled    func(event contracts.Event, reply contracts.ReplyEvent) contracts.ReplyEvent
-	Mentions    func(ctx context.Context, inbound contracts.Inbound) []contracts.TurnMention
+	Mentions    func(ctx context.Context, inbound gateway.Inbound) []contracts.TurnMention
 	Project     func(project string)
 	Begun       func()
 	Identify    func() string

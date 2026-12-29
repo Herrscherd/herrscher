@@ -7,29 +7,29 @@ import (
 	"testing"
 	"testing/synctest"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 type endlessMemory struct {
-	contracts.Memory
+	memory.Memory
 }
 
-func (endlessMemory) Search(ctx context.Context, _ contracts.Query) ([]contracts.Node, error) {
+func (endlessMemory) Search(ctx context.Context, _ memory.Query) ([]memory.Node, error) {
 	<-ctx.Done()
 	return nil, ctx.Err()
 }
 
-func rememberingHost(t *testing.T, held contracts.Memory, warnings io.Writer) agentHost {
+func rememberingHost(t *testing.T, held memory.Memory, warnings io.Writer) agentHost {
 	t.Helper()
 	return agentHost{store: state.NewState(t.TempDir() + "/state.json"), warnings: warnings, memory: heldMemory{held}}
 }
 
 func TestTheMemoriesOfAnAgentAreCountedForTheOperator(t *testing.T) {
-	held := &fakeMemory{nodes: map[string]contracts.Node{
-		"agents/" + soulAgentName + "/tone": {Key: "agents/" + soulAgentName + "/tone", Kind: contracts.KindDecision},
-		"agents/other":                      {Key: "agents/other", Kind: contracts.KindDecision},
+	held := &fakeMemory{nodes: map[string]memory.Node{
+		"agents/" + soulAgentName + "/tone": {Key: "agents/" + soulAgentName + "/tone", Kind: memory.KindDecision},
+		"agents/other":                      {Key: "agents/other", Kind: memory.KindDecision},
 	}}
 	count, known := rememberingHost(t, held, io.Discard).memoriesOf(principalCtx(t, authz.LocalPrincipal), soulAgentName)
 	if !known || count != 1 {
@@ -38,7 +38,7 @@ func TestTheMemoriesOfAnAgentAreCountedForTheOperator(t *testing.T) {
 }
 
 func TestTheMemoryCountIsHeldBackFromAnUnknownSession(t *testing.T) {
-	held := &fakeMemory{nodes: map[string]contracts.Node{"agents/" + soulAgentName: {Key: "agents/" + soulAgentName, Kind: contracts.KindDecision}}}
+	held := &fakeMemory{nodes: map[string]memory.Node{"agents/" + soulAgentName: {Key: "agents/" + soulAgentName, Kind: memory.KindDecision}}}
 	if count, known := rememberingHost(t, held, io.Discard).memoriesOf(sessionContext("ghost")(), soulAgentName); known {
 		t.Fatalf("count = %d told to a session with no right on the memory", count)
 	}

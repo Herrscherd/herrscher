@@ -7,17 +7,17 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-	"github.com/Herrscherd/herrscher/core/internal/session/mention"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/mention"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 type relayFixture struct {
@@ -54,7 +54,7 @@ func newConfiguredRelayFixture(t *testing.T, st *state.State, configure func(lea
 	return fx
 }
 
-func (fx *relayFixture) fromLead(t *testing.T, inbound contracts.Inbound) (string, bool, error) {
+func (fx *relayFixture) fromLead(t *testing.T, inbound gateway.Inbound) (string, bool, error) {
 	t.Helper()
 	return fx.table.relayFrom("lead", fx.routed)(t.Context(), inbound)
 }
@@ -65,7 +65,7 @@ func (fx *relayFixture) editQueued(t *testing.T, id, text string) error {
 	return err
 }
 
-func (fx *relayFixture) staysWithLead(t *testing.T, inbound contracts.Inbound) {
+func (fx *relayFixture) staysWithLead(t *testing.T, inbound gateway.Inbound) {
 	t.Helper()
 	child, relayed, err := fx.fromLead(t, inbound)
 	if err != nil || relayed {
@@ -76,8 +76,8 @@ func (fx *relayFixture) staysWithLead(t *testing.T, inbound contracts.Inbound) {
 	}
 }
 
-func polledMessage(kind, author, content string) contracts.Inbound {
-	return contracts.Inbound{MessageID: "m1", AuthorID: author, Author: "shan", Text: content, Conversation: contracts.Conversation{Gateway: kind}}
+func polledMessage(kind, author, content string) gateway.Inbound {
+	return gateway.Inbound{MessageID: "m1", AuthorID: author, Author: "shan", Text: content, Conversation: contracts.Conversation{Gateway: kind}}
 }
 
 func queuedTexts(d *live.Session) []string {
@@ -105,7 +105,7 @@ func TestTheChannelOfAPolledMessageLearnsWhichChildTookIt(t *testing.T) {
 		room := &sinkRecorder{}
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead", Agent: "reviewer"}}, map[string]string{"rec:1": "operator"})
 		fx := newConfiguredRelayFixture(t, st, func(lead, _ *driverNeeds) {
-			lead.channel, lead.following = "room", followedBy(contracts.GatewaySet{Gateway: room, Reader: room})
+			lead.channel, lead.following = "room", followedBy(plugin.GatewaySet{Gateway: room, Reader: room})
 			lead.link = newStandInAgent().link()
 		})
 		startDriver(t.Context(), t, fx.lead)

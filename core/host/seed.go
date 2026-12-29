@@ -7,6 +7,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -48,7 +50,7 @@ type oneShotSeedRuntime struct {
 	resume          func(session, token string)
 	clearTaskDone   func(session string)
 	timeout         time.Duration
-	backend         func(context.Context, state.Session) (contracts.Backend, error)
+	backend         func(context.Context, state.Session) (backend.Backend, error)
 	models          *modelcatalog.Discovery
 	sessions        *sessionTable
 	asked           *consent.Broker
@@ -60,11 +62,11 @@ type oneShotSeedRuntime struct {
 	turnWaits       *signinwait.Failures
 }
 
-func (r oneShotSeedRuntime) backendFactory() func(context.Context, state.Session) (contracts.Backend, error) {
+func (r oneShotSeedRuntime) backendFactory() func(context.Context, state.Session) (backend.Backend, error) {
 	if r.backend != nil {
 		return r.backend
 	}
-	return func(ctx context.Context, sess state.Session) (contracts.Backend, error) {
+	return func(ctx context.Context, sess state.Session) (backend.Backend, error) {
 		return agentlaunch.ForSession(ctx, r.messages, sess, agentlaunch.Means{Models: r.models, Limits: usagefeed.NewLimitsCache(), Holder: r.holder})
 	}
 }
@@ -109,8 +111,8 @@ func requireApprovalDesk(runtime oneShotSeedRuntime) error {
 	return nil
 }
 
-func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, turnID string, orch contracts.Orchestrator, runtime oneShotSeedRuntime, memory ...io.Closer) (string, error) {
-	owned := append([]io.Closer{orch}, memory...)
+func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, turnID string, orch memory.Orchestrator, runtime oneShotSeedRuntime, closers ...io.Closer) (string, error) {
+	owned := append([]io.Closer{orch}, closers...)
 	if err := requireApprovalDesk(runtime); err != nil {
 		for _, closer := range owned {
 			if closer != nil {
@@ -194,7 +196,7 @@ func (r oneShotSeedRuntime) sinkThrough(gate *oneshot.Gate, sess state.Session) 
 	return sink
 }
 
-func (r oneShotSeedRuntime) answer(ctx context.Context, sess state.Session, orch contracts.Orchestrator, toBridge, fromBridge chan contracts.Event) error {
+func (r oneShotSeedRuntime) answer(ctx context.Context, sess state.Session, orch memory.Orchestrator, toBridge, fromBridge chan contracts.Event) error {
 	if r.asked != nil {
 		ctx = contracts.WithApprovalAsker(ctx, r.asked.Asker(sess.Name, consent.HookBound))
 	}
@@ -205,7 +207,7 @@ func (r oneShotSeedRuntime) answer(ctx context.Context, sess state.Session, orch
 		Budgets: agentlaunch.Budgets(statedir.DefaultAgents(), sess.Agent),
 		Skills:  agentlaunch.Skills(ctx, statedir.DefaultStatePath(), dir, sess.Name),
 	}
-	return bridge.RunUntilClosed(ctx, Logger(false).With("component", "bridge"), session, func(string) (contracts.Backend, error) {
+	return bridge.RunUntilClosed(ctx, Logger(false).With("component", "bridge"), session, func(string) (backend.Backend, error) {
 		return r.backendFactory()(ctx, sess)
 	}, orch, toBridge, fromBridge)
 }

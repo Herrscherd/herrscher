@@ -12,7 +12,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionview"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -267,10 +267,10 @@ func TestScrollbackCarriesTheTurnOfALineWhenItIsRecorded(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("scrollback = %+v, want two lines", got)
 	}
-	if want := (contracts.ScrollbackLine{Role: "user", Text: "avant"}); got[0] != want {
+	if want := (gateway.ScrollbackLine{Role: "user", Text: "avant"}); got[0] != want {
 		t.Fatalf("first line = %+v, want %+v", got[0], want)
 	}
-	if want := (contracts.ScrollbackLine{Role: "assistant", Text: "ok", TurnID: "turn-7"}); got[1] != want {
+	if want := (gateway.ScrollbackLine{Role: "assistant", Text: "ok", TurnID: "turn-7"}); got[1] != want {
 		t.Fatalf("second line = %+v, want %+v", got[1], want)
 	}
 	if lines := built.infos().Scrollback("ghost"); lines != nil {

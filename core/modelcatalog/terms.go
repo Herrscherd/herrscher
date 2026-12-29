@@ -1,7 +1,7 @@
 package modelcatalog
 
 import (
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/envx"
 )
 
@@ -17,7 +17,7 @@ type Terms struct {
 type TermsOf func(vendor, modelID string) (Terms, error)
 
 // Terms reads the catalogue once and resolves any number of sessions against it.
-func (d *Discovery) Terms(plugins []contracts.Plugin) TermsOf {
+func (d *Discovery) Terms(plugins []plugin.Plugin) TermsOf {
 	policy := ResolvePolicy(envx.Getenv)
 	entries := Known(plugins, policy, d.Sources())
 	return func(vendor, modelID string) (Terms, error) {

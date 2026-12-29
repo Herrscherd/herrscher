@@ -4,7 +4,8 @@ import (
 	"context"
 	"path/filepath"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
@@ -18,27 +19,27 @@ import (
 
 // Connectors returns the connectors the operator's terminal reaches:
 // those of the plugins compiled in whose family names no verb of the client.
-func Connectors() []*contracts.Connector {
-	return hosted.Accept(hosted.Declared(contracts.Default.Connectors()), connectionview.Ground(statedir.DefaultStatePath(), connectorcmd.ReservedFamilies()), func(string, error) {})
+func Connectors() []*connector.Connector {
+	return hosted.Accept(hosted.Declared(plugin.Default.Connectors()), connectionview.Ground(statedir.DefaultStatePath(), connectorcmd.ReservedFamilies()), func(string, error) {})
 }
 
 // ConnectorService is the service of connector on the catalogue
 // beside the state at statePath, as the operator's terminal reaches it.
-func ConnectorService(statePath string, connector *contracts.Connector) connectors.Service {
-	return connectionview.Service(filepath.Dir(statePath), nil, connector)
+func ConnectorService(statePath string, conn *connector.Connector) connectors.Service {
+	return connectionview.Service(filepath.Dir(statePath), nil, conn)
 }
 
 // Connector adds instances of connector from the operator's terminal, under the connection names of the state at statePath.
-func Connector(messages *clitext.Messages, statePath string, connector *contracts.Connector) connectors.Terminal {
-	names := connectionNames{messages: messages, statePath: statePath, family: connector.Family()}
-	return connectors.NewTerminal(ConnectorService(statePath, connector), names)
+func Connector(messages *clitext.Messages, statePath string, conn *connector.Connector) connectors.Terminal {
+	names := connectionNames{messages: messages, statePath: statePath, family: conn.Family()}
+	return connectors.NewTerminal(ConnectorService(statePath, conn), names)
 }
 
 // SignIns lists the forge sign ins of every connector this terminal can run.
 func SignIns(messages *clitext.Messages) []connectors.ForgeSignIn {
 	var signIns []connectors.ForgeSignIn
-	for _, connector := range Connectors() {
-		if sign, err := connectors.NewForgeSignIn(Connector(messages, statedir.DefaultStatePath(), connector)); err == nil {
+	for _, conn := range Connectors() {
+		if sign, err := connectors.NewForgeSignIn(Connector(messages, statedir.DefaultStatePath(), conn)); err == nil {
 			signIns = append(signIns, sign)
 		}
 	}

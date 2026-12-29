@@ -13,7 +13,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -60,24 +61,24 @@ type workspaceInput struct {
 	settings  []byte
 }
 
-func (input workspaceInput) workspace(dir string) contracts.Workspace {
-	prepared := contracts.Workspace{
+func (input workspaceInput) workspace(dir string) backend.Workspace {
+	prepared := backend.Workspace{
 		Dir:            dir,
 		Agent:          input.agent,
 		Servers:        input.contractServers(),
 		RequireServers: input.required,
-		Instructions:   contracts.Instructions{Persona: input.persona, User: input.user},
+		Instructions:   backend.Instructions{Persona: input.persona, User: input.user},
 		Settings:       []byte(strings.ReplaceAll(string(input.settings), worktreeToken, jsonStringInner(input.worktree))),
 	}
 	if input.bin != "" && input.hooks {
-		prepared.Hooks = []contracts.Hook{approvalHook(input.bin, input.rtk, input.hookWait)}
+		prepared.Hooks = []backend.Hook{approvalHook(input.bin, input.rtk, input.hookWait)}
 	}
 	return prepared
 }
 
-func (input workspaceInput) contractServers() []contracts.MCPServer {
+func (input workspaceInput) contractServers() []backend.MCPServer {
 	servers := relayServers(input.servers, input.bin)
-	converted := make([]contracts.MCPServer, 0, len(servers)+1)
+	converted := make([]backend.MCPServer, 0, len(servers)+1)
 	for _, server := range servers {
 		converted = append(converted, contractServer(server, input.worktree))
 	}
@@ -87,12 +88,12 @@ func (input workspaceInput) contractServers() []contracts.MCPServer {
 	return converted
 }
 
-func selfToolsServer(bin string, hookWait time.Duration) contracts.MCPServer {
-	return contracts.MCPServer{Name: SelfToolsServer, Command: bin, Args: []string{mcpVerbArg}, EnvForward: selfToolsForwardedEnv(), ToolTimeout: SelfToolsCallWait(hookWait)}
+func selfToolsServer(bin string, hookWait time.Duration) backend.MCPServer {
+	return backend.MCPServer{Name: SelfToolsServer, Command: bin, Args: []string{mcpVerbArg}, EnvForward: selfToolsForwardedEnv(), ToolTimeout: SelfToolsCallWait(hookWait)}
 }
 
-func contractServer(server MCPServer, worktree string) contracts.MCPServer {
-	converted := contracts.MCPServer{
+func contractServer(server MCPServer, worktree string) backend.MCPServer {
+	converted := backend.MCPServer{
 		Name:     server.Name,
 		Env:      substituteValues(server.Env, worktree),
 		Headers:  substituteValues(server.Headers, worktree),
@@ -137,12 +138,12 @@ func substituteValues(values map[string]string, worktree string) map[string]stri
 	return out
 }
 
-func approvalHook(bin string, rtk bool, wait time.Duration) contracts.Hook {
+func approvalHook(bin string, rtk bool, wait time.Duration) backend.Hook {
 	command := []string{bin, approvalArg, hookArg}
 	if rtk {
 		command = append(command, HookRTKFlag)
 	}
-	return contracts.Hook{Event: approvalEvent, Command: command, FailClosed: true, Timeout: wait}
+	return backend.Hook{Event: approvalEvent, Command: command, FailClosed: true, Timeout: wait}
 }
 
 func (w Workspaces) inputFor(profile Agent, selection MCPSelection, worktree, herrscherBin string) (workspaceInput, error) {
@@ -198,7 +199,7 @@ func (a Agent) userNotes(worktree string) (string, bool, error) {
 
 type preparedWorkspace struct {
 	files  []providerFile
-	merged []contracts.MergedFile
+	merged []backend.MergedFile
 }
 
 func (p preparedWorkspace) withRole(role fileRole) []providerFile {
@@ -273,7 +274,7 @@ func scratchInRoot(root *os.Root, rel string) (string, func(), error) {
 }
 
 func enforcesApprovals(kind string) bool {
-	backends := contracts.Default.Backends()
+	backends := plugin.Default.Backends()
 	for idx := range backends {
 		if backends[idx].Manifest.Kind == kind {
 			return backends[idx].Manifest.Capabilities.Gate == contracts.GrainTool
@@ -289,21 +290,21 @@ func resolveKind(kind string) (string, error) {
 	if chosen := strings.TrimSpace(os.Getenv(envx.BackendVar)); chosen != "" {
 		return chosen, nil
 	}
-	preparing := declaration.Kinds(func(decl *contracts.BackendDeclaration) bool { return decl.Workspace != nil })
+	preparing := declaration.Kinds(func(decl *backend.Declaration) bool { return decl.Workspace != nil })
 	if len(preparing) == 1 {
 		return preparing[0], nil
 	}
 	return "", &UnknownBackendError{Kind: "(none chosen)"}
 }
 
-func runPreparer(ctx context.Context, decl *contracts.BackendDeclaration, scratch string, input workspaceInput) ([]providerFile, error) {
+func runPreparer(ctx context.Context, decl *backend.Declaration, scratch string, input workspaceInput) ([]providerFile, error) {
 	if err := decl.Workspace.PrepareWorkspace(ctx, input.workspace(scratch)); err != nil {
 		return nil, fmt.Errorf("prepare workspace: %w", err)
 	}
 	return readOwned(scratch, decl.Owned)
 }
 
-func readOwned(dir string, owned contracts.OwnedPaths) ([]providerFile, error) {
+func readOwned(dir string, owned backend.OwnedPaths) ([]providerFile, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, err
@@ -322,19 +323,19 @@ func readOwned(dir string, owned contracts.OwnedPaths) ([]providerFile, error) {
 	return files, root.Close()
 }
 
-func roleOf(owned contracts.OwnedPaths, rel string) fileRole {
+func roleOf(owned backend.OwnedPaths, rel string) fileRole {
 	switch {
 	case slices.Contains(owned.Overwritten, rel):
 		return fileOverwritten
-	case slices.ContainsFunc(owned.Merged, func(file contracts.MergedFile) bool { return file.Path == rel }):
+	case slices.ContainsFunc(owned.Merged, func(file backend.MergedFile) bool { return file.Path == rel }):
 		return fileMerged
 	default:
 		return fileGuarded
 	}
 }
 
-func eachOwned(visit func(owned contracts.OwnedPaths)) {
-	for _, kind := range declaration.Kinds(func(*contracts.BackendDeclaration) bool { return true }) {
+func eachOwned(visit func(owned backend.OwnedPaths)) {
+	for _, kind := range declaration.Kinds(func(*backend.Declaration) bool { return true }) {
 		if decl, ok := declaration.Of(kind); ok {
 			visit(decl.Owned)
 		}
@@ -343,7 +344,7 @@ func eachOwned(visit func(owned contracts.OwnedPaths)) {
 
 func guardedRels() []string {
 	var rels []string
-	eachOwned(func(owned contracts.OwnedPaths) {
+	eachOwned(func(owned backend.OwnedPaths) {
 		for _, rel := range owned.Worktree {
 			if roleOf(owned, rel) == fileGuarded {
 				rels = append(rels, rel)
@@ -354,16 +355,16 @@ func guardedRels() []string {
 	return slices.Compact(rels)
 }
 
-func mergedFiles() []contracts.MergedFile {
-	var merged []contracts.MergedFile
-	eachOwned(func(owned contracts.OwnedPaths) { merged = append(merged, owned.Merged...) })
+func mergedFiles() []backend.MergedFile {
+	var merged []backend.MergedFile
+	eachOwned(func(owned backend.OwnedPaths) { merged = append(merged, owned.Merged...) })
 	return merged
 }
 
 func materializedGitExcludes() []string {
 	excludes := []string{"/" + footprintDir + "/"}
 	var rels []string
-	eachOwned(func(owned contracts.OwnedPaths) {
+	eachOwned(func(owned backend.OwnedPaths) {
 		for _, dir := range owned.IgnoredDirs {
 			excludes = append(excludes, "/"+dir+"/")
 		}

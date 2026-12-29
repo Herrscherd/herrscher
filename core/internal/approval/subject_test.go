@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestSubjectOf(t *testing.T) {
@@ -32,15 +34,15 @@ func TestSubjectOf(t *testing.T) {
 
 func declareAliases(t *testing.T, declared ...map[string]string) {
 	t.Helper()
-	previous := contracts.Default
-	contracts.Default = contracts.Registry{}
+	previous := plugin.Default
+	plugin.Default = plugin.Registry{}
 	for _, aliases := range declared {
-		contracts.Default.Register(contracts.Plugin{
+		plugin.Default.Register(plugin.Plugin{
 			Manifest:    contracts.Manifest{Kind: "testbackend", Category: contracts.CategoryBackend},
-			Declaration: &contracts.BackendDeclaration{Approval: aliases},
+			Declaration: &backend.Declaration{Approval: aliases},
 		})
 	}
-	t.Cleanup(func() { contracts.Default = previous })
+	t.Cleanup(func() { plugin.Default = previous })
 }
 
 func TestDeclaredAliasesMeetTheModesUnderTheirRuleNames(t *testing.T) {

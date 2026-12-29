@@ -25,8 +25,8 @@ import (
 	"strings"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -821,7 +821,7 @@ func registryEnvVars(translator *clitext.Translator, settings []HostSetting) ([]
 	seen := make(map[string]bool)
 	var out []EnvVar
 	var failures []error
-	gateways := contracts.Default.Gateways()
+	gateways := plugin.Default.Gateways()
 	for idx := range gateways {
 		vars, errs := pluginEnvVars(translator, &gateways[idx], seen)
 		out = append(out, vars...)
@@ -833,7 +833,7 @@ func registryEnvVars(translator *clitext.Translator, settings []HostSetting) ([]
 	return out, errors.Join(failures...)
 }
 
-func pluginEnvVars(translator *clitext.Translator, gateway *contracts.Plugin, seen map[string]bool) ([]EnvVar, []error) {
+func pluginEnvVars(translator *clitext.Translator, gateway *plugin.Plugin, seen map[string]bool) ([]EnvVar, []error) {
 	var out []EnvVar
 	var failures []error
 	for index := range gateway.Manifest.Config {

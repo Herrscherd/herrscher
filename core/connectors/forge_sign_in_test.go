@@ -8,21 +8,23 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
 
 type fixedCredentials struct {
-	contracts.ForgeCredentials
+	forge.Credentials
 
 	err error
 }
 
-func (c fixedCredentials) Token(context.Context, contracts.ForgeHost) (contracts.ForgeToken, error) {
+func (c fixedCredentials) Token(context.Context, contracts.ForgeHost) (forge.Token, error) {
 	if c.err != nil {
-		return contracts.ForgeToken{}, c.err
+		return forge.Token{}, c.err
 	}
-	return contracts.NewForgeToken("secret", "", contracts.TokenSourceSaved)
+	return forge.NewToken("secret", "", forge.TokenSourceSaved)
 }
 
 func forgeHostOf(t *testing.T, text string) contracts.ForgeHost {
@@ -36,7 +38,7 @@ func forgeHostOf(t *testing.T, text string) contracts.ForgeHost {
 
 func TestAForgeWhoseTokenIsRefusedIsNotConnected(t *testing.T) {
 	forgeHost := forgeHostOf(t, "forge.example.test")
-	refused := errors.Join(contracts.ErrForgeNotConnected, oauthflow.ErrReconnect)
+	refused := errors.Join(forge.ErrNotConnected, oauthflow.ErrReconnect)
 	connections := []ForgeConnection{{Host: forgeHost, Credentials: fixedCredentials{err: refused}}}
 	account, err := accountOf(t.Context(), connections, forgeHost)
 	if err != nil || account.Connected {
@@ -52,7 +54,7 @@ func TestAForgeWhoseTokenCannotBeReachedIsAnErrorNotNotConnected(t *testing.T) {
 	if !errors.Is(err, outage) || account.Connected {
 		t.Fatalf("accountOf = %+v, %v, want the outage as an error and not connected", account, err)
 	}
-	if errors.Is(err, contracts.ErrForgeNotConnected) {
+	if errors.Is(err, forge.ErrNotConnected) {
 		t.Fatalf("accountOf err = %v, an outage must not read as a missing connection", err)
 	}
 }
@@ -61,7 +63,7 @@ func TestAForgeWithAUsableTokenIsConnected(t *testing.T) {
 	forgeHost := forgeHostOf(t, "forge.example.test")
 	connections := []ForgeConnection{{Host: forgeHost, Credentials: fixedCredentials{}}}
 	account, err := accountOf(t.Context(), connections, forgeHost)
-	if err != nil || !account.Connected || account.Source != contracts.TokenSourceSaved {
+	if err != nil || !account.Connected || account.Source != forge.TokenSourceSaved {
 		t.Fatalf("accountOf = %+v, %v, want connected from the saved token", account, err)
 	}
 }
@@ -79,8 +81,8 @@ func TestAConnectionOnAnotherHostIsNotAccountOfTheHostAsked(t *testing.T) {
 func forgefixSignIn(t *testing.T, dir string) ForgeSignIn {
 	t.Helper()
 	fake := connectorstest.New(t, "forgefix")
-	fake.UseOAuth(contracts.OAuthEndpoint{AuthURL: "https://auth.example.test/authorize", TokenURL: "https://auth.example.test/token", ClientID: "client"})
-	fake.UseSignInPages(contracts.ConnectorPages{Install: "https://forge.example.test/install"}, "forge.example.test")
+	fake.UseOAuth(connector.OAuthEndpoint{AuthURL: "https://auth.example.test/authorize", TokenURL: "https://auth.example.test/token", ClientID: "client"})
+	fake.UseSignInPages(connector.Pages{Install: "https://forge.example.test/install"}, "forge.example.test")
 	sign, err := NewForgeSignIn(NewTerminal(NewService(Open(dir, "forgefix"), fake.Connector()), &heldNames{}))
 	if err != nil {
 		t.Fatal(err)
@@ -117,7 +119,7 @@ func TestAForgeAccountWithAnUnreadableCatalogueIsAnError(t *testing.T) {
 	if err == nil || account.Connected {
 		t.Fatalf("Account = %+v, %v, want an error and not connected for an unreadable catalogue", account, err)
 	}
-	if errors.Is(err, contracts.ErrForgeNotConnected) {
+	if errors.Is(err, forge.ErrNotConnected) {
 		t.Fatalf("Account err = %v, an unreadable catalogue must not read as a missing connection", err)
 	}
 }
@@ -126,7 +128,7 @@ func addRenewingInstance(t *testing.T, dir, forgeHost string) {
 	t.Helper()
 	catalog := Open(dir, "forgefix")
 	instance := Instance{Name: "forge", Kind: "renewing", Settings: map[string]string{"host": forgeHost}}
-	if err := catalog.Add(t.Context(), instance, map[string]string{contracts.ConnectorAccessToken: "AT"}, contracts.ConnectorAccessToken); err != nil {
+	if err := catalog.Add(t.Context(), instance, map[string]string{connector.AccessToken: "AT"}, connector.AccessToken); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 }
@@ -146,7 +148,7 @@ func TestHostsDifferingOnlyInADotOrADashGetDistinctInstanceNames(t *testing.T) {
 }
 
 func TestTheSettingsAForgeScreenShowsLeaveOutSecretsAndSignInOnlyOnes(t *testing.T) {
-	sign := ForgeSignIn{kind: contracts.ConnectorKind{Settings: []contracts.ConnectorSetting{
+	sign := ForgeSignIn{kind: connector.Kind{Settings: []connector.Setting{
 		{Key: "host"},
 		{Key: "token", Secret: true},
 		{Key: "code", SignInOnly: true},

@@ -6,8 +6,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
@@ -25,8 +26,8 @@ type checkView struct {
 	DurationSeconds *int64     `json:"durationSeconds,omitempty"`
 }
 
-func (c commands) checks(name naming) contracts.LeafNode {
-	return c.readPull(name(verbChecks), c.listChecks).Sessions(contracts.SessionAll)
+func (c commands) checks(name naming) command.LeafNode {
+	return c.readPull(name(verbChecks), c.listChecks).Sessions(command.SessionAll)
 }
 
 func (c commands) listChecks(ctx context.Context, asked request) (contracts.Result, error) {
@@ -66,7 +67,7 @@ func (c commands) checksText(language i18n.Language, checks sessionforge.Checks)
 	return strings.Join(lines, "\n"), nil
 }
 
-func viewOfCheck(check contracts.Check) checkView {
+func viewOfCheck(check forge.Check) checkView {
 	view := checkView{
 		Name:        check.Name,
 		Status:      check.Status.String(),

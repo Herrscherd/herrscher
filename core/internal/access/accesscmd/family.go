@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -59,7 +60,7 @@ type commands struct {
 	Needs
 }
 
-type runner func(ctx context.Context, input contracts.Input) (contracts.Result, error)
+type runner func(ctx context.Context, input command.Input) (contracts.Result, error)
 
 // Mount adds the role commands built from needs to reg.
 func Mount(reg *cli.Registry, needs Needs) error {
@@ -72,13 +73,13 @@ func Mount(reg *cli.Registry, needs Needs) error {
 	return reg.MountNative(node)
 }
 
-func family(needs Needs) (contracts.FamilyNode, error) {
+func family(needs Needs) (command.FamilyNode, error) {
 	verbs := commands{Needs: needs}
 	var failures []error
-	leaf := func(verb string, effect contracts.Effect, run runner) contracts.LeafNode {
-		return contracts.Leaf(cli.TreeName(verb, &failures), effect, verbs.refusing(run))
+	leaf := func(verb string, effect contracts.Effect, run runner) command.LeafNode {
+		return command.Leaf(cli.TreeName(verb, &failures), effect, verbs.refusing(run))
 	}
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName(FamilyName, &failures), contracts.RoleOwner,
 		leaf(verbList, contracts.EffectRead, verbs.list),
 		leaf(verbGrant, contracts.EffectAdmin, verbs.grant).HumanDecides(cli.AlwaysHuman).Access(resource).
@@ -89,7 +90,7 @@ func family(needs Needs) (contracts.FamilyNode, error) {
 			ValueParam(paramPrincipal, clitext.CmdParamRoleShowPrincipal, false),
 		leaf(verbShow, contracts.EffectRead, verbs.show).
 			ValueParam(paramPrincipal, clitext.CmdParamRoleShowPrincipal, false),
-		contracts.Group(
+		command.Group(
 			cli.TreeName(verbMap, &failures),
 			leaf(verbAdd, contracts.EffectAdmin, verbs.addMapping).Access(resource).
 				ValueParam(paramGroup, clitext.CmdParamRoleMapGroup, false).
@@ -98,9 +99,9 @@ func family(needs Needs) (contracts.FamilyNode, error) {
 				ValueParam(paramGroup, clitext.CmdParamRoleMapGroup, false),
 			leaf(verbList, contracts.EffectRead, verbs.listMappings),
 		).Role(contracts.RoleOperator),
-	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Daemon(contracts.DaemonIfRunning).RoleRefusal(string(ErrNeedsLocal.Key()))
+	).Sessions(command.SessionNever).Stewards(command.SessionNever).Daemon(command.DaemonIfRunning).RoleRefusal(string(ErrNeedsLocal.Key()))
 	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
+		return command.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }
@@ -110,7 +111,7 @@ func (c commands) text(key clitext.Key, params clitext.Params) string {
 }
 
 func (c commands) refusing(run runner) runner {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		result, err := run(ctx, input)
 		if err != nil {
 			return contracts.Result{}, explain(c.Messages, c.Language(), err)
@@ -124,7 +125,7 @@ type roleOperands struct {
 	role   string
 }
 
-func operandsOf(input contracts.Input, holderParam string) roleOperands {
+func operandsOf(input command.Input, holderParam string) roleOperands {
 	rest := input.Rest
 	holder := strings.TrimSpace(input.Get(holderParam))
 	if holder == "" && len(rest) > 0 {

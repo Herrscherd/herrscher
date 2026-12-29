@@ -9,8 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
@@ -29,7 +28,7 @@ type countedForge struct {
 	fails atomic.Int32
 }
 
-func (c *countedForge) open(context.Context, issuetrigger.Target) (contracts.Forge, error) {
+func (c *countedForge) open(context.Context, issuetrigger.Target) (forge.Forge, error) {
 	c.opens.Add(1)
 	if c.fails.Add(-1) >= 0 {
 		return nil, errForgeDown
@@ -61,14 +60,14 @@ func watching(t *testing.T, open issuetrigger.Opener, targets []issuetrigger.Tar
 
 func TestARepositoryIsReadOnlyWhenItsPeriodPassed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		forge := &countedForge{}
-		go watching(t, forge.open, watchedTargets(t)).Run(t.Context(), watchTick)
+		codeForge := &countedForge{}
+		go watching(t, codeForge.open, watchedTargets(t)).Run(t.Context(), watchTick)
 		time.Sleep(watchPeriod + halfTick)
-		if got := forge.opens.Load(); got != 1 {
+		if got := codeForge.opens.Load(); got != 1 {
 			t.Fatalf("reads inside the period = %d, want 1", got)
 		}
 		time.Sleep(watchTick)
-		if got := forge.opens.Load(); got != 2 {
+		if got := codeForge.opens.Load(); got != 2 {
 			t.Fatalf("reads after the period = %d, want 2", got)
 		}
 	})
@@ -76,11 +75,11 @@ func TestARepositoryIsReadOnlyWhenItsPeriodPassed(t *testing.T) {
 
 func TestAFailedReadIsRetriedOnTheNextTick(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		forge := &countedForge{}
-		forge.fails.Store(1)
-		go watching(t, forge.open, watchedTargets(t)).Run(t.Context(), watchTick)
+		codeForge := &countedForge{}
+		codeForge.fails.Store(1)
+		go watching(t, codeForge.open, watchedTargets(t)).Run(t.Context(), watchTick)
 		time.Sleep(2*watchTick + halfTick)
-		if got := forge.opens.Load(); got != 2 {
+		if got := codeForge.opens.Load(); got != 2 {
 			t.Fatalf("reads = %d, want the failed one retried a tick later", got)
 		}
 	})
@@ -89,7 +88,7 @@ func TestAFailedReadIsRetriedOnTheNextTick(t *testing.T) {
 func TestARepositoryIsNotReadTwiceAtOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var opens atomic.Int32
-		stuck := func(ctx context.Context, _ issuetrigger.Target) (contracts.Forge, error) {
+		stuck := func(ctx context.Context, _ issuetrigger.Target) (forge.Forge, error) {
 			opens.Add(1)
 			select {
 			case <-time.After(3 * watchTick):
@@ -108,7 +107,7 @@ func TestARepositoryIsNotReadTwiceAtOnce(t *testing.T) {
 func TestTheWatchWaitsForItsReadsWhenItStops(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var finished atomic.Bool
-		slow := func(ctx context.Context, _ issuetrigger.Target) (contracts.Forge, error) {
+		slow := func(ctx context.Context, _ issuetrigger.Target) (forge.Forge, error) {
 			<-ctx.Done()
 			time.Sleep(time.Second)
 			finished.Store(true)

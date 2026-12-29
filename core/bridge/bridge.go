@@ -11,10 +11,12 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/obs"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 var (
@@ -27,7 +29,7 @@ var (
 // factory closing over its chosen backend. The channel
 // id is passed because a backend may key its session/process on it, and the
 // channel can be created inside Run.
-type BackendFactory func(channelID string) (contracts.Backend, error)
+type BackendFactory func(channelID string) (backend.Backend, error)
 
 // ScopeResolver answers which memory project a prompt is about, having ensured
 // that project's root exists. "" means "none of the ones I know", which the
@@ -87,7 +89,7 @@ type Options struct {
 
 // Run is the bridge entry point: a pure backend runner. It requires a hub socket
 // (the daemon hub owns all gateway I/O) and drives the backend over it.
-func Run(ctx context.Context, newBackend BackendFactory, orch contracts.Orchestrator, opts Options) error {
+func Run(ctx context.Context, newBackend BackendFactory, orch memory.Orchestrator, opts Options) error {
 	if opts.HubSocket == "" {
 		return errNoHubSocket
 	}
@@ -116,7 +118,7 @@ type Session struct {
 }
 
 // RunUntilClosed serves the compaction requests, the history reads and prunes, and the input turns of session until input closes or ctx ends.
-func RunUntilClosed(ctx context.Context, log *slog.Logger, session Session, newBackend BackendFactory, orch contracts.Orchestrator, input <-chan contracts.Event, out chan<- contracts.Event) error {
+func RunUntilClosed(ctx context.Context, log *slog.Logger, session Session, newBackend BackendFactory, orch memory.Orchestrator, input <-chan contracts.Event, out chan<- contracts.Event) error {
 	log = orStderr(log)
 	session.Skills.projectLearned(ctx, log, orch, session.Dir)
 	resp, err := newBackend(session.Channel)
@@ -149,9 +151,9 @@ func RunUntilClosed(ctx context.Context, log *slog.Logger, session Session, newB
 }
 
 type turnRouter struct {
-	sink    contracts.EventSink
-	backend contracts.Backend
-	orch    contracts.Orchestrator
+	sink    gateway.EventSink
+	backend backend.Backend
+	orch    memory.Orchestrator
 	ctrl    *turnController
 	aff     affordances
 	pin     *scopePin

@@ -12,7 +12,9 @@ import (
 	"strconv"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/bridge"
@@ -98,11 +100,11 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 	}
 	defer host.CloseKeyProxy(ctx, log, keys)
 	requestFor := bridgeRequests(log, messages, backendFlags, *statePath, *session)
-	newBackend := func(_ string) (contracts.Backend, error) {
+	newBackend := func(_ string) (backend.Backend, error) {
 		req := requestFor()
 		req.Keys = keys
-		backend, buildErr := agentlaunch.Build(ctx, messages, req)
-		return backend, errortext.Localize(messages, clitext.ClientLanguage(), buildErr)
+		engine, buildErr := agentlaunch.Build(ctx, messages, req)
+		return engine, errortext.Localize(messages, clitext.ClientLanguage(), buildErr)
 	}
 
 	mem := buildMemory(ctx, resolver, log)
@@ -193,7 +195,7 @@ func workingSkillRoot() string {
 	return skills.LearnedHome(cwd)
 }
 
-func runBridgeWithOutbox(ctx context.Context, newBackend bridge.BackendFactory, orch contracts.Orchestrator, opts bridge.Options, statePath string) error {
+func runBridgeWithOutbox(ctx context.Context, newBackend bridge.BackendFactory, orch memory.Orchestrator, opts bridge.Options, statePath string) error {
 	root, err := statedir.Outboxes(statePath)
 	if err != nil {
 		return fmt.Errorf("outbox root: %w", err)
@@ -210,8 +212,8 @@ func bridgeRequests(log *slog.Logger, messages *clitext.Messages, flags backendF
 	}
 }
 
-func buildMemory(ctx context.Context, resolver *memorylink.Resolver, log *slog.Logger) contracts.Memory {
-	mem, _, err := resolver.Memory(ctx, contracts.Default.Memories(), os.Getenv)
+func buildMemory(ctx context.Context, resolver *memorylink.Resolver, log *slog.Logger) memory.Memory {
+	mem, _, err := resolver.Memory(ctx, plugin.Default.Memories(), os.Getenv)
 	if err != nil {
 		log.Debug("memory disabled", "err", err)
 		return nil
@@ -219,30 +221,30 @@ func buildMemory(ctx context.Context, resolver *memorylink.Resolver, log *slog.L
 	return mem
 }
 
-func provisionScope(ctx context.Context, mem contracts.Memory, project, agent string, log *slog.Logger) {
-	provisioner, ok := mem.(contracts.Provisioner)
+func provisionScope(ctx context.Context, mem memory.Memory, project, agent string, log *slog.Logger) {
+	provisioner, ok := mem.(memory.Provisioner)
 	if !ok {
 		return
 	}
 	if project != "" {
-		if err := provisioner.EnsureProject(ctx, contracts.ProjectKey(project), project); err != nil {
+		if err := provisioner.EnsureProject(ctx, memory.ProjectKey(project), project); err != nil {
 			log.Warn("ensure project root", "project", project, "err", err)
 		}
 	}
 	if agent != "" {
-		if err := provisioner.EnsureAgent(ctx, contracts.AgentKey(agent), agent); err != nil {
+		if err := provisioner.EnsureAgent(ctx, memory.AgentKey(agent), agent); err != nil {
 			log.Warn("ensure agent root", "agent", agent, "err", err)
 		}
 	}
 }
 
 type vaultScopeResolver struct {
-	mem contracts.Memory
+	mem memory.Memory
 	log *slog.Logger
 }
 
 func (r vaultScopeResolver) Resolve(ctx context.Context, prompt string) string {
-	nodes, err := r.mem.Search(ctx, contracts.Query{Kinds: []contracts.NodeKind{contracts.KindProject}})
+	nodes, err := r.mem.Search(ctx, memory.Query{Kinds: []memory.NodeKind{memory.KindProject}})
 	if err != nil {
 		r.log.Warn("list known projects", "err", err)
 		return ""
@@ -255,8 +257,8 @@ func (r vaultScopeResolver) Resolve(ctx context.Context, prompt string) string {
 	if chosen == "" {
 		return ""
 	}
-	if p, ok := r.mem.(contracts.Provisioner); ok {
-		if err := p.EnsureProject(ctx, contracts.ProjectKey(chosen), chosen); err != nil {
+	if p, ok := r.mem.(memory.Provisioner); ok {
+		if err := p.EnsureProject(ctx, memory.ProjectKey(chosen), chosen); err != nil {
 			r.log.Warn("ensure project root", "project", chosen, "err", err)
 		}
 	}
@@ -288,26 +290,26 @@ func sessionMayPin(statePath, session, project string, log *slog.Logger) bool {
 	return allowed
 }
 
-func buildOrchestrator(ctx context.Context, mem contracts.Memory, work scope.Work, learnedSkills scope.LearnedSkills, log *slog.Logger) contracts.Orchestrator {
-	disabled := func(kind string, err error) contracts.Orchestrator {
+func buildOrchestrator(ctx context.Context, mem memory.Memory, work scope.Work, learnedSkills scope.LearnedSkills, log *slog.Logger) memory.Orchestrator {
+	disabled := func(kind string, err error) memory.Orchestrator {
 		log.Debug("orchestrator disabled", "kind", kind, "err", err)
 		return nil
 	}
-	orchestrators := contracts.Default.Orchestrators()
+	orchestrators := plugin.Default.Orchestrators()
 	for i := range orchestrators {
-		plugin := &orchestrators[i]
-		if plugin.Orchestrator == nil {
+		declared := &orchestrators[i]
+		if declared.Orchestrator == nil {
 			continue
 		}
-		cfg, err := contracts.Resolve(plugin.Manifest.Config, os.Getenv)
+		cfg, err := plugin.Resolve(declared.Manifest.Config, os.Getenv)
 		if err != nil {
-			return disabled(plugin.Manifest.Kind, err)
+			return disabled(declared.Manifest.Kind, err)
 		}
 		work.Configure(&cfg)
 		learnedSkills.Configure(&cfg)
-		orch, err := agentlaunch.NewLocalOrchestrator(ctx, log, *plugin, cfg, mem)
+		orch, err := agentlaunch.NewLocalOrchestrator(ctx, log, *declared, cfg, mem)
 		if err != nil {
-			return disabled(plugin.Manifest.Kind, err)
+			return disabled(declared.Manifest.Kind, err)
 		}
 		return orch
 	}
@@ -341,7 +343,7 @@ func applyEnvFromStdin(messages *clitext.Messages, r io.Reader) error {
 			break
 		}
 	}
-	for key, v := range contracts.ParseEnvSetting(block.String()) {
+	for key, v := range backend.ParseEnvSetting(block.String()) {
 		if err := os.Setenv(key, v); err != nil {
 			return renderCaused(messages, clitext.ClientLanguage(), err, clitext.BridgeEnvStdinFailed, clitext.Params{clitext.ParamKey: key})
 		}

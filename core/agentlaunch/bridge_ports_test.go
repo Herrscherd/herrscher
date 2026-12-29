@@ -8,15 +8,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/bridge"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 type countingBackend struct{ calls int }
 
-func (b *countingBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+func (b *countingBackend) Respond(context.Context, contracts.Prompt, func(backend.Event)) (string, error) {
 	b.calls++
 	return "ok", nil
 }
@@ -32,9 +32,9 @@ func bridgeReply(t *testing.T, budgets bridge.Budgets, language string) (contrac
 	input <- contracts.Event{Body: contracts.InputEvent{Text: "hi"}}
 	close(input)
 	output := make(chan contracts.Event, 16)
-	backend := &countingBackend{}
+	engine := &countingBackend{}
 	session := bridge.Session{Channel: "chan", Dir: t.TempDir(), Budgets: budgets, Skills: bridge.Skills{Open: openSkills}}
-	if err := bridge.RunUntilClosed(t.Context(), slog.New(slog.DiscardHandler), session, func(string) (contracts.Backend, error) { return backend, nil }, nil, input, output); err != nil {
+	if err := bridge.RunUntilClosed(t.Context(), slog.New(slog.DiscardHandler), session, func(string) (backend.Backend, error) { return engine, nil }, nil, input, output); err != nil {
 		t.Fatalf("a refused turn must not fail the bridge, got %v", err)
 	}
 	close(output)
@@ -44,7 +44,7 @@ func bridgeReply(t *testing.T, budgets bridge.Budgets, language string) (contrac
 			last = event
 		}
 	}
-	return last, backend.calls
+	return last, engine.calls
 }
 
 func assertBudgetRefused(t *testing.T, budgets bridge.Budgets, language, want, hiddenPath string) {

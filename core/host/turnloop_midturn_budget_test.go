@@ -8,13 +8,12 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 type budgetedTurn struct {
@@ -58,7 +57,7 @@ func startBudgetedTurn(t *testing.T, headroom uint64) *budgetedTurn {
 	b := &budgetedTurn{toBridge: toBridge, fromBridge: fromBridge}
 	d := testDriver(driverNeeds{
 		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		following: followedBy(plugin.GatewaySet{Gateway: a, Reader: a}),
 		link:      bridgelink.New(toBridge, fromBridge),
 		operator:  fixedLanguageSource(i18n.French),
 		publish: func(e contracts.Event) {

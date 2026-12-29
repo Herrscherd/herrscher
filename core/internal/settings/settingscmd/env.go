@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envfile"
@@ -24,23 +24,23 @@ const (
 
 var errRequestOutside = localized.NewSentinel(clitext.HostFaultEnvRequestOutside, "env request is how a session asks the operator for a secret; from a terminal, run `herrscher env set`")
 
-func (c commands) envFamily(name func(string) contracts.Name) contracts.FamilyNode {
-	return contracts.Family(
+func (c commands) envFamily(name func(string) command.Name) command.FamilyNode {
+	return command.Family(
 		name(familyEnv), contracts.RoleOperator,
-		contracts.Leaf(name(verbGet), contracts.EffectRead, c.envGet).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
+		command.Leaf(name(verbGet), contracts.EffectRead, c.envGet).Core(true).Role(contracts.RoleViewer).Sessions(command.SessionAll).
 			ValueParam(paramKey, clitext.CmdParamEnvKey, false),
-		contracts.Leaf(name(verbRequest), contracts.EffectSend, c.envRequest).Role(contracts.RoleMember).Sessions(contracts.SessionAll).Announced(false).Access(envResource).
+		command.Leaf(name(verbRequest), contracts.EffectSend, c.envRequest).Role(contracts.RoleMember).Sessions(command.SessionAll).Announced(false).Access(envResource).
 			Param(paramKey, clitext.CmdParamEnvKey, true).
 			ValueParam(paramReason, clitext.CmdParamEnvReason, false),
-		contracts.Leaf(name(verbSet), contracts.EffectAdmin, c.envSet).Stewards(contracts.SessionAsks).Access(envResource).
+		command.Leaf(name(verbSet), contracts.EffectAdmin, c.envSet).Stewards(command.SessionAsks).Access(envResource).
 			Param(paramKey, clitext.CmdParamEnvKey, true).
 			Param(paramValue, clitext.CmdParamEnvValue, true).Secret(),
-		contracts.Leaf(name(verbUnset), contracts.EffectAdmin, c.envUnset).Stewards(contracts.SessionAsks).Access(envResource).
+		command.Leaf(name(verbUnset), contracts.EffectAdmin, c.envUnset).Stewards(command.SessionAsks).Access(envResource).
 			Param(paramKey, clitext.CmdParamEnvKey, true),
 	)
 }
 
-func (c commands) envGet(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) envGet(ctx context.Context, input command.Input) (contracts.Result, error) {
 	key := strings.TrimSpace(cli.FirstOperand(input.Get(paramKey), input.Rest))
 	if key == "" {
 		return variableLines(c.Variables.All(ctx))
@@ -48,7 +48,7 @@ func (c commands) envGet(ctx context.Context, input contracts.Input) (contracts.
 	return variableLines(c.Variables.Named(ctx, key))
 }
 
-func (c commands) envRequest(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) envRequest(ctx context.Context, input command.Input) (contracts.Result, error) {
 	key := strings.TrimSpace(input.Get(paramKey))
 	if err := envfile.CheckKey(key); err != nil {
 		return contracts.Result{}, err
@@ -63,7 +63,7 @@ func (c commands) envRequest(ctx context.Context, input contracts.Input) (contra
 	return cli.Data(c.Messages.Text(c.Language(), clitext.HostEnvRequested, clitext.Params{clitext.ParamKey: key}))
 }
 
-func (c commands) envSet(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) envSet(ctx context.Context, input command.Input) (contracts.Result, error) {
 	key := strings.TrimSpace(input.Get(paramKey))
 	if err := checkCaller(ctx, key); err != nil {
 		return contracts.Result{}, err
@@ -75,7 +75,7 @@ func (c commands) envSet(ctx context.Context, input contracts.Input) (contracts.
 	return cli.Data(c.keptIn(kept, clitext.HostConfigSet, clitext.HostEnvVaultSet))
 }
 
-func (c commands) envUnset(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) envUnset(ctx context.Context, input command.Input) (contracts.Result, error) {
 	key := strings.TrimSpace(input.Get(paramKey))
 	if err := checkCaller(ctx, key); err != nil {
 		return contracts.Result{}, err

@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -47,10 +47,10 @@ type commands struct {
 }
 
 // Family returns the worktree commands over inventory, the hosts of remotes and the rules of projectRules.
-func Family(inventory *worktree.Inventory, remotes worktree.Remotes, projectRules ProjectRules, messages *clitext.Messages, lang func() i18n.Language) (contracts.FamilyNode, error) {
+func Family(inventory *worktree.Inventory, remotes worktree.Remotes, projectRules ProjectRules, messages *clitext.Messages, lang func() i18n.Language) (command.FamilyNode, error) {
 	verbs := commands{inventory: inventory, remotes: remotes, projectRules: projectRules, messages: messages, lang: lang}
 	var failures []error
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName(FamilyName, &failures), contracts.RoleViewer,
 		verbs.list(cli.TreeName(verbList, &failures)),
 		verbs.branches(cli.TreeName(verbBranches, &failures)),
@@ -62,13 +62,13 @@ func Family(inventory *worktree.Inventory, remotes worktree.Remotes, projectRule
 		verbs.setRules(cli.TreeName(verbSetRules, &failures)),
 	)
 	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
+		return command.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }
 
-func (c commands) list(name contracts.Name) contracts.LeafNode {
-	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) list(name command.Name) command.LeafNode {
+	return command.Leaf(name, contracts.EffectRead, func(ctx context.Context, _ command.Input) (contracts.Result, error) {
 		worktrees, err := c.inventory.Worktrees(ctx)
 		if err != nil {
 			return contracts.Result{}, Explain(c.messages, clitext.CallerLanguage(ctx, c.lang), err)
@@ -80,16 +80,16 @@ func (c commands) list(name contracts.Name) contracts.LeafNode {
 	}).Reach(contracts.UIReachAll())
 }
 
-func (c commands) branches(name contracts.Name) contracts.LeafNode {
-	return onRepository(contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) branches(name command.Name) command.LeafNode {
+	return onRepository(command.Leaf(name, contracts.EffectRead, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		target := targetOf(input)
 		branches, err := c.inventory.Branches(ctx, target)
 		return c.reply(ctx, viewOfBranches(target, branches), err)
 	})).Reach(contracts.UIReachAll())
 }
 
-func (c commands) deleteBranch(name contracts.Name) contracts.LeafNode {
-	return onRepository(contracts.Leaf(name, contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) deleteBranch(name command.Name) command.LeafNode {
+	return onRepository(command.Leaf(name, contracts.EffectWrite, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		branch := input.Get(paramBranch)
 		err := c.inventory.DeleteBranch(ctx, targetOf(input), branch)
 		return c.reply(ctx, deletedView{Branch: branch, Deleted: true}, err)
@@ -97,8 +97,8 @@ func (c commands) deleteBranch(name contracts.Name) contracts.LeafNode {
 		Param(paramBranch, clitext.CmdParamWorktreeDeleteBranchName, true)
 }
 
-func (c commands) attach(name contracts.Name) contracts.LeafNode {
-	return onRepository(contracts.Leaf(name, contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) attach(name command.Name) command.LeafNode {
+	return onRepository(command.Leaf(name, contracts.EffectWrite, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		branch := input.Get(paramBranch)
 		rules, err := c.rulesOf(ctx, input.Get(paramProject))
 		if err != nil {
@@ -117,8 +117,8 @@ func (c commands) attach(name contracts.Name) contracts.LeafNode {
 		Param(paramBranch, clitext.CmdParamWorktreeAttachBranch, true)
 }
 
-func (c commands) pruneMerged(name contracts.Name) contracts.LeafNode {
-	return onRepository(contracts.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) pruneMerged(name command.Name) command.LeafNode {
+	return onRepository(command.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		target, fingerprint := targetOf(input), strings.TrimSpace(input.Get(paramConfirm))
 		if fingerprint == "" {
 			review, err := c.inventory.ReviewMerged(ctx, target)
@@ -127,17 +127,17 @@ func (c commands) pruneMerged(name contracts.Name) contracts.LeafNode {
 		pruning, err := c.inventory.PruneMerged(ctx, target, fingerprint)
 		return c.reply(ctx, viewOfPruning(target, pruning), err)
 	})).Access(contracts.ResourceFolder).Reach(contracts.UIReachAll()).
-		Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
+		Sessions(command.SessionNever).Stewards(command.SessionNever).
 		ValueParam(paramConfirm, clitext.CmdParamWorktreePruneConfirm, false)
 }
 
-func (c commands) delete(name contracts.Name) contracts.LeafNode {
-	return contracts.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) delete(name command.Name) command.LeafNode {
+	return command.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		path := input.Get(paramPath)
 		err := c.deleteAt(ctx, input.Get(paramHost), path, input.Bool(paramForce))
 		return c.reply(ctx, deletedWorktreeView{Path: path, Deleted: true}, err)
 	}).Role(contracts.RoleOperator).Access(contracts.ResourceFolder).Reach(contracts.UIReachAll()).
-		Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
+		Sessions(command.SessionNever).Stewards(command.SessionNever).
 		ValueParam(paramPath, clitext.CmdParamWorktreeDeletePath, true).
 		ValueParam(paramHost, clitext.CmdParamWorktreeDeleteHost, false).
 		Param(paramForce, clitext.CmdParamWorktreeDeleteForce, false)
@@ -150,13 +150,13 @@ func (c commands) deleteAt(ctx context.Context, host, path string, force bool) e
 	return c.remotes.Discard(ctx, host, c.holdingsOn(host, c.inventory.ProjectNames()), path, force)
 }
 
-func onRepository(leaf contracts.LeafNode) contracts.LeafNode {
+func onRepository(leaf command.LeafNode) command.LeafNode {
 	return leaf.
 		Param(paramProject, clitext.CmdParamWorktreeBranchesProject, true).
 		Param(paramRepo, clitext.CmdParamWorktreeBranchesRepo, false)
 }
 
-func targetOf(input contracts.Input) worktree.Target {
+func targetOf(input command.Input) worktree.Target {
 	return worktree.Target{Project: input.Get(paramProject), Repository: input.Get(paramRepo)}
 }
 

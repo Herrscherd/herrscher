@@ -9,8 +9,8 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -42,27 +42,27 @@ type commands struct {
 }
 
 // SessionCommands returns the commands that comment the lines of a session and record what it found in its own work.
-func SessionCommands(needs Needs) ([]contracts.Command, error) {
+func SessionCommands(needs Needs) ([]command.Command, error) {
 	shared := commands{needs}
 	var failures []error
-	name := func(verb string) contracts.Name { return cli.TreeName(verb, &failures) }
-	declared := []contracts.Command{
-		contracts.Leaf(name("pre-review"), contracts.EffectSend, shared.preReview).
+	name := func(verb string) command.Name { return cli.TreeName(verb, &failures) }
+	declared := []command.Command{
+		command.Leaf(name("pre-review"), contracts.EffectSend, shared.preReview).
 			SessionParam(paramName).
 			Param(paramName, clitext.CmdParamSessionName, true).
 			ValueParam(paramAxes, clitext.CmdParamSessionPreReviewAxes, true).
-			Sessions(contracts.SessionAll).
+			Sessions(command.SessionAll).
 			Access(authz.SessionResource).
 			Role(contracts.RoleOperator).
-			Stewards(contracts.SessionAll),
-		contracts.Group(
+			Stewards(command.SessionAll),
+		command.Group(
 			name(groupComment),
 			writing(name("add"), shared.add).
 				ValueParam(paramPath, clitext.CmdParamSessionCommentPath, true).
 				ValueParam(paramLine, clitext.CmdParamSessionCommentLine, true).
 				ValueParam(paramBody, clitext.CmdParamSessionCommentBody, true),
-			contracts.Leaf(name("list"), contracts.EffectRead, shared.list).
-				Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
+			command.Leaf(name("list"), contracts.EffectRead, shared.list).
+				Role(contracts.RoleViewer).Sessions(command.SessionAll).
 				SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true),
 			writing(name("reply"), shared.reply).
 				ValueParam(paramComment, clitext.CmdParamSessionCommentID, true).
@@ -77,13 +77,13 @@ func SessionCommands(needs Needs) ([]contracts.Command, error) {
 	return declared, nil
 }
 
-func writing(name contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
-	return contracts.Leaf(name, contracts.EffectSend, run).
+func writing(name command.Name, run func(context.Context, command.Input) (contracts.Result, error)) command.LeafNode {
+	return command.Leaf(name, contracts.EffectSend, run).
 		SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).
-		Sessions(contracts.SessionAll).Access(authz.SessionResource)
+		Sessions(command.SessionAll).Access(authz.SessionResource)
 }
 
-func (c commands) add(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) add(ctx context.Context, input command.Input) (contracts.Result, error) {
 	session := input.Get(paramName)
 	line, err := strconv.Atoi(input.Get(paramLine))
 	if err != nil {
@@ -96,7 +96,7 @@ func (c commands) add(ctx context.Context, input contracts.Input) (contracts.Res
 	return c.say(ctx, clitext.SessionCommentAdded, clitext.Params{clitext.ParamID: comment, clitext.ParamName: session})
 }
 
-func (c commands) reply(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) reply(ctx context.Context, input command.Input) (contracts.Result, error) {
 	comment := input.Get(paramComment)
 	if err := c.Desk.Reply(ctx, input.Get(paramName), comment, input.Get(paramBody)); err != nil {
 		return contracts.Result{}, c.explain(ctx, input, err)
@@ -104,7 +104,7 @@ func (c commands) reply(ctx context.Context, input contracts.Input) (contracts.R
 	return c.say(ctx, clitext.SessionCommentReplied, clitext.Params{clitext.ParamID: comment})
 }
 
-func (c commands) resolve(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) resolve(ctx context.Context, input command.Input) (contracts.Result, error) {
 	comment := input.Get(paramComment)
 	if err := c.Desk.Resolve(ctx, input.Get(paramName), comment); err != nil {
 		return contracts.Result{}, c.explain(ctx, input, err)
@@ -117,7 +117,7 @@ type commentsView struct {
 	Comments []localreview.Comment `json:"comments"`
 }
 
-func (c commands) list(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) list(ctx context.Context, input command.Input) (contracts.Result, error) {
 	session := input.Get(paramName)
 	comments, err := c.Desk.Comments(session)
 	if err != nil {
@@ -127,7 +127,7 @@ func (c commands) list(ctx context.Context, input contracts.Input) (contracts.Re
 	return contracts.DataResult(string(encoded)), err
 }
 
-func (c commands) preReview(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) preReview(ctx context.Context, input command.Input) (contracts.Result, error) {
 	session := input.Get(paramName)
 	if err := c.Desk.PreReview(ctx, session, input.Get(paramAxes)); err != nil {
 		return contracts.Result{}, c.explain(ctx, input, err)

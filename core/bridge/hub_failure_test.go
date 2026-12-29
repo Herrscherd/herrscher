@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func TestAFailedTurnHandsItsCauseBack(t *testing.T) {
@@ -32,7 +33,7 @@ func TestRunUntilClosedReportsAFailedTurn(t *testing.T) {
 	in <- contracts.Event{Body: contracts.InputEvent{Text: "go"}}
 	close(in)
 	out := make(chan contracts.Event, 8)
-	err := RunUntilClosed(context.Background(), testLogger(), Session{Channel: "channel", Skills: testSkills()}, func(string) (contracts.Backend, error) { return errBackend{}, nil }, nil, in, out)
+	err := RunUntilClosed(context.Background(), testLogger(), Session{Channel: "channel", Skills: testSkills()}, func(string) (backend.Backend, error) { return errBackend{}, nil }, nil, in, out)
 	if _, ok := errors.AsType[*TurnFailedError](err); !ok {
 		t.Fatalf("RunUntilClosed error = %v, want a TurnFailedError", err)
 	}
@@ -52,8 +53,8 @@ func TestAFailedTurnKeepsWhatTheBackendStreamed(t *testing.T) {
 
 func TestAFailedTurnJoinsItsDeltasAsTheBackendSentThem(t *testing.T) {
 	sink := &recordSink{}
-	backend := streamDeltasThenFailBackend{deltas: []string{"Je", " regarde", "."}}
-	err := runOneTurn(context.Background(), sink, backend, nil, contracts.Event{Body: contracts.InputEvent{Text: "go"}}, contracts.InputEvent{Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
+	engine := streamDeltasThenFailBackend{deltas: []string{"Je", " regarde", "."}}
+	err := runOneTurn(context.Background(), sink, engine, nil, contracts.Event{Body: contracts.InputEvent{Text: "go"}}, contracts.InputEvent{Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
 	failed, ok := errors.AsType[*TurnFailedError](err)
 	if !ok {
 		t.Fatalf("runOneTurn error = %v, want a TurnFailedError", err)
@@ -65,8 +66,8 @@ func TestAFailedTurnJoinsItsDeltasAsTheBackendSentThem(t *testing.T) {
 
 func TestAFailedTurnWithOnlyBlankDeltasHasNoPartialOutput(t *testing.T) {
 	sink := &recordSink{}
-	backend := streamDeltasThenFailBackend{deltas: []string{"\n", "  ", "\n"}}
-	err := runOneTurn(context.Background(), sink, backend, nil, contracts.Event{Body: contracts.InputEvent{Text: "go"}}, contracts.InputEvent{Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
+	engine := streamDeltasThenFailBackend{deltas: []string{"\n", "  ", "\n"}}
+	err := runOneTurn(context.Background(), sink, engine, nil, contracts.Event{Body: contracts.InputEvent{Text: "go"}}, contracts.InputEvent{Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
 	failed, ok := errors.AsType[*TurnFailedError](err)
 	if !ok {
 		t.Fatalf("runOneTurn error = %v, want a TurnFailedError", err)
@@ -144,7 +145,7 @@ func TestAnInterruptedTurnsReplyCarriesTheInterruptedOutcome(t *testing.T) {
 
 type silentBackend struct{ started chan struct{} }
 
-func (b silentBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b silentBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(backend.Event)) (string, error) {
 	close(b.started)
 	<-ctx.Done()
 	return "", ctx.Err()
@@ -154,7 +155,7 @@ func (silentBackend) Close() error { return nil }
 
 type nilAfterCancelBackend struct{ started chan struct{} }
 
-func (b nilAfterCancelBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b nilAfterCancelBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(backend.Event)) (string, error) {
 	close(b.started)
 	<-ctx.Done()
 	return "half a thought", nil
@@ -162,7 +163,7 @@ func (b nilAfterCancelBackend) Respond(ctx context.Context, _ contracts.Prompt, 
 
 func (nilAfterCancelBackend) Close() error { return nil }
 
-func interruptTurnAfterStart(t *testing.T, be contracts.Backend, started chan struct{}) (contracts.Event, error) {
+func interruptTurnAfterStart(t *testing.T, be backend.Backend, started chan struct{}) (contracts.Event, error) {
 	t.Helper()
 	ctrl := &turnController{}
 	sink := &recordSink{}
@@ -304,7 +305,7 @@ type cancelThenFailBackend struct {
 	cause  error
 }
 
-func (b cancelThenFailBackend) Respond(_ context.Context, _ contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b cancelThenFailBackend) Respond(_ context.Context, _ contracts.Prompt, _ func(backend.Event)) (string, error) {
 	b.cancel()
 	return "", b.cause
 }
@@ -312,9 +313,9 @@ func (cancelThenFailBackend) Close() error { return nil }
 
 type streamDeltasThenFailBackend struct{ deltas []string }
 
-func (b streamDeltasThenFailBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (b streamDeltasThenFailBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	for _, delta := range b.deltas {
-		onEvent(contracts.BackendEvent{Kind: backendKindText, Detail: delta})
+		onEvent(backend.Event{Kind: backendKindText, Detail: delta})
 	}
 	return "", errors.New("refused by the vendor")
 }
@@ -322,18 +323,18 @@ func (streamDeltasThenFailBackend) Close() error { return nil }
 
 type streamThenFailBackend struct{}
 
-func (streamThenFailBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
-	onEvent(contracts.BackendEvent{Kind: backendKindText, Detail: "partial answer"})
+func (streamThenFailBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
+	onEvent(backend.Event{Kind: backendKindText, Detail: "partial answer"})
 	return "refused by the vendor", errors.New("refused by the vendor")
 }
 func (streamThenFailBackend) Close() error { return nil }
 
 type streamResetThenFailBackend struct{}
 
-func (streamResetThenFailBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
-	onEvent(contracts.BackendEvent{Kind: backendKindText, Detail: "Je regarde."})
-	onEvent(contracts.BackendEvent{Kind: backendKindReset})
-	onEvent(contracts.BackendEvent{Kind: backendKindText, Detail: "Voici"})
+func (streamResetThenFailBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
+	onEvent(backend.Event{Kind: backendKindText, Detail: "Je regarde."})
+	onEvent(backend.Event{Kind: backendKindReset})
+	onEvent(backend.Event{Kind: backendKindText, Detail: "Voici"})
 	return "", errors.New("refused by the vendor")
 }
 func (streamResetThenFailBackend) Close() error { return nil }

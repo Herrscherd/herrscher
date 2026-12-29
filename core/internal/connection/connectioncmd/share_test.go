@@ -8,13 +8,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 )
 
-func withAccess(input contracts.Input, level string) contracts.Input {
+func withAccess(input command.Input, level string) command.Input {
 	input.Args = map[string]string{paramAccess: level}
 	return input
 }
@@ -49,7 +50,7 @@ func TestShareRecordsTheLevelAndWhoGaveIt(t *testing.T) {
 func TestShareRefusesWhatItCannotRecord(t *testing.T) {
 	tests := []struct {
 		name  string
-		input contracts.Input
+		input command.Input
 		want  error
 	}{
 		{name: "no target", input: words(work), want: errShareTarget},

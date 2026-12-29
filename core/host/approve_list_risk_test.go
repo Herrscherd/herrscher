@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -64,7 +65,7 @@ func TestApproveListJSONCarriesTheDeadlineAndRiskOfEachPendingApproval(t *testin
 
 func TestApproveListShowsTheSameDeadlineAndRiskAsTheGateway(t *testing.T) {
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{}}
-	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw}), operator: fixedLanguageSource(i18n.English)})
+	driver := testDriver(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: gw, Reader: gw}), operator: fixedLanguageSource(i18n.English)})
 	sessions := idleTable()
 	sessions.register(driver)
 	req := approval.Request{Tool: "Bash", Subject: "make test"}

@@ -10,15 +10,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/terminalcmd"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 )
 
 func provisioned() fleet.Host {
@@ -80,9 +80,9 @@ func TestAccountLoginOnAHostWithoutHerrscherNamesTheRemedy(t *testing.T) {
 }
 
 func TestAccountAddReadsTheHostNextToTheVendorAndTheName(t *testing.T) {
-	var received contracts.Input
+	var received command.Input
 	runs := refusedRuns(t)
-	runs[terminalcmd.Key(terminalcmd.FamilyAccount, terminalcmd.VerbAdd)] = func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	runs[terminalcmd.Key(terminalcmd.FamilyAccount, terminalcmd.VerbAdd)] = func(_ context.Context, input command.Input) (contracts.Result, error) {
 		received = input
 		return contracts.Result{}, nil
 	}

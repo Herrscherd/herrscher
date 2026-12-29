@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -20,7 +21,7 @@ var (
 
 const listSeparator = ", "
 
-func (c commands) addPerson(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) addPerson(_ context.Context, input command.Input) (contracts.Result, error) {
 	person, err := personOperand(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -31,7 +32,7 @@ func (c commands) addPerson(_ context.Context, input contracts.Input) (contracts
 	return c.said(clitext.HostPersonAdded, clitext.Params{clitext.ParamID: person}), nil
 }
 
-func (c commands) linkPerson(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) linkPerson(_ context.Context, input command.Input) (contracts.Result, error) {
 	person, err := personOperand(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -47,7 +48,7 @@ func (c commands) linkPerson(_ context.Context, input contracts.Input) (contract
 	return c.said(clitext.HostPersonLinked, clitext.Params{clitext.ParamID: linked.ID, clitext.ParamIdentities: strings.Join(identities, listSeparator)}), nil
 }
 
-func (c commands) listPeople(context.Context, contracts.Input) (contracts.Result, error) {
+func (c commands) listPeople(context.Context, command.Input) (contracts.Result, error) {
 	people := c.People.SnapshotPeople()
 	return cli.Rendered(people, func(messages *clitext.Messages, lang i18n.Language) (string, error) {
 		rows := make([]string, 0, len(people))
@@ -62,7 +63,7 @@ func (c commands) listPeople(context.Context, contracts.Input) (contracts.Result
 	}), nil
 }
 
-func personOperand(input contracts.Input) (string, error) {
+func personOperand(input command.Input) (string, error) {
 	person := cli.FirstOperand(input.Get(paramID), input.Rest)
 	if person == "" {
 		return "", errPersonIDMissing
@@ -73,7 +74,7 @@ func personOperand(input contracts.Input) (string, error) {
 	return person, nil
 }
 
-func identityOperands(input contracts.Input) ([]string, error) {
+func identityOperands(input command.Input) ([]string, error) {
 	rest := input.Rest
 	if strings.TrimSpace(input.Get(paramID)) == "" && len(rest) > 0 {
 		rest = rest[1:]

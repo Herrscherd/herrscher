@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
@@ -17,7 +17,7 @@ import (
 
 type submission struct {
 	name    string
-	inbound contracts.Inbound
+	inbound gateway.Inbound
 	sent    exchange.Exchange
 }
 
@@ -30,7 +30,7 @@ func (m *outlet) needs() SendNeeds {
 		Messages:    clitext.NewMessages(),
 		Limit:       time.Minute,
 		RunsGateway: func(kind string) bool { return kind == "wireless" },
-		Submit: func(_ context.Context, name string, inbound contracts.Inbound, sent exchange.Exchange) error {
+		Submit: func(_ context.Context, name string, inbound gateway.Inbound, sent exchange.Exchange) error {
 			m.received = append(m.received, submission{name: name, inbound: inbound, sent: sent})
 			return nil
 		},
@@ -51,7 +51,7 @@ func (m *outlet) send(ctx context.Context, params ...string) error {
 
 func TestTheOperatorWritesToASessionAsThemselves(t *testing.T) {
 	box := &outlet{}
-	_, err := run(t, func(_ *clitext.Messages, name func(string) contracts.Name) contracts.LeafNode {
+	_, err := run(t, func(_ *clitext.Messages, name func(string) command.Name) command.LeafNode {
 		return Send(name, box.needs())
 	}, i18n.English, "send", "--name", "alpha", "--text", "bonjour", "--attachments", `["/tmp/plan.pdf"]`)
 	if err != nil {

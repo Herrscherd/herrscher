@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 type fixedResolver struct {
@@ -18,13 +18,13 @@ func (r *fixedResolver) Resolve(context.Context, string) string {
 }
 
 type scopedOrch struct {
-	contracts.Orchestrator
+	memory.Orchestrator
 
-	got      contracts.MemoryScope
+	got      memory.Scope
 	explicit bool
 }
 
-func (o *scopedOrch) SetScope(s contracts.MemoryScope) { o.got = s }
+func (o *scopedOrch) SetScope(s memory.Scope) { o.got = s }
 
 func (o *scopedOrch) SetExplicitProject(explicit bool) { o.explicit = explicit }
 
@@ -36,7 +36,7 @@ func TestPinSettlesOnceAndTellsTheOrchestrator(t *testing.T) {
 	if got := p.settle(context.Background(), "je bosse sur neublox"); got != "neublox" {
 		t.Fatalf("settle = %q, want neublox", got)
 	}
-	if o.got.Project != contracts.ProjectKey("neublox") || o.got.Agent != contracts.AgentKey("tui") {
+	if o.got.Project != memory.ProjectKey("neublox") || o.got.Agent != memory.AgentKey("tui") {
 		t.Fatalf("scope = %+v, want both roots", o.got)
 	}
 	if got := p.settle(context.Background(), "et maintenant herrscher"); got != "" {

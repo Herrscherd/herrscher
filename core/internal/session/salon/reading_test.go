@@ -9,7 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
@@ -34,7 +34,7 @@ func TestEachSalonResumesFromItsOwnCursor(t *testing.T) {
 }
 
 func TestAFirstFollowStartsAfterTheLatestMessage(t *testing.T) {
-	reader := newReader([]contracts.Message{human("m7")})
+	reader := newReader([]gateway.Message{human("m7")})
 	s := newSession(pinned(banyan, "S1", reader))
 	listen(t, s, oneRead, func(t *testing.T, _ *Listener) {
 		t.Helper()
@@ -51,7 +51,7 @@ func TestAFirstFollowStartsAfterTheLatestMessage(t *testing.T) {
 }
 
 func TestAFirstFollowWaitsForTheSalonRatherThanReplayingIt(t *testing.T) {
-	reader := newReader([]contracts.Message{human("m7")})
+	reader := newReader([]gateway.Message{human("m7")})
 	reader.failures = 3
 	s := newSession(pinned(banyan, "S1", reader))
 	listen(t, s, 7*time.Second+oneRead, func(t *testing.T, _ *Listener) {
@@ -67,7 +67,7 @@ func TestAFirstFollowWaitsForTheSalonRatherThanReplayingIt(t *testing.T) {
 }
 
 func TestASharedSalonIsReadFromItsStartWithoutACursor(t *testing.T) {
-	reader := newReader([]contracts.Message{human("m1")})
+	reader := newReader([]gateway.Message{human("m1")})
 	s := newSession(audience.Source{Kind: banyan, Feed: audience.Feed{Reader: reader, Channel: "HOME"}})
 	listen(t, s, oneRead, func(t *testing.T, _ *Listener) {
 		t.Helper()
@@ -84,7 +84,7 @@ func TestASharedSalonIsReadFromItsStartWithoutACursor(t *testing.T) {
 func TestAMessageIsTakenWithItsAuthorAndItsSalon(t *testing.T) {
 	message := human("m6")
 	message.Attachments = []contracts.Attachment{{Filename: "plan.png"}}
-	s := newSession(pinned(banyan, "S1", newReader([]contracts.Message{message})))
+	s := newSession(pinned(banyan, "S1", newReader([]gateway.Message{message})))
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	listen(t, s, oneRead, func(t *testing.T, _ *Listener) {
 		t.Helper()
@@ -99,7 +99,7 @@ func TestAMessageIsTakenWithItsAuthorAndItsSalon(t *testing.T) {
 }
 
 func TestTheCursorWaitsForTheMessageToSettle(t *testing.T) {
-	s := newSession(pinned(banyan, "S1", newReader([]contracts.Message{human("m6")})))
+	s := newSession(pinned(banyan, "S1", newReader([]gateway.Message{human("m6")})))
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	listen(t, s, oneRead, func(t *testing.T, _ *Listener) {
 		t.Helper()
@@ -114,7 +114,7 @@ func TestTheCursorWaitsForTheMessageToSettle(t *testing.T) {
 }
 
 func TestAMessageAlreadySettledOrHeldIsNotTakenAgain(t *testing.T) {
-	s := newSession(pinned(banyan, "S1", newReader([]contracts.Message{human("m6"), human("m7"), human("m8")})))
+	s := newSession(pinned(banyan, "S1", newReader([]gateway.Message{human("m6"), human("m7"), human("m8")})))
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	s.cursors.settled[place{banyan, "S1"}] = []string{"m7"}
 	s.held = []string{"m6"}
@@ -127,7 +127,7 @@ func TestAMessageAlreadySettledOrHeldIsNotTakenAgain(t *testing.T) {
 }
 
 func TestARefusedMessageStopsTheReadingAndStaysUnread(t *testing.T) {
-	reader := newReader([]contracts.Message{human("m6"), human("m7")})
+	reader := newReader([]gateway.Message{human("m6"), human("m7")})
 	s := newSession(pinned(banyan, "S1", reader))
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	s.refuse = errStopping
@@ -143,7 +143,7 @@ func TestARefusedMessageStopsTheReadingAndStaysUnread(t *testing.T) {
 }
 
 func TestNothingIsTakenOnceTheSessionStops(t *testing.T) {
-	s := newSession(pinned(banyan, "S1", newReader([]contracts.Message{human("m6"), human("m7")})))
+	s := newSession(pinned(banyan, "S1", newReader([]gateway.Message{human("m6"), human("m7")})))
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
@@ -160,7 +160,7 @@ func TestNothingIsTakenOnceTheSessionStops(t *testing.T) {
 func TestABatchOfBotsMovesTheCursorWithoutATurn(t *testing.T) {
 	batch := bots(batchSize)
 	batch[batchSize-1].ID = "last"
-	reader := newReader(batch, []contracts.Message{human("m6")})
+	reader := newReader(batch, []gateway.Message{human("m6")})
 	s := newSession(pinned(banyan, "S1", reader))
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	listen(t, s, pollInterval+oneRead, func(t *testing.T, _ *Listener) {

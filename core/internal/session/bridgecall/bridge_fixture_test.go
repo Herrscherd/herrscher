@@ -5,10 +5,10 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 type bridge struct {
@@ -68,8 +68,8 @@ func (b *bridge) startRead(ctx context.Context) <-chan answer[contracts.History]
 	return ask(func() (contracts.History, error) { return b.ReadHistory(ctx) })
 }
 
-func (b *bridge) askCompaction(ctx context.Context, onEvent func(contracts.BackendEvent)) <-chan answer[contracts.CompactResult] {
-	return ask(func() (contracts.CompactResult, error) {
-		return b.Compact(ctx, contracts.CompactRequest{Trigger: contracts.TriggerManual}, onEvent)
+func (b *bridge) askCompaction(ctx context.Context, onEvent func(backend.Event)) <-chan answer[backend.CompactResult] {
+	return ask(func() (backend.CompactResult, error) {
+		return b.Compact(ctx, backend.CompactRequest{Trigger: contracts.TriggerManual}, onEvent)
 	})
 }

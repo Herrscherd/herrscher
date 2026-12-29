@@ -5,7 +5,7 @@ import (
 	"log/slog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 )
@@ -18,33 +18,33 @@ type Ground struct {
 }
 
 // Accept keeps the connectors the daemon can run on ground: each declaration is valid, and its family is free. It logs each connector it leaves out and hands it to refused.
-func Accept(declared []*contracts.Connector, ground Ground, refused func(family string, err error)) []*contracts.Connector {
-	accepted := make([]*contracts.Connector, 0, len(declared))
+func Accept(declared []*connector.Connector, ground Ground, refused func(family string, err error)) []*connector.Connector {
+	accepted := make([]*connector.Connector, 0, len(declared))
 	taken := make([]string, 0, len(declared))
-	for _, connector := range declared {
-		family := connector.Family()
-		if err := ground.check(connector, taken); err != nil {
+	for _, conn := range declared {
+		family := conn.Family()
+		if err := ground.check(conn, taken); err != nil {
 			slog.Warn("a connector plugin was refused", "family", family, "err", err)
 			refused(family, err)
 			continue
 		}
-		accepted = append(accepted, connector)
+		accepted = append(accepted, conn)
 		taken = append(taken, family)
 	}
 	return accepted
 }
 
-func (g Ground) check(connector *contracts.Connector, taken []string) error {
-	if err := connector.Validate(); err != nil {
+func (g Ground) check(conn *connector.Connector, taken []string) error {
+	if err := conn.Validate(); err != nil {
 		return err
 	}
-	if err := contracts.ValidateFamily(connector.Family(), g.Reserved, taken); err != nil {
+	if err := connector.ValidateFamily(conn.Family(), g.Reserved, taken); err != nil {
 		return err
 	}
-	if err := connectors.CheckFamilyFiles(connector.Family()); err != nil {
+	if err := connectors.CheckFamilyFiles(conn.Family()); err != nil {
 		return err
 	}
-	return connectors.CheckFamilyDir(g.Dir, connector.Family(), g.Neighbours)
+	return connectors.CheckFamilyDir(g.Dir, conn.Family(), g.Neighbours)
 }
 
 type refusal struct {
@@ -54,10 +54,10 @@ type refusal struct {
 
 func refusals() []refusal {
 	return []refusal{
-		{contracts.ErrMissingResource, clitext.HostWarnRefusedConnector},
+		{connector.ErrMissingResource, clitext.HostWarnRefusedConnector},
 		{contracts.ErrInvalidConnectorWord, clitext.HostWarnConnectorWord},
-		{contracts.ErrReservedFamily, clitext.HostWarnConnectorReserved},
-		{contracts.ErrFamilyTaken, clitext.HostWarnConnectorTaken},
+		{connector.ErrReservedFamily, clitext.HostWarnConnectorReserved},
+		{connector.ErrFamilyTaken, clitext.HostWarnConnectorTaken},
 		{connectors.ErrFamilyFile, clitext.HostWarnConnectorFile},
 		{connectors.ErrFamilyDir, clitext.HostWarnConnectorDir},
 	}

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -22,7 +22,7 @@ var (
 // Promotion is a learned skill to copy into the library. An empty Name keeps the one it was learned under.
 type Promotion struct {
 	Key   string
-	Node  contracts.Node
+	Node  memory.Node
 	Name  string
 	Owner Owner
 	Note  string
@@ -38,9 +38,9 @@ func (p Promotion) Target() string {
 
 func (p Promotion) check() error {
 	switch {
-	case p.Node.Kind != contracts.KindSkill:
+	case p.Node.Kind != memory.KindSkill:
 		return ErrNotLearned
-	case p.Node.Meta[contracts.MetaState] == contracts.StateArchived:
+	case p.Node.Meta[memory.MetaState] == memory.StateArchived:
 		return ErrArchivedLearned
 	case strings.TrimSpace(p.Node.Body) == "":
 		return ErrEmptyLearned

@@ -6,12 +6,13 @@ import (
 	"log/slog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 const checksPageLimit = 5
 
 type redCheck struct {
-	check    contracts.Check
+	check    forge.Check
 	log      string
 	found    bool
 	failed   int
@@ -54,12 +55,12 @@ func (l *Loop) checksState(ctx context.Context, turn exchange) (contracts.Checks
 	return summarize(checks), false
 }
 
-func summaryOf(ctx context.Context, turn exchange) (func([]contracts.Check) contracts.ChecksState, contracts.ChecksState) {
-	source, ok := turn.client.(contracts.RequiredChecksSource)
+func summaryOf(ctx context.Context, turn exchange) (func([]forge.Check) contracts.ChecksState, contracts.ChecksState) {
+	source, ok := turn.client.(forge.RequiredChecksSource)
 	if !ok {
-		return contracts.SummarizeChecks, contracts.ChecksUnknown
+		return forge.SummarizeChecks, contracts.ChecksUnknown
 	}
-	branch, err := contracts.ParseBranchName(turn.pull.Base)
+	branch, err := forge.ParseBranchName(turn.pull.Base)
 	if err != nil {
 		slog.Warn("session pull request base not read", "session", turn.session, "err", err)
 		return nil, contracts.ChecksUnknown
@@ -68,26 +69,26 @@ func summaryOf(ctx context.Context, turn exchange) (func([]contracts.Check) cont
 	if err != nil {
 		slog.Warn("session pull request requirements not read", "session", turn.session, "err", err)
 	}
-	if errors.Is(err, contracts.ErrRequiredChecksUnknown) {
+	if errors.Is(err, forge.ErrRequiredChecksUnknown) {
 		return nil, contracts.ChecksPending
 	}
-	return func(checks []contracts.Check) contracts.ChecksState {
+	return func(checks []forge.Check) contracts.ChecksState {
 		return requiredState(checks, required, err)
 	}, contracts.ChecksUnknown
 }
 
-func requiredState(checks []contracts.Check, required []contracts.RequiredCheck, requiredErr error) contracts.ChecksState {
+func requiredState(checks []forge.Check, required []forge.RequiredCheck, requiredErr error) contracts.ChecksState {
 	if requiredErr == nil && len(required) == 0 {
-		return contracts.SummarizeChecks(checks)
+		return forge.SummarizeChecks(checks)
 	}
-	summary, err := contracts.SummarizeRequiredChecks(checks, required, requiredErr)
+	summary, err := forge.SummarizeRequiredChecks(checks, required, requiredErr)
 	if err != nil || summary.Cause != nil {
 		return contracts.ChecksUnknown
 	}
 	return summary.State
 }
 
-func findRedCheck(ctx context.Context, client contracts.Forge, pull contracts.PullRequest) (redCheck, error) {
+func findRedCheck(ctx context.Context, client forge.Forge, pull forge.PullRequest) (redCheck, error) {
 	checks, complete, err := readPages(ctx, client, pull)
 	if err != nil {
 		return redCheck{}, err
@@ -95,7 +96,7 @@ func findRedCheck(ctx context.Context, client contracts.Forge, pull contracts.Pu
 	failure := redCheck{total: len(checks), complete: complete}
 	first := -1
 	for index := range checks {
-		if contracts.SummarizeChecks([]contracts.Check{checks[index]}) != contracts.ChecksFailed {
+		if forge.SummarizeChecks([]forge.Check{checks[index]}) != contracts.ChecksFailed {
 			continue
 		}
 		failure.failed++
@@ -111,7 +112,7 @@ func findRedCheck(ctx context.Context, client contracts.Forge, pull contracts.Pu
 	return found, nil
 }
 
-func withLog(ctx context.Context, client contracts.Forge, check contracts.Check) redCheck {
+func withLog(ctx context.Context, client forge.Forge, check forge.Check) redCheck {
 	failure := redCheck{check: check, found: true}
 	if check.Job == nil {
 		return failure
@@ -125,11 +126,11 @@ func withLog(ctx context.Context, client contracts.Forge, check contracts.Check)
 	return failure
 }
 
-func readPages(ctx context.Context, client contracts.Forge, pull contracts.PullRequest) ([]contracts.Check, bool, error) {
-	var all []contracts.Check
-	var cursor contracts.PageCursor
+func readPages(ctx context.Context, client forge.Forge, pull forge.PullRequest) ([]forge.Check, bool, error) {
+	var all []forge.Check
+	var cursor forge.PageCursor
 	for range checksPageLimit {
-		page, err := client.Checks(ctx, pull.Ref.Repo(), pull.HeadSHA, contracts.PageRequest{Cursor: cursor})
+		page, err := client.Checks(ctx, pull.Ref.Repo(), pull.HeadSHA, forge.PageRequest{Cursor: cursor})
 		if err != nil {
 			return nil, false, err
 		}

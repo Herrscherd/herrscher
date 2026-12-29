@@ -13,6 +13,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -38,13 +39,13 @@ func TestACheckReceivesOnlyTheFieldsItReads(t *testing.T) {
 func TestACheckNeverShowsASecretItWasLent(t *testing.T) {
 	for _, secret := range []string{"123:secret", "123:sec ret", " 123:secret "} {
 		leak := secret + " " + strings.TrimSpace(secret) + " " + url.PathEscape(secret) + " " + url.QueryEscape(secret)
-		for name, result := range map[string]contracts.SetupResult{
+		for name, result := range map[string]plugin.SetupResult{
 			"error":   {Err: errors.New("get /bot" + leak)},
-			"account": {State: contracts.SetupSignedIn, Name: leak},
-			"passed":  {State: contracts.SetupPassed, Message: contracts.SetupMessage{Key: textHarborOK, Params: map[string]any{"Name": leak}}},
-			"failed":  {Message: contracts.SetupMessage{Key: textHarborOK, Params: map[string]any{"Name": leak}}},
+			"account": {State: plugin.SetupSignedIn, Name: leak},
+			"passed":  {State: plugin.SetupPassed, Message: plugin.SetupMessage{Key: textHarborOK, Params: map[string]any{"Name": leak}}},
+			"failed":  {Message: plugin.SetupMessage{Key: textHarborOK, Params: map[string]any{"Name": leak}}},
 		} {
-			request := probeRequest{secrets: []string{secret}, check: func(context.Context, contracts.SetupProbe) contracts.SetupResult { return result }}
+			request := probeRequest{secrets: []string{secret}, check: func(context.Context, plugin.SetupProbe) plugin.SetupResult { return result }}
 			got := setupProber{}.ask(t.Context(), request)
 			shown := msg(testMessages(), got.key, got.params)
 			if strings.Contains(shown, "secret") || strings.Contains(shown, "sec ret") || strings.Contains(shown, "sec%20ret") || strings.Contains(shown, "sec+ret") {
@@ -73,9 +74,9 @@ func TestASecretFieldIsMaskedAndKeptOutOfAFailedCheck(t *testing.T) {
 func TestACheckThatIgnoresItsDeadlineIsAbandoned(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		release := make(chan struct{})
-		request := probeRequest{check: func(context.Context, contracts.SetupProbe) contracts.SetupResult {
+		request := probeRequest{check: func(context.Context, plugin.SetupProbe) plugin.SetupResult {
 			<-release
-			return contracts.SetupResult{State: contracts.SetupKeyAccepted}
+			return plugin.SetupResult{State: plugin.SetupKeyAccepted}
 		}}
 		started := time.Now()
 		got := setupProber{}.ask(t.Context(), request)
@@ -88,20 +89,20 @@ func TestACheckThatIgnoresItsDeadlineIsAbandoned(t *testing.T) {
 
 func TestEveryOutcomeOfACheckHasItsText(t *testing.T) {
 	cases := []struct {
-		result contracts.SetupResult
+		result plugin.SetupResult
 		key    clitext.Key
 		passed bool
 	}{
-		{contracts.SetupResult{State: contracts.SetupSignedIn, Name: "ana"}, clitext.SetupLoggedIn, true},
-		{contracts.SetupResult{State: contracts.SetupSignedOut}, clitext.SetupLoggedOut, false},
-		{contracts.SetupResult{State: contracts.SetupKeyEmpty}, clitext.SetupKeyEmpty, false},
-		{contracts.SetupResult{State: contracts.SetupKeyAccepted}, clitext.SetupKeyAccepted, true},
-		{contracts.SetupResult{State: contracts.SetupKeyRefused}, clitext.SetupKeyRefused, false},
-		{contracts.SetupResult{State: contracts.SetupCommandMissing, Name: "elm"}, clitext.SetupCLIMissing, false},
-		{contracts.SetupResult{State: contracts.SetupPassed, Err: errFixture}, clitext.SetupProbeFailed, false},
-		{contracts.SetupResult{}, clitext.SetupProbeFailed, false},
-		{contracts.SetupResult{State: contracts.SetupPassed, Message: contracts.SetupMessage{Key: textLedgerOK}}, textLedgerOK, true},
-		{contracts.SetupResult{Message: contracts.SetupMessage{Key: textHarborRefused}}, textHarborRefused, false},
+		{plugin.SetupResult{State: plugin.SetupSignedIn, Name: "ana"}, clitext.SetupLoggedIn, true},
+		{plugin.SetupResult{State: plugin.SetupSignedOut}, clitext.SetupLoggedOut, false},
+		{plugin.SetupResult{State: plugin.SetupKeyEmpty}, clitext.SetupKeyEmpty, false},
+		{plugin.SetupResult{State: plugin.SetupKeyAccepted}, clitext.SetupKeyAccepted, true},
+		{plugin.SetupResult{State: plugin.SetupKeyRefused}, clitext.SetupKeyRefused, false},
+		{plugin.SetupResult{State: plugin.SetupCommandMissing, Name: "elm"}, clitext.SetupCLIMissing, false},
+		{plugin.SetupResult{State: plugin.SetupPassed, Err: errFixture}, clitext.SetupProbeFailed, false},
+		{plugin.SetupResult{}, clitext.SetupProbeFailed, false},
+		{plugin.SetupResult{State: plugin.SetupPassed, Message: plugin.SetupMessage{Key: textLedgerOK}}, textLedgerOK, true},
+		{plugin.SetupResult{Message: plugin.SetupMessage{Key: textHarborRefused}}, textHarborRefused, false},
 	}
 	for _, tc := range cases {
 		got := probeRequest{}.result(tc.result)
@@ -112,7 +113,7 @@ func TestEveryOutcomeOfACheckHasItsText(t *testing.T) {
 			t.Errorf("%+v renders no text", tc.result)
 		}
 	}
-	if got := (probeRequest{loginExpected: true}).result(contracts.SetupResult{State: contracts.SetupSignedOut}); got.key != clitext.SetupLoginUnfinished {
+	if got := (probeRequest{loginExpected: true}).result(plugin.SetupResult{State: plugin.SetupSignedOut}); got.key != clitext.SetupLoginUnfinished {
 		t.Errorf("signed out after a login gives %+v, want the login unfinished", got)
 	}
 }
@@ -300,41 +301,41 @@ func TestHostPluginsRoundTripUnchanged(t *testing.T) {
 }
 
 func TestASetupTheHostCannotShowIsRefusedAtStartup(t *testing.T) {
-	plugin := func(kind string) contracts.Plugin {
-		return contracts.Plugin{
+	pluginOf := func(kind string) plugin.Plugin {
+		return plugin.Plugin{
 			Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryGateway},
 			Catalog:  fixtureCatalog(),
-			Setup:    &contracts.SetupDeclaration{Module: "example.com/" + kind, About: "fixture.about"},
+			Setup:    &plugin.SetupDeclaration{Module: "example.com/" + kind, About: "fixture.about"},
 		}
 	}
-	writing := func(kind, env string) contracts.Plugin {
-		written := plugin(kind)
-		written.Setup.Screen = &contracts.SetupScreen{Modes: []contracts.SetupMode{{Fields: []contracts.SetupField{{Key: "token", Env: env, Label: "fixture.token"}}}}}
+	writing := func(kind, env string) plugin.Plugin {
+		written := pluginOf(kind)
+		written.Setup.Screen = &plugin.SetupScreen{Modes: []plugin.SetupMode{{Fields: []plugin.SetupField{{Key: "token", Env: env, Label: "fixture.token"}}}}}
 		return written
 	}
-	reader := contracts.Plugin{Manifest: contracts.Manifest{Kind: "ash", Config: []contracts.Setting{{Key: "token", Env: "ASH_TOKEN"}}}}
-	sameModule := plugin("ash")
+	reader := plugin.Plugin{Manifest: contracts.Manifest{Kind: "ash", Config: []contracts.Setting{{Key: "token", Env: "ASH_TOKEN"}}}}
+	sameModule := pluginOf("ash")
 	sameModule.Setup.Module = "example.com/elm"
-	broken := plugin("elm")
+	broken := pluginOf("elm")
 	broken.Setup.About = "cli.setup.title"
 	cases := map[string]struct {
-		plugins []contracts.Plugin
+		plugins []plugin.Plugin
 		want    error
 	}{
-		"valid":              {[]contracts.Plugin{plugin("elm"), plugin("ash"), {}}, nil},
-		"host section":       {[]contracts.Plugin{plugin("route")}, ErrSetupName},
-		"check verb":         {[]contracts.Plugin{plugin("check")}, ErrSetupName},
-		"same name":          {[]contracts.Plugin{plugin("elm"), plugin("elm")}, ErrSetupName},
-		"same module":        {[]contracts.Plugin{plugin("elm"), sameModule}, ErrSetupModuleTaken},
-		"host variable":      {[]contracts.Plugin{writing("elm", envGatewayToken)}, ErrSetupHostVariable},
-		"lower case host":    {[]contracts.Plugin{writing("elm", "herrscher_model")}, ErrSetupHostVariable},
-		"system variable":    {[]contracts.Plugin{writing("elm", "PATH")}, ErrSetupSystemVariable},
-		"system family":      {[]contracts.Plugin{writing("elm", "LD_PRELOAD")}, ErrSetupSystemVariable},
-		"own variables":      {[]contracts.Plugin{writing("elm", "ELM_TOKEN"), writing("ash", "ASH_TOKEN")}, nil},
-		"written twice":      {[]contracts.Plugin{writing("elm", "ASH_TOKEN"), writing("ash", "ASH_TOKEN")}, ErrSetupVariableTaken},
-		"read by another":    {[]contracts.Plugin{writing("elm", "ASH_TOKEN"), reader}, ErrSetupVariableTaken},
-		"text of the host":   {[]contracts.Plugin{broken}, contracts.ErrSetupText},
-		"kind that is empty": {[]contracts.Plugin{plugin("")}, ErrSetupName},
+		"valid":              {[]plugin.Plugin{pluginOf("elm"), pluginOf("ash"), {}}, nil},
+		"host section":       {[]plugin.Plugin{pluginOf("route")}, ErrSetupName},
+		"check verb":         {[]plugin.Plugin{pluginOf("check")}, ErrSetupName},
+		"same name":          {[]plugin.Plugin{pluginOf("elm"), pluginOf("elm")}, ErrSetupName},
+		"same module":        {[]plugin.Plugin{pluginOf("elm"), sameModule}, ErrSetupModuleTaken},
+		"host variable":      {[]plugin.Plugin{writing("elm", envGatewayToken)}, ErrSetupHostVariable},
+		"lower case host":    {[]plugin.Plugin{writing("elm", "herrscher_model")}, ErrSetupHostVariable},
+		"system variable":    {[]plugin.Plugin{writing("elm", "PATH")}, ErrSetupSystemVariable},
+		"system family":      {[]plugin.Plugin{writing("elm", "LD_PRELOAD")}, ErrSetupSystemVariable},
+		"own variables":      {[]plugin.Plugin{writing("elm", "ELM_TOKEN"), writing("ash", "ASH_TOKEN")}, nil},
+		"written twice":      {[]plugin.Plugin{writing("elm", "ASH_TOKEN"), writing("ash", "ASH_TOKEN")}, ErrSetupVariableTaken},
+		"read by another":    {[]plugin.Plugin{writing("elm", "ASH_TOKEN"), reader}, ErrSetupVariableTaken},
+		"text of the host":   {[]plugin.Plugin{broken}, plugin.ErrSetupText},
+		"kind that is empty": {[]plugin.Plugin{pluginOf("")}, ErrSetupName},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -346,9 +347,9 @@ func TestASetupTheHostCannotShowIsRefusedAtStartup(t *testing.T) {
 }
 
 func TestACompiledPluginHidesItsInstallableEntry(t *testing.T) {
-	plugins := []contracts.Plugin{{
+	plugins := []plugin.Plugin{{
 		Manifest: contracts.Manifest{Kind: "elm", Category: contracts.CategoryGateway},
-		Setup:    &contracts.SetupDeclaration{Module: "example.com/elm"},
+		Setup:    &plugin.SetupDeclaration{Module: "example.com/elm"},
 	}}
 	installable := `[
 		{"module":"example.com/elm","category":"gateway","kind":"renamed"},

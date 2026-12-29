@@ -6,21 +6,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
-	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const blockingGateFallback = 20 * time.Second
 
-func blockingCredentials(ctx context.Context, _ contracts.ForgeRepoRef, _ contracts.Effect) (contracts.ForgeCredentials, error) {
+func blockingCredentials(ctx context.Context, _ contractsforge.RepoRef, _ contracts.Effect) (contractsforge.Credentials, error) {
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()

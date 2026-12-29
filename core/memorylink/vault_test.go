@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -29,11 +29,11 @@ func (m *vaultMemory) EnsureAgent(_ context.Context, key, _ string) error {
 	return nil
 }
 
-func (m *vaultMemory) Locate(_ context.Context, key string) (contracts.Location, error) {
+func (m *vaultMemory) Locate(_ context.Context, key string) (memory.Location, error) {
 	if _, kept := m.nodes[key]; !kept {
-		return contracts.Location{}, fmt.Errorf("note %q: %w", key, fs.ErrNotExist)
+		return memory.Location{}, fmt.Errorf("note %q: %w", key, fs.ErrNotExist)
 	}
-	return contracts.Location{Link: "vault://" + key, File: key + ".md"}, nil
+	return memory.Location{Link: "vault://" + key, File: key + ".md"}, nil
 }
 
 func (m *vaultMemory) Delete(_ context.Context, key string) error {
@@ -44,7 +44,7 @@ func (m *vaultMemory) Delete(_ context.Context, key string) error {
 	return nil
 }
 
-func resolveRemoteMemory(t *testing.T, mem contracts.Memory) contracts.Memory {
+func resolveRemoteMemory(t *testing.T, mem memory.Memory) memory.Memory {
 	t.Helper()
 	natsURL, key := startRemoteMemory(t, mem)
 	resolver := testResolver(t, true, natsURL)
@@ -63,27 +63,27 @@ func resolveRemoteMemory(t *testing.T, mem contracts.Memory) contracts.Memory {
 }
 
 func TestARemoteMemoryIsProvisionedWithTheProjectAndAgentRoots(t *testing.T) {
-	vault := &vaultMemory{fakeMemory: &fakeMemory{nodes: make(map[string]contracts.Node)}}
-	remote, provisions := resolveRemoteMemory(t, vault).(contracts.Provisioner)
+	vault := &vaultMemory{fakeMemory: &fakeMemory{nodes: make(map[string]memory.Node)}}
+	remote, provisions := resolveRemoteMemory(t, vault).(memory.Provisioner)
 	if !provisions {
 		t.Fatal("a memory that provisions its scopes does not resolve as a Provisioner")
 	}
-	if err := remote.EnsureProject(t.Context(), contracts.ProjectKey("game"), "game"); err != nil {
+	if err := remote.EnsureProject(t.Context(), memory.ProjectKey("game"), "game"); err != nil {
 		t.Fatal(err)
 	}
-	if err := remote.EnsureAgent(t.Context(), contracts.AgentKey("scripter"), "scripter"); err != nil {
+	if err := remote.EnsureAgent(t.Context(), memory.AgentKey("scripter"), "scripter"); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{contracts.ProjectKey("game"), contracts.AgentKey("scripter")}; !slices.Equal(vault.roots, want) {
+	if want := []string{memory.ProjectKey("game"), memory.AgentKey("scripter")}; !slices.Equal(vault.roots, want) {
 		t.Fatalf("roots ensured over remote = %v, want %v", vault.roots, want)
 	}
 }
 
 func TestANoteOfARemoteMemoryIsLocatedThenDeleted(t *testing.T) {
 	const key = "notes/present"
-	vault := &vaultMemory{fakeMemory: &fakeMemory{nodes: map[string]contracts.Node{key: {Key: key}}}}
+	vault := &vaultMemory{fakeMemory: &fakeMemory{nodes: map[string]memory.Node{key: {Key: key}}}}
 	remote := resolveRemoteMemory(t, vault)
-	locator, ok := remote.(contracts.Locator)
+	locator, ok := remote.(memory.Locator)
 	if !ok {
 		t.Fatal("a memory that locates its notes does not resolve as a Locator")
 	}
@@ -91,10 +91,10 @@ func TestANoteOfARemoteMemoryIsLocatedThenDeleted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("locate over remote: %v", err)
 	}
-	if want := (contracts.Location{Link: "vault://notes/present", File: "notes/present.md"}); location != want {
+	if want := (memory.Location{Link: "vault://notes/present", File: "notes/present.md"}); location != want {
 		t.Errorf("location = %+v, want %+v", location, want)
 	}
-	deleter, ok := remote.(contracts.Deleter)
+	deleter, ok := remote.(memory.Deleter)
 	if !ok {
 		t.Fatal("a memory that deletes its notes does not resolve as a Deleter")
 	}
@@ -114,21 +114,21 @@ func TestANoteOfARemoteMemoryIsLocatedThenDeleted(t *testing.T) {
 
 func TestARemoteMemoryWithoutCapabilitiesDeclaresNone(t *testing.T) {
 	remote := resolveRemoteMemory(t, recordingMem{})
-	if _, ok := remote.(contracts.Provisioner); ok {
+	if _, ok := remote.(memory.Provisioner); ok {
 		t.Error("a memory that provisions nothing resolves as a Provisioner")
 	}
-	if _, ok := remote.(contracts.Locator); ok {
+	if _, ok := remote.(memory.Locator); ok {
 		t.Error("a memory that locates nothing resolves as a Locator")
 	}
-	if _, ok := remote.(contracts.Deleter); ok {
+	if _, ok := remote.(memory.Deleter); ok {
 		t.Error("a memory that deletes nothing resolves as a Deleter")
 	}
 }
 
 func TestALinkToAnAbsentNoteOfARemoteMemoryIsDropped(t *testing.T) {
 	const present, absent = "notes/present", "notes/absent"
-	vault := &vaultMemory{fakeMemory: &fakeMemory{nodes: map[string]contracts.Node{
-		present: {Key: present, Links: []contracts.Link{{Rel: "see", To: absent}}},
+	vault := &vaultMemory{fakeMemory: &fakeMemory{nodes: map[string]memory.Node{
+		present: {Key: present, Links: []memory.Link{{Rel: "see", To: absent}}},
 	}}}
 	projected := skills.ProjectableMemory(slog.New(slog.DiscardHandler), resolveRemoteMemory(t, vault))
 	found, err := projected.Recall(t.Context(), present, 1)

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 var (
@@ -19,28 +20,28 @@ var (
 )
 
 type watchedMemory struct {
-	contracts.Memory
+	memory.Memory
 
 	mu       sync.Mutex
-	nodes    []contracts.Node
+	nodes    []memory.Node
 	failures int
 	failure  error
 	borrowed int
 }
 
-func (m *watchedMemory) add(node contracts.Node) {
+func (m *watchedMemory) add(node memory.Node) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.nodes = append(m.nodes, node)
 }
 
-func (m *watchedMemory) Search(context.Context, contracts.Query) ([]contracts.Node, error) {
+func (m *watchedMemory) Search(context.Context, memory.Query) ([]memory.Node, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return slices.Clone(m.nodes), nil
 }
 
-func (m *watchedMemory) lend(_ context.Context, use func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
+func (m *watchedMemory) lend(_ context.Context, use func(memory.Memory) (contracts.Result, error)) (contracts.Result, error) {
 	m.borrowed++
 	if m.failures > 0 {
 		m.failures--
@@ -74,8 +75,8 @@ func (a *announcedSkills) require(t *testing.T, keys ...string) {
 	}
 }
 
-func skillIn(state, key string) contracts.Node {
-	return contracts.Node{Key: key, Kind: contracts.KindSkill, Meta: map[string]string{contracts.MetaState: state}}
+func skillIn(state, key string) memory.Node {
+	return memory.Node{Key: key, Kind: memory.KindSkill, Meta: map[string]string{memory.MetaState: state}}
 }
 
 func runWatch(t *testing.T, watch *Watch, meanwhile func()) {
@@ -91,12 +92,12 @@ func runWatch(t *testing.T, watch *Watch, meanwhile func()) {
 func TestSkillPendingAnnouncesOnlyNewUnapprovedActiveSkills(t *testing.T) {
 	announced := &announcedSkills{}
 	watch := announced.watching(&watchedMemory{})
-	existing, fresh, approved := skillIn(contracts.StateActive, "skill/existing"), skillIn(contracts.StateActive, "skill/fresh"), skillIn(contracts.StateActive, "skill/approved")
-	approved.Meta[contracts.MetaApproved] = "true"
+	existing, fresh, approved := skillIn(memory.StateActive, "skill/existing"), skillIn(memory.StateActive, "skill/fresh"), skillIn(memory.StateActive, "skill/approved")
+	approved.Meta[memory.MetaApproved] = "true"
 
-	watch.observe([]contracts.Node{existing})
+	watch.observe([]memory.Node{existing})
 	announced.require(t)
-	watch.observe([]contracts.Node{existing, fresh, approved})
+	watch.observe([]memory.Node{existing, fresh, approved})
 	announced.require(t, "skill/fresh")
 }
 
@@ -104,17 +105,17 @@ func TestSkillPendingIsSilentForAFreshSkillThatIsNotActive(t *testing.T) {
 	announced := &announcedSkills{}
 	watch := announced.watching(&watchedMemory{})
 	watch.observe(nil)
-	watch.observe([]contracts.Node{skillIn(contracts.StateStale, "skill/stale")})
+	watch.observe([]memory.Node{skillIn(memory.StateStale, "skill/stale")})
 	announced.require(t)
 }
 
 func TestSkillPendingAnnouncesASkillCreatedBeforeTheFirstInterval(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		announced := &announcedSkills{}
-		mem := &watchedMemory{nodes: []contracts.Node{skillIn(contracts.StateActive, "skill/existing")}}
+		mem := &watchedMemory{nodes: []memory.Node{skillIn(memory.StateActive, "skill/existing")}}
 		runWatch(t, announced.watching(mem), func() {
 			time.Sleep(time.Minute)
-			mem.add(skillIn(contracts.StateActive, "skill/fresh"))
+			mem.add(skillIn(memory.StateActive, "skill/fresh"))
 			time.Sleep(watchEvery)
 		})
 		announced.require(t, "skill/fresh")
@@ -127,7 +128,7 @@ func TestTheSkillWatchOutlivesAnUnreachableMemory(t *testing.T) {
 		mem := &watchedMemory{failures: 1, failure: errMemoryUnreachable}
 		runWatch(t, announced.watching(mem), func() {
 			time.Sleep(watchEvery + time.Minute)
-			mem.add(skillIn(contracts.StateActive, "skill/fresh"))
+			mem.add(skillIn(memory.StateActive, "skill/fresh"))
 			time.Sleep(watchEvery)
 		})
 		announced.require(t, "skill/fresh")

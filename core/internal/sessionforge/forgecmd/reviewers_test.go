@@ -8,23 +8,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
-	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 )
 
 type reviewersForge struct {
 	*forgefake.Fake
 
-	reviewers []contracts.PullRequestReviewer
+	reviewers []contractsforge.PullRequestReviewer
 	err       error
 	calls     int
 }
 
-func (f *reviewersForge) PullRequestReviewers(_ context.Context, _ contracts.PullRequestRef) ([]contracts.PullRequestReviewer, error) {
+func (f *reviewersForge) PullRequestReviewers(_ context.Context, _ contractsforge.PullRequestRef) ([]contractsforge.PullRequestReviewer, error) {
 	f.calls++
 	return f.reviewers, f.err
 }
@@ -32,44 +31,44 @@ func (f *reviewersForge) PullRequestReviewers(_ context.Context, _ contracts.Pul
 type commitsForge struct {
 	*forgefake.Fake
 
-	pages [][]contracts.PullRequestCommit
+	pages [][]contractsforge.PullRequestCommit
 	err   error
-	seen  []contracts.PageRequest
+	seen  []contractsforge.PageRequest
 }
 
-func (f *commitsForge) PullRequestCommits(_ context.Context, _ contracts.PullRequestRef, page contracts.PageRequest) (contracts.Page[contracts.PullRequestCommit], error) {
+func (f *commitsForge) PullRequestCommits(_ context.Context, _ contractsforge.PullRequestRef, page contractsforge.PageRequest) (contractsforge.Page[contractsforge.PullRequestCommit], error) {
 	f.seen = append(f.seen, page)
 	if f.err != nil {
-		return contracts.Page[contracts.PullRequestCommit]{}, f.err
+		return contractsforge.Page[contractsforge.PullRequestCommit]{}, f.err
 	}
 	return forgefake.PageAt(f.pages, page.Cursor), nil
 }
 
-func mustReviewer(t *testing.T, account string, reviewerState contracts.ReviewerState) contracts.PullRequestReviewer {
+func mustReviewer(t *testing.T, account string, reviewerState contractsforge.ReviewerState) contractsforge.PullRequestReviewer {
 	t.Helper()
-	reviewer, err := contracts.NewPullRequestReviewer(account, contracts.ReviewerStanding{State: reviewerState})
+	reviewer, err := contractsforge.NewPullRequestReviewer(account, contractsforge.ReviewerStanding{State: reviewerState})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return reviewer
 }
 
-func mustStaleApproval(t *testing.T, account string) contracts.PullRequestReviewer {
+func mustStaleApproval(t *testing.T, account string) contractsforge.PullRequestReviewer {
 	t.Helper()
-	reviewer, err := contracts.NewPullRequestReviewer(account, contracts.ReviewerStanding{State: contracts.ReviewerApproved, Stale: true})
+	reviewer, err := contractsforge.NewPullRequestReviewer(account, contractsforge.ReviewerStanding{State: contractsforge.ReviewerApproved, Stale: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return reviewer
 }
 
-func mustCommit(t *testing.T, sha, title, author string) contracts.PullRequestCommit {
+func mustCommit(t *testing.T, sha, title, author string) contractsforge.PullRequestCommit {
 	t.Helper()
-	parsed, err := contracts.ParseCommitSHA(sha)
+	parsed, err := contractsforge.ParseCommitSHA(sha)
 	if err != nil {
 		t.Fatal(err)
 	}
-	commit, err := contracts.NewPullRequestCommit(parsed, title, author, time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC))
+	commit, err := contractsforge.NewPullRequestCommit(parsed, title, author, time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,9 +82,9 @@ func TestPRReviewersListsTheForgeReviewersInOrder(t *testing.T) {
 	}
 	fake := &reviewersForge{
 		Fake: &forgefake.Fake{Pull: forgefake.OpenPull(t)},
-		reviewers: []contracts.PullRequestReviewer{
-			mustReviewer(t, "ana", contracts.ReviewerApproved),
-			mustReviewer(t, "bo", contracts.ReviewerChangesRequested),
+		reviewers: []contractsforge.PullRequestReviewer{
+			mustReviewer(t, "ana", contractsforge.ReviewerApproved),
+			mustReviewer(t, "bo", contractsforge.ReviewerChangesRequested),
 		},
 	}
 	reg := prRegistry(t, st, fake)
@@ -99,8 +98,8 @@ func TestPRReviewersListsTheForgeReviewersInOrder(t *testing.T) {
 		t.Fatalf("reviewers --json %q does not decode: %v", out, err)
 	}
 	want := []reviewerJSON{
-		{Account: "ana", State: contracts.ReviewerApproved.String()},
-		{Account: "bo", State: contracts.ReviewerChangesRequested.String()},
+		{Account: "ana", State: contractsforge.ReviewerApproved.String()},
+		{Account: "bo", State: contractsforge.ReviewerChangesRequested.String()},
 	}
 	if !view.Known || len(view.Reviewers) != len(want) || view.Reviewers[0] != want[0] || view.Reviewers[1] != want[1] {
 		t.Fatalf("reviewers = %+v, want known with %+v", view, want)
@@ -114,7 +113,7 @@ func TestPRReviewersMarksAStaleApprovalInTextAndJSON(t *testing.T) {
 	}
 	fake := &reviewersForge{
 		Fake:      &forgefake.Fake{Pull: forgefake.OpenPull(t)},
-		reviewers: []contracts.PullRequestReviewer{mustStaleApproval(t, "ana")},
+		reviewers: []contractsforge.PullRequestReviewer{mustStaleApproval(t, "ana")},
 	}
 	reg := prRegistry(t, st, fake)
 
@@ -182,7 +181,7 @@ func TestPRCommitsPassesThePageAndLimitThrough(t *testing.T) {
 	}
 	fake := &commitsForge{
 		Fake: &forgefake.Fake{Pull: forgefake.OpenPull(t)},
-		pages: [][]contracts.PullRequestCommit{
+		pages: [][]contractsforge.PullRequestCommit{
 			{mustCommit(t, "0123456789abcdef0123456789abcdef01234567", "premier", "ana")},
 			{mustCommit(t, "89abcdef0123456789abcdef0123456789abcdef", "second", "bo")},
 		},
@@ -208,7 +207,7 @@ func TestPRCommitsJSONCarriesTheNextPage(t *testing.T) {
 	}
 	fake := &commitsForge{
 		Fake: &forgefake.Fake{Pull: forgefake.OpenPull(t)},
-		pages: [][]contracts.PullRequestCommit{
+		pages: [][]contractsforge.PullRequestCommit{
 			{mustCommit(t, "0123456789abcdef0123456789abcdef01234567", "premier", "ana")},
 			{mustCommit(t, "89abcdef0123456789abcdef0123456789abcdef", "second", "bo")},
 		},

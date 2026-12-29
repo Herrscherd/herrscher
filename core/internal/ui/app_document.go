@@ -11,6 +11,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher-contracts/ui"
 )
 
 const appIDMaxLength = 48
@@ -20,7 +22,7 @@ type appDocument struct {
 	Catalog     map[string]json.RawMessage `json:"catalog"`
 }
 
-func checkApp(appID string, raw []byte, plugins []contracts.Plugin, verbs []contracts.UIVerb) (drawn, error) {
+func checkApp(appID string, raw []byte, plugins []plugin.Plugin, verbs []contracts.UIVerb) (drawn, error) {
 	if collides(appID, plugins) {
 		return drawn{}, ErrAppCollides
 	}
@@ -32,12 +34,12 @@ func checkApp(appID string, raw []byte, plugins []contracts.Plugin, verbs []cont
 	if err != nil {
 		return drawn{}, err
 	}
-	app := contracts.Plugin{
+	app := plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: appID},
-		UI:       appFiles{contracts.UIDeclarationFile: doc.Declaration},
+		UI:       appFiles{ui.DeclarationFile: doc.Declaration},
 		Catalog:  catalog,
 	}
-	bundle, err := contracts.LoadUI(&app)
+	bundle, err := plugin.LoadUI(&app)
 	if err != nil {
 		return drawn{}, fmt.Errorf("%w: %w", ErrAppInvalid, err)
 	}
@@ -51,7 +53,7 @@ func verbsOpenToApps(verbs []contracts.UIVerb) []contracts.UIVerb {
 	return slices.DeleteFunc(slices.Clone(verbs), func(verb contracts.UIVerb) bool { return !verb.Reach.All() })
 }
 
-func collides(appID string, plugins []contracts.Plugin) bool {
+func collides(appID string, plugins []plugin.Plugin) bool {
 	for index := range plugins {
 		kind := plugins[index].Manifest.Kind
 		if kind == appID || strings.HasPrefix(kind, appID+".") {

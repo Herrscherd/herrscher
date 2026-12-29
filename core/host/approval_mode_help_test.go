@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -76,7 +76,7 @@ func mountApprovalModeHelp(t *testing.T, st *state.State) *cli.Registry {
 	return reg
 }
 
-func assertApprovalModeHelp(t *testing.T, lang i18n.Language, specs []contracts.Spec, target approvalModeHelpTarget) {
+func assertApprovalModeHelp(t *testing.T, lang i18n.Language, specs []command.Spec, target approvalModeHelpTarget) {
 	t.Helper()
 	text := approvalModeHelpText(t, specs, target.path, target.param)
 	want := clitext.Pipes(approval.ModeNames())
@@ -88,7 +88,7 @@ func assertApprovalModeHelp(t *testing.T, lang i18n.Language, specs []contracts.
 	}
 }
 
-func approvalModeHelpText(t *testing.T, specs []contracts.Spec, path []string, param string) string {
+func approvalModeHelpText(t *testing.T, specs []command.Spec, path []string, param string) string {
 	t.Helper()
 	for _, spec := range specs {
 		if !slices.Equal(spec.Path, path) {

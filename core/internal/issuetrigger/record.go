@@ -3,15 +3,15 @@ package issuetrigger
 import (
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 // Watch is how far one issue filter of a repository has been read. Since is the
 // instant the next read starts from, inclusive; Revision is the forge's version of the
 // listing that read produced, valid only while Since is unchanged.
 type Watch struct {
-	Since    time.Time          `json:"since,omitzero"`
-	Revision contracts.Revision `json:"revision,omitempty"`
+	Since    time.Time      `json:"since,omitzero"`
+	Revision forge.Revision `json:"revision,omitempty"`
 }
 
 // SameAs reports whether both watches stand at the same instant and the same revision.

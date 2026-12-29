@@ -7,8 +7,10 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -23,7 +25,7 @@ const exchangeLimit = 10 * time.Second
 
 var errUnknownSession = errors.New("no such session")
 
-type forgeOpener = func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error)
+type forgeOpener = func(context.Context, contracts.ForgeHost, forge.Credentials) (forge.Forge, error)
 
 func commandNeeds(needs sessionforge.Needs) forgecmd.Needs {
 	return forgecmd.Needs{
@@ -42,7 +44,7 @@ func commandNeeds(needs sessionforge.Needs) forgecmd.Needs {
 	}
 }
 
-func refuseDelegation(context.Context, contracts.DelegateRequest, func(string) error) (string, error) {
+func refuseDelegation(context.Context, gateway.DelegateRequest, func(string) error) (string, error) {
 	return "", sessionforge.ErrNoCoordinator
 }
 
@@ -58,7 +60,7 @@ func mounted(t *testing.T, needs forgecmd.Needs) *cli.Registry {
 		t.Fatal(failures)
 	}
 	reg := cli.NewRegistry(needs.Messages)
-	if err := reg.MountNative(contracts.Family(name, contracts.RoleOperator, leaves...)); err != nil {
+	if err := reg.MountNative(command.Family(name, contracts.RoleOperator, leaves...)); err != nil {
 		t.Fatal(err)
 	}
 	return reg
@@ -70,7 +72,7 @@ func deskRegistry(t *testing.T, needs sessionforge.Needs) *cli.Registry {
 	return mounted(t, commandNeeds(needs))
 }
 
-func prRegistry(t *testing.T, st *state.State, client contracts.Forge) *cli.Registry {
+func prRegistry(t *testing.T, st *state.State, client forge.Forge) *cli.Registry {
 	t.Helper()
 	return deskRegistry(t, sessionforgetest.Needs(st, client))
 }
@@ -105,8 +107,8 @@ func runIssue(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 	return dispatchText(operator(t.Context()), reg, append([]string{"session", "issue"}, args...))
 }
 
-func countingOpener(client contracts.Forge, opened *int) forgeOpener {
-	return func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
+func countingOpener(client forge.Forge, opened *int) forgeOpener {
+	return func(context.Context, contracts.ForgeHost, forge.Credentials) (forge.Forge, error) {
 		*opened++
 		return client, nil
 	}
@@ -119,10 +121,10 @@ type gateCall struct {
 
 type recordingGate struct {
 	calls  []gateCall
-	passed func(context.Context, contracts.ForgeRepoRef, contracts.Effect) (contracts.ForgeCredentials, error)
+	passed func(context.Context, forge.RepoRef, contracts.Effect) (forge.Credentials, error)
 }
 
-func (g *recordingGate) credentials(ctx context.Context, repository contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error) {
+func (g *recordingGate) credentials(ctx context.Context, repository forge.RepoRef, effect contracts.Effect) (forge.Credentials, error) {
 	g.calls = append(g.calls, gateCall{repository: repository.Namespace() + "/" + repository.Name(), effect: effect})
 	return g.passed(ctx, repository, effect)
 }

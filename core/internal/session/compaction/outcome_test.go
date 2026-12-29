@@ -7,14 +7,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
@@ -184,8 +183,8 @@ func TestTheRefusalsNameTheSession(t *testing.T) {
 func TestTheProgressOfAStageIsSaid(t *testing.T) {
 	fixture := newRunnerFixture(t, settingsOf(80), &fakeBridge{})
 	report := fixture.progress(t.Context())
-	report(contracts.BackendEvent{})
-	report(contracts.BackendEvent{Detail: "reading"})
+	report(backend.Event{})
+	report(backend.Event{Detail: "reading"})
 	if said := fixture.voice.of(contracts.EventStatus); len(said) != 1 || eventview.Of(said[0]).Text != "reading" {
 		t.Fatalf("status events = %+v, want the one with a detail", said)
 	}

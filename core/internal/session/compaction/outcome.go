@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
@@ -52,7 +53,7 @@ func deliverable(notice contracts.Notice) bool {
 	})
 }
 
-func (r *Runner) tellDone(ctx context.Context, trigger contracts.CompactTrigger, result contracts.CompactResult) {
+func (r *Runner) tellDone(ctx context.Context, trigger contracts.CompactTrigger, result backend.CompactResult) {
 	if !deliverable(result.Notice) {
 		r.needs.Voice.Say(ctx, r.doneEvent(trigger, nil, measuredTokens(result)))
 		if result.Note != "" {
@@ -70,7 +71,7 @@ func (r *Runner) doneEvent(trigger contracts.CompactTrigger, notice *contracts.N
 	return contracts.Event{Body: contracts.CompactionDoneEvent{Trigger: trigger, Notice: notice, TokensAfter: tokens}}
 }
 
-func measuredTokens(result contracts.CompactResult) int {
+func measuredTokens(result backend.CompactResult) int {
 	if !result.TokensMeasured {
 		return 0
 	}

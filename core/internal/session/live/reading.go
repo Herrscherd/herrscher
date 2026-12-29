@@ -4,7 +4,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
@@ -32,7 +32,7 @@ func (s *Session) listener() *salon.Listener {
 	})
 }
 
-func (s *Session) take(ctx context.Context, inbound contracts.Inbound, read *readledger.Entry) error {
+func (s *Session) take(ctx context.Context, inbound gateway.Inbound, read *readledger.Entry) error {
 	if s.relay(ctx, inbound) {
 		read.Settle()
 		return nil
@@ -40,7 +40,7 @@ func (s *Session) take(ctx context.Context, inbound contracts.Inbound, read *rea
 	return s.Engine.Submit(ctx, inbound, exchange.Exchange{}, read)
 }
 
-func (s *Session) relay(ctx context.Context, inbound contracts.Inbound) bool {
+func (s *Session) relay(ctx context.Context, inbound gateway.Inbound) bool {
 	if s.needs.Relay == nil {
 		return false
 	}

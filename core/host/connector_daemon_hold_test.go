@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
@@ -33,7 +34,7 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindLinked}
 	daemon := make(chan error, 1)
 	ctx := authz.WithPrincipal(t.Context(), authz.SessionPrincipal("session"))
-	form := contracts.Input{Args: map[string]string{paramName: "box", connectorcmd.ParamKind: connectorstest.KindLinked}}
+	form := command.Input{Args: map[string]string{paramName: "box", connectorcmd.ParamKind: connectorstest.KindLinked}}
 	go func() {
 		_, addErr := family.run(ctx, verbAdd, form)
 		daemon <- addErr

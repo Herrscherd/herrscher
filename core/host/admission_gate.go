@@ -7,8 +7,7 @@ import (
 	"strings"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -104,8 +103,8 @@ func newSelfRestarts(store *state.State) *admission.Restarts {
 }
 
 func (d *frontDoor) declaresOwner(identity string) bool {
-	return slices.ContainsFunc(d.gateways, func(gateway Deps) bool {
-		return gateway.Gateway != nil && contracts.OwnerIdentityOf(gateway.Gateway) == identity
+	return slices.ContainsFunc(d.gateways, func(gatewayDeps Deps) bool {
+		return gatewayDeps.Gateway != nil && gateway.OwnerIdentityOf(gatewayDeps.Gateway) == identity
 	})
 }
 

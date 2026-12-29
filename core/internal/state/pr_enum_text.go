@@ -7,6 +7,7 @@ import (
 	"log/slog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 var errUnknownMergeState = errors.New("unknown merge state")
@@ -19,10 +20,10 @@ func knownPullRequestState(state contracts.PullRequestState) bool {
 	return false
 }
 
-func knownMergeState(state contracts.MergeState) bool {
+func knownMergeState(state forge.MergeState) bool {
 	switch state {
-	case contracts.MergeStateUnknown, contracts.MergeStateClean, contracts.MergeStateConflicting,
-		contracts.MergeStateBlocked, contracts.MergeStateBehind, contracts.MergeStateDraft:
+	case forge.MergeStateUnknown, forge.MergeStateClean, forge.MergeStateConflicting,
+		forge.MergeStateBlocked, forge.MergeStateBehind, forge.MergeStateDraft:
 		return true
 	}
 	return false
@@ -37,13 +38,13 @@ func knownChecksState(state contracts.ChecksState) bool {
 	return false
 }
 
-func parseMergeState(text string) (contracts.MergeState, error) {
-	for state := contracts.MergeStateUnknown; knownMergeState(state); state++ {
+func parseMergeState(text string) (forge.MergeState, error) {
+	for state := forge.MergeStateUnknown; knownMergeState(state); state++ {
 		if state.String() == text {
 			return state, nil
 		}
 	}
-	return contracts.MergeStateUnknown, errUnknownMergeState
+	return forge.MergeStateUnknown, errUnknownMergeState
 }
 
 type enumText interface {
@@ -94,10 +95,10 @@ func (s persistedPullRequestState) MarshalText() ([]byte, error) {
 	return encodeEnum(contracts.PullRequestState(s), contracts.ParsePullRequestState)
 }
 
-type persistedMergeState contracts.MergeState
+type persistedMergeState forge.MergeState
 
 func (s persistedMergeState) MarshalText() ([]byte, error) {
-	return encodeEnum(contracts.MergeState(s), parseMergeState)
+	return encodeEnum(forge.MergeState(s), parseMergeState)
 }
 
 type persistedChecksState contracts.ChecksState

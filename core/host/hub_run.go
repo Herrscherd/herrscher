@@ -14,6 +14,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/agenttools"
@@ -94,7 +96,7 @@ func telemetryDisabledText(messages *clitext.Messages, lang i18n.Language, err e
 // health/liveness. gws are the gateway sets the daemon owns (built from the
 // registry by the caller). Command dispatch no longer runs here.
 // Session/service commands run through the operator CLI (see NewRegistry).
-func RunHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options) error {
+func RunHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers []gateway.Gateway, options Options) error {
 	clock, tick, settingsErr := schedulerSettings(messages)
 	if settingsErr != nil {
 		closeGateways(ctx, closers, operatorLogger(options.Warnings))
@@ -135,7 +137,7 @@ func operatorLogger(warnings io.Writer) *slog.Logger {
 	return obs.NewLogger(warnsink.Writer(warnings), obs.ParseLevel(false, os.Getenv(obs.EnvLevel)))
 }
 
-func renderedSpecs(reg *cli.Registry, lang i18n.Language, log *slog.Logger) []contracts.Spec {
+func renderedSpecs(reg *cli.Registry, lang i18n.Language, log *slog.Logger) []command.Spec {
 	specs, err := reg.Specs(lang)
 	if err != nil {
 		log.Warn("command help texts not fully rendered", "err", err)
@@ -214,7 +216,7 @@ func loadHubKeys(ctx context.Context, messages *clitext.Messages, cfg config.Con
 	return loaded, nil
 }
 
-func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options, clock func() time.Time, tick time.Duration) error {
+func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers []gateway.Gateway, options Options, clock func() time.Time, tick time.Duration) error {
 	base := operatorLogger(options.Warnings)
 	defer closeGateways(ctx, closers, base)
 	tailnet := tailscale.Client{Socket: tailscale.DefaultSocket}

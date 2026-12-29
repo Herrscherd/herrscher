@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/envx"
@@ -17,7 +17,7 @@ func TestEveryBridgeEnvKeyIsAllowedOrRemovedForRemoteRuns(t *testing.T) {
 	t.Setenv(startupsecret.GatewayTokenVar, "gw-token")
 	t.Setenv(startupsecret.AnnounceKeyVar, "announce-value")
 
-	specs := []contracts.Spec{{Path: []string{"session", "list"}}}
+	specs := []command.Spec{{Path: []string{"session", "list"}}}
 	produced := hubBridgeEnv(specs, operatorRegistryForTest(t).Index().Verb, 128, "core", true, true)
 	gateway, announce := startupsecret.Gateway.EnvPairs(), startupsecret.AnnounceKey.EnvPairs()
 	produced = append(produced, gateway...)

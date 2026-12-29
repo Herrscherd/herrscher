@@ -20,6 +20,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
@@ -261,8 +262,8 @@ func providerDefaults(name, baseURL string) (*url.URL, AuthStyle, error) {
 }
 
 // AuthStyleOf returns the header a declared authentication sends the key in.
-func AuthStyleOf(auth contracts.GatewayAuth) AuthStyle {
-	if auth == contracts.GatewayAuthBearer {
+func AuthStyleOf(auth backend.GatewayAuth) AuthStyle {
+	if auth == backend.GatewayAuthBearer {
 		return AuthBearer
 	}
 	return AuthXAPIKey

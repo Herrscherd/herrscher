@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -22,7 +23,7 @@ import (
 func closeTestRegistry(t *testing.T, closeFn func(name string) error) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	closeLeaf := contracts.Leaf(mustName(t, "close"), contracts.EffectWrite, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+	closeLeaf := command.Leaf(mustName(t, "close"), contracts.EffectWrite, func(ctx context.Context, in command.Input) (contracts.Result, error) {
 		name, _ := in.Lookup(paramName)
 		return contracts.Result{}, lifecycle.GuardClose(ctx, name, func() error { return closeFn(name) })
 	}).Param(paramName, clitext.CmdParamSessionName, true).Param("force", clitext.CmdParamSessionCloseForce, false).Help(clitext.CmdParamHealthDeep)

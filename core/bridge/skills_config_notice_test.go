@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/config"
 )
@@ -90,7 +91,7 @@ type configFixingBackend struct {
 	calls int
 }
 
-func (b *configFixingBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+func (b *configFixingBackend) Respond(context.Context, contracts.Prompt, func(backend.Event)) (string, error) {
 	b.calls++
 	if b.calls == 1 {
 		if err := os.WriteFile(b.path, []byte(`{"contextDelta": {"enabled": true}}`), 0o600); err != nil {
@@ -123,14 +124,14 @@ func TestUnreadableConfigNoticeClearsOnceTheConfigIsFixed(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			isolateBridgeConfig(t, `{not json`)
-			backend := &configFixingBackend{path: filepath.Join(os.Getenv("HERRSCHER_STATE_DIR"), "config.json")}
+			engine := &configFixingBackend{path: filepath.Join(os.Getenv("HERRSCHER_STATE_DIR"), "config.json")}
 			in := make(chan contracts.Event, 3)
 			in <- contracts.Event{Body: contracts.LanguageEvent{Language: tc.name}}
 			in <- contracts.Event{Body: contracts.InputEvent{Text: "go"}}
 			in <- contracts.Event{Body: contracts.InputEvent{Text: "go"}}
 			close(in)
 			sink := &recordSink{}
-			runHubTurnsCtl(context.Background(), in, sink, backend, nil, &turnController{}, sessionAffordances(testSkillSession(testLogger(), backend, t.TempDir())), nil)
+			runHubTurnsCtl(context.Background(), in, sink, engine, nil, &turnController{}, sessionAffordances(testSkillSession(testLogger(), engine, t.TempDir())), nil)
 			replies := replyTexts(sink)
 			if len(replies) != 2 {
 				t.Fatalf("replies = %q, want two", replies)

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -159,7 +160,7 @@ func TestTheDeadlineReachesTheGatewayAsASemanticEvent(t *testing.T) {
 	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions))
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{channel: "chan1"}}
-	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})
+	driver := testDriver(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: gw, Reader: gw})})
 	sessions.register(driver)
 	before := time.Now()
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, 5*time.Minute)
@@ -258,7 +259,7 @@ func TestTheRiskReachesTheGatewayAsASemanticEvent(t *testing.T) {
 	sessions := idleTable()
 	approvals := testApprovals(t, servedTo(sessions), ratedBy(func(context.Context, approval.Request) (approval.Risk, error) { return approval.RiskHigh, nil }))
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{channel: "chan1"}}
-	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})
+	driver := testDriver(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: gw, Reader: gw})})
 	sessions.register(driver)
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, approval.Policy{}, approval.ModeSmart, 5*time.Minute)
 	p := onlyPending(t, approvals)

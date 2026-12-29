@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -51,21 +52,21 @@ func discoveryIn(dir string, change ...func(*Needs)) *Discovery {
 	return New(needs)
 }
 
-func servingPlugin(kind string, models ...contracts.ModelSpec) contracts.Plugin {
-	return contracts.Plugin{
+func servingPlugin(kind string, models ...contracts.ModelSpec) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend},
 		Discover: liveAnswer(models...),
 	}
 }
 
-func servedCache(t *testing.T, plugins []contracts.Plugin) snapshot {
+func servedCache(t *testing.T, plugins []plugin.Plugin) snapshot {
 	t.Helper()
 	cache := emptyDiscoveryCache()
 	for idx := range plugins {
 		if plugins[idx].Discover == nil {
 			continue
 		}
-		models, err := plugins[idx].Discover(t.Context(), contracts.DiscoveryAccess{})
+		models, err := plugins[idx].Discover(t.Context(), plugin.DiscoveryAccess{})
 		if err != nil {
 			t.Fatalf("discover %s: %v", plugins[idx].Manifest.Kind, err)
 		}
@@ -74,12 +75,12 @@ func servedCache(t *testing.T, plugins []contracts.Plugin) snapshot {
 	return cache
 }
 
-func servedSources(t *testing.T, plugins []contracts.Plugin) Sources {
+func servedSources(t *testing.T, plugins []plugin.Plugin) Sources {
 	t.Helper()
 	return Sources{discovered: servedCache(t, plugins)}
 }
 
-func listedModels(t *testing.T, plugins []contracts.Plugin, change ...func(*Needs)) *Discovery {
+func listedModels(t *testing.T, plugins []plugin.Plugin, change ...func(*Needs)) *Discovery {
 	t.Helper()
 	models := discoveryIn(t.TempDir(), change...)
 	if err := saveDiscoveryCache(models.messages, models.cachePath(), servedCache(t, plugins)); err != nil {

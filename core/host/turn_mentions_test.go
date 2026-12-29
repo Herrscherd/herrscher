@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -24,7 +24,7 @@ func TestMentionsAreReadWithTheRightsOfTheirAuthor(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			inbound := contracts.Inbound{AuthorID: tc.author, Conversation: contracts.Conversation{Gateway: tc.gateway}}
+			inbound := gateway.Inbound{AuthorID: tc.author, Conversation: contracts.Conversation{Gateway: tc.gateway}}
 			reader, known := asAuthor(operator, inbound)
 			if known == tc.unknown {
 				t.Fatalf("author known = %v, want %v", known, !tc.unknown)

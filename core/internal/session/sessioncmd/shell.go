@@ -5,8 +5,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -25,11 +25,11 @@ type ShellNeeds struct {
 }
 
 // Shell returns the command that runs a shell line in the folder of a session.
-func Shell(name func(verb string) contracts.Name, needs ShellNeeds) contracts.LeafNode {
-	return contracts.Leaf(name("shell"), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func Shell(name func(verb string) command.Name, needs ShellNeeds) command.LeafNode {
+	return command.Leaf(name("shell"), contracts.EffectAdmin, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		outcome, err := needs.Shell.Run(ctx, input.Get(paramName), input.Get(paramShellCommand))
 		return cli.Data(needs.shown(outcome), err)
-	}).Bound(needs.ApprovalWait+shell.Timeout).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).
+	}).Bound(needs.ApprovalWait+shell.Timeout).Role(contracts.RoleOperator).Sessions(command.SessionAsks).Stewards(command.SessionAll).
 		Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramShellCommand, clitext.CmdParamSessionShellCmd, true).CommandLine()

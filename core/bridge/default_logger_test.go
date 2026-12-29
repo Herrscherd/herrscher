@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -39,7 +40,7 @@ func TestRunUntilClosedWithoutLoggerWritesItsWarningsToStderr(t *testing.T) {
 
 	input := make(chan contracts.Event)
 	close(input)
-	factory := func(string) (contracts.Backend, error) { return failingCloseBackend{}, nil }
+	factory := func(string) (backend.Backend, error) { return failingCloseBackend{}, nil }
 	runErr := RunUntilClosed(context.Background(), nil, Session{Channel: "chan", Dir: t.TempDir(), Skills: testSkills()}, factory, nil, input, make(chan contracts.Event, 1))
 
 	os.Stderr = original

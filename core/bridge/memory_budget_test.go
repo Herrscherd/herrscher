@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -348,7 +349,7 @@ type memRecordBackend struct {
 	contexts []string
 }
 
-func (b *memRecordBackend) Respond(_ context.Context, prompt contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b *memRecordBackend) Respond(_ context.Context, prompt contracts.Prompt, _ func(backend.Event)) (string, error) {
 	b.calls++
 	b.contexts = append(b.contexts, prompt.Context)
 	return "ok", nil
@@ -381,15 +382,15 @@ func TestABudgetThatCannotBeLookedUpRefusesTheTurnInEachLanguage(t *testing.T) {
 }
 
 func TestRunOneTurnRefusesAnUnreadableMemoryBudgetBeforeTheBackend(t *testing.T) {
-	backend := &memRecordBackend{}
+	engine := &memRecordBackend{}
 	sink := &recordSink{}
 	aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: budgetsWithoutLookup().recallReader(testMessages())}
 	event := contracts.Event{Body: contracts.InputEvent{Text: "hi"}}
-	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), sink, engine, stubMemory{recall: "MEM"}, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("a refused turn must not fail the hub, got %v", err)
 	}
-	if backend.calls != 0 {
-		t.Fatalf("a refused turn must not reach the backend, got %d calls", backend.calls)
+	if engine.calls != 0 {
+		t.Fatalf("a refused turn must not reach the backend, got %d calls", engine.calls)
 	}
 	reply, ok := lastReply(sink)
 	if !ok || !strings.Contains(textOf(reply), "The memory budget cannot be read") {
@@ -401,16 +402,16 @@ func TestRunOneTurnRefusesAnUnreadableMemoryBudgetBeforeTheBackend(t *testing.T)
 }
 
 func TestRunOneTurnRefusesAMalformedMemoryBudgetBeforeTheBackend(t *testing.T) {
-	backend := &memRecordBackend{}
+	engine := &memRecordBackend{}
 	sink := &recordSink{}
 	broken := unusableBudget(memoryBudget)
 	aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: func() (int, error) { return 0, broken }}
 	event := contracts.Event{Body: contracts.InputEvent{Text: "hi"}}
-	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), sink, engine, stubMemory{recall: "MEM"}, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("a refused turn must not fail the hub, got %v", err)
 	}
-	if backend.calls != 0 {
-		t.Fatalf("a refused turn must not reach the backend, got %d calls", backend.calls)
+	if engine.calls != 0 {
+		t.Fatalf("a refused turn must not reach the backend, got %d calls", engine.calls)
 	}
 	reply, ok := lastReply(sink)
 	if !ok {
@@ -425,18 +426,18 @@ func TestRunOneTurnRefusesAMalformedMemoryBudgetBeforeTheBackend(t *testing.T) {
 }
 
 func TestRunOneTurnSendsTheNoticeOfACutRecall(t *testing.T) {
-	backend := &memRecordBackend{}
+	engine := &memRecordBackend{}
 	aff := affordances{log: testLogger(), messages: testMessages(), ledger: newContextLedger(false), memoryBudget: func() (int, error) { return 60, nil }}
 	event := contracts.Event{Body: contracts.InputEvent{Text: "hi"}}
 	recall := strings.Repeat("remembered fact ", 100)
-	if err := runOneTurn(context.Background(), &recordSink{}, backend, stubMemory{recall: recall}, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), &recordSink{}, engine, stubMemory{recall: recall}, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}
-	if backend.calls != 1 {
-		t.Fatalf("the turn must reach the backend once, got %d calls", backend.calls)
+	if engine.calls != 1 {
+		t.Fatalf("the turn must reach the backend once, got %d calls", engine.calls)
 	}
-	if !strings.Contains(backend.contexts[0], "is cut to 60 tokens by the memory budget") {
-		t.Fatalf("the prompt must carry the notice of the cut recall, got %q", backend.contexts[0])
+	if !strings.Contains(engine.contexts[0], "is cut to 60 tokens by the memory budget") {
+		t.Fatalf("the prompt must carry the notice of the cut recall, got %q", engine.contexts[0])
 	}
 }
 
@@ -466,13 +467,13 @@ func assertRefusalLeavesThePinOpen(t *testing.T, aff affordances) {
 	resolver := &fixedResolver{answer: "neublox"}
 	orch := &scopedOrch{Orchestrator: stubMemory{recall: "MEM"}}
 	pin := &scopePin{resolve: resolver, current: "herrscher", agent: "tui", orch: orch}
-	backend := &memRecordBackend{}
+	engine := &memRecordBackend{}
 	event := contracts.Event{Body: contracts.InputEvent{Text: "je bosse sur neublox"}}
-	if err := runOneTurn(context.Background(), &recordSink{}, backend, orch, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, pin, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), &recordSink{}, engine, orch, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, pin, i18n.English); err != nil {
 		t.Fatalf("a refused turn must not fail the hub, got %v", err)
 	}
-	if backend.calls != 0 {
-		t.Fatalf("a refused turn must not reach the backend, got %d calls", backend.calls)
+	if engine.calls != 0 {
+		t.Fatalf("a refused turn must not reach the backend, got %d calls", engine.calls)
 	}
 	if pin.settled {
 		t.Fatal("a refused turn must leave the scope question open for the next accepted turn")

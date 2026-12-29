@@ -12,7 +12,7 @@ import (
 
 	natsserver "github.com/nats-io/nats-server/v2/server"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
@@ -31,13 +31,13 @@ type listeningDaemon struct {
 	opened, stopped int
 }
 
-func newListeningDaemon(t *testing.T, instance string, mem contracts.Memory) *listeningDaemon {
+func newListeningDaemon(t *testing.T, instance string, mem memory.Memory) *listeningDaemon {
 	t.Helper()
 	registerLocalMemoryTrap(t)
 	daemon := &listeningDaemon{resolver: testResolver(t, true, "")}
 	daemon.resolver.instance = instance
 	daemon.resolver.log = obs.NewLogger(&daemon.logged, slog.LevelInfo)
-	daemon.resolver.dialMemory = func(context.Context) (contracts.Memory, error) {
+	daemon.resolver.dialMemory = func(context.Context) (memory.Memory, error) {
 		daemon.opened++
 		daemon.watch = newAnnouncedMemories(instance, func(string) bool { return true }, func(error) {})
 		daemon.resolver.listenWhileServing(announcer{instance: localInstance, addr: servedAddr}, daemon.watch, func() { daemon.stopped++ })

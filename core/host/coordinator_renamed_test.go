@@ -6,14 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/coordinationview"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
-
-	"github.com/Herrscherd/herrscher/core/gitenv"
-	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
 
 func renamedWorld(lifecycle *fakeLifecycle, sessions ...state.Session) *coordinationWorld {
@@ -49,7 +48,7 @@ func TestASpawnFromARenamedLeadStartsFromItsRealBranch(t *testing.T) {
 	lifecycle := &fakeLifecycle{}
 	c := renamedWorld(lifecycle, state.Session{Name: "beta", Worktree: lead}).coordinator()
 
-	if _, err := c.Handoff(t.Context(), contracts.HandoffRequest{FromSession: "beta", ToAgent: "scripter", Task: "go"}); err != nil {
+	if _, err := c.Handoff(t.Context(), gateway.HandoffRequest{FromSession: "beta", ToAgent: "scripter", Task: "go"}); err != nil {
 		t.Fatal(err)
 	}
 	if lifecycle.spec.Base != "session/inst/alpha" {
@@ -64,7 +63,7 @@ func TestMergingARenamedWorkerMergesItsRealBranch(t *testing.T) {
 	commitIn(t, worker, "feature.txt")
 	world := renamedWorld(&fakeLifecycle{}, state.Session{Name: "lead", Worktree: lead}, state.Session{Name: "w2", Worktree: worker, Parent: "lead"})
 
-	if _, err := world.coordinator().Merge(t.Context(), contracts.MergeRequest{FromSession: "lead", Worker: "w2"}); err != nil {
+	if _, err := world.coordinator().Merge(t.Context(), gateway.MergeRequest{FromSession: "lead", Worker: "w2"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(lead, "feature.txt")); err != nil {
@@ -78,7 +77,7 @@ func TestAReportFromARenamedWorkerNamesItsRealBranch(t *testing.T) {
 	worker := sessionWorktree(t, repo, "w1")
 	world := renamedWorld(&fakeLifecycle{}, state.Session{Name: "lead", Worktree: lead}, state.Session{Name: "w2", Worktree: worker, Parent: "lead"})
 
-	if _, err := world.coordinator().Report(t.Context(), contracts.ReportRequest{FromSession: "w2", Summary: "done"}); err != nil {
+	if _, err := world.coordinator().Report(t.Context(), gateway.ReportRequest{FromSession: "w2", Summary: "done"}); err != nil {
 		t.Fatal(err)
 	}
 	if told := world.journal.events; len(told) != 2 || !strings.Contains(told[0], "session/inst/w1") || told[1] != "done:w2:true" {

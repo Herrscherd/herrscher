@@ -7,8 +7,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 	"github.com/Herrscherd/herrscher/core/termpaint"
@@ -32,7 +32,7 @@ type Needs struct {
 	Sessions Sessions
 	Seed     func(session, task string) bool
 	Notify   func(session string, notice contracts.Notice) bool
-	Red      func(session string, pull contracts.PullRequest, red Red)
+	Red      func(session string, pull forge.PullRequest, red Red)
 	Entropy  io.Reader
 	Limit    time.Duration
 }
@@ -50,7 +50,7 @@ func New(needs Needs) *Loop {
 
 // Observe reads the checks of pull through client and tells the named session what Decide wants
 // it to know. A failed reading is logged and left to the next observation.
-func (l *Loop) Observe(ctx context.Context, session string, client contracts.Forge, pull contracts.PullRequest) {
+func (l *Loop) Observe(ctx context.Context, session string, client forge.Forge, pull forge.PullRequest) {
 	stored, ok := l.needs.Sessions.CINudgeOf(session)
 	if !ok {
 		return
@@ -79,8 +79,8 @@ func (l *Loop) Observe(ctx context.Context, session string, client contracts.For
 
 type exchange struct {
 	session string
-	client  contracts.Forge
-	pull    contracts.PullRequest
+	client  forge.Forge
+	pull    forge.PullRequest
 	stored  Nudge
 	base    Nudge
 }

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
@@ -38,13 +39,13 @@ func newPeerHarness(t *testing.T, peersSetting string, peerNames ...string) peer
 	t.Helper()
 	partDir := filepath.Join(t.TempDir(), "state")
 	calls := new(int)
-	peer := connectorstest.New(t, peerFamily).Connector().WithHooks(contracts.ConnectorHooks{
-		Peer: func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) (any, error) {
+	peer := connectorstest.New(t, peerFamily).Connector().WithHooks(connector.Hooks{
+		Peer: func(context.Context, connector.Config, connector.Secrets) (any, error) {
 			*calls++
 			return "answer", nil
 		},
 	})
-	caller := connectorstest.New(t, testFamily).Connector().WithHooks(contracts.ConnectorHooks{DeclarePeers: declaredByPeersSetting})
+	caller := connectorstest.New(t, testFamily).Connector().WithHooks(connector.Hooks{DeclarePeers: declaredByPeersSetting})
 	peerCatalog := Open(partDir, peerFamily)
 	for _, name := range peerNames {
 		if err := peerCatalog.Add(t.Context(), Instance{Name: name, Kind: connectorstest.KindKeyed}, map[string]string{"secret": testSecret}, "secret"); err != nil {
@@ -56,7 +57,7 @@ func newPeerHarness(t *testing.T, peersSetting string, peerNames ...string) peer
 	if err := callerCatalog.Add(t.Context(), pairs, map[string]string{"secret": testSecret}, "secret"); err != nil {
 		t.Fatalf("Add pairs: %v", err)
 	}
-	return peerHarness{service: NewService(callerCatalog, caller).WithPeerFamilies([]*contracts.Connector{peer}), calls: calls}
+	return peerHarness{service: NewService(callerCatalog, caller).WithPeerFamilies([]*connector.Connector{peer}), calls: calls}
 }
 
 func (h peerHarness) resolve(t *testing.T, raw string) (any, error) {
@@ -90,7 +91,7 @@ func TestDeclaredPeerIsResolvedThroughItsConnector(t *testing.T) {
 func TestPeerNotDeclaredIsNeverCalled(t *testing.T) {
 	h := newPeerHarness(t, "", "bravo")
 	_, err := h.resolve(t, "bravo")
-	if !errors.Is(err, contracts.ErrPeerNotPermitted) {
+	if !errors.Is(err, connector.ErrPeerNotPermitted) {
 		t.Fatalf("err %v, want ErrPeerNotPermitted", err)
 	}
 	if *h.calls != 0 {
@@ -101,7 +102,7 @@ func TestPeerNotDeclaredIsNeverCalled(t *testing.T) {
 func TestUndeclaredInstanceIsNeverResolved(t *testing.T) {
 	h := newPeerHarness(t, "bravo", "bravo", "voisin")
 	_, err := h.resolve(t, "voisin")
-	if !errors.Is(err, contracts.ErrPeerNotPermitted) {
+	if !errors.Is(err, connector.ErrPeerNotPermitted) {
 		t.Fatalf("err %v, want ErrPeerNotPermitted", err)
 	}
 	if *h.calls != 0 {
@@ -112,7 +113,7 @@ func TestUndeclaredInstanceIsNeverResolved(t *testing.T) {
 func TestDeclaredPeerAbsentFromTheHostIsReported(t *testing.T) {
 	h := newPeerHarness(t, "bravo")
 	_, err := h.resolve(t, "bravo")
-	if !errors.Is(err, contracts.ErrPeerAbsent) {
+	if !errors.Is(err, connector.ErrPeerAbsent) {
 		t.Fatalf("err %v, want ErrPeerAbsent", err)
 	}
 	if *h.calls != 0 {
@@ -123,7 +124,7 @@ func TestDeclaredPeerAbsentFromTheHostIsReported(t *testing.T) {
 func TestRegistrationRefusesADeclaredPeerThatIsAbsent(t *testing.T) {
 	absent := newPeerHarness(t, "bravo")
 	err := absent.service.CheckPeers(contracts.PluginConfig{Settings: map[string]string{"peers": "bravo"}})
-	if !errors.Is(err, contracts.ErrPeerAbsent) {
+	if !errors.Is(err, connector.ErrPeerAbsent) {
 		t.Fatalf("CheckPeers %v, want ErrPeerAbsent", err)
 	}
 	present := newPeerHarness(t, "", "bravo")

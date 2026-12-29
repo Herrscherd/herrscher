@@ -8,11 +8,12 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 type closingGateway struct {
-	contracts.Gateway
+	gateway.Gateway
 
 	startErr      func() error
 	err           error
@@ -39,18 +40,18 @@ func TestCloseGatewaysClosesEveryCloserWithALiveDeadline(t *testing.T) {
 	cancel()
 	first := &closingGateway{}
 	failing := &closingGateway{err: errors.New("stuck")}
-	plain := struct{ contracts.Gateway }{}
+	plain := struct{ gateway.Gateway }{}
 
-	closeGateways(parent, []contracts.Gateway{first, plain, failing}, discardLogger())
+	closeGateways(parent, []gateway.Gateway{first, plain, failing}, discardLogger())
 
-	for name, gateway := range map[string]*closingGateway{"first": first, "failing": failing} {
-		if !gateway.closed {
+	for name, chatGateway := range map[string]*closingGateway{"first": first, "failing": failing} {
+		if !chatGateway.closed {
 			t.Fatalf("%s gateway was not closed", name)
 		}
-		if !gateway.hasDeadline {
+		if !chatGateway.hasDeadline {
 			t.Fatalf("%s gateway closed without a deadline", name)
 		}
-		if gateway.canceled {
+		if chatGateway.canceled {
 			t.Fatalf("%s gateway closed with the cancelled run context", name)
 		}
 	}
@@ -61,14 +62,14 @@ func TestRunHubClosesItsGatewaysWhenTheStateCannotLoad(t *testing.T) {
 	if err := os.WriteFile(statePath, []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	gateway := &closingGateway{}
+	chatGateway := &closingGateway{}
 
-	err := RunHub(context.Background(), clitext.NewMessages(), nil, []contracts.Gateway{gateway}, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t)})
+	err := RunHub(context.Background(), clitext.NewMessages(), nil, []gateway.Gateway{chatGateway}, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t)})
 
 	if err == nil {
 		t.Fatal("RunHub accepted a corrupt state file")
 	}
-	if !gateway.closed {
+	if !chatGateway.closed {
 		t.Fatal("RunHub returned without closing its gateways")
 	}
 }
@@ -80,17 +81,17 @@ func TestRunHubCancelsTheStartContextBeforeClosingItsGateways(t *testing.T) {
 	if err := os.WriteFile(statePath, []byte(`{}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	gateway := &closingGateway{startErr: ctx.Err}
+	chatGateway := &closingGateway{startErr: ctx.Err}
 
-	err := RunHub(ctx, clitext.NewMessages(), nil, []contracts.Gateway{gateway}, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t)})
+	err := RunHub(ctx, clitext.NewMessages(), nil, []gateway.Gateway{chatGateway}, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t)})
 
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("RunHub must return the cancellation of its run context, got %v", err)
 	}
-	if !gateway.closed {
+	if !chatGateway.closed {
 		t.Fatal("RunHub returned without closing its gateways")
 	}
-	if !gateway.startCanceled {
+	if !chatGateway.startCanceled {
 		t.Fatal("the gateway was closed while its start context was still live")
 	}
 }

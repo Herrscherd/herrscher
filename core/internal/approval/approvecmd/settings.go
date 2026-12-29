@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -20,7 +21,7 @@ const (
 	learnedFromEnvironment = "environment"
 )
 
-func (c commands) defaults(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) defaults(ctx context.Context, input command.Input) (contracts.Result, error) {
 	if authz.PrincipalFrom(ctx).Session != "" {
 		return contracts.Result{}, c.refused(clitext.HostFaultExecutionSession)
 	}
@@ -44,7 +45,7 @@ func (c commands) defaults(ctx context.Context, input contracts.Input) (contract
 	return contracts.DataResult(view), nil
 }
 
-func namesAny(input contracts.Input, params ...string) bool {
+func namesAny(input command.Input, params ...string) bool {
 	for _, param := range params {
 		if input.Get(param) != "" {
 			return true
@@ -53,7 +54,7 @@ func namesAny(input contracts.Input, params ...string) bool {
 	return false
 }
 
-func setsSmartMode(input contracts.Input) bool {
+func setsSmartMode(input command.Input) bool {
 	mode, ok := approval.ParseMode(input.Get(paramMode))
 	return ok && mode == approval.ModeSmart
 }
@@ -62,7 +63,7 @@ func (c commands) logDefaults(next approval.ExecutionDefaults) {
 	c.Log.Info("approval defaults changed", "wait", next.ApprovalWait.String(), "mode", next.Mode, "session_cost", next.SessionCost, "day_cost", next.DayCost, "subagents", next.Subagents, "subscriptions", next.Subscriptions, "learned_skills", learnedText(next.LearnedSkills))
 }
 
-func (c commands) executionChange(current approval.ExecutionDefaults, input contracts.Input) (approval.ExecutionDefaults, error) {
+func (c commands) executionChange(current approval.ExecutionDefaults, input command.Input) (approval.ExecutionDefaults, error) {
 	next := current
 	for _, setting := range []struct {
 		param string

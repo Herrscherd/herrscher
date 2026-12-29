@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -36,7 +36,7 @@ func hostRegistryAt(t *testing.T, st *state.State, layout RuntimeLayout) *cli.Re
 
 func runHostVerb(t *testing.T, reg *cli.Registry, verb string, args map[string]string) (string, error) {
 	t.Helper()
-	return plain(reg.Run(t.Context(), []string{fleetcmd.FamilyName, verb}, contracts.Input{Args: args}))
+	return plain(reg.Run(t.Context(), []string{fleetcmd.FamilyName, verb}, command.Input{Args: args}))
 }
 
 func writeStateConfig(t *testing.T, body string) {

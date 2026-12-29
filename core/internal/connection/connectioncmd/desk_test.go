@@ -11,6 +11,7 @@ import (
 	"github.com/zalando/go-keyring"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
@@ -288,7 +289,7 @@ func (d *desk) registry() *cli.Registry {
 	return reg
 }
 
-func (d *desk) run(ctx context.Context, verb string, input contracts.Input) (string, error) {
+func (d *desk) run(ctx context.Context, verb string, input command.Input) (string, error) {
 	d.t.Helper()
 	res, err := d.registry().Run(ctx, []string{FamilyName, verb}, input)
 	if err != nil {
@@ -297,7 +298,7 @@ func (d *desk) run(ctx context.Context, verb string, input contracts.Input) (str
 	return cli.Render(clitext.NewMessages(), res, nil, input.JSON, d.language)
 }
 
-func (d *desk) mustRun(ctx context.Context, verb string, input contracts.Input) string {
+func (d *desk) mustRun(ctx context.Context, verb string, input command.Input) string {
 	d.t.Helper()
 	text, err := d.run(ctx, verb, input)
 	if err != nil {
@@ -320,14 +321,14 @@ func (d *desk) listed() map[string]connection.Listed {
 	return byID
 }
 
-func args(pairs ...string) contracts.Input {
+func args(pairs ...string) command.Input {
 	values := make(map[string]string)
 	for idx := 0; idx+1 < len(pairs); idx += 2 {
 		values[pairs[idx]] = pairs[idx+1]
 	}
-	return contracts.Input{Args: values}
+	return command.Input{Args: values}
 }
 
-func words(rest ...string) contracts.Input {
-	return contracts.Input{Rest: rest}
+func words(rest ...string) command.Input {
+	return command.Input{Rest: rest}
 }

@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -25,14 +25,14 @@ func (e *unclosedError) Error() string { return e.cause.Error() }
 
 func (e *unclosedError) Unwrap() error { return e.cause }
 
-func (c commands) end(name naming) contracts.LeafNode {
+func (c commands) end(name naming) command.LeafNode {
 	return c.onPull(name(verbEnd), contracts.EffectAdmin, func(ctx context.Context, asked request) (contracts.Result, error) {
 		ended, err := c.Desk.End(ctx, asked.session, c.closeSession)
 		if err != nil {
 			return contracts.Result{}, err
 		}
 		return cli.Data(c.endedText(asked, ended))
-	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).Unnamed(true)
+	}).Role(contracts.RoleOperator).Sessions(command.SessionAsks).Stewards(command.SessionAll).Access(authz.SessionResource).Unnamed(true)
 }
 
 func (c commands) closeSession(ctx context.Context, session string) error {

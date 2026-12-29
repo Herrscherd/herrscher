@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 func TestReplyRoundTrip(t *testing.T) {
@@ -19,11 +19,11 @@ func TestReplyRoundTrip(t *testing.T) {
 	if _, err := s.Create(CreateSpec{Name: "rin"}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if err := s.SetReply("rin", contracts.ReplyInChannels); err != nil {
+	if err := s.SetReply("rin", gateway.ReplyInChannels); err != nil {
 		t.Fatalf("set reply: %v", err)
 	}
 	got, err := s.Reply("rin")
-	if err != nil || got != contracts.ReplyInChannels {
+	if err != nil || got != gateway.ReplyInChannels {
 		t.Fatalf("reply = %v, %v; want channels", got, err)
 	}
 }
@@ -34,7 +34,7 @@ func TestMissingReplyFileMeansMention(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 	got, err := s.Reply("rin")
-	if err != nil || got != contracts.ReplyOnMention {
+	if err != nil || got != gateway.ReplyOnMention {
 		t.Fatalf("reply = %v, %v; want mention", got, err)
 	}
 }
@@ -49,10 +49,10 @@ func TestUnknownReplyFileIsAnError(t *testing.T) {
 		t.Fatalf("write reply: %v", err)
 	}
 	got, err := s.Reply("rin")
-	if !errors.Is(err, contracts.ErrUnknownReplyRule) {
+	if !errors.Is(err, gateway.ErrUnknownReplyRule) {
 		t.Fatalf("err = %v; want unknown reply rule", err)
 	}
-	if got != contracts.ReplyNever {
+	if got != gateway.ReplyNever {
 		t.Fatalf("reply = %v on error; want never", got)
 	}
 }
@@ -63,7 +63,7 @@ func TestSetReplyRefusesUnknownRuleAndWritesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if err := s.SetReply("rin", contracts.ReplyRule(9)); !errors.Is(err, contracts.ErrUnknownReplyRule) {
+	if err := s.SetReply("rin", gateway.ReplyRule(9)); !errors.Is(err, gateway.ErrUnknownReplyRule) {
 		t.Fatalf("err = %v; want unknown reply rule", err)
 	}
 	if _, err := os.Stat(filepath.Join(a.Home, replyFile)); !errors.Is(err, os.ErrNotExist) {
@@ -99,7 +99,7 @@ func TestChannelsSortedDedupedAndBadLineRefused(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 	written := []Channel{{"other", "-1"}, {"chat", "2"}, {"chat", "2"}}
-	if err := s.SetReplyWithChannels("rin", contracts.ReplyInChannels, written); err != nil {
+	if err := s.SetReplyWithChannels("rin", gateway.ReplyInChannels, written); err != nil {
 		t.Fatalf("set channels: %v", err)
 	}
 	got, err := s.Channels("rin")
@@ -110,7 +110,7 @@ func TestChannelsSortedDedupedAndBadLineRefused(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("channels = %v; want %v", got, want)
 	}
-	if err = s.SetReplyWithChannels("rin", contracts.ReplyInChannels, []Channel{{"chat", ""}}); !errors.Is(err, ErrBadChannel) {
+	if err = s.SetReplyWithChannels("rin", gateway.ReplyInChannels, []Channel{{"chat", ""}}); !errors.Is(err, ErrBadChannel) {
 		t.Fatalf("err = %v; want ErrBadChannel", err)
 	}
 	kept, err := s.Channels("rin")
@@ -156,7 +156,7 @@ func TestSetReplyWithChannelsRemovesChannelsFileWhenRuleFails(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(a.Home, replyFile), 0o755); err != nil {
 		t.Fatalf("block the reply file: %v", err)
 	}
-	if err := s.SetReplyWithChannels("rin", contracts.ReplyInChannels, []Channel{{"chat", "111"}}); err == nil {
+	if err := s.SetReplyWithChannels("rin", gateway.ReplyInChannels, []Channel{{"chat", "111"}}); err == nil {
 		t.Fatal("a rule that cannot be written must fail")
 	}
 	if _, err := os.Stat(filepath.Join(a.Home, channelsFile)); !errors.Is(err, os.ErrNotExist) {
@@ -171,7 +171,7 @@ func TestConcurrentFailedRuleWritesRestoreTheChannelsTheyFound(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 	seed := []Channel{{"chat", "1"}}
-	if err = s.SetReplyWithChannels("rin", contracts.ReplyInChannels, seed); err != nil {
+	if err = s.SetReplyWithChannels("rin", gateway.ReplyInChannels, seed); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 	if err = os.Remove(filepath.Join(a.Home, replyFile)); err != nil {
@@ -185,7 +185,7 @@ func TestConcurrentFailedRuleWritesRestoreTheChannelsTheyFound(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			writeErr := s.SetReplyWithChannels("rin", contracts.ReplyInChannels, []Channel{{"chat", strconv.Itoa(100 + i)}})
+			writeErr := s.SetReplyWithChannels("rin", gateway.ReplyInChannels, []Channel{{"chat", strconv.Itoa(100 + i)}})
 			if writeErr == nil {
 				t.Errorf("a rule written onto a directory must fail")
 			}

@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
@@ -33,7 +34,7 @@ type Needs struct {
 	Signature *Signature
 	Tongue    *Tongue
 	Files     *outfiles.Box
-	Senders   map[string]contracts.FileSender
+	Senders   map[string]gateway.FileSender
 	Publish   func(event contracts.Event)
 	Log       *slog.Logger
 }

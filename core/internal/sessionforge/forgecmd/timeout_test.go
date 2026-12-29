@@ -6,34 +6,32 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
-	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const prSilentForgeLimit = time.Second
 
 type silentPRForge struct {
-	contracts.Forge
+	contractsforge.Forge
 }
 
-func (silentPRForge) OpenPullRequest(ctx context.Context, _ contracts.PullRequestDraft) (contracts.PullRequest, error) {
+func (silentPRForge) OpenPullRequest(ctx context.Context, _ contractsforge.PullRequestDraft) (contractsforge.PullRequest, error) {
 	<-ctx.Done()
-	return contracts.PullRequest{}, ctx.Err()
+	return contractsforge.PullRequest{}, ctx.Err()
 }
 
-func (silentPRForge) PullRequest(ctx context.Context, _ contracts.PullRequestRef, _ contracts.Revision) (contracts.PullRequest, error) {
+func (silentPRForge) PullRequest(ctx context.Context, _ contractsforge.PullRequestRef, _ contractsforge.Revision) (contractsforge.PullRequest, error) {
 	<-ctx.Done()
-	return contracts.PullRequest{}, ctx.Err()
+	return contractsforge.PullRequest{}, ctx.Err()
 }
 
-func prRegistryWithSilentLimit(t *testing.T, st *state.State, client contracts.Forge) *cli.Registry {
+func prRegistryWithSilentLimit(t *testing.T, st *state.State, client contractsforge.Forge) *cli.Registry {
 	t.Helper()
 	needs := sessionforgetest.Needs(st, client)
 	needs.Limit = prSilentForgeLimit
@@ -101,12 +99,12 @@ type unansweredReadsForge struct {
 	*forgefake.Fake
 }
 
-func (unansweredReadsForge) Checks(ctx context.Context, _ contracts.ForgeRepoRef, _ contracts.CommitSHA, _ contracts.PageRequest) (contracts.Page[contracts.Check], error) {
-	return contracts.Page[contracts.Check]{}, waitForForgeRead(ctx)
+func (unansweredReadsForge) Checks(ctx context.Context, _ contractsforge.RepoRef, _ contractsforge.CommitSHA, _ contractsforge.PageRequest) (contractsforge.Page[contractsforge.Check], error) {
+	return contractsforge.Page[contractsforge.Check]{}, waitForForgeRead(ctx)
 }
 
-func (unansweredReadsForge) ReviewThreads(ctx context.Context, _ contracts.PullRequestRef, _ contracts.PageRequest) (contracts.Page[contracts.ReviewThread], error) {
-	return contracts.Page[contracts.ReviewThread]{}, waitForForgeRead(ctx)
+func (unansweredReadsForge) ReviewThreads(ctx context.Context, _ contractsforge.PullRequestRef, _ contractsforge.PageRequest) (contractsforge.Page[contractsforge.ReviewThread], error) {
+	return contractsforge.Page[contractsforge.ReviewThread]{}, waitForForgeRead(ctx)
 }
 
 func waitForForgeRead(ctx context.Context) error {

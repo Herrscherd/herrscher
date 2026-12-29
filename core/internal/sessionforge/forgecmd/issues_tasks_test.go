@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 type issueTasksJSON struct {
@@ -25,7 +25,7 @@ func TestForgeIssuesAnswersTheTaskBoxesAndTheProposedBranch(t *testing.T) {
 	withBoxes := issueNumbered(t, 3, "one")
 	withBoxes.Body = "steps\n- [x] reproduce\n- [ ] fix\n"
 	withBoxes.UpdatedAt = time.Date(2026, 12, 20, 9, 30, 0, 0, time.FixedZone("plus-one", 3600))
-	fake := &fakeIssueForge{pages: [][]contracts.Issue{{withBoxes, issueNumbered(t, 4, "two")}}}
+	fake := &fakeIssueForge{pages: [][]forge.Issue{{withBoxes, issueNumbered(t, 4, "two")}}}
 	reg := forgeRegistry(t, fake)
 
 	out, err := runForge(t, reg, "issues", "--project=work", "--json")
@@ -55,7 +55,7 @@ func TestForgeIssuesAnswersTheTaskBoxesAndTheProposedBranch(t *testing.T) {
 }
 
 func TestForgeIssuesOmitsTasksWithoutTaskBoxes(t *testing.T) {
-	fake := &fakeIssueForge{pages: [][]contracts.Issue{{issueNumbered(t, 5, "plain")}}}
+	fake := &fakeIssueForge{pages: [][]forge.Issue{{issueNumbered(t, 5, "plain")}}}
 	reg := forgeRegistry(t, fake)
 
 	out, err := runForge(t, reg, "issues", "--project=work", "--json")

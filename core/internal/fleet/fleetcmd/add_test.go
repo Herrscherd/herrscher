@@ -13,6 +13,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -216,7 +217,7 @@ func TestARefusedKeyNamesOnlyWhatIsWrong(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			err := refusedKey(tc.cause, contracts.Text("Host", hostName), contracts.Input{Args: named(paramHostKey, "abc")})
+			err := refusedKey(tc.cause, contracts.Text("Host", hostName), command.Input{Args: named(paramHostKey, "abc")})
 			notice := requireCode(t, err, tc.code)
 			names := make([]string, 0, len(notice.Args))
 			for _, arg := range notice.Args {
@@ -231,7 +232,7 @@ func TestARefusedKeyNamesOnlyWhatIsWrong(t *testing.T) {
 
 func TestAKeyThatCannotBeReadIsNotAKeyRefusal(t *testing.T) {
 	cause := fmt.Errorf("%w: boom", runner.ErrHostKeyUnreadable)
-	err := refusedKey(cause, contracts.Text("Host", hostName), contracts.Input{})
+	err := refusedKey(cause, contracts.Text("Host", hostName), command.Input{})
 	if _, told := errors.AsType[contracts.NoticeError](err); told || !errors.Is(err, cause) {
 		t.Fatalf("a key that could not be read must surface its own cause, got %v", err)
 	}
@@ -239,7 +240,7 @@ func TestAKeyThatCannotBeReadIsNotAKeyRefusal(t *testing.T) {
 
 func TestAFailedCleanupIsToldWithTheRefusalItFollows(t *testing.T) {
 	left := &fleet.UncleanError{Cause: &fleet.ExistsError{Name: hostName}, Cleanup: errors.New("permission denied")}
-	err := refusedAdd(left, newAddOutcome(hostName, hostTarget), contracts.Input{})
+	err := refusedAdd(left, newAddOutcome(hostName, hostTarget), command.Input{})
 	requireCode(t, err, contracts.CodeHostExists)
 	text := cli.Localize(clitext.NewMessages(), err, i18n.English).Error()
 	if !strings.Contains(text, "the cleanup failed as well") || !strings.Contains(text, "permission denied") {

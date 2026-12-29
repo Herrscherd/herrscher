@@ -4,6 +4,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 )
@@ -31,7 +32,7 @@ func (v *Voice) inRoom(event contracts.Event, files contracts.TurnFilesEvent, ca
 	return outfiles.Under(event, missing)
 }
 
-func (v *Voice) sendFiles(ctx context.Context, room audience.Room, sender contracts.FileSender, files []contracts.OutboundFile) {
+func (v *Voice) sendFiles(ctx context.Context, room audience.Room, sender gateway.FileSender, files []contracts.OutboundFile) {
 	parcel := outfiles.Parcel{
 		Sender:       sender,
 		Conversation: v.needs.Audience.Conversation(room),

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -252,7 +253,7 @@ func TestTurnSelectorRefusesABadHistoryCount(t *testing.T) {
 	}
 }
 
-func parseWatch(t *testing.T, args ...string) (watchOptions, contracts.Input) {
+func parseWatch(t *testing.T, args ...string) (watchOptions, command.Input) {
 	t.Helper()
 	input, err := host.ParseSessionFollow(clitext.NewMessages(), args)
 	if err != nil {

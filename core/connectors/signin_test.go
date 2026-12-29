@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
@@ -25,10 +26,10 @@ func TestASignInOfANameTakenByAnotherSignInIsRefusedWhileTheFirstRuns(t *testing
 	fake, service, instance := signInService(t)
 	var nested, plain error
 	fake.SetAfterClaim(func() {
-		nested = service.SignInRecorded(t.Context(), instance, contracts.SignInRun{}, writeNow)
+		nested = service.SignInRecorded(t.Context(), instance, connector.SignInRun{}, writeNow)
 		plain = service.Add(t.Context(), instance, nil)
 	})
-	if err := service.SignInRecorded(t.Context(), instance, contracts.SignInRun{}, writeNow); err != nil {
+	if err := service.SignInRecorded(t.Context(), instance, connector.SignInRun{}, writeNow); err != nil {
 		t.Fatalf("SignInRecorded: %v", err)
 	}
 	if !errors.Is(nested, ErrSignInNameBusy) {
@@ -46,8 +47,8 @@ func TestASignInHoldsItsNameAndItsFilesUntilItsRecordingEnds(t *testing.T) {
 		t.Fatalf("ParseConnectorName: %v", err)
 	}
 	var nested, held error
-	err = service.SignInRecorded(t.Context(), instance, contracts.SignInRun{}, func(write func() error) error {
-		nested = service.SignInRecorded(t.Context(), instance, contracts.SignInRun{}, writeNow)
+	err = service.SignInRecorded(t.Context(), instance, connector.SignInRun{}, func(write func() error) error {
+		nested = service.SignInRecorded(t.Context(), instance, connector.SignInRun{}, writeNow)
 		held = service.Free(t.Context(), name)
 		return write()
 	})

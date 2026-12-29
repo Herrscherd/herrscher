@@ -4,7 +4,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/rewind"
 	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
@@ -43,7 +43,7 @@ func RewoundOf(recorded state.Session) rewind.Session {
 
 // Launcher opens, closes and restarts the sessions of the running daemon.
 type Launcher interface {
-	CreateCoordinated(ctx context.Context, spec contracts.CreateSession, vendor, model string) (contracts.Result, error)
+	CreateCoordinated(ctx context.Context, spec gateway.CreateSession, vendor, model string) (contracts.Result, error)
 	Close(ctx context.Context, name string, force bool) (contracts.Result, error)
 	RestartWithResume(name, token string) error
 }
@@ -60,7 +60,7 @@ func (r Rewinder) Fork(ctx context.Context, source, name, base string) error {
 	if !found {
 		return &roster.NotFoundError{Name: source}
 	}
-	_, err := r.Launcher.CreateCoordinated(ctx, contracts.CreateSession{
+	_, err := r.Launcher.CreateCoordinated(ctx, gateway.CreateSession{
 		Name:         name,
 		Project:      origin.Project,
 		Cmd:          origin.Cmd,

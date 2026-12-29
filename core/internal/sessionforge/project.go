@@ -8,7 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
@@ -20,7 +20,7 @@ const (
 
 // PullList is a listing of pull requests: the open ones first, then the recently merged or closed ones. Truncated tells that more open pull requests exist, and Viewer is the connected account's login, empty when unknown. SentInFull tells that the agent of a session reads the facts of the items a message names.
 type PullList struct {
-	Items      []contracts.PullRequestSummary
+	Items      []contractsforge.PullRequestSummary
 	Viewer     string
 	Truncated  bool
 	SentInFull bool
@@ -44,9 +44,9 @@ func (d *Desk) ProjectIssues(ctx context.Context, dir string) (IssueList, error)
 	return list, nil
 }
 
-func (o origin) recentlyClosedIssues(ctx context.Context) []contracts.Issue {
-	query := contracts.IssueQuery{State: contracts.IssueClosed, UpdatedSince: time.Now().Add(-recentClosedWindow)}
-	closed, _, err := forge.CollectUpTo(ctx, recentClosedIssues, isIssueOnly, func(ctx context.Context, page contracts.PageRequest) (contracts.Page[contracts.Issue], error) {
+func (o origin) recentlyClosedIssues(ctx context.Context) []contractsforge.Issue {
+	query := contractsforge.IssueQuery{State: contractsforge.IssueClosed, UpdatedSince: time.Now().Add(-recentClosedWindow)}
+	closed, _, err := forge.CollectUpTo(ctx, recentClosedIssues, isIssueOnly, func(ctx context.Context, page contractsforge.PageRequest) (contractsforge.Page[contractsforge.Issue], error) {
 		return o.forge.Issues(ctx, o.repo, query, page)
 	})
 	if err != nil {
@@ -56,7 +56,7 @@ func (o origin) recentlyClosedIssues(ctx context.Context) []contracts.Issue {
 	return closed
 }
 
-func (d *Desk) viewerOf(ctx context.Context, client contracts.Forge) string {
+func (d *Desk) viewerOf(ctx context.Context, client contractsforge.Forge) string {
 	ctx, cancel := context.WithTimeout(ctx, d.needs.AccountLimit)
 	defer cancel()
 	return connectionLogin(ctx, client)
@@ -70,7 +70,7 @@ func (d *Desk) ProjectPulls(ctx context.Context, dir string) (PullList, error) {
 	if err != nil {
 		return PullList{}, err
 	}
-	lister, ok := tracker.forge.(contracts.PullRequestLister)
+	lister, ok := tracker.forge.(contractsforge.PullRequestLister)
 	if !ok {
 		return PullList{}, ErrPullsUnsupported
 	}
@@ -82,9 +82,9 @@ func (d *Desk) ProjectPulls(ctx context.Context, dir string) (PullList, error) {
 	return PullList{Items: items, Viewer: d.viewerOf(ctx, tracker.forge), Truncated: truncated, SentInFull: true}, nil
 }
 
-func recentlyClosedPulls(ctx context.Context, lister contracts.PullRequestLister, repo contracts.ForgeRepoRef) []contracts.PullRequestSummary {
+func recentlyClosedPulls(ctx context.Context, lister contractsforge.PullRequestLister, repo contractsforge.RepoRef) []contractsforge.PullRequestSummary {
 	closed, _, err := listPulls(ctx, lister, repo, []contracts.PullRequestState{contracts.PullRequestMerged, contracts.PullRequestClosed}, recentClosedPulls)
-	if errors.Is(err, contracts.ErrInvalidPullRequestQuery) {
+	if errors.Is(err, contractsforge.ErrInvalidPullRequestQuery) {
 		return nil
 	}
 	if err != nil {
@@ -94,9 +94,9 @@ func recentlyClosedPulls(ctx context.Context, lister contracts.PullRequestLister
 	return closed
 }
 
-func listPulls(ctx context.Context, lister contracts.PullRequestLister, repo contracts.ForgeRepoRef, states []contracts.PullRequestState, limit int) ([]contracts.PullRequestSummary, bool, error) {
-	query := contracts.PullRequestQuery{States: states}
-	return forge.CollectUpTo(ctx, limit, keepEveryPull, func(ctx context.Context, page contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
+func listPulls(ctx context.Context, lister contractsforge.PullRequestLister, repo contractsforge.RepoRef, states []contracts.PullRequestState, limit int) ([]contractsforge.PullRequestSummary, bool, error) {
+	query := contractsforge.PullRequestQuery{States: states}
+	return forge.CollectUpTo(ctx, limit, keepEveryPull, func(ctx context.Context, page contractsforge.PageRequest) (contractsforge.Page[contractsforge.PullRequestSummary], error) {
 		return lister.PullRequests(ctx, repo, query, page)
 	})
 }
@@ -105,4 +105,4 @@ func (d *Desk) projectOrigin(ctx context.Context, dir string) (origin, error) {
 	return d.origin(ctx, workTree{git: d.needs.Git, dir: dir}, contracts.EffectRead)
 }
 
-func keepEveryPull(contracts.PullRequestSummary) bool { return true }
+func keepEveryPull(contractsforge.PullRequestSummary) bool { return true }

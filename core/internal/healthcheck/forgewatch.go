@@ -6,7 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
@@ -59,11 +59,11 @@ func (w *forgeWatch) memo(run probeRun, origin string) probeRun {
 }
 
 func (w *forgeWatch) repoAccess(probe repoProbe) repoProbe {
-	return func(ctx context.Context, forge contracts.Forge, host contracts.ForgeHost, origin string) (string, *contracts.RepoPermission, error) {
+	return func(ctx context.Context, codeForge forge.Forge, host contracts.ForgeHost, origin string) (string, *forge.RepoPermission, error) {
 		if refusal, held := w.refused[origin]; held {
 			return refusal.name, nil, refusal.err
 		}
-		name, permission, err := probe(ctx, forge, host, origin)
+		name, permission, err := probe(ctx, codeForge, host, origin)
 		if err != nil && ctx.Err() == nil {
 			w.refused[origin] = repoRefusal{at: w.now(), name: name, err: err}
 		}

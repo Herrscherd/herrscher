@@ -9,13 +9,14 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestMain(m *testing.M) {
-	backendfixture.Declare(&contracts.Default)
+	backendfixture.Declare(&plugin.Default)
 	os.Exit(m.Run())
 }
 

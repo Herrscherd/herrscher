@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/settings"
@@ -17,7 +18,7 @@ const (
 	verbSetBudget = "session set-budget"
 )
 
-func (d *frontDoor) guardSessionCall(ctx context.Context, session string, path []string, input contracts.Input, args []string) error {
+func (d *frontDoor) guardSessionCall(ctx context.Context, session string, path []string, input command.Input, args []string) error {
 	if guarded, err := d.connectors.Guard(ctx, session, path, input, args); guarded {
 		if refused, proposeOnly := errors.AsType[*connectorcmd.ProposeOnlyError](err); proposeOnly {
 			return admission.Denied(refused.Reason)

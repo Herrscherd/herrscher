@@ -10,8 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -95,4 +94,4 @@ func endedBy(timeout error) func(context.Context) error {
 	}
 }
 
-var _ contracts.HistoryEditor = (*Calls)(nil)
+var _ backend.HistoryEditor = (*Calls)(nil)

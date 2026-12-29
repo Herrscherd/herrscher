@@ -6,37 +6,39 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 var errNotStarted = errors.New("test backend is not started")
 
-func withoutCommand(kind string) contracts.Plugin {
-	return contracts.Plugin{
+func withoutCommand(kind string) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend},
-		Backend:  func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return nil, errNotStarted },
+		Backend:  func(context.Context, contracts.PluginConfig) (backend.Backend, error) { return nil, errNotStarted },
 	}
 }
 
-func withCommand(kind, cmd string) contracts.Plugin {
-	plugin := withoutCommand(kind)
-	plugin.Manifest.Config = []contracts.Setting{{Key: commandSetting, Default: cmd}}
-	return plugin
+func withCommand(kind, cmd string) plugin.Plugin {
+	declared := withoutCommand(kind)
+	declared.Manifest.Config = []contracts.Setting{{Key: commandSetting, Default: cmd}}
+	return declared
 }
 
-func serving(kind string, models ...contracts.ModelSpec) contracts.Plugin {
-	plugin := withoutCommand(kind)
-	plugin.Discover = func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) { return models, nil }
-	return plugin
+func serving(kind string, models ...contracts.ModelSpec) plugin.Plugin {
+	declared := withoutCommand(kind)
+	declared.Discover = func(context.Context, plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) { return models, nil }
+	return declared
 }
 
 func native(id string) contracts.ModelSpec {
 	return contracts.ModelSpec{ID: id, Label: id, Arg: id, Route: contracts.RouteNative}
 }
 
-func twoVendors() []contracts.Plugin {
-	return []contracts.Plugin{serving("alpha", native("a-native")), serving("beta", native("b-native"))}
+func twoVendors() []plugin.Plugin {
+	return []plugin.Plugin{serving("alpha", native("a-native")), serving("beta", native("b-native"))}
 }
 
 type noPrices struct{}
@@ -47,7 +49,7 @@ func (noPrices) Load() modelcatalog.PriceOf {
 
 func (noPrices) Refresh(context.Context) error { return nil }
 
-func unlisted(t *testing.T, installed []contracts.Plugin) Chooser {
+func unlisted(t *testing.T, installed []plugin.Plugin) Chooser {
 	t.Helper()
 	models := modelcatalog.New(modelcatalog.Needs{
 		Messages: clitext.NewMessages(),
@@ -59,7 +61,7 @@ func unlisted(t *testing.T, installed []contracts.Plugin) Chooser {
 	return Chooser{Installed: installed, Models: models}
 }
 
-func listed(t *testing.T, installed []contracts.Plugin) Chooser {
+func listed(t *testing.T, installed []plugin.Plugin) Chooser {
 	t.Helper()
 	chooser := unlisted(t, installed)
 	for idx := range installed {

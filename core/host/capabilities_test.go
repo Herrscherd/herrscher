@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -21,11 +22,11 @@ func TestTheCapabilityBlockOnlyPromisesWhatASessionMayRun(t *testing.T) {
 	)
 	mountPluginLeaves(
 		t, reg, "record", "entry",
-		pluginLeaf(t, "read", contracts.EffectRead).Sessions(contracts.SessionReads),
-		pluginLeaf(t, "write", contracts.EffectWrite).Sessions(contracts.SessionAsks),
+		pluginLeaf(t, "read", contracts.EffectRead).Sessions(command.SessionReads),
+		pluginLeaf(t, "write", contracts.EffectWrite).Sessions(command.SessionAsks),
 		pluginLeaf(t, "grant", contracts.EffectAdmin),
 	)
-	specs := []contracts.Spec{
+	specs := []command.Spec{
 		{Path: []string{"session", "send"}},
 		{Path: []string{"session", "close"}},
 		{Path: []string{"approve", "rule"}},
@@ -60,7 +61,7 @@ func TestUnderAskTheCapabilityBlockPromisesThePluginReadsAlone(t *testing.T) {
 		pluginLeaf(t, "read", contracts.EffectRead),
 		pluginLeaf(t, "post", contracts.EffectSend),
 	)
-	specs := []contracts.Spec{{Path: []string{"chat", "channel", "read"}}, {Path: []string{"chat", "channel", "post"}}}
+	specs := []command.Spec{{Path: []string{"chat", "channel", "read"}}, {Path: []string{"chat", "channel", "post"}}}
 	blockUnder := func(policy config.PluginWrites) string {
 		return agentlaunch.CapabilityEnvPair(specs, func(path []string) authz.Verb { return pluginwrites.Apply(reg.Index().Verb(path), policy) })
 	}
@@ -72,15 +73,15 @@ func TestUnderAskTheCapabilityBlockPromisesThePluginReadsAlone(t *testing.T) {
 	}
 }
 
-func pluginLeaf(t *testing.T, name string, effect contracts.Effect) contracts.LeafNode {
+func pluginLeaf(t *testing.T, name string, effect contracts.Effect) command.LeafNode {
 	t.Helper()
-	return contracts.Leaf(mustName(t, name), effect, keyedRun).Access(contracts.ResourceConnection)
+	return command.Leaf(mustName(t, name), effect, keyedRun).Access(contracts.ResourceConnection)
 }
 
-func mountPluginLeaves(t *testing.T, reg *cli.Registry, family, group string, leaves ...contracts.LeafNode) {
+func mountPluginLeaves(t *testing.T, reg *cli.Registry, family, group string, leaves ...command.LeafNode) {
 	t.Helper()
-	node := contracts.Family(mustName(t, family), contracts.RoleOperator, contracts.Group(mustName(t, group), leaves...))
-	if err := reg.Mount(contracts.PluginRoot(), node); err != nil {
+	node := command.Family(mustName(t, family), contracts.RoleOperator, command.Group(mustName(t, group), leaves...))
+	if err := reg.Mount(command.PluginRoot(), node); err != nil {
 		t.Fatal(err)
 	}
 }

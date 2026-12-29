@@ -4,13 +4,13 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 )
 
-func unlocatedNotice(t *testing.T, h *harness, pull contracts.PullRequest) string {
+func unlocatedNotice(t *testing.T, h *harness, pull forge.PullRequest) string {
 	t.Helper()
 	text, err := h.messages.Text(i18n.English, clitext.SessionCIUnlocated, clitext.Params{clitext.ParamNumber: pull.Ref.Number()})
 	if err != nil {
@@ -22,7 +22,7 @@ func unlocatedNotice(t *testing.T, h *harness, pull contracts.PullRequest) strin
 func TestAClosedOrMergedPullRequestReadsNoChecks(t *testing.T) {
 	for _, state := range []contracts.PullRequestState{contracts.PullRequestClosed, contracts.PullRequestMerged} {
 		h := newHarness(t)
-		h.client.CheckPages = [][]contracts.Check{{forgefake.FailingWithJob(t, "unit")}}
+		h.client.CheckPages = [][]forge.Check{{forgefake.FailingWithJob(t, "unit")}}
 		pull := h.pull("1", contracts.ChecksFailed)
 		pull.State = state
 		h.observe(pull)
@@ -38,7 +38,7 @@ func TestAClosedOrMergedPullRequestReadsNoChecks(t *testing.T) {
 
 func TestADraftPullRequestReadsNoChecks(t *testing.T) {
 	h := newHarness(t)
-	h.client.CheckPages = [][]contracts.Check{{forgefake.FailingWithJob(t, "unit")}}
+	h.client.CheckPages = [][]forge.Check{{forgefake.FailingWithJob(t, "unit")}}
 	draft := h.pull("1", contracts.ChecksFailed)
 	draft.Draft = true
 	h.observe(draft)
@@ -53,7 +53,7 @@ func TestADraftPullRequestReadsNoChecks(t *testing.T) {
 
 func TestAReopenedOrReadyPullRequestIsReadAndNudged(t *testing.T) {
 	h := newHarness(t)
-	h.client.CheckPages = [][]contracts.Check{{forgefake.FailingWithJob(t, "unit")}}
+	h.client.CheckPages = [][]forge.Check{{forgefake.FailingWithJob(t, "unit")}}
 	closed := h.pull("1", contracts.ChecksFailed)
 	closed.State = contracts.PullRequestClosed
 	h.observe(closed)
@@ -78,7 +78,7 @@ func TestAReopenedOrReadyPullRequestIsReadAndNudged(t *testing.T) {
 
 func TestAUnlocatedNoticeReturnsForEachNewHeadAndKeepsTheAttempts(t *testing.T) {
 	h := newHarness(t)
-	h.client.CheckPages = [][]contracts.Check{{forgefake.FailingWithJob(t, "unit")}}
+	h.client.CheckPages = [][]forge.Check{{forgefake.FailingWithJob(t, "unit")}}
 	h.observe(h.pull("1", contracts.ChecksFailed))
 	if h.nudge().Attempts != 1 {
 		t.Fatalf("attempts = %d after the first nudge, want 1", h.nudge().Attempts)

@@ -4,14 +4,13 @@ import (
 	"context"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 )
 
 // Seal fixes how many workers a lead expects before its cohort is complete. It returns the lead.
-func (c *Coordinator) Seal(_ context.Context, req contracts.SealRequest) (string, error) {
+func (c *Coordinator) Seal(_ context.Context, req gateway.SealRequest) (string, error) {
 	sessions := c.Sessions.All()
 	if _, found := named(sessions, req.FromSession); !found {
 		return "", c.failure(&missingSessionError{Role: roleLead, Name: req.FromSession}, clitext.SealWrap)
@@ -28,7 +27,7 @@ func (c *Coordinator) Seal(_ context.Context, req contracts.SealRequest) (string
 
 // Report tells the lead of a worker that its work is committed, with where the cohort stands, and marks the worker as done. It
 // returns the lead.
-func (c *Coordinator) Report(ctx context.Context, req contracts.ReportRequest) (string, error) {
+func (c *Coordinator) Report(ctx context.Context, req gateway.ReportRequest) (string, error) {
 	sessions := c.Sessions.All()
 	worker, found := named(sessions, req.FromSession)
 	if !found {
@@ -91,7 +90,7 @@ func (c *Coordinator) reportText(lead Session, params clitext.Params, standing t
 
 // Merge merges the branch of a worker into the one of its lead, and tells the lead how it ended. One merge runs at a time. It
 // returns the lead.
-func (c *Coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (string, error) {
+func (c *Coordinator) Merge(ctx context.Context, req gateway.MergeRequest) (string, error) {
 	leave, err := c.merging.enter(ctx)
 	if err != nil {
 		return "", err
@@ -115,7 +114,7 @@ func (c *Coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (st
 	return lead.Name, nil
 }
 
-func (c *Coordinator) mergeSides(ctx context.Context, req contracts.MergeRequest) (Session, Session, error) {
+func (c *Coordinator) mergeSides(ctx context.Context, req gateway.MergeRequest) (Session, Session, error) {
 	sessions := c.Sessions.All()
 	lead, found := named(sessions, req.FromSession)
 	if !found {

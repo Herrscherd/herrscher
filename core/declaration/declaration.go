@@ -1,4 +1,4 @@
-// Package declaration reads the backend declarations registered in contracts.Default, by backend kind.
+// Package declaration reads the backend declarations registered in plugin.Default, by backend kind.
 package declaration
 
 import (
@@ -6,7 +6,8 @@ import (
 	"fmt"
 	"slices"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 // Error reports a plugin declaration that fails Validate at startup.
@@ -27,8 +28,8 @@ func (e *Error) Unwrap() error {
 var ErrUpstreamConflict = errors.New("key pool declared with two different upstreams")
 
 // Of returns the declaration of the backend of the given kind, when it has one.
-func Of(kind string) (*contracts.BackendDeclaration, bool) {
-	backends := contracts.Default.Backends()
+func Of(kind string) (*backend.Declaration, bool) {
+	backends := plugin.Default.Backends()
 	for index := range backends {
 		if backends[index].Manifest.Kind == kind && backends[index].Declaration != nil {
 			return backends[index].Declaration, true
@@ -39,7 +40,7 @@ func Of(kind string) (*contracts.BackendDeclaration, bool) {
 
 // ValidateDeclarations checks every registered backend declaration, and reports the first that is invalid.
 func ValidateDeclarations() error {
-	backends := contracts.Default.Backends()
+	backends := plugin.Default.Backends()
 	for index := range backends {
 		declaration := backends[index].Declaration
 		if declaration == nil {
@@ -56,9 +57,9 @@ func ValidateDeclarations() error {
 }
 
 // All returns the declarations of the registered backends, in registration order.
-func All() []*contracts.BackendDeclaration {
-	var all []*contracts.BackendDeclaration
-	backends := contracts.Default.Backends()
+func All() []*backend.Declaration {
+	var all []*backend.Declaration
+	backends := plugin.Default.Backends()
 	for index := range backends {
 		if backends[index].Declaration != nil {
 			all = append(all, backends[index].Declaration)
@@ -68,23 +69,23 @@ func All() []*contracts.BackendDeclaration {
 }
 
 // Upstream returns the service the named key pool reaches, when a backend declares one.
-func Upstream(provider string) (contracts.UpstreamDeclaration, bool) {
+func Upstream(provider string) (backend.UpstreamDeclaration, bool) {
 	if provider == "" {
-		return contracts.UpstreamDeclaration{}, false
+		return backend.UpstreamDeclaration{}, false
 	}
 	for _, decl := range All() {
 		if decl.Gateway.Provider == provider && decl.Upstream.BaseURL != "" {
 			return decl.Upstream, true
 		}
 	}
-	return contracts.UpstreamDeclaration{}, false
+	return backend.UpstreamDeclaration{}, false
 }
 
 // UpstreamOf returns the service the backend of the given kind reaches, when it declares one.
-func UpstreamOf(kind string) (contracts.UpstreamDeclaration, bool) {
+func UpstreamOf(kind string) (backend.UpstreamDeclaration, bool) {
 	decl, ok := Of(kind)
 	if !ok || decl.Upstream.BaseURL == "" {
-		return contracts.UpstreamDeclaration{}, false
+		return backend.UpstreamDeclaration{}, false
 	}
 	return decl.Upstream, true
 }
@@ -112,7 +113,7 @@ func UnpricedModels() map[string]bool {
 }
 
 // MCPConfig returns the format of the MCP configuration files with the given extension, when a backend declares one.
-func MCPConfig(extension string) (contracts.MCPConfigFormat, bool) {
+func MCPConfig(extension string) (backend.MCPConfigFormat, bool) {
 	for _, decl := range All() {
 		if decl.MCPConfig != nil && extension != "" && decl.MCPConfig.Extension() == extension {
 			return decl.MCPConfig, true
@@ -133,8 +134,8 @@ func SkillsDirs() []string {
 }
 
 // Keybindings lists the key bindings files the registered backends declare, in registration order.
-func Keybindings() []contracts.KeybindingsDeclaration {
-	var declared []contracts.KeybindingsDeclaration
+func Keybindings() []backend.KeybindingsDeclaration {
+	var declared []backend.KeybindingsDeclaration
 	for _, decl := range All() {
 		if decl.Keybindings.Path != "" {
 			declared = append(declared, decl.Keybindings)
@@ -144,9 +145,9 @@ func Keybindings() []contracts.KeybindingsDeclaration {
 }
 
 // Kinds lists the kinds of the registered backends whose declaration keeps keep, in registration order.
-func Kinds(keep func(*contracts.BackendDeclaration) bool) []string {
+func Kinds(keep func(*backend.Declaration) bool) []string {
 	var kinds []string
-	backends := contracts.Default.Backends()
+	backends := plugin.Default.Backends()
 	for index := range backends {
 		if backends[index].Declaration != nil && keep(backends[index].Declaration) {
 			kinds = append(kinds, backends[index].Manifest.Kind)
@@ -156,7 +157,7 @@ func Kinds(keep func(*contracts.BackendDeclaration) bool) []string {
 }
 
 // Route returns the gateway preparer of the backend of the given kind, when its CLI needs files to reach a gateway.
-func Route(kind string) (contracts.GatewayPreparer, bool) {
+func Route(kind string) (backend.GatewayPreparer, bool) {
 	decl, ok := Of(kind)
 	if !ok || decl.Route == nil {
 		return nil, false
@@ -165,10 +166,10 @@ func Route(kind string) (contracts.GatewayPreparer, bool) {
 }
 
 // Token returns the token declaration of the backend of the given kind, when it holds a token in the vault.
-func Token(kind string) (contracts.TokenDeclaration, bool) {
+func Token(kind string) (backend.TokenDeclaration, bool) {
 	decl, ok := Of(kind)
 	if !ok || decl.Token.Env == "" {
-		return contracts.TokenDeclaration{}, false
+		return backend.TokenDeclaration{}, false
 	}
 	return decl.Token, true
 }
@@ -183,7 +184,7 @@ func SessionMCPEnv(kind string) (string, bool) {
 }
 
 // Workspace returns the workspace preparer of the backend of the given kind, when it writes files its CLI reads from a session folder.
-func Workspace(kind string) (contracts.WorkspacePreparer, bool) {
+func Workspace(kind string) (backend.WorkspacePreparer, bool) {
 	decl, ok := Of(kind)
 	if !ok || decl.Workspace == nil {
 		return nil, false
@@ -192,7 +193,7 @@ func Workspace(kind string) (contracts.WorkspacePreparer, bool) {
 }
 
 // HasTranscripts reports whether the backend declares where its CLI writes transcripts.
-func HasTranscripts(decl *contracts.BackendDeclaration) bool {
+func HasTranscripts(decl *backend.Declaration) bool {
 	return decl.Transcripts != nil
 }
 
@@ -203,10 +204,10 @@ func Resumable(kind string) bool {
 }
 
 // Gateway returns the gateway environment of the backend of the given kind, when it declares one.
-func Gateway(kind string) (contracts.GatewayEnv, bool) {
+func Gateway(kind string) (backend.GatewayEnv, bool) {
 	decl, ok := Of(kind)
 	if !ok || decl.Gateway.BaseURLEnv == "" {
-		return contracts.GatewayEnv{}, false
+		return backend.GatewayEnv{}, false
 	}
 	return decl.Gateway, true
 }
@@ -215,7 +216,7 @@ func Gateway(kind string) (contracts.GatewayEnv, bool) {
 func HomeEnv(kind string) (string, error) {
 	decl, ok := Of(kind)
 	if !ok || decl.Home.Env == "" {
-		return "", fmt.Errorf("backend %q: %w", kind, contracts.ErrNoProfileHome)
+		return "", fmt.Errorf("backend %q: %w", kind, backend.ErrNoProfileHome)
 	}
 	return decl.Home.Env, nil
 }
@@ -224,12 +225,12 @@ func HomeEnv(kind string) (string, error) {
 func ProfileEnv(kind, dir string) (map[string]string, error) {
 	decl, ok := Of(kind)
 	if !ok {
-		return nil, fmt.Errorf("backend %q: %w", kind, contracts.ErrNoProfileHome)
+		return nil, fmt.Errorf("backend %q: %w", kind, backend.ErrNoProfileHome)
 	}
 	return decl.ProfileEnv(dir)
 }
 
 // ProfileKinds lists the kinds of the registered backends that keep a profile home.
 func ProfileKinds() []string {
-	return Kinds(func(decl *contracts.BackendDeclaration) bool { return decl.Home.Env != "" })
+	return Kinds(func(decl *backend.Declaration) bool { return decl.Home.Env != "" })
 }

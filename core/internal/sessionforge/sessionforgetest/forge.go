@@ -6,7 +6,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
@@ -29,29 +30,29 @@ func RegisterForgeHost(tb testing.TB) {
 // test gives its desk the forge to open.
 func RegisterForge(tb testing.TB, fake *connectorstest.Fake) {
 	tb.Helper()
-	saved := contracts.Default
-	tb.Cleanup(func() { contracts.Default = saved })
-	var kept contracts.Registry
+	saved := plugin.Default
+	tb.Cleanup(func() { plugin.Default = saved })
+	var kept plugin.Registry
 	plugins := saved.Plugins()
 	for index := range plugins {
 		if plugins[index].Manifest.Kind != ForgeKind {
 			kept.Register(plugins[index])
 		}
 	}
-	contracts.Default = kept
-	contracts.Register(contracts.Plugin{
+	plugin.Default = kept
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: ForgeKind, Category: contracts.CategoryForge},
-		Forge: func(context.Context, contracts.PluginConfig, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
+		Forge: func(context.Context, contracts.PluginConfig, contracts.ForgeHost, forge.Credentials) (forge.Forge, error) {
 			return nil, errForgeNotDialled
 		},
-		ForgeDeclaration: &contracts.ForgeDeclaration{IdentityKey: ForgeKind + ".user"},
+		ForgeDeclaration: &forge.Declaration{IdentityKey: ForgeKind + ".user"},
 		Connector:        fake.Connector(),
 	})
 }
 
 // Opener returns what a desk opens a forge with when it always gets client.
-func Opener(client contracts.Forge) func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
-	return func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
+func Opener(client forge.Forge) func(context.Context, contracts.ForgeHost, forge.Credentials) (forge.Forge, error) {
+	return func(context.Context, contracts.ForgeHost, forge.Credentials) (forge.Forge, error) {
 		return client, nil
 	}
 }

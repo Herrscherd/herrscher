@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 const (
@@ -59,8 +59,8 @@ func answeringRevocation(t *testing.T, status int, response string) (*httptest.S
 	return server, probe
 }
 
-func revocationEndpoint(revocationURL string) contracts.OAuthEndpoint {
-	return contracts.OAuthEndpoint{ClientID: revokeClient, RevocationURL: revocationURL}
+func revocationEndpoint(revocationURL string) connector.OAuthEndpoint {
+	return connector.OAuthEndpoint{ClientID: revokeClient, RevocationURL: revocationURL}
 }
 
 func TestRevokeSendsTheRefreshTokenWithItsHintAndTheClientID(t *testing.T) {

@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -204,7 +205,7 @@ func TestBuildBackendGivesTheOnceGrantBackWhenTheBackendFailsToStart(t *testing.
 		Person:     "ana",
 		Session:    "s1",
 		Holder:     rig.access,
-		Plugins:    []contracts.Plugin{fixturePlugin(reader.read)},
+		Plugins:    []plugin.Plugin{fixturePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
 	}
 	if _, err := agentlaunch.Build(t.Context(), clitext.NewMessages(), build); !errors.Is(err, errBackendStarted) {

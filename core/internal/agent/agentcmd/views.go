@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -84,7 +85,7 @@ type shownView struct {
 	Delivered    []agent.Delivery    `json:"delivered,omitempty"`
 }
 
-func (c commands) list(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) list(_ context.Context, _ command.Input) (contracts.Result, error) {
 	agents, err := c.Agents.List()
 	if err != nil {
 		return contracts.Result{}, err
@@ -108,7 +109,7 @@ func (c commands) listText(agents []agent.Listed) string {
 	return out.String()
 }
 
-func (c commands) show(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) show(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, err := namedAgent(input)
 	if err != nil {
 		return contracts.Result{}, err

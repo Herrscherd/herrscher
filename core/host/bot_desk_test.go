@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -47,8 +48,8 @@ func botHub(t *testing.T, withToken bool, sessions ...state.Session) (*hub, *age
 	return h, store
 }
 
-func botInbound() contracts.Inbound {
-	return contracts.Inbound{Text: "salut", Conversation: contracts.Conversation{Gateway: botGateway, ID: "c1"}}
+func botInbound() gateway.Inbound {
+	return gateway.Inbound{Text: "salut", Conversation: contracts.Conversation{Gateway: botGateway, ID: "c1"}}
 }
 
 func asChat(identity string) context.Context {
@@ -90,7 +91,7 @@ func counted(t *testing.T, store *agent.Store) int {
 func TestPausedBotStaysSilentAndCountsNothing(t *testing.T) {
 	h, store := botHub(t, true)
 	setBotRule(t, store, bots.Rule{Active: false, PerMinute: 5})
-	if err := h.Send(asChat(guestChat), botSession, botInbound()); !errors.Is(err, contracts.ErrStaySilent) {
+	if err := h.Send(asChat(guestChat), botSession, botInbound()); !errors.Is(err, gateway.ErrStaySilent) {
 		t.Fatalf("paused bot: err = %v; want silence", err)
 	}
 	if n := counted(t, store); n != 0 {
@@ -121,7 +122,7 @@ func TestLinkedPersonIsLimitedPerMinute(t *testing.T) {
 	rule := bots.Rule{Active: true, PerMinute: 1}
 	setBotRule(t, store, rule)
 	occupy(t, store, rule, "someone-else")
-	if err := h.Send(asChat(linkedChatIdentity), botSession, botInbound()); !errors.Is(err, contracts.ErrStaySilent) {
+	if err := h.Send(asChat(linkedChatIdentity), botSession, botInbound()); !errors.Is(err, gateway.ErrStaySilent) {
 		t.Fatalf("linked person over the minute limit: err = %v; want silence", err)
 	}
 }
@@ -131,7 +132,7 @@ func TestGuestIsLimitedPerPerson(t *testing.T) {
 	rule := bots.Rule{Active: true, Hourly: 1}
 	setBotRule(t, store, rule)
 	occupy(t, store, rule, guestChat)
-	if err := h.Send(asChat(guestChat), botSession, botInbound()); !errors.Is(err, contracts.ErrStaySilent) {
+	if err := h.Send(asChat(guestChat), botSession, botInbound()); !errors.Is(err, gateway.ErrStaySilent) {
 		t.Fatalf("guest over the hourly limit: err = %v; want silence", err)
 	}
 }
@@ -141,7 +142,7 @@ func TestFailedSendReleasesTheQuota(t *testing.T) {
 	linkedGateway(t, h.st, "member")
 	setBotRule(t, store, bots.Rule{Active: true, PerMinute: 1})
 	for attempt := range 2 {
-		if err := h.Send(asChat(linkedChatIdentity), botSession, botInbound()); !errors.Is(err, contracts.ErrNoSession) {
+		if err := h.Send(asChat(linkedChatIdentity), botSession, botInbound()); !errors.Is(err, gateway.ErrNoSession) {
 			t.Fatalf("attempt %d: err = %v; want the send to fail with no session, not a limit", attempt, err)
 		}
 	}
@@ -163,7 +164,7 @@ func TestSimultaneousSendsCannotBothPassTheLimit(t *testing.T) {
 	}
 	silent := 0
 	for range 2 {
-		if errors.Is(<-admitted, contracts.ErrStaySilent) {
+		if errors.Is(<-admitted, gateway.ErrStaySilent) {
 			silent++
 		}
 	}
@@ -176,7 +177,7 @@ func TestAgentWithoutItsOwnTokenKeepsTheAccessRefusal(t *testing.T) {
 	h, store := botHub(t, false, state.Session{Name: "prive", Person: "sam", Agent: botAgent, Gateways: []string{botGateway}})
 	setBotRule(t, store, bots.Rule{Active: false})
 	err := h.Send(asChat(guestChat), "prive", botInbound())
-	if err == nil || errors.Is(err, contracts.ErrStaySilent) || errors.Is(err, contracts.ErrNoSession) {
+	if err == nil || errors.Is(err, gateway.ErrStaySilent) || errors.Is(err, gateway.ErrNoSession) {
 		t.Fatalf("no own token: err = %v; want the access refusal kept", err)
 	}
 }
@@ -193,11 +194,11 @@ func TestDailyCapSilencesOnceSpent(t *testing.T) {
 		}
 	}
 	spend(0.5)
-	if err := h.Send(asChat(linkedChatIdentity), botSession, botInbound()); !errors.Is(err, contracts.ErrNoSession) {
+	if err := h.Send(asChat(linkedChatIdentity), botSession, botInbound()); !errors.Is(err, gateway.ErrNoSession) {
 		t.Fatalf("under the cap: err = %v; want the send to pass admission", err)
 	}
 	spend(0.5)
-	if err := h.Send(asChat(linkedChatIdentity), botSession, botInbound()); !errors.Is(err, contracts.ErrStaySilent) {
+	if err := h.Send(asChat(linkedChatIdentity), botSession, botInbound()); !errors.Is(err, gateway.ErrStaySilent) {
 		t.Fatalf("at the cap: err = %v; want silence", err)
 	}
 }

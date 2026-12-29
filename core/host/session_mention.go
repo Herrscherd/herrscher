@@ -7,7 +7,7 @@ import (
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/errortext"
@@ -91,7 +91,7 @@ func (a mentionAccess) Refused(ctx context.Context, child string, cause error) e
 }
 
 func (t *sessionTable) relayFrom(parent string, routed mention.Resolver) mentionRelay {
-	return func(ctx context.Context, inbound contracts.Inbound) (string, bool, error) {
+	return func(ctx context.Context, inbound gateway.Inbound) (string, bool, error) {
 		kind := inbound.Conversation.Gateway
 		if routed == nil || kind == "" || inbound.AuthorID == "" {
 			return "", false, nil

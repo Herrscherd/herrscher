@@ -8,10 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -19,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 )
 
@@ -32,8 +32,8 @@ func runMemoryAs(t *testing.T, st *state.State, principal authz.Principal, argv 
 }
 
 func TestAReadMemberSessionListsItsGovernedMemoryAndItsRecalls(t *testing.T) {
-	useFakeMemory(t, &fakeMemory{nodes: map[string]contracts.Node{
-		"projects/shop/decisions/api": {Key: "projects/shop/decisions/api", Kind: contracts.KindDecision, Title: "API versioning"},
+	useFakeMemory(t, &fakeMemory{nodes: map[string]memory.Node{
+		"projects/shop/decisions/api": {Key: "projects/shop/decisions/api", Kind: memory.KindDecision, Title: "API versioning"},
 	}})
 	st := governedMemoryState(t)
 	raw := `{"counted":true,"memories":{"projects/shop/decisions/api":{"recalls":3,"last":"2026-12-21T08:00:00Z"}}}`
@@ -51,7 +51,7 @@ func TestAReadMemberSessionListsItsGovernedMemoryAndItsRecalls(t *testing.T) {
 }
 
 func TestASessionOutsideTheProjectIsRefusedTheList(t *testing.T) {
-	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
+	useFakeMemory(t, &fakeMemory{nodes: make(map[string]memory.Node)})
 	st := governedMemoryState(t)
 	if err := st.AddPerson(organisation.Person{ID: "max", Identities: []string{"chat:3"}}); err != nil {
 		t.Fatal(err)
@@ -65,7 +65,7 @@ func TestASessionOutsideTheProjectIsRefusedTheList(t *testing.T) {
 }
 
 func TestAnUnlinkedDeviceCannotListMemory(t *testing.T) {
-	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
+	useFakeMemory(t, &fakeMemory{nodes: make(map[string]memory.Node)})
 	if _, err := runMemoryAs(t, governedMemoryState(t), authz.Principal{ID: "device:x"}, "list"); !errors.Is(err, authz.ErrCallerUnlinked) {
 		t.Fatalf("an unlinked device listed memory: err = %v, want authz.ErrCallerUnlinked", err)
 	}

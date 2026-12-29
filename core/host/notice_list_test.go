@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -50,7 +50,7 @@ func TestAnAnnouncementReachesTheListOfTheOwnerOfItsSessionOnly(t *testing.T) {
 	ceiling := &supervisor.MemoryCeilingError{Cause: errors.New("signal: killed")}
 
 	failuresOf(h).report(supervisor.Session{Name: "alpha", Host: "box"}, supervisor.StageExited, ceiling)
-	sessions.Notify(t.Context(), "alpha", ciloop.Red{Check: "unit", Failed: 1, Total: 3, Counted: true}.Notice("alpha", contracts.PullRequest{}))
+	sessions.Notify(t.Context(), "alpha", ciloop.Red{Check: "unit", Failed: 1, Total: 3, Counted: true}.Notice("alpha", forge.PullRequest{}))
 
 	rows := listedNotices(t, reg, "ana")
 	if len(rows) != 2 || rows[0].Session != "alpha" || rows[0].Notice == nil || rows[1].Notice == nil {

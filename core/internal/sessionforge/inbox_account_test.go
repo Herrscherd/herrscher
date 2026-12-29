@@ -8,7 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
@@ -31,42 +31,42 @@ type account struct {
 	stalls     bool
 }
 
-func (account) Token(context.Context, contracts.ForgeHost) (contracts.ForgeToken, error) {
-	return contracts.NewForgeToken("test-token", "", contracts.TokenSourceSaved)
+func (account) Token(context.Context, contracts.ForgeHost) (forge.Token, error) {
+	return forge.NewToken("test-token", "", forge.TokenSourceSaved)
 }
 
 func (account) Invalidate(context.Context, contracts.ForgeHost) {}
 
 type accountForge struct {
-	contracts.Forge
+	forge.Forge
 
 	account account
 }
 
-func (f accountForge) Connection(ctx context.Context) (contracts.ForgeConnection, error) {
+func (f accountForge) Connection(ctx context.Context) (forge.Connection, error) {
 	switch {
 	case f.account.stalls:
 		return stalledConnection(ctx)
 	case f.account.unreadable:
-		return contracts.ForgeConnection{}, errors.New("token revoked")
+		return forge.Connection{}, errors.New("token revoked")
 	}
-	return contracts.ForgeConnection{Login: f.account.login}, nil
+	return forge.Connection{Login: f.account.login}, nil
 }
 
-func stalledConnection(ctx context.Context) (contracts.ForgeConnection, error) {
+func stalledConnection(ctx context.Context) (forge.Connection, error) {
 	select {
 	case <-ctx.Done():
-		return contracts.ForgeConnection{}, ctx.Err()
+		return forge.Connection{}, ctx.Err()
 	case <-time.After(stallCap):
-		return contracts.ForgeConnection{Login: "stalled-login"}, nil
+		return forge.Connection{Login: "stalled-login"}, nil
 	}
 }
 
-func (f accountForge) ReviewThreads(ctx context.Context, _ contracts.PullRequestRef, _ contracts.PageRequest) (contracts.Page[contracts.ReviewThread], error) {
+func (f accountForge) ReviewThreads(ctx context.Context, _ forge.PullRequestRef, _ forge.PageRequest) (forge.Page[forge.ReviewThread], error) {
 	if err := ctx.Err(); err != nil {
-		return contracts.Page[contracts.ReviewThread]{}, err
+		return forge.Page[forge.ReviewThread]{}, err
 	}
-	return contracts.Page[contracts.ReviewThread]{Items: []contracts.ReviewThread{{ID: "thread-1"}}}, nil
+	return forge.Page[forge.ReviewThread]{Items: []forge.ReviewThread{{ID: "thread-1"}}}, nil
 }
 
 type accountsOfHost struct {
@@ -74,11 +74,11 @@ type accountsOfHost struct {
 	opened map[string]int
 }
 
-func (a *accountsOfHost) credentials(_ context.Context, repo contracts.ForgeRepoRef, _ contracts.Effect) (contracts.ForgeCredentials, error) {
+func (a *accountsOfHost) credentials(_ context.Context, repo forge.RepoRef, _ contracts.Effect) (forge.Credentials, error) {
 	return a.byRepo[repo.Name()], nil
 }
 
-func (a *accountsOfHost) open(_ context.Context, _ contracts.ForgeHost, credentials contracts.ForgeCredentials) (contracts.Forge, error) {
+func (a *accountsOfHost) open(_ context.Context, _ contracts.ForgeHost, credentials forge.Credentials) (forge.Forge, error) {
 	held, ok := credentials.(account)
 	if !ok {
 		return nil, errors.New("credentials of another kind")

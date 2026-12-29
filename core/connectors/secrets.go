@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
@@ -125,26 +125,26 @@ type instanceSecrets struct {
 	sole    string
 }
 
-func (s instanceSecrets) Secret(ctx context.Context, key string) (contracts.ConnectorSecret, error) {
+func (s instanceSecrets) Secret(ctx context.Context, key string) (connector.Secret, error) {
 	entry, held, err := s.catalog.loadSecret(ctx, s.name)
 	if err != nil {
-		return contracts.ConnectorSecret{}, err
+		return connector.Secret{}, err
 	}
 	if !held {
-		return contracts.ConnectorSecret{}, contracts.ErrConnectorSecretMissing
+		return connector.Secret{}, connector.ErrSecretMissing
 	}
 	secrets, err := secretsOf(entry, s.sole)
 	if err != nil {
-		return contracts.ConnectorSecret{}, err
+		return connector.Secret{}, err
 	}
 	value, held := secrets[key]
 	if !held || key == "" {
-		return contracts.ConnectorSecret{}, contracts.ErrConnectorSecretMissing
+		return connector.Secret{}, connector.ErrSecretMissing
 	}
-	return contracts.NewConnectorSecret(value)
+	return connector.NewSecret(value)
 }
 
-func (s instanceSecrets) Replace(ctx context.Context, key string, secret contracts.ConnectorSecret) error {
+func (s instanceSecrets) Replace(ctx context.Context, key string, secret connector.Secret) error {
 	_, release, err := s.catalog.hold(ctx)
 	if err != nil {
 		return err

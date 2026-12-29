@@ -7,13 +7,13 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 )
 
-func learned(key, description string, meta map[string]string) contracts.Node {
-	return contracts.Node{Key: key, Kind: contracts.KindSkill, Title: description, Body: "corps", Meta: meta}
+func learned(key, description string, meta map[string]string) memory.Node {
+	return memory.Node{Key: key, Kind: memory.KindSkill, Title: description, Body: "corps", Meta: meta}
 }
 
 func described(name, description string) string {
@@ -47,7 +47,7 @@ func assertOffers(t *testing.T, b *bench, want map[string]bool) {
 func TestTheSkillListCarriesLearnedAndInstalledSkills(t *testing.T) {
 	b := newBench(t)
 	installed := b.install(t, "ship", described("ship", "Ship the branch"))
-	b.memory = holding(learned("deploy", "", map[string]string{contracts.MetaApproved: "yes", contracts.MetaLastSeen: "2026-12-01"}))
+	b.memory = holding(learned("deploy", "", map[string]string{memory.MetaApproved: "yes", memory.MetaLastSeen: "2026-12-01"}))
 	rows := b.rows(t, local)
 	if deploy := rowNamed(t, rows, "deploy"); deploy.Origin != originLearned || !deploy.Approved || deploy.LastSeen != "2026-12-01" {
 		t.Fatalf("learned skill = %+v", deploy)
@@ -88,7 +88,7 @@ func TestEachSkillOfTheSameTailHasADistinctName(t *testing.T) {
 }
 
 func TestTheScopeOfALearnedSkillFollowsItsKeyAndItsApproval(t *testing.T) {
-	approved := map[string]string{contracts.MetaApproved: "true"}
+	approved := map[string]string{memory.MetaApproved: "true"}
 	cases := []struct {
 		name    string
 		key     string
@@ -190,7 +190,7 @@ func TestAnArchivedOrEmptyLearnedSkillIsNotOffered(t *testing.T) {
 	empty := learned("agents/alpha/skills/deploy", "Empty", nil)
 	empty.Body = " \n"
 	b.memory = holding(
-		learned("agents/alpha/skills/ship", "Archived", map[string]string{contracts.MetaState: contracts.StateArchived}),
+		learned("agents/alpha/skills/ship", "Archived", map[string]string{memory.MetaState: memory.StateArchived}),
 		empty,
 		learned("projects/p/skills/deploy", "Shared", nil),
 	)
@@ -227,7 +227,7 @@ func TestTheRankIsTakenOverTheWholeListNotOnePage(t *testing.T) {
 	const page = 50
 	b := newBench(t)
 	b.install(t, "ship", described("ship", "Installed"))
-	nodes := []contracts.Node{learned("projects/p/skills/ship", "Shared", nil)}
+	nodes := []memory.Node{learned("projects/p/skills/ship", "Shared", nil)}
 	for at := range page {
 		nodes = append(nodes, learned(fmt.Sprintf("agents/alpha/skills/s%02d", at), "Filler", nil))
 	}

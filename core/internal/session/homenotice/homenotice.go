@@ -8,14 +8,16 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
 
 // Needs is everything a Teller is built from. Announce says a notice to whoever follows the session outside its gateways. Holds says whether a notice is kept off the gateways for now, and may be nil.
 type Needs struct {
-	Gateways []contracts.GatewaySet
+	Gateways []plugin.GatewaySet
 	Announce func(session string, notice contracts.Notice)
 	Holds    func(notice contracts.Notice) bool
 	Log      *slog.Logger
@@ -48,7 +50,7 @@ func (t *Teller) Notify(ctx context.Context, session string, under home.Ref, gat
 		t.needs.Log.Warn("session notice dropped, no gateway for the home", "code", notice.Code)
 		return
 	}
-	sink, ok := serving.Gateway.(contracts.NoticeSink)
+	sink, ok := serving.Gateway.(gateway.NoticeSink)
 	if !ok {
 		t.needs.Log.Warn("session notice dropped, gateway has no notice sink", "code", notice.Code)
 		return
@@ -61,22 +63,22 @@ func (t *Teller) held(notice contracts.Notice) bool {
 	return t.needs.Holds != nil && t.needs.Holds(notice)
 }
 
-func (t *Teller) deliver(ctx context.Context, sink contracts.NoticeSink, conversation contracts.Conversation, lang i18n.Language, notice contracts.Notice) {
+func (t *Teller) deliver(ctx context.Context, sink gateway.NoticeSink, conversation contracts.Conversation, lang i18n.Language, notice contracts.Notice) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), delivery.NoticeWait)
 	defer cancel()
-	if _, err := sink.Notify(ctx, conversation, lang, notice); err != nil && !errors.Is(err, contracts.ErrNoticeFallbackPosted) {
+	if _, err := sink.Notify(ctx, conversation, lang, notice); err != nil && !errors.Is(err, gateway.ErrNoticeFallbackPosted) {
 		t.needs.Log.Warn("session notice not rendered by the gateway", "code", notice.Code, "err", err)
 	}
 }
 
-func servingSession(running []contracts.GatewaySet, under home.Ref, gateways []string) (contracts.GatewaySet, bool) {
+func servingSession(running []plugin.GatewaySet, under home.Ref, gateways []string) (plugin.GatewaySet, bool) {
 	if len(gateways) != 1 {
 		return home.ServedBy(running, under)
 	}
 	for index := range running {
-		if gateway := running[index].Gateway; gateway != nil && gateway.Manifest().Kind == gateways[0] {
+		if chatGateway := running[index].Gateway; chatGateway != nil && chatGateway.Manifest().Kind == gateways[0] {
 			return running[index], true
 		}
 	}
-	return contracts.GatewaySet{}, false
+	return plugin.GatewaySet{}, false
 }

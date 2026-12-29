@@ -8,13 +8,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/selftools"
 )
 
-func specNamed(t *testing.T, specs []contracts.Spec, path string) contracts.Spec {
+func specNamed(t *testing.T, specs []command.Spec, path string) command.Spec {
 	t.Helper()
 	for _, spec := range specs {
 		if strings.Join(spec.Path, " ") == path {
@@ -22,7 +23,7 @@ func specNamed(t *testing.T, specs []contracts.Spec, path string) contracts.Spec
 		}
 	}
 	t.Fatalf("commands --json over the hub omits %q", path)
-	return contracts.Spec{}
+	return command.Spec{}
 }
 
 func overTheHub(t *testing.T, reg *cli.Registry) asOperator {
@@ -37,9 +38,9 @@ func TestCommandsJSONOverTheHubDecodesAsSpecs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("commands --json over the hub: %v", err)
 	}
-	var specs []contracts.Spec
+	var specs []command.Spec
 	if err = json.Unmarshal([]byte(out), &specs); err != nil {
-		t.Fatalf("commands --json does not decode as []contracts.Spec: %v", err)
+		t.Fatalf("commands --json does not decode as []command.Spec: %v", err)
 	}
 
 	deleteAgent := specNamed(t, specs, "agent delete")
@@ -65,7 +66,7 @@ func TestCommandsHelpIsTranslatedOnTheWire(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var decoded []contracts.Spec
+	var decoded []command.Spec
 	if err = json.Unmarshal(raw, &decoded); err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +130,7 @@ func TestEveryPublishedParamSaysHowItsValueIsRedacted(t *testing.T) {
 		for _, param := range spec.Params {
 			masked, _ := goldenProbeShape(reg, spec.Path, param.Name)
 			seen[masked] = true
-			if plain := param.Shown == contracts.ShownPlain; plain == masked {
+			if plain := param.Shown == command.ShownPlain; plain == masked {
 				t.Errorf("%s --%s is published as %v, its rendering is masked: %t", strings.Join(spec.Path, " "), param.Name, param.Shown, masked)
 			}
 		}

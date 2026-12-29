@@ -4,7 +4,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
@@ -19,59 +19,59 @@ type Draft struct {
 }
 
 // Open opens the pull request of the session name for the branch it has pushed, and records it.
-func (d *Desk) Open(ctx context.Context, name string, draft Draft) (contracts.PullRequest, error) {
+func (d *Desk) Open(ctx context.Context, name string, draft Draft) (contractsforge.PullRequest, error) {
 	ctx, cancel := d.bounded(ctx)
 	defer cancel()
 	if err := d.needs.Store.ReservePullRequest(name); err != nil {
-		return contracts.PullRequest{}, refuse(err, Facts{Session: name})
+		return contractsforge.PullRequest{}, refuse(err, Facts{Session: name})
 	}
 	defer d.needs.Store.ReleasePullRequest(name)
 	sess, err := d.localSession(name)
 	if err != nil {
-		return contracts.PullRequest{}, err
+		return contractsforge.PullRequest{}, err
 	}
 	if sess.PullRequest.Number != 0 {
-		return contracts.PullRequest{}, refuse(forge.ErrPullRequestRecorded, Facts{Session: name, Number: sess.PullRequest.Number})
+		return contractsforge.PullRequest{}, refuse(forge.ErrPullRequestRecorded, Facts{Session: name, Number: sess.PullRequest.Number})
 	}
 	tree, err := d.workTree(sess)
 	if err != nil {
-		return contracts.PullRequest{}, err
+		return contractsforge.PullRequest{}, err
 	}
 	opened, err := d.open(ctx, tree, draft)
 	if err != nil {
-		return contracts.PullRequest{}, err
+		return contractsforge.PullRequest{}, err
 	}
 	number := opened.Ref.Number()
 	if err := d.needs.Store.RecordPullRequest(name, forge.NewPullRequestRecord(number, opened)); err != nil {
-		return contracts.PullRequest{}, refuseAfter(err, ErrOpenedUnrecorded, Facts{Session: name, Number: number, URL: opened.URL})
+		return contractsforge.PullRequest{}, refuseAfter(err, ErrOpenedUnrecorded, Facts{Session: name, Number: number, URL: opened.URL})
 	}
 	return opened, nil
 }
 
-func (d *Desk) open(ctx context.Context, tree workTree, draft Draft) (contracts.PullRequest, error) {
+func (d *Desk) open(ctx context.Context, tree workTree, draft Draft) (contractsforge.PullRequest, error) {
 	repo, credentials, err := d.grantVerifiedOrigin(ctx, tree, contracts.EffectSend)
 	if err != nil {
-		return contracts.PullRequest{}, err
+		return contractsforge.PullRequest{}, err
 	}
 	branch, err := tree.pushedBranch(ctx, repo, credentials)
 	if err != nil {
-		return contracts.PullRequest{}, err
+		return contractsforge.PullRequest{}, err
 	}
 	base := draft.Base
 	if base == "" {
 		base, err = tree.defaultBranch(ctx)
 		if err != nil {
-			return contracts.PullRequest{}, err
+			return contractsforge.PullRequest{}, err
 		}
 	}
 	client, err := d.needs.Open(ctx, repo.Host(), credentials)
 	if err != nil {
-		return contracts.PullRequest{}, err
+		return contractsforge.PullRequest{}, err
 	}
-	return client.OpenPullRequest(ctx, contracts.PullRequestDraft{Repo: repo, Head: branch, Base: base, Title: draft.Title, Body: draft.Body, Draft: draft.Draft})
+	return client.OpenPullRequest(ctx, contractsforge.PullRequestDraft{Repo: repo, Head: branch, Base: base, Title: draft.Title, Body: draft.Body, Draft: draft.Draft})
 }
 
-func (w workTree) pushedBranch(ctx context.Context, repo contracts.ForgeRepoRef, credentials contracts.ForgeCredentials) (string, error) {
+func (w workTree) pushedBranch(ctx context.Context, repo contractsforge.RepoRef, credentials contractsforge.Credentials) (string, error) {
 	branch, detached, err := w.branch(ctx)
 	if err != nil {
 		return "", err

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -30,7 +31,7 @@ type usageReport struct {
 	Members     []usageLine `json:"members"`
 }
 
-func (c commands) usage(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) usage(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, err := c.orgOperand(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -49,7 +50,7 @@ func (c commands) usage(ctx context.Context, input contracts.Input) (contracts.R
 	}), nil
 }
 
-func usageQueryOf(input contracts.Input) (organisation.UsageQuery, error) {
+func usageQueryOf(input command.Input) (organisation.UsageQuery, error) {
 	period, periodGiven := input.Lookup(paramRange)
 	member, memberGiven := input.Lookup(paramMember)
 	if (periodGiven && period == "") || (memberGiven && member == "") {

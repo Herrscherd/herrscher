@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -66,7 +66,7 @@ func parkingDriverOn(kept parkedturns.Store, name string, gate budgetGate) (*liv
 	fromBridge := make(chan contracts.Event, 4)
 	d := testDriver(driverNeeds{
 		name:      name,
-		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		following: followedBy(plugin.GatewaySet{Gateway: a, Reader: a}),
 		link:      bridgelink.New(toBridge, fromBridge),
 		gate:      gate,
 		kept:      kept,
@@ -85,7 +85,7 @@ func recordedParkingNeeds(kept parkedturns.Store, gate budgetGate) (driverNeeds,
 	fromBridge := make(chan contracts.Event, 4)
 	return driverNeeds{
 		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: sink, Reader: sink}),
+		following: followedBy(plugin.GatewaySet{Gateway: sink, Reader: sink}),
 		link:      bridgelink.New(toBridge, fromBridge),
 		gate:      gate,
 		kept:      kept,

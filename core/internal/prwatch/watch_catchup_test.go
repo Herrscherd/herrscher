@@ -4,12 +4,12 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 func TestResubscriptionReadsWhatTheFeedMissed(t *testing.T) {
 	clock := newFakeClock()
-	feed := &fakeFeed{clock: clock, signals: make(chan contracts.PullRequestSignal)}
+	feed := &fakeFeed{clock: clock, signals: make(chan forge.PullRequestSignal)}
 	reader := newFakeReader(clock, reply{pull: open("r1")}, reply{pull: open("r2")})
 	store := &fakeStore{}
 	policy := testPolicy(time.Minute)
@@ -20,7 +20,7 @@ func TestResubscriptionReadsWhatTheFeedMissed(t *testing.T) {
 	clock.awaitArm(t)
 	close(feed.signals)
 	pause := clock.awaitArm(t)
-	feed.replaceSignals(make(chan contracts.PullRequestSignal))
+	feed.replaceSignals(make(chan forge.PullRequestSignal))
 	clock.advance(pause)
 	catchUp := reader.awaitRead(t)
 	if catchUp.since != "r1" {

@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"slices"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -25,14 +25,14 @@ func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language)
 	return sess.LanguageOr(i18n.Resolve(operator))
 }
 
-func namedSessionLeaves(declare func(name func(string) contracts.Name) []contracts.Command) ([]contracts.Command, error) {
+func namedSessionLeaves(declare func(name func(string) command.Name) []command.Command) ([]command.Command, error) {
 	var failures []error
 	commands := declare(sessionLeafNames(&failures))
 	return commands, errors.Join(failures...)
 }
 
-func sessionLeafNames(failures *[]error) func(string) contracts.Name {
-	return func(text string) contracts.Name { return cli.TreeName(text, failures) }
+func sessionLeafNames(failures *[]error) func(string) command.Name {
+	return func(text string) command.Name { return cli.TreeName(text, failures) }
 }
 
 func localUsageLedger(partDir string, store *state.State, messages *clitext.Messages, warnings io.Writer, log *slog.Logger) usageLedger {

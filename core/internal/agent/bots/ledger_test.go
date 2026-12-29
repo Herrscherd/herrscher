@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 type fakeClock struct{ now time.Time }
@@ -25,7 +25,7 @@ func TestPerMinuteLimitCountsEveryPersonAndResetsAfterAMinute(t *testing.T) {
 	rule := Rule{Active: true, PerMinute: 2}
 	mustReserve(t, ledger, rule, "a")
 	mustReserve(t, ledger, rule, "b")
-	if _, err := ledger.Reserve(rule, "c"); !errors.Is(err, contracts.ErrStaySilent) {
+	if _, err := ledger.Reserve(rule, "c"); !errors.Is(err, gateway.ErrStaySilent) {
 		t.Fatalf("third in a minute: err = %v", err)
 	}
 	clock.now = clock.now.Add(time.Minute + time.Second)
@@ -36,7 +36,7 @@ func TestHourlyLimitCountsOnePersonAtATime(t *testing.T) {
 	ledger, _ := newTestLedger(t)
 	rule := Rule{Active: true, Hourly: 1}
 	mustReserve(t, ledger, rule, "a")
-	if _, err := ledger.Reserve(rule, "a"); !errors.Is(err, contracts.ErrStaySilent) {
+	if _, err := ledger.Reserve(rule, "a"); !errors.Is(err, gateway.ErrStaySilent) {
 		t.Fatalf("second from a: err = %v", err)
 	}
 	mustReserve(t, ledger, rule, "b")
@@ -46,7 +46,7 @@ func TestARefusedMessageIsNotCounted(t *testing.T) {
 	ledger, _ := newTestLedger(t)
 	rule := Rule{Active: true, Hourly: 1}
 	mustReserve(t, ledger, rule, "a")
-	if _, err := ledger.Reserve(rule, "a"); !errors.Is(err, contracts.ErrStaySilent) {
+	if _, err := ledger.Reserve(rule, "a"); !errors.Is(err, gateway.ErrStaySilent) {
 		t.Fatalf("refused: err = %v", err)
 	}
 	count, err := ledger.Count()
@@ -59,7 +59,7 @@ func TestReleaseGivesTheCountBack(t *testing.T) {
 	ledger, _ := newTestLedger(t)
 	rule := Rule{Active: true, PerMinute: 1}
 	reservation := mustReserve(t, ledger, rule, "a")
-	if _, err := ledger.Reserve(rule, "b"); !errors.Is(err, contracts.ErrStaySilent) {
+	if _, err := ledger.Reserve(rule, "b"); !errors.Is(err, gateway.ErrStaySilent) {
 		t.Fatalf("reserved place taken: err = %v", err)
 	}
 	if err := reservation.Release(); err != nil {

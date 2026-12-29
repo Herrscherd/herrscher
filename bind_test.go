@@ -5,8 +5,10 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/plugincmd"
 )
@@ -33,12 +35,12 @@ func (talker) Menu(context.Context, contracts.Conversation, contracts.MessageID,
 	return nil
 }
 
-func (talker) Commands() ([]contracts.Command, error) {
-	read, err := contracts.ParseName("read")
+func (talker) Commands() ([]command.Command, error) {
+	read, err := command.ParseName("read")
 	if err != nil {
 		return nil, err
 	}
-	return []contracts.Command{contracts.Leaf(read, contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+	return []command.Command{command.Leaf(read, contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) {
 		return contracts.DataResult("ok"), nil
 	})}, nil
 }
@@ -61,7 +63,7 @@ func TestContributedCommandsSurviveDegrading(t *testing.T) {
 		t.Fatalf("bind: %v", commands.Refused)
 	}
 
-	if _, ok := gws[0].Gateway.(contracts.CommandSource); ok {
+	if _, ok := gws[0].Gateway.(plugin.CommandSource); ok {
 		t.Fatal("the wrapped gateway is expected to have lost Commands; this test proves nothing otherwise")
 	}
 	if again := plugincmd.Collect(gws); len(again.Families) != 0 || len(again.Refused) != 0 {
@@ -80,7 +82,7 @@ func TestTheOperatorPortSurvivesTheGatewayBinding(t *testing.T) {
 		t.Fatal(commands.Refused)
 	}
 	for index, want := range []bool{true, false} {
-		if _, got := contracts.OperatorPosterOf(gws[index].Gateway); got != want {
+		if _, got := gateway.OperatorPosterOf(gws[index].Gateway); got != want {
 			t.Fatalf("gateway %d: OperatorPosterOf after binding = %v, want %v", index, got, want)
 		}
 	}

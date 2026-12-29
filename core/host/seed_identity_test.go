@@ -11,9 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -22,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"github.com/Herrscherd/herrscher/core/memorylink"
 )
 
@@ -33,8 +33,8 @@ func textDispatch(reg *cli.Registry) daemontest.DispatcherFunc {
 
 type identitySeedBackend struct{}
 
-func (identitySeedBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
-	onEvent(contracts.BackendEvent{Kind: "tool", Tool: "inspect", Detail: "state"})
+func (identitySeedBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
+	onEvent(backend.Event{Kind: "tool", Tool: "inspect", Detail: "state"})
 	return "seeded", nil
 }
 func (identitySeedBackend) Close() error { return nil }
@@ -59,7 +59,7 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 			persists: newPersistWrites(),
 			messages: clitext.NewMessages(),
 			memories: memorylink.NewLocal(clitext.NewMessages()),
-			backend: func(context.Context, state.Session) (contracts.Backend, error) {
+			backend: func(context.Context, state.Session) (backend.Backend, error) {
 				return identitySeedBackend{}, nil
 			},
 			publish: func(_ string, event contracts.Event) { events = append(events, event) },

@@ -7,14 +7,14 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func startTapped(needs driverNeeds) (*live.Session, func() []contracts.Event, context.CancelFunc) {
@@ -44,12 +44,12 @@ func TestTurnSaidOutsideTheBoundChannelsIsNotPostedThere(t *testing.T) {
 		d, tapped, stop := startTapped(driverNeeds{
 			name:      "s1",
 			channel:   "chan-1",
-			following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+			following: followedBy(plugin.GatewaySet{Gateway: a, Reader: a}),
 			link:      bridgelink.New(toBridge, fromBridge),
 		})
 		defer stop()
 
-		if err := d.Engine.Submit(context.Background(), contracts.Inbound{
+		if err := d.Engine.Submit(context.Background(), gateway.Inbound{
 			Author:       "you",
 			Text:         "reprends ici",
 			Conversation: contracts.Conversation{Gateway: "terminal", ID: "chan-1"},
@@ -80,10 +80,10 @@ func TestTurnSaidInABoundChannelIsPostedThere(t *testing.T) {
 		a := &fanRecorder{}
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
+		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 		defer stop()
 
-		if err := d.Engine.Submit(context.Background(), contracts.Inbound{
+		if err := d.Engine.Submit(context.Background(), gateway.Inbound{
 			Author:       "you",
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "rec", ID: "c"},
@@ -144,10 +144,10 @@ func TestTurnWithNoOriginIsPostedToTheBoundChannels(t *testing.T) {
 		a := &fanRecorder{}
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
+		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 		defer stop()
 
-		if err := d.Engine.Submit(context.Background(), contracts.Inbound{Author: "script", Text: "vas-y"}, exchange.Exchange{}, nil); err != nil {
+		if err := d.Engine.Submit(context.Background(), gateway.Inbound{Author: "script", Text: "vas-y"}, exchange.Exchange{}, nil); err != nil {
 			t.Fatalf("submit: %v", err)
 		}
 		<-toBridge

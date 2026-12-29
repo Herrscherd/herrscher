@@ -6,8 +6,9 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -35,8 +36,8 @@ type PreferenceNeeds struct {
 }
 
 // Lang returns the command that sets the language a session speaks.
-func Lang(name func(verb string) contracts.Name, needs PreferenceNeeds) contracts.LeafNode {
-	return contracts.Leaf(name("lang"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func Lang(name func(verb string) command.Name, needs PreferenceNeeds) command.LeafNode {
+	return command.Leaf(name("lang"), contracts.EffectWrite, func(_ context.Context, input command.Input) (contracts.Result, error) {
 		return cli.Data(needs.speak(input.Get(paramName), input.Get(paramLang)))
 	}).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -70,10 +71,10 @@ func (needs PreferenceNeeds) speakLikeOperator(name string) (string, error) {
 }
 
 // Title returns the command that sets the title a session is shown under.
-func Title(name func(verb string) contracts.Name, needs PreferenceNeeds) contracts.LeafNode {
-	return contracts.Leaf(name("set-title"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func Title(name func(verb string) command.Name, needs PreferenceNeeds) command.LeafNode {
+	return command.Leaf(name("set-title"), contracts.EffectWrite, func(_ context.Context, input command.Input) (contracts.Result, error) {
 		return cli.Data(needs.title(input.Get(paramName), input.Get(paramTitle)))
-	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).
+	}).Role(contracts.RoleOperator).Sessions(command.SessionAll).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramTitle, clitext.CmdParamSessionSetTitleTitle, true)
 }
@@ -91,8 +92,8 @@ func (needs PreferenceNeeds) title(name, raw string) (string, error) {
 }
 
 // SetCompact returns the command that sets how full its context is when a session summarises its conversation.
-func SetCompact(name func(verb string) contracts.Name, needs PreferenceNeeds) contracts.LeafNode {
-	return contracts.Leaf(name("set-compact"), contracts.EffectAdmin, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func SetCompact(name func(verb string) command.Name, needs PreferenceNeeds) command.LeafNode {
+	return command.Leaf(name("set-compact"), contracts.EffectAdmin, func(_ context.Context, input command.Input) (contracts.Result, error) {
 		return contracts.Result{}, needs.compactAt(input.Get(paramName), input.Get(paramPercent))
 	}).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -107,7 +108,7 @@ func (needs PreferenceNeeds) compactAt(name, raw string) error {
 	if err != nil {
 		return needs.Messages.CausedFailure(i18n.English, err, clitext.SessionPercent, clitext.Params{"Raw": raw})
 	}
-	if err := contracts.ValidateAutoCompactPercent(percent); err != nil {
+	if err := backend.ValidateAutoCompactPercent(percent); err != nil {
 		return err
 	}
 	return needs.Preferences.CompactAt(name, &percent)

@@ -7,7 +7,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 )
@@ -47,22 +48,22 @@ type pullListing struct {
 	SentInFull   bool       `json:"sentInFull,omitempty"`
 }
 
-func (c commands) projectIssues(name naming) contracts.LeafNode {
+func (c commands) projectIssues(name naming) command.LeafNode {
 	return c.onProject(name(verbProjectIssues), func(ctx context.Context, project, clone string) (any, error) {
 		list, err := c.Desk.ProjectIssues(ctx, clone)
 		return viewOfIssues(list, c.projectTemplate(project)), err
 	})
 }
 
-func (c commands) projectPulls(name naming) contracts.LeafNode {
+func (c commands) projectPulls(name naming) command.LeafNode {
 	return c.onProject(name(verbProjectPulls), func(ctx context.Context, _, clone string) (any, error) {
 		list, err := c.Desk.ProjectPulls(ctx, clone)
 		return viewOfPulls(list), err
 	})
 }
 
-func (c commands) onProject(name contracts.Name, read func(ctx context.Context, project, clone string) (any, error)) contracts.LeafNode {
-	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) onProject(name command.Name, read func(ctx context.Context, project, clone string) (any, error)) command.LeafNode {
+	return command.Leaf(name, contracts.EffectRead, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		clone, err := c.Clone(ctx, input.Get(paramProject), input.Get(paramRepo))
 		if err != nil {
 			return contracts.Result{}, err
@@ -117,7 +118,7 @@ func stampOf(moment time.Time) string {
 	return moment.UTC().Format(time.RFC3339)
 }
 
-func assignedOf(assignees []contracts.ForgeActor, viewer string) assignedView {
+func assignedOf(assignees []forge.Actor, viewer string) assignedView {
 	view := assignedView{Assignees: make([]string, 0, len(assignees))}
 	for _, assignee := range assignees {
 		view.Assignees = append(view.Assignees, assignee.Login)

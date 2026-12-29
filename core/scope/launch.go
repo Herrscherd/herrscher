@@ -7,7 +7,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 )
@@ -115,7 +116,7 @@ func LaunchFrom(ctx context.Context, cfg contracts.PluginConfig) Launch {
 // resolve leaves the session unscoped rather than failing the launch: not
 // learning is a loss, not opening at all is a broken tool.
 func LaunchFromEnv(ctx context.Context) Launch {
-	cfg, err := contracts.Resolve(LaunchSettings(), envx.Getenv)
+	cfg, err := plugin.Resolve(LaunchSettings(), envx.Getenv)
 	if err != nil {
 		return Launch{}
 	}
@@ -124,7 +125,7 @@ func LaunchFromEnv(ctx context.Context) Launch {
 
 // Apply fills in the memory roots on a session spec, and nothing else: none of
 // these fields places the session.
-func (l Launch) Apply(spec *contracts.CreateSession) {
+func (l Launch) Apply(spec *gateway.CreateSession) {
 	spec.MemoryProject = l.Project
 	spec.MemoryAgent = l.Agent
 	spec.ProjectPinned = l.Pinned

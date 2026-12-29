@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
@@ -163,7 +163,7 @@ func (s *Supervisor) remoteEnvBlock(sess Session, remoteDir string) string {
 			env[k] = v
 		}
 	}
-	return contracts.EncodeEnvSetting(env) + "\n"
+	return backend.EncodeEnvSetting(env) + "\n"
 }
 
 func (s *Supervisor) controlPathFor(target string) (string, error) {

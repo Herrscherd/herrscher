@@ -7,9 +7,8 @@ import (
 	"sync"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
@@ -69,7 +68,7 @@ func listenForIssues(ctx context.Context, messages *clitext.Messages, webhook is
 	})
 }
 
-func declaredIssueWebhook() *contracts.IssueWebhook {
+func declaredIssueWebhook() *forge.IssueWebhook {
 	declaration := forgeport.Declaration()
 	if declaration == nil {
 		return nil

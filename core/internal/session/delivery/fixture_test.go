@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 type quietHours struct {
@@ -98,10 +98,10 @@ func (g *noticeGateway) Notify(ctx context.Context, conv contracts.Conversation,
 	return "", nil
 }
 
-func awaitNotice(t *testing.T, gateway *noticeGateway) noticeRecord {
+func awaitNotice(t *testing.T, chatGateway *noticeGateway) noticeRecord {
 	t.Helper()
 	select {
-	case record := <-gateway.delivered:
+	case record := <-chatGateway.delivered:
 		return record
 	case <-time.After(2 * time.Second):
 		t.Fatal("gateway received no notice")
@@ -141,11 +141,11 @@ func accountNotice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
 }
 
-func roomAt(place int, gateway contracts.Gateway) audience.Room {
-	return audience.Room{GatewaySet: contracts.GatewaySet{Gateway: gateway}, Place: place}
+func roomAt(place int, chatGateway gateway.Gateway) audience.Room {
+	return audience.Room{GatewaySet: plugin.GatewaySet{Gateway: chatGateway}, Place: place}
 }
 
-func deliveryIn(hours Quiet, gateways ...contracts.GatewaySet) *Delivery {
+func deliveryIn(hours Quiet, gateways ...plugin.GatewaySet) *Delivery {
 	return New(Needs{
 		Session:  "s1",
 		Audience: audience.New("", audience.Following{Gateways: gateways}),
@@ -158,26 +158,26 @@ func deliveryIn(hours Quiet, gateways ...contracts.GatewaySet) *Delivery {
 	})
 }
 
-func deliveryTo(gateways ...contracts.GatewaySet) *Delivery {
+func deliveryTo(gateways ...plugin.GatewaySet) *Delivery {
 	return deliveryIn(&quietHours{}, gateways...)
 }
 
-func quietDelivery(gateway contracts.Gateway) (*Delivery, *quietHours) {
+func quietDelivery(chatGateway gateway.Gateway) (*Delivery, *quietHours) {
 	hours := &quietHours{running: true}
-	return deliveryIn(hours, contracts.GatewaySet{Gateway: gateway}), hours
+	return deliveryIn(hours, plugin.GatewaySet{Gateway: chatGateway}), hours
 }
 
-func follow(delivery *Delivery, gateways ...contracts.GatewaySet) {
+func follow(delivery *Delivery, gateways ...plugin.GatewaySet) {
 	delivery.needs.Audience.Bind(audience.Following{Gateways: gateways})
 	delivery.Followed()
 }
 
-func unfollow(delivery *Delivery, gone contracts.Gateway) {
+func unfollow(delivery *Delivery, gone gateway.Gateway) {
 	rooms := delivery.needs.Audience.Rooms(audience.Agreement)
-	staying := make([]contracts.GatewaySet, 0, len(rooms)+1)
+	staying := make([]plugin.GatewaySet, 0, len(rooms)+1)
 	for _, room := range rooms {
 		staying = append(staying, room.GatewaySet)
 	}
-	delivery.needs.Audience.Bind(audience.Following{Gateways: append(staying, contracts.GatewaySet{Gateway: gone})})
+	delivery.needs.Audience.Bind(audience.Following{Gateways: append(staying, plugin.GatewaySet{Gateway: gone})})
 	delivery.needs.Audience.Bind(audience.Following{Gateways: staying})
 }

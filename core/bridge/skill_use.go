@@ -3,14 +3,14 @@ package bridge
 import (
 	"context"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 type skillUser interface {
 	SkillUsed(ctx context.Context, names []string)
 }
 
-func reportSkillUse(ctx context.Context, orch contracts.Orchestrator, names []string) {
+func reportSkillUse(ctx context.Context, orch memory.Orchestrator, names []string) {
 	if len(names) == 0 {
 		return
 	}

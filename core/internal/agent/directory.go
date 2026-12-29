@@ -7,8 +7,7 @@ import (
 	"sync"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
 )
 
@@ -35,7 +34,7 @@ type Directory struct {
 
 type voiceRule struct {
 	agent    string
-	reply    contracts.ReplyRule
+	reply    gateway.ReplyRule
 	channels []Channel
 }
 
@@ -76,27 +75,27 @@ func tokensOf(environ []string) map[string]string {
 // AgentVoices lists every agent with how it speaks on the gateway of that kind,
 // sorted by agent name. An agent whose rules cannot be read is listed as never
 // answering. A bot token shared by two agents is given to neither of them.
-func (d *Directory) AgentVoices(gateway string) []contracts.AgentVoice {
+func (d *Directory) AgentVoices(gatewayKind string) []gateway.AgentVoice {
 	if d == nil {
 		return nil
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	rules := d.currentLocked()
-	botRules := d.botRulesLocked(gateway, rules)
-	voices := make([]contracts.AgentVoice, 0, len(rules))
+	botRules := d.botRulesLocked(gatewayKind, rules)
+	voices := make([]gateway.AgentVoice, 0, len(rules))
 	for _, rule := range rules {
 		bot := botRules[rule.agent]
-		voices = append(voices, contracts.AgentVoice{
+		voices = append(voices, gateway.AgentVoice{
 			Agent:    rule.agent,
-			Token:    d.tokenLocked(gateway, rule.agent, rules),
+			Token:    d.tokenLocked(gatewayKind, rule.agent, rules),
 			Reply:    rule.reply,
-			Channels: channelsOn(gateway, rule.channels),
+			Channels: channelsOn(gatewayKind, rule.channels),
 			Paused:   !bot.Active,
 			Ignores:  bot.Ignores(),
 		})
 	}
-	slices.SortFunc(voices, func(a, b contracts.AgentVoice) int { return strings.Compare(a.Agent, b.Agent) })
+	slices.SortFunc(voices, func(a, b gateway.AgentVoice) int { return strings.Compare(a.Agent, b.Agent) })
 	return voices
 }
 
@@ -113,13 +112,13 @@ func (d *Directory) InvalidateVoices() {
 
 // HasToken reports whether an agent has its own bot token on the gateway of
 // that kind. The token itself is never returned.
-func (d *Directory) HasToken(gateway, agent string) bool {
+func (d *Directory) HasToken(gatewayKind, agent string) bool {
 	if d == nil {
 		return false
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.tokenLocked(gateway, agent, d.currentLocked()).Valid()
+	return d.tokenLocked(gatewayKind, agent, d.currentLocked()).Valid()
 }
 
 // HeldGateways lists the sorted gateway kinds holding a stored bot token for an agent.
@@ -138,29 +137,29 @@ func (d *Directory) HeldGateways(agent string) []string {
 	return kinds
 }
 
-func (d *Directory) tokenLocked(gateway, agent string, rules []voiceRule) contracts.BotToken {
-	key := BotTokenKey(gateway, agent)
+func (d *Directory) tokenLocked(gatewayKind, agent string, rules []voiceRule) gateway.BotToken {
+	key := BotTokenKey(gatewayKind, agent)
 	secret, ok := d.tokens[key]
 	if !ok {
-		return contracts.BotToken{}
+		return gateway.BotToken{}
 	}
-	if d.sharedLocked(gateway, key, rules) {
-		return contracts.BotToken{}
+	if d.sharedLocked(gatewayKind, key, rules) {
+		return gateway.BotToken{}
 	}
-	token, err := contracts.NewBotToken(secret)
+	token, err := gateway.NewBotToken(secret)
 	if err != nil {
 		if d.firstTime("token:" + key) {
 			d.log.Warn("bot token refused, the agent speaks as the gateway's own bot", "key", key, "reason", "invalid bot token")
 		}
-		return contracts.BotToken{}
+		return gateway.BotToken{}
 	}
 	return token
 }
 
-func (d *Directory) sharedLocked(gateway, key string, rules []voiceRule) bool {
+func (d *Directory) sharedLocked(gatewayKind, key string, rules []voiceRule) bool {
 	holders := 0
 	for _, rule := range rules {
-		if BotTokenKey(gateway, rule.agent) == key {
+		if BotTokenKey(gatewayKind, rule.agent) == key {
 			holders++
 		}
 	}
@@ -184,23 +183,23 @@ func (d *Directory) currentLocked() []voiceRule {
 	return d.rules
 }
 
-func (d *Directory) botRulesLocked(gateway string, rules []voiceRule) map[string]bots.Rule {
+func (d *Directory) botRulesLocked(gatewayKind string, rules []voiceRule) map[string]bots.Rule {
 	now := d.now()
-	if snapshot, held := d.bots[gateway]; held && now.Sub(snapshot.loadedAt) < d.ttl {
+	if snapshot, held := d.bots[gatewayKind]; held && now.Sub(snapshot.loadedAt) < d.ttl {
 		return snapshot.rules
 	}
 	read := make(map[string]bots.Rule, len(rules))
 	for _, rule := range rules {
-		bot, err := d.store.BotRule(rule.agent, gateway)
+		bot, err := d.store.BotRule(rule.agent, gatewayKind)
 		if err != nil {
-			if d.firstTime("bot:" + rule.agent + "\x00" + gateway + err.Error()) {
-				d.log.Warn("agent bot rule unreadable, the agent is treated as paused", "agent", rule.agent, "gateway", gateway, "err", err)
+			if d.firstTime("bot:" + rule.agent + "\x00" + gatewayKind + err.Error()) {
+				d.log.Warn("agent bot rule unreadable, the agent is treated as paused", "agent", rule.agent, "gateway", gatewayKind, "err", err)
 			}
 			bot = bots.Rule{}
 		}
 		read[rule.agent] = bot
 	}
-	d.bots[gateway] = botSnapshot{loadedAt: now, rules: read}
+	d.bots[gatewayKind] = botSnapshot{loadedAt: now, rules: read}
 	return read
 }
 
@@ -225,14 +224,14 @@ func (d *Directory) ruleOf(name string) voiceRule {
 		if d.firstTime("reply:" + name + err.Error()) {
 			d.log.Warn("agent reply rule unreadable, the agent is treated as never", "agent", name, "err", err)
 		}
-		return voiceRule{agent: name, reply: contracts.ReplyNever}
+		return voiceRule{agent: name, reply: gateway.ReplyNever}
 	}
 	channels, err := d.store.Channels(name)
 	if err != nil {
 		if d.firstTime("channels:" + name + err.Error()) {
 			d.log.Warn("agent channels unreadable, the agent is treated as never", "agent", name, "err", err)
 		}
-		return voiceRule{agent: name, reply: contracts.ReplyNever}
+		return voiceRule{agent: name, reply: gateway.ReplyNever}
 	}
 	return voiceRule{agent: name, reply: reply, channels: channels}
 }
@@ -245,10 +244,10 @@ func (d *Directory) firstTime(key string) bool {
 	return true
 }
 
-func channelsOn(gateway string, channels []Channel) []string {
+func channelsOn(gatewayKind string, channels []Channel) []string {
 	out := make([]string, 0, len(channels))
 	for _, channel := range channels {
-		if channel.Gateway == gateway {
+		if channel.Gateway == gatewayKind {
 			out = append(out, channel.Conversation)
 		}
 	}

@@ -7,22 +7,22 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsmemory "github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 )
 
 type readOnlyMemory struct {
-	contracts.Memory
+	contractsmemory.Memory
 
-	found    []contracts.Node
+	found    []contractsmemory.Node
 	recorded []string
 }
 
-func (m *readOnlyMemory) Search(context.Context, contracts.Query) ([]contracts.Node, error) {
+func (m *readOnlyMemory) Search(context.Context, contractsmemory.Query) ([]contractsmemory.Node, error) {
 	return m.found, nil
 }
 
-func (m *readOnlyMemory) Record(_ context.Context, node contracts.Node) error {
+func (m *readOnlyMemory) Record(_ context.Context, node contractsmemory.Node) error {
 	m.recorded = append(m.recorded, node.Key)
 	return nil
 }
@@ -47,11 +47,11 @@ func shelfOver(ledger *heldLedger) *memory.Shelf {
 }
 
 func TestTheListIsCutOnceFilteredAndCarriesTheCounts(t *testing.T) {
-	held := &readOnlyMemory{found: []contracts.Node{
-		{Key: "agents/amy/skills/greet", Kind: contracts.KindSkill},
-		{Key: "projects/shop", Kind: contracts.KindProject},
-		{Key: "orgs/acme", Kind: contracts.KindOrganization},
-		{Key: "agents/bob", Kind: contracts.KindDecision},
+	held := &readOnlyMemory{found: []contractsmemory.Node{
+		{Key: "agents/amy/skills/greet", Kind: contractsmemory.KindSkill},
+		{Key: "projects/shop", Kind: contractsmemory.KindProject},
+		{Key: "orgs/acme", Kind: contractsmemory.KindOrganization},
+		{Key: "agents/bob", Kind: contractsmemory.KindDecision},
 	}}
 	ledger := &heldLedger{counts: memory.Counts{Counted: true, Memories: map[string]memory.Tally{"agents/bob": {Recalls: 3}}}}
 	listed, err := shelfOver(ledger).List(t.Context(), held, 1)
@@ -67,7 +67,7 @@ func TestTheListIsCutOnceFilteredAndCarriesTheCounts(t *testing.T) {
 }
 
 func TestAnUnreadableLedgerLeavesTheCountsUnknown(t *testing.T) {
-	held := &readOnlyMemory{found: []contracts.Node{{Key: "agents/bob", Kind: contracts.KindDecision}}}
+	held := &readOnlyMemory{found: []contractsmemory.Node{{Key: "agents/bob", Kind: contractsmemory.KindDecision}}}
 	listed, err := shelfOver(&heldLedger{down: true}).List(t.Context(), held, 10)
 	if err != nil || !listed.Uncounted || len(listed.Memories) != 1 || listed.Memories[0].Recalled != nil {
 		t.Fatalf("listing = %+v, %v, want the memory with an unknown count", listed, err)
@@ -76,10 +76,10 @@ func TestAnUnreadableLedgerLeavesTheCountsUnknown(t *testing.T) {
 
 func TestOnlyAMemoryKindIsRecorded(t *testing.T) {
 	held, shelf := &readOnlyMemory{}, shelfOver(&heldLedger{})
-	if err := shelf.Record(t.Context(), held, contracts.Node{Key: "a", Kind: "skill"}); !errors.Is(err, memory.ErrUnknownKind) {
+	if err := shelf.Record(t.Context(), held, contractsmemory.Node{Key: "a", Kind: "skill"}); !errors.Is(err, memory.ErrUnknownKind) {
 		t.Fatalf("Record of a skill = %v, want ErrUnknownKind", err)
 	}
-	if err := shelf.Record(t.Context(), held, contracts.Node{Key: "b", Kind: contracts.KindDecision}); err != nil {
+	if err := shelf.Record(t.Context(), held, contractsmemory.Node{Key: "b", Kind: contractsmemory.KindDecision}); err != nil {
 		t.Fatalf("Record of a decision: %v", err)
 	}
 	if !slices.Equal(held.recorded, []string{"b"}) {

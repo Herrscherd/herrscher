@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -19,7 +20,7 @@ type hostAccountsView struct {
 
 type accountsView []hostAccountsView
 
-func (c commands) accountsRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) accountsRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name := nameOf(input)
 	if name == "" {
 		return contracts.DataResult(c.accountsViewOf(c.Desk.Accounts(ctx))), nil

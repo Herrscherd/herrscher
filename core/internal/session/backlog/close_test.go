@@ -112,7 +112,7 @@ func TestAMessageFromASessionIsAbandonedOnTheScreensOnly(t *testing.T) {
 func TestOnlyAMessageIsAnnouncedAsRefused(t *testing.T) {
 	fx := newFixture()
 	pick := input("pick")
-	pick.Event.T = contracts.EventPick
+	pick.Event.Body = contracts.PickEvent{}
 	fx.Refuse(pick)
 	fx.Refuse(input("message"))
 	expectTexts(t, "refused", fx.screen.announced(contracts.EventAbandoned), "message")

@@ -1,6 +1,7 @@
 package bridgelink
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -153,14 +154,14 @@ func TestTheLinkIsCarriedOverEachConnectionInTurn(t *testing.T) {
 		if !link.Send(t.Context(), contracts.Event{Body: contracts.InputEvent{Text: text}}) {
 			t.Fatalf("the %s bridge hung up before it took the event", text)
 		}
-		if event := awaitEvent(t, events); event.Text != text {
-			t.Fatalf("bridge heard %q, want %q", event.Text, text)
+		if event := awaitEvent(t, events); eventview.Of(event).Text != text {
+			t.Fatalf("bridge heard %q, want %q", eventview.Of(event).Text, text)
 		}
 		if err := conn.Write(contracts.Event{Body: contracts.ReplyEvent{Text: text}}); err != nil {
 			t.Fatal(err)
 		}
-		if frame := awaitEvent(t, link.Frames()); frame.Text != text {
-			t.Fatalf("session heard %q, want %q", frame.Text, text)
+		if frame := awaitEvent(t, link.Frames()); eventview.Of(frame).Text != text {
+			t.Fatalf("session heard %q, want %q", eventview.Of(frame).Text, text)
 		}
 		obs.CloseRead(conn)
 		select {

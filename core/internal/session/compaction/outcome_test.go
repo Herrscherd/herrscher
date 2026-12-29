@@ -1,6 +1,7 @@
 package compaction
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"fmt"
@@ -134,10 +135,10 @@ func TestADeliverableNoticeIsNotifiedBesideTheDoneEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fallback.Notice == nil || fixture.voice.fallbacks[0].Tokens != 20_000 {
+	if fallback.Notice == nil || eventview.Of(fixture.voice.fallbacks[0]).Tokens != 20_000 {
 		t.Fatalf("fallback = %+v, want the notice and the figures", fixture.voice.fallbacks[0])
 	}
-	if done := fixture.onlyDone(t); done.Text != "" || done.Tokens != 20_000 {
+	if done := fixture.onlyDone(t); eventview.Of(done).Text != "" || eventview.Of(done).Tokens != 20_000 {
 		t.Fatalf("done event = %+v, want the figures without the note", done)
 	}
 }
@@ -175,7 +176,7 @@ func TestTheProgressOfAStageIsSaid(t *testing.T) {
 	report := fixture.progress(t.Context())
 	report(contracts.BackendEvent{})
 	report(contracts.BackendEvent{Detail: "reading"})
-	if said := fixture.voice.of(contracts.EventStatus); len(said) != 1 || said[0].Text != "reading" {
+	if said := fixture.voice.of(contracts.EventStatus); len(said) != 1 || eventview.Of(said[0]).Text != "reading" {
 		t.Fatalf("status events = %+v, want the one with a detail", said)
 	}
 }

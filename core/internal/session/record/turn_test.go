@@ -1,6 +1,7 @@
 package record
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"slices"
@@ -22,7 +23,7 @@ func TestATurnIsMarkedBeforeItsMessageAndSettledAfterItsReply(t *testing.T) {
 	turn := fx.Open(t.Context(), Prompt{TurnID: "t1", Text: "bonjour"})
 	turn.Begin()
 	done := reply("salut")
-	done.Resume = "token"
+	eventview.Of(done).Resume = "token"
 	fx.finish(t.Context(), turn, done)
 	fx.expectSteps(t, "opened t1 bonjour", "message", "traced", "finished t1 token", "spent", stepReply, stepSettled)
 }
@@ -53,7 +54,7 @@ func TestAReplyKeepsWhatTheTurnUsed(t *testing.T) {
 	turn.Observe(toolCall("a", contracts.ToolCallSucceeded))
 	fx.now = fx.now.Add(3 * time.Second)
 	event := reply("salut")
-	event.TokensIn, event.Tokens, event.CacheRead, event.CacheCreate = 1000, 20, 30, 40
+	eventview.Of(event).TokensIn, eventview.Of(event).Tokens, eventview.Of(event).CacheRead, eventview.Of(event).CacheCreate = 1000, 20, 30, 40
 	event = turn.End(t.Context(), event)
 	turn.Reply(t.Context(), event, "salut !")
 
@@ -80,7 +81,7 @@ func TestTheContextOfASilentTurnIsReadOnItsLastEvent(t *testing.T) {
 	fx := newFixture()
 	turn := fx.Pick("t1")
 	event := reply("salut")
-	event.TokensIn, event.CacheRead = 10, 5
+	eventview.Of(event).TokensIn, eventview.Of(event).CacheRead = 10, 5
 	fx.finish(t.Context(), turn, event)
 	if turn.Context() != 15 {
 		t.Fatalf("context = %d, want 15", turn.Context())
@@ -122,11 +123,11 @@ func TestATurnIsSettledOnlyOnceItsLinesAreWritten(t *testing.T) {
 				return nil
 			}
 			event := reply(tc.text)
-			event.Outcome = tc.outcome
+			eventview.Of(event).Outcome = tc.outcome
 			event = fx.Pick("t1").End(t.Context(), event)
 			fx.steps = nil
 			turn := fx.Pick("t1")
-			turn.Reply(t.Context(), event, event.Text)
+			turn.Reply(t.Context(), event, eventview.Of(event).Text)
 			fx.expectSteps(t, append([]string{"spent"}, tc.want...)...)
 		})
 	}
@@ -135,7 +136,7 @@ func TestATurnIsSettledOnlyOnceItsLinesAreWritten(t *testing.T) {
 func TestAnInterruptedTurnMarksItsTokenAsInterrupted(t *testing.T) {
 	fx := newFixture()
 	event := reply("demi")
-	event.Outcome, event.Resume = contracts.TurnInterrupted, "token"
+	eventview.Of(event).Outcome, eventview.Of(event).Resume = contracts.TurnInterrupted, "token"
 	fx.Pick("t1").End(t.Context(), event)
 	fx.expectSteps(t, "traced", "interrupted t1 token")
 }

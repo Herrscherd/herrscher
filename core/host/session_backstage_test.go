@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"testing"
@@ -72,7 +73,7 @@ func TestOperatorMessageStillReachesGateways(t *testing.T) {
 
 func hasHumanText(events []contracts.Event, text string) bool {
 	for i := range events {
-		if events[i].Body.Type() == contracts.EventHuman && events[i].Text == text {
+		if events[i].Body.Type() == contracts.EventHuman && eventview.Of(events[i]).Text == text {
 			return true
 		}
 	}

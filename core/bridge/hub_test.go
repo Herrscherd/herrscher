@@ -43,13 +43,8 @@ func TestRunHubReplyCarriesCost(t *testing.T) {
 	runHubTurns(context.Background(), testLogger(), in, sink, fakeBackend{reply: "ok", cost: 0.0042})
 
 	last := sink.events[len(sink.events)-1]
-	if last.Body.Type() != contracts.EventReply || !last.Done || last.Cost != 0.0042 {
+	if last.Body.Type() != contracts.EventReply || !isDone(last) || spendOf(last).Cost != 0.0042 {
 		t.Fatalf("reply must carry cost 0.0042; got %+v", last)
-	}
-	for _, e := range sink.events {
-		if e.T == backendKindResult {
-			t.Fatalf("result event must not be forwarded over the bus; got %+v", e)
-		}
 	}
 }
 
@@ -98,14 +93,14 @@ func TestRunOneTurn_StampsTokens(t *testing.T) {
 	var chunkTokens int
 	for _, e := range sink.events {
 		if e.Body.Type() == contracts.EventChunk {
-			chunkTokens = e.Tokens
+			chunkTokens = spendOf(e).Tokens
 		}
 	}
 	if chunkTokens != 20 {
 		t.Fatalf("chunk should carry live tokens 20; got %d", chunkTokens)
 	}
 	last := sink.events[len(sink.events)-1]
-	if last.Body.Type() != contracts.EventReply || last.Tokens != 55 {
+	if last.Body.Type() != contracts.EventReply || spendOf(last).Tokens != 55 {
 		t.Fatalf("reply must carry final tokens 55; got %+v", last)
 	}
 }
@@ -133,14 +128,14 @@ func TestRunOneTurn_AccumulatesUsageAcrossMessages(t *testing.T) {
 	var chunks []int
 	for _, e := range sink.events {
 		if e.Body.Type() == contracts.EventChunk {
-			chunks = append(chunks, e.Tokens)
+			chunks = append(chunks, spendOf(e).Tokens)
 		}
 	}
 	if want := []int{20, 40, 60}; !slices.Equal(chunks, want) {
 		t.Fatalf("live output tokens = %v, want %v (a running sum)", chunks, want)
 	}
 	last := sink.events[len(sink.events)-1]
-	if last.Body.Type() != contracts.EventReply || last.Tokens != 60 || last.TokensIn != 300 {
+	if last.Body.Type() != contracts.EventReply || spendOf(last).Tokens != 60 || spendOf(last).TokensIn != 300 {
 		t.Fatalf("reply must carry the result's authoritative totals, not the sum; got %+v", last)
 	}
 }
@@ -164,7 +159,7 @@ func TestRunOneTurn_StampsTokenBreakdown(t *testing.T) {
 	runHubTurns(context.Background(), testLogger(), in, sink, cacheBackend{reply: "done"})
 
 	last := sink.events[len(sink.events)-1]
-	if last.Body.Type() != contracts.EventReply || last.TokensIn != 30 || last.CacheRead != 12 || last.CacheCreate != 3 {
+	if last.Body.Type() != contracts.EventReply || spendOf(last).TokensIn != 30 || spendOf(last).CacheRead != 12 || spendOf(last).CacheCreate != 3 {
 		t.Fatalf("reply must carry token breakdown; got %+v", last)
 	}
 }
@@ -201,11 +196,11 @@ func TestInbound_InterruptCancelsTurn(t *testing.T) {
 		t.Fatal("interrupt did not cancel the in-flight turn")
 	}
 	last := sink.events[len(sink.events)-1]
-	if last.Body.Type() != contracts.EventReply || !last.Done {
+	if last.Body.Type() != contracts.EventReply || !isDone(last) {
 		t.Fatalf("interrupted turn must still emit reply{done}; got %+v", last)
 	}
-	if last.Outcome != contracts.TurnInterrupted {
-		t.Fatalf("an interrupted turn must carry the interrupted outcome; got %q", last.Outcome)
+	if bodyAs[contracts.ReplyEvent](last).Outcome != contracts.TurnInterrupted {
+		t.Fatalf("an interrupted turn must carry the interrupted outcome; got %q", bodyAs[contracts.ReplyEvent](last).Outcome)
 	}
 }
 
@@ -241,23 +236,23 @@ func TestInterruptKeepsPartialOutput(t *testing.T) {
 	}
 
 	last := sink.events[len(sink.events)-1]
-	if !strings.Contains(last.Text, "half a thought") {
-		t.Fatalf("partial output must survive the interrupt; got %q", last.Text)
+	if !strings.Contains(textOf(last), "half a thought") {
+		t.Fatalf("partial output must survive the interrupt; got %q", textOf(last))
 	}
-	if last.Outcome != contracts.TurnInterrupted {
-		t.Fatalf("a cut-short reply must carry the interrupted outcome; got %q", last.Outcome)
+	if bodyAs[contracts.ReplyEvent](last).Outcome != contracts.TurnInterrupted {
+		t.Fatalf("a cut-short reply must carry the interrupted outcome; got %q", bodyAs[contracts.ReplyEvent](last).Outcome)
 	}
 }
 
 func TestBackendFailureStillReadsAsAFailure(t *testing.T) {
 	sink := &recordSink{}
-	err := runOneTurn(context.Background(), sink, errBackend{}, nil, contracts.Event{Body: contracts.InputEvent{Text: "go"}}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
+	err := runOneTurn(context.Background(), sink, errBackend{}, nil, contracts.Event{Body: contracts.InputEvent{Text: "go"}}, contracts.InputEvent{Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0)
 	if _, failed := errors.AsType[*TurnFailedError](err); !failed {
 		t.Fatalf("got %v, want a *TurnFailedError", err)
 	}
 	last := sink.events[len(sink.events)-1]
-	if !strings.HasPrefix(last.Text, errPrefix) {
-		t.Fatalf("an uninterrupted failure must keep its banner; got %q", last.Text)
+	if !strings.HasPrefix(textOf(last), errPrefix) {
+		t.Fatalf("an uninterrupted failure must keep its banner; got %q", textOf(last))
 	}
 }
 
@@ -289,13 +284,15 @@ func TestRunHubOneTurn(t *testing.T) {
 			t.Errorf("event %d = %+v, want %+v", i, sink.events[i], want[i])
 		}
 	}
-	if reply := sink.events[1]; reply.Summary == nil || reply.Summary.DurationMs == nil {
-		t.Fatalf("the reply closing the turn carries no summary duration: %+v", reply.Summary)
+	if reply := sink.events[1]; bodyAs[contracts.ReplyEvent](reply).Summary == nil || bodyAs[contracts.ReplyEvent](reply).Summary.DurationMs == nil {
+		t.Fatalf("the reply closing the turn carries no summary duration: %+v", bodyAs[contracts.ReplyEvent](reply).Summary)
 	}
 }
 
 func withoutSummary(event contracts.Event) contracts.Event {
-	event.Summary = nil
+	reply := bodyAs[contracts.ReplyEvent](event)
+	reply.Summary = nil
+	event.Body = reply
 	return event
 }
 
@@ -312,7 +309,7 @@ func TestRunHubTurnEventsPreserveInputIdentity(t *testing.T) {
 	}
 	for _, event := range sink.events {
 		if event.SessionIncarnation != "incarnation-a" || event.TurnID != "turn-a" || event.Agent != "reviewer" {
-			t.Fatalf("%s lost input identity: %+v", event.T, event)
+			t.Fatalf("%s lost input identity: %+v", event.Body.Type(), event)
 		}
 	}
 }
@@ -354,7 +351,7 @@ func TestRunHubBackendStreamLossAbandonsTurnThenContinues(t *testing.T) {
 
 	var dones []contracts.Event
 	for _, e := range sink.events {
-		if e.Body.Type() == contracts.EventReply && e.Done {
+		if e.Body.Type() == contracts.EventReply && isDone(e) {
 			dones = append(dones, e)
 		}
 	}
@@ -364,8 +361,8 @@ func TestRunHubBackendStreamLossAbandonsTurnThenContinues(t *testing.T) {
 	if be.calls != 2 {
 		t.Fatalf("second input must reach the recovered backend; got %d Respond calls", be.calls)
 	}
-	if dones[1].Text != "second ok" {
-		t.Fatalf("second turn reply = %q, want %q", dones[1].Text, "second ok")
+	if textOf(dones[1]) != "second ok" {
+		t.Fatalf("second turn reply = %q, want %q", textOf(dones[1]), "second ok")
 	}
 }
 
@@ -424,12 +421,10 @@ func TestRunUntilClosedAnswersOnlyTheInputAfterControlFrames(t *testing.T) {
 	}
 }
 
-const unknownEventType = "mystery"
-
 func TestBridgeIgnoresUnknownFrameTypes(t *testing.T) {
 	in := make(chan contracts.Event, 3)
 	be := &captureBackend{reply: "ok"}
-	in <- contracts.Event{T: unknownEventType, Text: "not a turn"}
+	in <- contracts.Event{}
 	in <- contracts.Event{Body: contracts.InputEvent{Text: "bonjour"}}
 	close(in)
 

@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"testing"
 	"time"
 
@@ -82,7 +83,7 @@ func (a standInAgent) neverHears(t *testing.T, d *live.Session, item backlog.Ite
 		t.Fatal(err)
 	}
 	awaitSignal(t, pollEvery(t, time.Millisecond), "the message is abandoned", func() bool {
-		return hasAbandonedEvent(tap.snapshot(), item.Event.Text)
+		return hasAbandonedEvent(tap.snapshot(), eventview.Of(item.Event).Text)
 	})
 	stop()
 	if heard := len(a.heard); heard != 0 {

@@ -1,6 +1,7 @@
 package live
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"log/slog"
 	"strconv"
@@ -233,8 +234,8 @@ func (fx *fixture) hears(t *testing.T, text string) {
 	t.Helper()
 	select {
 	case event := <-fx.heard:
-		if event.Body.Type() != contracts.EventInput || event.Text != text {
-			t.Fatalf("the agent heard %s %q, want the message %q", event.T, event.Text, text)
+		if event.Body.Type() != contracts.EventInput || eventview.Of(event).Text != text {
+			t.Fatalf("the agent heard %s %q, want the message %q", event.T, eventview.Of(event).Text, text)
 		}
 	default:
 		t.Fatalf("the agent heard nothing, want %q", text)
@@ -254,7 +255,7 @@ func textsOf(events []contracts.Event, kind string) []string {
 	var texts []string
 	for index := range events {
 		if events[index].T == kind {
-			texts = append(texts, events[index].Text)
+			texts = append(texts, eventview.Of(events[index]).Text)
 		}
 	}
 	return texts

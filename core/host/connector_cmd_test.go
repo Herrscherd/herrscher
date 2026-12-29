@@ -3,6 +3,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"io"
@@ -271,7 +272,7 @@ func (g *plainGateway) Menu(context.Context, contracts.Conversation, contracts.M
 func (g *plainGateway) EmitTo(_ contracts.Conversation, event contracts.Event) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.emitted = append(g.emitted, event.Text)
+	g.emitted = append(g.emitted, eventview.Of(event).Text)
 	g.signalLocked()
 }
 

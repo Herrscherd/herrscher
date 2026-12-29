@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"io"
@@ -125,7 +126,7 @@ func TestDriverFanOutToAllBoundGateways(t *testing.T) {
 		synctest.Wait()
 		select {
 		case in := <-toBridge:
-			if in.Body.Type() != contracts.EventInput || in.Text != "hello" {
+			if in.Body.Type() != contracts.EventInput || eventview.Of(in).Text != "hello" {
 				t.Fatalf("driver wrote %+v, want input/hello", in)
 			}
 		default:
@@ -223,7 +224,7 @@ func TestDriverNonEventSinkPostsOnlyFinalReply(t *testing.T) {
 		defer cancel()
 		startDriver(ctx, t, d)
 
-		if got := <-toBridge; got.Body.Type() != contracts.EventInput || got.Text != "hello" {
+		if got := <-toBridge; got.Body.Type() != contracts.EventInput || eventview.Of(got).Text != "hello" {
 			t.Fatalf("driver wrote %+v, want input/hello", got)
 		}
 		fromBridge <- contracts.Event{Body: contracts.StatusTextEvent{Text: "running"}}
@@ -274,11 +275,11 @@ func TestDriverResolvesAttachmentsOntoInput(t *testing.T) {
 	startDriver(ctx, t, d)
 
 	got := <-toBridge
-	if got.Body.Type() != contracts.EventInput || got.Text != "look" {
+	if got.Body.Type() != contracts.EventInput || eventview.Of(got).Text != "look" {
 		t.Fatalf("want input/look, got %+v", got)
 	}
-	if len(got.Attachments) != 1 || got.Attachments[0] != img {
-		t.Fatalf("input must carry the resolved attachment path %q, got %v", img, got.Attachments)
+	if len(eventview.Of(got).Attachments) != 1 || eventview.Of(got).Attachments[0] != img {
+		t.Fatalf("input must carry the resolved attachment path %q, got %v", img, eventview.Of(got).Attachments)
 	}
 }
 
@@ -301,7 +302,7 @@ func TestDriverEmitsAbandonedOnHangup(t *testing.T) {
 		defer cancel()
 		startDriver(ctx, t, d)
 
-		if got := <-toBridge; got.Body.Type() != contracts.EventInput || got.Text != "hello" {
+		if got := <-toBridge; got.Body.Type() != contracts.EventInput || eventview.Of(got).Text != "hello" {
 			t.Fatalf("driver wrote %+v, want input/hello", got)
 		}
 		link.HangUp()
@@ -392,7 +393,7 @@ func TestSeedEnqueuesInput(t *testing.T) {
 		t.Fatal("Seed should return true for a live session")
 	}
 	if q, ok := d.Backlog.Next(); ok {
-		if q.Event.Body.Type() != contracts.EventInput || q.Event.Text != "finir le module" || q.Event.Who != "handoff" {
+		if q.Event.Body.Type() != contracts.EventInput || eventview.Of(q.Event).Text != "finir le module" || eventview.Of(q.Event).Who != "handoff" {
 			t.Fatalf("unexpected frame: %+v", q.Event)
 		}
 	} else {
@@ -485,7 +486,7 @@ func TestDriverFIFOSerializesTurns(t *testing.T) {
 		defer cancel()
 		startDriver(ctx, t, d)
 
-		if got := <-toBridge; got.Text != "first" {
+		if got := <-toBridge; eventview.Of(got).Text != "first" {
 			t.Fatalf("first frame = %+v", got)
 		}
 		synctest.Wait()
@@ -495,7 +496,7 @@ func TestDriverFIFOSerializesTurns(t *testing.T) {
 		default:
 		}
 		fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "r1"}}
-		if got := <-toBridge; got.Text != "second" {
+		if got := <-toBridge; eventview.Of(got).Text != "second" {
 			t.Fatalf("second frame = %+v, want second after reply{done}", got)
 		}
 	})
@@ -520,7 +521,7 @@ func TestDriverResetMidTurnDoesNotEndTurn(t *testing.T) {
 		defer cancel()
 		startDriver(ctx, t, d)
 
-		if got := <-toBridge; got.Text != "first" {
+		if got := <-toBridge; eventview.Of(got).Text != "first" {
 			t.Fatalf("first frame = %+v", got)
 		}
 
@@ -543,7 +544,7 @@ func TestDriverResetMidTurnDoesNotEndTurn(t *testing.T) {
 		}
 
 		fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "r1"}}
-		if got := <-toBridge; got.Text != "second" {
+		if got := <-toBridge; eventview.Of(got).Text != "second" {
 			t.Fatalf("second frame = %+v, want second after reply{done}", got)
 		}
 	})
@@ -640,7 +641,7 @@ func gotInput(t *testing.T, c *control.Conn, want string) {
 	go func() {
 		obs.LogCleanup(c.Scan(func(e contracts.Event) error {
 			if e.Body.Type() == contracts.EventInput {
-				got <- e.Text
+				got <- eventview.Of(e).Text
 				return errStopScan
 			}
 			return nil
@@ -715,7 +716,7 @@ func TestSubmitEnqueuesAnInputFrame(t *testing.T) {
 		t.Fatal("Submit reported no live session for a registered driver")
 	}
 	if q, ok := d.Backlog.Next(); ok {
-		if q.Event.Body.Type() != contracts.EventInput || q.Event.Who != "leo" || q.Event.Text != "fix the login bug" {
+		if q.Event.Body.Type() != contracts.EventInput || eventview.Of(q.Event).Who != "leo" || eventview.Of(q.Event).Text != "fix the login bug" {
 			t.Fatalf("queued %+v, want an input frame from leo", q.Event)
 		}
 	} else {

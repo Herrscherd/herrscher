@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"bytes"
 	"context"
 	"fmt"
@@ -111,7 +112,7 @@ func TestMaximumPruneFrameFitsTheControlWire(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("ScanEvents: %v, the frame does not fit the control line", err)
 	}
-	if len(read) != 1 || read[0].Text != frame.Text {
+	if len(read) != 1 || eventview.Of(read[0]).Text != frame.Text {
 		t.Fatalf("read %d events, want the prune frame back intact", len(read))
 	}
 }
@@ -145,7 +146,7 @@ func TestChunkLimitFrameFitsTheControlWire(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("ScanEvents: %v, the heaviest prune frame does not fit the control line", err)
 	}
-	if len(read) != 1 || read[0].Text != frame.Text {
+	if len(read) != 1 || eventview.Of(read[0]).Text != frame.Text {
 		t.Fatalf("read %d events, want the heaviest prune frame back intact", len(read))
 	}
 }

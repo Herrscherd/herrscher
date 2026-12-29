@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"testing"
 	"testing/synctest"
@@ -28,8 +29,8 @@ func TestInputEventCarriesTheGatewayItCameFrom(t *testing.T) {
 		}
 		select {
 		case in := <-toBridge:
-			if in.Origin != "gateway-a" {
-				t.Fatalf("input origin = %q, want the gateway the message came from, gateway-a", in.Origin)
+			if eventview.Of(in).Origin != "gateway-a" {
+				t.Fatalf("input origin = %q, want the gateway the message came from, gateway-a", eventview.Of(in).Origin)
 			}
 		case <-time.After(time.Second):
 			t.Fatal("driver did not pump the pushed input to the bridge")

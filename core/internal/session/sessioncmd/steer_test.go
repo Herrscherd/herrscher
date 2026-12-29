@@ -16,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/livetest"
-	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
 const stageKind = "oak"
@@ -227,7 +226,7 @@ func TestContextWritesTheSizesTheBridgeReports(t *testing.T) {
 	api := steered{session: livetest.Session("api", func(needs *live.Needs) { needs.Link = link })}
 	go func() {
 		probe := <-toBridge
-		fromBridge <- probewire.Answer(probe, contracts.Event{T: probewire.EventSizes, Injected: reported})
+		fromBridge <- contracts.Event{Body: contracts.ContextSizesEvent{CallID: bridgelink.CallIDOf(probe.Body), Injected: reported}}
 	}()
 	raw, err := api.steer(t, "context", "--name", "api")
 	if err != nil {

@@ -1,6 +1,7 @@
 package backlog
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"slices"
 	"strings"
@@ -64,7 +65,7 @@ func TestCancellingGivesUpOnlyTheMessagesThatWaited(t *testing.T) {
 	var dropped []string
 	for _, item := range expectNext(t, fx, "before", "task", "after") {
 		if fx.DropInterrupted(t.Context(), item) {
-			dropped = append(dropped, item.Event.Text)
+			dropped = append(dropped, eventview.Of(item.Event).Text)
 		}
 	}
 	expectTexts(t, "dropped", dropped, "before")

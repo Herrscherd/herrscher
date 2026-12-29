@@ -3,6 +3,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"bufio"
 	"context"
 	"encoding/json"
@@ -130,7 +131,7 @@ func TestEnvValueStaysOffTheEventStreamButNotTheChat(t *testing.T) {
 		t.Fatalf("the chat gateway must keep the full subject: %+v", gw.emitted)
 	}
 	for _, event := range tapped {
-		if strings.Contains(event.Text, "hunter2") {
+		if strings.Contains(eventview.Of(event).Text, "hunter2") {
 			t.Fatalf("the event stream carries the env value: %+v", event)
 		}
 	}

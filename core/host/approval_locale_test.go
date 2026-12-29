@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"testing"
 	"time"
@@ -64,7 +65,7 @@ func TestApprovalMenuAndHelpFollowTheSessionLanguage(t *testing.T) {
 
 func hasSubjectEvent(events []contracts.Event, id, subject string) bool {
 	for index := range events {
-		if events[index].Body.Type() == contracts.EventApprovalSubject && events[index].Value == id && events[index].Text == subject {
+		if events[index].Body.Type() == contracts.EventApprovalSubject && events[index].Value == id && eventview.Of(events[index]).Text == subject {
 			return true
 		}
 	}

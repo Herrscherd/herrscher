@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"strconv"
 	"testing"
@@ -34,7 +35,7 @@ func TestABackendNoticeReachesTheAttachedTabs(t *testing.T) {
 	d.Delivery.Start(ctx)
 	wantCode := strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)
 	d.Voice.NotifyFromAgent(ctx, contracts.Event{T: contracts.EventBackendNotice, Value: wantCode})
-	if len(tapped) != 1 || tapped[0].Body.Type() != contracts.EventBackendNotice || tapped[0].Value != wantCode || tapped[0].Text != "" {
+	if len(tapped) != 1 || tapped[0].Body.Type() != contracts.EventBackendNotice || tapped[0].Value != wantCode || eventview.Of(tapped[0]).Text != "" {
 		t.Fatalf("attached tabs got %+v, want one backend_notice event carrying code %s and no text", tapped, wantCode)
 	}
 	awaitNotice(t, gateway)

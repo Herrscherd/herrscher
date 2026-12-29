@@ -1,6 +1,7 @@
 package live
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"errors"
 	"fmt"
 	"slices"
@@ -45,8 +46,8 @@ func TestAMessageBetweenSessionsNamesTheOneThatWroteIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	item, ok := beta.Backlog.Next()
-	if !ok || item.Exchange != (exchange.Exchange{From: "alpha", Genre: exchange.Message}) || item.Event.Who != "session alpha" {
-		t.Fatalf("queued %+v by %q, want the message of alpha", item.Exchange, item.Event.Who)
+	if !ok || item.Exchange != (exchange.Exchange{From: "alpha", Genre: exchange.Message}) || eventview.Of(item.Event).Who != "session alpha" {
+		t.Fatalf("queued %+v by %q, want the message of alpha", item.Exchange, eventview.Of(item.Event).Who)
 	}
 }
 

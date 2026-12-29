@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"strings"
 	"sync"
@@ -23,10 +24,10 @@ type budgetedTurn struct {
 }
 
 func statusText(e contracts.Event) string {
-	if e.Notice != nil {
-		return clitext.RenderNotice(i18n.French, *e.Notice)
+	if eventview.Of(e).Notice != nil {
+		return clitext.RenderNotice(i18n.French, *eventview.Of(e).Notice)
 	}
-	return e.Text
+	return eventview.Of(e).Text
 }
 
 func (b *budgetedTurn) sawStatus(want string) bool {

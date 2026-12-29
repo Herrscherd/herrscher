@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"slices"
 	"testing"
@@ -34,7 +35,7 @@ func TestASeedNamesTheSessionThatRunsIt(t *testing.T) {
 				t.Fatal(err)
 			}
 			index := slices.IndexFunc(published, func(event contracts.Event) bool { return event.Body.Type() == contracts.EventHuman })
-			if index < 0 || published[index].From != test.want {
+			if index < 0 || eventview.Of(published[index]).From != test.want {
 				t.Fatalf("published %+v, want the task from %q", published, test.want)
 			}
 		})

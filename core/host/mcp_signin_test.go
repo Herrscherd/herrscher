@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"strings"
 	"testing"
@@ -185,10 +186,10 @@ func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 		contracts.Text(clitext.ParamName, signInTestServer),
 		contracts.Text(clitext.ParamCommand, strings.Join(mcpcmd.ConnectArgs(signInTestServer), signInCommandSeparator)),
 	}}
-	if !sameRendering(*required[0].Notice, want) {
-		t.Fatalf("bus notice = %+v, want the code and its parameters %+v", *required[0].Notice, want)
+	if !sameRendering(*eventview.Of(required[0]).Notice, want) {
+		t.Fatalf("bus notice = %+v, want the code and its parameters %+v", *eventview.Of(required[0]).Notice, want)
 	}
-	if required[0].Body.Type() != contracts.EventStatus || required[0].Text != "" {
+	if required[0].Body.Type() != contracts.EventStatus || eventview.Of(required[0]).Text != "" {
 		t.Fatalf("bus event = %+v, want a status event that carries the code and no text", required[0])
 	}
 }
@@ -224,13 +225,13 @@ func TestSignInExpiryNamesEveryServerStillWaiting(t *testing.T) {
 		t.Fatalf("expiry notice %q does not name both waiting servers", expired)
 	}
 	events := noticeEvents(fixture.tap.snapshot(), contracts.CodeMCPSignInExpired)
-	if len(events) != 1 || events[0].Text != "" {
+	if len(events) != 1 || eventview.Of(events[0]).Text != "" {
 		t.Fatalf("expiry events = %+v, want one status event that carries the code and no text", events)
 	}
-	if rendered := clitext.RenderNotice(i18n.English, *events[0].Notice); rendered != expired {
+	if rendered := clitext.RenderNotice(i18n.English, *eventview.Of(events[0]).Notice); rendered != expired {
 		t.Fatalf("expiry notice renders %q on the bus, gateways were told %q", rendered, expired)
 	}
-	if !strings.Contains(clitext.RenderNotice(i18n.English, *events[0].Notice), second) {
+	if !strings.Contains(clitext.RenderNotice(i18n.English, *eventview.Of(events[0]).Notice), second) {
 		t.Fatalf("expiry notice on the bus does not name %q", second)
 	}
 }
@@ -322,7 +323,7 @@ func TestShutdownAbandonsTheSuspendedMessageExplicitly(t *testing.T) {
 
 func hasAbandonedEvent(events []contracts.Event, text string) bool {
 	for idx := range events {
-		if events[idx].Body.Type() == contracts.EventAbandoned && events[idx].Text == text {
+		if events[idx].Body.Type() == contracts.EventAbandoned && eventview.Of(events[idx]).Text == text {
 			return true
 		}
 	}

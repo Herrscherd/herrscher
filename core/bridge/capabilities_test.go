@@ -20,7 +20,7 @@ func TestCapabilitiesBlockNamesTheDaemonAndItsVerbs(t *testing.T) {
 
 func TestTurnPromptCarriesTheCapabilities(t *testing.T) {
 	resp := &captureBackend{reply: "ok"}
-	if err := runOneTurn(context.Background(), &recordSink{}, resp, nil, contracts.Event{Body: contracts.InputEvent{Text: "hi"}}, nil, nil,
+	if err := runOneTurn(context.Background(), &recordSink{}, resp, nil, contracts.Event{Body: contracts.InputEvent{Text: "hi"}}, contracts.InputEvent{Text: "hi"}, nil, nil,
 		affordances{log: testLogger(), messages: testMessages(), caps: "  session: close, list"}, nil, 0); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}

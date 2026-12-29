@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"os"
 	"path/filepath"
@@ -46,8 +47,8 @@ func runSeedOneTurn(t *testing.T, sess state.Session, runtime oneShotSeedRuntime
 func seedRefusals(events []contracts.Event) []string {
 	var texts []string
 	for i := range events {
-		if events[i].Outcome == contracts.TurnFailed {
-			texts = append(texts, events[i].Text)
+		if eventview.Of(events[i]).Outcome == contracts.TurnFailed {
+			texts = append(texts, eventview.Of(events[i]).Text)
 		}
 	}
 	return texts

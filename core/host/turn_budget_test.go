@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"sync/atomic"
@@ -108,7 +109,7 @@ func TestInterruptWhileARelaunchedTurnWaitsForTheSlotDiscardsIt(t *testing.T) {
 		synctest.Wait()
 		for len(toBridge) > 0 {
 			if sent := <-toBridge; sent.Body.Type() == contracts.EventInput {
-				t.Fatalf("the interrupted turn %q reached the bridge", sent.Text)
+				t.Fatalf("the interrupted turn %q reached the bridge", eventview.Of(sent).Text)
 			}
 		}
 		if kept := len(st.ParkedTurns("s1")); kept != 0 {

@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"fmt"
 	"slices"
@@ -47,7 +48,7 @@ func (f *compactFixture) relayRequests(ctx context.Context, raw <-chan contracts
 		case event := <-raw:
 			if event.T == compactwire.EventRequest {
 				f.mu.Lock()
-				f.callID = event.Who
+				f.callID = eventview.Of(event).Who
 				f.mu.Unlock()
 			}
 			select {
@@ -67,7 +68,7 @@ func (f *compactFixture) relayAnswers(ctx context.Context, bridge chan<- contrac
 		case event := <-f.from:
 			if slices.Contains([]string{compactwire.EventProgress, compactwire.EventResult, compactwire.EventError}, event.T) {
 				f.mu.Lock()
-				event.Who = f.callID
+				eventview.Of(event).Who = f.callID
 				f.mu.Unlock()
 			}
 			select {
@@ -296,7 +297,7 @@ func TestCompactionNeverOverlapsATurn(t *testing.T) {
 		t.Fatalf("frame after the turn = %+v, want the queued manual compaction", got)
 	}
 	f.from <- measuredAnswer(t, 4_000)
-	if done := waitEmitted(t, f, contracts.EventCompactionDone); done.Tokens != 4_000 {
+	if done := waitEmitted(t, f, contracts.EventCompactionDone); eventview.Of(done).Tokens != 4_000 {
 		t.Fatalf("compaction_done = %+v, want 4000 measured", done)
 	}
 }
@@ -307,7 +308,7 @@ func TestAutomaticCompactionRunsOnceTheThresholdIsCrossed(t *testing.T) {
 	if !compactFrameOrQuiet(t, f, measuredAnswer(t, 20_000)) {
 		t.Fatal("no automatic compaction after a turn at 75 percent of the window, threshold 50")
 	}
-	if done := waitEmitted(t, f, contracts.EventCompactionDone); decodeDone(t, done).Trigger != contracts.TriggerAutomatic || done.Tokens != 20_000 {
+	if done := waitEmitted(t, f, contracts.EventCompactionDone); decodeDone(t, done).Trigger != contracts.TriggerAutomatic || eventview.Of(done).Tokens != 20_000 {
 		t.Fatalf("compaction_done = %+v, want automatic down to 20000", done)
 	}
 }
@@ -386,7 +387,7 @@ func TestAutomaticCompactionStillAboveThresholdSaysSoInFrench(t *testing.T) {
 	}
 	status := waitEmitted(t, f, contracts.EventStatus)
 	want := "compaction automatique sans effet : le contexte reste au-dessus de 50 %, pas de nouvelle tentative avant qu'il repasse sous le seuil"
-	if status.Text != want {
-		t.Fatalf("status = %q, want %q", status.Text, want)
+	if eventview.Of(status).Text != want {
+		t.Fatalf("status = %q, want %q", eventview.Of(status).Text, want)
 	}
 }

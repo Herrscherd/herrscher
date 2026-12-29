@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
 type flushCounting struct {
@@ -33,16 +32,16 @@ func TestSeededSessionProbeKeepsTheSizesOfItsLastTurn(t *testing.T) {
 	input := make(chan contracts.Event, 4)
 	out := make(chan contracts.Event, 8)
 	input <- contracts.Event{Body: contracts.InputEvent{Text: "where is the report"}}
-	input <- probewire.Probe("c6")
+	input <- probe("c6")
 	close(input)
 	if err := RunUntilClosed(context.Background(), testLogger(), Session{Channel: "chan", Dir: t.TempDir(), Skills: testSkills()}, factory, stubMemory{recall: "remembered fact"}, input, out); err != nil {
 		t.Fatalf("RunUntilClosed: %v", err)
 	}
-	var answer contracts.Event
+	var answer contracts.ContextSizesEvent
 	var found bool
 	for len(out) > 0 {
-		if event := <-out; event.T == probewire.EventSizes && event.Who == "c6" {
-			answer, found = event, true
+		if sizes, isSizes := (<-out).Body.(contracts.ContextSizesEvent); isSizes && sizes.CallID == "c6" {
+			answer, found = sizes, true
 		}
 	}
 	if !found {
@@ -58,13 +57,13 @@ func TestContextProbeNeverFlushesTheRecallQueue(t *testing.T) {
 	reads, forReads := 0, 0
 	backend := &captureBackend{reply: "ok"}
 	router := turnRouter{sink: &recordSink{}, backend: backend, orch: flushCounting{reads: &reads, forReads: &forReads}, aff: affordances{log: testLogger(), messages: testMessages(), caps: "the verbs", lastTurn: &turnSizes{}}}
-	mustRoute(t, router, probewire.Probe("c7"))
+	mustRoute(t, router, probe("c7"))
 	if reads != 0 || forReads != 0 {
 		t.Fatalf("a probe before any turn called Context %d times and ContextFor %d times, want 0 and 0: both flush the pending recall", reads, forReads)
 	}
 	mustRoute(t, router, contracts.Event{Body: contracts.InputEvent{Text: "first"}})
 	readsBefore, forReadsBefore := reads, forReads
-	mustRoute(t, router, probewire.Probe("c8"))
+	mustRoute(t, router, probe("c8"))
 	if reads != readsBefore || forReads != forReadsBefore {
 		t.Fatalf("a probe after a turn called Context %d more times and ContextFor %d more times, want none", reads-readsBefore, forReads-forReadsBefore)
 	}

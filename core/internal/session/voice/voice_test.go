@@ -1,6 +1,7 @@
 package voice
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"slices"
 	"strconv"
 	"testing"
@@ -88,7 +89,7 @@ func TestAFollowerHeldToAgreementsGetsTheEndOfTheTurnOnly(t *testing.T) {
 		voice.Show(t.Context(), event)
 	}
 
-	if len(held.events) != 1 || !held.events[0].Done {
+	if len(held.events) != 1 || !eventview.Of(held.events[0]).Done {
 		t.Fatalf("the follower held to agreements got %+v, want the last reply only", held.events)
 	}
 	if len(open.events) != 3 {
@@ -129,7 +130,7 @@ func TestOutsideTheQuietHoursTheWordsOfTheHostAreShown(t *testing.T) {
 
 	voice.Say(t.Context(), contracts.Event{Body: contracts.StatusTextEvent{Text: "budget reached"}})
 
-	if len(gateway.events) != 1 || gateway.events[0].Text != "budget reached" {
+	if len(gateway.events) != 1 || eventview.Of(gateway.events[0]).Text != "budget reached" {
 		t.Fatalf("the gateway got %+v, want the status of the host", gateway.events)
 	}
 }

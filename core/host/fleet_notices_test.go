@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"io"
 	"path/filepath"
@@ -25,8 +26,8 @@ type recordedNotice struct {
 func recordedNotices() (*noticefeed.Feed, *[]recordedNotice) {
 	var got []recordedNotice
 	notices := noticesHeardBy(func(session string, event contracts.Event) {
-		if event.Notice != nil {
-			got = append(got, recordedNotice{Notice: *event.Notice, session: session})
+		if eventview.Of(event).Notice != nil {
+			got = append(got, recordedNotice{Notice: *eventview.Of(event).Notice, session: session})
 		}
 	})
 	return notices, &got

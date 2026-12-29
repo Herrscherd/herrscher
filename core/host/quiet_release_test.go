@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"slices"
 	"testing"
@@ -18,7 +19,7 @@ func TestQuietWindowPassesCompactionStateAndReleasesItsTextAtTheEnd(t *testing.T
 	const note = "plugin note held by the window"
 	driver.Voice.Say(context.Background(), compactionDoneEvent(t, note, 3))
 
-	if len(gateway.events) != 1 || gateway.events[0].Body.Type() != contracts.EventCompactionDone || gateway.events[0].Text != "" {
+	if len(gateway.events) != 1 || gateway.events[0].Body.Type() != contracts.EventCompactionDone || eventview.Of(gateway.events[0]).Text != "" {
 		t.Fatalf("during the quiet window the gateway got %+v, want the compaction state without its text", gateway.events)
 	}
 	if release == nil {
@@ -31,7 +32,7 @@ func TestQuietWindowPassesCompactionStateAndReleasesItsTextAtTheEnd(t *testing.T
 	case <-time.After(5 * time.Second):
 		t.Fatal("the held text was not released at the end of the quiet window")
 	}
-	if len(gateway.events) != 2 || gateway.events[1].Text != note {
+	if len(gateway.events) != 2 || eventview.Of(gateway.events[1]).Text != note {
 		t.Fatalf("after the window the gateway got %+v, want the held text", gateway.events)
 	}
 }
@@ -46,7 +47,7 @@ func TestASessionThatEndsInTheQuietWindowSaysWhatItNeverShowed(t *testing.T) {
 	driver.Run(ended)
 
 	if !slices.ContainsFunc(gateway.events, func(event contracts.Event) bool {
-		return event.Notice != nil && event.Notice.Code == contracts.CodeHeldNoticesLost
+		return eventview.Of(event).Notice != nil && eventview.Of(event).Notice.Code == contracts.CodeHeldNoticesLost
 	}) {
 		t.Fatalf("the ended session sent %+v, want the count of what the quiet window held", gateway.events)
 	}

@@ -28,7 +28,7 @@ type replySink struct {
 }
 
 func (s *replySink) Emit(e contracts.Event) {
-	if e.Body.Type() == contracts.EventReply && e.Done {
+	if e.Body.Type() == contracts.EventReply && isDone(e) {
 		close(s.replied)
 	}
 }
@@ -60,7 +60,7 @@ func TestTheReplyGoesOutWhileTheOpeningRegistryIsStuck(t *testing.T) {
 	event := contracts.Event{SessionIncarnation: "inc-1", Body: contracts.InputEvent{Text: "go"}}
 	finished := make(chan error, 1)
 	go func() {
-		finished <- runOneTurn(context.Background(), replies, skillCallBackend{skill: "deploy"}, stubMemory{}, event, &turnController{}, nil, aff, nil, i18n.Language(0))
+		finished <- runOneTurn(context.Background(), replies, skillCallBackend{skill: "deploy"}, stubMemory{}, event, event.Body.(contracts.InputEvent), &turnController{}, nil, aff, nil, i18n.Language(0))
 	}()
 	select {
 	case <-replies.replied:

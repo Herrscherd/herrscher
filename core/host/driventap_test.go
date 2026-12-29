@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"io"
 	"testing"
@@ -19,7 +20,7 @@ func TestEventTapAddressesTheSession(t *testing.T) {
 	var gotEv contracts.Event
 	tap := eventTap(func(s string, e contracts.Event) { gotSess, gotEv = s, e }, "main")
 	tap(contracts.Event{Body: contracts.ReplyEvent{Text: "pong"}})
-	if gotSess != "main" || gotEv.Text != "pong" {
+	if gotSess != "main" || eventview.Of(gotEv).Text != "pong" {
 		t.Fatalf("tap delivered %q / %+v", gotSess, gotEv)
 	}
 }
@@ -59,7 +60,7 @@ func TestDrivenSessionTapsTheEventSocket(t *testing.T) {
 			if e.Body.Type() != contracts.EventReply {
 				continue
 			}
-			if e.Text != "pong" {
+			if eventview.Of(e).Text != "pong" {
 				t.Fatalf("socket saw %+v", e)
 			}
 			return

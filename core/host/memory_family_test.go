@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"log/slog"
@@ -82,7 +83,7 @@ func TestATurnCountsTheMemoriesItRecalledAndHidesTheirKeys(t *testing.T) {
 	agent.answers(t, driver, inputFrame("hello"), contracts.Event{SessionIncarnation: "inc", TurnID: "t1", Body: contracts.ReplyEvent{Injected: []contracts.InjectedPart{
 		{Part: contracts.ContextMemory, Keys: []string{"agents/a"}, Items: new(1)},
 	}}})
-	if len(replies) != 1 || len(replies[0].Injected) != 1 || replies[0].Injected[0].Keys != nil {
+	if len(replies) != 1 || len(eventview.Of(replies[0]).Injected) != 1 || eventview.Of(replies[0]).Injected[0].Keys != nil {
 		t.Fatalf("published replies = %+v, want one whose memory part carries no key", replies)
 	}
 	if err := recalls.Flush(t.Context()); err != nil {

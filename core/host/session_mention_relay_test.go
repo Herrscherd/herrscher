@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"slices"
 	"strings"
 	"testing"
@@ -222,6 +223,6 @@ func (s *sinkRecorder) toldAbout(word string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.ContainsFunc(s.emitted, func(event contracts.Event) bool {
-		return event.Body.Type() == contracts.EventStatus && strings.Contains(event.Text, word)
+		return event.Body.Type() == contracts.EventStatus && strings.Contains(eventview.Of(event).Text, word)
 	})
 }

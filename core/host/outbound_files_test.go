@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"os"
 	"path/filepath"
@@ -34,8 +35,8 @@ func TestATurnSendsItsFilesToAGatewayThatTakesThem(t *testing.T) {
 
 	tapped, _ := capture.complete(t, d, contracts.Conversation{}, contracts.Event{Body: contracts.ReplyEvent{Text: "hello"}}, turnFrame(t, root))
 
-	if !slices.Equal(gateway.names, []string{"a.png"}) || tapped.Text != "hello" {
-		t.Fatalf("the gateway took %q under the reply %q, want a.png under the bare reply", gateway.names, tapped.Text)
+	if !slices.Equal(gateway.names, []string{"a.png"}) || eventview.Of(tapped).Text != "hello" {
+		t.Fatalf("the gateway took %q under the reply %q, want a.png under the bare reply", gateway.names, eventview.Of(tapped).Text)
 	}
 }
 

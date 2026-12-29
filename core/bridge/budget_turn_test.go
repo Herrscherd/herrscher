@@ -15,18 +15,18 @@ func TestRunOneTurnRefusesAnUnreadableSkillsBudgetBeforeTheBackend(t *testing.T)
 	sink := &recordSink{}
 	aff := affordances{log: testLogger(), messages: testMessages(), skillErr: skillErr}
 	event := contracts.Event{Body: contracts.InputEvent{Text: "hi"}}
-	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, event.Body.(contracts.InputEvent), &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("a refused turn must not fail the hub, got %v", err)
 	}
 	if backend.calls != 0 {
 		t.Fatalf("a refused turn must not reach the backend, got %d calls", backend.calls)
 	}
 	reply, ok := lastReply(sink)
-	if !ok || !strings.Contains(reply.Text, "The skills budget cannot be read") {
+	if !ok || !strings.Contains(textOf(reply), "The skills budget cannot be read") {
 		t.Fatalf("the unreadable skills budget must be named to the operator, got %+v", sink.events)
 	}
-	if reply.Outcome != contracts.TurnFailed {
-		t.Fatalf("the refusal must end the turn as failed, got outcome %q", reply.Outcome)
+	if bodyAs[contracts.ReplyEvent](reply).Outcome != contracts.TurnFailed {
+		t.Fatalf("the refusal must end the turn as failed, got outcome %q", bodyAs[contracts.ReplyEvent](reply).Outcome)
 	}
 }
 

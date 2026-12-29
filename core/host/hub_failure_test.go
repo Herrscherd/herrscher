@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"errors"
 	"strings"
 	"testing"
@@ -19,10 +20,10 @@ func TestSessionFailureNoticeCarriesTheCodeAndTheCause(t *testing.T) {
 		published = append(published, event)
 	})
 	failuresOf(h).report(supervisor.Session{Name: "revue"}, supervisor.StagePrepare, errors.New("boom"))
-	if len(published) != 1 || published[0].Notice == nil {
+	if len(published) != 1 || eventview.Of(published[0]).Notice == nil {
 		t.Fatalf("published = %+v, want one notice", published)
 	}
-	notice := *published[0].Notice
+	notice := *eventview.Of(published[0]).Notice
 	if notice.Code != contracts.CodeSessionPrepareFailed {
 		t.Fatalf("code = %v, want the prepare failure", notice.Code.Key())
 	}

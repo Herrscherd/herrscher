@@ -1,6 +1,7 @@
 package control
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"errors"
 	"strings"
 	"testing"
@@ -34,7 +35,7 @@ func TestScanEventsKeepsAWellFormedEvent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ScanEvents: %v", err)
 	}
-	if got.Text != "hi" || got.Tokens != 12 {
+	if eventview.Of(got).Text != "hi" || eventview.Of(got).Tokens != 12 {
 		t.Fatalf("event = %+v, want text hi and tokens 12", got)
 	}
 }

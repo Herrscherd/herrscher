@@ -24,7 +24,7 @@ func TestRunHubReplyCarriesResumeToken(t *testing.T) {
 	runHubTurns(context.Background(), testLogger(), in, sink, resumableBackend{fakeBackend: fakeBackend{reply: "ok"}, token: "sid-1"})
 
 	last := sink.events[len(sink.events)-1]
-	if last.Body.Type() != contracts.EventReply || !last.Done || last.Resume != "sid-1" {
+	if last.Body.Type() != contracts.EventReply || !isDone(last) || bodyAs[contracts.ReplyEvent](last).Resume != "sid-1" {
 		t.Fatalf("reply must carry resume sid-1; got %+v", last)
 	}
 }
@@ -38,7 +38,7 @@ func TestRunHubReplyResumeEmptyWhenNotResumeAware(t *testing.T) {
 	runHubTurns(context.Background(), testLogger(), in, sink, fakeBackend{reply: "ok"})
 
 	last := sink.events[len(sink.events)-1]
-	if last.Resume != "" {
-		t.Fatalf("non-ResumeAware backend must leave Resume empty; got %q", last.Resume)
+	if bodyAs[contracts.ReplyEvent](last).Resume != "" {
+		t.Fatalf("non-ResumeAware backend must leave Resume empty; got %q", bodyAs[contracts.ReplyEvent](last).Resume)
 	}
 }

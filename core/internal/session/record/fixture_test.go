@@ -1,6 +1,7 @@
 package record
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"log/slog"
 	"slices"
@@ -38,7 +39,7 @@ func newFixture() *fixture {
 	}
 	fx.Book = New(Needs{
 		Model: func() Model {
-			return Model{Vendor: "oak", Name: "opal", Price: func(event contracts.Event) float64 { return float64(event.TokensIn) / 1000 }}
+			return Model{Vendor: "oak", Name: "opal", Price: func(event contracts.Event) float64 { return float64(eventview.Of(event).TokensIn) / 1000 }}
 		},
 		Marks:       fx,
 		Write:       fx.write,
@@ -96,7 +97,7 @@ func (fx *fixture) Settled(string) {
 
 func (fx *fixture) finish(ctx context.Context, turn *Turn, event contracts.Event) {
 	event = turn.End(ctx, event)
-	turn.Reply(ctx, event, event.Text)
+	turn.Reply(ctx, event, eventview.Of(event).Text)
 }
 
 func (fx *fixture) expectSteps(t *testing.T, want ...string) {

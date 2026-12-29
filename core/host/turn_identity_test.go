@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"testing"
 	"time"
@@ -299,8 +300,8 @@ func TestDriverTellsTheBridgeTheSessionLanguageBeforeEachTurn(t *testing.T) {
 	if first := receiveTurnEvent(t, frames); first.Body.Type() != contracts.EventLanguage || first.Value != i18n.French.String() {
 		t.Fatalf("first frame = %q %q, want the language frame fr", first.T, first.Value)
 	}
-	if second := receiveTurnEvent(t, frames); second.Body.Type() != contracts.EventInput || second.Text != "bonjour" {
-		t.Fatalf("second frame = %q %q, want the input", second.T, second.Text)
+	if second := receiveTurnEvent(t, frames); second.Body.Type() != contracts.EventInput || eventview.Of(second).Text != "bonjour" {
+		t.Fatalf("second frame = %q %q, want the input", second.T, eventview.Of(second).Text)
 	}
 }
 

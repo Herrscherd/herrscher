@@ -8,11 +8,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
-	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
-func sizesFrame(tokens int) contracts.Event {
-	return contracts.Event{T: probewire.EventSizes, Injected: []contracts.InjectedPart{{Part: contracts.ContextMemory, Tokens: tokens}}}
+func sizesFrame(callID string, tokens int) contracts.Event {
+	return contracts.Event{Body: contracts.ContextSizesEvent{CallID: callID, Injected: []contracts.InjectedPart{{Part: contracts.ContextMemory, Tokens: tokens}}}}
 }
 
 func TestTheSizesAreTheOnesTheBridgeAnswersToThisCall(t *testing.T) {
@@ -20,12 +19,13 @@ func TestTheSizesAreTheOnesTheBridgeAnswersToThisCall(t *testing.T) {
 		b := newBridge(t)
 		done := b.askSizes(t.Context())
 		request := <-b.to
-		if request.T != probewire.EventProbe {
+		if _, isProbe := request.Body.(contracts.ContextProbeEvent); !isProbe {
 			t.Fatalf("request = %+v, want a probe", request)
 		}
-		b.from <- probewire.Answer(contracts.Event{Who: "stale"}, sizesFrame(99))
-		b.from <- contracts.Event{T: contracts.EventReply, Who: request.Who, Text: "0", Done: true}
-		b.from <- probewire.Answer(request, sizesFrame(4))
+		callID := bridgelink.CallIDOf(request.Body)
+		b.from <- sizesFrame("stale", 99)
+		b.from <- contracts.Event{Body: contracts.ReplyEvent{Text: "0"}}
+		b.from <- sizesFrame(callID, 4)
 		if got := <-done; got.err != nil || len(got.value) != 1 || got.value[0].Tokens != 4 {
 			t.Fatalf("Sizes = %+v, %v, want the answer to its own call", got.value, got.err)
 		}

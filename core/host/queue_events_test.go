@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"bufio"
 	"encoding/json"
 	"net"
@@ -59,8 +60,8 @@ func TestQueueChangesReachTheEventsSocketForEachOperation(t *testing.T) {
 	if out, err := runQueue(WithLocalOperator(t.Context()), t, sessions, "drop", "--name", "api", "--id", dropID); err != nil || out == "" {
 		t.Fatalf("queue drop: %v", err)
 	}
-	if got, ok := driver.Backlog.Next(); !ok || got.Event.Text != "édité" {
-		t.Fatalf("the turn takes %q ok=%t, want the edited message", got.Event.Text, ok)
+	if got, ok := driver.Backlog.Next(); !ok || eventview.Of(got.Event).Text != "édité" {
+		t.Fatalf("the turn takes %q ok=%t, want the edited message", eventview.Of(got.Event).Text, ok)
 	}
 
 	want := []struct {

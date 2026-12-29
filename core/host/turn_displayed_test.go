@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -51,8 +52,8 @@ func (c *turnCapture) complete(t *testing.T, d *live.Session, origin contracts.C
 func assertSameShownText(t *testing.T, tapped contracts.Event, entry transcripts.Entry) {
 	t.Helper()
 	shown := entry.ShownText()
-	if shown != tapped.Text {
-		t.Fatalf("scrollback shows %q, the tap delivered %q: they must be the same text", shown, tapped.Text)
+	if shown != eventview.Of(tapped).Text {
+		t.Fatalf("scrollback shows %q, the tap delivered %q: they must be the same text", shown, eventview.Of(tapped).Text)
 	}
 	if entry.Text != "hello" {
 		t.Fatalf("transcript Text = %q, want the model text %q", entry.Text, "hello")
@@ -99,8 +100,8 @@ func TestNoticeOnlyReplyIsRecordedWithItsNotice(t *testing.T) {
 		t.Fatalf("transcript Text = %q, want the empty model text", entry.Text)
 	}
 	shown := entry.ShownText()
-	if shown != tapped.Text || !strings.Contains(shown, "big.bin") {
-		t.Fatalf("scrollback shows %q, the tap delivered %q: the notice must replay as it was shown", shown, tapped.Text)
+	if shown != eventview.Of(tapped).Text || !strings.Contains(shown, "big.bin") {
+		t.Fatalf("scrollback shows %q, the tap delivered %q: the notice must replay as it was shown", shown, eventview.Of(tapped).Text)
 	}
 }
 

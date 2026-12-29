@@ -35,8 +35,8 @@ func menuFloorFor(eng SkillEngine, messages *bridgeMessages) int {
 func refusedReplies(events []contracts.Event) []string {
 	var texts []string
 	for i := range events {
-		if events[i].Outcome == contracts.TurnFailed {
-			texts = append(texts, events[i].Text)
+		if bodyAs[contracts.ReplyEvent](events[i]).Outcome == contracts.TurnFailed {
+			texts = append(texts, textOf(events[i]))
 		}
 	}
 	return texts

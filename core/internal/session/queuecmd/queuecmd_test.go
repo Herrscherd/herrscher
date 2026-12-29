@@ -1,6 +1,7 @@
 package queuecmd
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"encoding/json"
 	"errors"
@@ -137,8 +138,8 @@ func TestDropAndEditActOnTheMessageNamedByItsIdentifier(t *testing.T) {
 		t.Fatalf("queue drop = %q, %v", out, err)
 	}
 	got, ok := scene.queue.Next()
-	if !ok || got.Event.Text != "après" {
-		t.Fatalf("the turn takes %q ok=%t, want the edited message", got.Event.Text, ok)
+	if !ok || eventview.Of(got.Event).Text != "après" {
+		t.Fatalf("the turn takes %q ok=%t, want the edited message", eventview.Of(got.Event).Text, ok)
 	}
 	if scene.queue.Len() != 0 {
 		t.Fatal("the dropped message is still in the queue")

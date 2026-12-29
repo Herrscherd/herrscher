@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"io"
@@ -254,7 +255,7 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 		t.Fatalf("the second one-shot event = %+v, want the subject", subject)
 	}
 	answer := awaitOneShotEvent(t, events)
-	if answer.Body.Type() != contracts.EventApprovalAnswered || answer.Value != pending[0].ID || answer.Text != approval.Allow.String() {
+	if answer.Body.Type() != contracts.EventApprovalAnswered || answer.Value != pending[0].ID || eventview.Of(answer).Text != approval.Allow.String() {
 		t.Fatalf("the last one-shot event = %+v, want allow for %s", answer, pending[0].ID)
 	}
 }

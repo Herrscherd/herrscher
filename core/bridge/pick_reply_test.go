@@ -25,7 +25,7 @@ func TestRunPickEchoesTheTurnIDOfThePickEvent(t *testing.T) {
 	if len(sink.events) != 1 {
 		t.Fatalf("pick emitted %d events, want one reply", len(sink.events))
 	}
-	if reply := sink.events[0]; reply.TurnID != "turn-pick" || !reply.Done {
+	if reply := sink.events[0]; reply.TurnID != "turn-pick" || !isDone(reply) {
 		t.Fatalf("pick reply = %+v, want the done reply carrying the pick's TurnID turn-pick", reply)
 	}
 }

@@ -1,6 +1,7 @@
 package audience
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"slices"
 	"strings"
 	"testing"
@@ -105,10 +106,10 @@ func TestAuthorIDReachesOnlyTheRoomOfItsGateway(t *testing.T) {
 	for _, room := range audience.Rooms(Stream) {
 		audience.Emit(t.Context(), room, event)
 	}
-	if len(origin.emitted) != 1 || origin.emitted[0].AuthorID != "42" {
+	if len(origin.emitted) != 1 || eventview.Of(origin.emitted[0]).AuthorID != "42" {
 		t.Fatalf("the gateway of the author received %+v, want its author id", origin.emitted)
 	}
-	if len(other.emitted) != 1 || other.emitted[0].AuthorID != "" {
+	if len(other.emitted) != 1 || eventview.Of(other.emitted[0]).AuthorID != "" {
 		t.Fatalf("another gateway received %+v, want no author id", other.emitted)
 	}
 }

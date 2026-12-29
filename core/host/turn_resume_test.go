@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"path/filepath"
@@ -146,7 +147,7 @@ func TestRelaunchedTurnReplyIsNotDeliveredToAWaitingSeed(t *testing.T) {
 	d.Backlog.Resume()
 	select {
 	case in := <-toBridge:
-		if in.Body.Type() != contracts.EventInput || in.Text != "human" {
+		if in.Body.Type() != contracts.EventInput || eventview.Of(in).Text != "human" {
 			t.Fatalf("bridge got %+v, want the relaunched human turn first", in)
 		}
 	case <-time.After(10 * time.Second):
@@ -170,7 +171,7 @@ func seedGetsItsOwnReply(t *testing.T, d *live.Session, toBridge, fromBridge cha
 	fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "answer-to-human"}}
 	select {
 	case in := <-toBridge:
-		if in.Text != "task2" {
+		if eventview.Of(in).Text != "task2" {
 			t.Fatalf("bridge got %+v, want task2 next", in)
 		}
 	case <-time.After(10 * time.Second):

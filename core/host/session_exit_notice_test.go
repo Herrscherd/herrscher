@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"errors"
 	"strings"
 	"testing"
@@ -18,10 +19,10 @@ func TestSessionBridgeExitIsPublishedAsUnexpectedWithTheCause(t *testing.T) {
 		published = append(published, event)
 	})
 	failuresOf(h).report(supervisor.Session{Name: "revue"}, supervisor.StageExited, errors.New("signal: killed"))
-	if len(published) != 1 || published[0].Notice == nil {
+	if len(published) != 1 || eventview.Of(published[0]).Notice == nil {
 		t.Fatalf("published = %+v, want one notice", published)
 	}
-	notice := *published[0].Notice
+	notice := *eventview.Of(published[0]).Notice
 	if notice.Code != contracts.CodeUnexpected {
 		t.Fatalf("code = %v, want the unexpected code, which carries the rendered text", notice.Code.Key())
 	}

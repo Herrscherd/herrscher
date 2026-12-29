@@ -1,6 +1,7 @@
 package backlog
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"errors"
 	"slices"
@@ -29,8 +30,8 @@ func TestKeptMessagesAreListedBeforeTheQueue(t *testing.T) {
 	fx.refuseFor(pause.Cost)
 	fx.keepRefusedTurns(t, pause.Cost, "kept")
 	queued := input("queued")
-	queued.Event.Origin = "salon"
-	queued.Event.Attachments = []string{"a.png", "b.png"}
+	eventview.Of(queued.Event).Origin = "salon"
+	eventview.Of(queued.Event).Attachments = []string{"a.png", "b.png"}
 	mustSend(t, fx, queued)
 	waiting := fx.Waiting()
 	for index := range waiting {

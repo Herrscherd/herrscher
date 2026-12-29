@@ -1,6 +1,7 @@
 package coordinationcmd
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"encoding/json"
 	"errors"
@@ -141,8 +142,8 @@ func (d *desk) run(ctx context.Context, asked verbCall) (string, error) {
 
 func (d *desk) firstStatus() string {
 	for index := range d.published {
-		if d.published[index].Text != "" {
-			return d.published[index].Text
+		if eventview.Of(d.published[index]).Text != "" {
+			return eventview.Of(d.published[index]).Text
 		}
 	}
 	return ""

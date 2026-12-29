@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"sync"
 	"testing"
 
@@ -23,7 +24,7 @@ func TestInterruptAbandonsATurnQueuedBehindACompaction(t *testing.T) {
 	f.driver.Engine.Interrupt()
 	f.from <- measuredAnswer(t, 4_000)
 
-	if abandoned := waitEmitted(t, f, contracts.EventAbandoned); abandoned.Who != "alice" || abandoned.Text != "vas-y" {
+	if abandoned := waitEmitted(t, f, contracts.EventAbandoned); eventview.Of(abandoned).Who != "alice" || eventview.Of(abandoned).Text != "vas-y" {
 		t.Fatalf("event = %+v, want the queued turn abandoned with its author and text", abandoned)
 	}
 	drainUntilInterruptThen(t, f, "encore")
@@ -45,7 +46,7 @@ func drainUntilInterruptThen(t *testing.T, f *compactFixture, next string) {
 	}
 	for {
 		event := nextFrame(t, f)
-		if event.Body.Type() == contracts.EventInput && event.Text == next {
+		if event.Body.Type() == contracts.EventInput && eventview.Of(event).Text == next {
 			return
 		}
 		if event.Body.Type() == contracts.EventInput {
@@ -74,7 +75,7 @@ func TestInterruptAbandonsATurnQueuedBehindAnAutomaticCompaction(t *testing.T) {
 func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {
 	f := newCompactFixture(t, compactPolicy(t, 92))
 	mustPush(t, f.driver.Backlog, backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Who: "alice", Text: "premier"}}})
-	if in := nextFrame(t, f); in.Body.Type() != contracts.EventInput || in.Text != "premier" {
+	if in := nextFrame(t, f); in.Body.Type() != contracts.EventInput || eventview.Of(in).Text != "premier" {
 		t.Fatalf("frame = %+v, want the first turn", in)
 	}
 	if f.driver.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Who: "alice", Text: "avant"}}}) != nil {
@@ -83,7 +84,7 @@ func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {
 	askCompaction(t, f.driver)
 
 	f.from <- contracts.Event{Body: contracts.ReplyEvent{Text: "fini"}}
-	if before := nextFrame(t, f); before.Body.Type() != contracts.EventInput || before.Text != "avant" {
+	if before := nextFrame(t, f); before.Body.Type() != contracts.EventInput || eventview.Of(before).Text != "avant" {
 		t.Fatalf("frame = %+v, want the message queued before /compact to run first", before)
 	}
 	f.from <- contracts.Event{Body: contracts.ReplyEvent{Text: "fini"}}
@@ -114,7 +115,7 @@ func TestInterruptAfterTheCompactionEndAbandonsNothing(t *testing.T) {
 	}
 	f.driver.Engine.Interrupt()
 
-	if in := nextInputFrame(t, f); in.Text != "apres" {
+	if in := nextInputFrame(t, f); eventview.Of(in).Text != "apres" {
 		t.Fatalf("frame = %+v, want the turn queued after the compaction to run", in)
 	}
 	f.from <- contracts.Event{Body: contracts.ReplyEvent{Text: "fini"}}
@@ -149,7 +150,7 @@ func TestInterruptDuringTheCompactionEndAnnouncementAbandonsNothing(t *testing.T
 	f.driver.Engine.Interrupt()
 	releaseAnnouncement()
 
-	if in := nextInputFrame(t, f); in.Text != "apres" {
+	if in := nextInputFrame(t, f); eventview.Of(in).Text != "apres" {
 		t.Fatalf("frame = %+v, want the turn queued during the announcement to run", in)
 	}
 	f.from <- contracts.Event{Body: contracts.ReplyEvent{Text: "fini"}}

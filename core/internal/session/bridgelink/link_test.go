@@ -1,6 +1,7 @@
 package bridgelink
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"strconv"
@@ -38,8 +39,8 @@ func (b bridge) sendTurnFrames(count int) {
 func (b bridge) readTurnFrames(t *testing.T, count int) {
 	t.Helper()
 	for want := range count {
-		if frame := <-b.link.Frames(); frame.Text != strconv.Itoa(want) {
-			t.Fatalf("turn frame %d = %q: frames reordered or lost", want, frame.Text)
+		if frame := <-b.link.Frames(); eventview.Of(frame).Text != strconv.Itoa(want) {
+			t.Fatalf("turn frame %d = %q: frames reordered or lost", want, eventview.Of(frame).Text)
 		}
 	}
 }
@@ -54,7 +55,7 @@ func callNamed(who string) Call {
 	return Call{
 		Request: contracts.Event{T: compactwire.EventResult, Who: who},
 		Ended:   context.Cause,
-		Answer:  func(frame contracts.Event) (bool, error) { return frame.Done, nil },
+		Answer:  func(frame contracts.Event) (bool, error) { return eventview.Of(frame).Done, nil },
 	}
 }
 

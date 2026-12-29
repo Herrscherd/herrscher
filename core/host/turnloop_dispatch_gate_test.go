@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"strings"
 	"sync"
@@ -74,7 +75,7 @@ func TestDispatchProceedsWhenNotPaused(t *testing.T) {
 
 	select {
 	case in := <-toBridge:
-		if in.Body.Type() != contracts.EventInput || in.Text != "hello" {
+		if in.Body.Type() != contracts.EventInput || eventview.Of(in).Text != "hello" {
 			t.Fatalf("driver wrote %+v, want input/hello", in)
 		}
 	case <-time.After(10 * time.Second):
@@ -103,7 +104,7 @@ func TestPausedReachesEmitTap(t *testing.T) {
 	startDriver(ctx, t, d)
 
 	awaitSignal(t, tap.changed, "the publication shows a paused event with reason \"cost\"", func() bool {
-		return tap.has(func(e contracts.Event) bool { return e.Body.Type() == contracts.EventPaused && e.Text == "cost" })
+		return tap.has(func(e contracts.Event) bool { return e.Body.Type() == contracts.EventPaused && eventview.Of(e).Text == "cost" })
 	})
 }
 

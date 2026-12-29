@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"bytes"
 	"context"
 	"log/slog"
@@ -47,7 +48,7 @@ func fillRelayQueue(driver *Delivery, gateway contracts.Gateway) {
 func countNoticeEvents(gateway *emittingNoticeGateway) int {
 	count := 0
 	for index := range gateway.events {
-		if notice := gateway.events[index].Notice; notice != nil && notice.Code != contracts.CodeHeldNoticesLost {
+		if notice := eventview.Of(gateway.events[index]).Notice; notice != nil && notice.Code != contracts.CodeHeldNoticesLost {
 			count++
 		}
 	}
@@ -57,7 +58,7 @@ func countNoticeEvents(gateway *emittingNoticeGateway) int {
 func lossCounts(gateway *emittingNoticeGateway) []int {
 	var counts []int
 	for index := range gateway.events {
-		notice := gateway.events[index].Notice
+		notice := eventview.Of(gateway.events[index]).Notice
 		if notice == nil || notice.Code != contracts.CodeHeldNoticesLost {
 			continue
 		}
@@ -295,7 +296,7 @@ func TestAnExpiredDeadlineWithAFreeQueueSendsNothing(t *testing.T) {
 			t.Fatalf("%d relays queued for two texts whose deadline had passed, want only the loss report", queued)
 		}
 		report := <-driver.relays
-		if report.lost != 2 || report.notice != nil || report.event.Text != "" {
+		if report.lost != 2 || report.notice != nil || eventview.Of(report.event).Text != "" {
 			t.Fatalf("the report is %+v, want one loss of 2 and no text", report)
 		}
 	}
@@ -343,7 +344,7 @@ func TestAPumpAfterTheStopDeliversNothingAndCountsWhatItDrops(t *testing.T) {
 func countTexts(gateway *emittingNoticeGateway, text string) int {
 	count := 0
 	for index := range gateway.events {
-		if gateway.events[index].Text == text {
+		if eventview.Of(gateway.events[index]).Text == text {
 			count++
 		}
 	}

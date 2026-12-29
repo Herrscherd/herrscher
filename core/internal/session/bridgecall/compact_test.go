@@ -1,6 +1,7 @@
 package bridgecall
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"slices"
@@ -35,8 +36,8 @@ func TestALateReplyIsNotTakenByTheNextCompaction(t *testing.T) {
 		var details []string
 		done := b.askCompaction(t.Context(), func(event contracts.BackendEvent) { details = append(details, event.Detail) })
 		second := <-b.to
-		if second.Who == first.Who {
-			t.Fatalf("both compactions carry the call id %q", first.Who)
+		if eventview.Of(second).Who == eventview.Of(first).Who {
+			t.Fatalf("both compactions carry the call id %q", eventview.Of(first).Who)
 		}
 		b.from <- compactwire.Answer(first, contracts.Event{T: compactwire.EventProgress, Text: "stale"})
 		b.from <- compactwire.Answer(first, contracts.Event{T: compactwire.EventResult, Text: "stale", Done: true})

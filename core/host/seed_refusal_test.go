@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"testing"
 	"time"
 
@@ -50,8 +51,8 @@ func TestRefusedSeedIsAnnouncedWithItsIncarnationAndTurn(t *testing.T) {
 		t.Fatalf("abandoned events %v, want the refused seed once", announced)
 	}
 	got := announced[0]
-	if got.Text != "le seed" || got.TurnID != "turn-seed" || got.SessionIncarnation != "inc-1" || got.Agent != "" {
-		t.Fatalf("refused seed is text %q, turn %q, incarnation %q, agent %q: want the seed's own text and turn, incarnation inc-1, no agent", got.Text, got.TurnID, got.SessionIncarnation, got.Agent)
+	if eventview.Of(got).Text != "le seed" || got.TurnID != "turn-seed" || got.SessionIncarnation != "inc-1" || got.Agent != "" {
+		t.Fatalf("refused seed is text %q, turn %q, incarnation %q, agent %q: want the seed's own text and turn, incarnation inc-1, no agent", eventview.Of(got).Text, got.TurnID, got.SessionIncarnation, got.Agent)
 	}
 }
 

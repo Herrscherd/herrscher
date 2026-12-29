@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"bytes"
 	"context"
 	"slices"
@@ -118,8 +119,8 @@ func TestAMessageWhoseTurnWasKeptBeforeTheCursorWroteRunsOnceAfterARestart(t *te
 	}
 	gate.set(0)
 	restarted.Backlog.Resume()
-	if got := awaitItem(t, restarted); got.Event.Text != "m6" {
-		t.Fatalf("relaunched %q, want m6", got.Event.Text)
+	if got := awaitItem(t, restarted); eventview.Of(got.Event).Text != "m6" {
+		t.Fatalf("relaunched %q, want m6", eventview.Of(got.Event).Text)
 	}
 	expectNoItem(t, restarted)
 }

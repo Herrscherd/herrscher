@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -34,8 +35,8 @@ func noticesHeardBy(heard func(session string, event contracts.Event)) *noticefe
 
 func noticesHeard(heard func(notice contracts.Notice)) *noticefeed.Feed {
 	return noticesHeardBy(func(_ string, event contracts.Event) {
-		if event.Notice != nil {
-			heard(*event.Notice)
+		if eventview.Of(event).Notice != nil {
+			heard(*eventview.Of(event).Notice)
 		}
 	})
 }
@@ -52,7 +53,7 @@ func assertNoticeOnSocket(t *testing.T, r *socketRecorder, code contracts.Code) 
 		t.Fatalf("published %d events on the events socket, want exactly the notice", len(r.events))
 	}
 	got := r.events[0]
-	if got.session != testSession || got.event.Body.Type() != contracts.EventNotice || got.event.Notice == nil || got.event.Notice.Code != code {
+	if got.session != testSession || got.event.Body.Type() != contracts.EventNotice || eventview.Of(got.event).Notice == nil || eventview.Of(got.event).Notice.Code != code {
 		t.Fatalf("published %+v, want notice code %d for session %q", got, code, testSession)
 	}
 }

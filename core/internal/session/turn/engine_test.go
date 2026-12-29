@@ -18,11 +18,11 @@ func TestATurnGoesFromItsMessageToItsReply(t *testing.T) {
 		fx := newFixture()
 		fx.start(t)
 		fx.send(t, message("hello"))
-		if asked := fx.hearing(t); asked.Body.Type() != contracts.EventInput || asked.Text != "hello" || asked.TurnID != "turn-1" {
+		if asked := fx.hearing(t); asked.Body.Type() != contracts.EventInput || textOf(asked) != "hello" || asked.TurnID != "turn-1" {
 			t.Fatalf("the agent heard %+v, want the message of turn-1", asked)
 		}
 		fx.say(reply("done"))
-		if shown := fx.shown(contracts.EventReply); len(shown) != 1 || shown[0].Text != "done" {
+		if shown := fx.shown(contracts.EventReply); len(shown) != 1 || textOf(shown[0]) != "done" {
 			t.Fatalf("replies shown = %+v, want the one of the agent", shown)
 		}
 		if len(fx.lines) != 2 || fx.lines[0].Text != "hello" || fx.lines[1].Speaker != record.Agent || fx.lines[1].TurnID != "turn-1" {
@@ -102,13 +102,13 @@ func TestTurnsRunOneAfterTheOther(t *testing.T) {
 		fx.start(t)
 		fx.send(t, message("first"))
 		fx.send(t, message("second"))
-		if asked := fx.hearing(t); asked.Text != "first" {
-			t.Fatalf("the agent heard %q, want the first message", asked.Text)
+		if asked := fx.hearing(t); textOf(asked) != "first" {
+			t.Fatalf("the agent heard %q, want the first message", textOf(asked))
 		}
 		fx.hearsNothing(t)
 		fx.say(reply("one"))
-		if asked := fx.hearing(t); asked.Text != "second" {
-			t.Fatalf("the agent heard %q, want the second message", asked.Text)
+		if asked := fx.hearing(t); textOf(asked) != "second" {
+			t.Fatalf("the agent heard %q, want the second message", textOf(asked))
 		}
 	})
 }

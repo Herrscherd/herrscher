@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"path/filepath"
 	"testing"
@@ -27,7 +28,7 @@ func startTapped(needs driverNeeds) (*live.Session, func() []contracts.Event, co
 func sawReply(events []contracts.Event, text string) bool {
 	for idx := range events {
 		e := events[idx]
-		if e.Body.Type() == contracts.EventReply && e.Done && e.Text == text {
+		if e.Body.Type() == contracts.EventReply && eventview.Of(e).Done && eventview.Of(e).Text == text {
 			return true
 		}
 	}
@@ -56,7 +57,7 @@ func TestTurnSaidOutsideTheBoundChannelsIsNotPostedThere(t *testing.T) {
 		}
 		select {
 		case in := <-toBridge:
-			if in.Body.Type() != contracts.EventInput || in.Text != "reprends ici" {
+			if in.Body.Type() != contracts.EventInput || eventview.Of(in).Text != "reprends ici" {
 				t.Fatalf("driver wrote %+v, want the pushed input", in)
 			}
 		case <-time.After(time.Second):

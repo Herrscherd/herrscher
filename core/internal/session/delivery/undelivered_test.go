@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"bytes"
 	"log/slog"
 	"slices"
@@ -25,7 +26,7 @@ func undeliveredCountsOf(gateway *emittingNoticeGateway) []int {
 func undeliveredCountsIn(events []contracts.Event) []int {
 	var counts []int
 	for index := range events {
-		notice := events[index].Notice
+		notice := eventview.Of(events[index]).Notice
 		if notice == nil || notice.Code != contracts.CodeNoticesUndelivered {
 			continue
 		}

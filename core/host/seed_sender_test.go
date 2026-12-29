@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"sync"
 	"testing"
@@ -52,7 +53,7 @@ func seedHumanFrom(ctx context.Context, t *testing.T, sess state.Session) string
 	defer mu.Unlock()
 	for idx := range events {
 		if events[idx].Body.Type() == contracts.EventHuman {
-			return events[idx].From
+			return eventview.Of(events[idx]).From
 		}
 	}
 	t.Fatalf("no human event among %+v", events)

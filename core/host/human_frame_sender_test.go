@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"testing"
 
@@ -51,11 +52,11 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 
 			tc.trigger(ctx, d)
 			human := receiveTurnEvent(t, emitted)
-			if human.Body.Type() != contracts.EventHuman || human.Who != tc.wantWho {
-				t.Fatalf("human frame = (%s, who %q), want human from %q", human.T, human.Who, tc.wantWho)
+			if human.Body.Type() != contracts.EventHuman || eventview.Of(human).Who != tc.wantWho {
+				t.Fatalf("human frame = (%s, who %q), want human from %q", human.T, eventview.Of(human).Who, tc.wantWho)
 			}
-			if human.Delegated != tc.wantDelegated {
-				t.Fatalf("human delegated = %v, want %v", human.Delegated, tc.wantDelegated)
+			if eventview.Of(human).Delegated != tc.wantDelegated {
+				t.Fatalf("human delegated = %v, want %v", eventview.Of(human).Delegated, tc.wantDelegated)
 			}
 		})
 	}

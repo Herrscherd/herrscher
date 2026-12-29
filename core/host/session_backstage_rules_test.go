@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"io"
@@ -195,7 +196,7 @@ func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 		t.Fatalf("send from the operator: %v", err)
 	}
 	item, ok := d.Backlog.Next()
-	if !ok || item.Exchange != (exchange.Exchange{}) || item.Event.Who != "you" {
+	if !ok || item.Exchange != (exchange.Exchange{}) || eventview.Of(item.Event).Who != "you" {
 		t.Fatalf("queued item = %+v, want no exchange and author you", item)
 	}
 	if item.Event.Body.Type() != contracts.EventInput {

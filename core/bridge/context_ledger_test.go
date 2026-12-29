@@ -10,8 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/compactwire"
-	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/identity"
 )
 
@@ -72,7 +70,7 @@ func runTurnText(t *testing.T, backend contracts.Backend, aff affordances, incar
 	sink := &recordSink{}
 	event := contracts.Event{SessionIncarnation: incarnation, Body: contracts.InputEvent{Text: text}}
 	ctrl := &turnController{}
-	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: memory}, event, ctrl, nil, aff, nil, i18n.Language(0)); err != nil {
+	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: memory}, event, event.Body.(contracts.InputEvent), ctrl, nil, aff, nil, i18n.Language(0)); err != nil {
 		t.Logf("turn ended with %v", err)
 	}
 }
@@ -193,7 +191,7 @@ func failedTurnTrigger(t *testing.T, backend *ledgerBackend, aff affordances) {
 func compactionTrigger(t *testing.T, backend *ledgerBackend, aff affordances) {
 	t.Helper()
 	router := turnRouter{sink: &recordSink{}, backend: backend, aff: aff}
-	if err := router.route(context.Background(), contracts.Event{T: compactwire.EventRequest}, i18n.Language(0)); err != nil {
+	if err := router.route(context.Background(), contracts.Event{Body: contracts.CompactEvent{}}, i18n.Language(0)); err != nil {
 		t.Fatalf("compact route: %v", err)
 	}
 }
@@ -201,7 +199,7 @@ func compactionTrigger(t *testing.T, backend *ledgerBackend, aff affordances) {
 func pruneTrigger(t *testing.T, backend *ledgerBackend, aff affordances) {
 	t.Helper()
 	router := turnRouter{sink: &recordSink{}, backend: backend, aff: aff}
-	if err := router.route(context.Background(), contracts.Event{T: historywire.EventPrune}, i18n.Language(0)); err != nil {
+	if err := router.route(context.Background(), contracts.Event{Body: contracts.HistoryPruneEvent{}}, i18n.Language(0)); err != nil {
 		t.Fatalf("prune route: %v", err)
 	}
 }

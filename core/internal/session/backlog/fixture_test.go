@@ -1,6 +1,7 @@
 package backlog
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"log/slog"
@@ -94,7 +95,7 @@ func (s *memoryStore) texts() []string {
 	var texts []string
 	kept := s.ParkedTurns(testSession)
 	for index := range kept {
-		texts = append(texts, kept[index].Event.Text)
+		texts = append(texts, eventview.Of(kept[index].Event).Text)
 	}
 	return texts
 }
@@ -133,7 +134,7 @@ func textsOf(events []contracts.Event, kind string) []string {
 	var texts []string
 	for index := range events {
 		if events[index].T == kind {
-			texts = append(texts, events[index].Text)
+			texts = append(texts, eventview.Of(events[index]).Text)
 		}
 	}
 	return texts
@@ -204,7 +205,7 @@ func mustSend(t *testing.T, fx *fixture, items ...Item) {
 	t.Helper()
 	for index := range items {
 		if err := fx.Send(items[index]); err != nil {
-			t.Fatalf("%q is refused: %v", items[index].Event.Text, err)
+			t.Fatalf("%q is refused: %v", eventview.Of(items[index].Event).Text, err)
 		}
 	}
 }
@@ -214,8 +215,8 @@ func expectNext(t *testing.T, fx *fixture, texts ...string) []Item {
 	items := make([]Item, 0, len(texts))
 	for _, text := range texts {
 		item, ok := fx.Next()
-		if !ok || item.Event.Text != text {
-			t.Fatalf("next item is %q (%v), want %q", item.Event.Text, ok, text)
+		if !ok || eventview.Of(item.Event).Text != text {
+			t.Fatalf("next item is %q (%v), want %q", eventview.Of(item.Event).Text, ok, text)
 		}
 		items = append(items, item)
 	}
@@ -225,7 +226,7 @@ func expectNext(t *testing.T, fx *fixture, texts ...string) []Item {
 func expectNothing(t *testing.T, fx *fixture) {
 	t.Helper()
 	if item, ok := fx.Next(); ok {
-		t.Fatalf("next item is %q, want none", item.Event.Text)
+		t.Fatalf("next item is %q, want none", eventview.Of(item.Event).Text)
 	}
 }
 

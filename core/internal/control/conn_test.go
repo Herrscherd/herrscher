@@ -3,6 +3,7 @@
 package control_test
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"io"
 	"path/filepath"
 	"sync"
@@ -45,7 +46,7 @@ func TestConnRoundTrip(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("timed out waiting for input frame")
 	}
-	if got.Body.Type() != contracts.EventInput || got.Text != "hi" || got.Who != "alice" {
+	if got.Body.Type() != contracts.EventInput || eventview.Of(got).Text != "hi" || eventview.Of(got).Who != "alice" {
 		t.Fatalf("client got %+v, want input/alice/hi", got)
 	}
 }

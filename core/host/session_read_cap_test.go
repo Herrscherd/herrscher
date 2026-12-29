@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"bytes"
 	"context"
 	"testing"
@@ -33,8 +34,8 @@ func TestATurnKeptByTheCapRunsOnceAfterARestart(t *testing.T) {
 	expectNoItem(t, restarted)
 	gate.set(0)
 	restarted.Backlog.Resume()
-	if got := awaitItem(t, restarted); got.Event.Text != "m6" {
-		t.Fatalf("relaunched %q after the restart, want m6", got.Event.Text)
+	if got := awaitItem(t, restarted); eventview.Of(got.Event).Text != "m6" {
+		t.Fatalf("relaunched %q after the restart, want m6", eventview.Of(got.Event).Text)
 	}
 	expectNoItem(t, restarted)
 }

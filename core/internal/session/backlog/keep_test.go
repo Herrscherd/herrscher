@@ -1,6 +1,7 @@
 package backlog
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"slices"
 	"sync"
@@ -25,7 +26,7 @@ func TestKeptTurnsComeBackInOrderAfterARestart(t *testing.T) {
 	restarted.Resume()
 	for _, item := range expectNext(t, restarted, "one", "two", "three") {
 		if !item.Resumed() {
-			t.Fatalf("%q does not say that it comes back", item.Event.Text)
+			t.Fatalf("%q does not say that it comes back", eventview.Of(item.Event).Text)
 		}
 	}
 	expectNothing(t, restarted)

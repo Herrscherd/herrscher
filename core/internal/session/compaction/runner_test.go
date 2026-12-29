@@ -1,6 +1,7 @@
 package compaction
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"errors"
 	"fmt"
 	"slices"
@@ -78,7 +79,7 @@ func TestTheEventsCarryTheTokensOnlyWhenTheyAreMeasured(t *testing.T) {
 			fixture := newRunnerFixture(t, settingsOf(50), answering(tc.result))
 			fixture.turnEndsAt(t, 150_000)
 			started := fixture.voice.of(contracts.EventCompactionStarted)
-			if len(started) != 1 || started[0].Tokens != 150_000 || started[0].Value != contracts.TriggerAutomatic.String() {
+			if len(started) != 1 || eventview.Of(started[0]).Tokens != 150_000 || started[0].Value != contracts.TriggerAutomatic.String() {
 				t.Fatalf("started events = %+v, want the reading of an automatic compaction", started)
 			}
 			done := fixture.onlyDone(t)
@@ -86,7 +87,7 @@ func TestTheEventsCarryTheTokensOnlyWhenTheyAreMeasured(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if done.Tokens != tc.want || payload.Trigger != contracts.TriggerAutomatic {
+			if eventview.Of(done).Tokens != tc.want || payload.Trigger != contracts.TriggerAutomatic {
 				t.Fatalf("done event = %+v with %+v, want %d tokens of an automatic compaction", done, payload, tc.want)
 			}
 		})
@@ -148,7 +149,7 @@ func TestAMalformedNoticeIsReportedAndKeepsTheResult(t *testing.T) {
 	bridge := &fakeBridge{answers: []compactAnswer{{result: result, err: fmt.Errorf("frame: %w", compactwire.ErrNoticeMalformed)}}}
 	fixture := newRunnerFixture(t, settingsOf(80), bridge)
 	fixture.Manual(t.Context())
-	if done := fixture.onlyDone(t); done.Text != "shorter" || done.Tokens != 3 {
+	if done := fixture.onlyDone(t); eventview.Of(done).Text != "shorter" || eventview.Of(done).Tokens != 3 {
 		t.Fatalf("done event = %+v, want the note and the figures", done)
 	}
 	got := fixture.warnings.of(clitext.WarnSessionCompactionNotice)

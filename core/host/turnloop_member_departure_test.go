@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"slices"
 	"strings"
 	"testing"
@@ -71,7 +72,7 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 		t.Fatalf("the agent heard %d events after the person left the organisation that owns the connection", heard)
 	}
 	tapped := tap.snapshot()
-	if !slices.ContainsFunc(tapped, func(event contracts.Event) bool { return event.Body.Type() == contracts.EventReply && event.Text == "fini" }) {
+	if !slices.ContainsFunc(tapped, func(event contracts.Event) bool { return event.Body.Type() == contracts.EventReply && eventview.Of(event).Text == "fini" }) {
 		t.Fatalf("the turn open at the departure did not reach its reply: %+v", tapped)
 	}
 	if !hasStoppedStatus(tapped, choiceSession) {
@@ -81,7 +82,7 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 
 func hasStoppedStatus(events []contracts.Event, session string) bool {
 	for index := range events {
-		if events[index].Body.Type() == contracts.EventStatus && strings.Contains(events[index].Text, session) {
+		if events[index].Body.Type() == contracts.EventStatus && strings.Contains(eventview.Of(events[index]).Text, session) {
 			return true
 		}
 	}

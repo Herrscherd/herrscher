@@ -1,6 +1,7 @@
 package backlog
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"context"
 	"errors"
@@ -66,8 +67,8 @@ func TestAnAskedTaskNamesTheSessionThatGivesIt(t *testing.T) {
 			}
 		}()
 		synctest.Wait()
-		if asked := expectNext(t, fx, "task")[0]; asked.Event.From != "lead" {
-			t.Errorf("the task comes from %q, want lead", asked.Event.From)
+		if asked := expectNext(t, fx, "task")[0]; eventview.Of(asked.Event).From != "lead" {
+			t.Errorf("the task comes from %q, want lead", eventview.Of(asked.Event).From)
 		}
 	})
 }

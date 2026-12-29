@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -26,7 +27,7 @@ func TestQuietHoursHoldRelayedNoticesOnTheGateway(t *testing.T) {
 
 	driver.Relay(t.Context(), contracts.Event{Body: contracts.ProjectEvent{Notice: &notice}})
 	driver.Show(t.Context(), <-driver.relays, false)
-	if len(gateway.events) != 1 || gateway.events[0].Notice != nil || gateway.events[0].Text != "" {
+	if len(gateway.events) != 1 || eventview.Of(gateway.events[0]).Notice != nil || eventview.Of(gateway.events[0]).Text != "" {
 		t.Fatalf("during the quiet hours the gateway got %+v, want the state without the notice", gateway.events)
 	}
 	if held := len(driver.held); held != 1 {
@@ -48,7 +49,7 @@ func TestQuietHoursHoldARelayedNoticeQueuedBeforeThem(t *testing.T) {
 	driver, _ := quietDelivery(gateway)
 	notice := accountNotice()
 	driver.Show(t.Context(), Relay{room: roomAt(0, gateway), event: contracts.Event{Body: contracts.ProjectEvent{Notice: &notice}}, bypassElsewhere: true}, false)
-	if len(gateway.events) != 1 || gateway.events[0].Notice != nil || gateway.events[0].Text != "" {
+	if len(gateway.events) != 1 || eventview.Of(gateway.events[0]).Notice != nil || eventview.Of(gateway.events[0]).Text != "" {
 		t.Fatalf("a relayed notice queued before the window reached the gateway during it as %v, want the state without the notice", gateway.events)
 	}
 }
@@ -72,7 +73,7 @@ func TestQuietHoursHoldAFallbackRelayCarryingANotice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Notice != nil || got.Text != "" || failure.Notice != nil {
+	if eventview.Of(got).Notice != nil || eventview.Of(got).Text != "" || failure.Notice != nil {
 		t.Fatalf("the notice of a fallback relay leaked to the gateway during the quiet hours: %+v", got)
 	}
 }
@@ -96,7 +97,7 @@ func TestQuietHoursHoldTheNoticeOfACompactedFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Notice != nil || got.Text != "" || done.Notice != nil {
+	if eventview.Of(got).Notice != nil || eventview.Of(got).Text != "" || done.Notice != nil {
 		t.Fatalf("the notice of a compacted fallback leaked to the gateway during the quiet hours: %+v", got)
 	}
 }

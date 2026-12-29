@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"path/filepath"
@@ -35,8 +36,8 @@ func commandCoordination(t *testing.T, coord *coordination.Coordinator, language
 	commanded := &commandedCoordination{reg: cli.NewRegistry(clitext.NewMessages()), warnings: &strings.Builder{}}
 	sessions := idleTable()
 	sessions.notices = noticesHeardBy(func(_ string, event contracts.Event) {
-		if event.Text != "" {
-			commanded.statuses = append(commanded.statuses, event.Text)
+		if eventview.Of(event).Text != "" {
+			commanded.statuses = append(commanded.statuses, eventview.Of(event).Text)
 		}
 	})
 	commands := coordinationCommands(testSessionLeafNames(), fixedLanguageSource(i18n.English), spokenSessions{language}, sessions, commanded.warnings, serving{coordinator: coord}.commandedCoordinator)

@@ -1,6 +1,7 @@
 package bridgecall
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"strconv"
 	"testing"
@@ -38,7 +39,7 @@ func (b *bridge) sendTurnFrames(count int) {
 func (b *bridge) requireTurnFrames(t *testing.T, count int) {
 	t.Helper()
 	for want := range count {
-		if frame := <-b.link.Frames(); frame.Text != strconv.Itoa(want) {
+		if frame := <-b.link.Frames(); eventview.Of(frame).Text != strconv.Itoa(want) {
 			t.Fatalf("turn frame %d = %+v: frames reordered or lost", want, frame)
 		}
 	}

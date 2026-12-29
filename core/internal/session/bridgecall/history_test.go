@@ -1,6 +1,7 @@
 package bridgecall
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"strconv"
@@ -110,7 +111,7 @@ func TestAHistoryCallLeavesTheTurnItsFrames(t *testing.T) {
 		}
 		b.requireTurnFrames(t, bridgelink.Backlog)
 		go func() { b.from <- contracts.Event{Body: contracts.ReplyEvent{Text: "after"}} }()
-		if frame := <-b.link.Frames(); frame.Text != "after" {
+		if frame := <-b.link.Frames(); eventview.Of(frame).Text != "after" {
 			t.Fatalf("turn frame = %+v, want the one sent after the call", frame)
 		}
 	})

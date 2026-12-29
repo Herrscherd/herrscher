@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"log/slog"
@@ -27,7 +28,7 @@ func (q *quietHours) Holds(_ contracts.Notice, agreement bool) bool {
 }
 
 func (q *quietHours) HoldsEvent(event contracts.Event) bool {
-	return event.Notice != nil && q.Holds(*event.Notice, false)
+	return eventview.Of(event).Notice != nil && q.Holds(*eventview.Of(event).Notice, false)
 }
 
 func (q *quietHours) Arm(release func()) {

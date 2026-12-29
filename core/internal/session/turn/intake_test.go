@@ -25,7 +25,7 @@ func TestASubmittedMessageReachesTheAgentWithItsAuthorAndItsFiles(t *testing.T) 
 		}
 		synctest.Wait()
 		asked := fx.hearing(t)
-		if asked.Who != "alice" || asked.Origin != "oak" || asked.Text != "look" || !slices.Equal(asked.Attachments, []string{"/tmp/a.png"}) {
+		if inputOf(asked).Who != "alice" || inputOf(asked).Origin != "oak" || textOf(asked) != "look" || !slices.Equal(inputOf(asked).Attachments, []string{"/tmp/a.png"}) {
 			t.Fatalf("the agent heard %+v, want the message of alice with its file", asked)
 		}
 		if len(fx.resolved) != 1 || fx.resolved[0].ID != "m1" || fx.resolved[0].AuthorID != "u1" {
@@ -52,11 +52,11 @@ func TestAMessageShowsItsGatewayAuthorOrTheSessionThatSentIt(t *testing.T) {
 					t.Fatal(err)
 				}
 				synctest.Wait()
-				if asked := fx.hearing(t); asked.AuthorID != test.wantAuthor || asked.From != test.wantFrom {
-					t.Fatalf("the agent heard author %q from %q, want author %q from %q", asked.AuthorID, asked.From, test.wantAuthor, test.wantFrom)
+				if asked := fx.hearing(t); inputOf(asked).AuthorID != test.wantAuthor || inputOf(asked).From != test.wantFrom {
+					t.Fatalf("the agent heard author %q from %q, want author %q from %q", inputOf(asked).AuthorID, inputOf(asked).From, test.wantAuthor, test.wantFrom)
 				}
 				shown := fx.shown(contracts.EventHuman)
-				if len(shown) != 1 || shown[0].Who != "tester" || shown[0].AuthorID != test.wantAuthor || shown[0].From != test.wantFrom {
+				if len(shown) != 1 || bodyAs[contracts.HumanEvent](shown[0]).Who != "tester" || bodyAs[contracts.HumanEvent](shown[0]).AuthorID != test.wantAuthor || bodyAs[contracts.HumanEvent](shown[0]).From != test.wantFrom {
 					t.Fatalf("messages published = %+v, want one with author %q from %q", shown, test.wantAuthor, test.wantFrom)
 				}
 			})
@@ -72,8 +72,8 @@ func TestAMessageWithoutFilesResolvesNone(t *testing.T) {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		if asked := fx.hearing(t); asked.Attachments != nil || len(fx.resolved) != 0 {
-			t.Fatalf("files %q resolved from %+v, want none", asked.Attachments, fx.resolved)
+		if asked := fx.hearing(t); inputOf(asked).Attachments != nil || len(fx.resolved) != 0 {
+			t.Fatalf("files %q resolved from %+v, want none", inputOf(asked).Attachments, fx.resolved)
 		}
 	})
 }
@@ -86,7 +86,7 @@ func TestAChoiceReachesTheAgent(t *testing.T) {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		if asked := fx.hearing(t); asked.Body.Type() != contracts.EventPick || asked.Value != "2" {
+		if asked := fx.hearing(t); asked.Body.Type() != contracts.EventPick || bodyAs[contracts.PickEvent](asked).Choice != "2" {
 			t.Fatalf("the agent heard %+v, want the choice", asked)
 		}
 	})
@@ -129,7 +129,7 @@ func TestAnInterruptionStopsTheRunningTurnAndLeavesTheMessageBehindIt(t *testing
 			t.Fatalf("the agent heard %+v, want an interruption", stopped)
 		}
 		fx.say(contracts.Event{Body: contracts.ReplyEvent{Outcome: contracts.TurnInterrupted}})
-		if next := fx.hearing(t); next.Text != "behind" {
+		if next := fx.hearing(t); textOf(next) != "behind" {
 			t.Fatalf("the agent heard %+v, want the message behind the turn", next)
 		}
 	})
@@ -139,7 +139,7 @@ func TestAnInterruptionDuringACompactionGivesUpTheMessagesBehindIt(t *testing.T)
 	synctest.Test(t, func(t *testing.T) {
 		fx := newFixture()
 		fx.compacting = fx.Interrupt
-		fx.send(t, backlog.Item{Event: contracts.Event{T: contracts.EventCompactNow}})
+		fx.send(t, backlog.Item{Event: contracts.Event{Body: contracts.CompactNowEvent{}}})
 		fx.send(t, message("behind"))
 		fx.start(t)
 		if stopped := fx.hearing(t); stopped.Body.Type() != contracts.EventInterrupt {

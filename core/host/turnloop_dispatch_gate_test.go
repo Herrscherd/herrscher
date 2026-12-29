@@ -105,7 +105,8 @@ func TestPausedReachesEmitTap(t *testing.T) {
 
 	awaitSignal(t, tap.changed, "the publication shows a paused event with reason \"cost\"", func() bool {
 		return tap.has(func(e contracts.Event) bool {
-			return e.Body.Type() == contracts.EventPaused && eventview.Of(e).Text == "cost"
+			paused, isPaused := e.Body.(contracts.PausedEvent)
+			return isPaused && paused.Reason == "cost"
 		})
 	})
 }

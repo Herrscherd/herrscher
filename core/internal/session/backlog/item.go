@@ -17,9 +17,9 @@ type Item struct {
 	Event     contracts.Event
 	MessageID string
 	Origin    contracts.Conversation
-	Exchange exchange.Exchange
-	Read     *readledger.Entry
-	MustRun  bool
+	Exchange  exchange.Exchange
+	Read      *readledger.Entry
+	MustRun   bool
 
 	interrupts uint64
 	resumed    bool
@@ -55,7 +55,8 @@ func (s Seed) item() Item {
 
 // Listed reports whether the item is shown among the waiting messages.
 func (i Item) Listed() bool {
-	return i.Event.Body.Type() == contracts.EventInput
+	_, isInput := i.Event.Body.(contracts.InputEvent)
+	return isInput
 }
 
 // Guaranteed reports whether nobody may withdraw or edit the item.

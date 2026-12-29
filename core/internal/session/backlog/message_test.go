@@ -188,3 +188,14 @@ func TestAMessageThatCannotBeHandedOverStays(t *testing.T) {
 		})
 	}
 }
+
+func TestAHandedOverMessageKeepsItsMessageID(t *testing.T) {
+	fx, target := newFixture(), newFixture()
+	mustSend(t, fx, messageItem("m-5", "draft"))
+	if err := fx.HandOver(onlyMessage(t, fx).ID, target.Backlog, "proofread"); err != nil {
+		t.Fatalf("hand over: %v", err)
+	}
+	if moved := expectNext(t, target, "proofread")[0]; moved.MessageID != "m-5" {
+		t.Fatalf("handed over message ID = %q, want m-5", moved.MessageID)
+	}
+}

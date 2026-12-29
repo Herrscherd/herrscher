@@ -9,7 +9,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/turnsummary"
-	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 const errPrefix = "⚠️ "
@@ -29,11 +28,11 @@ func runHubTurnsCtl(ctx context.Context, events <-chan contracts.Event, sink con
 			if !ok {
 				return
 			}
-			switch event.T {
-			case contracts.EventLanguage:
-				lang = languageOf(event.Value)
-			case contracts.EventPick:
-				runPick(ctx, sink, backend, event.Value, event.TurnID)
+			switch body := event.Body.(type) {
+			case contracts.LanguageEvent:
+				lang = languageOf(body.Language)
+			case contracts.PickEvent:
+				runPick(ctx, sink, backend, body.Choice, event.TurnID)
 			default:
 				if err := router.route(ctx, event, lang); err != nil {
 					logTurnFailure(ctx, aff.log, err)
@@ -101,7 +100,7 @@ func finishTurnReply(ctx context.Context, orch contracts.Orchestrator, eng Skill
 	return out
 }
 
-func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, event contracts.Event, ctrl *turnController, eng SkillEngine, aff affordances, pin *scopePin, lang i18n.Language) error {
+func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, event contracts.Event, input contracts.InputEvent, ctrl *turnController, eng SkillEngine, aff affordances, pin *scopePin, lang i18n.Language) error {
 	mark := turnsummary.Begin(ctx, aff.workdir)
 	recallTokens, recallErr := aff.recallBudget()
 	if refusal := budgetRefusal(aff.skillErr, recallErr); refusal != nil {
@@ -114,15 +113,15 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 		eng.Refresh()
 	}
 	sink = turnEventSink{EventSink: sink, identity: event}
-	settledProject := pin.settle(turnCtx, event.Text)
-	memCtx, memItems := memoryContext(turnCtx, aff.log, orch, event.Text, recallTokens, lang)
+	settledProject := pin.settle(turnCtx, input.Text)
+	memCtx, memItems := memoryContext(turnCtx, aff.log, orch, input.Text, recallTokens, lang)
 	turn := beginTurnOutbox(aff.log, backend, aff.outbox)
 	defer turn.discard()
-	composed := composeTurnContext(memCtx, eng, aff, event.Text, lang).withMemoryItems(memItems).withTurn(event.Turn)
+	composed := composeTurnContext(memCtx, eng, aff, input.Text, lang).withMemoryItems(memItems).withTurn(input.Turn)
 	aff.lastTurn.remember(composed.sizes())
-	injected, plan := aff.ledger.plan(event.SessionIncarnation, keepsHistory(backend), resumeToken(backend), event.Text, composed)
-	prompt := contracts.Prompt{Content: event.Text, Context: injected.String(), Author: event.Who, Attachments: event.Attachments, Language: lang, Outbox: turn.dir}
-	var usage timeline.Spend
+	injected, plan := aff.ledger.plan(event.SessionIncarnation, keepsHistory(backend), resumeToken(backend), input.Text, composed)
+	prompt := contracts.Prompt{Content: input.Text, Context: injected.String(), Author: input.Who, Attachments: input.Attachments, Language: lang, Outbox: turn.dir}
+	var usage contracts.Spend
 	var streamed []string
 	calls := toolCallGuard{log: aff.log}
 	defer calls.report()
@@ -161,7 +160,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	turn.emitFiles(ctx, sink)
 	out = withSkillNotice(aff.log, finishTurnReply(ctx, orch, eng, strings.TrimSpace(out), opened), aff.skillErr, lang)
 	summary := mark.Finish(ctx, time.Now(), calls.tests.Verdict(err == nil && !ctrl.wasInterrupted()))
-	sink.Emit(contracts.Event{Body: contracts.ReplyEvent{Text: out, Outcome: turnOutcome(ctrl, failure), Injected: injected.sizesWithKeys(), Resume: resumeToken(backend), Project: settledProject, Summary: &summary, Spend: contracts.Spend{Cost: usage.Cost, Tokens: usage.Output, TokensIn: usage.Input, CacheRead: usage.CacheRead, CacheCreate: usage.CacheCreate}}})
+	sink.Emit(contracts.Event{Body: contracts.ReplyEvent{Text: out, Outcome: turnOutcome(ctrl, failure), Injected: injected.sizesWithKeys(), Resume: resumeToken(backend), Project: settledProject, Summary: &summary, Spend: usage}})
 	recordOpenings(ctx, aff, event, opened)
 	observeTurn(ctx, aff.log, orch, &prompt, out)
 	return failure

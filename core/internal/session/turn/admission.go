@@ -58,13 +58,14 @@ func (e *Engine) open(ctx context.Context, item backlog.Item, allowance Allowanc
 	e.needs.Signature.Open(event.TurnID)
 	event = e.needs.Signature.Sign(event)
 	e.slot.open(e.needs.Now().UTC())
-	recorded := e.needs.Book.Open(ctx, record.Prompt{TurnID: event.TurnID, Origin: event.Origin, Exchange: item.Exchange, Text: event.Text})
-	e.echo(ctx, event, item.Exchange.FromSession())
-	return &course{Engine: e, event: event, recorded: recorded, ceiling: allowance.ceiling()}
+	recorded := e.needs.Book.Open(ctx, record.Prompt{TurnID: event.TurnID, Origin: inputOf(event).Origin, Exchange: item.Exchange, Text: inputOf(event).Text})
+	e.echo(ctx, event, item.MessageID, item.Exchange.FromSession())
+	return &course{Engine: e, event: event, messageID: item.MessageID, recorded: recorded, ceiling: allowance.ceiling()}
 }
 
-func (e *Engine) echo(ctx context.Context, event contracts.Event, fromSession bool) {
-	human := contracts.Event{Body: contracts.HumanEvent{Who: event.Who, Origin: event.Origin, Text: event.Text, Delegated: event.Delegated, AuthorID: event.AuthorID, From: event.From}}
+func (e *Engine) echo(ctx context.Context, event contracts.Event, messageID string, fromSession bool) {
+	input := inputOf(event)
+	human := contracts.Event{Body: contracts.HumanEvent{Who: input.Who, Origin: input.Origin, Text: input.Text, Delegated: input.Delegated, AuthorID: input.AuthorID, From: input.From, MessageID: messageID}}
 	if fromSession {
 		e.needs.Voice.Publish(human)
 		return
@@ -74,4 +75,9 @@ func (e *Engine) echo(ctx context.Context, event contracts.Event, fromSession bo
 
 func (e *Engine) tellPaused(ctx context.Context, reason pause.Reason) {
 	e.needs.Voice.Say(ctx, contracts.Event{Body: contracts.PausedEvent{Reason: reason.String()}})
+}
+
+func inputOf(event contracts.Event) contracts.InputEvent {
+	input, _ := event.Body.(contracts.InputEvent)
+	return input
 }

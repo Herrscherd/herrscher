@@ -40,7 +40,8 @@ func setInputSide(spend *contracts.Spend, event contracts.BackendEvent) {
 	}
 }
 
-func spendOf(body contracts.EventBody) (contracts.Spend, bool) {
+// SpendOf returns the spend a body carries, false for a body that carries none.
+func SpendOf(body contracts.EventBody) (contracts.Spend, bool) {
 	switch body := body.(type) {
 	case contracts.ChunkEvent:
 		return body.Spend, true

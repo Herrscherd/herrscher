@@ -52,19 +52,14 @@ func (t *turnOutbox) emitFiles(ctx context.Context, sink contracts.EventSink) {
 		t.discard()
 		return
 	}
-	value, err := outbox.Encode(outbox.Frame{Dir: t.dir, Files: files, Refused: names})
-	if err != nil {
-		t.log.Warn("outbound frame not encoded, files dropped", "err", err)
-		t.discard()
-		return
-	}
 	if ctx.Err() != nil {
 		t.log.Warn("turn ended before its outbound files were emitted, files dropped")
 		t.discard()
 		return
 	}
+	dir := t.dir
 	t.dir = ""
-	sink.Emit(contracts.Event{T: outbox.EventFiles, Value: value})
+	sink.Emit(contracts.Event{Body: contracts.TurnFilesEvent{Dir: dir, Files: files, Refused: names}})
 }
 
 func (t *turnOutbox) discard() {

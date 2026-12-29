@@ -14,8 +14,9 @@ const (
 
 // Item is one thing the session has to do: a message to answer, a pick to pass on, a compaction to run.
 type Item struct {
-	Event    contracts.Event
-	Origin   contracts.Conversation
+	Event     contracts.Event
+	MessageID string
+	Origin    contracts.Conversation
 	Exchange exchange.Exchange
 	Read     *readledger.Entry
 	MustRun  bool
@@ -67,8 +68,20 @@ func (i Item) Resumed() bool {
 	return i.resumed
 }
 
+func (i Item) input() contracts.InputEvent {
+	input, _ := i.Event.Body.(contracts.InputEvent)
+	return input
+}
+
+func (i *Item) setText(text string) {
+	input := i.input()
+	input.Text = text
+	i.Event.Body = input
+}
+
 func (i Item) orchestrated() bool {
-	return i.Event.Who == authorSeed || i.Event.Who == authorHandoff
+	who := i.input().Who
+	return who == authorSeed || who == authorHandoff
 }
 
 func (i Item) kept() bool {
@@ -83,13 +96,15 @@ func (i Item) released() Item {
 }
 
 func (i Item) abandoned() contracts.Event {
-	return contracts.Event{TurnID: i.Event.TurnID, Body: contracts.AbandonedEvent{Who: i.Event.Who, Text: i.Event.Text}}
+	input := i.input()
+	return contracts.Event{TurnID: i.Event.TurnID, Body: contracts.AbandonedEvent{Who: input.Who, Text: input.Text, MessageID: i.MessageID}}
 }
 
 func keptItem(turn *parkedturns.Turn) Item {
 	return Item{
-		Event:  turn.Event,
-		Origin: contracts.Conversation{Gateway: turn.OriginGateway, ID: turn.OriginID},
-		keptID: turn.ID,
+		Event:     turn.Event,
+		MessageID: turn.MessageID,
+		Origin:    contracts.Conversation{Gateway: turn.OriginGateway, ID: turn.OriginID},
+		keptID:    turn.ID,
 	}
 }

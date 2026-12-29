@@ -77,3 +77,84 @@ func cutUTF8(text string, limit int) string {
 	}
 	return text[:cut]
 }
+
+func Request(callID string, req contracts.CompactRequest) contracts.CompactEvent {
+	return contracts.CompactEvent{
+		CallID:        callID,
+		Trigger:       req.Trigger,
+		Instruction:   req.Instruction,
+		TokensUsed:    req.TokensUsed,
+		TokenLimit:    req.TokenLimit,
+		UsageMeasured: req.UsageMeasured,
+	}
+}
+
+func DecodeRequest(event contracts.CompactEvent) contracts.CompactRequest {
+	return contracts.CompactRequest{
+		Trigger:       event.Trigger,
+		UsageMeasured: event.UsageMeasured,
+		TokensUsed:    event.TokensUsed,
+		TokenLimit:    event.TokenLimit,
+		Instruction:   event.Instruction,
+	}
+}
+
+func Result(callID string, res contracts.CompactResult) contracts.CompactResultEvent {
+	body := contracts.CompactResultEvent{
+		CallID:         callID,
+		Note:           res.Note,
+		Stats:          res.Stats,
+		TokensAfter:    res.TokensAfter,
+		TokensMeasured: res.TokensMeasured,
+	}
+	if res.Notice.Code != 0 {
+		notice := BoundNotice(res.Notice)
+		body.Notice = &notice
+	}
+	return body
+}
+
+func DecodeResult(event contracts.CompactResultEvent) contracts.CompactResult {
+	res := contracts.CompactResult{
+		TokensAfter:    event.TokensAfter,
+		TokensMeasured: event.TokensMeasured,
+		Note:           event.Note,
+		Stats:          event.Stats,
+	}
+	if event.Notice != nil {
+		res.Notice = *event.Notice
+	}
+	return res
+}
+
+func Progress(callID, line string) contracts.CompactProgressEvent {
+	return contracts.CompactProgressEvent{CallID: callID, Line: line}
+}
+
+func Failure(callID string, err error) contracts.CompactErrorEvent {
+	return contracts.CompactErrorEvent{CallID: callID, Text: err.Error()}
+}
+
+func NoPort(callID string) contracts.CompactErrorEvent {
+	return contracts.CompactErrorEvent{CallID: callID, NoCompactor: true, Text: ErrNoCompactor.Error()}
+}
+
+func DecodeFailure(event contracts.CompactErrorEvent) error {
+	if event.NoCompactor {
+		return compactFailureError{text: event.Text, cause: ErrNoCompactor}
+	}
+	return compactFailureError{text: event.Text}
+}
+
+type compactFailureError struct {
+	text  string
+	cause error
+}
+
+func (e compactFailureError) Error() string {
+	return e.text
+}
+
+func (e compactFailureError) Unwrap() error {
+	return e.cause
+}

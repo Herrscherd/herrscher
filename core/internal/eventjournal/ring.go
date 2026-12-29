@@ -25,61 +25,15 @@ type ringEntry struct {
 }
 
 func (e *ringEntry) cost() int {
-	return len(bodyText(e.Body)) + entryOverhead + toolCallText(e.Body)
+	return len(timeline.TextOf(e.Body)) + entryOverhead + toolCallText(e.Body)
 }
 
 func toolCallText(body contracts.EventBody) int {
-	call, carries := toolCallOf(body)
+	call, carries := timeline.ToolCallOf(body)
 	if !carries {
 		return 0
 	}
 	return len(call.ID) + len(call.Tool) + len(call.Detail) + len(call.Command) + len(call.Error)
-}
-
-func toolCallOf(body contracts.EventBody) (contracts.ToolCall, bool) {
-	switch body := body.(type) {
-	case contracts.StatusToolEvent:
-		return body.ToolCall, true
-	case contracts.ToolDoneEvent:
-		return body.ToolCall, true
-	}
-	return contracts.ToolCall{}, false
-}
-
-func bodyText(body contracts.EventBody) string {
-	switch body := body.(type) {
-	case contracts.ChunkEvent:
-		return body.Text
-	case contracts.ThinkingEvent:
-		return body.Text
-	case contracts.StatusTextEvent:
-		return body.Text
-	case contracts.StatusToolEvent:
-		return body.Text
-	case contracts.ReplyEvent:
-		return body.Text
-	case contracts.AbandonedEvent:
-		return body.Text
-	case contracts.ClosedEvent:
-		return body.Text
-	case contracts.HumanEvent:
-		return body.Text
-	case contracts.InputEvent:
-		return body.Text
-	case contracts.CompactProgressEvent:
-		return body.Line
-	case contracts.CompactErrorEvent:
-		return body.Text
-	case contracts.HistoryEvent:
-		return body.Text
-	case contracts.HistoryPruneEvent:
-		return body.Text
-	case contracts.HistoryPrunedEvent:
-		return body.Text
-	case contracts.HistoryErrorEvent:
-		return body.Text
-	}
-	return ""
 }
 
 func withChunkText(body contracts.EventBody, text string) contracts.EventBody {
@@ -131,7 +85,7 @@ func (e *ringEntry) between(after, upTo uint64) (contracts.EventFrame, bool) {
 	if !held {
 		return contracts.EventFrame{}, false
 	}
-	shown.Body = withChunkText(e.Body, bodyText(e.Body)[seenEnd:shownEnd])
+	shown.Body = withChunkText(e.Body, timeline.TextOf(e.Body)[seenEnd:shownEnd])
 	return shown, true
 }
 
@@ -150,7 +104,7 @@ func (e *ringEntry) holds(after, upTo uint64) bool {
 func (e *ringEntry) absorbs(next contracts.Event) bool {
 	return e.Body.Type() == contracts.EventChunk && next.Body.Type() == contracts.EventChunk &&
 		e.Agent == next.Agent && e.TurnID == next.TurnID &&
-		len(bodyText(e.Body))+len(bodyText(next.Body)) <= chunkBytes && len(e.marks) < chunkMarks
+		len(timeline.TextOf(e.Body))+len(timeline.TextOf(next.Body)) <= chunkBytes && len(e.marks) < chunkMarks
 }
 
 type sessionRing struct {
@@ -162,15 +116,15 @@ type sessionRing struct {
 func (r *sessionRing) add(stamped contracts.EventFrame) {
 	if last := len(r.entries) - 1; last >= 0 && r.entries[last].absorbs(stamped.Event) {
 		entry := &r.entries[last]
-		text := bodyText(entry.Body) + bodyText(stamped.Body)
+		text := timeline.TextOf(entry.Body) + timeline.TextOf(stamped.Body)
 		entry.Body = withChunkText(entry.Body, text)
 		entry.Seq = stamped.Seq
 		entry.marks = append(entry.marks, chunkMark{seq: stamped.Seq, end: len(text)})
-		r.bytes += len(bodyText(stamped.Body))
+		r.bytes += len(timeline.TextOf(stamped.Body))
 	} else {
 		entry := ringEntry{EventFrame: stamped}
 		if stamped.Body.Type() == contracts.EventChunk {
-			entry.marks = []chunkMark{{seq: stamped.Seq, end: len(bodyText(stamped.Body))}}
+			entry.marks = []chunkMark{{seq: stamped.Seq, end: len(timeline.TextOf(stamped.Body))}}
 		}
 		r.entries = append(r.entries, entry)
 		r.bytes += entry.cost()

@@ -68,10 +68,10 @@ func (d *Delivery) relayTo(ctx context.Context, relay Relay) {
 	switch {
 	case queued:
 	case closed:
-		d.log.Warn("event arrived after the session stopped, counted as lost", keyEvent, relay.event.T)
+		d.log.Warn("event arrived after the session stopped, counted as lost", keyEvent, relay.event.Body.Type())
 		d.countAfterStop(ctx, relay.room, relay.unread())
 	default:
-		d.log.Warn("event dropped, the relay queue is full", keyEvent, relay.event.T, keyGateway, relay.room.Kind())
+		d.log.Warn("event dropped, the relay queue is full", keyEvent, relay.event.Body.Type(), keyGateway, relay.room.Kind())
 		if lost := lostTexts(relay.event); lost > 0 {
 			d.countUndelivered(relay.room, lost)
 		}

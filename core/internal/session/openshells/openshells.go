@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/turnsummary"
+	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 type command struct {
@@ -24,7 +25,8 @@ type Shells struct {
 
 // Follows reports whether an event changes what the shells hold.
 func Follows(event contracts.Event) bool {
-	return event.ToolCall != nil || endsTurn(event)
+	_, isCall := timeline.ToolCallOf(event.Body)
+	return isCall || endsTurn(event)
 }
 
 // Observe takes in one event of a session.
@@ -38,18 +40,19 @@ func (s *Shells) Observe(session string, event contracts.Event) {
 		}
 		return
 	}
-	if event.ToolCall == nil {
+	call, isCall := timeline.ToolCallOf(event.Body)
+	if !isCall {
 		return
 	}
-	s.checksOf(session).Observe(*event.ToolCall)
-	if event.ToolCall.State == contracts.ToolCallStarted {
-		if event.ToolCall.Command != "" {
-			s.start(session, command{call: event.ToolCall.ID, line: event.ToolCall.Command})
+	s.checksOf(session).Observe(call)
+	if call.State == contracts.ToolCallStarted {
+		if call.Command != "" {
+			s.start(session, command{call: call.ID, line: call.Command})
 		}
 		return
 	}
 	if running, found := s.open[session]; found {
-		s.open[session] = slices.DeleteFunc(running, func(started command) bool { return started.call == event.ToolCall.ID })
+		s.open[session] = slices.DeleteFunc(running, func(started command) bool { return started.call == call.ID })
 	}
 }
 
@@ -122,5 +125,6 @@ func (s *Shells) checksOf(session string) *turnsummary.CheckRuns {
 }
 
 func endsTurn(event contracts.Event) bool {
-	return event.Body.Type() == contracts.EventReply && event.Done
+	_, isReply := event.Body.(contracts.ReplyEvent)
+	return isReply
 }

@@ -3,7 +3,6 @@ package bridge
 import (
 	"errors"
 	"log/slog"
-	"strconv"
 	"strings"
 	"time"
 
@@ -85,9 +84,9 @@ func (g *toolCallGuard) report() {
 	g.log.Warn("backend tool calls refused in this turn, their events keep their text and tokens", "count", g.refused, "err", g.firstError)
 }
 
-func relayBackendEvent(sink contracts.EventSink, usage *timeline.Spend, event contracts.BackendEvent) {
-	usage.Absorb(event)
-	emitBackendEvent(sink, event, usage.Output, usage.Input, usage.CacheRead, usage.CacheCreate)
+func relayBackendEvent(sink contracts.EventSink, usage *contracts.Spend, event contracts.BackendEvent) {
+	timeline.Absorb(usage, event)
+	emitBackendEvent(sink, event, usage.Tokens, usage.TokensIn, usage.CacheRead, usage.CacheCreate)
 }
 
 func emitBackendEvent(sink contracts.EventSink, event contracts.BackendEvent, tokens, tokensIn, cacheRead, cacheCreate int) {
@@ -114,7 +113,7 @@ func emitBackendEvent(sink contracts.EventSink, event contracts.BackendEvent, to
 		sink.Emit(contracts.Event{Body: contracts.ResetEvent{}})
 	case backendKindNotice:
 		if event.Notice != nil {
-			sink.Emit(contracts.Event{T: contracts.EventBackendNotice, Value: strconv.FormatUint(uint64(event.Notice.Code), 10)})
+			sink.Emit(contracts.Event{Body: contracts.BackendNoticeEvent{Code: int(event.Notice.Code)}})
 		}
 	}
 }

@@ -66,7 +66,7 @@ func (b *Backlog) keep(item Item, reason pause.Reason) bool {
 		Event:         item.Event,
 		OriginGateway: item.Origin.Gateway,
 		OriginID:      item.Origin.ID,
-		MessageID:     item.Read.MessageID(),
+		MessageID:     item.MessageID,
 		Refusal:       reason,
 	})
 	if err != nil {

@@ -29,12 +29,12 @@ func (s sessionSurroundings) Forget(session string) {
 }
 
 func (s sessionSurroundings) Closed(session, renamedTo string) {
-	closed := contracts.Event{Body: contracts.ClosedEvent{}}
+	closed := contracts.ClosedEvent{}
 	if renamedTo != "" {
 		s.sessions.journal.Rename(session, renamedTo)
-		closed.Value, closed.Text = contracts.ClosedRenamed, renamedTo
+		closed = contracts.ClosedEvent{Reason: contracts.ClosedRenamed, Text: renamedTo}
 	}
-	s.sessions.notices.Publish(session, closed)
+	s.sessions.notices.Publish(session, contracts.Event{Body: closed})
 }
 
 func (s sessionSurroundings) KeepTokens(live func(session string) bool) {

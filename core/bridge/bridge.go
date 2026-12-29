@@ -15,9 +15,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/compactwire"
-	"github.com/Herrscherd/herrscher/core/historywire"
-	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
 var (
@@ -137,8 +134,8 @@ func RunUntilClosed(ctx context.Context, log *slog.Logger, session Session, newB
 			if !open {
 				return nil
 			}
-			if event.Body.Type() == contracts.EventLanguage {
-				lang = languageOf(event.Value)
+			if language, isLanguage := event.Body.(contracts.LanguageEvent); isLanguage {
+				lang = languageOf(language.Language)
 				continue
 			}
 			router := turnRouter{sink: channelSink{done: ctx.Done(), out: out}, backend: resp, orch: orch, aff: aff}
@@ -161,22 +158,22 @@ type turnRouter struct {
 }
 
 func (r turnRouter) route(ctx context.Context, event contracts.Event, lang i18n.Language) error {
-	switch event.T {
-	case compactwire.EventRequest:
-		runCompact(ctx, r.sink, r.backend, r.ctrl, r.aff.approvals, lang, event)
+	switch body := event.Body.(type) {
+	case contracts.CompactEvent:
+		runCompact(ctx, r.sink, r.backend, r.ctrl, r.aff.approvals, lang, body)
 		r.aff.ledger.reset()
-	case historywire.EventRead:
-		runHistoryRead(ctx, r.sink, r.backend, r.ctrl, event)
-	case probewire.EventProbe:
-		runContextProbe(r.sink, r.aff, lang, event)
-	case historywire.EventPrune:
-		runHistoryPrune(ctx, r.sink, r.backend, r.ctrl, event)
+	case contracts.HistoryReadEvent:
+		runHistoryRead(ctx, r.sink, r.backend, r.ctrl, body)
+	case contracts.ContextProbeEvent:
+		runContextProbe(r.sink, r.aff, lang, body)
+	case contracts.HistoryPruneEvent:
+		runHistoryPrune(ctx, r.sink, r.backend, r.ctrl, body)
 		r.aff.ledger.reset()
-	case contracts.EventInput:
+	case contracts.InputEvent:
 		eng, skillErr := r.aff.skillState()
 		aff := r.aff
 		aff.skillErr = skillErr
-		return runOneTurn(ctx, r.sink, r.backend, r.orch, event, r.ctrl, eng, aff, r.pin, lang)
+		return runOneTurn(ctx, r.sink, r.backend, r.orch, event, body, r.ctrl, eng, aff, r.pin, lang)
 	}
 	return nil
 }

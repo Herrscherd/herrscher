@@ -64,10 +64,10 @@ func turnTracer(session string, exporter otelexport.Exporter, log *slog.Logger) 
 			Started:             trace.Started,
 			Ended:               trace.Ended,
 			Outcome:             tracedOutcome(trace),
-			InputTokens:         trace.Event.TokensIn,
-			OutputTokens:        trace.Event.Tokens,
-			CacheReadTokens:     trace.Event.CacheRead,
-			CacheCreationTokens: trace.Event.CacheCreate,
+			InputTokens:         trace.Event.Spend.TokensIn,
+			OutputTokens:        trace.Event.Spend.Tokens,
+			CacheReadTokens:     trace.Event.Spend.CacheRead,
+			CacheCreationTokens: trace.Event.Spend.CacheCreate,
 			Calls:               trace.Calls,
 		})
 		if err != nil {
@@ -109,7 +109,7 @@ func (s sessionSpending) turn(ctx context.Context, spent record.Spent) {
 	if s.keep == nil {
 		return
 	}
-	records, err := usage.OfTurn(s.session, spent.At, spent.Model, spent.Event, spent.Calls)
+	records, err := usage.OfTurn(s.session, spent.At, spent.Model, spent.Reply.Spend, spent.Reply.Injected, spent.Calls)
 	if err != nil {
 		s.log.Warn("usage tool outputs not recorded", "err", err)
 	}

@@ -52,11 +52,11 @@ func (t *Tongue) Announcement() (contracts.Event, bool) {
 	if t.chosen == nil {
 		return contracts.Event{}, false
 	}
-	announcement := contracts.Event{Body: contracts.LanguageEvent{}}
+	var language string
 	if lang := t.Chosen(); lang != 0 {
-		announcement.Value = lang.String()
+		language = lang.String()
 	}
-	return announcement, true
+	return contracts.Event{Body: contracts.LanguageEvent{Language: language}}, true
 }
 
 func ask(source func() i18n.Language) i18n.Language {

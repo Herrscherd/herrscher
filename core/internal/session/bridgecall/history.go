@@ -10,16 +10,17 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
-type accepts func(contracts.Event) (bool, error)
+type accepts func(contracts.EventBody) (bool, error)
 
 // ReadHistory returns the history the backend holds.
 func (c *Calls) ReadHistory(ctx context.Context) (contracts.History, error) {
 	var collector historywire.Collector
-	err := c.askHistory(ctx, historywire.Read(c.nextID()), func(frame contracts.Event) (bool, error) {
-		if frame.T != historywire.EventHistory {
+	err := c.askHistory(ctx, contracts.Event{Body: contracts.HistoryReadEvent{CallID: c.nextID()}}, func(body contracts.EventBody) (bool, error) {
+		piece, isPiece := body.(contracts.HistoryEvent)
+		if !isPiece {
 			return false, nil
 		}
-		return collector.Add(frame)
+		return collector.Add(piece)
 	})
 	if err != nil {
 		return contracts.History{}, err
@@ -40,12 +41,13 @@ func (c *Calls) PruneHistory(ctx context.Context, edits []contracts.HistoryEdit)
 		return contracts.PruneOutcome{}, err
 	}
 	var outcome contracts.PruneOutcome
-	err = c.askHistory(ctx, request, func(frame contracts.Event) (bool, error) {
-		if frame.T != historywire.EventPruned {
+	err = c.askHistory(ctx, contracts.Event{Body: request}, func(body contracts.EventBody) (bool, error) {
+		pruned, isPruned := body.(contracts.HistoryPrunedEvent)
+		if !isPruned {
 			return false, nil
 		}
 		var decodeErr error
-		outcome, decodeErr = historywire.DecodePruned(frame)
+		outcome, decodeErr = historywire.DecodePruned(pruned)
 		return true, decodeErr
 	})
 	return outcome, err
@@ -58,18 +60,18 @@ func (c *Calls) askHistory(ctx context.Context, request contracts.Event, accept 
 		TimeoutCause: ErrHistoryTimeout,
 		Ended:        endedBy(ErrHistoryTimeout),
 		GivenUp:      c.giveUp,
-		Answer: func(frame contracts.Event) (bool, error) {
-			return historyAnswer(request, frame, accept)
+		Answer: func(reply contracts.Event) (bool, error) {
+			return historyAnswer(request, reply, accept)
 		},
 	})
 }
 
-func historyAnswer(request, frame contracts.Event, accept accepts) (bool, error) {
-	if !historywire.IsFrame(frame.T) || frame.Who != request.Who {
+func historyAnswer(request, reply contracts.Event, accept accepts) (bool, error) {
+	if bridgelink.CallIDOf(reply.Body) != bridgelink.CallIDOf(request.Body) {
 		return false, nil
 	}
-	if frame.T == historywire.EventError {
-		return true, historywire.DecodeFailure(frame)
+	if failure, isFailure := reply.Body.(contracts.HistoryErrorEvent); isFailure {
+		return true, historywire.DecodeFailure(failure)
 	}
-	return accept(frame)
+	return accept(reply.Body)
 }

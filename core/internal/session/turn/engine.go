@@ -43,7 +43,7 @@ type Needs struct {
 	Allowance   func() Allowance
 	KeepsAccess func() bool
 	Attachments func(ctx context.Context, message contracts.Message) []string
-	Recalled    func(event contracts.Event) contracts.Event
+	Recalled    func(event contracts.Event, reply contracts.ReplyEvent) contracts.ReplyEvent
 	Mentions    func(ctx context.Context, inbound contracts.Inbound) []contracts.TurnMention
 	Project     func(project string)
 	Begun       func()
@@ -69,7 +69,7 @@ func New(needs Needs) *Engine {
 		needs.KeepsAccess = func() bool { return true }
 	}
 	if needs.Recalled == nil {
-		needs.Recalled = func(event contracts.Event) contracts.Event { return event }
+		needs.Recalled = func(_ contracts.Event, reply contracts.ReplyEvent) contracts.ReplyEvent { return reply }
 	}
 	if needs.Project == nil {
 		needs.Project = func(string) {}

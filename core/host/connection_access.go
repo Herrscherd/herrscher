@@ -68,7 +68,7 @@ func (d accessDesk) Show(ctx context.Context, question *connection.Question) {
 
 func (d accessDesk) Close(question *connection.Question, answer connection.Answer) {
 	if driver := d.sessions.Asking(question.Session); driver != nil {
-		prompterOf(driver).Publish(contracts.Event{T: contracts.EventApprovalAnswered, Value: question.ID, Text: answer.String()})
+		prompterOf(driver).Publish(contracts.Event{Body: contracts.ApprovalAnsweredEvent{ID: question.ID, Outcome: contracts.ApprovalOutcome(answer.String())}})
 	}
 }
 
@@ -77,8 +77,8 @@ func askAccess(ctx context.Context, session *live.Session, question *connection.
 	hint := session.Tongue.Text(clitext.ApprovalHint, map[string]any{clitext.ParamCommand: "approve allow|deny " + question.ID, "Help": "approve --help"})
 	prompter := prompterOf(session)
 	prompter.Publish(
-		contracts.Event{T: contracts.EventApproval, Value: question.ID, Text: approvalview.DeadlineText(question.Expires)},
-		contracts.Event{T: contracts.EventApprovalSubject, Value: question.ID, Text: accessSubject(question)},
+		contracts.Event{Body: contracts.ApprovalEvent{ID: question.ID, Deadline: approvalview.DeadlineText(question.Expires)}},
+		contracts.Event{Body: contracts.ApprovalSubjectEvent{ID: question.ID, Subject: accessSubject(question)}},
 	)
 	prompter.Ask(ctx, approvalprompt.Question{Prompt: prompt, Hint: hint, Choices: connection.Choices(question.ID)})
 }

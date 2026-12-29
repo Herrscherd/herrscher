@@ -158,7 +158,7 @@ func (r *Recorder) Apply(event contracts.Event) (Call, bool, error) {
 			return call, touched, nil
 		}
 	}
-	if spend, carries := spendOf(event.Body); carries {
+	if spend, carries := SpendOf(event.Body); carries {
 		r.observeTokens(spend)
 	}
 	return Call{}, false, nil

@@ -69,7 +69,7 @@ func (needs SteerNeeds) compact(ctx context.Context, input contracts.Input) (str
 		return "", err
 	}
 	merged, err := session.Compaction.Request(instruction, func() bool {
-		return session.Backlog.Send(backlog.Item{Event: contracts.Event{T: contracts.EventCompactNow}, Origin: origin}) == nil
+		return session.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.CompactNowEvent{}}, Origin: origin}) == nil
 	})
 	if err != nil || !merged {
 		return "", err

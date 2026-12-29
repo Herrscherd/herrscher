@@ -95,7 +95,7 @@ func (s *slot) note(event contracts.Event) {
 	if event.Body.Type() != contracts.EventThinking && event.Body.Type() != contracts.EventStatus {
 		return
 	}
-	text := timeline.BoundField(strings.TrimSpace(event.Text))
+	text := timeline.BoundField(strings.TrimSpace(timeline.TextOf(event.Body)))
 	if text == "" {
 		return
 	}

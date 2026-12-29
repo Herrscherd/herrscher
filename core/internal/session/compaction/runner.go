@@ -123,7 +123,7 @@ func (r *Runner) execute(ctx context.Context, trigger contracts.CompactTrigger, 
 		TokenLimit:    limit,
 		Instruction:   instruction,
 	}
-	r.needs.Voice.Show(ctx, contracts.Event{T: contracts.EventCompactionStarted, Value: trigger.String(), Tokens: r.reading})
+	r.needs.Voice.Show(ctx, contracts.Event{Body: contracts.CompactionStartedEvent{Trigger: trigger, Tokens: r.reading}})
 	result, err := contracts.RunCompactStack(ctx, stages, req, r.progress(ctx))
 	if len(result.StageStats) > 0 {
 		r.needs.Record(ctx, notes.runs(result.StageStats))

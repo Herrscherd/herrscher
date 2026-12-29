@@ -66,7 +66,10 @@ func (s *Signature) Own(event contracts.Event) contracts.Event {
 
 // Stamp signs event for the readers of the session, who do not get the context of its turn.
 func (s *Signature) Stamp(event contracts.Event) contracts.Event {
-	event.Turn = nil
+	if input, isInput := event.Body.(contracts.InputEvent); isInput {
+		input.Turn = nil
+		event.Body = input
+	}
 	return s.Sign(event)
 }
 

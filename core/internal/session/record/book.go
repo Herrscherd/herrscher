@@ -27,21 +27,21 @@ type Marks interface {
 type Model struct {
 	Vendor string
 	Name   string
-	Price  func(contracts.Event) float64
+	Price  func(contracts.Spend) float64
 }
 
-func (m Model) cost(event contracts.Event) float64 {
+func (m Model) cost(spend contracts.Spend) float64 {
 	if m.Price == nil {
-		return event.Cost
+		return spend.Cost
 	}
-	return m.Price(event)
+	return m.Price(spend)
 }
 
 // Spent is what a turn consumed, as its last event reports it.
 type Spent struct {
 	At    time.Time
 	Model string
-	Event contracts.Event
+	Reply contracts.ReplyEvent
 	Calls []timeline.Call
 }
 
@@ -52,7 +52,7 @@ type Trace struct {
 	Started   time.Time
 	Ended     time.Time
 	Abandoned bool
-	Event     contracts.Event
+	Event     contracts.ReplyEvent
 	Calls     []timeline.Call
 }
 

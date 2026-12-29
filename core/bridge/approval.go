@@ -2,7 +2,6 @@ package bridge
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"sync"
@@ -18,11 +17,6 @@ const waitParam = "Wait"
 const refusedInvalidKey = "approval.refused_invalid"
 
 var errAnswerInvalid = errors.New("approval answer was refused as invalid")
-
-type answerEnvelope struct {
-	ID       string `json:"ID"`
-	Protocol int    `json:"protocol"`
-}
 
 type approvalReply struct {
 	answer contracts.ApprovalAnswer
@@ -57,10 +51,6 @@ func (c *approvalChannel) asker(lang i18n.Language) contracts.ApprovalAsker {
 
 func (c *approvalChannel) ask(ctx context.Context, lang i18n.Language, req contracts.ApprovalRequest) contracts.ApprovalAnswer {
 	req.Protocol = protocol.Version
-	payload, err := json.Marshal(req)
-	if err != nil {
-		return c.refusal(lang, req, err.Error())
-	}
 	answers, registered := c.register(req.ID)
 	if !registered {
 		return c.refusal(lang, req, c.messages.render(lang, "approval.duplicate", nil))
@@ -68,7 +58,7 @@ func (c *approvalChannel) ask(ctx context.Context, lang i18n.Language, req contr
 	defer c.unregister(req.ID)
 	timer := time.NewTimer(c.wait)
 	defer timer.Stop()
-	if err := c.send(contracts.Event{T: contracts.EventApprovalAsk, Value: string(payload)}); err != nil {
+	if err := c.send(contracts.Event{Body: contracts.ApprovalAskEvent{Request: req}}); err != nil {
 		return c.refusal(lang, req, err.Error())
 	}
 	select {
@@ -102,22 +92,14 @@ func (c *approvalChannel) unregister(requestID string) {
 }
 
 func (c *approvalChannel) deliver(event contracts.Event) bool {
-	if event.T != eventwire.ApprovalAnswerMessage {
+	body, isAnswer := event.Body.(contracts.ApprovalAnswerEvent)
+	if !isAnswer {
 		return false
 	}
-	var envelope answerEnvelope
-	if err := json.Unmarshal([]byte(event.Value), &envelope); err != nil {
-		c.log.Warn("approval answer from the daemon is unreadable", "err", err)
-		return true
-	}
-	reply, readable := readAnswerReply(event.Value, envelope)
-	if !readable {
-		c.log.Warn("approval answer from the daemon is unreadable", "id", envelope.ID)
-		return true
-	}
+	reply := readAnswerReply(body.Answer)
 	c.mu.Lock()
-	answers, ok := c.waiting[envelope.ID]
-	delete(c.waiting, envelope.ID)
+	answers, ok := c.waiting[body.Answer.ID]
+	delete(c.waiting, body.Answer.ID)
 	c.mu.Unlock()
 	if ok {
 		answers <- reply
@@ -125,18 +107,11 @@ func (c *approvalChannel) deliver(event contracts.Event) bool {
 	return true
 }
 
-func readAnswerReply(value string, envelope answerEnvelope) (approvalReply, bool) {
-	if envelope.Protocol != protocol.Version {
-		return approvalReply{err: errAnswerInvalid}, true
+func readAnswerReply(answer contracts.ApprovalAnswer) approvalReply {
+	if answer.Protocol != protocol.Version || answer.Refusal == contracts.RefusalInvalid {
+		return approvalReply{err: errAnswerInvalid}
 	}
-	var answer contracts.ApprovalAnswer
-	if err := json.Unmarshal([]byte(value), &answer); err != nil {
-		return approvalReply{}, false
-	}
-	if answer.Refusal == contracts.RefusalInvalid {
-		return approvalReply{err: errAnswerInvalid}, true
-	}
-	return approvalReply{answer: answer}, true
+	return approvalReply{answer: answer}
 }
 
 func (c *approvalChannel) refusal(lang i18n.Language, req contracts.ApprovalRequest, cause string) contracts.ApprovalAnswer {

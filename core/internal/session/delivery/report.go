@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 const reportWait = 2 * time.Second
@@ -69,7 +70,8 @@ func (d *Delivery) batchByRoom(reports []report) map[int][]report {
 	for index := range reports {
 		item := reports[index]
 		if item.room.Gateway == nil {
-			d.log.Warn("report not sent, no gateway to tell", keyCode, item.event.Notice.Code)
+			notice, _ := timeline.NoticeOf(item.event.Body)
+			d.log.Warn("report not sent, no gateway to tell", keyCode, notice.Code)
 			continue
 		}
 		item.event = d.needs.Stamp(item.event)

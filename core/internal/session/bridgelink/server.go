@@ -2,7 +2,6 @@ package bridgelink
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -86,8 +85,8 @@ func (s *Server) carry(ctx context.Context, conn *control.Conn) {
 }
 
 func (s *Server) receive(ctx context.Context, conn *control.Conn, event contracts.Event) error {
-	if event.Body.Type() == contracts.EventApprovalAsk {
-		go s.approvals.answer(ctx, conn, event.Value)
+	if ask, isAsk := event.Body.(contracts.ApprovalAskEvent); isAsk {
+		go s.approvals.answer(ctx, conn, ask.Request)
 		return nil
 	}
 	select {
@@ -98,15 +97,7 @@ func (s *Server) receive(ctx context.Context, conn *control.Conn, event contract
 	}
 }
 
-func (a Approvals) answer(ctx context.Context, conn *control.Conn, value string) {
-	var request contracts.ApprovalRequest
-	if err := json.Unmarshal([]byte(value), &request); err != nil {
-		slog.Warn("approval request from the bridge is unreadable", "err", err)
-		if id := unreadableID(value); id != "" {
-			reply(conn, a.refusal(id, err, clitext.ApprovalRequestUnreadable))
-		}
-		return
-	}
+func (a Approvals) answer(ctx context.Context, conn *control.Conn, request contracts.ApprovalRequest) {
 	if request.Protocol != protocol.Version {
 		slog.Warn("approval request from the bridge is refused", "protocol", request.Protocol, "want", protocol.Version)
 		reply(conn, contracts.ApprovalAnswer{ID: request.ID, Decision: contracts.DecisionDeny, Refusal: contracts.RefusalInvalid})
@@ -123,24 +114,9 @@ func (a Approvals) refusal(requestID string, cause error, key clitext.Key) contr
 	return contracts.ApprovalAnswer{ID: requestID, Decision: contracts.DecisionDeny, Reason: a.Messages.CausedText(a.Language(), cause, key, nil)}
 }
 
-func unreadableID(value string) string {
-	var envelope struct {
-		ID string `json:"ID"`
-	}
-	if json.Unmarshal([]byte(value), &envelope) != nil {
-		return ""
-	}
-	return envelope.ID
-}
-
 func reply(conn *control.Conn, answer contracts.ApprovalAnswer) {
 	answer.Protocol = protocol.Version
-	payload, err := json.Marshal(answer)
-	if err != nil {
-		slog.Warn("approval answer cannot be encoded", "err", err)
-		return
-	}
-	if err := conn.Write(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: string(payload)}); err != nil {
+	if err := conn.Write(contracts.Event{Body: contracts.ApprovalAnswerEvent{Answer: answer}}); err != nil {
 		slog.Debug("approval answer not delivered", "err", err)
 	}
 }

@@ -2,7 +2,8 @@ package delivery
 
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/protocol"
+
+	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 func heldLossEvent(count int) contracts.Event {
@@ -18,17 +19,19 @@ func countEvent(code contracts.Code, count int) contracts.Event {
 }
 
 func displaysOrApplies(event contracts.Event) bool {
-	return event.Text != "" || event.Notice != nil || event.Project != ""
+	_, carried := timeline.NoticeOf(event.Body)
+	return timeline.TextOf(event.Body) != "" || carried || timeline.ProjectOf(event.Body) != ""
 }
 
 func lostTexts(event contracts.Event) int {
 	if !displaysOrApplies(event) {
 		return 0
 	}
-	if event.Notice == nil || (event.Notice.Code != contracts.CodeHeldNoticesLost && event.Notice.Code != contracts.CodeNoticesUndelivered) {
+	notice, carried := timeline.NoticeOf(event.Body)
+	if !carried || (notice.Code != contracts.CodeHeldNoticesLost && notice.Code != contracts.CodeNoticesUndelivered) {
 		return 1
 	}
-	for _, arg := range event.Notice.Args {
+	for _, arg := range notice.Args {
 		if count, ok := arg.Value().(int); ok && arg.Kind() == contracts.ArgCount {
 			return count
 		}
@@ -36,36 +39,73 @@ func lostTexts(event contracts.Event) int {
 	return 1
 }
 
-func stateOnly(event contracts.Event) (contracts.Event, bool, error) {
+func stateOnly(event contracts.Event) (contracts.Event, bool) {
 	if event.Body.Type() == contracts.EventStatus {
-		return contracts.Event{}, false, nil
+		return contracts.Event{}, false
 	}
-	event.Text = ""
-	event.Notice = nil
-	value, err := valueWithoutNotice(event)
-	if err != nil {
-		return contracts.Event{}, false, err
+	body, carries := withoutText(event.Body)
+	if !carries {
+		return contracts.Event{}, false
 	}
-	event.Value = value
-	return event, true, nil
+	event.Body = body
+	return event, true
 }
 
-func valueWithoutNotice(event contracts.Event) (string, error) {
-	switch event.T {
-	case contracts.EventCompactionDone:
-		done, err := eventwire.DecodeCompactionDone(event.Value)
-		if err != nil {
-			return "", err
-		}
-		done.Notice = nil
-		return protocol.EncodeCompactionDone(done)
-	case contracts.EventCompactionFailed:
-		failure, err := eventwire.DecodeCompactionFailure(event.Value)
-		if err != nil {
-			return "", err
-		}
-		failure.Notice = nil
-		return protocol.EncodeCompactionFailure(failure)
+func withoutText(body contracts.EventBody) (contracts.EventBody, bool) {
+	switch typed := body.(type) {
+	case contracts.NoticeEvent:
+		return nil, false
+	case contracts.ChunkEvent:
+		typed.Text = ""
+		return typed, true
+	case contracts.ThinkingEvent:
+		typed.Text = ""
+		return typed, true
+	case contracts.ReplyEvent:
+		typed.Text = ""
+		return typed, true
+	case contracts.AbandonedEvent:
+		typed.Text = ""
+		return typed, true
+	case contracts.ClosedEvent:
+		typed.Text = ""
+		return typed, true
+	case contracts.HumanEvent:
+		typed.Text = ""
+		return typed, true
+	case contracts.InputEvent:
+		typed.Text = ""
+		return typed, true
+	case contracts.CompactProgressEvent:
+		typed.Line = ""
+		return typed, true
+	case contracts.CompactErrorEvent:
+		typed.Text = ""
+		return typed, true
+	case contracts.HistoryEvent:
+		typed.Text = ""
+		return typed, true
+	case contracts.HistoryPruneEvent:
+		typed.Text = ""
+		return typed, true
+	case contracts.HistoryPrunedEvent:
+		typed.Text = ""
+		return typed, true
+	case contracts.HistoryErrorEvent:
+		typed.Text = ""
+		return typed, true
+	case contracts.ProjectEvent:
+		typed.Notice = nil
+		return typed, true
+	case contracts.CompactionDoneEvent:
+		typed.Notice = nil
+		return typed, true
+	case contracts.CompactionFailedEvent:
+		typed.Notice = nil
+		return typed, true
+	case contracts.CompactResultEvent:
+		typed.Notice = nil
+		return typed, true
 	}
-	return event.Value, nil
+	return body, true
 }

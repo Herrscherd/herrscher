@@ -47,7 +47,7 @@ func (d soulDrafter) checkDay() error {
 }
 
 func (d soulDrafter) record(ctx context.Context, answer singleturn.Answer) {
-	records, err := usage.OfTurn("", time.Now(), "", answer.Spent, nil)
+	records, err := usage.OfTurn("", time.Now(), "", answer.Spent, nil, nil)
 	if err != nil {
 		d.log.Warn("soul draft usage not fully kept", "err", err)
 	}

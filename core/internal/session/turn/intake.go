@@ -18,9 +18,10 @@ func (e *Engine) Submit(ctx context.Context, inbound contracts.Inbound, sent exc
 	e.needs.Book.Heard(inbound.AuthorID)
 	return e.needs.Backlog.Submit(ctx, backlog.Item{
 		Event:    contracts.Event{Body: contracts.InputEvent{Who: inbound.Author, Origin: inbound.Conversation.Gateway, Text: inbound.Text, Attachments: e.attachmentsOf(ctx, inbound), Turn: e.turnOf(ctx, inbound, sent), AuthorID: gatewayAuthor(inbound, sent), From: sent.From}},
-		Origin:   inbound.Conversation,
-		Exchange: sent,
-		Read:     read,
+		MessageID: string(inbound.MessageID),
+		Origin:    inbound.Conversation,
+		Exchange:  sent,
+		Read:      read,
 	})
 }
 

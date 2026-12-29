@@ -77,7 +77,7 @@ func (e *SettingsError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeSettingMissing, Args: []contracts.Arg{contracts.Text("Settings", strings.Join(e.Missing.Missing, ", "))}}
 }
 
-func knownReason(err error) (string, bool) {
+func knownReason(err error) (contracts.CompactReason, bool) {
 	switch {
 	case errors.Is(err, bridgelink.ErrGone):
 		return contracts.CompactReasonBridgeGone, true

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 )
@@ -36,12 +35,13 @@ func (b *Backlog) Waiting() []Message {
 }
 
 func messageOf(identifier string, item Item, since time.Time) Message {
+	input := item.input()
 	return Message{
 		ID:          identifier,
-		Author:      item.Event.Who,
-		Origin:      item.Event.Origin,
-		Text:        item.Event.Text,
-		Attachments: len(item.Event.Attachments),
+		Author:      input.Who,
+		Origin:      input.Origin,
+		Text:        input.Text,
+		Attachments: len(input.Attachments),
 		Since:       since,
 		Kept:        item.kept(),
 	}
@@ -55,7 +55,7 @@ func (b *Backlog) KeptMessages(gateway, conversation string) []string {
 // CarriesAttachments reports whether a queued message has attachments.
 func (b *Backlog) CarriesAttachments(messageID string) bool {
 	item, err := b.queue.Message(messageID)
-	return err == nil && len(item.Event.Attachments) > 0
+	return err == nil && len(item.input().Attachments) > 0
 }
 
 // Drop withdraws a message that waits.
@@ -113,16 +113,16 @@ func (b *Backlog) Edit(messageID, text string) error {
 		return err
 	}
 	if item.kept() {
-		if err := b.editKept(item.keptID, item.Event, text); err != nil {
+		if err := b.editKept(item.keptID, item, text); err != nil {
 			return err
 		}
 	}
-	return b.queue.Edit(messageID, func(item *Item) { item.Event.Text = text })
+	return b.queue.Edit(messageID, func(item *Item) { item.setText(text) })
 }
 
-func (b *Backlog) editKept(keptID string, event contracts.Event, text string) error {
-	event.Text = text
-	edited, err := b.kept.Edit(keptID, event)
+func (b *Backlog) editKept(keptID string, item Item, text string) error {
+	item.setText(text)
+	edited, err := b.kept.Edit(keptID, item.Event)
 	if err != nil || !edited {
 		b.log.Error("a kept turn cannot be edited in the store", "err", err)
 		return ErrNotSaved
@@ -143,7 +143,7 @@ func (b *Backlog) HandOver(messageID string, target *Backlog, text string) error
 	}
 	item = item.released()
 	moved := item
-	moved.Event.Text = text
+	moved.setText(text)
 	if err := target.Offer(moved); err != nil {
 		withdrawn.Restore(item)
 		return err

@@ -70,7 +70,7 @@ func TestTheBareFailureSaysOnlyThatItFailed(t *testing.T) {
 	if payload.Reason != contracts.CompactReasonBridgeGone {
 		t.Fatalf("reason = %q, want %q", payload.Reason, contracts.CompactReasonBridgeGone)
 	}
-	bare, _ := failure.Bare.Body.(contracts.CompactionFailedEvent)
+	bare := eventview.BodyAs[contracts.CompactionFailedEvent](failure.Bare.Body)
 	if bare.Reason != "" || bare.Notice != nil || bare.Trigger != contracts.TriggerManual {
 		t.Fatalf("bare failure = %+v, want its trigger alone", bare)
 	}
@@ -129,11 +129,11 @@ func TestADeliverableNoticeIsNotifiedBesideTheDoneEvent(t *testing.T) {
 	if len(fixture.voice.notices) != 1 || fixture.voice.notices[0].Code != contracts.CodeTurnInterrupted {
 		t.Fatalf("notices = %+v, want the one of the backend", fixture.voice.notices)
 	}
-	fallback, _ := fixture.voice.fallbacks[0].Body.(contracts.CompactionDoneEvent)
+	fallback := eventview.BodyAs[contracts.CompactionDoneEvent](fixture.voice.fallbacks[0].Body)
 	if fallback.Notice == nil || fallback.TokensAfter != 20_000 {
 		t.Fatalf("fallback = %+v, want the notice and the figures", fixture.voice.fallbacks[0])
 	}
-	if done, _ := fixture.onlyDone(t).Body.(contracts.CompactionDoneEvent); done.Notice != nil || done.TokensAfter != 20_000 {
+	if done := eventview.BodyAs[contracts.CompactionDoneEvent](fixture.onlyDone(t).Body); done.Notice != nil || done.TokensAfter != 20_000 {
 		t.Fatalf("done event = %+v, want the figures without the note", done)
 	}
 }

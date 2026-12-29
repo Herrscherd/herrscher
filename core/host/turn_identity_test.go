@@ -66,7 +66,7 @@ func identifiedNeeds(to chan<- contracts.Event, from <-chan contracts.Event) (dr
 }
 
 func languageOf(event contracts.Event) string {
-	language, _ := event.Body.(contracts.LanguageEvent)
+	language := eventview.BodyAs[contracts.LanguageEvent](event.Body)
 	return language.Language
 }
 

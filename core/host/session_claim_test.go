@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
@@ -123,10 +125,10 @@ func TestMessagesReceivedDuringAClaimAreTakenOnceAndInOrderAfterIt(t *testing.T)
 	mustPush(t, driver.Backlog, backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: "2"}}})
 	release()
 
-	if first, _ := mustTake(t, driver.Backlog).Event.Body.(contracts.InputEvent); first.Text != "1" {
+	if first := eventview.BodyAs[contracts.InputEvent](mustTake(t, driver.Backlog).Event.Body); first.Text != "1" {
 		t.Fatalf("first taken message = %+v, want the first one received", first)
 	}
-	if second, _ := mustTake(t, driver.Backlog).Event.Body.(contracts.InputEvent); second.Text != "2" {
+	if second := eventview.BodyAs[contracts.InputEvent](mustTake(t, driver.Backlog).Event.Body); second.Text != "2" {
 		t.Fatalf("second taken message = %+v, want the second one received", second)
 	}
 	if _, more := driver.Backlog.Next(); more {

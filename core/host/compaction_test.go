@@ -297,7 +297,7 @@ func TestCompactionNeverOverlapsATurn(t *testing.T) {
 	expectNoFrame(t, f)
 	f.from <- contracts.Event{Body: contracts.ReplyEvent{Text: "fini", Spend: contracts.Spend{TokensIn: 10}}}
 	got := nextFrame(t, f)
-	compact, _ := got.Body.(contracts.CompactEvent)
+	compact := eventview.BodyAs[contracts.CompactEvent](got.Body)
 	if got.Body.Type() != contracts.EventCompact || compact.Trigger != contracts.TriggerManual {
 		t.Fatalf("frame after the turn = %+v, want the queued manual compaction", got)
 	}

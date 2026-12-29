@@ -6,6 +6,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
@@ -90,6 +92,6 @@ func TestTurnContextNeverLeavesTheHostInBroadcasts(t *testing.T) {
 }
 
 func inputOf(event contracts.Event) contracts.InputEvent {
-	input, _ := event.Body.(contracts.InputEvent)
+	input := eventview.BodyAs[contracts.InputEvent](event.Body)
 	return input
 }

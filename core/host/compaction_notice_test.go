@@ -184,7 +184,7 @@ func TestNoticeWithUnknownCodeFallsBackToTheNote(t *testing.T) {
 		Note:           "compacté",
 		Notice:         contracts.Notice{Code: 99},
 	})
-	if done, _ := waitEmitted(t, f, contracts.EventCompactionDone).Body.(contracts.CompactionDoneEvent); done.TokensAfter != 50_000 {
+	if done := eventview.BodyAs[contracts.CompactionDoneEvent](waitEmitted(t, f, contracts.EventCompactionDone).Body); done.TokensAfter != 50_000 {
 		t.Fatalf("compaction_done = %+v, want the measured figures", done)
 	}
 	if note := waitEmitted(t, f, contracts.EventStatus); eventview.Of(note).Text != "compacté" {
@@ -317,7 +317,7 @@ func TestFullNoticeQueueDropsTheNoticeAndTheTurnAdvances(t *testing.T) {
 	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 4_000, TokensMeasured: true, Note: "compacté", Notice: contracts.Notice{Code: contracts.CodeCompacted}})
-	if done, _ := waitEmitted(t, f, contracts.EventCompactionDone).Body.(contracts.CompactionDoneEvent); done.TokensAfter != 4_000 {
+	if done := eventview.BodyAs[contracts.CompactionDoneEvent](waitEmitted(t, f, contracts.EventCompactionDone).Body); done.TokensAfter != 4_000 {
 		t.Fatalf("compaction_done = %+v, want the turn to advance past the full queue", done)
 	}
 	if out := logs.String(); !strings.Contains(out, "dropped") || !strings.Contains(out, "session=s1") || !strings.Contains(out, "code=1") {

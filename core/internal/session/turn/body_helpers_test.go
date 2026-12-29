@@ -6,7 +6,11 @@ import (
 )
 
 func bodyAs[T contracts.EventBody](event contracts.Event) T {
-	body, _ := event.Body.(T)
+	body, isBody := event.Body.(T)
+	if !isBody {
+		var zero T
+		return zero
+	}
 	return body
 }
 

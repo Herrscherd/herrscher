@@ -4,6 +4,8 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
@@ -24,7 +26,7 @@ func TestAnAgentThatHangsUpAbandonsTheGatewayMessageWithItsID(t *testing.T) {
 		if len(abandoned) != 1 {
 			t.Fatalf("abandoned events = %+v, want the turn once", abandoned)
 		}
-		if body, _ := abandoned[0].Body.(contracts.AbandonedEvent); body.MessageID != "m-7" {
+		if body := eventview.BodyAs[contracts.AbandonedEvent](abandoned[0].Body); body.MessageID != "m-7" {
 			t.Fatalf("abandoned message ID = %q, want m-7", body.MessageID)
 		}
 	})
@@ -39,7 +41,7 @@ func TestTheHumanEventOfAGatewayMessageCarriesItsID(t *testing.T) {
 		if len(humans) != 1 {
 			t.Fatalf("human events = %+v, want the message once", humans)
 		}
-		if body, _ := humans[0].Body.(contracts.HumanEvent); body.MessageID != "m-8" {
+		if body := eventview.BodyAs[contracts.HumanEvent](humans[0].Body); body.MessageID != "m-8" {
 			t.Fatalf("human message ID = %q, want m-8", body.MessageID)
 		}
 	})

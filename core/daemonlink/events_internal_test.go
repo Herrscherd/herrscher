@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
@@ -66,6 +68,6 @@ func TestDecodeEventRefusesAnotherProtocolVersion(t *testing.T) {
 }
 
 func textOf(event Event) string {
-	chunk, _ := event.Body.(contracts.ChunkEvent)
+	chunk := eventview.BodyAs[contracts.ChunkEvent](event.Body)
 	return chunk.Text
 }

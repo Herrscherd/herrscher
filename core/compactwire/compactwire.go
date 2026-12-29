@@ -1,3 +1,4 @@
+// Package compactwire is the wire form of a compaction between the host and its bridge.
 package compactwire
 
 import (
@@ -9,8 +10,11 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
+// ErrNoCompactor reports a backend instance that does not implement
+// contracts.Compactor.
 var ErrNoCompactor = errors.New("backend implements no compaction")
 
+// ErrNoticeMalformed reports a compaction notice that cannot be decoded.
 var ErrNoticeMalformed = errors.New("compaction notice malformed")
 
 const (
@@ -18,6 +22,7 @@ const (
 	truncationMark = "..."
 )
 
+// EncodeNotice returns the JSON form of notice, bounded, or "" for the zero notice.
 func EncodeNotice(notice contracts.Notice) (string, error) {
 	if notice.Code == 0 {
 		return "", nil
@@ -29,6 +34,7 @@ func EncodeNotice(notice contracts.Notice) (string, error) {
 	return string(body), nil
 }
 
+// DecodeNotice parses a notice encoded by EncodeNotice, an empty value being the zero notice.
 func DecodeNotice(value string) (contracts.Notice, error) {
 	if value == "" {
 		return contracts.Notice{}, nil
@@ -40,6 +46,7 @@ func DecodeNotice(value string) (contracts.Notice, error) {
 	return notice, nil
 }
 
+// BoundNotice returns notice with each text argument cut to the wire limit.
 func BoundNotice(notice contracts.Notice) contracts.Notice {
 	bounded := make([]contracts.Arg, 0, len(notice.Args))
 	for _, arg := range notice.Args {

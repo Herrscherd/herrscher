@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 )
@@ -192,7 +194,7 @@ func TestNoRecallsCountNothing(t *testing.T) {
 }
 
 func TestWithoutKeysKeepsTheCountsAndTheOriginal(t *testing.T) {
-	reply, _ := replyOf("inc", "t1", "agents/a").Body.(contracts.ReplyEvent)
+	reply := eventview.BodyAs[contracts.ReplyEvent](replyOf("inc", "t1", "agents/a").Body)
 	parts := reply.Injected
 	stripped := memory.WithoutKeys(parts)
 	for index := range stripped {

@@ -62,7 +62,7 @@ func TestThePruneSendsTheMaximumOfEditsInOneFrame(t *testing.T) {
 			return b.PruneHistory(t.Context(), numberedEdits("c", historywire.MaxPruneEdits))
 		})
 		request := <-b.to
-		pruneRequest, _ := request.Body.(contracts.HistoryPruneEvent)
+		pruneRequest := eventview.BodyAs[contracts.HistoryPruneEvent](request.Body)
 		sent, err := historywire.DecodePrune(pruneRequest)
 		if err != nil || len(sent) != historywire.MaxPruneEdits {
 			t.Fatalf("frame = %d edits, %v, want %d in one frame", len(sent), err, historywire.MaxPruneEdits)

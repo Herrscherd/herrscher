@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"os"
 	"slices"
 	"strconv"
@@ -308,7 +309,7 @@ func (p *watchView) render(event *daemonlink.Event) error {
 	case contracts.ProjectEvent:
 		return p.notice(body.Notice)
 	case contracts.BackendNoticeEvent:
-		return p.notice(&contracts.Notice{Code: contracts.Code(body.Code)})
+		return p.backendNotice(body.Code)
 	case contracts.ReplyEvent:
 		return p.reply(body)
 	case contracts.AbandonedEvent:
@@ -335,6 +336,13 @@ func (p *watchView) notice(notice *contracts.Notice) error {
 		return nil
 	}
 	return p.line(clitext.SessionWatchNotice, clitext.Params{clitext.ParamMessage: clitext.RenderNotice(p.lang, *notice)})
+}
+
+func (p *watchView) backendNotice(code int) error {
+	if code < 0 || code > math.MaxUint16 {
+		return nil
+	}
+	return p.notice(&contracts.Notice{Code: contracts.Code(code)})
 }
 
 func (p *watchView) settleCalls(event *daemonlink.Event) error {

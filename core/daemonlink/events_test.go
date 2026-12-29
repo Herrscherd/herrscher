@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
@@ -42,7 +44,7 @@ func nextEvent(t *testing.T, stream <-chan daemonlink.Event) (daemonlink.Event, 
 }
 
 func replyText(event daemonlink.Event) string {
-	reply, _ := event.Body.(contracts.ReplyEvent)
+	reply := eventview.BodyAs[contracts.ReplyEvent](event.Body)
 	return reply.Text
 }
 

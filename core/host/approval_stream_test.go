@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -73,7 +75,7 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 	if _, isAsk := got[0].Body.(contracts.ApprovalEvent); !isAsk || approvalID(got[0].Body) != pending.ID || got[0].Session != "s1" {
 		t.Fatalf("first approval event = %+v, want approval %s on s1", got[0], pending.ID)
 	}
-	if subject, _ := got[1].Body.(contracts.ApprovalSubjectEvent); approvalID(got[1].Body) != pending.ID || subject.Subject != "Bash(make test)" {
+	if subject := eventview.BodyAs[contracts.ApprovalSubjectEvent](got[1].Body); approvalID(got[1].Body) != pending.ID || subject.Subject != "Bash(make test)" {
 		t.Fatalf("second approval event = %+v, want the subject", got[1])
 	}
 
@@ -82,7 +84,7 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 	}
 	awaitAsk(t, out)
 	answer := readStreamedEvents(t, client, 1)[0]
-	if closed, _ := answer.Body.(contracts.ApprovalAnsweredEvent); closed.ID != pending.ID || string(closed.Outcome) != approval.Allow.String() || answer.Session != "s1" {
+	if closed := eventview.BodyAs[contracts.ApprovalAnsweredEvent](answer.Body); closed.ID != pending.ID || string(closed.Outcome) != approval.Allow.String() || answer.Session != "s1" {
 		t.Fatalf("answer event = %+v, want allow on s1", answer)
 	}
 }
@@ -103,7 +105,7 @@ func TestAnUnansweredApprovalIsPublishedAsExpired(t *testing.T) {
 
 	events := readStreamedEvents(t, client, 3)
 	answer := events[len(events)-1]
-	if closed, _ := answer.Body.(contracts.ApprovalAnsweredEvent); closed.ID != pending.ID || closed.Outcome != contracts.ApprovalOutcomeExpired {
+	if closed := eventview.BodyAs[contracts.ApprovalAnsweredEvent](answer.Body); closed.ID != pending.ID || closed.Outcome != contracts.ApprovalOutcomeExpired {
 		t.Fatalf("last event = %+v, want the expiry of %s", answer, pending.ID)
 	}
 }
@@ -158,7 +160,7 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 	awaitAsk(t, out)
 
 	answer := readStreamedEvents(t, client, 1)[0]
-	if closed, _ := answer.Body.(contracts.ApprovalAnsweredEvent); closed.ID != pending.ID || closed.Outcome != contracts.ApprovalOutcomeEnded {
+	if closed := eventview.BodyAs[contracts.ApprovalAnsweredEvent](answer.Body); closed.ID != pending.ID || closed.Outcome != contracts.ApprovalOutcomeEnded {
 		t.Fatalf("answer event = %+v, want the session end of %s", answer, pending.ID)
 	}
 	if left := approvals.Waiting(); len(left) != 0 {
@@ -203,7 +205,7 @@ func TestResumedStreamShowsAnAnsweredApprovalAsAnswered(t *testing.T) {
 			last = event
 		}
 	}
-	if closed, _ := last.Body.(contracts.ApprovalAnsweredEvent); string(closed.Outcome) != approval.Deny.String() {
+	if closed := eventview.BodyAs[contracts.ApprovalAnsweredEvent](last.Body); string(closed.Outcome) != approval.Deny.String() {
 		t.Fatalf("a late subscriber must see the approval closed last, got %+v", last)
 	}
 }
@@ -231,7 +233,7 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 	}
 	awaitAsk(t, out)
 	answer := readStreamedEvents(t, client, 1)[0]
-	if closed, _ := answer.Body.(contracts.ApprovalAnsweredEvent); closed.ID != pending.ID || string(closed.Outcome) != approval.Deny.String() || answer.Session != "seed" {
+	if closed := eventview.BodyAs[contracts.ApprovalAnsweredEvent](answer.Body); closed.ID != pending.ID || string(closed.Outcome) != approval.Deny.String() || answer.Session != "seed" {
 		t.Fatalf("answer event = %+v, want deny on seed", answer)
 	}
 }
@@ -258,7 +260,7 @@ func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing
 	}
 	awaitAsk(t, out)
 	answer := readStreamedEvents(t, client, 1)[0]
-	if closed, _ := answer.Body.(contracts.ApprovalAnsweredEvent); closed.ID != pending.ID || string(closed.Outcome) != approval.Deny.String() {
+	if closed := eventview.BodyAs[contracts.ApprovalAnsweredEvent](answer.Body); closed.ID != pending.ID || string(closed.Outcome) != approval.Deny.String() {
 		t.Fatalf("answer event = %+v, want the closed approval %s to reach the stream", answer, pending.ID)
 	}
 }

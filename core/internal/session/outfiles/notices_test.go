@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -66,7 +68,7 @@ func TestNoticesGoUnderTheReply(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			reply, _ := outfiles.Under(contracts.Event{Body: contracts.ReplyEvent{Text: tt.reply}}, tt.notices).Body.(contracts.ReplyEvent)
+			reply := eventview.BodyAs[contracts.ReplyEvent](outfiles.Under(contracts.Event{Body: contracts.ReplyEvent{Text: tt.reply}}, tt.notices).Body)
 			if got := reply.Text; got != tt.want {
 				t.Fatalf("text = %q, want %q", got, tt.want)
 			}

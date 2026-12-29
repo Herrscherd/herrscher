@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
@@ -83,7 +85,7 @@ func TestTheHubPublishesAProjectChangeOnItsEventsSocket(t *testing.T) {
 		t.Fatalf("set-project = %v", err)
 	}
 	event := awaitEvent(t, events, contracts.EventProject)
-	project, _ := event.Body.(contracts.ProjectEvent)
+	project := eventview.BodyAs[contracts.ProjectEvent](event.Body)
 	if event.Session != "s1" || project.Project != "lib" {
 		t.Fatalf("event = %+v, want the move of s1 to lib", event)
 	}

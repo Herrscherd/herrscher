@@ -78,6 +78,8 @@ func (e *Engine) tellPaused(ctx context.Context, reason pause.Reason) {
 }
 
 func inputOf(event contracts.Event) contracts.InputEvent {
-	input, _ := event.Body.(contracts.InputEvent)
-	return input
+	if input, isInput := event.Body.(contracts.InputEvent); isInput {
+		return input
+	}
+	return contracts.InputEvent{}
 }

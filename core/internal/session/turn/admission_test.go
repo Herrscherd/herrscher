@@ -7,6 +7,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
@@ -116,6 +118,6 @@ func TestTheMessageOfAnotherSessionIsKeptFromTheGateways(t *testing.T) {
 }
 
 func pausedReasonOf(event contracts.Event) string {
-	paused, _ := event.Body.(contracts.PausedEvent)
+	paused := eventview.BodyAs[contracts.PausedEvent](event.Body)
 	return paused.Reason
 }

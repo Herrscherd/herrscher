@@ -74,7 +74,10 @@ func (b *Box) Drop(files contracts.TurnFilesEvent) {
 }
 
 func (b *Box) decode(event contracts.Event) contracts.TurnFilesEvent {
-	frame, _ := event.Body.(contracts.TurnFilesEvent)
+	frame, isFrame := event.Body.(contracts.TurnFilesEvent)
+	if !isFrame {
+		return contracts.TurnFilesEvent{}
+	}
 	if frame.Dir != "" && !outbox.Owns(b.needs.Root, frame.Dir) {
 		b.needs.Log.Warn("outbound files dropped, turn directory outside the outbox", "dir", frame.Dir)
 		return contracts.TurnFilesEvent{}

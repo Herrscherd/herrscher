@@ -57,3 +57,12 @@ func Of(event contracts.Event) View {
 	}
 	return view
 }
+
+func BodyAs[T contracts.EventBody](body contracts.EventBody) T {
+	value, isT := body.(T)
+	if !isT {
+		var zero T
+		return zero
+	}
+	return value
+}

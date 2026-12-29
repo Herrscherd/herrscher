@@ -25,7 +25,7 @@ func TestCostBlocksOnUnknownPrice(t *testing.T) {
 
 func TestCostOfTurnKeepsTheCostTheBackendReports(t *testing.T) {
 	rates := Rates{Input: 3, Output: 15}
-	if got := rates.CostOfTurn(contracts.Event{Cost: 0.42, TokensIn: 1000, Tokens: 500}); got != 0.42 {
+	if got := rates.CostOfTurn(contracts.Spend{Cost: 0.42, TokensIn: 1000, Tokens: 500}); got != 0.42 {
 		t.Fatalf("CostOfTurn = %v, want the backend's 0.42 untouched", got)
 	}
 }
@@ -33,7 +33,7 @@ func TestCostOfTurnKeepsTheCostTheBackendReports(t *testing.T) {
 func TestCostOfTurnEstimatesEveryCategoryWhenTheBackendReportsNoCost(t *testing.T) {
 	rates := Rates{Input: 3, Output: 15, CacheRead: 0.3, CacheWrite: 3.75}
 	want := (1000*3.0 + 500*15.0 + 2000*0.3 + 400*3.75) / 1_000_000
-	if got := rates.CostOfTurn(contracts.Event{TokensIn: 1000, Tokens: 500, CacheRead: 2000, CacheCreate: 400}); got != want {
+	if got := rates.CostOfTurn(contracts.Spend{TokensIn: 1000, Tokens: 500, CacheRead: 2000, CacheCreate: 400}); got != want {
 		t.Fatalf("CostOfTurn = %v, want %v", got, want)
 	}
 }

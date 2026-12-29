@@ -21,7 +21,7 @@ func TestDecodeEventReadsSessionAndSeqApartFromTheEvent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decodeEvent: %v", err)
 	}
-	if event.Session != "api" || event.Seq != 7 || event.Text != "hi" {
+	if event.Session != "api" || event.Seq != 7 || textOf(event) != "hi" {
 		t.Fatalf("event = %+v, want session api, seq 7, text hi", event)
 	}
 }
@@ -48,7 +48,7 @@ func TestDecodeEventReadsTheFramesTheDaemonWrites(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode a frame of this version: %v", err)
 	}
-	if event.Session != "s1" || event.Body.Type() != contracts.EventChunk || event.Text != "hi" {
+	if event.Session != "s1" || event.Body.Type() != contracts.EventChunk || textOf(event) != "hi" {
 		t.Fatalf("decoded %+v", event)
 	}
 }
@@ -63,4 +63,9 @@ func TestDecodeEventRefusesAnotherProtocolVersion(t *testing.T) {
 			t.Errorf("%s: err = %v, want errEventProtocolMismatch", name, err)
 		}
 	}
+}
+
+func textOf(event Event) string {
+	chunk, _ := event.Body.(contracts.ChunkEvent)
+	return chunk.Text
 }

@@ -41,8 +41,13 @@ func nextEvent(t *testing.T, stream <-chan daemonlink.Event) (daemonlink.Event, 
 	}
 }
 
+func replyText(event daemonlink.Event) string {
+	reply, _ := event.Body.(contracts.ReplyEvent)
+	return reply.Text
+}
+
 func writeFrame(w io.Writer, session, text string) {
-	obs.LogCleanup(json.NewEncoder(w).Encode(protocol.EventFrame{Protocol: protocol.Version, Session: session, Event: contracts.Event{Body: contracts.ReplyEvent{Text: text}}}))
+	obs.LogCleanup(json.NewEncoder(w).Encode(contracts.EventFrame{Protocol: protocol.Version, Session: session, Event: contracts.Event{Body: contracts.ReplyEvent{Text: text}}}))
 }
 
 func TestSubscribeStreamsTaggedEventsAcrossAnUnreadableLine(t *testing.T) {
@@ -55,7 +60,7 @@ func TestSubscribeStreamsTaggedEventsAcrossAnUnreadableLine(t *testing.T) {
 		obs.LogCleanup(err)
 	})
 	for _, want := range []struct{ session, text string }{{"alpha", "hello"}, {"beta", "working"}, {"alpha", "still here"}} {
-		if got, open := nextEvent(t, stream); !open || got.Session != want.session || got.Text != want.text {
+		if got, open := nextEvent(t, stream); !open || got.Session != want.session || replyText(got) != want.text {
 			t.Fatalf("event = %+v, open %v, want %q from %s", got, open, want.text, want.session)
 		}
 	}

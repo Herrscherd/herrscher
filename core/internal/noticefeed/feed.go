@@ -89,14 +89,18 @@ func (f *Feed) route(target, about string, event contracts.Event) {
 }
 
 func (f *Feed) remember(about string, event contracts.Event) {
-	switch {
-	case event.Body.Type() == contracts.EventNotice && event.Notice != nil:
-		f.keep(Announcement{Session: about, Notice: event.Notice})
-	case event.Body.Type() == contracts.EventReply && event.Done && event.Outcome == "" && event.Summary != nil && about != "":
+	switch body := event.Body.(type) {
+	case contracts.NoticeEvent:
+		notice := body.Notice
+		f.keep(Announcement{Session: about, Notice: &notice})
+	case contracts.ReplyEvent:
+		if body.Outcome != "" || body.Summary == nil || about == "" {
+			return
+		}
 		f.recent = slices.DeleteFunc(f.recent, func(kept Announcement) bool {
 			return kept.Summary != nil && kept.Session == about
 		})
-		f.keep(Announcement{Session: about, Summary: event.Summary})
+		f.keep(Announcement{Session: about, Summary: body.Summary})
 	}
 }
 

@@ -54,10 +54,10 @@ func TestOutsideTheQuietHoursNothingIsHeld(t *testing.T) {
 
 func TestOnlyAnEventThatCarriesANoticeIsHeld(t *testing.T) {
 	gate := gateAt(12, 0, nil)
-	if !gate.HoldsEvent(contracts.Event{Notice: new(fallback())}) {
+	if !gate.HoldsEvent(contracts.Event{Body: contracts.StatusNoticeEvent{Notice: fallback()}}) {
 		t.Fatal("an event carrying a notice is not held in the quiet hours")
 	}
-	if gate.HoldsEvent(contracts.Event{Text: "answer"}) {
+	if gate.HoldsEvent(contracts.Event{Body: contracts.ChunkEvent{Text: "answer"}}) {
 		t.Fatal("an event without a notice is held in the quiet hours")
 	}
 }

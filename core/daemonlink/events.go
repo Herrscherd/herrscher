@@ -26,11 +26,9 @@ const (
 // Event is one line off the events socket: a turn event tagged with the session it belongs to, since one socket carries
 // the stream of every session. Err is set, alone, on the last event of a stream the client refuses to read.
 type Event struct {
-	contracts.Event
+	contracts.EventFrame
 
-	Session string `json:"session"`
-	Seq     uint64 `json:"seq,omitempty"`
-	Err     error  `json:"-"`
+	Err error `json:"-"`
 }
 
 type envelope struct {
@@ -112,7 +110,7 @@ func decodeEvent(line []byte) (Event, error) {
 	if err != nil {
 		return Event{}, err
 	}
-	return Event{Event: event, Session: tags.Session, Seq: tags.Seq}, nil
+	return Event{EventFrame: contracts.EventFrame{Event: event, Protocol: tags.Protocol, Session: tags.Session, Seq: tags.Seq}}, nil
 }
 
 func sendCursor(conn net.Conn, cursor protocol.EventCursor) error {

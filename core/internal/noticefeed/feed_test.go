@@ -106,17 +106,14 @@ func TestALaterCompletedTurnReplacesTheSummaryOfTheSameSession(t *testing.T) {
 
 func TestATurnThatDidNotCompleteIsHeardButNotKept(t *testing.T) {
 	interrupted := completedTurn(1)
-	interrupted.Outcome = contracts.TurnInterrupted
-	unfinished := completedTurn(1)
-	unfinished.Done = false
+	interrupted.Body = contracts.ReplyEvent{Outcome: contracts.TurnInterrupted, Summary: &contracts.TurnSummary{Files: new(1), ReadyToPush: true}}
 	listeners := &audience{}
 	feed := noticefeed.New(listeners, ownerBySession)
 
 	feed.Publish("alpha", interrupted)
-	feed.Publish("alpha", unfinished)
 
-	if len(listeners.heard) != 2 || len(feed.Recent()) != 0 {
-		t.Fatalf("heard %d events and kept %+v, want both heard and none kept", len(listeners.heard), feed.Recent())
+	if len(listeners.heard) != 1 || len(feed.Recent()) != 0 {
+		t.Fatalf("heard %d events and kept %+v, want the event heard and none kept", len(listeners.heard), feed.Recent())
 	}
 }
 

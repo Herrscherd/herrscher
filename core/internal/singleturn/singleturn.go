@@ -63,7 +63,7 @@ type Turn struct {
 type Answer struct {
 	Vendor string
 	Text   string
-	Spent  contracts.Event
+	Spent  contracts.Spend
 }
 
 // Ask runs one turn. It returns ErrNoBackend when no backend is installed.
@@ -89,12 +89,12 @@ func (a *Asker) Ask(ctx context.Context, turn Turn) (Answer, error) {
 		return answer, err
 	}
 	defer func() { obs.LogCleanup(backend.Close()) }()
-	var spent timeline.Spend
+	var spent contracts.Spend
 	text, err := backend.Respond(ctx, contracts.Prompt{Content: turn.Prompt}, func(event contracts.BackendEvent) {
-		spent.Absorb(event)
+		timeline.Absorb(&spent, event)
 	})
 	answer.Text = text
-	answer.Spent = spent.Event()
+	answer.Spent = spent
 	return answer, err
 }
 

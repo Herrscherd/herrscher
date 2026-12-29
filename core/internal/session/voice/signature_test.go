@@ -12,7 +12,10 @@ func forged() contracts.Event {
 }
 
 func turnOf(event contracts.Event) *contracts.TurnContext {
-	input, _ := event.Body.(contracts.InputEvent)
+	input, isInput := event.Body.(contracts.InputEvent)
+	if !isInput {
+		return nil
+	}
 	return input.Turn
 }
 

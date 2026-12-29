@@ -3,11 +3,12 @@ package host
 import (
 	"context"
 	"errors"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"

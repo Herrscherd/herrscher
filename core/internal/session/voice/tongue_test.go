@@ -1,8 +1,9 @@
 package voice
 
 import (
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -42,11 +43,11 @@ func TestTheAgentIsToldTheChoiceOfTheSessionNotOfTheOperator(t *testing.T) {
 	for name, want := range cases {
 		t.Run(name, func(t *testing.T) {
 			event, told := NewTongue(clitext.NewMessages(), want.chosen, speaking(i18n.French)).Announcement()
-			language, _ := event.Body.(contracts.LanguageEvent)
+			language, isLanguage := event.Body.(contracts.LanguageEvent)
 			if told != want.told || language.Language != want.value {
 				t.Fatalf("announced %+v, %v, want value %q, %v", event, told, want.value, want.told)
 			}
-			if told && event.Body.Type() != contracts.EventLanguage {
+			if told && !isLanguage {
 				t.Fatalf("announced a %q event", event.Body.Type())
 			}
 		})

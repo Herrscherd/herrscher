@@ -116,11 +116,11 @@ func (b *Backlog) Edit(messageID, text string) error {
 			return err
 		}
 	}
-	return b.queue.Edit(messageID, func(item *Item) { item.setText(text) })
+	return b.queue.Edit(messageID, func(item *Item) { *item = item.withText(text) })
 }
 
 func (b *Backlog) editKept(keptID string, item Item, text string) error {
-	item.setText(text)
+	item = item.withText(text)
 	edited, err := b.kept.Edit(keptID, item.Event)
 	if err != nil || !edited {
 		b.log.Error("a kept turn cannot be edited in the store", "err", err)
@@ -141,8 +141,7 @@ func (b *Backlog) HandOver(messageID string, target *Backlog, text string) error
 		return err
 	}
 	item = item.released()
-	moved := item
-	moved.setText(text)
+	moved := item.withText(text)
 	if err := target.Offer(moved); err != nil {
 		withdrawn.Restore(item)
 		return err

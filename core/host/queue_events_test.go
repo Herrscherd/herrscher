@@ -3,12 +3,13 @@ package host
 import (
 	"bufio"
 	"encoding/json"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"net"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 

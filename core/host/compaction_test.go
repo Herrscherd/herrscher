@@ -3,11 +3,12 @@ package host
 import (
 	"context"
 	"fmt"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 
@@ -295,7 +296,9 @@ func TestCompactionNeverOverlapsATurn(t *testing.T) {
 	askCompaction(t, f.driver)
 	expectNoFrame(t, f)
 	f.from <- contracts.Event{Body: contracts.ReplyEvent{Text: "fini", Spend: contracts.Spend{TokensIn: 10}}}
-	if got := nextFrame(t, f); got.Body.Type() != contracts.EventCompact || got.Body.(contracts.CompactEvent).Trigger != contracts.TriggerManual {
+	got := nextFrame(t, f)
+	compact, _ := got.Body.(contracts.CompactEvent)
+	if got.Body.Type() != contracts.EventCompact || compact.Trigger != contracts.TriggerManual {
 		t.Fatalf("frame after the turn = %+v, want the queued manual compaction", got)
 	}
 	f.from <- measuredAnswer(t, 4_000)

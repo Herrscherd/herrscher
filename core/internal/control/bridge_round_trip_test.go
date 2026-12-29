@@ -2,12 +2,25 @@ package control
 
 import (
 	"bytes"
-	"reflect"
+	"encoding/json"
 	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
+
+func sameEncoding(t *testing.T, got, want any) bool {
+	t.Helper()
+	gotJSON, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantJSON, err := json.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bytes.Equal(gotJSON, wantJSON)
+}
 
 func TestAnEventTheBridgeWritesDecodesToTheSameBodyOnTheHost(t *testing.T) {
 	sent := contracts.Event{Body: contracts.TurnFilesEvent{
@@ -26,7 +39,7 @@ func TestAnEventTheBridgeWritesDecodesToTheSameBodyOnTheHost(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("ScanEvents: %v", err)
 	}
-	if len(got) != 1 || !reflect.DeepEqual(got[0].Body, sent.Body) {
+	if len(got) != 1 || !sameEncoding(t, got[0].Body, sent.Body) {
 		t.Fatalf("host decoded %+v, want the body the bridge wrote: %+v", got, sent.Body)
 	}
 }

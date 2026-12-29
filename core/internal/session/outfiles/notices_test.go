@@ -66,7 +66,8 @@ func TestNoticesGoUnderTheReply(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := outfiles.Under(contracts.Event{Body: contracts.ReplyEvent{Text: tt.reply}}, tt.notices).Body.(contracts.ReplyEvent).Text; got != tt.want {
+			reply, _ := outfiles.Under(contracts.Event{Body: contracts.ReplyEvent{Text: tt.reply}}, tt.notices).Body.(contracts.ReplyEvent)
+			if got := reply.Text; got != tt.want {
 				t.Fatalf("text = %q, want %q", got, tt.want)
 			}
 		})

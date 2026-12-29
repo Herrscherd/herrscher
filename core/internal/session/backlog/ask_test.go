@@ -3,12 +3,13 @@ package backlog
 import (
 	"context"
 	"errors"
+	"testing"
+	"testing/synctest"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-	"testing"
-	"testing/synctest"
 )
 
 type outcome struct {

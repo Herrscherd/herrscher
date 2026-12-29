@@ -1,9 +1,10 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"

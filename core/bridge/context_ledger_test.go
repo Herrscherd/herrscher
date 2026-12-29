@@ -70,7 +70,7 @@ func runTurnText(t *testing.T, backend contracts.Backend, aff affordances, incar
 	sink := &recordSink{}
 	event := contracts.Event{SessionIncarnation: incarnation, Body: contracts.InputEvent{Text: text}}
 	ctrl := &turnController{}
-	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: memory}, event, event.Body.(contracts.InputEvent), ctrl, nil, aff, nil, i18n.Language(0)); err != nil {
+	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: memory}, event, bodyAs[contracts.InputEvent](event), ctrl, nil, aff, nil, i18n.Language(0)); err != nil {
 		t.Logf("turn ended with %v", err)
 	}
 }

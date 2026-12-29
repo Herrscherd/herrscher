@@ -2,10 +2,11 @@ package host
 
 import (
 	"context"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	"github.com/Herrscherd/herrscher/core/internal/state/mcpview"
 

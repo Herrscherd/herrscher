@@ -5,7 +5,6 @@ package host
 import (
 	"context"
 	"errors"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"io"
 	"os"
 	"path/filepath"
@@ -15,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 

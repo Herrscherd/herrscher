@@ -2,9 +2,10 @@ package host
 
 import (
 	"encoding/json"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"

@@ -2,11 +2,12 @@ package host
 
 import (
 	"context"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"

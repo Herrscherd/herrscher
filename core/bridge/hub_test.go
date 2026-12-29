@@ -51,7 +51,7 @@ func TestRunHubReplyCarriesCost(t *testing.T) {
 func TestEmitBackendEventThinking(t *testing.T) {
 	sink := &recordSink{}
 	emitBackendEvent(sink, contracts.BackendEvent{Kind: backendKindThinking, Detail: "je réfléchis"}, 0, 0, 0, 0)
-	want := []contracts.Event{contracts.Event{Body: contracts.ThinkingEvent{Text: "je réfléchis"}}}
+	want := []contracts.Event{{Body: contracts.ThinkingEvent{Text: "je réfléchis"}}}
 	if !slices.EqualFunc(sink.events, want, sameEvent) {
 		t.Fatalf("emitted %+v, want %+v", sink.events, want)
 	}
@@ -66,7 +66,7 @@ func TestEmitBackendEventPanels(t *testing.T) {
 	emitBackendEvent(sink, contracts.BackendEvent{Kind: backendKindSubagent, Subagent: &agent}, 0, 0, 0, 0)
 	emitBackendEvent(sink, contracts.BackendEvent{Kind: backendKindSubagent}, 0, 0, 0, 0)
 
-	want := []contracts.Event{contracts.Event{Body: contracts.TodosEvent{Todos: todos}}, contracts.Event{Body: contracts.SubagentEvent{Subagent: agent}}}
+	want := []contracts.Event{{Body: contracts.TodosEvent{Todos: todos}}, {Body: contracts.SubagentEvent{Subagent: agent}}}
 	if !slices.EqualFunc(sink.events, want, sameEvent) {
 		t.Fatalf("emitted %+v, want %+v", sink.events, want)
 	}
@@ -273,8 +273,8 @@ func TestRunHubOneTurn(t *testing.T) {
 	runHubTurns(context.Background(), testLogger(), in, sink, be)
 
 	want := []contracts.Event{
-		contracts.Event{Body: contracts.ChunkEvent{Text: "thinking"}},
-		contracts.Event{Body: contracts.ReplyEvent{Text: "done · 4 files", Injected: nothingInjected()}},
+		{Body: contracts.ChunkEvent{Text: "thinking"}},
+		{Body: contracts.ReplyEvent{Text: "done · 4 files", Injected: nothingInjected()}},
 	}
 	if len(sink.events) != len(want) {
 		t.Fatalf("emitted %+v, want %+v", sink.events, want)

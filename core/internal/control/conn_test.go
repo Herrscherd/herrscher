@@ -3,12 +3,13 @@
 package control_test
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"io"
 	"path/filepath"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/control"

@@ -2,13 +2,14 @@ package delivery
 
 import (
 	"bytes"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"log/slog"
 	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )

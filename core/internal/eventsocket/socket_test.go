@@ -357,11 +357,17 @@ func textOf(frame contracts.EventFrame) string {
 }
 
 func gapReasonOf(frame contracts.EventFrame) contracts.GapReason {
-	gap, _ := frame.Body.(contracts.GapEvent)
+	gap, ok := frame.Body.(contracts.GapEvent)
+	if !ok {
+		return ""
+	}
 	return gap.Reason
 }
 
 func errorCodeOf(frame contracts.EventFrame) contracts.EventErrorCode {
-	failure, _ := frame.Body.(contracts.ErrorEvent)
+	failure, ok := frame.Body.(contracts.ErrorEvent)
+	if !ok {
+		return ""
+	}
 	return failure.Code
 }

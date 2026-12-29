@@ -1,11 +1,12 @@
 package audience
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -14,12 +15,12 @@ func TestAGatewayThatOnlyPostsReceivesFinalRepliesAlone(t *testing.T) {
 	gateway := &postingGateway{kind: "chat"}
 	audience := New("C0", Following{Gateways: []contracts.GatewaySet{{Gateway: gateway}}})
 	for _, event := range []contracts.Event{
-		contracts.Event{Body: contracts.HumanEvent{Who: "alice", Text: "hi"}},
-		contracts.Event{Body: contracts.StatusTextEvent{Text: "Edit file.go"}},
-		contracts.Event{Body: contracts.ChunkEvent{Text: "thinking"}},
-		contracts.Event{Body: contracts.ResetEvent{}},
-		contracts.Event{Body: contracts.ReplyEvent{}},
-		contracts.Event{Body: contracts.ReplyEvent{Text: "Pick:\n1) yes\n2) no"}},
+		{Body: contracts.HumanEvent{Who: "alice", Text: "hi"}},
+		{Body: contracts.StatusTextEvent{Text: "Edit file.go"}},
+		{Body: contracts.ChunkEvent{Text: "thinking"}},
+		{Body: contracts.ResetEvent{}},
+		{Body: contracts.ReplyEvent{}},
+		{Body: contracts.ReplyEvent{Text: "Pick:\n1) yes\n2) no"}},
 	} {
 		audience.Emit(t.Context(), onlyRoom(audience), event)
 	}

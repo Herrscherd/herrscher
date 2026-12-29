@@ -3,8 +3,9 @@ package host
 import (
 	"bytes"
 	"context"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"

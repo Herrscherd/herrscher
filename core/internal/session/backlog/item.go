@@ -70,14 +70,18 @@ func (i Item) Resumed() bool {
 }
 
 func (i Item) input() contracts.InputEvent {
-	input, _ := i.Event.Body.(contracts.InputEvent)
+	input, isInput := i.Event.Body.(contracts.InputEvent)
+	if !isInput {
+		return contracts.InputEvent{}
+	}
 	return input
 }
 
-func (i *Item) setText(text string) {
+func (i Item) withText(text string) Item {
 	input := i.input()
 	input.Text = text
 	i.Event.Body = input
+	return i
 }
 
 func (i Item) orchestrated() bool {

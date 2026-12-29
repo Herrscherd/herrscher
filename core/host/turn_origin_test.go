@@ -2,11 +2,12 @@ package host
 
 import (
 	"context"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"path/filepath"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 

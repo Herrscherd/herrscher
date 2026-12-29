@@ -192,7 +192,8 @@ func TestNoRecallsCountNothing(t *testing.T) {
 }
 
 func TestWithoutKeysKeepsTheCountsAndTheOriginal(t *testing.T) {
-	parts := replyOf("inc", "t1", "agents/a").Body.(contracts.ReplyEvent).Injected
+	reply, _ := replyOf("inc", "t1", "agents/a").Body.(contracts.ReplyEvent)
+	parts := reply.Injected
 	stripped := memory.WithoutKeys(parts)
 	for index := range stripped {
 		if stripped[index].Keys != nil {

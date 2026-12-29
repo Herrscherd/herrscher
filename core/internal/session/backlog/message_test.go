@@ -2,13 +2,14 @@ package backlog
 
 import (
 	"errors"
+	"slices"
+	"testing"
+	"time"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
-	"slices"
-	"testing"
-	"time"
 )
 
 func onlyMessage(t *testing.T, fx *fixture) Message {
@@ -29,7 +30,10 @@ func TestKeptMessagesAreListedBeforeTheQueue(t *testing.T) {
 	fx.refuseFor(pause.Cost)
 	fx.keepRefusedTurns(t, pause.Cost, "kept")
 	queued := input("queued")
-	message := queued.Event.Body.(contracts.InputEvent)
+	message, isInput := queued.Event.Body.(contracts.InputEvent)
+	if !isInput {
+		t.Fatal("a queued message must carry an input body")
+	}
 	message.Origin = "salon"
 	message.Attachments = []string{"a.png", "b.png"}
 	queued.Event.Body = message

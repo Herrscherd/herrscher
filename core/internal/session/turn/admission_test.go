@@ -36,7 +36,7 @@ func TestASessionOutOfAllowanceSaysWhyAndTakesNoMessage(t *testing.T) {
 		fx.start(t)
 		fx.send(t, message("refused"))
 		fx.hearsNothing(t)
-		if shown := fx.shown(contracts.EventPaused); len(shown) != 1 || shown[0].Body.(contracts.PausedEvent).Reason != pause.Cost.String() {
+		if shown := fx.shown(contracts.EventPaused); len(shown) != 1 || pausedReasonOf(shown[0]) != pause.Cost.String() {
 			t.Fatalf("pauses shown = %+v, want one for %s", shown, pause.Cost)
 		}
 		if _, open := fx.StartedAt(); open {
@@ -113,4 +113,9 @@ func TestTheMessageOfAnotherSessionIsKeptFromTheGateways(t *testing.T) {
 			t.Fatalf("the gateway received %+v, want the message of a person", shown)
 		}
 	})
+}
+
+func pausedReasonOf(event contracts.Event) string {
+	paused, _ := event.Body.(contracts.PausedEvent)
+	return paused.Reason
 }

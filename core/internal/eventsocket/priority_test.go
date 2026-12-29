@@ -2,9 +2,9 @@ package eventsocket
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"net"
-	"reflect"
 	"strconv"
 	"testing"
 	"time"
@@ -13,6 +13,19 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/framestest"
 )
+
+func sameEncoding(t *testing.T, got, want any) bool {
+	t.Helper()
+	gotJSON, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantJSON, err := json.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bytes.Equal(gotJSON, wantJSON)
+}
 
 func TestMarshalSessionEventPreservesCompleteEventIdentity(t *testing.T) {
 	want := contracts.Event{
@@ -29,7 +42,7 @@ func TestMarshalSessionEventPreservesCompleteEventIdentity(t *testing.T) {
 	if err := json.Unmarshal(line, &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Session != "solo" || !reflect.DeepEqual(got.Event, want) {
+	if got.Session != "solo" || !sameEncoding(t, got.Event, want) {
 		t.Fatalf("wire event dropped contract fields: got=%+v want=%+v", got.Event, want)
 	}
 }

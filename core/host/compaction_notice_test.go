@@ -3,12 +3,13 @@ package host
 import (
 	"context"
 	"errors"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"log/slog"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
@@ -183,7 +184,7 @@ func TestNoticeWithUnknownCodeFallsBackToTheNote(t *testing.T) {
 		Note:           "compacté",
 		Notice:         contracts.Notice{Code: 99},
 	})
-	if done := waitEmitted(t, f, contracts.EventCompactionDone); done.Body.(contracts.CompactionDoneEvent).TokensAfter != 50_000 {
+	if done, _ := waitEmitted(t, f, contracts.EventCompactionDone).Body.(contracts.CompactionDoneEvent); done.TokensAfter != 50_000 {
 		t.Fatalf("compaction_done = %+v, want the measured figures", done)
 	}
 	if note := waitEmitted(t, f, contracts.EventStatus); eventview.Of(note).Text != "compacté" {
@@ -316,7 +317,7 @@ func TestFullNoticeQueueDropsTheNoticeAndTheTurnAdvances(t *testing.T) {
 	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 4_000, TokensMeasured: true, Note: "compacté", Notice: contracts.Notice{Code: contracts.CodeCompacted}})
-	if done := waitEmitted(t, f, contracts.EventCompactionDone); done.Body.(contracts.CompactionDoneEvent).TokensAfter != 4_000 {
+	if done, _ := waitEmitted(t, f, contracts.EventCompactionDone).Body.(contracts.CompactionDoneEvent); done.TokensAfter != 4_000 {
 		t.Fatalf("compaction_done = %+v, want the turn to advance past the full queue", done)
 	}
 	if out := logs.String(); !strings.Contains(out, "dropped") || !strings.Contains(out, "session=s1") || !strings.Contains(out, "code=1") {
@@ -370,10 +371,10 @@ func awaitRelayedCode(t *testing.T, events chan contracts.Event, kind contracts.
 
 func relayedCode(t *testing.T, event contracts.Event) uint16 {
 	t.Helper()
-	switch event.Body.Type() {
-	case contracts.EventCompactionDone:
+	if event.Body.Type() == contracts.EventCompactionDone {
 		return codeOf(doneOf(t, event).Notice)
-	case contracts.EventCompactionFailed:
+	}
+	if event.Body.Type() == contracts.EventCompactionFailed {
 		return codeOf(failedOf(t, event).Notice)
 	}
 	return 0

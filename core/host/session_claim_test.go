@@ -123,11 +123,11 @@ func TestMessagesReceivedDuringAClaimAreTakenOnceAndInOrderAfterIt(t *testing.T)
 	mustPush(t, driver.Backlog, backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: "2"}}})
 	release()
 
-	if first := mustTake(t, driver.Backlog); first.Event.Body.(contracts.InputEvent).Text != "1" {
-		t.Fatalf("first taken message = %+v, want the first one received", first.Event.Body)
+	if first, _ := mustTake(t, driver.Backlog).Event.Body.(contracts.InputEvent); first.Text != "1" {
+		t.Fatalf("first taken message = %+v, want the first one received", first)
 	}
-	if second := mustTake(t, driver.Backlog); second.Event.Body.(contracts.InputEvent).Text != "2" {
-		t.Fatalf("second taken message = %+v, want the second one received", second.Event.Body)
+	if second, _ := mustTake(t, driver.Backlog).Event.Body.(contracts.InputEvent); second.Text != "2" {
+		t.Fatalf("second taken message = %+v, want the second one received", second)
 	}
 	if _, more := driver.Backlog.Next(); more {
 		t.Fatal("each message must be taken once")

@@ -115,8 +115,9 @@ func TestJournalIsBoundedInEventsAndBytes(t *testing.T) {
 		journal.Record("a", contracts.Event{Body: contracts.StatusTextEvent{Text: strconv.Itoa(idx)}})
 	}
 	held := journal.rings["a"].entries
-	if first := held[0].Body.(contracts.StatusTextEvent).Text; len(held) != ringDepth || first != "10" {
-		t.Fatalf("ring holds %d events from %q, want %d from \"10\"", len(held), first, ringDepth)
+	first, ok := held[0].Body.(contracts.StatusTextEvent)
+	if !ok || len(held) != ringDepth || first.Text != "10" {
+		t.Fatalf("ring holds %d events from %q, want %d from \"10\"", len(held), first.Text, ringDepth)
 	}
 	big := strings.Repeat("x", chunkBytes)
 	for range ringBytes/chunkBytes + 4 {

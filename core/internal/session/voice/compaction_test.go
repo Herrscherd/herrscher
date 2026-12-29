@@ -22,8 +22,8 @@ func requireFailures(t *testing.T, where string, got []contracts.Event, want ...
 		t.Fatalf("%s got %+v, want %q", where, got, want)
 	}
 	for index := range got {
-		failure, _ := got[index].Body.(contracts.CompactionFailedEvent)
-		if got[index].Body.Type() != contracts.EventCompactionFailed || string(failure.Reason) != want[index] {
+		failure, isFailure := got[index].Body.(contracts.CompactionFailedEvent)
+		if !isFailure || string(failure.Reason) != want[index] {
 			t.Fatalf("%s got %+v, want %q", where, got, want)
 		}
 	}

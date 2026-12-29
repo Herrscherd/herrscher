@@ -3,9 +3,10 @@ package host
 import (
 	"bytes"
 	"context"
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"slices"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 

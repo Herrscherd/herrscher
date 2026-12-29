@@ -12,11 +12,11 @@ import (
 
 func TestWriteThenScanRoundTrip(t *testing.T) {
 	want := []contracts.Event{
-		contracts.Event{SessionIncarnation: "incarnation-a", TurnID: "turn-a", Agent: "reviewer", Body: contracts.HumanEvent{Who: "alice", Text: "refactor the env loader"}},
-		contracts.Event{Body: contracts.StatusTextEvent{Text: "reading envfile.go"}},
-		contracts.Event{Body: contracts.ChunkEvent{Text: "proposing 3 changes"}},
-		contracts.Event{Body: contracts.ReplyEvent{Text: "done"}},
-		contracts.Event{Body: contracts.PickEvent{Choice: "2"}},
+		{SessionIncarnation: "incarnation-a", TurnID: "turn-a", Agent: "reviewer", Body: contracts.HumanEvent{Who: "alice", Text: "refactor the env loader"}},
+		{Body: contracts.StatusTextEvent{Text: "reading envfile.go"}},
+		{Body: contracts.ChunkEvent{Text: "proposing 3 changes"}},
+		{Body: contracts.ReplyEvent{Text: "done"}},
+		{Body: contracts.PickEvent{Choice: "2"}},
 	}
 	var buf bytes.Buffer
 	for _, e := range want {

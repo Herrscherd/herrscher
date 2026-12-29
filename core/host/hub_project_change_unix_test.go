@@ -5,11 +5,12 @@ package host
 import (
 	"context"
 	"errors"
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"io"
 	"path/filepath"
 	"testing"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
@@ -81,7 +82,9 @@ func TestTheHubPublishesAProjectChangeOnItsEventsSocket(t *testing.T) {
 	if _, err := daemonlink.Dispatch(ctx, layout, socket, []string{"session", "set-project", "--name", "s1", "--project", "lib"}); err != nil {
 		t.Fatalf("set-project = %v", err)
 	}
-	if event := awaitEvent(t, events, contracts.EventProject); event.Session != "s1" || event.Body.(contracts.ProjectEvent).Project != "lib" {
+	event := awaitEvent(t, events, contracts.EventProject)
+	project, _ := event.Body.(contracts.ProjectEvent)
+	if event.Session != "s1" || project.Project != "lib" {
 		t.Fatalf("event = %+v, want the move of s1 to lib", event)
 	}
 }

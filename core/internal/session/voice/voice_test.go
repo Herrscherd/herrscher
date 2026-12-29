@@ -1,9 +1,10 @@
 package voice
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"slices"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
@@ -81,8 +82,8 @@ func TestAFollowerHeldToAgreementsGetsTheEndOfTheTurnOnly(t *testing.T) {
 	})
 
 	for _, event := range []contracts.Event{
-		contracts.Event{Body: contracts.ThinkingEvent{Text: "hmm"}},
-		contracts.Event{Body: contracts.ReplyEvent{Text: "done"}},
+		{Body: contracts.ThinkingEvent{Text: "hmm"}},
+		{Body: contracts.ReplyEvent{Text: "done"}},
 	} {
 		voice.Show(t.Context(), event)
 	}

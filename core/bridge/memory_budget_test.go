@@ -385,7 +385,7 @@ func TestRunOneTurnRefusesAnUnreadableMemoryBudgetBeforeTheBackend(t *testing.T)
 	sink := &recordSink{}
 	aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: budgetsWithoutLookup().recallReader(testMessages())}
 	event := contracts.Event{Body: contracts.InputEvent{Text: "hi"}}
-	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, event.Body.(contracts.InputEvent), &turnController{}, nil, aff, nil, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("a refused turn must not fail the hub, got %v", err)
 	}
 	if backend.calls != 0 {
@@ -406,7 +406,7 @@ func TestRunOneTurnRefusesAMalformedMemoryBudgetBeforeTheBackend(t *testing.T) {
 	broken := unusableBudget(memoryBudget)
 	aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: func() (int, error) { return 0, broken }}
 	event := contracts.Event{Body: contracts.InputEvent{Text: "hi"}}
-	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, event.Body.(contracts.InputEvent), &turnController{}, nil, aff, nil, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("a refused turn must not fail the hub, got %v", err)
 	}
 	if backend.calls != 0 {
@@ -429,7 +429,7 @@ func TestRunOneTurnSendsTheNoticeOfACutRecall(t *testing.T) {
 	aff := affordances{log: testLogger(), messages: testMessages(), ledger: newContextLedger(false), memoryBudget: func() (int, error) { return 60, nil }}
 	event := contracts.Event{Body: contracts.InputEvent{Text: "hi"}}
 	recall := strings.Repeat("remembered fact ", 100)
-	if err := runOneTurn(context.Background(), &recordSink{}, backend, stubMemory{recall: recall}, event, event.Body.(contracts.InputEvent), &turnController{}, nil, aff, nil, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), &recordSink{}, backend, stubMemory{recall: recall}, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}
 	if backend.calls != 1 {
@@ -468,7 +468,7 @@ func assertRefusalLeavesThePinOpen(t *testing.T, aff affordances) {
 	pin := &scopePin{resolve: resolver, current: "herrscher", agent: "tui", orch: orch}
 	backend := &memRecordBackend{}
 	event := contracts.Event{Body: contracts.InputEvent{Text: "je bosse sur neublox"}}
-	if err := runOneTurn(context.Background(), &recordSink{}, backend, orch, event, event.Body.(contracts.InputEvent), &turnController{}, nil, aff, pin, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), &recordSink{}, backend, orch, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, pin, i18n.English); err != nil {
 		t.Fatalf("a refused turn must not fail the hub, got %v", err)
 	}
 	if backend.calls != 0 {
@@ -490,7 +490,7 @@ func TestRunOneTurnReportsTheCappedMemorySize(t *testing.T) {
 	aff := affordances{log: testLogger(), messages: testMessages(), ledger: newContextLedger(false), memoryBudget: func() (int, error) { return 120, nil }}
 	event := contracts.Event{Body: contracts.InputEvent{Text: "hi"}}
 	recall := strings.Repeat("remembered fact ", 100)
-	if err := runOneTurn(context.Background(), sink, &memRecordBackend{}, stubMemory{recall: recall}, event, event.Body.(contracts.InputEvent), &turnController{}, nil, aff, nil, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), sink, &memRecordBackend{}, stubMemory{recall: recall}, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}
 	reply, ok := lastReply(sink)

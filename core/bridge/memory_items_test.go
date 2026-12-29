@@ -140,7 +140,7 @@ func TestRunOneTurnCountsTheMemoryItemsOfThePrompt(t *testing.T) {
 			sink := &recordSink{}
 			event := contracts.Event{Body: contracts.InputEvent{Text: "hi"}}
 			aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: tc.budget}
-			if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, tc.orch, event, event.Body.(contracts.InputEvent), &turnController{}, nil, aff, nil, i18n.English); err != nil {
+			if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, tc.orch, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
 				t.Fatalf("turn failed: %v", err)
 			}
 			memory := memoryPartOf(t, bodyAs[contracts.ReplyEvent](sink.events[len(sink.events)-1]).Injected)
@@ -176,7 +176,7 @@ func TestContextProbeReportsTheItemsOfThePromptSent(t *testing.T) {
 func runCountedTurn(t *testing.T, backend contracts.Backend, aff affordances, orch contracts.Orchestrator) {
 	t.Helper()
 	event := contracts.Event{SessionIncarnation: "inc-1", Body: contracts.InputEvent{Text: "hello"}}
-	if err := runOneTurn(context.Background(), &recordSink{}, backend, orch, event, event.Body.(contracts.InputEvent), &turnController{}, nil, aff, nil, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), &recordSink{}, backend, orch, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}
 }

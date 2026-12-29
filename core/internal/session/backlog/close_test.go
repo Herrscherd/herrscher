@@ -3,9 +3,10 @@ package backlog
 import (
 	"context"
 	"errors"
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"testing"
 	"testing/synctest"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"

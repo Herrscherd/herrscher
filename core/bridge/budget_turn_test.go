@@ -15,7 +15,7 @@ func TestRunOneTurnRefusesAnUnreadableSkillsBudgetBeforeTheBackend(t *testing.T)
 	sink := &recordSink{}
 	aff := affordances{log: testLogger(), messages: testMessages(), skillErr: skillErr}
 	event := contracts.Event{Body: contracts.InputEvent{Text: "hi"}}
-	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, event.Body.(contracts.InputEvent), &turnController{}, nil, aff, nil, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("a refused turn must not fail the hub, got %v", err)
 	}
 	if backend.calls != 0 {

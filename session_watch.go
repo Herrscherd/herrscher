@@ -373,6 +373,8 @@ func (p *watchView) caughtUp(event *daemonlink.Event, caught contracts.CaughtUpE
 		return p.line(clitext.SessionWatchIdle, clitext.Params{clitext.ParamName: event.Session})
 	case contracts.CaughtUpEmpty:
 		return p.line(clitext.SessionWatchEmpty, clitext.Params{clitext.ParamName: event.Session})
+	case contracts.CaughtUpRunning:
+		return nil
 	}
 	return nil
 }

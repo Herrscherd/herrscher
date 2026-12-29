@@ -1,14 +1,15 @@
 package turn
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
-	"github.com/Herrscherd/herrscher/core/internal/session/record"
-	"github.com/Herrscherd/herrscher/core/timeline"
 	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
+	"github.com/Herrscherd/herrscher/core/internal/session/record"
+	"github.com/Herrscherd/herrscher/core/timeline"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )

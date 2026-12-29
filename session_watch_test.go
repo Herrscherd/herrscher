@@ -18,7 +18,7 @@ import (
 )
 
 func watchEvent(seq uint64, session string, event contracts.Event) daemonlink.Event {
-	return daemonlink.Event{Event: event, Session: session, Seq: seq}
+	return daemonlink.Event{EventFrame: contracts.EventFrame{Event: event, Session: session, Seq: seq}}
 }
 
 type scriptedDaemon struct {
@@ -53,8 +53,8 @@ func followed(t *testing.T, asJSON bool, live ...daemonlink.Event) (string, erro
 	return followedFrom(t, asJSON, &scriptedDaemon{streams: [][]daemonlink.Event{live}})
 }
 
-func control(session, kind, value string) daemonlink.Event {
-	return daemonlink.Event{Event: contracts.Event{T: kind, Value: value}, Session: session}
+func control(session string, body contracts.EventBody) daemonlink.Event {
+	return watchEvent(0, session, contracts.Event{Body: body})
 }
 
 func TestParseWatchArgs(t *testing.T) {
@@ -83,7 +83,7 @@ func TestFollowSessionDropsWhatItAlreadyShowed(t *testing.T) {
 		t, true,
 		watchEvent(1, "a", contracts.Event{Body: contracts.HumanEvent{Who: "shan", Text: "q"}}),
 		watchEvent(3, "a", contracts.Event{Body: contracts.ChunkEvent{Text: "hel"}}),
-		control("a", contracts.EventCaughtUp, contracts.CaughtUpRunning),
+		control("a", contracts.CaughtUpEvent{State: contracts.CaughtUpRunning}),
 		watchEvent(3, "a", contracts.Event{Body: contracts.ChunkEvent{Text: "hel"}}),
 		watchEvent(4, "b", contracts.Event{Body: contracts.ChunkEvent{Text: "other"}}),
 		watchEvent(5, "a", contracts.Event{Body: contracts.ChunkEvent{Text: "lo"}}),
@@ -113,7 +113,7 @@ func TestFollowSessionTellsTheSeqToResumeFrom(t *testing.T) {
 
 func TestFollowSessionResumesAfterDroppedLines(t *testing.T) {
 	daemon := &scriptedDaemon{streams: [][]daemonlink.Event{
-		{watchEvent(7, "a", contracts.Event{Body: contracts.HumanEvent{Who: "shan", Text: "q"}}), control("", contracts.EventGap, contracts.GapDropped)},
+		{watchEvent(7, "a", contracts.Event{Body: contracts.HumanEvent{Who: "shan", Text: "q"}}), control("", contracts.GapEvent{Reason: contracts.GapDropped})},
 		{watchEvent(8, "a", contracts.Event{Body: contracts.ClosedEvent{}})},
 	}}
 	if _, err := followedFrom(t, false, daemon); err != nil {
@@ -125,13 +125,13 @@ func TestFollowSessionResumesAfterDroppedLines(t *testing.T) {
 }
 
 func TestFollowSessionKeepsTheLinesACoordinationEventOvertook(t *testing.T) {
-	delegated := contracts.Event{T: contracts.EventReply, Done: true, Coordination: &contracts.CoordinationEvent{Kind: "delegated"}}
+	delegated := contracts.Event{Body: contracts.StatusCoordinationEvent{Coordination: contracts.CoordinationEvent{Kind: "delegated"}}}
 	daemon := &scriptedDaemon{streams: [][]daemonlink.Event{
 		{
 			watchEvent(9, "a", delegated),
 			watchEvent(7, "a", contracts.Event{Body: contracts.ChunkEvent{Text: "x"}}),
 			watchEvent(8, "a", contracts.Event{Body: contracts.ChunkEvent{Text: "y"}}),
-			control("", contracts.EventGap, contracts.GapDropped),
+			control("", contracts.GapEvent{Reason: contracts.GapDropped}),
 		},
 		{watchEvent(9, "a", delegated), watchEvent(10, "a", contracts.Event{Body: contracts.ClosedEvent{}})},
 	}}
@@ -158,7 +158,7 @@ func TestFollowSessionKeepsTheLinesACoordinationEventOvertook(t *testing.T) {
 func TestFollowSessionBoundsTheCoordinationEventsItRemembers(t *testing.T) {
 	follow := sessionFollow{view: newWatchView(io.Discard, clitext.NewMessages(), i18n.English, true), cursor: protocol.EventCursor{Session: "a"}}
 	for seq := range uint64(overtakenLimit * 2) {
-		event := watchEvent(seq+1, "a", contracts.Event{T: contracts.EventReply, Coordination: &contracts.CoordinationEvent{Kind: "delegated"}})
+		event := watchEvent(seq+1, "a", contracts.Event{Body: contracts.StatusCoordinationEvent{Coordination: contracts.CoordinationEvent{Kind: "delegated"}}})
 		if _, err := follow.take(&event); err != nil {
 			t.Fatal(err)
 		}
@@ -184,8 +184,8 @@ func TestFollowSessionFollowsARename(t *testing.T) {
 func TestFollowSessionLabelsTheCatchUp(t *testing.T) {
 	out, err := followed(
 		t, false,
-		control("a", contracts.EventGap, contracts.GapExpired),
-		control("a", contracts.EventCaughtUp, contracts.CaughtUpIdle),
+		control("a", contracts.GapEvent{Reason: contracts.GapExpired}),
+		control("a", contracts.CaughtUpEvent{State: contracts.CaughtUpIdle}),
 	)
 	if !errors.Is(err, errWatchDaemonLost) {
 		t.Fatalf("a closed stream must end on the daemon lost error, got %v", err)
@@ -193,7 +193,7 @@ func TestFollowSessionLabelsTheCatchUp(t *testing.T) {
 	if !strings.Contains(out, "no longer in the daemon's memory") || !strings.Contains(out, "a is idle") {
 		t.Fatalf("catch-up labels missing:\n%s", out)
 	}
-	out, err = followed(t, false, control("a", contracts.EventCaughtUp, contracts.CaughtUpEmpty))
+	out, err = followed(t, false, control("a", contracts.CaughtUpEvent{State: contracts.CaughtUpEmpty}))
 	if !errors.Is(err, errWatchDaemonLost) || !strings.Contains(out, "no event of a") {
 		t.Fatalf("an empty catch-up must say so:\n%s", out)
 	}

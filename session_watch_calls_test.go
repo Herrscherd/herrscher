@@ -49,8 +49,7 @@ func TestFollowSessionRendersToolOutcomeWithoutADuplicateStatus(t *testing.T) {
 }
 
 func TestFollowSessionRendersAFailedCallWithItsError(t *testing.T) {
-	failed := toolDone(2, "a", time.Second, contracts.ToolCallFailed)
-	failed.ToolCall.Error = "exit 2"
+	failed := watchEvent(2, "a", contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: contracts.ToolCall{ID: "a", State: contracts.ToolCallFailed, At: watchStart().Add(time.Second), Error: "exit 2"}}})
 	out, err := followed(t, false, toolStart(1, "a"), failed, replyDone(3), sessionClosed(4))
 	if err != nil {
 		t.Fatal(err)
@@ -122,7 +121,7 @@ func TestFollowSessionClosesAnAbandonedTurnsOpenCallAsUnfinished(t *testing.T) {
 }
 
 func TestFollowSessionFinishesACallWhoseDoneComesAfterAGap(t *testing.T) {
-	out, err := followed(t, false, toolStart(1, "a"), watchEvent(2, "a", contracts.Event{T: contracts.EventGap, Value: contracts.GapExpired}), toolStart(3, "a"), toolDone(4, "a", time.Second, contracts.ToolCallSucceeded), replyDone(5), sessionClosed(6))
+	out, err := followed(t, false, toolStart(1, "a"), watchEvent(2, "a", contracts.Event{Body: contracts.GapEvent{Reason: contracts.GapExpired}}), toolStart(3, "a"), toolDone(4, "a", time.Second, contracts.ToolCallSucceeded), replyDone(5), sessionClosed(6))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +134,7 @@ func TestFollowSessionFinishesACallWhoseDoneComesAfterAGap(t *testing.T) {
 }
 
 func TestFollowSessionIgnoresAReplayedDoneOfAFinishedCall(t *testing.T) {
-	out, err := followed(t, false, toolStart(1, "a"), toolDone(2, "a", time.Second, contracts.ToolCallSucceeded), watchEvent(3, "a", contracts.Event{T: contracts.EventGap, Value: contracts.GapExpired}), toolDone(4, "a", time.Second, contracts.ToolCallSucceeded), replyDone(5), sessionClosed(6))
+	out, err := followed(t, false, toolStart(1, "a"), toolDone(2, "a", time.Second, contracts.ToolCallSucceeded), watchEvent(3, "a", contracts.Event{Body: contracts.GapEvent{Reason: contracts.GapExpired}}), toolDone(4, "a", time.Second, contracts.ToolCallSucceeded), replyDone(5), sessionClosed(6))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +144,7 @@ func TestFollowSessionIgnoresAReplayedDoneOfAFinishedCall(t *testing.T) {
 }
 
 func TestFollowSessionListsAGapCallUnfinishedOnlyAtTheReply(t *testing.T) {
-	out, err := followed(t, false, toolStart(1, "a"), watchEvent(2, "a", contracts.Event{T: contracts.EventGap, Value: contracts.GapExpired}), replyDone(3), sessionClosed(4))
+	out, err := followed(t, false, toolStart(1, "a"), watchEvent(2, "a", contracts.Event{Body: contracts.GapEvent{Reason: contracts.GapExpired}}), replyDone(3), sessionClosed(4))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 )
 
@@ -13,8 +14,8 @@ type compactingBackend struct {
 	fakeBackend
 }
 
-func (compactingBackend) Compact(_ context.Context, _ contracts.CompactRequest, _ func(contracts.BackendEvent)) (contracts.CompactResult, error) {
-	return contracts.CompactResult{TokensAfter: 7, TokensMeasured: true, Note: "ok"}, nil
+func (compactingBackend) Compact(_ context.Context, _ backend.CompactRequest, _ func(backend.Event)) (backend.CompactResult, error) {
+	return backend.CompactResult{TokensAfter: 7, TokensMeasured: true, Note: "ok"}, nil
 }
 
 type collectSink struct {
@@ -26,7 +27,7 @@ func (s *collectSink) Emit(event contracts.Event) {
 }
 
 func compactFrame() contracts.CompactEvent {
-	return compactwire.Request("1", contracts.CompactRequest{
+	return compactwire.Request("1", backend.CompactRequest{
 		Trigger:       contracts.TriggerManual,
 		UsageMeasured: true,
 		TokensUsed:    10,
@@ -59,8 +60,8 @@ type noticingBackend struct {
 	fakeBackend
 }
 
-func (noticingBackend) Compact(_ context.Context, _ contracts.CompactRequest, _ func(contracts.BackendEvent)) (contracts.CompactResult, error) {
-	return contracts.CompactResult{TokensAfter: 7, TokensMeasured: true, Note: "ok", Notice: contracts.Notice{Code: contracts.CodeCompacted}}, nil
+func (noticingBackend) Compact(_ context.Context, _ backend.CompactRequest, _ func(backend.Event)) (backend.CompactResult, error) {
+	return backend.CompactResult{TokensAfter: 7, TokensMeasured: true, Note: "ok", Notice: contracts.Notice{Code: contracts.CodeCompacted}}, nil
 }
 
 func TestRunCompactCarriesTheNoticeToTheHost(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -25,14 +25,14 @@ var errEnvRequestUnheard = localized.NewSentinel(clitext.HostFaultEnvRequestUnhe
 type settingsSources struct {
 	envFile    func() string
 	configFile func() string
-	plugins    func() []contracts.Plugin
+	plugins    func() []plugin.Plugin
 }
 
 func daemonSettings(configPath string) settingsSources {
 	return settingsSources{
 		envFile:    daemonEnvFile,
 		configFile: func() string { return configPathOr(configPath) },
-		plugins:    contracts.Default.Plugins,
+		plugins:    plugin.Default.Plugins,
 	}
 }
 

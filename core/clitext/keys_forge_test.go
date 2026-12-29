@@ -3,13 +3,13 @@ package clitext
 import (
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
 func TestForgeWordsTranslateEveryTokenSource(t *testing.T) {
 	french := NewMessages().For(i18n.French)
-	sources := []contracts.TokenSource{contracts.TokenSourceSaved, contracts.TokenSourceApp, contracts.TokenSourceEnv, contracts.TokenSourceCLI}
+	sources := []forge.TokenSource{forge.TokenSourceSaved, forge.TokenSourceApp, forge.TokenSourceEnv, forge.TokenSourceCLI}
 	for _, source := range sources {
 		key := ForgeSourceKey(source)
 		if key == forgeSourceUnknown {
@@ -19,7 +19,7 @@ func TestForgeWordsTranslateEveryTokenSource(t *testing.T) {
 			t.Errorf("source %v renders %q in French, want a French word", source, text)
 		}
 	}
-	var unset contracts.TokenSource
+	var unset forge.TokenSource
 	if key := ForgeSourceKey(unset); key != forgeSourceUnknown {
 		t.Errorf("unset source maps to %q, want the unknown key", key)
 	}
@@ -27,7 +27,7 @@ func TestForgeWordsTranslateEveryTokenSource(t *testing.T) {
 
 func TestForgeWordsTranslateEveryRepoPermission(t *testing.T) {
 	french := NewMessages().For(i18n.French)
-	permissions := []contracts.RepoPermission{contracts.PermissionNone, contracts.PermissionRead, contracts.PermissionTriage, contracts.PermissionWrite, contracts.PermissionMaintain, contracts.PermissionAdmin}
+	permissions := []forge.RepoPermission{forge.PermissionNone, forge.PermissionRead, forge.PermissionTriage, forge.PermissionWrite, forge.PermissionMaintain, forge.PermissionAdmin}
 	for _, permission := range permissions {
 		key := ForgePermissionKey(permission)
 		if key == forgePermissionUnkn {

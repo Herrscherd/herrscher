@@ -8,8 +8,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
@@ -48,7 +48,7 @@ func dispatch(t *testing.T, desk Desk, lang i18n.Language, caller string, argv [
 	t.Helper()
 	messages := clitext.NewMessages()
 	var failures []error
-	name := func(verb string) contracts.Name { return cli.TreeName(verb, &failures) }
+	name := func(verb string) command.Name { return cli.TreeName(verb, &failures) }
 	leaf := Leaf(name, Needs{
 		Messages: messages,
 		Desk:     desk,
@@ -56,7 +56,7 @@ func dispatch(t *testing.T, desk Desk, lang i18n.Language, caller string, argv [
 		Limit:    limit,
 	})
 	reg := cli.NewRegistry(messages)
-	family := contracts.Family(name("session"), contracts.RoleOperator, leaf)
+	family := command.Family(name("session"), contracts.RoleOperator, leaf)
 	if err := errors.Join(append(failures, reg.MountNative(family))...); err != nil {
 		t.Fatal(err)
 	}

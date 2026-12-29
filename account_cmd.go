@@ -12,9 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/terminalcmd"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/accounts/accountcmd"
@@ -25,6 +26,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 	"github.com/Herrscherd/herrscher/core/operatorterminal"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 )
 
 func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages) terminalcmd.Runs {
@@ -56,7 +58,7 @@ const accountListDaemonWait = 5 * time.Second
 type accountListSource func(ctx context.Context) (accountlist.List, bool)
 
 func accountListRun(local func(ctx context.Context) (contracts.Result, error), daemon accountListSource) terminalcmd.Run {
-	return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, _ command.Input) (contracts.Result, error) {
 		if listed, ok := daemon(ctx); ok {
 			return contracts.DataResult(listed), nil
 		}
@@ -76,7 +78,7 @@ func daemonAccountList(forward func(ctx context.Context, argv []string) (string,
 }
 
 func accountAddRun(layout host.RuntimeLayout, messages *clitext.Messages) terminalcmd.Run {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
 			vendor, name, err := accountArgs(messages, input.Rest)
 			if err != nil {
@@ -91,7 +93,7 @@ func accountAddRun(layout host.RuntimeLayout, messages *clitext.Messages) termin
 }
 
 func accountRemoveRun(messages *clitext.Messages) terminalcmd.Run {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		vendor, name, err := accountArgs(messages, input.Rest)
 		if err != nil {
 			return contracts.Result{}, err
@@ -101,7 +103,7 @@ func accountRemoveRun(messages *clitext.Messages) terminalcmd.Run {
 }
 
 func accountDefaultRun(messages *clitext.Messages) terminalcmd.Run {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		vendor, name, err := accountArgs(messages, input.Rest)
 		if err != nil {
 			return contracts.Result{}, err
@@ -115,7 +117,7 @@ func accountDefaultRun(messages *clitext.Messages) terminalcmd.Run {
 }
 
 func accountLabelRun(messages *clitext.Messages) terminalcmd.Run {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		text, err := operatorterminal.AccountNeeds(messages, clitext.ClientLanguage, nil).LabelRest(ctx, input.Rest)
 		if err != nil {
 			return contracts.Result{}, err
@@ -180,7 +182,7 @@ func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.
 	if err != nil {
 		return err
 	}
-	login.Env = contracts.MergeEnv(os.Environ(), env)
+	login.Env = backend.MergeEnv(os.Environ(), env)
 	login.Stdin, login.Stdout, login.Stderr = input, output, os.Stderr
 	if runErr := login.Run(); runErr != nil {
 		return messages.CausedFailure(lang, runErr, clitext.AccountLoginFailed, clitext.Params{
@@ -203,7 +205,7 @@ func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.
 
 func modelReload(messages *clitext.Messages) func(context.Context, string) string {
 	return func(ctx context.Context, vendor string) string {
-		refreshed, err := agentlaunch.DefaultModelDiscovery(messages).RefreshVendor(ctx, contracts.Default.Backends(), vendor)
+		refreshed, err := agentlaunch.DefaultModelDiscovery(messages).RefreshVendor(ctx, plugin.Default.Backends(), vendor)
 		if err != nil {
 			slog.Warn("models listed after the sign-in were not saved", "vendor", vendor, "err", err)
 		}

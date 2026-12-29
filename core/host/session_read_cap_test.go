@@ -5,10 +5,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func TestATurnKeptByTheCapRunsOnceAfterARestart(t *testing.T) {
@@ -16,7 +15,7 @@ func TestATurnKeptByTheCapRunsOnceAfterARestart(t *testing.T) {
 	seedCursor(t, st, "m5")
 	gate := &lockedGate{reason: pause.Cost}
 	driver := testDriver(driverNeeds{name: "alpha", warnings: &bytes.Buffer{}, cursors: st, kept: st, gate: gate})
-	pollBatches(t, driver, []contracts.Message{humanMessage("m6")})
+	pollBatches(t, driver, []gateway.Message{humanMessage("m6")})
 	item, ok := driver.Backlog.Next()
 	if !ok {
 		t.Fatal("the read message was not queued")

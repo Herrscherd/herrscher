@@ -1,9 +1,11 @@
 package cli_test
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	"github.com/Herrscherd/herrscher-contracts/command"
+)
 
-func mustName(text string) contracts.Name {
-	name, err := contracts.ParseName(text)
+func mustName(text string) command.Name {
+	name, err := command.ParseName(text)
 	if err != nil {
 		panic(err)
 	}

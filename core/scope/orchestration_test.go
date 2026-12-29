@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/scope"
 )
 
@@ -73,13 +73,13 @@ func TestTheChoiceOfLearnedSkillsFillsOnlyAnUnsetPlugin(t *testing.T) {
 }
 
 func TestTheLearnedSkillsVariableIsTheOneThePluginDeclares(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	if name, value := scope.LearnedSkillsVariable(); name != "" || value != "" {
 		t.Fatalf("variable without a plugin = %q, %q, want none", name, value)
 	}
-	contracts.Register(contracts.Plugin{Manifest: contracts.Manifest{
+	plugin.Register(plugin.Plugin{Manifest: contracts.Manifest{
 		Kind:     "fake",
 		Category: contracts.CategoryOrchestrator,
 		Config:   []contracts.Setting{{Key: "other", Env: "MEMORY_OTHER"}, {Key: learnedSkillsSetting, Env: "MEMORY_LEARNED_SKILLS"}},

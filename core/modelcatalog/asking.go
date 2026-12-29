@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -19,7 +20,7 @@ var errDiscoveryNoAnswer = localized.NewSentinel(clitext.HostFaultDiscoveryNoAns
 
 type discoveryJob struct {
 	kind   string
-	plugin *contracts.Plugin
+	plugin *plugin.Plugin
 }
 
 type discoveryAnswer struct {
@@ -32,13 +33,13 @@ func (a discoveryAnswer) under(policy contracts.RoutePolicy) discoveryAnswer {
 	return a
 }
 
-func (d *Discovery) askStale(ctx context.Context, plugins []contracts.Plugin, cache snapshot, settings discoverySettings, now time.Time, force bool) (snapshot, []Outcome) {
+func (d *Discovery) askStale(ctx context.Context, plugins []plugin.Plugin, cache snapshot, settings discoverySettings, now time.Time, force bool) (snapshot, []Outcome) {
 	creds, credsErr := d.gateway()
 	if credsErr != nil && !errors.Is(credsErr, contracts.ErrCredsMissing) {
 		slog.Warn("gateway credentials unusable for model discovery, listing without them", "err", credsErr)
 	}
 	jobs := discoveryJobs(plugins, cache, settings, now, force, credsErr == nil)
-	access := contracts.DiscoveryAccess{Gateway: creds, Policy: settings.policy, Getenv: envx.Getenv}
+	access := plugin.DiscoveryAccess{Gateway: creds, Policy: settings.policy, Getenv: envx.Getenv}
 	answers := askVendors(ctx, jobs, settings, access)
 	next := cloneCache(cache)
 	outcomes := make([]Outcome, 0, len(jobs))
@@ -53,26 +54,26 @@ func (d *Discovery) askStale(ctx context.Context, plugins []contracts.Plugin, ca
 	return next, outcomes
 }
 
-func discoveryJobs(plugins []contracts.Plugin, cache snapshot, settings discoverySettings, now time.Time, force, gatewayReady bool) []discoveryJob {
+func discoveryJobs(plugins []plugin.Plugin, cache snapshot, settings discoverySettings, now time.Time, force, gatewayReady bool) []discoveryJob {
 	if settings.policy == contracts.PolicyGatewayOnly && !gatewayReady {
 		return nil
 	}
 	var jobs []discoveryJob
 	for idx := range plugins {
-		plugin := &plugins[idx]
-		kind := plugin.Manifest.Kind
-		if plugin.Discover == nil || !settings.enabled(kind) {
+		declared := &plugins[idx]
+		kind := declared.Manifest.Kind
+		if declared.Discover == nil || !settings.enabled(kind) {
 			continue
 		}
 		if !force && !cache.stale(kind, now, settings.ttl) {
 			continue
 		}
-		jobs = append(jobs, discoveryJob{kind: kind, plugin: plugin})
+		jobs = append(jobs, discoveryJob{kind: kind, plugin: declared})
 	}
 	return jobs
 }
 
-func askVendors(ctx context.Context, jobs []discoveryJob, settings discoverySettings, access contracts.DiscoveryAccess) map[string]discoveryAnswer {
+func askVendors(ctx context.Context, jobs []discoveryJob, settings discoverySettings, access plugin.DiscoveryAccess) map[string]discoveryAnswer {
 	type reply struct {
 		kind   string
 		answer discoveryAnswer
@@ -100,13 +101,13 @@ func askVendors(ctx context.Context, jobs []discoveryJob, settings discoverySett
 	return answers
 }
 
-func discoverSignedIn(ctx context.Context, discover contracts.ModelDiscoverer, access contracts.DiscoveryAccess, logins []map[string]string) discoveryAnswer {
-	answer := discoveryAnswer{err: contracts.ErrSignedOut}
+func discoverSignedIn(ctx context.Context, discover plugin.ModelDiscoverer, access plugin.DiscoveryAccess, logins []map[string]string) discoveryAnswer {
+	answer := discoveryAnswer{err: plugin.ErrSignedOut}
 	for _, env := range logins {
 		accountAccess := access
 		accountAccess.Getenv = envx.Over(env, access.Getenv)
 		answer.models, answer.err = discover(ctx, accountAccess)
-		if !errors.Is(answer.err, contracts.ErrSignedOut) {
+		if !errors.Is(answer.err, plugin.ErrSignedOut) {
 			break
 		}
 	}
@@ -118,14 +119,14 @@ func applyAnswer(next *snapshot, job discoveryJob, answer discoveryAnswer, now t
 	previous := next.modelsOf(job.kind)
 	models, err := answer.models, answer.err
 	if err == nil {
-		models, err = contracts.PrepareDiscovered(job.kind, models)
+		models, err = plugin.PrepareDiscovered(job.kind, models)
 	}
 	if err != nil {
 		outcome.Err, outcome.Kept = err, len(previous) > 0
 		outcome.Count = visibleCount(previous)
 		entry := next.Vendors[job.kind]
 		signedOut := entry.signedOutAfter(err)
-		outcome.SignedOut, outcome.remarked = errors.Is(err, contracts.ErrSignedOut), signedOut != entry.SignedOut
+		outcome.SignedOut, outcome.remarked = errors.Is(err, plugin.ErrSignedOut), signedOut != entry.SignedOut
 		if outcome.remarked {
 			entry.SignedOut = signedOut
 			next.Vendors[job.kind] = entry

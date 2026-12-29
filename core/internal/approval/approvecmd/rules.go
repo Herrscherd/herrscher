@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -13,7 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
-func (c commands) rules(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) rules(ctx context.Context, input command.Input) (contracts.Result, error) {
 	session := cli.FirstOperand(input.Get(paramSession), input.Rest)
 	if session == "" {
 		session = authz.PrincipalFrom(ctx).Session
@@ -28,7 +29,7 @@ func (c commands) rules(ctx context.Context, input contracts.Input) (contracts.R
 	return contracts.DataResult(ruleListOf(own)), nil
 }
 
-func (c commands) rule(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) rule(ctx context.Context, input command.Input) (contracts.Result, error) {
 	change := ruleChangeOf(input)
 	if caller := authz.PrincipalFrom(ctx).Session; caller != "" {
 		if change.session == "" {
@@ -49,7 +50,7 @@ func (c commands) rule(ctx context.Context, input contracts.Input) (contracts.Re
 }
 
 // NamesNoRule reports whether the arguments of an `approve rule` name no rule.
-func NamesNoRule(input contracts.Input) bool {
+func NamesNoRule(input command.Input) bool {
 	return ruleChangeOf(input).empty()
 }
 
@@ -59,7 +60,7 @@ type ruleChange struct {
 	addition string
 }
 
-func ruleChangeOf(input contracts.Input) ruleChange {
+func ruleChangeOf(input command.Input) ruleChange {
 	return ruleChange{
 		session:  strings.TrimSpace(input.Get(paramSession)),
 		removal:  strings.TrimSpace(input.Get(paramRemove)),

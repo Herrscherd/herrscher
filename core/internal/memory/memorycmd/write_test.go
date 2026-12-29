@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	contractsmemory "github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/memory/memorycmd"
@@ -23,7 +23,7 @@ func TestRecordKeepsTheMemory(t *testing.T) {
 		t.Fatalf("recorded = %+v, want one memory", held.recorded)
 	}
 	node := held.recorded[0]
-	if node.Key != "facts/a" || node.Kind != contracts.KindDecision || node.Title != "First" || node.Body != "Because" {
+	if node.Key != "facts/a" || node.Kind != contractsmemory.KindDecision || node.Title != "First" || node.Body != "Because" {
 		t.Fatalf("recorded = %+v", node)
 	}
 }

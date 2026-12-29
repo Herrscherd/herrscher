@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 type namedGateway struct {
@@ -16,16 +17,16 @@ type namedGateway struct {
 	owner string
 }
 
-func ownedGateway(kind, owner string, failures int) contracts.Plugin {
+func ownedGateway(kind, owner string, failures int) plugin.Plugin {
 	calls := 0
-	return contracts.Plugin{
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryGateway},
-		Gateway: func(context.Context, contracts.PluginConfig) (contracts.GatewaySet, error) {
+		Gateway: func(context.Context, contracts.PluginConfig) (plugin.GatewaySet, error) {
 			calls++
 			if calls <= failures {
-				return contracts.GatewaySet{}, errors.New("temporary failure in name resolution")
+				return plugin.GatewaySet{}, errors.New("temporary failure in name resolution")
 			}
-			return contracts.GatewaySet{Gateway: namedGateway{owner: owner}}, nil
+			return plugin.GatewaySet{Gateway: namedGateway{owner: owner}}, nil
 		},
 	}
 }
@@ -51,7 +52,7 @@ func TestTwoGatewaysDeclaringOneKindKeepTheFirstDeclaredWhicheverMountsFirst(t *
 	}
 	for _, order := range orders {
 		t.Run(order.name, func(t *testing.T) {
-			hub, err := Build(context.Background(), []contracts.Plugin{
+			hub, err := Build(context.Background(), []plugin.Plugin{
 				ownedGateway("alpha", "first", order.firstFailures),
 				ownedGateway("alpha", "second", order.second),
 				gw("beta", false),
@@ -72,7 +73,7 @@ func TestTwoGatewaysDeclaringOneKindKeepTheFirstDeclaredWhicheverMountsFirst(t *
 }
 
 func TestASecondGatewayDeclaringAKindAlreadyDeclaredIsReportedNotBuilt(t *testing.T) {
-	hub, err := Build(context.Background(), []contracts.Plugin{
+	hub, err := Build(context.Background(), []plugin.Plugin{
 		ownedGateway("alpha", "first", 0),
 		ownedGateway("alpha", "second", 0),
 	}, func(string) string { return "" })
@@ -91,7 +92,7 @@ func TestASecondGatewayDeclaringAKindAlreadyDeclaredIsReportedNotBuilt(t *testin
 }
 
 func TestKindsFollowDeclarationOrderNotMountOrder(t *testing.T) {
-	hub, err := Build(context.Background(), []contracts.Plugin{
+	hub, err := Build(context.Background(), []plugin.Plugin{
 		ownedGateway("alpha", "first", 1),
 		ownedGateway("beta", "second", 0),
 	}, func(string) string { return "" })

@@ -7,7 +7,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -81,7 +83,7 @@ type Needs struct {
 	Language func() i18n.Language
 	Desk     *skilllibrary.Desk
 	Acting   func(ctx context.Context) (authz.Actor, error)
-	Lend     contracts.MemoryLender
+	Lend     plugin.MemoryLender
 	Settings func() Settings
 	Projects Projects
 	Repos    *skillrepo.Service
@@ -95,25 +97,25 @@ type commands struct {
 	Needs
 }
 
-type runner func(ctx context.Context, input contracts.Input) (contracts.Result, error)
+type runner func(ctx context.Context, input command.Input) (contracts.Result, error)
 
 // Family returns the skill commands built from needs.
-func Family(needs Needs) (contracts.FamilyNode, error) {
+func Family(needs Needs) (command.FamilyNode, error) {
 	verbs := commands{Needs: needs}
 	var failures []error
-	reads := func(verb string, run runner) contracts.LeafNode {
-		return contracts.Leaf(cli.TreeName(verb, &failures), contracts.EffectRead, run).Sessions(contracts.SessionReads)
+	reads := func(verb string, run runner) command.LeafNode {
+		return command.Leaf(cli.TreeName(verb, &failures), contracts.EffectRead, run).Sessions(command.SessionReads)
 	}
-	changes := func(verb string, effect contracts.Effect, role contracts.Role, run runner) contracts.LeafNode {
-		return contracts.Leaf(cli.TreeName(verb, &failures), effect, run).
-			Role(role).Access(resource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
+	changes := func(verb string, effect contracts.Effect, role contracts.Role, run runner) command.LeafNode {
+		return command.Leaf(cli.TreeName(verb, &failures), effect, run).
+			Role(role).Access(resource).Sessions(command.SessionNever).Stewards(command.SessionNever)
 	}
-	writes := func(verb string, run runner) contracts.LeafNode {
+	writes := func(verb string, run runner) command.LeafNode {
 		return changes(verb, contracts.EffectWrite, contracts.RoleMember, run)
 	}
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName(FamilyName, &failures), contracts.RoleViewer,
-		reads(verbList, verbs.list).Daemon(contracts.DaemonIfRunning).Reconciled(false).Core(true).Reach(contracts.UIReachAll()).
+		reads(verbList, verbs.list).Daemon(command.DaemonIfRunning).Reconciled(false).Core(true).Reach(contracts.UIReachAll()).
 			Param(paramLimit, clitext.CmdParamSkillListLimit, false).
 			ValueParam(paramSession, clitext.CmdParamSkillSession, false),
 		reads(verbShow, verbs.show).Access(resource).
@@ -138,12 +140,12 @@ func Family(needs Needs) (contracts.FamilyNode, error) {
 			ValueParam(paramOwner, clitext.CmdParamSkillOwner, false).
 			ValueParam(paramNote, clitext.CmdParamSkillNote, false).
 			ValueParam(paramFrom, clitext.CmdParamSkillFrom, false),
-		writes(verbPromote, verbs.promote).Daemon(contracts.DaemonIfRunning).Reconciled(false).
+		writes(verbPromote, verbs.promote).Daemon(command.DaemonIfRunning).Reconciled(false).
 			ValueParam(paramOwner, clitext.CmdParamSkillOwner, false).
 			ValueParam(paramNote, clitext.CmdParamSkillNote, false).
 			ValueParam(paramAs, clitext.CmdParamSkillAs, false),
-		contracts.Leaf(cli.TreeName(verbPropose, &failures), contracts.EffectWrite, verbs.propose).
-			Access(resource).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).
+		command.Leaf(cli.TreeName(verbPropose, &failures), contracts.EffectWrite, verbs.propose).
+			Access(resource).Sessions(command.SessionAll).Stewards(command.SessionAll).
 			ValueParam(paramNote, clitext.CmdParamSkillNote, false).
 			ValueParam(paramBody, clitext.CmdParamSkillBody, false).
 			ValueParam(paramFrom, clitext.CmdParamSkillFrom, false),
@@ -166,7 +168,7 @@ func Family(needs Needs) (contracts.FamilyNode, error) {
 		repoGroup(verbs, &failures),
 	).Plugins(true)
 	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
+		return command.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }

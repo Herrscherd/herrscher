@@ -6,8 +6,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
@@ -31,14 +32,14 @@ type commitsView struct {
 	Next    string       `json:"next,omitempty"`
 }
 
-func (c commands) commits(name naming) contracts.LeafNode {
-	return c.readPull(name(verbCommits), c.listCommits).Sessions(contracts.SessionAll).
+func (c commands) commits(name naming) command.LeafNode {
+	return c.readPull(name(verbCommits), c.listCommits).Sessions(command.SessionAll).
 		ValueParam(paramPage, clitext.CmdParamSessionPRPage, false).
 		ValueParam(paramLimit, clitext.CmdParamSessionPRLimit, false)
 }
 
 func (c commands) listCommits(ctx context.Context, asked request) (contracts.Result, error) {
-	commits, err := c.Desk.Commits(ctx, asked.session, contracts.PageCursor(asked.Get(paramPage)), asked.Get(paramLimit))
+	commits, err := c.Desk.Commits(ctx, asked.session, forge.PageCursor(asked.Get(paramPage)), asked.Get(paramLimit))
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -75,7 +76,7 @@ func (c commands) commitsText(language i18n.Language, commits sessionforge.Commi
 	return strings.Join(lines, "\n"), nil
 }
 
-func viewOfCommits(page contracts.Page[contracts.PullRequestCommit]) commitsView {
+func viewOfCommits(page forge.Page[forge.PullRequestCommit]) commitsView {
 	view := commitsView{Commits: make([]commitView, 0, len(page.Items)), Next: string(page.Next)}
 	for _, commit := range page.Items {
 		view.Commits = append(view.Commits, commitView{

@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
@@ -33,9 +35,9 @@ func serviceWithSecrets(t *testing.T, secrets map[string]string, instances ...In
 	return NewService(catalog, fake.Connector())
 }
 
-func forgeRepo(t *testing.T, text string) contracts.ForgeRepoRef {
+func forgeRepo(t *testing.T, text string) forge.RepoRef {
 	t.Helper()
-	repo, err := contracts.ParseRepoRef(text)
+	repo, err := forge.ParseRepoRef(text)
 	if err != nil {
 		t.Fatalf("ParseRepoRef(%q): %v", text, err)
 	}
@@ -112,8 +114,8 @@ func TestAnInstanceWithoutItsSecretGivesNoCredentials(t *testing.T) {
 	if err == nil {
 		_, err = creds.Token(t.Context(), testForgeHost(t))
 	}
-	if !errors.Is(err, contracts.ErrForgeNotConnected) {
-		t.Fatalf("err = %v, want ErrForgeNotConnected for an instance holding no secret", err)
+	if !errors.Is(err, forge.ErrNotConnected) {
+		t.Fatalf("err = %v, want forge.ErrNotConnected for an instance holding no secret", err)
 	}
 }
 
@@ -130,8 +132,8 @@ func TestTheTokenIsNeverGivenForAnotherForgeHost(t *testing.T) {
 		t.Fatalf("ParseForgeHost: %v", err)
 	}
 	token, err := creds.Token(t.Context(), other)
-	if !errors.Is(err, contracts.ErrForgeNotConnected) {
-		t.Fatalf("Token for another host: err = %v, want ErrForgeNotConnected", err)
+	if !errors.Is(err, forge.ErrNotConnected) {
+		t.Fatalf("Token for another host: err = %v, want forge.ErrNotConnected", err)
 	}
 	if token.Valid() {
 		t.Fatalf("Token for another host returned a usable token")
@@ -189,7 +191,7 @@ func TestARepositoryOnAnotherHostIsRefusedWithoutAnyToken(t *testing.T) {
 		t.Run(raw, func(t *testing.T) {
 			service := serviceWithSecrets(t, map[string]string{"forge": "forge-secret"},
 				hostedConnection("", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessWrite}))
-			repo, err := contracts.ParseRepoRef(raw)
+			repo, err := forge.ParseRepoRef(raw)
 			if err != nil {
 				return
 			}
@@ -205,7 +207,7 @@ func TestARepositoryOnAnotherHostIsRefusedWithoutAnyToken(t *testing.T) {
 }
 
 func TestANonAsciiHomographOfTheHostNeverReachesTheConnection(t *testing.T) {
-	if _, err := contracts.ParseRepoRef("gіthub.com/herrscherd/herrscher"); !errors.Is(err, contracts.ErrInvalidRepoRef) {
+	if _, err := forge.ParseRepoRef("gіthub.com/herrscherd/herrscher"); !errors.Is(err, forge.ErrInvalidRepoRef) {
 		t.Fatalf("ParseRepoRef(cyrillic i) err = %v, want ErrInvalidRepoRef", err)
 	}
 }
@@ -244,13 +246,13 @@ func TestAConnectionOnAnEnterpriseHostServesOnlyThatHost(t *testing.T) {
 }
 
 func TestAHostWithATrailingDotIsRefusedAtParsing(t *testing.T) {
-	if _, err := contracts.ParseRepoRef("forge.example.test./herrscherd/herrscher"); !errors.Is(err, contracts.ErrInvalidRepoRef) {
+	if _, err := forge.ParseRepoRef("forge.example.test./herrscherd/herrscher"); !errors.Is(err, forge.ErrInvalidRepoRef) {
 		t.Fatalf("ParseRepoRef(trailing dot) err = %v, want ErrInvalidRepoRef", err)
 	}
 }
 
 func TestAHostWithUserinfoIsRefusedAtParsing(t *testing.T) {
-	if _, err := contracts.ParseRepoRef("karamon@forge.example.test/herrscherd/herrscher"); !errors.Is(err, contracts.ErrInvalidRepoRef) {
+	if _, err := forge.ParseRepoRef("karamon@forge.example.test/herrscherd/herrscher"); !errors.Is(err, forge.ErrInvalidRepoRef) {
 		t.Fatalf("ParseRepoRef(userinfo) err = %v, want ErrInvalidRepoRef", err)
 	}
 }
@@ -337,13 +339,13 @@ func forgeHost(t *testing.T, text string) contracts.ForgeHost {
 }
 
 type unreachableSecrets struct {
-	contracts.ConnectorSecrets
+	connector.Secrets
 
 	err error
 }
 
-func (s unreachableSecrets) Secret(context.Context, string) (contracts.ConnectorSecret, error) {
-	return contracts.ConnectorSecret{}, s.err
+func (s unreachableSecrets) Secret(context.Context, string) (connector.Secret, error) {
+	return connector.Secret{}, s.err
 }
 
 func TestAnUnreachableTokenServiceIsAnErrorNotAnAbsentConnection(t *testing.T) {
@@ -353,17 +355,17 @@ func TestAnUnreachableTokenServiceIsAnErrorNotAnAbsentConnection(t *testing.T) {
 	if !errors.Is(err, outage) {
 		t.Fatalf("Token err = %v, want the outage itself so callers do not read it as a missing connection", err)
 	}
-	if errors.Is(err, contracts.ErrForgeNotConnected) {
-		t.Fatalf("Token err = %v, an outage must not be reported as ErrForgeNotConnected", err)
+	if errors.Is(err, forge.ErrNotConnected) {
+		t.Fatalf("Token err = %v, an outage must not be reported as forge.ErrNotConnected", err)
 	}
 }
 
 func TestARefusedTokenIsStillAnAbsentConnection(t *testing.T) {
 	for name, secrets := range secretsWaitingForASignIn(t) {
 		t.Run(name, func(t *testing.T) {
-			creds := boundForgeCredentials{host: testForgeHost(t), key: contracts.ConnectorAccessToken, secrets: secrets}
-			if _, err := creds.Token(t.Context(), testForgeHost(t)); !errors.Is(err, contracts.ErrForgeNotConnected) {
-				t.Fatalf("Token err = %v, want ErrForgeNotConnected", err)
+			creds := boundForgeCredentials{host: testForgeHost(t), key: connector.AccessToken, secrets: secrets}
+			if _, err := creds.Token(t.Context(), testForgeHost(t)); !errors.Is(err, forge.ErrNotConnected) {
+				t.Fatalf("Token err = %v, want forge.ErrNotConnected", err)
 			}
 		})
 	}

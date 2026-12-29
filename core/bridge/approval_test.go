@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
@@ -31,14 +32,14 @@ func (b askingBackend) ask(ctx context.Context, call string) {
 	b.records <- record
 }
 
-func (b askingBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b askingBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(backend.Event)) (string, error) {
 	b.ask(ctx, "respond")
 	return "", nil
 }
 
-func (b askingBackend) Compact(ctx context.Context, _ contracts.CompactRequest, _ func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (b askingBackend) Compact(ctx context.Context, _ backend.CompactRequest, _ func(backend.Event)) (backend.CompactResult, error) {
 	b.ask(ctx, "compact")
-	return contracts.CompactResult{}, errors.New("stop after the asker")
+	return backend.CompactResult{}, errors.New("stop after the asker")
 }
 
 func (askingBackend) Close() error { return nil }
@@ -72,17 +73,17 @@ func newChannelUnderOperator(t *testing.T) *approvalChannel {
 func TestTurnCompactAndTurnEachReceiveTheBridgeAsker(t *testing.T) {
 	approvals := newChannelUnderOperator(t)
 	records := make(chan askRecord, 3)
-	backend := askingBackend{records: records}
+	engine := askingBackend{records: records}
 	aff := affordances{log: testLogger(), messages: testMessages(), approvals: approvals}
 	sink := &recordSink{}
 	input := contracts.InputEvent{Text: "une question"}
 	event := contracts.Event{Body: input}
 
-	if err := runOneTurn(context.Background(), sink, backend, nil, event, input, nil, nil, aff, nil, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), sink, engine, nil, event, input, nil, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("first turn: %v", err)
 	}
-	runCompact(context.Background(), sink, backend, nil, approvals, i18n.English, compactFrame())
-	if err := runOneTurn(context.Background(), sink, backend, nil, event, input, nil, nil, aff, nil, i18n.English); err != nil {
+	runCompact(context.Background(), sink, engine, nil, approvals, i18n.English, compactFrame())
+	if err := runOneTurn(context.Background(), sink, engine, nil, event, input, nil, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("second turn: %v", err)
 	}
 

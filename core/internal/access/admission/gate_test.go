@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -100,7 +100,7 @@ func TestASecretIsNotShown(t *testing.T) {
 
 func TestTheSubjectOfAConnectorCallIsItsOwn(t *testing.T) {
 	scene := newWorld(t)
-	scene.Canonical = func(path []string, _ contracts.Input) (string, bool) { return "oak " + path[1], path[1] == "send" }
+	scene.Canonical = func(path []string, _ command.Input) (string, bool) { return "oak " + path[1], path[1] == "send" }
 	path, input, _ := scene.Commands.Index().Resolve([]string{"session", "send", "--name", "api"})
 	if subject := scene.Subject(Call{Path: path, Input: input}); subject != "oak send" {
 		t.Errorf("subject = %q, want the words of the connector", subject)

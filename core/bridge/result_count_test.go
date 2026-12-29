@@ -5,17 +5,18 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
-func relayedToolStart(id string) contracts.BackendEvent {
-	return contracts.BackendEvent{Kind: backendKindTool, Tool: "read", Detail: id, ToolCall: &contracts.ToolCall{ID: id, Tool: "read", Detail: id, State: contracts.ToolCallStarted}}
+func relayedToolStart(id string) backend.Event {
+	return backend.Event{Kind: backendKindTool, Tool: "read", Detail: id, ToolCall: &contracts.ToolCall{ID: id, Tool: "read", Detail: id, State: contracts.ToolCallStarted}}
 }
 
 func TestResultWithoutUsageKeepsTheRunningTotal(t *testing.T) {
 	var usage contracts.Spend
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindUsage, OutTokens: 150})
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindResult, OutTokens: 0})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindUsage, OutTokens: 150})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindResult, OutTokens: 0})
 	if usage.Tokens != 150 {
 		t.Fatalf("total = %d after a result without usage, want 150", usage.Tokens)
 	}
@@ -23,8 +24,8 @@ func TestResultWithoutUsageKeepsTheRunningTotal(t *testing.T) {
 
 func TestResultWithUsageReplacesTheRunningTotal(t *testing.T) {
 	var usage contracts.Spend
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindUsage, OutTokens: 150})
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindResult, OutTokens: 120})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindUsage, OutTokens: 150})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindResult, OutTokens: 120})
 	if usage.Tokens != 120 {
 		t.Fatalf("total = %d after a result of 120, want 120", usage.Tokens)
 	}
@@ -33,14 +34,14 @@ func TestResultWithUsageReplacesTheRunningTotal(t *testing.T) {
 func TestBridgeTotalAndCallTokensAgreeOnTheSequence(t *testing.T) {
 	var sink recordingSink
 	var usage contracts.Spend
-	relay := func(event contracts.BackendEvent) {
+	relay := func(event backend.Event) {
 		relayBackendEvent(&sink, &usage, event)
 	}
 	relay(relayedToolStart("a"))
-	relay(contracts.BackendEvent{Kind: backendKindUsage, OutTokens: 150})
+	relay(backend.Event{Kind: backendKindUsage, OutTokens: 150})
 	relay(relayedToolStart("b"))
-	relay(contracts.BackendEvent{Kind: backendKindResult, OutTokens: 0})
-	relay(contracts.BackendEvent{Kind: backendKindUsage, OutTokens: 30})
+	relay(backend.Event{Kind: backendKindResult, OutTokens: 0})
+	relay(backend.Event{Kind: backendKindUsage, OutTokens: 30})
 	relay(relayedToolStart("c"))
 
 	var rec timeline.Recorder
@@ -63,8 +64,8 @@ func TestBridgeTotalAndCallTokensAgreeOnTheSequence(t *testing.T) {
 
 func TestResultWithoutUsageKeepsTheInputSideAndTheCost(t *testing.T) {
 	var usage contracts.Spend
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindUsage, OutTokens: 150, InTokens: 900, CacheRead: 300, CacheCreate: 40})
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindResult, Cost: 0.0042})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindUsage, OutTokens: 150, InTokens: 900, CacheRead: 300, CacheCreate: 40})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindResult, Cost: 0.0042})
 	if usage.TokensIn != 900 || usage.CacheRead != 300 || usage.CacheCreate != 40 {
 		t.Fatalf("input side = (%d, %d, %d) after a result without usage, want (900, 300, 40)", usage.TokensIn, usage.CacheRead, usage.CacheCreate)
 	}
@@ -75,8 +76,8 @@ func TestResultWithoutUsageKeepsTheInputSideAndTheCost(t *testing.T) {
 
 func TestUsageWithZeroInputDoesNotEraseTheEarlierInput(t *testing.T) {
 	var usage contracts.Spend
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindUsage, OutTokens: 150, InTokens: 900})
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindUsage, OutTokens: 20})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindUsage, OutTokens: 150, InTokens: 900})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindUsage, OutTokens: 20})
 	if usage.TokensIn != 900 {
 		t.Fatalf("input = %d after a usage with no input, want 900", usage.TokensIn)
 	}
@@ -87,19 +88,19 @@ func TestUsageWithZeroInputDoesNotEraseTheEarlierInput(t *testing.T) {
 
 func TestResultWithoutCostKeepsTheEarlierCost(t *testing.T) {
 	var usage contracts.Spend
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindResult, Cost: 0.0042})
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindResult, Cost: 0})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindResult, Cost: 0.0042})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindResult, Cost: 0})
 	if usage.Cost != 0.0042 {
 		t.Fatalf("cost = %v after a result reporting no cost, want the earlier 0.0042", usage.Cost)
 	}
 }
 
-func usageEvent(out, in, cacheRd, cacheCr int) contracts.BackendEvent {
-	return contracts.BackendEvent{Kind: backendKindUsage, OutTokens: out, InTokens: in, CacheRead: cacheRd, CacheCreate: cacheCr}
+func usageEvent(out, in, cacheRd, cacheCr int) backend.Event {
+	return backend.Event{Kind: backendKindUsage, OutTokens: out, InTokens: in, CacheRead: cacheRd, CacheCreate: cacheCr}
 }
 
-func resultEvent(out, in, cacheRd, cacheCr int) contracts.BackendEvent {
-	return contracts.BackendEvent{Kind: backendKindResult, OutTokens: out, InTokens: in, CacheRead: cacheRd, CacheCreate: cacheCr}
+func resultEvent(out, in, cacheRd, cacheCr int) backend.Event {
+	return backend.Event{Kind: backendKindResult, OutTokens: out, InTokens: in, CacheRead: cacheRd, CacheCreate: cacheCr}
 }
 
 type figureCase struct {
@@ -217,8 +218,8 @@ func TestResultCacheCreateThatIsNotPositiveKeepsTheEarlierCacheCreate(t *testing
 
 func TestResultCostThatIsNegativeKeepsTheEarlierCost(t *testing.T) {
 	var usage contracts.Spend
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindResult, Cost: 0.0042})
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindResult, Cost: -0.5})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindResult, Cost: 0.0042})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindResult, Cost: -0.5})
 	if usage.Cost != 0.0042 {
 		t.Fatalf("cost = %v after a result reporting a negative cost, want the earlier 0.0042", usage.Cost)
 	}
@@ -226,8 +227,8 @@ func TestResultCostThatIsNegativeKeepsTheEarlierCost(t *testing.T) {
 
 func TestResultCostThatIsInfiniteKeepsTheEarlierCost(t *testing.T) {
 	var usage contracts.Spend
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindResult, Cost: 0.0042})
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindResult, Cost: math.Inf(1)})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindResult, Cost: 0.0042})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindResult, Cost: math.Inf(1)})
 	if usage.Cost != 0.0042 {
 		t.Fatalf("cost = %v after a result reporting +Inf, want the earlier 0.0042", usage.Cost)
 	}
@@ -235,8 +236,8 @@ func TestResultCostThatIsInfiniteKeepsTheEarlierCost(t *testing.T) {
 
 func TestResultCostThatIsNegativeInfiniteKeepsTheEarlierCost(t *testing.T) {
 	var usage contracts.Spend
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindResult, Cost: 0.0042})
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindResult, Cost: math.Inf(-1)})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindResult, Cost: 0.0042})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindResult, Cost: math.Inf(-1)})
 	if usage.Cost != 0.0042 {
 		t.Fatalf("cost = %v after a result reporting -Inf, want the earlier 0.0042", usage.Cost)
 	}
@@ -244,8 +245,8 @@ func TestResultCostThatIsNegativeInfiniteKeepsTheEarlierCost(t *testing.T) {
 
 func TestResultCostThatIsNaNKeepsTheEarlierCost(t *testing.T) {
 	var usage contracts.Spend
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindResult, Cost: 0.0042})
-	timeline.Absorb(&usage, contracts.BackendEvent{Kind: backendKindResult, Cost: math.NaN()})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindResult, Cost: 0.0042})
+	timeline.Absorb(&usage, backend.Event{Kind: backendKindResult, Cost: math.NaN()})
 	if usage.Cost != 0.0042 {
 		t.Fatalf("cost = %v after a result reporting NaN, want the earlier 0.0042", usage.Cost)
 	}

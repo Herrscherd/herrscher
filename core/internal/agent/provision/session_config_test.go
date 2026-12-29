@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
@@ -91,9 +91,9 @@ func TestNoSessionMCPConfigLeavesTheEnvironmentAlone(t *testing.T) {
 
 func TestSessionMCPConfigIsWrittenOnlyForABackendThatDeclaresIt(t *testing.T) {
 	const silent = "testbackend-no-session-mcp"
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	backendfixture.DeclareWithoutSessionMCP(&contracts.Default, silent)
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	backendfixture.DeclareWithoutSessionMCP(&plugin.Default, silent)
 	dir := t.TempDir()
 
 	config, err := sessionConfigsIn(dir).Write(t.Context(), silent, provision.Scope{Session: configuredSession})

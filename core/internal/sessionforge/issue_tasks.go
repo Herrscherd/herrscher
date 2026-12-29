@@ -8,7 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
@@ -59,7 +59,7 @@ func (w *Watcher) readIssueTaskOrHold(ctx context.Context, now time.Time, claim 
 	if err == nil {
 		return true
 	}
-	if limited, ok := errors.AsType[*contracts.ForgeRateLimitedError](err); ok {
+	if limited, ok := errors.AsType[*contractsforge.RateLimitedError](err); ok {
 		w.holdIssueReads(now, limited.Reset)
 		return false
 	}
@@ -103,7 +103,7 @@ func (w *Watcher) readIssueTask(ctx context.Context, claim forge.IssueClaim) err
 	if tracker.repo.String() != claim.Repo {
 		return nil
 	}
-	ref, err := contracts.NewIssueRef(tracker.repo, claim.Number)
+	ref, err := contractsforge.NewIssueRef(tracker.repo, claim.Number)
 	if err != nil {
 		return err
 	}

@@ -7,14 +7,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/terminalcmd"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 )
 
 func hostVerbReads() [][]string {
@@ -35,7 +34,7 @@ func TestAViewerReadsTheSetupCheckAndThePluginListWhereTheyAreCalled(t *testing.
 		if _, err := h.door.authorize(contracts.WithPrincipal(context.Background(), "chat:4"), args); err != nil {
 			t.Fatalf("a viewer was refused %v through the hub: %v", args, err)
 		}
-		if routing := mountedRoute(t, reg, args); routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+		if routing := mountedRoute(t, reg, args); routing.writes || routing.daemon != command.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked read run where it is called", args, routing)
 		}
 	}
@@ -61,7 +60,7 @@ func TestOnlyAnOperatorAddsOrRemovesAPluginThroughTheMountedLeaves(t *testing.T)
 func TestAPluginChangeIsAnUnlockedWriteOnThePluginResource(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, args := range pluginChanges() {
-		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != command.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked write run where it is called", args[:2], routing)
 		}
 		if facts, _ := reg.Index().Mounted(args[:2]); facts.Resource != "plugin" {
@@ -160,7 +159,7 @@ func TestPluginAddAndRemoveTakeTheSameOptionalParameters(t *testing.T) {
 			t.Fatalf("plugin add requires %q, want every parameter optional so the module may be named as a word", param.Name)
 		}
 	}
-	if !slices.ContainsFunc(add.Params, func(param contracts.Param) bool {
+	if !slices.ContainsFunc(add.Params, func(param command.Param) bool {
 		return param.Name == terminalcmd.ModuleParam && param.ValueRequired
 	}) {
 		t.Fatalf("plugin add declares no %s value parameter", terminalcmd.ModuleParam)
@@ -170,7 +169,7 @@ func TestPluginAddAndRemoveTakeTheSameOptionalParameters(t *testing.T) {
 func TestTheDaemonRefusesTheHostFlagForASessionAndAnOperator(t *testing.T) {
 	reg := productionRegistry(t)
 	h := authzHubOver(t, authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"chat:2": "operator"}), reg)
-	host := contracts.Input{Args: map[string]string{terminalcmd.HostFlagParam: "example.test/acme/host"}}
+	host := command.Input{Args: map[string]string{terminalcmd.HostFlagParam: "example.test/acme/host"}}
 	session := func(ctx context.Context) context.Context {
 		return authz.WithPrincipal(ctx, authz.SessionPrincipal("revue"))
 	}

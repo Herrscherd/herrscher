@@ -5,12 +5,13 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type noticeBackend struct{}
 
-func (noticeBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
-	onEvent(contracts.BackendEvent{Kind: contracts.BackendKindNotice, Notice: &contracts.Notice{Code: contracts.CodeResumeLost}})
+func (noticeBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
+	onEvent(backend.Event{Kind: backend.KindNotice, Notice: &contracts.Notice{Code: contracts.CodeResumeLost}})
 	return "done", nil
 }
 func (noticeBackend) Close() error { return nil }

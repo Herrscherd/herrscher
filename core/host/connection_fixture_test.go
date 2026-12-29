@@ -10,6 +10,7 @@ import (
 	"github.com/zalando/go-keyring"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
@@ -83,7 +84,7 @@ func connectionTestRegistry(t *testing.T, store *state.State, catalog connection
 }
 
 func runConnection(ctx context.Context, reg *cli.Registry, verb string, args map[string]string, rest ...string) error {
-	_, err := reg.Run(ctx, []string{nsConnection, verb}, contracts.Input{Args: args, Rest: rest})
+	_, err := reg.Run(ctx, []string{nsConnection, verb}, command.Input{Args: args, Rest: rest})
 	return err
 }
 

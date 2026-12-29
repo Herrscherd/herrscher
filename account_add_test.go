@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/accounts"
 )
 
@@ -21,14 +23,14 @@ func TestAddAccountListsTheModelsOnceSignedIn(t *testing.T) {
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
-			saved := contracts.Default
-			t.Cleanup(func() { contracts.Default = saved })
-			contracts.Default = contracts.Registry{}
-			contracts.Default.Register(contracts.Plugin{
+			saved := plugin.Default
+			t.Cleanup(func() { plugin.Default = saved })
+			plugin.Default = plugin.Registry{}
+			plugin.Default.Register(plugin.Plugin{
 				Manifest: contracts.Manifest{Kind: "alpha", Category: contracts.CategoryBackend},
-				Declaration: &contracts.BackendDeclaration{
-					Home:   contracts.HomeDeclaration{Env: "ALPHA_HOME"},
-					Login:  contracts.LoginDeclaration{Command: []string{os.Args[0], test.loginFlag}, Form: contracts.LoginBrowser},
+				Declaration: &backend.Declaration{
+					Home:   backend.HomeDeclaration{Env: "ALPHA_HOME"},
+					Login:  backend.LoginDeclaration{Command: []string{os.Args[0], test.loginFlag}, Form: backend.LoginBrowser},
 					Status: []string{os.Args[0], "-test.list=^$"},
 				},
 			})

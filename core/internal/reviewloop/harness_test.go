@@ -7,8 +7,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
@@ -62,7 +62,7 @@ func (unknownStore) ReviewPositionOf(string) (reviewloop.Position, bool) {
 	return reviewloop.Position{}, false
 }
 
-func loopOn(t *testing.T, sessions reviewloop.Sessions, seed func(string, string) bool) (*reviewloop.Loop, contracts.PullRequestRef) {
+func loopOn(t *testing.T, sessions reviewloop.Sessions, seed func(string, string) bool) (*reviewloop.Loop, forge.PullRequestRef) {
 	t.Helper()
 	return reviewloop.New(reviewloop.Needs{
 		Messages: clitext.NewMessages(),
@@ -93,9 +93,9 @@ func ownReply(body string) reviewloop.Pending {
 	return reviewloop.Pending{Thread: "t1", Digest: reviewloop.Digest(body), Login: forgefake.Login}
 }
 
-func reply(t *testing.T, loop *reviewloop.Loop, fake *forgefake.Fake, ref contracts.PullRequestRef, body string) {
+func reply(t *testing.T, loop *reviewloop.Loop, fake *forgefake.Fake, ref forge.PullRequestRef, body string) {
 	t.Helper()
-	thread, err := contracts.NewThreadRef(ref, "t1")
+	thread, err := forge.NewThreadRef(ref, "t1")
 	if err != nil {
 		t.Fatal(err)
 	}

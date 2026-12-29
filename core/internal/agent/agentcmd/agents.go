@@ -4,12 +4,14 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/slug"
 )
 
-func (c commands) create(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) create(_ context.Context, input command.Input) (contracts.Result, error) {
 	spec, err := c.newAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -21,7 +23,7 @@ func (c commands) create(_ context.Context, input contracts.Input) (contracts.Re
 	return c.said(clitext.HostAgentCreated, clitext.Params{clitext.ParamName: created.Name, clitext.ParamHome: created.Home}), nil
 }
 
-func (c commands) rename(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) rename(_ context.Context, input command.Input) (contracts.Result, error) {
 	name, err := namedAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -37,7 +39,7 @@ func (c commands) rename(_ context.Context, input contracts.Input) (contracts.Re
 	return c.said(clitext.HostAgentRenamed, clitext.Params{clitext.ParamName: name, clitext.ParamNewName: newName}), nil
 }
 
-func (c commands) remove(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) remove(_ context.Context, input command.Input) (contracts.Result, error) {
 	name, err := namedAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -53,7 +55,7 @@ func (c commands) remove(_ context.Context, input contracts.Input) (contracts.Re
 	return contracts.DataResult(text), nil
 }
 
-func (c commands) setSoul(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) setSoul(_ context.Context, input command.Input) (contracts.Result, error) {
 	name, err := namedAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -68,12 +70,12 @@ func (c commands) setSoul(_ context.Context, input contracts.Input) (contracts.R
 	return c.said(clitext.HostAgentSoulUpdated, clitext.Params{clitext.ParamName: name}), nil
 }
 
-func (c commands) setReply(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) setReply(_ context.Context, input command.Input) (contracts.Result, error) {
 	operands, err := readReplyOperands(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	rule, err := contracts.ParseReplyRule(operands.rule)
+	rule, err := gateway.ParseReplyRule(operands.rule)
 	if err != nil {
 		return contracts.Result{}, c.unknownRule()
 	}
@@ -92,7 +94,7 @@ func (c commands) setReply(_ context.Context, input contracts.Input) (contracts.
 }
 
 func (c commands) setField(field agent.Field) runner {
-	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	return func(_ context.Context, input command.Input) (contracts.Result, error) {
 		name, err := namedAgent(input)
 		if err != nil {
 			return contracts.Result{}, err
@@ -108,7 +110,7 @@ func (c commands) setField(field agent.Field) runner {
 	}
 }
 
-func (c commands) setCaps(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) setCaps(_ context.Context, input command.Input) (contracts.Result, error) {
 	name, err := namedAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -119,7 +121,7 @@ func (c commands) setCaps(_ context.Context, input contracts.Input) (contracts.R
 	return c.said(clitext.HostAgentBudgetSet, clitext.Params{clitext.ParamName: name}), nil
 }
 
-func (c commands) setDefault(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) setDefault(_ context.Context, input command.Input) (contracts.Result, error) {
 	text, _ := input.Lookup(paramName)
 	name := slug.Of(text)
 	if err := c.Agents.SetDefault(name); err != nil {
@@ -131,7 +133,7 @@ func (c commands) setDefault(_ context.Context, input contracts.Input) (contract
 	return c.said(clitext.HostAgentDefaultSet, clitext.Params{clitext.ParamName: name}), nil
 }
 
-func (c commands) setDefaultReviewer(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) setDefaultReviewer(_ context.Context, input command.Input) (contracts.Result, error) {
 	text, _ := input.Lookup(paramName)
 	name := slug.Of(text)
 	if err := c.Agents.SetDefaultReviewer(name); err != nil {

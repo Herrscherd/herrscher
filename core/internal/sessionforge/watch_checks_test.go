@@ -7,7 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
@@ -26,7 +26,7 @@ type redChecks struct {
 func newRedChecks(t *testing.T) *redChecks {
 	t.Helper()
 	st := sessionforgetest.StateWith(t, &state.Session{PullRequest: forgefake.Number, PullRequestState: contracts.PullRequestOpen})
-	client := &forgefake.Fake{CheckPages: [][]contracts.Check{{forgefake.FailingWithJob(t, "unit")}}, BlockChecks: make(chan struct{})}
+	client := &forgefake.Fake{CheckPages: [][]forge.Check{{forgefake.FailingWithJob(t, "unit")}}, BlockChecks: make(chan struct{})}
 	red := &redChecks{st: st, client: client, unblock: sync.OnceFunc(func() { close(client.BlockChecks) })}
 	red.watcher, _ = seedingWatcher(sessionforgetest.Needs(st, client), st, func(_, task string) bool {
 		red.tasks = append(red.tasks, task)

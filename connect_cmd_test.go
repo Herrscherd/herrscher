@@ -8,15 +8,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/terminalcmd"
-
 	"github.com/zalando/go-keyring"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/operatorterminal"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 )
 
 const (
@@ -41,13 +42,13 @@ func connectFixture(t *testing.T, expiry time.Time) connectors.ForgeSignIn {
 	t.Helper()
 	isolateConnectState(t)
 	fake := connectorstest.New(t, connectTestFamily)
-	fake.UseOAuth(contracts.OAuthEndpoint{
+	fake.UseOAuth(connector.OAuthEndpoint{
 		AuthURL:  "https://forge.example.test/login/device",
 		TokenURL: "https://forge.example.test/login/oauth/access_token",
 		ClientID: connectTestClientID,
 	})
 	fake.GrantTokens(connectTestAccess, connectTestRefresh, expiry)
-	fake.UseSignInPages(contracts.ConnectorPages{Install: connectTestInstallPage, Revoke: connectTestRevokePage + connectTestClientID}, connectTestHost)
+	fake.UseSignInPages(connector.Pages{Install: connectTestInstallPage, Revoke: connectTestRevokePage + connectTestClientID}, connectTestHost)
 	sign, err := connectors.NewForgeSignIn(operatorterminal.Connector(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"), fake.Connector()))
 	if err != nil {
 		t.Fatalf("NewForgeSignIn: %v", err)
@@ -71,19 +72,19 @@ func connectStatusPath() []string {
 	return []string{connectVerb, connectSubStatus}
 }
 
-func runConnectCommand(t *testing.T, sign connectors.ForgeSignIn, path []string, input contracts.Input) (string, error) {
+func runConnectCommand(t *testing.T, sign connectors.ForgeSignIn, path []string, input command.Input) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
 	err := connectRun(t.Context(), testMessages(), testLang(), []connectors.ForgeSignIn{sign}, path, input, &out)
 	return out.String(), err
 }
 
-func loginInput(folders string) contracts.Input {
-	return contracts.Input{Rest: []string{connectTestFamily}, Args: map[string]string{terminalcmd.ConnectFoldersParam: folders}}
+func loginInput(folders string) command.Input {
+	return command.Input{Rest: []string{connectTestFamily}, Args: map[string]string{terminalcmd.ConnectFoldersParam: folders}}
 }
 
-func logoutInput() contracts.Input {
-	return contracts.Input{Rest: []string{connectTestFamily}}
+func logoutInput() command.Input {
+	return command.Input{Rest: []string{connectTestFamily}}
 }
 
 func connectForTest(t *testing.T, sign connectors.ForgeSignIn) {
@@ -118,7 +119,7 @@ func TestConnectStoresOneConnectionNamedAfterItsFamily(t *testing.T) {
 func TestStatusReportsAUsableConnectionWithoutRevealingItsTokens(t *testing.T) {
 	sign := connectFixture(t, usableUntil())
 	connectForTest(t, sign)
-	out, err := runConnectCommand(t, sign, connectStatusPath(), contracts.Input{})
+	out, err := runConnectCommand(t, sign, connectStatusPath(), command.Input{})
 	if err != nil {
 		t.Fatalf("status: %v", err)
 	}
@@ -137,7 +138,7 @@ func TestStatusReportsAUsableConnectionWithoutRevealingItsTokens(t *testing.T) {
 
 func TestStatusWithoutAConnectionSaysSo(t *testing.T) {
 	sign := connectFixture(t, usableUntil())
-	out, err := runConnectCommand(t, sign, connectStatusPath(), contracts.Input{})
+	out, err := runConnectCommand(t, sign, connectStatusPath(), command.Input{})
 	if err != nil {
 		t.Fatalf("status: %v", err)
 	}
@@ -189,13 +190,13 @@ func TestConnectInputReadsTheHostAndTheFolders(t *testing.T) {
 	sign := connectFixture(t, usableUntil())
 	cases := []struct {
 		name    string
-		input   contracts.Input
+		input   command.Input
 		host    string
 		folders []string
 	}{
-		{"defaults", contracts.Input{}, connectTestHost, nil},
-		{"host given", contracts.Input{Args: map[string]string{terminalcmd.ConnectHostParam: "ghe.example.com"}}, "ghe.example.com", nil},
-		{"folders", contracts.Input{Args: map[string]string{terminalcmd.ConnectFoldersParam: "a/b,c/d"}}, connectTestHost, []string{"a/b", "c/d"}},
+		{"defaults", command.Input{}, connectTestHost, nil},
+		{"host given", command.Input{Args: map[string]string{terminalcmd.ConnectHostParam: "ghe.example.com"}}, "ghe.example.com", nil},
+		{"folders", command.Input{Args: map[string]string{terminalcmd.ConnectFoldersParam: "a/b,c/d"}}, connectTestHost, []string{"a/b", "c/d"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -221,11 +222,11 @@ func TestConnectInputRefusesBadInput(t *testing.T) {
 	sign := connectFixture(t, usableUntil())
 	hosts := []string{"user@forge.example.test", "forge.example.test:0"}
 	for _, value := range hosts {
-		if _, err := connectHostOf(testMessages(), testLang(), sign, contracts.Input{Args: map[string]string{terminalcmd.ConnectHostParam: value}}); err == nil {
+		if _, err := connectHostOf(testMessages(), testLang(), sign, command.Input{Args: map[string]string{terminalcmd.ConnectHostParam: value}}); err == nil {
 			t.Fatalf("connectHostOf(%q) accepted bad input", value)
 		}
 	}
-	if _, err := connectFoldersOf(contracts.Input{Args: map[string]string{terminalcmd.ConnectFoldersParam: "../escape"}}); err == nil {
+	if _, err := connectFoldersOf(command.Input{Args: map[string]string{terminalcmd.ConnectFoldersParam: "../escape"}}); err == nil {
 		t.Fatal("connectFoldersOf accepted a folder escaping the root")
 	}
 }

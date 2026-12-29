@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -29,9 +30,9 @@ func testEventSocket() *eventsocket.Socket {
 func sessionVerbs(t *testing.T, verbs map[string]func() error) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	var leaves []contracts.Command
+	var leaves []command.Command
 	for verb, change := range verbs {
-		leaves = append(leaves, contracts.Leaf(mustName(t, verb), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+		leaves = append(leaves, command.Leaf(mustName(t, verb), contracts.EffectWrite, func(context.Context, command.Input) (contracts.Result, error) {
 			return contracts.Result{}, change()
 		}).Help(clitext.CmdParamHealthDeep))
 	}

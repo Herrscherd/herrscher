@@ -9,66 +9,66 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 type fakeIssueForge struct {
-	contracts.Forge
+	contractsforge.Forge
 
-	queries      []contracts.IssueQuery
-	pages        [][]contracts.Issue
-	closed       [][]contracts.Issue
-	issue        contracts.Issue
+	queries      []contractsforge.IssueQuery
+	pages        [][]contractsforge.Issue
+	closed       [][]contractsforge.Issue
+	issue        contractsforge.Issue
 	pullRequests []int
-	asked        []contracts.IssueRef
+	asked        []contractsforge.IssueRef
 	limited      error
 }
 
-func (f *fakeIssueForge) Issues(_ context.Context, _ contracts.ForgeRepoRef, query contracts.IssueQuery, page contracts.PageRequest) (contracts.Page[contracts.Issue], error) {
+func (f *fakeIssueForge) Issues(_ context.Context, _ contractsforge.RepoRef, query contractsforge.IssueQuery, page contractsforge.PageRequest) (contractsforge.Page[contractsforge.Issue], error) {
 	f.queries = append(f.queries, query)
-	if query.Listed() == contracts.IssueClosed {
+	if query.Listed() == contractsforge.IssueClosed {
 		return forgefake.PageAt(f.closedPages(), page.Cursor), nil
 	}
 	return forgefake.PageAt(f.pages, page.Cursor), nil
 }
 
-func (f *fakeIssueForge) closedPages() [][]contracts.Issue {
+func (f *fakeIssueForge) closedPages() [][]contractsforge.Issue {
 	if f.closed == nil {
-		return [][]contracts.Issue{{}}
+		return [][]contractsforge.Issue{{}}
 	}
 	return f.closed
 }
 
-func (f *fakeIssueForge) Issue(_ context.Context, ref contracts.IssueRef) (contracts.Issue, error) {
+func (f *fakeIssueForge) Issue(_ context.Context, ref contractsforge.IssueRef) (contractsforge.Issue, error) {
 	f.asked = append(f.asked, ref)
 	if f.limited != nil {
-		return contracts.Issue{}, f.limited
+		return contractsforge.Issue{}, f.limited
 	}
 	if slices.Contains(f.pullRequests, ref.Number()) {
-		return contracts.Issue{}, fmt.Errorf("issue %d of %s: the number names a pull request: %w", ref.Number(), ref.Repo(), contracts.ErrForgeNotFound)
+		return contractsforge.Issue{}, fmt.Errorf("issue %d of %s: the number names a pull request: %w", ref.Number(), ref.Repo(), contractsforge.ErrNotFound)
 	}
 	if f.issue.Ref.Number() != ref.Number() {
-		return contracts.Issue{}, contracts.ErrForgeNotFound
+		return contractsforge.Issue{}, contractsforge.ErrNotFound
 	}
 	return f.issue, nil
 }
 
-func issueNumbered(t *testing.T, number int, title string) contracts.Issue {
+func issueNumbered(t *testing.T, number int, title string) contractsforge.Issue {
 	t.Helper()
-	ref, err := contracts.NewIssueRef(forgefake.Repo(t), number)
+	ref, err := contractsforge.NewIssueRef(forgefake.Repo(t), number)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return contracts.Issue{Ref: ref, Title: title, Body: "steps", URL: "https://forge.example.test/acme/widget/issues/" + title, State: contracts.IssueOpen, Labels: []string{"bug"}}
+	return contractsforge.Issue{Ref: ref, Title: title, Body: "steps", URL: "https://forge.example.test/acme/widget/issues/" + title, State: contractsforge.IssueOpen, Labels: []string{"bug"}}
 }
 
-func pullRequestNumbered(t *testing.T, number int) contracts.Issue {
+func pullRequestNumbered(t *testing.T, number int) contractsforge.Issue {
 	t.Helper()
 	issue := issueNumbered(t, number, "Pull request")
 	issue.URL = fmt.Sprintf("https://forge.example.test/acme/widget/pull/%d", number)
@@ -78,7 +78,7 @@ func pullRequestNumbered(t *testing.T, number int) contracts.Issue {
 
 func TestIssueListReadsEveryPageOfTheSessionsRepository(t *testing.T) {
 	st := sessionforgetest.State(t, sessionforgetest.Clone(t), "")
-	fake := &fakeIssueForge{closed: [][]contracts.Issue{{issueNumbered(t, 3, "one")}, {issueNumbered(t, 4, "two")}}}
+	fake := &fakeIssueForge{closed: [][]contractsforge.Issue{{issueNumbered(t, 3, "one")}, {issueNumbered(t, 4, "two")}}}
 	reg := prRegistry(t, st, fake)
 
 	out, err := runIssue(t, reg, "list", "--name", "alpha", "--state", "closed", "--labels", "bug, ui", "--json")
@@ -93,14 +93,14 @@ func TestIssueListReadsEveryPageOfTheSessionsRepository(t *testing.T) {
 	if listing.Truncated || len(views) != 2 || views[0].Number != 3 || views[1].Number != 4 || views[0].Body != "" {
 		t.Fatalf("views = %+v, want #3 then #4 without their bodies", views)
 	}
-	if query := fake.queries[0]; query.State != contracts.IssueClosed || !slices.Equal(query.Labels, []string{"bug", "ui"}) {
+	if query := fake.queries[0]; query.State != contractsforge.IssueClosed || !slices.Equal(query.Labels, []string{"bug", "ui"}) {
 		t.Fatalf("query = %+v, want closed issues labelled bug and ui", query)
 	}
 }
 
 func TestIssueListLeavesPullRequestsOut(t *testing.T) {
 	st := sessionforgetest.State(t, sessionforgetest.Clone(t), "")
-	fake := &fakeIssueForge{pages: [][]contracts.Issue{
+	fake := &fakeIssueForge{pages: [][]contractsforge.Issue{
 		{issueNumbered(t, 1, "a"), pullRequestNumbered(t, 2), issueNumbered(t, 3, "b")},
 		{pullRequestNumbered(t, 4), issueNumbered(t, 5, "c")},
 	}}
@@ -125,7 +125,7 @@ func TestIssueListLeavesPullRequestsOut(t *testing.T) {
 
 func TestIssueLimitCountsOnlyIssuesAcrossPages(t *testing.T) {
 	st := sessionforgetest.State(t, sessionforgetest.Clone(t), "")
-	fake := &fakeIssueForge{pages: [][]contracts.Issue{
+	fake := &fakeIssueForge{pages: [][]contractsforge.Issue{
 		{pullRequestNumbered(t, 1), pullRequestNumbered(t, 2), issueNumbered(t, 3, "a")},
 		{pullRequestNumbered(t, 4), issueNumbered(t, 5, "b"), issueNumbered(t, 6, "c")},
 	}}
@@ -149,7 +149,7 @@ func TestIssueShowNamesAPullRequestNumberAsNotFound(t *testing.T) {
 	reg := prRegistry(t, st, fake)
 
 	_, err := runIssue(t, reg, "show", "--name", "alpha", "--number", "8")
-	if !errors.Is(err, contracts.ErrForgeNotFound) {
+	if !errors.Is(err, contractsforge.ErrNotFound) {
 		t.Fatalf("show of a pull request number: %v, want the not-found refusal", err)
 	}
 	message := err.Error()
@@ -160,9 +160,9 @@ func TestIssueShowNamesAPullRequestNumberAsNotFound(t *testing.T) {
 
 func TestIssueListSaysSoWhenTheLimitCutsAListOfPullRequests(t *testing.T) {
 	st := sessionforgetest.State(t, sessionforgetest.Clone(t), "")
-	pages := make([][]contracts.Issue, 0, forge.MaxPages+1)
+	pages := make([][]contractsforge.Issue, 0, forge.MaxPages+1)
 	for number := 1; number <= forge.MaxPages+1; number++ {
-		pages = append(pages, []contracts.Issue{pullRequestNumbered(t, number)})
+		pages = append(pages, []contractsforge.Issue{pullRequestNumbered(t, number)})
 	}
 	reg := prRegistry(t, st, &fakeIssueForge{pages: pages})
 
@@ -177,7 +177,7 @@ func TestIssueListSaysSoWhenTheLimitCutsAListOfPullRequests(t *testing.T) {
 
 func TestIssueListStopsAtItsLimitAndSaysSo(t *testing.T) {
 	st := sessionforgetest.State(t, sessionforgetest.Clone(t), "")
-	fake := &fakeIssueForge{pages: [][]contracts.Issue{{issueNumbered(t, 1, "a"), issueNumbered(t, 2, "b")}, {issueNumbered(t, 3, "c")}}}
+	fake := &fakeIssueForge{pages: [][]contractsforge.Issue{{issueNumbered(t, 1, "a"), issueNumbered(t, 2, "b")}, {issueNumbered(t, 3, "c")}}}
 	reg := prRegistry(t, st, fake)
 	out, err := runIssue(t, reg, "list", "--name", "alpha", "--limit", "2")
 	if err != nil {
@@ -217,7 +217,7 @@ func TestIssueTextNeverSendsAControlSequenceOfTheForgeToTheTerminal(t *testing.T
 	issue.Body = "first\r\nsecond\x1b[2J"
 	issue.URL = "https://forge.example.test/\x1b[31m"
 	issue.Labels = []string{"bug\x1b[0m"}
-	reg := prRegistry(t, st, &fakeIssueForge{issue: issue, pages: [][]contracts.Issue{{issue}}})
+	reg := prRegistry(t, st, &fakeIssueForge{issue: issue, pages: [][]contractsforge.Issue{{issue}}})
 
 	shown, err := runIssue(t, reg, "show", "--name", "alpha", "--number", "7")
 	if err != nil {
@@ -238,20 +238,20 @@ func TestIssueTextNeverSendsAControlSequenceOfTheForgeToTheTerminal(t *testing.T
 type writingIssueForge struct {
 	fakeIssueForge
 
-	drafts   []contracts.IssueDraft
+	drafts   []contractsforge.IssueDraft
 	comments map[int]string
 }
 
-func (f *writingIssueForge) OpenIssue(_ context.Context, draft contracts.IssueDraft) (contracts.Issue, error) {
+func (f *writingIssueForge) OpenIssue(_ context.Context, draft contractsforge.IssueDraft) (contractsforge.Issue, error) {
 	f.drafts = append(f.drafts, draft)
-	ref, err := contracts.NewIssueRef(draft.Repo, 9)
+	ref, err := contractsforge.NewIssueRef(draft.Repo, 9)
 	if err != nil {
-		return contracts.Issue{}, err
+		return contractsforge.Issue{}, err
 	}
-	return contracts.Issue{Ref: ref, Title: draft.Title, URL: "https://forge.example.test/acme/widget/issues/9", State: contracts.IssueOpen}, nil
+	return contractsforge.Issue{Ref: ref, Title: draft.Title, URL: "https://forge.example.test/acme/widget/issues/9", State: contractsforge.IssueOpen}, nil
 }
 
-func (f *writingIssueForge) CommentOnIssue(_ context.Context, ref contracts.IssueRef, body string) error {
+func (f *writingIssueForge) CommentOnIssue(_ context.Context, ref contractsforge.IssueRef, body string) error {
 	if f.comments == nil {
 		f.comments = make(map[int]string)
 	}
@@ -297,7 +297,7 @@ type replyingPRForge struct {
 	replies map[string]string
 }
 
-func (f *replyingPRForge) ReplyToThread(_ context.Context, thread contracts.ThreadRef, body string) error {
+func (f *replyingPRForge) ReplyToThread(_ context.Context, thread contractsforge.ThreadRef, body string) error {
 	if f.replies == nil {
 		f.replies = make(map[string]string)
 	}

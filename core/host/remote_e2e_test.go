@@ -17,17 +17,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/daemonproxy"
-	"github.com/Herrscherd/herrscher/core/envx"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonproxy"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -36,9 +37,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state/workplaceview"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 	"github.com/Herrscherd/herrscher/core/service"
-
-	"github.com/Herrscherd/herrscher/core/gitenv"
-	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 const (
@@ -63,7 +61,7 @@ func e2eBackend(t *testing.T) string {
 		t.Fatal("set HERRSCHER_E2E_BACKEND to the kind of a backend installed in herrscher that keeps conversations")
 	}
 	if _, declared := declaration.Of(kind); !declared {
-		backendfixture.DeclareOwning(&contracts.Default, kind)
+		backendfixture.DeclareOwning(&plugin.Default, kind)
 	}
 	return kind
 }

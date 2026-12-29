@@ -3,14 +3,14 @@ package bridge
 import (
 	"context"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 type scopePin struct {
 	resolve  ScopeResolver
 	current  string
 	agent    string
-	orch     contracts.Orchestrator
+	orch     memory.Orchestrator
 	allowed  func(project string) bool
 	governed func(project string) bool
 	settled  bool
@@ -28,10 +28,10 @@ func (p *scopePin) settle(ctx context.Context, prompt string) string {
 	if p.allowed != nil && !p.allowed(chosen) {
 		return p.current
 	}
-	if scoper, ok := p.orch.(interface{ SetScope(contracts.MemoryScope) }); ok {
-		scope := contracts.MemoryScope{Project: contracts.ProjectKey(chosen)}
+	if scoper, ok := p.orch.(interface{ SetScope(memory.Scope) }); ok {
+		scope := memory.Scope{Project: memory.ProjectKey(chosen)}
 		if p.agent != "" {
-			scope.Agent = contracts.AgentKey(p.agent)
+			scope.Agent = memory.AgentKey(p.agent)
 		}
 		scoper.SetScope(scope)
 	}

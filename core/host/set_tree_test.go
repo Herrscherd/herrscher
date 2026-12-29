@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -44,7 +44,7 @@ func TestOnlyAnOperatorConfiguresTheDaemonThroughTheMountedSetLeaves(t *testing.
 				t.Fatalf("%s running %v: refusal = %v, want needs-role", principal, args[:2], kind)
 			}
 		}
-		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != command.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked write run where it is called", args[:2], routing)
 		}
 	}

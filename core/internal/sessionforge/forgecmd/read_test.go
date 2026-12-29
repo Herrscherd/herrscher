@@ -8,16 +8,15 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
-	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/forge"
-	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -34,10 +33,10 @@ func inboxState(t *testing.T) *state.State {
 	}
 	added, removed := 0, 4
 	records := map[string]forge.PullRequestRecord{
-		"alpha":   {Number: 11, State: contracts.PullRequestOpen, URL: "https://forge.example.test/acme/widget/pull/11", HeadSHA: inboxHeadSHA, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed, Author: "alice-bot", LatestReview: "review-2", Added: &added, Removed: &removed},
-		"beta":    {Number: 12, State: contracts.PullRequestOpen, Draft: true, Merge: contracts.MergeStateDraft},
-		"gamma":   {Number: 13, State: contracts.PullRequestClosed, Merge: contracts.MergeStateClean},
-		"epsilon": {Number: 15, State: contracts.PullRequestOpen, Merge: contracts.MergeStateBlocked, Author: "alice-bot"},
+		"alpha":   {Number: 11, State: contracts.PullRequestOpen, URL: "https://forge.example.test/acme/widget/pull/11", HeadSHA: inboxHeadSHA, Merge: contractsforge.MergeStateClean, Checks: contracts.ChecksPassed, Author: "alice-bot", LatestReview: "review-2", Added: &added, Removed: &removed},
+		"beta":    {Number: 12, State: contracts.PullRequestOpen, Draft: true, Merge: contractsforge.MergeStateDraft},
+		"gamma":   {Number: 13, State: contracts.PullRequestClosed, Merge: contractsforge.MergeStateClean},
+		"epsilon": {Number: 15, State: contracts.PullRequestOpen, Merge: contractsforge.MergeStateBlocked, Author: "alice-bot"},
 	}
 	for name := range records {
 		if err := st.RecordPullRequest(name, records[name]); err != nil {
@@ -171,15 +170,15 @@ func TestPRInboxIsEmptyWithoutAnOpenRecordedPullRequest(t *testing.T) {
 }
 
 func TestPRRecordKeepsTheAuthorOfThePullRequest(t *testing.T) {
-	pull := contracts.PullRequest{Ref: mustRef(t), Author: contracts.ForgeActor{Login: "alice-bot"}}
+	pull := contractsforge.PullRequest{Ref: mustRef(t), Author: contractsforge.Actor{Login: "alice-bot"}}
 	if got := forge.NewPullRequestRecord(forgefake.Number, pull).Author; got != "alice-bot" {
 		t.Fatalf("author = %q, want alice-bot", got)
 	}
 }
 
-func mustRef(t *testing.T) contracts.PullRequestRef {
+func mustRef(t *testing.T) contractsforge.PullRequestRef {
 	t.Helper()
-	ref, err := contracts.NewPullRequestRef(forgefake.Repo(t), forgefake.Number)
+	ref, err := contractsforge.NewPullRequestRef(forgefake.Repo(t), forgefake.Number)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,8 +329,8 @@ func TestPRCommentsFlagTheTrustedReviewers(t *testing.T) {
 	}
 	fake := &forgefake.Fake{
 		Pull: forgefake.OpenPull(t),
-		ThreadPages: [][]contracts.ReviewThread{{
-			{Path: "open.go", Line: 2, Comments: []contracts.ReviewComment{{Author: contracts.ForgeActor{Login: "bo"}, Body: "fix"}, {Author: contracts.ForgeActor{Login: "stranger"}, Body: "hi"}}},
+		ThreadPages: [][]contractsforge.ReviewThread{{
+			{Path: "open.go", Line: 2, Comments: []contractsforge.ReviewComment{{Author: contractsforge.Actor{Login: "bo"}, Body: "fix"}, {Author: contractsforge.Actor{Login: "stranger"}, Body: "hi"}}},
 		}},
 	}
 	sessionforgetest.RegisterForgeHost(t)

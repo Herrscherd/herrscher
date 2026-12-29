@@ -8,19 +8,19 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-	"github.com/Herrscherd/herrscher/core/internal/session/turn"
-	"github.com/Herrscherd/herrscher/core/internal/transcripts"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -46,7 +46,7 @@ func TestAFullQueueRefusingASubmitAnnouncesItOnceWhenItsSendIsCancelled(t *testi
 	driver, tap := fullQueueDriver(t, time.Minute)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := driver.Engine.Submit(ctx, contracts.Inbound{Author: "leo", Text: "passerelle"}, exchange.Exchange{}, nil); !errors.Is(err, turnqueue.ErrCanceled) {
+	if err := driver.Engine.Submit(ctx, gateway.Inbound{Author: "leo", Text: "passerelle"}, exchange.Exchange{}, nil); !errors.Is(err, turnqueue.ErrCanceled) {
 		t.Fatalf("submit on a full queue with a cancelled context = %v, want turnqueue.ErrCanceled", err)
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "passerelle" {
@@ -79,7 +79,7 @@ func TestASeedRetriedAgainstAFullQueueIsAnnouncedOnceWhenItIsGivenUp(t *testing.
 	c := reportingTo(sessions)
 	ctx, cancel := context.WithTimeout(t.Context(), 400*time.Millisecond)
 	defer cancel()
-	if _, err := c.Report(ctx, contracts.ReportRequest{FromSession: "worker", Summary: "tâche relancée"}); err == nil {
+	if _, err := c.Report(ctx, gateway.ReportRequest{FromSession: "worker", Summary: "tâche relancée"}); err == nil {
 		t.Fatal("the report was delivered into a full queue")
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || !strings.Contains(got[0], "tâche relancée") {
@@ -93,7 +93,7 @@ func TestASeedRetriedUntilItsAttemptsRunOutIsAnnouncedOnce(t *testing.T) {
 		sessions := idleTable()
 		sessions.register(driver)
 		c := reportingTo(sessions)
-		if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "worker", Summary: "tâche épuisée"}); err == nil {
+		if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "worker", Summary: "tâche épuisée"}); err == nil {
 			t.Fatal("the report was delivered into a full queue")
 		}
 		if got := abandonedTexts(tap.snapshot()); len(got) != 1 || !strings.Contains(got[0], "tâche épuisée") {

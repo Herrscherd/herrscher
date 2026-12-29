@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/forgetest"
 )
 
@@ -22,21 +23,21 @@ func basicTestHeader() string {
 }
 
 type fakeForge struct {
-	contracts.Forge
+	forge.Forge
 
-	pages   map[contracts.PageCursor]contracts.Page[contracts.ForgeRepo]
+	pages   map[forge.PageCursor]forge.Page[forge.Repo]
 	err     error
-	cursors []contracts.PageCursor
-	pageFn  func(cursor contracts.PageCursor) (contracts.Page[contracts.ForgeRepo], error)
+	cursors []forge.PageCursor
+	pageFn  func(cursor forge.PageCursor) (forge.Page[forge.Repo], error)
 }
 
-func (f *fakeForge) Repositories(_ context.Context, page contracts.PageRequest) (contracts.Page[contracts.ForgeRepo], error) {
+func (f *fakeForge) Repositories(_ context.Context, page forge.PageRequest) (forge.Page[forge.Repo], error) {
 	if err := page.Validate(); err != nil {
-		return contracts.Page[contracts.ForgeRepo]{}, err
+		return forge.Page[forge.Repo]{}, err
 	}
 	f.cursors = append(f.cursors, page.Cursor)
 	if f.err != nil {
-		return contracts.Page[contracts.ForgeRepo]{}, f.err
+		return forge.Page[forge.Repo]{}, f.err
 	}
 	if f.pageFn != nil {
 		return f.pageFn(page.Cursor)
@@ -50,14 +51,14 @@ type fakeCreds struct {
 	zero   bool
 }
 
-func (c fakeCreds) Token(context.Context, contracts.ForgeHost) (contracts.ForgeToken, error) {
+func (c fakeCreds) Token(context.Context, contracts.ForgeHost) (forge.Token, error) {
 	if c.err != nil {
-		return contracts.ForgeToken{}, c.err
+		return forge.Token{}, c.err
 	}
 	if c.zero {
-		return contracts.ForgeToken{}, nil
+		return forge.Token{}, nil
 	}
-	return contracts.NewForgeToken(c.secret, "octo", contracts.TokenSourceSaved)
+	return forge.NewToken(c.secret, "octo", forge.TokenSourceSaved)
 }
 
 func (fakeCreds) Invalidate(context.Context, contracts.ForgeHost) {}
@@ -89,35 +90,35 @@ func mustHost(t *testing.T) contracts.ForgeHost {
 	return host
 }
 
-func testClient(t *testing.T, creds contracts.ForgeCredentials, open openForge, r runner) *Client {
+func testClient(t *testing.T, creds forge.Credentials, open openForge, r runner) *Client {
 	t.Helper()
 	return newClient(creds, mustHost(t), open, r)
 }
 
-func listedRepo(t *testing.T, repoText string) contracts.ForgeRepo {
+func listedRepo(t *testing.T, repoText string) forge.Repo {
 	t.Helper()
-	ref, err := contracts.ParseRepoRef(repoText)
+	ref, err := forge.ParseRepoRef(repoText)
 	if err != nil {
 		t.Fatal(err)
 	}
-	repo, err := contracts.NewForgeRepo(ref.Host(), contracts.ForgeRepoFields{Repo: ref, CloneURL: "https://" + repoText + ".git", Description: "d"})
+	repo, err := forge.NewRepo(ref.Host(), forge.RepoFields{Repo: ref, CloneURL: "https://" + repoText + ".git", Description: "d"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return repo
 }
 
-func openWith(forge contracts.Forge) openForge {
-	return func(context.Context, contracts.ForgeHost) (contracts.Forge, error) { return forge, nil }
+func openWith(codeForge forge.Forge) openForge {
+	return func(context.Context, contracts.ForgeHost) (forge.Forge, error) { return codeForge, nil }
 }
 
 func TestListReadsEveryPageInOrder(t *testing.T) {
-	forge := &fakeForge{pages: map[contracts.PageCursor]contracts.Page[contracts.ForgeRepo]{
-		"":   {Items: []contracts.ForgeRepo{listedRepo(t, "forge.example.test/a/one")}, Next: "p2"},
-		"p2": {Items: []contracts.ForgeRepo{listedRepo(t, "forge.example.test/a/two")}, Next: "p3"},
-		"p3": {Items: []contracts.ForgeRepo{listedRepo(t, "forge.example.test/b/three")}},
+	codeForge := &fakeForge{pages: map[forge.PageCursor]forge.Page[forge.Repo]{
+		"":   {Items: []forge.Repo{listedRepo(t, "forge.example.test/a/one")}, Next: "p2"},
+		"p2": {Items: []forge.Repo{listedRepo(t, "forge.example.test/a/two")}, Next: "p3"},
+		"p3": {Items: []forge.Repo{listedRepo(t, "forge.example.test/b/three")}},
 	}}
-	client := testClient(t, fakeCreds{}, openWith(forge), &fakeRunner{})
+	client := testClient(t, fakeCreds{}, openWith(codeForge), &fakeRunner{})
 
 	repos, err := client.List(context.Background())
 	if err != nil {
@@ -130,8 +131,8 @@ func TestListReadsEveryPageInOrder(t *testing.T) {
 	if !slices.Equal(names, []string{"a/one", "a/two", "b/three"}) {
 		t.Fatalf("names = %v", names)
 	}
-	if !slices.Equal(forge.cursors, []contracts.PageCursor{"", "p2", "p3"}) {
-		t.Fatalf("cursors = %v", forge.cursors)
+	if !slices.Equal(codeForge.cursors, []forge.PageCursor{"", "p2", "p3"}) {
+		t.Fatalf("cursors = %v", codeForge.cursors)
 	}
 	if repos[0].Desc != "d" || repos[0].CloneURL != "https://forge.example.test/a/one.git" {
 		t.Fatalf("mapped repo = %+v", repos[0])
@@ -139,26 +140,26 @@ func TestListReadsEveryPageInOrder(t *testing.T) {
 }
 
 func TestListStopsAtThePageBound(t *testing.T) {
-	forge := &fakeForge{pageFn: func(cursor contracts.PageCursor) (contracts.Page[contracts.ForgeRepo], error) {
-		return contracts.Page[contracts.ForgeRepo]{Next: cursor + "x"}, nil
+	codeForge := &fakeForge{pageFn: func(cursor forge.PageCursor) (forge.Page[forge.Repo], error) {
+		return forge.Page[forge.Repo]{Next: cursor + "x"}, nil
 	}}
-	client := testClient(t, fakeCreds{}, openWith(forge), &fakeRunner{})
+	client := testClient(t, fakeCreds{}, openWith(codeForge), &fakeRunner{})
 
 	_, err := client.List(context.Background())
 	if !errors.Is(err, ErrTooManyPages) {
 		t.Fatalf("err = %v, want ErrTooManyPages", err)
 	}
-	if len(forge.cursors) != MaxPages {
-		t.Fatalf("pages fetched = %d, want %d", len(forge.cursors), MaxPages)
+	if len(codeForge.cursors) != MaxPages {
+		t.Fatalf("pages fetched = %d, want %d", len(codeForge.cursors), MaxPages)
 	}
 }
 
 func TestCollectPagesJoinsEveryPageInOrder(t *testing.T) {
-	pages := map[contracts.PageCursor]contracts.Page[string]{
+	pages := map[forge.PageCursor]forge.Page[string]{
 		"":   {Items: []string{"a", "b"}, Next: "p2"},
 		"p2": {Items: []string{"c"}},
 	}
-	items, err := CollectPages(context.Background(), func(_ context.Context, page contracts.PageRequest) (contracts.Page[string], error) {
+	items, err := CollectPages(context.Background(), func(_ context.Context, page forge.PageRequest) (forge.Page[string], error) {
 		return pages[page.Cursor], nil
 	})
 	if err != nil {
@@ -171,9 +172,9 @@ func TestCollectPagesJoinsEveryPageInOrder(t *testing.T) {
 
 func TestCollectPagesStopsWithTheSentinelAtTheBound(t *testing.T) {
 	fetched := 0
-	_, err := CollectPages(context.Background(), func(_ context.Context, page contracts.PageRequest) (contracts.Page[int], error) {
+	_, err := CollectPages(context.Background(), func(_ context.Context, page forge.PageRequest) (forge.Page[int], error) {
 		fetched++
-		return contracts.Page[int]{Items: []int{fetched}, Next: page.Cursor + "x"}, nil
+		return forge.Page[int]{Items: []int{fetched}, Next: page.Cursor + "x"}, nil
 	})
 	if !errors.Is(err, ErrTooManyPages) {
 		t.Fatalf("err = %v, want ErrTooManyPages", err)
@@ -200,7 +201,7 @@ func TestGitEnvironmentCarriesTheTokenOnlyInConfigValues(t *testing.T) {
 }
 
 func TestGitEnvironmentWithoutCredentialHoldsNoToken(t *testing.T) {
-	for _, creds := range []contracts.ForgeCredentials{nil, fakeCreds{err: contracts.ErrForgeNotConnected}, fakeCreds{zero: true}} {
+	for _, creds := range []forge.Credentials{nil, fakeCreds{err: forge.ErrNotConnected}, fakeCreds{zero: true}} {
 		env, err := GitEnvironment(context.Background(), creds, mustHost(t))
 		if err != nil {
 			t.Fatal(err)
@@ -221,10 +222,10 @@ func TestGitEnvironmentReturnsAnUnexpectedCredentialError(t *testing.T) {
 
 func TestListReturnsAPageError(t *testing.T) {
 	boom := errors.New("forge down")
-	forge := &fakeForge{pageFn: func(contracts.PageCursor) (contracts.Page[contracts.ForgeRepo], error) {
-		return contracts.Page[contracts.ForgeRepo]{}, boom
+	codeForge := &fakeForge{pageFn: func(forge.PageCursor) (forge.Page[forge.Repo], error) {
+		return forge.Page[forge.Repo]{}, boom
 	}}
-	client := testClient(t, fakeCreds{}, openWith(forge), &fakeRunner{})
+	client := testClient(t, fakeCreds{}, openWith(codeForge), &fakeRunner{})
 
 	_, err := client.List(context.Background())
 	if !errors.Is(err, boom) {
@@ -233,8 +234,8 @@ func TestListReturnsAPageError(t *testing.T) {
 }
 
 func TestListWithoutCredentialListsNothing(t *testing.T) {
-	forge := &fakeForge{err: contracts.ErrForgeNotConnected}
-	client := testClient(t, fakeCreds{}, openWith(forge), &fakeRunner{})
+	codeForge := &fakeForge{err: forge.ErrNotConnected}
+	client := testClient(t, fakeCreds{}, openWith(codeForge), &fakeRunner{})
 
 	repos, err := client.List(context.Background())
 	if err != nil || len(repos) != 0 {
@@ -243,11 +244,11 @@ func TestListWithoutCredentialListsNothing(t *testing.T) {
 }
 
 func TestListPassesTheContractsListingCheck(t *testing.T) {
-	forge := &fakeForge{pages: map[contracts.PageCursor]contracts.Page[contracts.ForgeRepo]{
-		"":   {Items: []contracts.ForgeRepo{listedRepo(t, "forge.example.test/a/one")}, Next: "p2"},
-		"p2": {Items: []contracts.ForgeRepo{listedRepo(t, "forge.example.test/a/two")}},
+	codeForge := &fakeForge{pages: map[forge.PageCursor]forge.Page[forge.Repo]{
+		"":   {Items: []forge.Repo{listedRepo(t, "forge.example.test/a/one")}, Next: "p2"},
+		"p2": {Items: []forge.Repo{listedRepo(t, "forge.example.test/a/two")}},
 	}}
-	forgetest.CheckListsRepositories(t, forge, mustHost(t))
+	forgetest.CheckListsRepositories(t, codeForge, mustHost(t))
 }
 
 func TestCloneOwnerNameTokenOnlyInEnvironment(t *testing.T) {
@@ -407,7 +408,7 @@ func TestCloneIntranetHostWithoutDotClonesAnonymously(t *testing.T) {
 
 func TestCloneHttpsForgeWithoutConnectionIsAnonymous(t *testing.T) {
 	runner := &fakeRunner{}
-	client := testClient(t, fakeCreds{err: contracts.ErrForgeNotConnected}, nil, runner)
+	client := testClient(t, fakeCreds{err: forge.ErrNotConnected}, nil, runner)
 
 	dir, err := client.Clone(context.Background(), "https://forge.example.test/owner/repo.git", t.TempDir())
 	if err != nil {
@@ -422,7 +423,7 @@ func TestCloneHttpsForgeWithoutConnectionIsAnonymous(t *testing.T) {
 
 func TestCloneOwnerNameWithoutConnectionIsAnonymous(t *testing.T) {
 	runner := &fakeRunner{}
-	client := testClient(t, fakeCreds{err: contracts.ErrForgeNotConnected}, nil, runner)
+	client := testClient(t, fakeCreds{err: forge.ErrNotConnected}, nil, runner)
 
 	if _, err := client.Clone(context.Background(), "owner/repo", t.TempDir()); err != nil {
 		t.Fatal(err)
@@ -623,11 +624,11 @@ func TestCloneSSHFormsOnAnyHostAreAnonymous(t *testing.T) {
 }
 
 func TestListedRepoSpecClonesFromTheForgeWithToken(t *testing.T) {
-	forge := &fakeForge{pages: map[contracts.PageCursor]contracts.Page[contracts.ForgeRepo]{
-		"": {Items: []contracts.ForgeRepo{listedRepo(t, "forge.example.test/a/one")}},
+	codeForge := &fakeForge{pages: map[forge.PageCursor]forge.Page[forge.Repo]{
+		"": {Items: []forge.Repo{listedRepo(t, "forge.example.test/a/one")}},
 	}}
 	runner := &fakeRunner{}
-	client := testClient(t, fakeCreds{secret: testToken}, openWith(forge), runner)
+	client := testClient(t, fakeCreds{secret: testToken}, openWith(codeForge), runner)
 	repos, err := client.List(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -654,14 +655,14 @@ func TestNewWithoutCredentialsHoldsNoToken(t *testing.T) {
 	client := New(nil, mustHost(t))
 
 	_, err := client.creds.Token(context.Background(), mustHost(t))
-	if !errors.Is(err, contracts.ErrForgeNotConnected) {
-		t.Fatalf("Token err = %v, want ErrForgeNotConnected", err)
+	if !errors.Is(err, forge.ErrNotConnected) {
+		t.Fatalf("Token err = %v, want forge.ErrNotConnected", err)
 	}
 }
 
 func TestListFailsWhenTheForgeCannotBeOpened(t *testing.T) {
 	boom := fmt.Errorf("plugin: %w", contracts.ErrInvalidForgeHost)
-	client := testClient(t, fakeCreds{}, func(context.Context, contracts.ForgeHost) (contracts.Forge, error) { return nil, boom }, &fakeRunner{})
+	client := testClient(t, fakeCreds{}, func(context.Context, contracts.ForgeHost) (forge.Forge, error) { return nil, boom }, &fakeRunner{})
 
 	if _, err := client.List(context.Background()); !errors.Is(err, contracts.ErrInvalidForgeHost) {
 		t.Fatalf("err = %v", err)

@@ -4,10 +4,12 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 type postingGateway struct {
-	contracts.Gateway
+	gateway.Gateway
 
 	kind   string
 	hosts  []string
@@ -46,19 +48,19 @@ func (g *routedGateway) EmitTo(conversation contracts.Conversation, _ contracts.
 }
 
 type homeReader struct {
-	contracts.ChannelReader
+	gateway.ChannelReader
 
 	home string
 }
 
 func (r *homeReader) DefaultChannel() string { return r.home }
 
-func setOf(kind string) contracts.GatewaySet {
-	return contracts.GatewaySet{Gateway: &postingGateway{kind: kind}}
+func setOf(kind string) plugin.GatewaySet {
+	return plugin.GatewaySet{Gateway: &postingGateway{kind: kind}}
 }
 
-func readingSet(kind string, reader contracts.ChannelReader) contracts.GatewaySet {
-	return contracts.GatewaySet{Gateway: &postingGateway{kind: kind}, Reader: reader}
+func readingSet(kind string, reader gateway.ChannelReader) plugin.GatewaySet {
+	return plugin.GatewaySet{Gateway: &postingGateway{kind: kind}, Reader: reader}
 }
 
 func onlyRoom(audience *Audience) Room {

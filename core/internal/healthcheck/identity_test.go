@@ -4,7 +4,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
@@ -12,24 +13,24 @@ type displayIdentity struct {
 	name, logo string
 }
 
-func homeDeclaration() *contracts.BackendDeclaration {
-	return &contracts.BackendDeclaration{Home: contracts.HomeDeclaration{Env: "BACKEND_ONE_HOME", Dir: ".backend-one"}}
+func homeDeclaration() *backend.Declaration {
+	return &backend.Declaration{Home: backend.HomeDeclaration{Env: "BACKEND_ONE_HOME", Dir: ".backend-one"}}
 }
 
 func TestGatewayCheckCarriesTheDeclaredIdentity(t *testing.T) {
 	tests := []struct {
 		name   string
-		plugin contracts.Plugin
+		plugin plugin.Plugin
 		want   displayIdentity
 	}{
 		{
 			name:   "declared",
-			plugin: contracts.Plugin{Manifest: contracts.Manifest{Kind: "gateway-one", DisplayName: "Gateway One", Logo: "gateway-one", Category: contracts.CategoryGateway}},
+			plugin: plugin.Plugin{Manifest: contracts.Manifest{Kind: "gateway-one", DisplayName: "Gateway One", Logo: "gateway-one", Category: contracts.CategoryGateway}},
 			want:   displayIdentity{name: "Gateway One", logo: "gateway-one"},
 		},
 		{
 			name:   "undeclared",
-			plugin: contracts.Plugin{Manifest: contracts.Manifest{Kind: "gateway-one", Category: contracts.CategoryGateway}},
+			plugin: plugin.Plugin{Manifest: contracts.Manifest{Kind: "gateway-one", Category: contracts.CategoryGateway}},
 			want:   displayIdentity{},
 		},
 	}
@@ -64,17 +65,17 @@ func vendorAndProfileChecks(t *testing.T, probes []health.Probe) map[string]heal
 func TestBackendChecksCarryTheDeclaredIdentity(t *testing.T) {
 	tests := []struct {
 		name   string
-		plugin contracts.Plugin
+		plugin plugin.Plugin
 		want   displayIdentity
 	}{
 		{
 			name:   "declared",
-			plugin: contracts.Plugin{Manifest: contracts.Manifest{Kind: "backend-one", DisplayName: "Backend One", Logo: "backend-one", Category: contracts.CategoryBackend}, Declaration: homeDeclaration()},
+			plugin: plugin.Plugin{Manifest: contracts.Manifest{Kind: "backend-one", DisplayName: "Backend One", Logo: "backend-one", Category: contracts.CategoryBackend}, Declaration: homeDeclaration()},
 			want:   displayIdentity{name: "Backend One", logo: "backend-one"},
 		},
 		{
 			name:   "undeclared",
-			plugin: contracts.Plugin{Manifest: contracts.Manifest{Kind: "backend-one", Category: contracts.CategoryBackend}, Declaration: homeDeclaration()},
+			plugin: plugin.Plugin{Manifest: contracts.Manifest{Kind: "backend-one", Category: contracts.CategoryBackend}, Declaration: homeDeclaration()},
 			want:   displayIdentity{},
 		},
 	}
@@ -94,7 +95,7 @@ func TestBackendChecksCarryTheDeclaredIdentity(t *testing.T) {
 }
 
 func TestGatewayCheckCarriesShortNameAndThreadPerAgentFromTheManifest(t *testing.T) {
-	registerOnly(t, contracts.Plugin{Manifest: contracts.Manifest{
+	registerOnly(t, plugin.Plugin{Manifest: contracts.Manifest{
 		Kind:         "gateway-one",
 		DisplayName:  "Gateway One",
 		ShortName:    "one",

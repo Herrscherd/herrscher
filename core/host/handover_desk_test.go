@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
@@ -22,12 +22,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func acceptAnyAccount(context.Context, contracts.Input) error { return nil }
+func acceptAnyAccount(context.Context, command.Input) error { return nil }
 
 type handoverHost struct {
 	assembly handoverAssembly
 	briefed  []string
-	created  []contracts.Input
+	created  []command.Input
 }
 
 func newHandoverHost(t *testing.T, source state.Session) *handoverHost {
@@ -49,7 +49,7 @@ func newHandoverHost(t *testing.T, source state.Session) *handoverHost {
 		},
 		checkAccount: acceptAnyAccount,
 	}
-	create := contracts.Leaf(mustName(t, verbCreate), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	create := command.Leaf(mustName(t, verbCreate), contracts.EffectWrite, func(_ context.Context, input command.Input) (contracts.Result, error) {
 		h.created = append(h.created, input)
 		name := input.Get(paramName)
 		if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c2", Vendor: input.Get("vendor")}, nil); err != nil {
@@ -58,7 +58,7 @@ func newHandoverHost(t *testing.T, source state.Session) *handoverHost {
 		h.assembly.sessions.register(testDriver(driverNeeds{name: name, queueCapacity: 4}))
 		return cli.Data("created", nil)
 	})
-	if err := h.assembly.reg.Mount(contracts.Native(), contracts.Family(mustName(t, nsSession), contracts.RoleOperator, create)); err != nil {
+	if err := h.assembly.reg.Mount(command.Native(), command.Family(mustName(t, nsSession), contracts.RoleOperator, create)); err != nil {
 		t.Fatal(err)
 	}
 	return h
@@ -67,7 +67,7 @@ func newHandoverHost(t *testing.T, source state.Session) *handoverHost {
 func (h *handoverHost) run(ctx context.Context, t *testing.T, args map[string]string) (string, error) {
 	t.Helper()
 	leaf := sessionHandoffCmd(testSessionLeafNames(), h.assembly)
-	return plain(sessionLeafFor("handoff", leaf).Run(ctx, contracts.Input{Args: args}))
+	return plain(sessionLeafFor("handoff", leaf).Run(ctx, command.Input{Args: args}))
 }
 
 func handedSource() state.Session {
@@ -148,7 +148,7 @@ func TestARemoteAccountIsRefusedWithTheCommandToRetry(t *testing.T) {
 	source := handedSource()
 	source.Account = "work"
 	h := newHandoverHost(t, source)
-	h.assembly.checkAccount = func(context.Context, contracts.Input) error { return launch.ErrAccountVendor }
+	h.assembly.checkAccount = func(context.Context, command.Input) error { return launch.ErrAccountVendor }
 	_, err := h.run(WithLocalOperator(t.Context()), t, map[string]string{paramName: "alpha", "to": "beta"})
 	if !errors.Is(err, launch.ErrAccountVendor) || !strings.Contains(err.Error(), `herrscher session handoff --name alpha --to beta --account ""`) {
 		t.Fatalf("err = %v, want the refused account and the command to retry", err)
@@ -162,7 +162,7 @@ func TestTheAccountMissingOnAHostIsRefusedWithTheCommandThatSignsItIn(t *testing
 	source := handedSource()
 	source.Account = "work"
 	h := newHandoverHost(t, source)
-	h.assembly.checkAccount = func(context.Context, contracts.Input) error {
+	h.assembly.checkAccount = func(context.Context, command.Input) error {
 		return &account.AbsentError{Vendor: "banyan", Name: "work", Host: "box"}
 	}
 	_, err := h.run(WithLocalOperator(t.Context()), t, map[string]string{paramName: "alpha", "to": "beta"})
@@ -180,7 +180,7 @@ func TestTheAccountIsCheckedForTheCallerOfTheHandoff(t *testing.T) {
 	for _, caller := range []authz.Principal{{ID: "chat:2"}, authz.SessionPrincipal("alpha")} {
 		h := newHandoverHost(t, handedSource())
 		var seen string
-		h.assembly.checkAccount = func(ctx context.Context, _ contracts.Input) error {
+		h.assembly.checkAccount = func(ctx context.Context, _ command.Input) error {
 			seen = contracts.PrincipalFrom(ctx)
 			return nil
 		}
@@ -194,7 +194,7 @@ func TestTheAccountIsCheckedForTheCallerOfTheHandoff(t *testing.T) {
 }
 
 func TestAgentReceivesTheHandoffCapability(t *testing.T) {
-	sessionSpecs := []contracts.Spec{
+	sessionSpecs := []command.Spec{
 		{Path: []string{"session", "handoff"}},
 		{Path: []string{"session", "close"}},
 	}

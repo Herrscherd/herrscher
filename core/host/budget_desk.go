@@ -6,8 +6,7 @@ import (
 	"log/slog"
 	"strconv"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
@@ -32,7 +31,7 @@ func budgetGateOf(budgets *budget.Budget) budgetGate {
 	return budgets
 }
 
-func withinParentBudget(budgets *budget.Budget, caller string, input contracts.Input) error {
+func withinParentBudget(budgets *budget.Budget, caller string, input command.Input) error {
 	if budgets == nil {
 		return nil
 	}

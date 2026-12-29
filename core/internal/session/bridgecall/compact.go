@@ -4,7 +4,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
@@ -15,9 +15,9 @@ const progressKind = "progress"
 //
 // A result whose notice cannot be read comes back with compactwire.ErrNoticeMalformed: the compaction
 // is done all the same.
-func (c *Calls) Compact(ctx context.Context, req contracts.CompactRequest, onEvent func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (c *Calls) Compact(ctx context.Context, req backend.CompactRequest, onEvent func(backend.Event)) (backend.CompactResult, error) {
 	request := compactwire.Request(c.nextID(), req)
-	var result contracts.CompactResult
+	var result backend.CompactResult
 	err := c.link.Exchange(ctx, bridgelink.Call{
 		Request:      contracts.Event{Body: request},
 		Timeout:      c.waits.Compaction,
@@ -32,7 +32,7 @@ func (c *Calls) Compact(ctx context.Context, req contracts.CompactRequest, onEve
 			case contracts.CompactErrorEvent:
 				return true, compactwire.DecodeFailure(body)
 			case contracts.CompactProgressEvent:
-				onEvent(contracts.BackendEvent{Kind: progressKind, Detail: body.Line})
+				onEvent(backend.Event{Kind: progressKind, Detail: body.Line})
 			}
 			return false, nil
 		},

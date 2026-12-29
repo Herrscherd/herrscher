@@ -6,7 +6,10 @@ import (
 	"path/filepath"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
@@ -29,12 +32,12 @@ import (
 )
 
 type repositoryGate interface {
-	ForgeCredentials(ctx context.Context, caller connectors.Caller, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error)
+	ForgeCredentials(ctx context.Context, caller connectors.Caller, repo forge.RepoRef, effect contracts.Effect) (forge.Credentials, error)
 }
 
 type closedRepositoryGate struct{}
 
-func (closedRepositoryGate) ForgeCredentials(context.Context, connectors.Caller, contracts.ForgeRepoRef, contracts.Effect) (contracts.ForgeCredentials, error) {
+func (closedRepositoryGate) ForgeCredentials(context.Context, connectors.Caller, forge.RepoRef, contracts.Effect) (forge.Credentials, error) {
 	return nil, connectors.ErrRepositoryRefused
 }
 
@@ -47,7 +50,7 @@ func forgeRepositoryGate(stateFile string, store *state.State) repositoryGate {
 }
 
 func forgeService(stateFile string, store *state.State) (connectors.Service, bool) {
-	plugins := contracts.Default.Connectors()
+	plugins := plugin.Default.Connectors()
 	for index := range plugins {
 		if plugins[index].Connector.Family() == forgeport.Family() {
 			return connectionview.Service(filepath.Dir(stateFile), store, plugins[index].Connector), true
@@ -61,7 +64,7 @@ type callerCredentials struct {
 	gate  repositoryGate
 }
 
-func (c callerCredentials) forRepository(ctx context.Context, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error) {
+func (c callerCredentials) forRepository(ctx context.Context, repo forge.RepoRef, effect contracts.Effect) (forge.Credentials, error) {
 	caller, err := connectionview.ConnectorCallers{Store: c.store}.Caller(authz.PrincipalFrom(ctx))
 	if err != nil {
 		return nil, err
@@ -73,7 +76,7 @@ func (c callerCredentials) forRepository(ctx context.Context, repo contracts.For
 	return credentials, err
 }
 
-func openForge(ctx context.Context, forgeHost contracts.ForgeHost, credentials contracts.ForgeCredentials) (contracts.Forge, error) {
+func openForge(ctx context.Context, forgeHost contracts.ForgeHost, credentials forge.Credentials) (forge.Forge, error) {
 	return forgeport.Open(ctx, forgeport.Family(), forgeHost, credentials)
 }
 
@@ -94,7 +97,7 @@ func newForgeDesk(sessions *sessionTable, options Options, store *state.State) *
 	})
 }
 
-func (s serving) delegateReview(ctx context.Context, request contracts.DelegateRequest, beforeSeed func(reviewer string) error) (string, error) {
+func (s serving) delegateReview(ctx context.Context, request gateway.DelegateRequest, beforeSeed func(reviewer string) error) (string, error) {
 	if s.coordinator == nil {
 		return "", sessionforge.ErrNoCoordinator
 	}
@@ -116,7 +119,7 @@ func forgeNeeds(messages *clitext.Messages, lang languageSource, store *state.St
 		Template:        func(session string) worktreerules.Template { return store.SessionWorktreeRules(session).Template() },
 		ProjectTemplate: func(project string) worktreerules.Template { return store.ProjectWorktreeRules(project).Template() },
 		Close: func(ctx context.Context, session string) error {
-			_, err := reg.Run(lifecycle.WithoutRetirement(ctx), []string{nsSession, verbClose}, contracts.Input{Args: map[string]string{paramName: session}})
+			_, err := reg.Run(lifecycle.WithoutRetirement(ctx), []string{nsSession, verbClose}, command.Input{Args: map[string]string{paramName: session}})
 			return err
 		},
 		Clone: func(ctx context.Context, project, repository string) (string, error) {

@@ -5,20 +5,20 @@ import (
 	"strconv"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 type sizedListing struct {
 	sizes []int
 }
 
-func (l *sizedListing) fetch(_ context.Context, page contracts.PageRequest) (contracts.Page[int], error) {
+func (l *sizedListing) fetch(_ context.Context, page forge.PageRequest) (forge.Page[int], error) {
 	l.sizes = append(l.sizes, page.Limit)
 	start := 0
 	if page.Cursor != "" {
 		parsed, err := strconv.Atoi(string(page.Cursor))
 		if err != nil {
-			return contracts.Page[int]{}, err
+			return forge.Page[int]{}, err
 		}
 		start = parsed
 	}
@@ -26,7 +26,7 @@ func (l *sizedListing) fetch(_ context.Context, page contracts.PageRequest) (con
 	for index := start; index < start+page.Limit-10; index++ {
 		items = append(items, index)
 	}
-	return contracts.Page[int]{Items: items, Next: contracts.PageCursor(strconv.Itoa(start + page.Limit))}, nil
+	return forge.Page[int]{Items: items, Next: forge.PageCursor(strconv.Itoa(start + page.Limit))}, nil
 }
 
 func TestCollectUpToAsksEveryPageAtTheSameSizeAndCutsAtTheLimit(t *testing.T) {
@@ -46,8 +46,8 @@ func TestCollectUpToAsksEveryPageAtTheSameSizeAndCutsAtTheLimit(t *testing.T) {
 		seen[item] = true
 	}
 	for _, size := range listing.sizes {
-		if size != contracts.MaxPageLimit {
-			t.Fatalf("page sizes = %v, want every page at %d", listing.sizes, contracts.MaxPageLimit)
+		if size != forge.MaxPageLimit {
+			t.Fatalf("page sizes = %v, want every page at %d", listing.sizes, forge.MaxPageLimit)
 		}
 	}
 }

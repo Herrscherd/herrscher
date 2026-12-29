@@ -13,12 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -28,7 +25,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func readStreamedEvents(t *testing.T, conn net.Conn, want int) []contracts.EventFrame {
@@ -115,7 +114,7 @@ func TestEnvValueStaysOffTheEventStreamButNotTheChat(t *testing.T) {
 	var tapped []contracts.Event
 	driver := testDriver(driverNeeds{
 		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw}),
+		following: followedBy(plugin.GatewaySet{Gateway: gw, Reader: gw}),
 		operator:  fixedLanguageSource(i18n.English),
 		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
 	})

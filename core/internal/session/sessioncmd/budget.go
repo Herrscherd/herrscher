@@ -7,8 +7,8 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -40,8 +40,8 @@ type BudgetNeeds struct {
 }
 
 // SetBudget returns the command that changes the caps of a session, under the name that name gives it.
-func SetBudget(name func(verb string) contracts.Name, needs BudgetNeeds) contracts.LeafNode {
-	return contracts.Leaf(name(verbSetBudget), contracts.EffectAdmin, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func SetBudget(name func(verb string) command.Name, needs BudgetNeeds) command.LeafNode {
+	return command.Leaf(name(verbSetBudget), contracts.EffectAdmin, func(_ context.Context, input command.Input) (contracts.Result, error) {
 		return cli.Data(needs.set(input))
 	}).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
@@ -53,7 +53,7 @@ func SetBudget(name func(verb string) contracts.Name, needs BudgetNeeds) contrac
 }
 
 // BudgetChange reads the caps asked on the command line.
-func BudgetChange(input contracts.Input) (budget.Change, error) {
+func BudgetChange(input command.Input) (budget.Change, error) {
 	var change budget.Change
 	unread := cmp.Or(
 		readCap(input, budget.CostCap, amount, &change.Cost),
@@ -67,7 +67,7 @@ func BudgetChange(input contracts.Input) (budget.Change, error) {
 	return change, nil
 }
 
-func (n BudgetNeeds) set(input contracts.Input) (string, error) {
+func (n BudgetNeeds) set(input command.Input) (string, error) {
 	name, given := input.Lookup(paramName)
 	if !given {
 		return "", errMissingName
@@ -97,7 +97,7 @@ func (n BudgetNeeds) explain(err error) error {
 	return err
 }
 
-func readCap[N float64 | uint64](input contracts.Input, wanted budget.Cap, read func(text string) (N, error), asked **N) error {
+func readCap[N float64 | uint64](input command.Input, wanted budget.Cap, read func(text string) (N, error), asked **N) error {
 	raw, given := input.Lookup(string(wanted))
 	if !given || raw == "" {
 		return nil

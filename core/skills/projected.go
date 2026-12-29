@@ -4,11 +4,11 @@ import (
 	"strings"
 	"unicode"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 // IsProjected reports whether a learned skill is written to a session's projection: an active skill with a body and a name a folder can carry.
-func IsProjected(node contracts.Node) bool {
+func IsProjected(node memory.Node) bool {
 	return isProjectableBody(node) && UsableName(LearnedName(node.Key))
 }
 
@@ -23,7 +23,7 @@ func LearnedName(key string) string {
 }
 
 // RenderLearned returns the SKILL.md of a learned skill published under name, the one rendering shared by the projection and the promotion to the library.
-func RenderLearned(name string, node contracts.Node) (string, bool) {
+func RenderLearned(name string, node memory.Node) (string, bool) {
 	if !isProjectableBody(node) || !UsableName(name) {
 		return "", false
 	}
@@ -31,15 +31,15 @@ func RenderLearned(name string, node contracts.Node) (string, bool) {
 }
 
 // StateOf returns the state of a learned skill. One that records none is active.
-func StateOf(node contracts.Node) string {
-	if state := node.Meta[contracts.MetaState]; state != "" {
+func StateOf(node memory.Node) string {
+	if state := node.Meta[memory.MetaState]; state != "" {
 		return state
 	}
-	return contracts.StateActive
+	return memory.StateActive
 }
 
-func isProjectableBody(node contracts.Node) bool {
-	return node.Kind == contracts.KindSkill && StateOf(node) == contracts.StateActive && strings.TrimSpace(node.Body) != ""
+func isProjectableBody(node memory.Node) bool {
+	return node.Kind == memory.KindSkill && StateOf(node) == memory.StateActive && strings.TrimSpace(node.Body) != ""
 }
 
 func unsafeInName(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }

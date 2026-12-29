@@ -7,18 +7,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-	"github.com/Herrscherd/herrscher/core/internal/session/mention"
-	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/session/mention"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -41,12 +42,12 @@ type recordedSend struct {
 func mentionHub(t *testing.T, st *state.State, sent *[]recordedSend) *hub {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	mountTestLeaf(t, reg, func(name func(string) contracts.Name) contracts.LeafNode {
+	mountTestLeaf(t, reg, func(name func(string) command.Name) command.LeafNode {
 		return sessioncmd.Send(name, sessioncmd.SendNeeds{
 			Messages:    clitext.NewMessages(),
 			Limit:       time.Minute,
 			RunsGateway: func(string) bool { return false },
-			Submit: func(_ context.Context, name string, inbound contracts.Inbound, _ exchange.Exchange) error {
+			Submit: func(_ context.Context, name string, inbound gateway.Inbound, _ exchange.Exchange) error {
 				*sent = append(*sent, recordedSend{name: name, text: inbound.Text})
 				return nil
 			},
@@ -235,7 +236,7 @@ func TestASenderWhoMayWriteTheParentButNotTheChildIsRefusedWithoutFallback(t *te
 			if _, err := h.Dispatch(ctx, humanSend(text)); err == nil {
 				t.Fatal("the dispatched message was not refused")
 			}
-			if err := h.Send(ctx, "lead", contracts.Inbound{Text: text}); err == nil {
+			if err := h.Send(ctx, "lead", gateway.Inbound{Text: text}); err == nil {
 				t.Fatal("the message sent by a gateway was not refused")
 			}
 			if len(sent) != 0 || len(queuedTexts(lead)) != 0 || len(queuedTexts(worker)) != 0 {
@@ -302,7 +303,7 @@ func TestASendThroughTheGatewayPathIsRoutedToTheChild(t *testing.T) {
 	h := mentionHub(t, mentionState(t), &sent)
 	lead, worker := wireRoutedTable(t, h)
 	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
-	if err := h.Send(ctx, "lead", contracts.Inbound{Text: "@reviewer relis"}); err != nil {
+	if err := h.Send(ctx, "lead", gateway.Inbound{Text: "@reviewer relis"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(sent) != 0 {
@@ -345,7 +346,7 @@ func sendAsGuest(t *testing.T, text string) ([]string, []string, error) {
 	var sent []recordedSend
 	h := mentionHub(t, peopleState(t, "", "bob"), &sent)
 	lead, worker := wireRoutedTable(t, h)
-	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "lead", contracts.Inbound{Text: text})
+	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "lead", gateway.Inbound{Text: text})
 	if len(sent) != 0 {
 		t.Fatalf("a guest reached the session send command %v", sent)
 	}

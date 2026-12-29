@@ -7,8 +7,10 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/plugincmd"
@@ -47,7 +49,7 @@ func TestSamePathFromTwoPluginsBothLand(t *testing.T) {
 
 func TestAGatewayCommandsMountAsOneFamilyNamedByItsKindUnderThePluginRoot(t *testing.T) {
 	reg := nativeRegistry(t)
-	collected := collectWithoutRefusal(t, contracts.GatewaySet{Gateway: commandingGateway{kind: "fake", commands: []contracts.Command{readLeaf(t, "read")}}})
+	collected := collectWithoutRefusal(t, plugin.GatewaySet{Gateway: commandingGateway{kind: "fake", commands: []command.Command{readLeaf(t, "read")}}})
 	if len(collected.Families) != 1 || collected.Families[0].Kind != "fake" {
 		t.Fatalf("families = %v, want one family named by its kind", collected.Families)
 	}
@@ -58,17 +60,17 @@ func TestAGatewayCommandsMountAsOneFamilyNamedByItsKindUnderThePluginRoot(t *tes
 }
 
 func TestAGatewayVerbWithoutAccessCannotBeMounted(t *testing.T) {
-	bare := contracts.Leaf(nameOf(t, "read"), contracts.EffectRead, answerRan)
+	bare := command.Leaf(nameOf(t, "read"), contracts.EffectRead, answerRan)
 	collected := collectWithoutRefusal(t, channelGateway(t, "alpha", bare))
 	refusal := requireOneRefusal[*plugincmd.RefusedError](t, plugincmd.Mount(nativeRegistry(t), plugincmd.Needs{Gateways: collected}))
-	if !errors.Is(refusal, contracts.ErrPluginAccess) {
+	if !errors.Is(refusal, command.ErrPluginAccess) {
 		t.Fatalf("mount = %v, want ErrPluginAccess", refusal)
 	}
 }
 
 func TestAPluginFamilyClaimingAClosedNativeFamilyIsRefusedWithATypedError(t *testing.T) {
 	reg := nativeRegistry(t)
-	collected := collectWithoutRefusal(t, contracts.GatewaySet{Gateway: commandingGateway{kind: "closed", commands: []contracts.Command{readLeaf(t, "extra")}}})
+	collected := collectWithoutRefusal(t, plugin.GatewaySet{Gateway: commandingGateway{kind: "closed", commands: []command.Command{readLeaf(t, "extra")}}})
 	refusal := requireOneRefusal[*plugincmd.KindReservedError](t, plugincmd.Mount(reg, plugincmd.Needs{Gateways: collected}))
 	if refusal.Kind != "closed" {
 		t.Fatalf("refusal = %v, want the kind closed", refusal)
@@ -92,8 +94,8 @@ func TestAGatewayWhoseKindIsAConnectorFamilyIsSetAsideAndTheOthersMount(t *testi
 
 func TestAPluginFamilyOutsideTheOpenFamiliesIsRefusedWithATypedError(t *testing.T) {
 	reg := nativeRegistry(t)
-	acme := contracts.Family(nameOf(t, "acme"), contracts.RoleOperator, readLeaf(t, "keyed"))
-	refusal := requireOneRefusal[*plugincmd.MemoryFamilyError](t, plugincmd.Mount(reg, plugincmd.Needs{Plugins: []contracts.Plugin{memoryPluginOf(acme)}}))
+	acme := command.Family(nameOf(t, "acme"), contracts.RoleOperator, readLeaf(t, "keyed"))
+	refusal := requireOneRefusal[*plugincmd.MemoryFamilyError](t, plugincmd.Mount(reg, plugincmd.Needs{Plugins: []plugin.Plugin{memoryPluginOf(acme)}}))
 	if !strings.HasPrefix(refusal.Path, "acme") || strings.Join(refusal.Families, " ") != "memory" {
 		t.Fatalf("refusal = %+v, want the path under acme and the open family memory", refusal)
 	}
@@ -104,8 +106,8 @@ func TestAPluginFamilyOutsideTheOpenFamiliesIsRefusedWithATypedError(t *testing.
 
 func TestAPluginLeafInAnOpenFamilyIsAdmittedAndMounted(t *testing.T) {
 	reg := nativeRegistry(t)
-	probe := contracts.Family(nameOf(t, "memory"), contracts.RoleOperator, readLeaf(t, "probe"))
-	requireNoRefusal(t, plugincmd.Mount(reg, plugincmd.Needs{Plugins: []contracts.Plugin{{}, memoryPluginOf(probe)}}))
+	probe := command.Family(nameOf(t, "memory"), contracts.RoleOperator, readLeaf(t, "probe"))
+	requireNoRefusal(t, plugincmd.Mount(reg, plugincmd.Needs{Plugins: []plugin.Plugin{{}, memoryPluginOf(probe)}}))
 	if !reg.Contributed([]string{"memory", "probe"}) {
 		t.Fatal("the leaf in the open memory family is not mounted")
 	}
@@ -113,11 +115,11 @@ func TestAPluginLeafInAnOpenFamilyIsAdmittedAndMounted(t *testing.T) {
 
 func TestAPluginWhoseFactoryFailsIsDroppedAloneWithARefusal(t *testing.T) {
 	reg := nativeRegistry(t)
-	broken := memoryPlugin(func(contracts.MemoryLender) ([]contracts.FamilyNode, error) {
+	broken := memoryPlugin(func(plugin.MemoryLender) ([]command.FamilyNode, error) {
 		return nil, errUnreadableCommands
 	})
-	healthy := memoryPluginOf(contracts.Family(nameOf(t, "memory"), contracts.RoleOperator, readLeaf(t, "probe")))
-	refusal := requireOneRefusal[*plugincmd.RefusedError](t, plugincmd.Mount(reg, plugincmd.Needs{Plugins: []contracts.Plugin{broken, healthy}}))
+	healthy := memoryPluginOf(command.Family(nameOf(t, "memory"), contracts.RoleOperator, readLeaf(t, "probe")))
+	refusal := requireOneRefusal[*plugincmd.RefusedError](t, plugincmd.Mount(reg, plugincmd.Needs{Plugins: []plugin.Plugin{broken, healthy}}))
 	if refusal.Kind != "memory-plugin" || !errors.Is(refusal, errUnreadableCommands) {
 		t.Fatalf("refusal = %v, want the plugin memory-plugin and its cause", refusal)
 	}
@@ -128,29 +130,29 @@ func TestAPluginWhoseFactoryFailsIsDroppedAloneWithARefusal(t *testing.T) {
 
 func TestTheMemoryLenderIsHandedToEveryFactory(t *testing.T) {
 	lent := 0
-	lend := func(context.Context, func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
+	lend := func(context.Context, func(memory.Memory) (contracts.Result, error)) (contracts.Result, error) {
 		lent++
 		return contracts.Result{}, nil
 	}
-	borrowing := memoryPlugin(func(given contracts.MemoryLender) ([]contracts.FamilyNode, error) {
+	borrowing := memoryPlugin(func(given plugin.MemoryLender) ([]command.FamilyNode, error) {
 		_, err := given(t.Context(), nil)
 		return nil, err
 	})
-	requireNoRefusal(t, plugincmd.Mount(nativeRegistry(t), plugincmd.Needs{Plugins: []contracts.Plugin{borrowing, borrowing}, Lend: lend}))
+	requireNoRefusal(t, plugincmd.Mount(nativeRegistry(t), plugincmd.Needs{Plugins: []plugin.Plugin{borrowing, borrowing}, Lend: lend}))
 	if lent != 2 {
 		t.Fatalf("the lender served %d factories, want 2", lent)
 	}
 }
 
 func TestTheRefusalsOfTheGatewaysComeFirstThenTheMemoryOnes(t *testing.T) {
-	broken := memoryPlugin(func(contracts.MemoryLender) ([]contracts.FamilyNode, error) {
+	broken := memoryPlugin(func(plugin.MemoryLender) ([]command.FamilyNode, error) {
 		return nil, errUnreadableCommands
 	})
-	collected := plugincmd.Collect([]contracts.GatewaySet{
+	collected := plugincmd.Collect([]plugin.GatewaySet{
 		channelGateway(t, "alpha", readLeaf(t, "read")),
 		{Gateway: commandingGateway{kind: "broken", failure: errUnreadableCommands}},
 	})
-	refused := plugincmd.Mount(nativeRegistry(t), plugincmd.Needs{Gateways: collected, Plugins: []contracts.Plugin{broken}, ConnectorFamilies: []string{"alpha"}})
+	refused := plugincmd.Mount(nativeRegistry(t), plugincmd.Needs{Gateways: collected, Plugins: []plugin.Plugin{broken}, ConnectorFamilies: []string{"alpha"}})
 	texts := make([]string, 0, len(refused))
 	for _, refusal := range refused {
 		texts = append(texts, refusal.Error())

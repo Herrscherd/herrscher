@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -31,7 +32,7 @@ func installShippedSkills(ctx context.Context, messages *clitext.Messages, lang 
 
 func installSkillsInto(ctx context.Context, messages *clitext.Messages, lang i18n.Language, dst string) {
 	translator := messages.For(lang)
-	plugins := append([]contracts.Plugin{herrscherSkillsPlugin()}, contracts.Default.Plugins()...)
+	plugins := append([]plugin.Plugin{herrscherSkillsPlugin()}, plugin.Default.Plugins()...)
 	plug, notes := installPluginSkills(ctx, messages, lang, plugins, os.Getenv, dst)
 	for _, n := range notes {
 		fmt.Fprintln(os.Stderr, termpaint.Escape(n).String())
@@ -78,24 +79,24 @@ func reportSkills(translator *clitext.Translator, dst string, out skills.Outcome
 	}
 }
 
-func installPluginSkills(ctx context.Context, messages *clitext.Messages, lang i18n.Language, plugins []contracts.Plugin, getenv func(string) string, dst string) (skills.Outcome, []string) {
+func installPluginSkills(ctx context.Context, messages *clitext.Messages, lang i18n.Language, plugins []plugin.Plugin, getenv func(string) string, dst string) (skills.Outcome, []string) {
 	translator := messages.For(lang)
 	var all skills.Outcome
 	var notes []string
 	claimed := make(map[string]string)
 	for i := range plugins {
-		plugin := &plugins[i]
-		if plugin.Skills == nil {
+		declared := &plugins[i]
+		if declared.Skills == nil {
 			continue
 		}
-		kind := plugin.Manifest.Kind
-		cfg, err := pluginSkillsConfig(plugin, getenv)
+		kind := declared.Manifest.Kind
+		cfg, err := pluginSkillsConfig(declared, getenv)
 		if err != nil {
 			notes = append(notes, translator.Text(clitext.SkillsNotConfigured, clitext.Params{clitext.ParamKind: kind})+messages.CauseDetail(lang, err))
 			all.Partial = append(all.Partial, kind)
 			continue
 		}
-		tree, err := plugin.Skills(ctx, cfg)
+		tree, err := declared.Skills(ctx, cfg)
 		if err != nil {
 			notes = append(notes, translator.Text(clitext.SkillsPluginFailed, clitext.Params{clitext.ParamKind: kind})+messages.CauseDetail(lang, err))
 			all.Partial = append(all.Partial, kind)
@@ -126,9 +127,9 @@ func installPluginSkills(ctx context.Context, messages *clitext.Messages, lang i
 	return all, notes
 }
 
-func pluginSkillsConfig(plugin *contracts.Plugin, getenv func(string) string) (contracts.PluginConfig, error) {
-	cfg, err := contracts.Resolve(plugin.Manifest.Config, getenv)
-	if err != nil && plugin.Manifest.Category == contracts.CategorySkills {
+func pluginSkillsConfig(declared *plugin.Plugin, getenv func(string) string) (contracts.PluginConfig, error) {
+	cfg, err := plugin.Resolve(declared.Manifest.Config, getenv)
+	if err != nil && declared.Manifest.Category == contracts.CategorySkills {
 		return cfg, err
 	}
 	return cfg, nil

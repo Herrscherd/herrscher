@@ -5,7 +5,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 func TestASalonChangeMovesTheReading(t *testing.T) {
@@ -44,7 +44,7 @@ func TestAnUnchangedSalonKeepsItsReading(t *testing.T) {
 }
 
 func TestAClosedSalonNoLongerMovesItsCursor(t *testing.T) {
-	s := newSession(pinned(banyan, "S1", newReader([]contracts.Message{human("m6")})))
+	s := newSession(pinned(banyan, "S1", newReader([]gateway.Message{human("m6")})))
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	listen(t, s, oneRead, func(t *testing.T, listener *Listener) {
 		t.Helper()

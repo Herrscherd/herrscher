@@ -12,7 +12,7 @@ import (
 	"strings"
 	"sync"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 )
 
 // ServerName is the name the server is declared under in a session's MCP configuration.
@@ -70,11 +70,11 @@ func ParseExposure(name string) (Exposure, error) {
 	return ExposureCore, fmt.Errorf("%w %q", errUnknownExposure, name)
 }
 
-func verbOf(declared contracts.Spec) string {
+func verbOf(declared command.Spec) string {
 	return strings.Join(declared.Path, " ")
 }
 
-func toolNameOf(declared contracts.Spec) string {
+func toolNameOf(declared command.Spec) string {
 	return strings.Join(declared.Path, pathJoiner)
 }
 
@@ -82,19 +82,19 @@ type catalog struct {
 	daemon   Daemon
 	exposure Exposure
 	mu       sync.Mutex
-	specs    []contracts.Spec
+	specs    []command.Spec
 }
 
 func newCatalog(daemon Daemon, exposure Exposure) *catalog {
 	return &catalog{daemon: daemon, exposure: exposure}
 }
 
-func (c *catalog) refresh(ctx context.Context) ([]contracts.Spec, error) {
+func (c *catalog) refresh(ctx context.Context) ([]command.Spec, error) {
 	out, err := c.daemon.Dispatch(ctx, []string{"commands", "--json"})
 	if err != nil {
 		return nil, err
 	}
-	var specs []contracts.Spec
+	var specs []command.Spec
 	if err := json.Unmarshal([]byte(out), &specs); err != nil {
 		return nil, fmt.Errorf("selftools: read the command list: %w", err)
 	}
@@ -104,7 +104,7 @@ func (c *catalog) refresh(ctx context.Context) ([]contracts.Spec, error) {
 	return specs, nil
 }
 
-func (c *catalog) load(ctx context.Context) ([]contracts.Spec, error) {
+func (c *catalog) load(ctx context.Context) ([]command.Spec, error) {
 	c.mu.Lock()
 	cached := c.specs
 	c.mu.Unlock()
@@ -114,17 +114,17 @@ func (c *catalog) load(ctx context.Context) ([]contracts.Spec, error) {
 	return c.refresh(ctx)
 }
 
-func (c *catalog) lookup(ctx context.Context, find func([]contracts.Spec) (contracts.Spec, bool)) (contracts.Spec, bool, error) {
+func (c *catalog) lookup(ctx context.Context, find func([]command.Spec) (command.Spec, bool)) (command.Spec, bool, error) {
 	specs, err := c.load(ctx)
 	if err != nil {
-		return contracts.Spec{}, false, err
+		return command.Spec{}, false, err
 	}
 	if found, ok := find(specs); ok {
 		return found, true, nil
 	}
 	specs, err = c.refresh(ctx)
 	if err != nil {
-		return contracts.Spec{}, false, err
+		return command.Spec{}, false, err
 	}
 	found, ok := find(specs)
 	return found, ok, nil
@@ -145,7 +145,7 @@ func (c *catalog) tools(ctx context.Context) []Tool {
 	return tools
 }
 
-func (c *catalog) exposes(declared contracts.Spec) bool {
+func (c *catalog) exposes(declared command.Spec) bool {
 	if c.exposure == ExposureAll {
 		return true
 	}
@@ -163,13 +163,13 @@ func (c *catalog) call(ctx context.Context, name string, raw json.RawMessage) (s
 	case runTool:
 		return c.runCommand(ctx, args)
 	}
-	target, found, err := c.lookup(ctx, func(specs []contracts.Spec) (contracts.Spec, bool) {
+	target, found, err := c.lookup(ctx, func(specs []command.Spec) (command.Spec, bool) {
 		for _, declared := range specs {
 			if toolNameOf(declared) == name && c.exposes(declared) {
 				return declared, true
 			}
 		}
-		return contracts.Spec{}, false
+		return command.Spec{}, false
 	})
 	if err != nil {
 		return "", err
@@ -190,7 +190,7 @@ func (c *catalog) listCommands(ctx context.Context, args map[string]any) (string
 		return "", err
 	}
 	family = strings.TrimSpace(family)
-	kept := make([]contracts.Spec, 0, len(specs))
+	kept := make([]command.Spec, 0, len(specs))
 	for _, declared := range specs {
 		if family == "" || (len(declared.Path) > 0 && declared.Path[0] == family) {
 			kept = append(kept, declared)
@@ -204,20 +204,20 @@ func (c *catalog) listCommands(ctx context.Context, args map[string]any) (string
 }
 
 func (c *catalog) runCommand(ctx context.Context, args map[string]any) (string, error) {
-	command, err := optionalString(args, commandArg)
+	commandLine, err := optionalString(args, commandArg)
 	if err != nil {
 		return "", err
 	}
-	path := strings.Fields(command)
+	path := strings.Fields(commandLine)
 	if len(path) == 0 {
 		return "", errNoCommand
 	}
-	target, ok, err := c.lookup(ctx, func(specs []contracts.Spec) (contracts.Spec, bool) { return matchSpec(specs, path) })
+	target, ok, err := c.lookup(ctx, func(specs []command.Spec) (command.Spec, bool) { return matchSpec(specs, path) })
 	if err != nil {
 		return "", err
 	}
 	if !ok {
-		return "", fmt.Errorf("%w %q", errUnknownCommand, command)
+		return "", fmt.Errorf("%w %q", errUnknownCommand, commandLine)
 	}
 	flags, err := nestedArguments(args)
 	if err != nil {
@@ -228,7 +228,7 @@ func (c *catalog) runCommand(ctx context.Context, args map[string]any) (string, 
 	return c.dispatch(ctx, target, flags)
 }
 
-func (c *catalog) dispatch(ctx context.Context, target contracts.Spec, args map[string]any) (string, error) {
+func (c *catalog) dispatch(ctx context.Context, target command.Spec, args map[string]any) (string, error) {
 	argv, err := buildArgv(target, args)
 	if err != nil {
 		return "", err
@@ -236,13 +236,13 @@ func (c *catalog) dispatch(ctx context.Context, target contracts.Spec, args map[
 	return c.daemon.Dispatch(ctx, argv)
 }
 
-func matchSpec(specs []contracts.Spec, path []string) (contracts.Spec, bool) {
+func matchSpec(specs []command.Spec, path []string) (command.Spec, bool) {
 	for _, declared := range specs {
 		if slices.Equal(declared.Path, path) {
 			return declared, true
 		}
 	}
-	return contracts.Spec{}, false
+	return command.Spec{}, false
 }
 
 func decodeArguments(raw json.RawMessage) (map[string]any, error) {
@@ -280,7 +280,7 @@ func optionalString(args map[string]any, name string) (string, error) {
 	return text, nil
 }
 
-func buildArgv(target contracts.Spec, args map[string]any) ([]string, error) {
+func buildArgv(target command.Spec, args map[string]any) ([]string, error) {
 	argv := slices.Clone(target.Path)
 	for _, declared := range target.Params {
 		raw, present := args[declared.Name]
@@ -314,8 +314,8 @@ func buildArgv(target contracts.Spec, args map[string]any) ([]string, error) {
 	return argv, nil
 }
 
-func hasParam(target contracts.Spec, name string) bool {
-	return slices.ContainsFunc(target.Params, func(declared contracts.SpecParam) bool { return declared.Name == name })
+func hasParam(target command.Spec, name string) bool {
+	return slices.ContainsFunc(target.Params, func(declared command.SpecParam) bool { return declared.Name == name })
 }
 
 func flagTokens(name string, raw any) ([]string, error) {
@@ -370,7 +370,7 @@ func restTokens(raw any) ([]string, error) {
 
 // Measure counts the tools a server built on the verbs in specsJSON, the output of `commands --json`, lists under exposure, and the bytes their declarations weigh.
 func Measure(specsJSON []byte, exposure Exposure) (int, int, error) {
-	var specs []contracts.Spec
+	var specs []command.Spec
 	if err := json.Unmarshal(specsJSON, &specs); err != nil {
 		return 0, 0, fmt.Errorf("selftools: read the command list: %w", err)
 	}

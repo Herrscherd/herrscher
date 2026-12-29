@@ -8,8 +8,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
@@ -26,12 +26,12 @@ func productionRegistry(t *testing.T) *cli.Registry {
 }
 
 type mountedCommand struct {
-	contracts.Facts
+	command.Facts
 
 	reg *cli.Registry
 }
 
-func (c mountedCommand) Run(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c mountedCommand) Run(ctx context.Context, input command.Input) (contracts.Result, error) {
 	return c.reg.Run(ctx, c.Path, input)
 }
 
@@ -66,7 +66,7 @@ func mountedFamilies(reg *cli.Registry) map[string]bool {
 }
 
 type leafRoute struct {
-	daemon      contracts.Daemon
+	daemon      command.Daemon
 	stateLocked bool
 	writes      bool
 }

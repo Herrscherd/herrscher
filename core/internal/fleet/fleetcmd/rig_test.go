@@ -12,6 +12,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -133,7 +134,7 @@ func (r rig) in(ctx context.Context, t *testing.T, lang i18n.Language, verb stri
 	if err := reg.MountNative(family); err != nil {
 		t.Fatal(err)
 	}
-	res, runErr := reg.Run(ctx, []string{FamilyName, verb}, contracts.Input{Args: args, JSON: asJSON})
+	res, runErr := reg.Run(ctx, []string{FamilyName, verb}, command.Input{Args: args, JSON: asJSON})
 	return cli.Render(r.needs.Messages, res, runErr, asJSON, lang)
 }
 

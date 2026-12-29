@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -86,11 +86,11 @@ type countingReader struct {
 
 func (r *countingReader) Enabled() bool          { return true }
 func (r *countingReader) DefaultChannel() string { return "chan" }
-func (r *countingReader) EnsureChannel(context.Context, string, string) (contracts.Channel, error) {
-	return contracts.Channel{}, nil
+func (r *countingReader) EnsureChannel(context.Context, string, string) (gateway.Channel, error) {
+	return gateway.Channel{}, nil
 }
 
-func (r *countingReader) Read(context.Context, string, int, string) ([]contracts.Message, error) {
+func (r *countingReader) Read(context.Context, string, int, string) ([]gateway.Message, error) {
 	r.reads.Add(1)
 	return nil, nil
 }

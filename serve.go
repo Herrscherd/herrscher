@@ -13,7 +13,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -149,10 +151,10 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 
 	withCompactionConfig(&opts, cfg)
 
-	if listErr := models.EnsureListed(ctx, contracts.Default.Backends()); listErr != nil {
+	if listErr := models.EnsureListed(ctx, plugin.Default.Backends()); listErr != nil {
 		slog.Warn("no model listed yet", "err", listErr)
 	}
-	stopModels := models.Start(ctx, contracts.Default.Backends())
+	stopModels := models.Start(ctx, plugin.Default.Backends())
 	defer stopModels()
 	restoreLog, err := captureDaemonLog(*parsed.state)
 	if err != nil {
@@ -194,7 +196,7 @@ func gatewayNotices(ctx context.Context, hub gatewayStatus, emit func(clitext.Ke
 
 type startedGateways struct {
 	gws      []host.Deps
-	closers  []contracts.Gateway
+	closers  []gateway.Gateway
 	commands plugincmd.Collected
 	live     func() []host.Deps
 }
@@ -204,7 +206,7 @@ func startGateways(ctx context.Context, messages *clitext.Messages, lang i18n.La
 }
 
 func buildConfiguredHub(ctx context.Context) (*gateways.Hub, error) {
-	return gateways.Build(ctx, contracts.Default.Gateways(), os.Getenv)
+	return gateways.Build(ctx, plugin.Default.Gateways(), os.Getenv)
 }
 
 func reportGatewayLine(stderr io.Writer, line string) {
@@ -241,7 +243,7 @@ func liveGateways(hub *gateways.Hub) func() []host.Deps {
 	return func() []host.Deps {
 		sets := hubGateways(hub)
 		for idx := range sets {
-			sets[idx].Gateway = contracts.Degrade(sets[idx].Gateway)
+			sets[idx].Gateway = gateway.Degrade(sets[idx].Gateway)
 		}
 		return sets
 	}
@@ -257,17 +259,17 @@ func hubGateways(hub *gateways.Hub) []host.Deps {
 	return sets
 }
 
-func runHub(ctx context.Context, messages *clitext.Messages, gws []host.Deps, closers []contracts.Gateway, opts host.Options) error {
+func runHub(ctx context.Context, messages *clitext.Messages, gws []host.Deps, closers []gateway.Gateway, opts host.Options) error {
 	return host.RunHub(ctx, messages, gws, closers, opts)
 }
 
-func bindGateways(sets []host.Deps) ([]host.Deps, []contracts.Gateway, plugincmd.Collected) {
+func bindGateways(sets []host.Deps) ([]host.Deps, []gateway.Gateway, plugincmd.Collected) {
 	commands := plugincmd.Collect(sets)
 	gws := make([]host.Deps, 0, len(sets))
-	closers := make([]contracts.Gateway, 0, len(sets))
+	closers := make([]gateway.Gateway, 0, len(sets))
 	for _, set := range sets {
 		closers = append(closers, set.Gateway)
-		set.Gateway = contracts.Degrade(set.Gateway)
+		set.Gateway = gateway.Degrade(set.Gateway)
 		gws = append(gws, set)
 	}
 	return gws, closers, commands
@@ -283,7 +285,7 @@ func loadOperator(messages *clitext.Messages) (config.Config, language.Languages
 }
 
 func defaultCommand(messages *clitext.Messages, lang i18n.Language, configured string) (string, error) {
-	command, err := backends.DefaultCommand(configured, backends.Preferred(), contracts.Default.Backends())
+	command, err := backends.DefaultCommand(configured, backends.Preferred(), plugin.Default.Backends())
 	if err != nil {
 		return "", errortext.Localize(messages, lang, err)
 	}
@@ -450,7 +452,7 @@ type builtGateways struct {
 }
 
 func buildGateways(ctx context.Context) builtGateways {
-	hub, err := gateways.Build(ctx, contracts.Default.Gateways(), os.Getenv)
+	hub, err := gateways.Build(ctx, plugin.Default.Gateways(), os.Getenv)
 	if err != nil {
 		return builtGateways{}
 	}

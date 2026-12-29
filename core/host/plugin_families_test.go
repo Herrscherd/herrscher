@@ -9,7 +9,11 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -18,25 +22,25 @@ import (
 	"github.com/Herrscherd/herrscher/core/plugincmd"
 )
 
-func mustName(t *testing.T, text string) contracts.Name {
+func mustName(t *testing.T, text string) command.Name {
 	t.Helper()
-	name, err := contracts.ParseName(text)
+	name, err := command.ParseName(text)
 	if err != nil {
 		t.Fatalf("name %q: %v", text, err)
 	}
 	return name
 }
 
-func noopRun(context.Context, contracts.Input) (contracts.Result, error) {
+func noopRun(context.Context, command.Input) (contracts.Result, error) {
 	return contracts.DataResult("ok"), nil
 }
 
-func memoryPlugin(factory contracts.MemoryCommands) contracts.Plugin {
-	return contracts.Plugin{Manifest: contracts.Manifest{Kind: "memory-plugin", Category: contracts.CategoryOrchestrator}, MemoryCommands: factory}
+func memoryPlugin(factory plugin.MemoryCommands) plugin.Plugin {
+	return plugin.Plugin{Manifest: contracts.Manifest{Kind: "memory-plugin", Category: contracts.CategoryOrchestrator}, MemoryCommands: factory}
 }
 
-func memoryPluginOf(nodes ...contracts.FamilyNode) contracts.Plugin {
-	return memoryPlugin(func(contracts.MemoryLender) ([]contracts.FamilyNode, error) { return nodes, nil })
+func memoryPluginOf(nodes ...command.FamilyNode) plugin.Plugin {
+	return memoryPlugin(func(plugin.MemoryLender) ([]command.FamilyNode, error) { return nodes, nil })
 }
 
 func mountPlugins(t *testing.T, reg *cli.Registry, needs plugincmd.Needs) {
@@ -65,8 +69,8 @@ func skillApproveHub(t *testing.T, st *state.State) *hub {
 	if err := reg.MountNative(skills); err != nil {
 		t.Fatalf("mount skill family: %v", err)
 	}
-	approve := contracts.Family(mustName(t, "skill"), contracts.RoleOperator, contracts.Leaf(mustName(t, "approve"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection))
-	mountPlugins(t, reg, plugincmd.Needs{Plugins: []contracts.Plugin{memoryPluginOf(approve)}, Lend: memorylink.Lend(memorylink.NewLocal(clitext.NewMessages()))})
+	approve := command.Family(mustName(t, "skill"), contracts.RoleOperator, command.Leaf(mustName(t, "approve"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection))
+	mountPlugins(t, reg, plugincmd.Needs{Plugins: []plugin.Plugin{memoryPluginOf(approve)}, Lend: memorylink.Lend(memorylink.NewLocal(clitext.NewMessages()))})
 	return testHub(t, hubNeeds{store: st, reg: reg})
 }
 
@@ -95,7 +99,7 @@ func TestAPluginSkillApproveIsAdmittedToAnOperator(t *testing.T) {
 	}
 }
 
-func memoryKindHub(t *testing.T, st *state.State, cmds ...contracts.Command) *hub {
+func memoryKindHub(t *testing.T, st *state.State, cmds ...command.Command) *hub {
 	t.Helper()
 	reg := memoryRegistry(t)
 	mountPlugins(t, reg, plugincmd.Needs{Gateways: gatewayFamiliesOf(t, "memory", cmds...)})
@@ -111,7 +115,7 @@ func TestAGatewayOfKindMemoryMountsIntoTheOpenMemoryFamily(t *testing.T) {
 
 func TestAMemoryAdminLeafWithAccessIsRefusedToASession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "agent"}}, map[string]string{"session:revue": "steward"})
-	sync := contracts.Leaf(mustName(t, "sync"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection)
+	sync := command.Leaf(mustName(t, "sync"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection)
 	h := memoryKindHub(t, st, sync)
 	for _, session := range []string{"revue", "agent"} {
 		if _, err := h.door.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), []string{"memory", "sync"}); err == nil {
@@ -122,7 +126,7 @@ func TestAMemoryAdminLeafWithAccessIsRefusedToASession(t *testing.T) {
 
 func TestAMemoryLeafWithAccessIsAdmittedToAnOperator(t *testing.T) {
 	st := authzState(t, nil, map[string]string{"chat:1": "operator"})
-	sync := contracts.Leaf(mustName(t, "sync"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection)
+	sync := command.Leaf(mustName(t, "sync"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection)
 	h := memoryKindHub(t, st, sync)
 	ctx := authz.WithPrincipal(context.Background(), authz.Principal{ID: "chat:1"})
 	if _, err := h.door.authorize(ctx, []string{"memory", "sync"}); err != nil {
@@ -130,16 +134,16 @@ func TestAMemoryLeafWithAccessIsAdmittedToAnOperator(t *testing.T) {
 	}
 }
 
-func pluginReadLeaf(t *testing.T, name string) contracts.Command {
+func pluginReadLeaf(t *testing.T, name string) command.Command {
 	t.Helper()
-	return contracts.Leaf(mustName(t, name), contracts.EffectRead, keyedRun).Access(contracts.ResourceConnection)
+	return command.Leaf(mustName(t, name), contracts.EffectRead, keyedRun).Access(contracts.ResourceConnection)
 }
 
 func TestAGatewayVerbDeclaringItsAccessRunsForAStewardAndAnAgent(t *testing.T) {
 	channel := mustName(t, "channel")
-	post := contracts.Leaf(mustName(t, "post"), contracts.EffectRead, keyedRun).Access(contracts.ResourceFolder)
+	post := command.Leaf(mustName(t, "post"), contracts.EffectRead, keyedRun).Access(contracts.ResourceFolder)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	mountPlugins(t, reg, plugincmd.Needs{Gateways: gatewayFamiliesOf(t, "alpha", contracts.Group(channel, post))})
+	mountPlugins(t, reg, plugincmd.Needs{Gateways: gatewayFamiliesOf(t, "alpha", command.Group(channel, post))})
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "agent"}}, map[string]string{"session:revue": "steward"})
 	h := testHub(t, hubNeeds{store: st, reg: reg})
 	for _, session := range []string{"revue", "agent"} {
@@ -150,19 +154,19 @@ func TestAGatewayVerbDeclaringItsAccessRunsForAStewardAndAnAgent(t *testing.T) {
 }
 
 func TestPluginMemoryVerbsRunAgainstTheFirstMemory(t *testing.T) {
-	mem := useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
-	var received contracts.Memory
-	plugin := memoryPlugin(func(lend contracts.MemoryLender) ([]contracts.FamilyNode, error) {
-		run := func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			return lend(ctx, func(m contracts.Memory) (contracts.Result, error) {
+	mem := useFakeMemory(t, &fakeMemory{nodes: make(map[string]memory.Node)})
+	var received memory.Memory
+	declared := memoryPlugin(func(lend plugin.MemoryLender) ([]command.FamilyNode, error) {
+		run := func(ctx context.Context, _ command.Input) (contracts.Result, error) {
+			return lend(ctx, func(m memory.Memory) (contracts.Result, error) {
 				received = m
 				return contracts.Result{}, nil
 			})
 		}
-		return []contracts.FamilyNode{contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, run).Access(contracts.ResourceConnection))}, nil
+		return []command.FamilyNode{command.Family(mustName(t, "memory"), contracts.RoleOperator, command.Leaf(mustName(t, "probe"), contracts.EffectRead, run).Access(contracts.ResourceConnection))}, nil
 	})
 	reg := memoryRegistry(t)
-	mountPlugins(t, reg, plugincmd.Needs{Plugins: []contracts.Plugin{plugin}, Lend: memorylink.Lend(memorylink.NewLocal(clitext.NewMessages()))})
+	mountPlugins(t, reg, plugincmd.Needs{Plugins: []plugin.Plugin{declared}, Lend: memorylink.Lend(memorylink.NewLocal(clitext.NewMessages()))})
 	if _, err := reg.Dispatch(context.Background(), []string{"memory", "probe"}); err != nil {
 		t.Fatalf("dispatch: %v", err)
 	}
@@ -182,15 +186,15 @@ func (e unexpectedNoticeError) Notice() contracts.Notice {
 }
 
 func TestAPluginMemoryVerbFailureReachesTheFrenchNotice(t *testing.T) {
-	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
-	failing := func(context.Context, contracts.Input) (contracts.Result, error) {
+	useFakeMemory(t, &fakeMemory{nodes: make(map[string]memory.Node)})
+	failing := func(context.Context, command.Input) (contracts.Result, error) {
 		return contracts.Result{}, unexpectedNoticeError{cause: errors.New("store locked")}
 	}
-	plugin := memoryPlugin(func(contracts.MemoryLender) ([]contracts.FamilyNode, error) {
-		return []contracts.FamilyNode{contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, failing).Access(contracts.ResourceConnection))}, nil
+	declared := memoryPlugin(func(plugin.MemoryLender) ([]command.FamilyNode, error) {
+		return []command.FamilyNode{command.Family(mustName(t, "memory"), contracts.RoleOperator, command.Leaf(mustName(t, "probe"), contracts.EffectRead, failing).Access(contracts.ResourceConnection))}, nil
 	})
 	reg := memoryRegistry(t)
-	mountPlugins(t, reg, plugincmd.Needs{Plugins: []contracts.Plugin{plugin}, Lend: memorylink.Lend(memorylink.NewLocal(clitext.NewMessages()))})
+	mountPlugins(t, reg, plugincmd.Needs{Plugins: []plugin.Plugin{declared}, Lend: memorylink.Lend(memorylink.NewLocal(clitext.NewMessages()))})
 	_, err := reg.Dispatch(context.Background(), []string{"memory", "probe"})
 	if err == nil {
 		t.Fatal("the failing plugin verb returned no error")
@@ -200,13 +204,13 @@ func TestAPluginMemoryVerbFailureReachesTheFrenchNotice(t *testing.T) {
 	}
 }
 
-func buildRegistryWithConnectors(t *testing.T, warnings io.Writer, connectors []*contracts.Connector, plugins []contracts.Plugin, commands plugincmd.Collected) (*cli.Registry, *hostEngines, error) {
+func buildRegistryWithConnectors(t *testing.T, warnings io.Writer, connectors []*connector.Connector, plugins []plugin.Plugin, commands plugincmd.Collected) (*cli.Registry, *hostEngines, error) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	for index := range plugins {
-		contracts.Default.Register(plugins[index])
+		plugin.Default.Register(plugins[index])
 	}
 	ctx := t.Context()
 	dir := t.TempDir()

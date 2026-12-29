@@ -5,10 +5,11 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestTheEnabledFactFollowsTheConfigAndIsAbsentWhenUnknown(t *testing.T) {
-	plugin := contracts.Plugin{Manifest: contracts.Manifest{Kind: "cedar"}}
+	declared := plugin.Plugin{Manifest: contracts.Manifest{Kind: "cedar"}}
 	unreadable := errors.New("config unreadable")
 	cases := []struct {
 		name    string
@@ -23,7 +24,7 @@ func TestTheEnabledFactFollowsTheConfigAndIsAbsentWhenUnknown(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			suite := New(Needs{BackendEnabled: tc.needs})
-			got := suite.backendFacts(plugin, contracts.ProbeReport{}, func(string) string { return "" })
+			got := suite.backendFacts(declared, contracts.ProbeReport{}, func(string) string { return "" })
 			switch {
 			case tc.enabled == nil && got.Enabled != nil:
 				t.Fatalf("enabled = %v, want it absent", *got.Enabled)

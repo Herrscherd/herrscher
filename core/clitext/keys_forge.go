@@ -1,6 +1,8 @@
 package clitext
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	"github.com/Herrscherd/herrscher-contracts/forge"
+)
 
 const (
 	forgeSourceSaved      = "cli.forge.source.saved"
@@ -35,34 +37,34 @@ func forgeKeys() map[Key][]string {
 }
 
 // ForgeSourceKey returns the key of the word that names source in a sentence.
-func ForgeSourceKey(source contracts.TokenSource) Key {
+func ForgeSourceKey(source forge.TokenSource) Key {
 	switch source {
-	case contracts.TokenSourceSaved:
+	case forge.TokenSourceSaved:
 		return forgeSourceSaved
-	case contracts.TokenSourceApp:
+	case forge.TokenSourceApp:
 		return forgeSourceApp
-	case contracts.TokenSourceEnv:
+	case forge.TokenSourceEnv:
 		return forgeSourceEnv
-	case contracts.TokenSourceCLI:
+	case forge.TokenSourceCLI:
 		return forgeSourceCLI
 	}
 	return forgeSourceUnknown
 }
 
 // ForgePermissionKey returns the key of the word that names permission in a sentence.
-func ForgePermissionKey(permission contracts.RepoPermission) Key {
+func ForgePermissionKey(permission forge.RepoPermission) Key {
 	switch permission {
-	case contracts.PermissionNone:
+	case forge.PermissionNone:
 		return forgePermissionNone
-	case contracts.PermissionRead:
+	case forge.PermissionRead:
 		return forgePermissionRead
-	case contracts.PermissionTriage:
+	case forge.PermissionTriage:
 		return forgePermissionTriage
-	case contracts.PermissionWrite:
+	case forge.PermissionWrite:
 		return forgePermissionWrite
-	case contracts.PermissionMaintain:
+	case forge.PermissionMaintain:
 		return forgePermissionMaint
-	case contracts.PermissionAdmin:
+	case forge.PermissionAdmin:
 		return forgePermissionAdmin
 	}
 	return forgePermissionUnkn

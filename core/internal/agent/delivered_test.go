@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/declaration"
 )
@@ -19,10 +19,10 @@ const (
 	deliveredSharedTxt = "shared text"
 )
 
-func declareDelivered(t *testing.T, kind string, owned contracts.OwnedPaths) {
+func declareDelivered(t *testing.T, kind string, owned backend.OwnedPaths) {
 	t.Helper()
 	if _, declared := declaration.Of(kind); !declared {
-		backendfixture.DeclareOwned(&contracts.Default, kind, owned)
+		backendfixture.DeclareOwned(&plugin.Default, kind, owned)
 	}
 }
 
@@ -53,7 +53,7 @@ func rowsByPath(t *testing.T, rows []Delivery) map[string]Delivery {
 
 func TestDeliveredListsTheWorktreePathsOfTheBackendSortedByPath(t *testing.T) {
 	const kind = "delivered-sorted"
-	declareDelivered(t, kind, contracts.OwnedPaths{Worktree: []string{"zeta.txt", "alpha.txt", "mid/beta.txt"}})
+	declareDelivered(t, kind, backend.OwnedPaths{Worktree: []string{"zeta.txt", "alpha.txt", "mid/beta.txt"}})
 	roster, store := deliveredRoster(t)
 	createDelivered(t, store, kind)
 	rows, err := roster.Delivered(t.Context(), "rin")
@@ -71,7 +71,7 @@ func TestDeliveredListsTheWorktreePathsOfTheBackendSortedByPath(t *testing.T) {
 
 func TestDeliveredSourcesTheSoulFileAndIncludesTheSharedTextOnlyWhenItExists(t *testing.T) {
 	const kind = "delivered-soul"
-	declareDelivered(t, kind, contracts.OwnedPaths{
+	declareDelivered(t, kind, backend.OwnedPaths{
 		Worktree:    []string{deliveredSoulName, userFile, "data.txt"},
 		Overwritten: []string{deliveredSoulName, userFile},
 	})
@@ -105,7 +105,7 @@ func TestDeliveredSourcesTheSoulFileAndIncludesTheSharedTextOnlyWhenItExists(t *
 
 func TestDeliveredOmitsTheSourceWhenNoMarkdownFileCarriesTheSoul(t *testing.T) {
 	const kind = "delivered-no-soul"
-	declareDelivered(t, kind, contracts.OwnedPaths{Worktree: []string{"config.toml", "hook.json"}})
+	declareDelivered(t, kind, backend.OwnedPaths{Worktree: []string{"config.toml", "hook.json"}})
 	roster, store := deliveredRoster(t)
 	createDelivered(t, store, kind)
 	rows, err := roster.Delivered(t.Context(), "rin")
@@ -121,9 +121,9 @@ func TestDeliveredOmitsTheSourceWhenNoMarkdownFileCarriesTheSoul(t *testing.T) {
 
 func TestDeliveredNamesTheReadersOfAPathOnlyWhenTwoBackendsReadIt(t *testing.T) {
 	const kindOne, kindTwo = "delivered-reader-one", "delivered-reader-two"
-	shared := contracts.OwnedPaths{Worktree: []string{deliveredShared, "only-one.txt"}, Overwritten: []string{deliveredShared}}
+	shared := backend.OwnedPaths{Worktree: []string{deliveredShared, "only-one.txt"}, Overwritten: []string{deliveredShared}}
 	declareDelivered(t, kindOne, shared)
-	declareDelivered(t, kindTwo, contracts.OwnedPaths{Worktree: []string{deliveredShared}, Overwritten: []string{deliveredShared}})
+	declareDelivered(t, kindTwo, backend.OwnedPaths{Worktree: []string{deliveredShared}, Overwritten: []string{deliveredShared}})
 	roster, store := deliveredRoster(t)
 	createDelivered(t, store, kindOne)
 	rows, err := roster.Delivered(t.Context(), "rin")
@@ -141,7 +141,7 @@ func TestDeliveredNamesTheReadersOfAPathOnlyWhenTwoBackendsReadIt(t *testing.T) 
 
 func TestDeliveredGivesTheMCPServerCountOnlyOnTheMCPFile(t *testing.T) {
 	const kind = "delivered-mcp"
-	declareDelivered(t, kind, contracts.OwnedPaths{Worktree: []string{deliveredMCPFile, "plain.txt"}})
+	declareDelivered(t, kind, backend.OwnedPaths{Worktree: []string{deliveredMCPFile, "plain.txt"}})
 	roster, store := deliveredRoster(t)
 	createDelivered(t, store, kind)
 	rows, err := roster.Delivered(t.Context(), "rin")
@@ -159,9 +159,9 @@ func TestDeliveredGivesTheMCPServerCountOnlyOnTheMCPFile(t *testing.T) {
 
 func TestDeliveredGivesThePermissionModeOnlyOnTheSettingsFile(t *testing.T) {
 	const kind = "delivered-permission"
-	declareDelivered(t, kind, contracts.OwnedPaths{
+	declareDelivered(t, kind, backend.OwnedPaths{
 		Worktree: []string{settingsFile, "other.json"},
-		Merged: []contracts.MergedFile{
+		Merged: []backend.MergedFile{
 			{Path: settingsFile, Lists: []string{"permissions.allow"}},
 			{Path: "other.json", Lists: []string{"hooks"}},
 		},

@@ -15,6 +15,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -30,7 +31,7 @@ func countedRemoteMemory(t *testing.T, natsURL string) countedDials {
 	resolver.announceKey = testAnnounceKey(t)
 	resolver.settle = quickSettle
 	var dials atomic.Int32
-	resolver.dialMemory = func(ctx context.Context) (contracts.Memory, error) {
+	resolver.dialMemory = func(ctx context.Context) (memory.Memory, error) {
 		dials.Add(1)
 		return resolver.dialRemoteMemoryOnce(ctx)
 	}
@@ -51,7 +52,7 @@ func unreachableRemoteMemory(t *testing.T, cause error) *Remote {
 	t.Helper()
 	resolver := testResolver(t, true, "")
 	resolver.retryAttempts = 1
-	resolver.dialMemory = func(context.Context) (contracts.Memory, error) { return nil, cause }
+	resolver.dialMemory = func(context.Context) (memory.Memory, error) { return nil, cause }
 	return remoteMemoryOf(resolver)
 }
 
@@ -100,7 +101,7 @@ func TestARestartedRemoteMemoryIsReachedAtItsNewAddress(t *testing.T) {
 	borrowOnce(t, remote)
 
 	stop()
-	restarted := &fakeMemory{nodes: map[string]contracts.Node{"skill/after": {Key: "skill/after", Kind: contracts.KindSkill}}}
+	restarted := &fakeMemory{nodes: map[string]memory.Node{"skill/after": {Key: "skill/after", Kind: memory.KindSkill}}}
 	t.Cleanup(announceMemory(t, natsURL, restarted))
 
 	if got := borrowOnce(t, remote); got != "skill/after" {
@@ -135,10 +136,10 @@ func TestADroppedConnectionClosesAfterItsLastBorrower(t *testing.T) {
 func TestAMemoryThatDoesNotAnswerIsDialledAgain(t *testing.T) {
 	registerLocalMemoryTrap(t)
 	silent := &silentMemory{closeGuardMemory: newCloseGuardMemory()}
-	offered := []contracts.Memory{silent, remoteVault()}
+	offered := []memory.Memory{silent, remoteVault()}
 	resolver := testResolver(t, true, "")
 	resolver.sleep = func(time.Duration) <-chan time.Time { return time.After(0) }
-	resolver.dialMemory = func(context.Context) (contracts.Memory, error) {
+	resolver.dialMemory = func(context.Context) (memory.Memory, error) {
 		mem := offered[0]
 		offered = offered[1:]
 		return mem, nil
@@ -155,8 +156,8 @@ type silentMemory struct {
 	*closeGuardMemory
 }
 
-func (*silentMemory) Recall(context.Context, string, int) (contracts.Subgraph, error) {
-	return contracts.Subgraph{}, status.Error(codes.Unavailable, "connection refused")
+func (*silentMemory) Recall(context.Context, string, int) (memory.Subgraph, error) {
+	return memory.Subgraph{}, status.Error(codes.Unavailable, "connection refused")
 }
 
 func TestBorrowersWaitingOnTheSameDialShareItsFailure(t *testing.T) {
@@ -165,7 +166,7 @@ func TestBorrowersWaitingOnTheSameDialShareItsFailure(t *testing.T) {
 		var dials atomic.Int32
 		resolver := testResolver(t, true, "")
 		resolver.retryAttempts = 1
-		resolver.dialMemory = func(context.Context) (contracts.Memory, error) {
+		resolver.dialMemory = func(context.Context) (memory.Memory, error) {
 			dials.Add(1)
 			time.Sleep(time.Second)
 			return nil, errors.New("nobody announced a memory")
@@ -193,8 +194,8 @@ func TestBorrowersWaitingOnTheSameDialShareItsFailure(t *testing.T) {
 func TestACallCutByTheRemoteMemoryIsToldInBothLanguages(t *testing.T) {
 	registerLocalMemoryTrap(t)
 	resolver := testResolver(t, true, "")
-	resolver.dialMemory = func(context.Context) (contracts.Memory, error) { return remoteVault(), nil }
-	_, err := Lend(remoteMemoryOf(resolver))(t.Context(), func(contracts.Memory) (contracts.Result, error) {
+	resolver.dialMemory = func(context.Context) (memory.Memory, error) { return remoteVault(), nil }
+	_, err := Lend(remoteMemoryOf(resolver))(t.Context(), func(memory.Memory) (contracts.Result, error) {
 		return contracts.Result{}, status.Error(codes.Unavailable, "transport is closing")
 	})
 	for lang, want := range map[i18n.Language]string{i18n.English: "stopped answering", i18n.French: "a cessé de répondre"} {

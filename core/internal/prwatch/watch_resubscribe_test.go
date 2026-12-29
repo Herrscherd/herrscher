@@ -4,12 +4,12 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 func TestClosedFeedIsSubscribedAgainWithoutAnError(t *testing.T) {
 	clock := newFakeClock()
-	feed := &fakeFeed{clock: clock, signals: make(chan contracts.PullRequestSignal)}
+	feed := &fakeFeed{clock: clock, signals: make(chan forge.PullRequestSignal)}
 	reader := newFakeReader(clock, reply{pull: open("r1")})
 	store := &fakeStore{}
 	policy := testPolicy(time.Minute)
@@ -23,7 +23,7 @@ func TestClosedFeedIsSubscribedAgainWithoutAnError(t *testing.T) {
 	if pause != time.Second {
 		t.Fatalf("pause after a closed feed = %v, want the first backoff step", pause)
 	}
-	feed.replaceSignals(make(chan contracts.PullRequestSignal))
+	feed.replaceSignals(make(chan forge.PullRequestSignal))
 	clock.advance(pause)
 	clock.awaitArm(t)
 	if got := len(feed.subscriptions()); got != 2 {

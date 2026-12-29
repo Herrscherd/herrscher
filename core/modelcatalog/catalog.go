@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/declaration"
 )
 
@@ -42,25 +42,25 @@ const (
 // No model is written in the code, so a wrong answer of one vendor never stops
 // the daemon: an invalid list is discarded, and an ID two backends serve goes
 // to the first registered one.
-func Offered(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources) []Entry {
+func Offered(plugins []plugin.Plugin, policy contracts.RoutePolicy, sources Sources) []Entry {
 	return withoutHidden(buildCatalog(plugins, policy, sources, contracts.SelectableModels), sources.hidden)
 }
 
 // Known is Offered that keeps the hidden models, each marked Hidden, since they still resolve.
-func Known(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources) []Entry {
+func Known(plugins []plugin.Plugin, policy contracts.RoutePolicy, sources Sources) []Entry {
 	return buildCatalog(plugins, policy, sources, contracts.FilterModels)
 }
 
 type modelView func(models []contracts.ModelSpec, policy contracts.RoutePolicy) []contracts.ModelSpec
 
-func buildCatalog(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, view modelView) []Entry {
+func buildCatalog(plugins []plugin.Plugin, policy contracts.RoutePolicy, sources Sources, view modelView) []Entry {
 	owner := make(map[string]string)
 	out := []Entry{}
 	for idx := range plugins {
-		plugin := &plugins[idx]
-		kind := plugin.Manifest.Kind
+		registered := &plugins[idx]
+		kind := registered.Manifest.Kind
 		offered := view(servedModels(kind, policy, sources, owner), policy)
-		declared := checkDeclaration(plugin, offered, sources.notices)
+		declared := checkDeclaration(registered, offered, sources.notices)
 		for position := range offered {
 			entry := sources.entryOf(kind, declared.textsOf(offered[position]))
 			entry.Maker = declared.maker
@@ -82,10 +82,10 @@ type checkedDeclaration struct {
 	textsValid    bool
 }
 
-func checkDeclaration(plugin *contracts.Plugin, models []contracts.ModelSpec, notices *onceNotices) checkedDeclaration {
-	kind := plugin.Manifest.Kind
+func checkDeclaration(registered *plugin.Plugin, models []contracts.ModelSpec, notices *onceNotices) checkedDeclaration {
+	kind := registered.Manifest.Kind
 	checked := checkedDeclaration{textsValid: true}
-	if facts, err := declaration.ReadManifestFacts(plugin.Manifest); err != nil {
+	if facts, err := declaration.ReadManifestFacts(registered.Manifest); err != nil {
 		if notices.first("facts " + kind + " " + err.Error()) {
 			slog.Warn("backend maker or access rejected, not served", "vendor", kind, "err", err)
 		}
@@ -93,7 +93,7 @@ func checkDeclaration(plugin *contracts.Plugin, models []contracts.ModelSpec, no
 		checked.maker = facts.Maker
 		checked.access = facts.Access
 	}
-	if err := contracts.ValidateModelTexts(plugin.Catalog, models); err != nil {
+	if err := plugin.ValidateModelTexts(registered.Catalog, models); err != nil {
 		checked.textsValid = false
 		if notices.first("texts " + kind + " " + err.Error()) {
 			slog.Warn("model descriptions rejected, not served", "vendor", kind, "err", err)
@@ -161,7 +161,7 @@ func withoutHidden(entries []Entry, hidden map[string]bool) []Entry {
 // policy. A model the policy excludes is NOT FOUND, not merely hidden: a
 // persisted session naming it fails to resume, which is the intended
 // behavior when a public build inherits internal state.
-func Lookup(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, modelID string) (Entry, error) {
+func Lookup(plugins []plugin.Plugin, policy contracts.RoutePolicy, sources Sources, modelID string) (Entry, error) {
 	entry, err := lookup(plugins, policy, sources, modelID)
 	if err != nil {
 		return Entry{}, err
@@ -172,7 +172,7 @@ func Lookup(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources So
 	return entry, nil
 }
 
-func lookup(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, modelID string) (Entry, error) {
+func lookup(plugins []plugin.Plugin, policy contracts.RoutePolicy, sources Sources, modelID string) (Entry, error) {
 	entry, err := find(Known(plugins, policy, sources), policy, modelID)
 	if unknown, ok := errors.AsType[*UnknownModelError](err); ok {
 		unknown.Logins = sources.PendingLogins(plugins, policy)
@@ -218,7 +218,7 @@ func ResolvePolicy(getenv func(string) string) contracts.RoutePolicy {
 }
 
 func servedModels(kind string, policy contracts.RoutePolicy, sources Sources, owner map[string]string) []contracts.ModelSpec {
-	models, err := contracts.PrepareDiscovered(kind, sources.discovered.modelsOf(kind))
+	models, err := plugin.PrepareDiscovered(kind, sources.discovered.modelsOf(kind))
 	if err != nil {
 		if sources.notices.first(err.Error()) {
 			slog.Warn("cached models rejected", "vendor", kind, "err", err)

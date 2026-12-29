@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -22,7 +23,7 @@ type useView struct {
 	NoLongerInherits bool   `json:"no_longer_inherits"`
 }
 
-func (c commands) activate(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) activate(ctx context.Context, input command.Input) (contracts.Result, error) {
 	change, err := c.useChangeOf(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -42,7 +43,7 @@ func (c commands) activate(ctx context.Context, input contracts.Input) (contract
 	return cli.Rendered(view, view.text), nil
 }
 
-func (c commands) useChangeOf(input contracts.Input) (skilllibrary.UseChange, error) {
+func (c commands) useChangeOf(input command.Input) (skilllibrary.UseChange, error) {
 	change := skilllibrary.UseChange{
 		Name:  strings.TrimSpace(cli.FirstOperand(input.Get(paramName), input.Rest)),
 		Agent: strings.TrimSpace(input.Get(paramAgent)),

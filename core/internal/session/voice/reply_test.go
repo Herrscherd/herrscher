@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func lastReply() contracts.Event {
@@ -19,18 +19,18 @@ func lastReply() contracts.Event {
 
 func TestAReplyIsShownBeforeItsFilesAreSent(t *testing.T) {
 	root := t.TempDir()
-	gateway := newFileScreen()
-	voice := voiceIn(t, setting{gateways: []contracts.Gateway{gateway}, root: root})
+	chatGateway := newFileScreen()
+	voice := voiceIn(t, setting{gateways: []gateway.Gateway{chatGateway}, root: root})
 
 	voice.Reply(t.Context(), lastReply(), frameWithPicture(t, root))
 
-	if !slices.Equal(gateway.calls, []string{"emit", "send"}) {
-		t.Fatalf("calls = %q, want the reply shown before its files", gateway.calls)
+	if !slices.Equal(chatGateway.calls, []string{"emit", "send"}) {
+		t.Fatalf("calls = %q, want the reply shown before its files", chatGateway.calls)
 	}
-	if !slices.Equal(gateway.texts, []string{""}) || !slices.Equal(gateway.names, []string{"a.png"}) {
-		t.Fatalf("sent texts %q and files %q, want the picture alone", gateway.texts, gateway.names)
+	if !slices.Equal(chatGateway.texts, []string{""}) || !slices.Equal(chatGateway.names, []string{"a.png"}) {
+		t.Fatalf("sent texts %q and files %q, want the picture alone", chatGateway.texts, chatGateway.names)
 	}
-	text := eventview.Of(gateway.events[0]).Text
+	text := eventview.Of(chatGateway.events[0]).Text
 	if !strings.HasPrefix(text, "hello") || !strings.Contains(text, "big.bin") || strings.Contains(text, "a.png") {
 		t.Fatalf("reply %q, want the reply and the name of the refused file only", text)
 	}
@@ -38,31 +38,31 @@ func TestAReplyIsShownBeforeItsFilesAreSent(t *testing.T) {
 
 func TestAReplyNamesTheFilesThatNoGatewayTakes(t *testing.T) {
 	root := t.TempDir()
-	gateway := &screen{kind: "oak"}
-	voice := voiceIn(t, setting{gateways: []contracts.Gateway{gateway}, root: root})
+	chatGateway := &screen{kind: "oak"}
+	voice := voiceIn(t, setting{gateways: []gateway.Gateway{chatGateway}, root: root})
 	frame := frameWithPicture(t, root)
 
 	shown := voice.Reply(t.Context(), lastReply(), frame)
 
-	if len(gateway.events) != 1 || len(voice.published) != 1 {
-		t.Fatalf("showed %d and published %d replies, want one of each", len(gateway.events), len(voice.published))
+	if len(chatGateway.events) != 1 || len(voice.published) != 1 {
+		t.Fatalf("showed %d and published %d replies, want one of each", len(chatGateway.events), len(voice.published))
 	}
-	for name, text := range map[string]string{"returned": eventview.Of(shown).Text, "shown": eventview.Of(gateway.events[0]).Text, "published": eventview.Of(voice.published[0]).Text} {
+	for name, text := range map[string]string{"returned": eventview.Of(shown).Text, "shown": eventview.Of(chatGateway.events[0]).Text, "published": eventview.Of(voice.published[0]).Text} {
 		requireNamesWithoutPath(t, name, text, frame)
 	}
 }
 
 func TestAReplySaidElsewhereNamesTheFilesThatStayBehind(t *testing.T) {
 	root := t.TempDir()
-	gateway := newFileScreen()
-	voice := voiceIn(t, setting{gateways: []contracts.Gateway{gateway}, root: root})
+	chatGateway := newFileScreen()
+	voice := voiceIn(t, setting{gateways: []gateway.Gateway{chatGateway}, root: root})
 	frame := frameWithPicture(t, root)
 	voice.Answer(fromElsewhere())
 
 	shown := voice.Reply(t.Context(), lastReply(), frame)
 
-	if len(gateway.calls) != 0 {
-		t.Fatalf("the gateway got %q, want nothing of a reply said elsewhere", gateway.calls)
+	if len(chatGateway.calls) != 0 {
+		t.Fatalf("the gateway got %q, want nothing of a reply said elsewhere", chatGateway.calls)
 	}
 	if len(voice.published) != 1 || eventview.Of(voice.published[0]).Text != eventview.Of(shown).Text {
 		t.Fatalf("published %+v, want the reply as returned", voice.published)
@@ -81,31 +81,31 @@ func TestAReplySaidElsewhereWithoutFilesIsUnchanged(t *testing.T) {
 
 func TestAReplyChecksItsFilesAgainBeforeItSendsThem(t *testing.T) {
 	root := t.TempDir()
-	gateway := newFileScreen()
-	voice := voiceIn(t, setting{gateways: []contracts.Gateway{gateway}, root: root})
+	chatGateway := newFileScreen()
+	voice := voiceIn(t, setting{gateways: []gateway.Gateway{chatGateway}, root: root})
 	frame := frameWithPicture(t, root)
 	swapForALinkOutside(t, frame.Files[0].Path)
 
 	voice.Reply(t.Context(), lastReply(), frame)
 
-	if len(gateway.names) != 0 {
-		t.Fatalf("sent %q, want the file swapped for a link refused", gateway.names)
+	if len(chatGateway.names) != 0 {
+		t.Fatalf("sent %q, want the file swapped for a link refused", chatGateway.names)
 	}
-	if !strings.Contains(eventview.Of(gateway.events[0]).Text, "a.png") {
-		t.Fatalf("reply %q does not name the refused file", eventview.Of(gateway.events[0]).Text)
+	if !strings.Contains(eventview.Of(chatGateway.events[0]).Text, "a.png") {
+		t.Fatalf("reply %q does not name the refused file", eventview.Of(chatGateway.events[0]).Text)
 	}
 }
 
 func TestFilesThatAGatewayDoesNotTakeAreNamedInAStatus(t *testing.T) {
 	root := t.TempDir()
-	gateway := newFileScreen()
-	gateway.fault = errors.New("gateway down")
-	voice := voiceIn(t, setting{gateways: []contracts.Gateway{gateway}, root: root})
+	chatGateway := newFileScreen()
+	chatGateway.fault = errors.New("gateway down")
+	voice := voiceIn(t, setting{gateways: []gateway.Gateway{chatGateway}, root: root})
 	frame := frameWithPicture(t, root)
 
 	voice.Reply(t.Context(), lastReply(), frame)
 
-	last := gateway.events[len(gateway.events)-1]
+	last := chatGateway.events[len(chatGateway.events)-1]
 	if last.Body.Type() != contracts.EventStatus || !strings.Contains(eventview.Of(last).Text, "a.png") || strings.Contains(eventview.Of(last).Text, frame.Dir) {
 		t.Fatalf("last event %+v, want a status that names a.png without its path", last)
 	}
@@ -113,14 +113,14 @@ func TestFilesThatAGatewayDoesNotTakeAreNamedInAStatus(t *testing.T) {
 
 func TestQuietHoursHoldWhatTheHostSaysOfTheFiles(t *testing.T) {
 	root := t.TempDir()
-	gateway := newFileScreen()
-	gateway.fault = errors.New("gateway down")
-	voice := voiceIn(t, setting{gateways: []contracts.Gateway{gateway}, root: root, quiet: true})
+	chatGateway := newFileScreen()
+	chatGateway.fault = errors.New("gateway down")
+	voice := voiceIn(t, setting{gateways: []gateway.Gateway{chatGateway}, root: root, quiet: true})
 
 	voice.Reply(t.Context(), lastReply(), frameWithPicture(t, root))
 
-	if len(gateway.events) != 1 || eventview.Of(gateway.events[0]).Text != "hello" {
-		t.Fatalf("the gateway got %+v during the quiet hours, want the bare reply", gateway.events)
+	if len(chatGateway.events) != 1 || eventview.Of(chatGateway.events[0]).Text != "hello" {
+		t.Fatalf("the gateway got %+v during the quiet hours, want the bare reply", chatGateway.events)
 	}
 	if !strings.Contains(eventview.Of(voice.published[0]).Text, "big.bin") {
 		t.Fatalf("published %q, want the refused file named: a publication is never held", eventview.Of(voice.published[0]).Text)

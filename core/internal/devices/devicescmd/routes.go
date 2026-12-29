@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 )
@@ -16,12 +16,12 @@ import (
 const RoutesName = "routes"
 
 // Routes returns the command that shows how a device reaches the daemon.
-func Routes(served devicelink.Routes) (contracts.LeafNode, error) {
-	name, err := contracts.ParseName(RoutesName)
+func Routes(served devicelink.Routes) (command.LeafNode, error) {
+	name, err := command.ParseName(RoutesName)
 	if err != nil {
-		return contracts.LeafNode{}, err
+		return command.LeafNode{}, err
 	}
-	return contracts.Leaf(name, contracts.EffectRead, func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+	return command.Leaf(name, contracts.EffectRead, func(_ context.Context, _ command.Input) (contracts.Result, error) {
 		return contracts.DataResult(routesView{Routes: served}), nil
 	}).Role(contracts.RoleViewer), nil
 }

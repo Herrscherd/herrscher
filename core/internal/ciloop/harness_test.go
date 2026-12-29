@@ -6,8 +6,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/ciloop"
@@ -65,7 +65,7 @@ func newHarnessOn(t *testing.T, st *state.State) *harness {
 			h.notices = append(h.notices, notice)
 			return true
 		},
-		Red: func(name string, _ contracts.PullRequest, red ciloop.Red) {
+		Red: func(name string, _ contractsforge.PullRequest, red ciloop.Red) {
 			h.red = append(h.red, name)
 			h.reds = append(h.reds, red)
 		},
@@ -92,19 +92,19 @@ func (h *harness) keep(task string) bool {
 	return h.accept
 }
 
-func (h *harness) pull(head string, checks contracts.ChecksState) contracts.PullRequest {
+func (h *harness) pull(head string, checks contracts.ChecksState) contractsforge.PullRequest {
 	h.t.Helper()
 	return forgefake.PullAt(h.t, head, checks)
 }
 
-func (h *harness) record(pull contracts.PullRequest) {
+func (h *harness) record(pull contractsforge.PullRequest) {
 	h.t.Helper()
 	if err := h.st.RefreshPullRequest(session, forge.NewPullRequestRecord(forgefake.Number, pull)); err != nil {
 		h.t.Fatal(err)
 	}
 }
 
-func (h *harness) observe(pull contracts.PullRequest) {
+func (h *harness) observe(pull contractsforge.PullRequest) {
 	h.t.Helper()
 	h.record(pull)
 	h.loop.Observe(h.t.Context(), session, h.client, pull)

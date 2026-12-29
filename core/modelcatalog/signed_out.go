@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/envx"
 )
 
@@ -29,7 +30,7 @@ func joinLogins(logins []PendingLogin) string {
 }
 
 // PendingLogins lists the backends that serve no model until their login command runs.
-func (s Sources) PendingLogins(plugins []contracts.Plugin, policy contracts.RoutePolicy) []PendingLogin {
+func (s Sources) PendingLogins(plugins []plugin.Plugin, policy contracts.RoutePolicy) []PendingLogin {
 	signedOut := signedOutPlugins(s.discovered, plugins, policy)
 	logins := make([]PendingLogin, 0, len(signedOut))
 	for idx := range signedOut {
@@ -40,12 +41,12 @@ func (s Sources) PendingLogins(plugins []contracts.Plugin, policy contracts.Rout
 	return logins
 }
 
-func signedOutPlugins(cache snapshot, plugins []contracts.Plugin, policy contracts.RoutePolicy) []contracts.Plugin {
+func signedOutPlugins(cache snapshot, plugins []plugin.Plugin, policy contracts.RoutePolicy) []plugin.Plugin {
 	if !policy.Allows(contracts.RouteNative) {
 		return nil
 	}
 	asked := discoverySettings{vendors: vendorSetting(envx.Getenv(envModelsDiscover))}
-	var signedOut []contracts.Plugin
+	var signedOut []plugin.Plugin
 	for idx := range plugins {
 		kind := plugins[idx].Manifest.Kind
 		if plugins[idx].Discover != nil && asked.enabled(kind) && cache.Vendors[kind].SignedOut {
@@ -55,16 +56,16 @@ func signedOutPlugins(cache snapshot, plugins []contracts.Plugin, policy contrac
 	return signedOut
 }
 
-func loginLine(plugin *contracts.Plugin) string {
-	if plugin.Declaration == nil {
+func loginLine(declared *plugin.Plugin) string {
+	if declared.Declaration == nil {
 		return ""
 	}
-	return strings.Join(plugin.Declaration.Login.Command, " ")
+	return strings.Join(declared.Declaration.Login.Command, " ")
 }
 
 func (e vendorDiscovery) signedOutAfter(err error) bool {
 	switch {
-	case errors.Is(err, contracts.ErrSignedOut):
+	case errors.Is(err, plugin.ErrSignedOut):
 		return true
 	case errors.Is(err, exec.ErrNotFound):
 		return false

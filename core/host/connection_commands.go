@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
@@ -35,7 +35,7 @@ func mountConnectionFamily(reg *cli.Registry, family connectionFamily) error {
 	return reg.MountNative(node)
 }
 
-func (f connectionFamily) node() (contracts.FamilyNode, error) {
+func (f connectionFamily) node() (command.FamilyNode, error) {
 	rights := connectionview.Rights(f.store)
 	return connectioncmd.Family(connectioncmd.Needs{
 		Registry: connection.NewRegistry(connection.RegistryNeeds{

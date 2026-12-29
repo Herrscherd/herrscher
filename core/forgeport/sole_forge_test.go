@@ -6,20 +6,22 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
-func registerForges(t *testing.T, plugins ...contracts.Plugin) {
+func registerForges(t *testing.T, plugins ...plugin.Plugin) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	for i := range plugins {
-		contracts.Register(plugins[i])
+		plugin.Register(plugins[i])
 	}
 }
 
-func forgePlugin(kind string, declaration *contracts.ForgeDeclaration, factory contracts.ForgeFactory) contracts.Plugin {
-	return contracts.Plugin{
+func forgePlugin(kind string, declaration *forge.Declaration, factory plugin.ForgeFactory) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest:         contracts.Manifest{Kind: kind, Category: contracts.CategoryForge},
 		ForgeDeclaration: declaration,
 		Forge:            factory,
@@ -27,7 +29,7 @@ func forgePlugin(kind string, declaration *contracts.ForgeDeclaration, factory c
 }
 
 func TestSoleForgeDescribesTheOnlyForgeRegistered(t *testing.T) {
-	declaration := &contracts.ForgeDeclaration{IdentityKey: "one.user"}
+	declaration := &forge.Declaration{IdentityKey: "one.user"}
 	registerForges(t, forgePlugin("one", declaration, nil))
 
 	if Family() != "one" {
@@ -44,8 +46,8 @@ func TestSoleForgeDescribesTheOnlyForgeRegistered(t *testing.T) {
 func TestSeveralForgesAnswerNoFamilyNoDeclarationAndNoHost(t *testing.T) {
 	registerForges(
 		t,
-		forgePlugin("one", &contracts.ForgeDeclaration{IdentityKey: "one.user"}, nil),
-		forgePlugin("two", &contracts.ForgeDeclaration{IdentityKey: "two.user"}, nil),
+		forgePlugin("one", &forge.Declaration{IdentityKey: "one.user"}, nil),
+		forgePlugin("two", &forge.Declaration{IdentityKey: "two.user"}, nil),
 	)
 
 	if Family() != "" {
@@ -64,8 +66,8 @@ func TestSeveralForgesAnswerNoFamilyNoDeclarationAndNoHost(t *testing.T) {
 
 func TestSeveralForgesOpenTheForgeOfTheRequestedKind(t *testing.T) {
 	var opened string
-	factoryOf := func(kind string) contracts.ForgeFactory {
-		return func(context.Context, contracts.PluginConfig, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
+	factoryOf := func(kind string) plugin.ForgeFactory {
+		return func(context.Context, contracts.PluginConfig, contracts.ForgeHost, forge.Credentials) (forge.Forge, error) {
 			opened = kind
 			return nil, context.Canceled
 		}

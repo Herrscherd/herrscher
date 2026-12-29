@@ -3,9 +3,8 @@ package host
 import (
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
@@ -15,9 +14,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
-func testLeafNames(t *testing.T) func(string) contracts.Name {
+func testLeafNames(t *testing.T) func(string) command.Name {
 	t.Helper()
-	return func(text string) contracts.Name {
+	return func(text string) command.Name {
 		var failures []error
 		name := cli.TreeName(text, &failures)
 		if len(failures) > 0 {
@@ -27,7 +26,7 @@ func testLeafNames(t *testing.T) func(string) contracts.Name {
 	}
 }
 
-func sessionLeafRegistry(t *testing.T, leaves ...contracts.Command) *cli.Registry {
+func sessionLeafRegistry(t *testing.T, leaves ...command.Command) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := mountSessionFamily(reg, leaves...); err != nil {

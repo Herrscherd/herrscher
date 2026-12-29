@@ -4,7 +4,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -21,13 +21,13 @@ type mentionReader struct {
 	store *state.State
 }
 
-func (r mentionReader) of(session string) func(context.Context, contracts.Inbound) []contracts.TurnMention {
-	return func(ctx context.Context, inbound contracts.Inbound) []contracts.TurnMention {
+func (r mentionReader) of(session string) func(context.Context, gateway.Inbound) []contracts.TurnMention {
+	return func(ctx context.Context, inbound gateway.Inbound) []contracts.TurnMention {
 		return r.read(ctx, session, inbound)
 	}
 }
 
-func (r mentionReader) read(ctx context.Context, session string, inbound contracts.Inbound) []contracts.TurnMention {
+func (r mentionReader) read(ctx context.Context, session string, inbound gateway.Inbound) []contracts.TurnMention {
 	mentions := sessionforge.MentionsIn(inbound.Text)
 	if len(mentions) == 0 || r.facts == nil || r.store == nil {
 		return nil
@@ -48,13 +48,13 @@ func (r mentionReader) read(ctx context.Context, session string, inbound contrac
 	})
 }
 
-func asAuthor(ctx context.Context, inbound contracts.Inbound) (context.Context, bool) {
-	gateway := inbound.Conversation.Gateway
-	if gateway == "" || inbound.AuthorID == authz.LocalPersonID {
+func asAuthor(ctx context.Context, inbound gateway.Inbound) (context.Context, bool) {
+	gatewayKind := inbound.Conversation.Gateway
+	if gatewayKind == "" || inbound.AuthorID == authz.LocalPersonID {
 		return ctx, true
 	}
 	if inbound.AuthorID == "" {
 		return ctx, false
 	}
-	return authz.WithPrincipal(ctx, authz.Principal{ID: gateway + ":" + inbound.AuthorID}), true
+	return authz.WithPrincipal(ctx, authz.Principal{ID: gatewayKind + ":" + inbound.AuthorID}), true
 }

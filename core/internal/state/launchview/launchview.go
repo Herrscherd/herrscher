@@ -6,7 +6,7 @@ import (
 	"log/slog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
@@ -83,7 +83,7 @@ func (v Vendors) Down(vendor string) bool {
 // Models checks a choice of model against what the backends Installed returns list.
 type Models struct {
 	Catalog   *modelcatalog.Discovery
-	Installed func() []contracts.Plugin
+	Installed func() []plugin.Plugin
 }
 
 // Check refuses a model that vendor does not serve.

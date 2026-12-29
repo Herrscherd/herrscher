@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -34,7 +34,7 @@ func twoPersonState(t *testing.T) *state.State {
 		if err := st.AddSessionInSlot(state.Session{Person: person, Name: name, ChannelID: "chan-" + name, Dir: t.TempDir()}, nil); err != nil {
 			t.Fatal(err)
 		}
-		record := forge.PullRequestRecord{Number: 40 + len(name), State: contracts.PullRequestOpen, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
+		record := forge.PullRequestRecord{Number: 40 + len(name), State: contracts.PullRequestOpen, Merge: contractsforge.MergeStateClean, Checks: contracts.ChecksPassed}
 		if err := st.RecordPullRequest(name, record); err != nil {
 			t.Fatal(err)
 		}

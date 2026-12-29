@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -37,13 +39,13 @@ func TestBuildBackendForRefusesAModellessSpawnUnderGatewayOnly(t *testing.T) {
 }
 
 func TestBuildBackendForWithoutModelIDKeepsCmdPath(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.Declare(&contracts.Default)
-	contracts.Default.Register(contracts.Plugin{
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	backendfixture.Declare(&plugin.Default)
+	plugin.Default.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: backendfixture.Kind, Category: contracts.CategoryBackend},
-		Backend: func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
+		Backend: func(context.Context, contracts.PluginConfig) (backend.Backend, error) {
 			return stubBackend{}, nil
 		},
 	})
@@ -57,12 +59,12 @@ func TestBuildBackendForWithoutModelIDKeepsCmdPath(t *testing.T) {
 
 func gatewayPlugin(t *testing.T, gotCfg *contracts.PluginConfig) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.DeclareWith(&contracts.Default, []contracts.ModelSpec{{
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	backendfixture.DeclareWith(&plugin.Default, []contracts.ModelSpec{{
 		ID: "gw-opal", Label: "GW Opal", Arg: "opal", Route: contracts.RouteGateway,
-	}}, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
+	}}, func(_ context.Context, cfg contracts.PluginConfig) (backend.Backend, error) {
 		*gotCfg = cfg
 		return stubBackend{}, nil
 	})
@@ -75,7 +77,7 @@ func TestBuildBackendForInjectsResolvedGatewayEnv(t *testing.T) {
 	gatewayPlugin(t, &cfg)
 
 	if _, err := Build(context.Background(), clitext.NewMessages(), Request{
-		Cmd: backendfixture.Kind, ModelID: "gw-opal", Models: listedModels(t, contracts.Default.Backends()),
+		Cmd: backendfixture.Kind, ModelID: "gw-opal", Models: listedModels(t, plugin.Default.Backends()),
 	}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
@@ -83,7 +85,7 @@ func TestBuildBackendForInjectsResolvedGatewayEnv(t *testing.T) {
 	if !ok {
 		t.Fatal(`no "env" setting handed to the plugin: the gateway credentials never reached the backend`)
 	}
-	env := contracts.ParseEnvSetting(raw)
+	env := backend.ParseEnvSetting(raw)
 	if env["TESTBACKEND_BASE_URL"] != "https://gw.neublox.xyz" {
 		t.Errorf("TESTBACKEND_BASE_URL = %q", env["TESTBACKEND_BASE_URL"])
 	}
@@ -97,12 +99,12 @@ func TestBuildBackendForInjectsResolvedGatewayEnv(t *testing.T) {
 
 func nativePlugin(t *testing.T, gotCfg *contracts.PluginConfig) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.DeclareWith(&contracts.Default, []contracts.ModelSpec{{
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	backendfixture.DeclareWith(&plugin.Default, []contracts.ModelSpec{{
 		ID: "native-opal", Label: "Opal", Arg: "opal", Route: contracts.RouteNative,
-	}}, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
+	}}, func(_ context.Context, cfg contracts.PluginConfig) (backend.Backend, error) {
 		*gotCfg = cfg
 		return stubBackend{}, nil
 	})
@@ -113,7 +115,7 @@ func TestBuildBackendForSetsModelSettingOnNativeRoute(t *testing.T) {
 	nativePlugin(t, &cfg)
 
 	if _, err := Build(context.Background(), clitext.NewMessages(), Request{
-		Cmd: backendfixture.Kind, ModelID: "native-opal", Models: listedModels(t, contracts.Default.Backends()),
+		Cmd: backendfixture.Kind, ModelID: "native-opal", Models: listedModels(t, plugin.Default.Backends()),
 	}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
@@ -127,7 +129,7 @@ func TestBuildBackendForSetsModelSettingOnGatewayRoute(t *testing.T) {
 	gatewayPlugin(t, &cfg)
 
 	if _, err := Build(context.Background(), clitext.NewMessages(), Request{
-		Cmd: backendfixture.Kind, ModelID: "gw-opal", Models: listedModels(t, contracts.Default.Backends()),
+		Cmd: backendfixture.Kind, ModelID: "gw-opal", Models: listedModels(t, plugin.Default.Backends()),
 	}); err != nil {
 		t.Fatalf("BuildBackendFor: %v", err)
 	}
@@ -139,16 +141,16 @@ func TestBuildBackendForSetsModelSettingOnGatewayRoute(t *testing.T) {
 func TestBuildBackendForRejectsVendorModelMismatch(t *testing.T) {
 	var cfg contracts.PluginConfig
 	gatewayPlugin(t, &cfg)
-	contracts.Default.Register(contracts.Plugin{
+	plugin.Default.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "otherkind", Category: contracts.CategoryBackend},
-		Backend: func(_ context.Context, c contracts.PluginConfig) (contracts.Backend, error) {
+		Backend: func(_ context.Context, c contracts.PluginConfig) (backend.Backend, error) {
 			cfg = c
 			return stubBackend{}, nil
 		},
 	})
 
 	_, err := Build(context.Background(), clitext.NewMessages(), Request{
-		Vendor: "otherkind", Cmd: "otherkind", ModelID: "gw-opal", Models: listedModels(t, contracts.Default.Backends()),
+		Vendor: "otherkind", Cmd: "otherkind", ModelID: "gw-opal", Models: listedModels(t, plugin.Default.Backends()),
 	})
 	if err == nil {
 		t.Fatal("a cedar spawn carrying a banyan model was accepted; it would run on the machine's own login")
@@ -162,7 +164,7 @@ func TestBuildBackendForAcceptsMatchingVendor(t *testing.T) {
 	var cfg contracts.PluginConfig
 	nativePlugin(t, &cfg)
 	if _, err := Build(context.Background(), clitext.NewMessages(), Request{
-		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, ModelID: "native-opal", Models: listedModels(t, contracts.Default.Backends()),
+		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, ModelID: "native-opal", Models: listedModels(t, plugin.Default.Backends()),
 	}); err != nil {
 		t.Fatalf("matching vendor+model rejected: %v", err)
 	}
@@ -170,11 +172,11 @@ func TestBuildBackendForAcceptsMatchingVendor(t *testing.T) {
 
 func seedBackendSettings(t *testing.T, sess state.Session) contracts.PluginConfig {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	var got contracts.PluginConfig
-	backendfixture.DeclareWith(&contracts.Default, nil, func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
+	backendfixture.DeclareWith(&plugin.Default, nil, func(_ context.Context, cfg contracts.PluginConfig) (backend.Backend, error) {
 		got = cfg
 		return stubBackend{}, nil
 	})

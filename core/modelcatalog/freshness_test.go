@@ -12,6 +12,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 var errModelsOffline = errors.New("vendor down")
@@ -20,7 +21,7 @@ func nativeModel(id string) contracts.ModelSpec {
 	return contracts.ModelSpec{ID: id, Label: id, Arg: id, Route: contracts.RouteNative}
 }
 
-func offeredIDs(models *Discovery, plugins []contracts.Plugin) []string {
+func offeredIDs(models *Discovery, plugins []plugin.Plugin) []string {
 	entries := Offered(plugins, contracts.PolicyAll, models.Sources())
 	ids := make([]string, 0, len(entries))
 	for idx := range entries {
@@ -29,8 +30,8 @@ func offeredIDs(models *Discovery, plugins []contracts.Plugin) []string {
 	return ids
 }
 
-func releasingPlugins(released *atomic.Bool) []contracts.Plugin {
-	return discoveringPlugins(func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+func releasingPlugins(released *atomic.Bool) []plugin.Plugin {
+	return discoveringPlugins(func(context.Context, plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		if released.Load() {
 			return []contracts.ModelSpec{nativeModel("a-1"), nativeModel("a-2")}, nil
 		}
@@ -89,7 +90,7 @@ func TestTheLoopDownloadsThePricesUnlessDiscoveryIsOff(t *testing.T) {
 func TestEnsureListedAsksOnlyWhenNoModelIsKnown(t *testing.T) {
 	t.Setenv(envModelsDiscover, "")
 	var asked atomic.Int32
-	plugins := discoveringPlugins(func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+	plugins := discoveringPlugins(func(context.Context, plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		asked.Add(1)
 		return []contracts.ModelSpec{nativeModel("a-1")}, nil
 	})
@@ -109,7 +110,7 @@ func TestEnsureListedAsksOnlyWhenNoModelIsKnown(t *testing.T) {
 
 func TestEnsureListedReportsWhyNoModelIsKnown(t *testing.T) {
 	t.Setenv(envModelsDiscover, "")
-	plugins := discoveringPlugins(func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+	plugins := discoveringPlugins(func(context.Context, plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		return nil, errModelsOffline
 	})
 	models := discoveryIn(t.TempDir())
@@ -121,7 +122,7 @@ func TestEnsureListedReportsWhyNoModelIsKnown(t *testing.T) {
 func TestProbeAccessNamesTheCheapestOfferedModelOfTheVendor(t *testing.T) {
 	cheapButHidden := nativeModel("a-old")
 	cheapButHidden.Hidden = true
-	plugins := []contracts.Plugin{
+	plugins := []plugin.Plugin{
 		servingPlugin("alpha", nativeModel("a-big"), nativeModel("a-small"), nativeModel("a-unpriced"), cheapButHidden),
 		servingPlugin("beta", nativeModel("b-tiny")),
 	}
@@ -140,7 +141,7 @@ func TestProbeAccessNamesTheCheapestOfferedModelOfTheVendor(t *testing.T) {
 }
 
 func TestProbeAccessRunsNoNativeModelUnderGatewayOnly(t *testing.T) {
-	plugins := []contracts.Plugin{servingPlugin("alpha", nativeModel("a-1"))}
+	plugins := []plugin.Plugin{servingPlugin("alpha", nativeModel("a-1"))}
 	models := listedModels(t, plugins)
 	for policy, want := range map[contracts.RoutePolicy]bool{contracts.PolicyAll: true, contracts.PolicyGatewayOnly: false} {
 		t.Run(string(policy), func(t *testing.T) {
@@ -160,7 +161,7 @@ func TestAModelThePolicyExcludesDoesNotReserveItsID(t *testing.T) {
 		"alpha": {Models: toCached([]contracts.ModelSpec{served})},
 		"beta":  {Models: toCached([]contracts.ModelSpec{throughGateway})},
 	}}}
-	plugins := []contracts.Plugin{servingPlugin("alpha"), servingPlugin("beta")}
+	plugins := []plugin.Plugin{servingPlugin("alpha"), servingPlugin("beta")}
 	entries := Offered(plugins, contracts.PolicyGatewayOnly, sources)
 	if len(entries) != 1 || entries[0].Vendor != "beta" {
 		t.Fatalf("gateway-only catalog = %+v, want the gateway model of beta", entries)
@@ -172,7 +173,7 @@ func TestAFailedListingIsSharedThenRetried(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	synctest.Test(t, func(t *testing.T) {
 		var asked atomic.Int32
-		plugins := discoveringPlugins(func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+		plugins := discoveringPlugins(func(context.Context, plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 			asked.Add(1)
 			return nil, errModelsOffline
 		})
@@ -195,7 +196,7 @@ func TestAFailedListingIsSharedThenRetried(t *testing.T) {
 
 func TestACanceledListingDoesNotDelayTheNextOne(t *testing.T) {
 	t.Setenv(envModelsDiscover, "")
-	plugins := discoveringPlugins(func(ctx context.Context, _ contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+	plugins := discoveringPlugins(func(ctx context.Context, _ plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		return []contracts.ModelSpec{nativeModel("a-1")}, ctx.Err()
 	})
 	models := discoveryIn(t.TempDir())
@@ -213,7 +214,7 @@ func TestACanceledCallerDoesNotWaitForTheListing(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	synctest.Test(t, func(t *testing.T) {
 		answer := make(chan struct{})
-		plugins := discoveringPlugins(func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+		plugins := discoveringPlugins(func(context.Context, plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 			<-answer
 			return []contracts.ModelSpec{nativeModel("a-1")}, nil
 		})

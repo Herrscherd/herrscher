@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 )
@@ -109,7 +110,7 @@ func (d *Discovery) Sources() Sources {
 // then every ten minutes, so a model released while the daemon runs appears without
 // a restart. It does nothing when HERRSCHER_MODELS_DISCOVER is none.
 // The returned function stops the loop and waits for it.
-func (d *Discovery) Start(ctx context.Context, plugins []contracts.Plugin) func() {
+func (d *Discovery) Start(ctx context.Context, plugins []plugin.Plugin) func() {
 	loopCtx, stop := context.WithCancel(ctx)
 	var running sync.WaitGroup
 	running.Go(func() { d.keepFresh(loopCtx, plugins) })
@@ -119,7 +120,7 @@ func (d *Discovery) Start(ctx context.Context, plugins []contracts.Plugin) func(
 	}
 }
 
-func (d *Discovery) keepFresh(ctx context.Context, plugins []contracts.Plugin) {
+func (d *Discovery) keepFresh(ctx context.Context, plugins []plugin.Plugin) {
 	if resolveDiscoverySettings().disabled() {
 		return
 	}
@@ -136,7 +137,7 @@ func (d *Discovery) keepFresh(ctx context.Context, plugins []contracts.Plugin) {
 	}
 }
 
-func (d *Discovery) refreshLogged(ctx context.Context, plugins []contracts.Plugin) {
+func (d *Discovery) refreshLogged(ctx context.Context, plugins []plugin.Plugin) {
 	outcomes, err := d.refresh(ctx, plugins, false)
 	if ctx.Err() != nil {
 		return
@@ -164,7 +165,7 @@ func (d *Discovery) refreshPrices(ctx context.Context) {
 }
 
 // EnsureListed asks the backends and waits for their answers when the cache names no model, and does not count a vendor that waits for a login as a failure.
-func (d *Discovery) EnsureListed(ctx context.Context, plugins []contracts.Plugin) error {
+func (d *Discovery) EnsureListed(ctx context.Context, plugins []plugin.Plugin) error {
 	if d.listsAny() {
 		return nil
 	}
@@ -190,7 +191,7 @@ func (d *Discovery) listsAny() bool {
 }
 
 // EnsureListedFor asks the backends when the cache cannot tell whether one of them serves this model.
-func (d *Discovery) EnsureListedFor(ctx context.Context, plugins []contracts.Plugin, modelID string) {
+func (d *Discovery) EnsureListedFor(ctx context.Context, plugins []plugin.Plugin, modelID string) {
 	if d == nil || modelID == "" || !d.mayList(plugins, modelID) {
 		return
 	}
@@ -211,7 +212,7 @@ func (d *Discovery) EnsureListedFor(ctx context.Context, plugins []contracts.Plu
 	}
 }
 
-func (d *Discovery) mayList(plugins []contracts.Plugin, modelID string) bool {
+func (d *Discovery) mayList(plugins []plugin.Plugin, modelID string) bool {
 	cache, err := loadDiscoveryCache(d.messages, d.cachePath())
 	if err != nil || !cache.listsAny() {
 		return true
@@ -219,7 +220,7 @@ func (d *Discovery) mayList(plugins []contracts.Plugin, modelID string) bool {
 	return !cache.names(modelID) && len(signedOutPlugins(cache, plugins, ResolvePolicy(envx.Getenv))) > 0
 }
 
-func (d *Discovery) askUnlisted(ctx context.Context, plugins []contracts.Plugin) error {
+func (d *Discovery) askUnlisted(ctx context.Context, plugins []plugin.Plugin) error {
 	cache, err := loadDiscoveryCache(d.messages, d.cachePath())
 	if err != nil || !cache.listsAny() {
 		return d.EnsureListed(ctx, plugins)
@@ -228,7 +229,7 @@ func (d *Discovery) askUnlisted(ctx context.Context, plugins []contracts.Plugin)
 	return nil
 }
 
-func (d *Discovery) refresh(ctx context.Context, plugins []contracts.Plugin, force bool) ([]Outcome, error) {
+func (d *Discovery) refresh(ctx context.Context, plugins []plugin.Plugin, force bool) ([]Outcome, error) {
 	path := d.cachePath()
 	cache, err := loadDiscoveryCache(d.messages, path)
 	if err != nil && d.notices.first(path) {
@@ -253,7 +254,7 @@ func (d *Discovery) storedLogins() vendorLogins {
 }
 
 // Refresh fetches the price list and asks every backend for its models right away, whatever the age of their last list.
-func (d *Discovery) Refresh(ctx context.Context, plugins []contracts.Plugin) ([]Outcome, error) {
+func (d *Discovery) Refresh(ctx context.Context, plugins []plugin.Plugin) ([]Outcome, error) {
 	if err := d.prices.Refresh(ctx); err != nil {
 		slog.Warn("price list not refreshed", "err", err)
 	}
@@ -261,13 +262,13 @@ func (d *Discovery) Refresh(ctx context.Context, plugins []contracts.Plugin) ([]
 }
 
 // RefreshVendor asks one vendor for its models right away, whatever the age of its last list, so an account just signed in shows its models without waiting for the daemon.
-func (d *Discovery) RefreshVendor(ctx context.Context, plugins []contracts.Plugin, vendor string) ([]Outcome, error) {
-	asked := slices.DeleteFunc(slices.Clone(plugins), func(plugin contracts.Plugin) bool { return plugin.Manifest.Kind != vendor })
+func (d *Discovery) RefreshVendor(ctx context.Context, plugins []plugin.Plugin, vendor string) ([]Outcome, error) {
+	asked := slices.DeleteFunc(slices.Clone(plugins), func(declared plugin.Plugin) bool { return declared.Manifest.Kind != vendor })
 	return d.refresh(ctx, asked, true)
 }
 
 // ProbeAccess completes what a health probe of one vendor may use: its models and the cheapest one of them.
-func (d *Discovery) ProbeAccess(plugins []contracts.Plugin, vendor string, access contracts.ProbeAccess) contracts.ProbeAccess {
+func (d *Discovery) ProbeAccess(plugins []plugin.Plugin, vendor string, access contracts.ProbeAccess) contracts.ProbeAccess {
 	if d == nil {
 		return access
 	}

@@ -6,13 +6,13 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func requireRedNotice(t *testing.T, red Red, want map[string]string) {
 	t.Helper()
-	notice := red.Notice("alpha", contracts.PullRequest{})
+	notice := red.Notice("alpha", forge.PullRequest{})
 	if notice.Code != contracts.CodeSessionChecksRed {
 		t.Fatalf("code = %v, want the red checks", notice.Code)
 	}

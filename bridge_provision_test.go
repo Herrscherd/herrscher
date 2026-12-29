@@ -5,21 +5,21 @@ import (
 	"log/slog"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 type recordingMem struct {
 	projects  [][2]string
 	agents    [][2]string
-	known     []contracts.Node
+	known     []memory.Node
 	searchErr error
 }
 
-func (m *recordingMem) Recall(context.Context, string, int) (contracts.Subgraph, error) {
-	return contracts.Subgraph{}, nil
+func (m *recordingMem) Recall(context.Context, string, int) (memory.Subgraph, error) {
+	return memory.Subgraph{}, nil
 }
-func (m *recordingMem) Record(context.Context, contracts.Node) error { return nil }
-func (m *recordingMem) Search(context.Context, contracts.Query) ([]contracts.Node, error) {
+func (m *recordingMem) Record(context.Context, memory.Node) error { return nil }
+func (m *recordingMem) Search(context.Context, memory.Query) ([]memory.Node, error) {
 	return m.known, m.searchErr
 }
 func (m *recordingMem) Links(context.Context, string, string, string) error { return nil }
@@ -56,6 +56,6 @@ func TestProvisionScopeSkipsEmptyNames(t *testing.T) {
 }
 
 func TestProvisionScopeIgnoresNonProvisioner(*testing.T) {
-	var mem contracts.Memory = &struct{ contracts.Memory }{}
+	var mem memory.Memory = &struct{ memory.Memory }{}
 	provisionScope(context.Background(), mem, "game", "scripter", slog.Default())
 }

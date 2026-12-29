@@ -5,8 +5,7 @@ import (
 	"errors"
 	"strconv"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/localreview"
 )
@@ -17,7 +16,7 @@ type phrase struct {
 	params clitext.Params
 }
 
-func (c commands) explain(ctx context.Context, input contracts.Input, err error) error {
+func (c commands) explain(ctx context.Context, input command.Input, err error) error {
 	if unknown, found := errors.AsType[*localreview.UnknownSessionError](err); found {
 		return c.UnknownSession(unknown.Session)
 	}
@@ -33,7 +32,7 @@ func (c commands) explain(ctx context.Context, input contracts.Input, err error)
 	return err
 }
 
-func phrases(input contracts.Input) []phrase {
+func phrases(input command.Input) []phrase {
 	named := clitext.Params{clitext.ParamName: input.Get(paramName)}
 	return []phrase{
 		{localreview.ErrRemote, clitext.SessionPreReviewRemote, named},

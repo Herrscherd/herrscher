@@ -5,7 +5,7 @@ import (
 	"slices"
 	"sync"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -67,14 +67,14 @@ func (p *postedNotices) save() error {
 	return nil
 }
 
-func (p *postedNotices) add(instance string, notice contracts.OperatorNotice) {
+func (p *postedNotices) add(instance string, notice connector.OperatorNotice) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.pending[instance] = append(p.pending[instance], postedNotice{ID: notice.ID, Withdraw: notice.Withdraw})
 	p.unsaved = true
 }
 
-func (p *postedNotices) has(instance string, notice contracts.OperatorNotice) bool {
+func (p *postedNotices) has(instance string, notice connector.OperatorNotice) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return slices.Contains(p.pending[instance], postedNotice{ID: notice.ID, Withdraw: notice.Withdraw})

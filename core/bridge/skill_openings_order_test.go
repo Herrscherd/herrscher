@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -37,10 +38,10 @@ type skillCallBackend struct {
 	skill string
 }
 
-func (b skillCallBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (b skillCallBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	if onEvent != nil {
-		onEvent(contracts.BackendEvent{Kind: backendKindTool, Tool: "skill", ToolCall: startedSkillToolCall("c1", b.skill)})
-		onEvent(contracts.BackendEvent{Kind: backendKindToolDone, ToolCall: finishedSkillToolCall("c1", contracts.ToolCallSucceeded)})
+		onEvent(backend.Event{Kind: backendKindTool, Tool: "skill", ToolCall: startedSkillToolCall("c1", b.skill)})
+		onEvent(backend.Event{Kind: backendKindToolDone, ToolCall: finishedSkillToolCall("c1", contracts.ToolCallSucceeded)})
 	}
 	return "ok", nil
 }

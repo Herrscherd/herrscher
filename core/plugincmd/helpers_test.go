@@ -6,7 +6,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/plugincmd"
@@ -38,7 +39,7 @@ type commandingGateway struct {
 	quietGateway
 
 	kind     string
-	commands []contracts.Command
+	commands []command.Command
 	failure  error
 }
 
@@ -46,50 +47,50 @@ func (g commandingGateway) Manifest() contracts.Manifest {
 	return contracts.Manifest{Kind: g.kind, Category: contracts.CategoryGateway}
 }
 
-func (g commandingGateway) Commands() ([]contracts.Command, error) {
+func (g commandingGateway) Commands() ([]command.Command, error) {
 	return g.commands, g.failure
 }
 
-func nameOf(t *testing.T, text string) contracts.Name {
+func nameOf(t *testing.T, text string) command.Name {
 	t.Helper()
-	name, err := contracts.ParseName(text)
+	name, err := command.ParseName(text)
 	if err != nil {
 		t.Fatalf("name %q: %v", text, err)
 	}
 	return name
 }
 
-func answerRan(context.Context, contracts.Input) (contracts.Result, error) {
+func answerRan(context.Context, command.Input) (contracts.Result, error) {
 	return contracts.DataResult("ran"), nil
 }
 
-func readLeaf(t *testing.T, name string) contracts.LeafNode {
+func readLeaf(t *testing.T, name string) command.LeafNode {
 	t.Helper()
-	return contracts.Leaf(nameOf(t, name), contracts.EffectRead, answerRan).Access(contracts.ResourceConnection)
+	return command.Leaf(nameOf(t, name), contracts.EffectRead, answerRan).Access(contracts.ResourceConnection)
 }
 
-func channelGateway(t *testing.T, kind string, leaves ...contracts.LeafNode) contracts.GatewaySet {
+func channelGateway(t *testing.T, kind string, leaves ...command.LeafNode) plugin.GatewaySet {
 	t.Helper()
-	return contracts.GatewaySet{Gateway: commandingGateway{kind: kind, commands: []contracts.Command{contracts.Group(nameOf(t, "channel"), leaves...)}}}
+	return plugin.GatewaySet{Gateway: commandingGateway{kind: kind, commands: []command.Command{command.Group(nameOf(t, "channel"), leaves...)}}}
 }
 
-func memoryPlugin(factory contracts.MemoryCommands) contracts.Plugin {
-	return contracts.Plugin{Manifest: contracts.Manifest{Kind: "memory-plugin", Category: contracts.CategoryOrchestrator}, MemoryCommands: factory}
+func memoryPlugin(factory plugin.MemoryCommands) plugin.Plugin {
+	return plugin.Plugin{Manifest: contracts.Manifest{Kind: "memory-plugin", Category: contracts.CategoryOrchestrator}, MemoryCommands: factory}
 }
 
-func memoryPluginOf(families ...contracts.FamilyNode) contracts.Plugin {
-	return memoryPlugin(func(contracts.MemoryLender) ([]contracts.FamilyNode, error) { return families, nil })
+func memoryPluginOf(families ...command.FamilyNode) plugin.Plugin {
+	return memoryPlugin(func(plugin.MemoryLender) ([]command.FamilyNode, error) { return families, nil })
 }
 
 func nativeRegistry(t *testing.T) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	native := []contracts.TreeNode{
-		contracts.Family(nameOf(t, "memory"), contracts.RoleViewer, readLeaf(t, "show")).Plugins(true),
-		contracts.Family(nameOf(t, "closed"), contracts.RoleOperator, readLeaf(t, "probe")),
+	native := []command.TreeNode{
+		command.Family(nameOf(t, "memory"), contracts.RoleViewer, readLeaf(t, "show")).Plugins(true),
+		command.Family(nameOf(t, "closed"), contracts.RoleOperator, readLeaf(t, "probe")),
 	}
 	for _, node := range native {
-		if err := reg.Mount(contracts.Native(), node); err != nil {
+		if err := reg.Mount(command.Native(), node); err != nil {
 			t.Fatalf("mount native: %v", err)
 		}
 	}
@@ -116,7 +117,7 @@ func requireOneRefusal[E error](t *testing.T, refused []error) E {
 	return refusal
 }
 
-func collectWithoutRefusal(t *testing.T, gateways ...contracts.GatewaySet) plugincmd.Collected {
+func collectWithoutRefusal(t *testing.T, gateways ...plugin.GatewaySet) plugincmd.Collected {
 	t.Helper()
 	collected := plugincmd.Collect(gateways)
 	requireNoRefusal(t, collected.Refused)

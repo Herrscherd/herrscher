@@ -5,12 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-	"github.com/Herrscherd/herrscher/core/internal/transcripts"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -20,7 +19,7 @@ type turnCapture struct {
 	replies []contracts.Event
 }
 
-func newCapturedDriver(gateways []contracts.Gateway, root string) (*live.Session, *turnCapture) {
+func newCapturedDriver(gateways []gateway.Gateway, root string) (*live.Session, *turnCapture) {
 	capture := &turnCapture{agent: newStandInAgent()}
 	needs := outboundNeeds(gateways, root)
 	needs.link = capture.agent.link()
@@ -66,7 +65,7 @@ func TestRefusedFilesShowTheSameTextInTapAndScrollback(t *testing.T) {
 	root := t.TempDir()
 	frame := turnFrame(t, root)
 	frame.Refused = []string{"big.bin"}
-	d, capture := newCapturedDriver([]contracts.Gateway{fakeGateway{}}, root)
+	d, capture := newCapturedDriver([]gateway.Gateway{fakeGateway{}}, root)
 
 	tapped, entry := capture.complete(t, d, contracts.Conversation{}, contracts.Event{Body: contracts.ReplyEvent{Text: "hello"}}, frame)
 
@@ -77,7 +76,7 @@ func TestSaidElsewhereShowsTheSameTextInTapAndScrollback(t *testing.T) {
 	root := t.TempDir()
 	frame := turnFrame(t, root)
 	frame.Files, frame.Refused = nil, []string{"big.bin"}
-	d, capture := newCapturedDriver([]contracts.Gateway{&fileTakingGateway{}}, root)
+	d, capture := newCapturedDriver([]gateway.Gateway{&fileTakingGateway{}}, root)
 
 	tapped, entry := capture.complete(t, d, contracts.Conversation{Gateway: "elsewhere"}, contracts.Event{Body: contracts.ReplyEvent{Text: "hello"}}, frame)
 
@@ -88,7 +87,7 @@ func TestNoticeOnlyReplyIsRecordedWithItsNotice(t *testing.T) {
 	root := t.TempDir()
 	frame := turnFrame(t, root)
 	frame.Refused = []string{"big.bin"}
-	d, capture := newCapturedDriver([]contracts.Gateway{fakeGateway{}}, root)
+	d, capture := newCapturedDriver([]gateway.Gateway{fakeGateway{}}, root)
 
 	tapped, entry := capture.complete(t, d, contracts.Conversation{}, contracts.Event{Body: contracts.ReplyEvent{}}, frame)
 

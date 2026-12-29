@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -29,7 +30,7 @@ type Pending struct {
 	AlwaysRule string         `json:"always_rule,omitempty"`
 }
 
-func (c commands) list(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) list(ctx context.Context, _ command.Input) (contracts.Result, error) {
 	now := c.Now()
 	pending := make([]Pending, 0)
 	waiting := c.Desk.Waiting()
@@ -117,7 +118,7 @@ type grantedToday struct {
 	Remote  int `json:"remote"`
 }
 
-func (c commands) granted(context.Context, contracts.Input) (contracts.Result, error) {
+func (c commands) granted(context.Context, command.Input) (contracts.Result, error) {
 	granted, remote := c.Settings.ApprovalsOn(c.Now())
 	return contracts.DataResult(grantedToday{Granted: granted, Remote: remote}), nil
 }

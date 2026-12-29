@@ -12,9 +12,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
-func tree(name string, seen *contracts.PluginConfig) contracts.SkillsFactory {
+func tree(name string, seen *contracts.PluginConfig) plugin.SkillsFactory {
 	return func(_ context.Context, cfg contracts.PluginConfig) (fs.FS, error) {
 		if seen != nil {
 			*seen = cfg
@@ -25,7 +26,7 @@ func tree(name string, seen *contracts.PluginConfig) contracts.SkillsFactory {
 
 func noEnv(string) string { return "" }
 
-func treeOf(files map[string]string) contracts.SkillsFactory {
+func treeOf(files map[string]string) plugin.SkillsFactory {
 	return func(context.Context, contracts.PluginConfig) (fs.FS, error) {
 		m := fstest.MapFS{}
 		for name, body := range files {
@@ -37,7 +38,7 @@ func treeOf(files map[string]string) contracts.SkillsFactory {
 
 func TestPluginSkillsAreInstalled(t *testing.T) {
 	dst := t.TempDir()
-	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []contracts.Plugin{{
+	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []plugin.Plugin{{
 		Manifest: contracts.Manifest{Kind: "fake", Category: contracts.CategoryGateway},
 		Skills:   tree("demo", nil),
 	}}, noEnv, dst)
@@ -65,7 +66,7 @@ func TestPluginSkillsNeverOverwrite(t *testing.T) {
 	if err := os.WriteFile(mine, []byte("mine"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	out, _ := installPluginSkills(context.Background(), testMessages(), testLang(), []contracts.Plugin{{
+	out, _ := installPluginSkills(context.Background(), testMessages(), testLang(), []plugin.Plugin{{
 		Manifest: contracts.Manifest{Kind: "fake"},
 		Skills:   tree("demo", nil),
 	}}, noEnv, dst)
@@ -80,7 +81,7 @@ func TestPluginSkillsNeverOverwrite(t *testing.T) {
 
 func TestPluginWithoutSkillsIsSkipped(t *testing.T) {
 	dst := t.TempDir()
-	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []contracts.Plugin{{
+	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []plugin.Plugin{{
 		Manifest: contracts.Manifest{Kind: "bare"},
 	}}, noEnv, dst)
 	if !out.Empty() || len(notes) != 0 {
@@ -95,7 +96,7 @@ func TestPluginWithoutSkillsIsSkipped(t *testing.T) {
 func TestAGatewayMissingItsTokenStillShipsItsPlaybook(t *testing.T) {
 	dst := t.TempDir()
 	var seen contracts.PluginConfig
-	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []contracts.Plugin{{
+	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []plugin.Plugin{{
 		Manifest: contracts.Manifest{
 			Kind:     "chat",
 			Category: contracts.CategoryGateway,
@@ -119,7 +120,7 @@ func TestAGatewayMissingItsTokenStillShipsItsPlaybook(t *testing.T) {
 
 func TestAnUnconfiguredSkillsPluginIsSkipped(t *testing.T) {
 	dst := t.TempDir()
-	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []contracts.Plugin{{
+	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []plugin.Plugin{{
 		Manifest: contracts.Manifest{
 			Kind:     "playbook",
 			Category: contracts.CategorySkills,
@@ -142,7 +143,7 @@ func TestAnUnconfiguredSkillsPluginIsSkipped(t *testing.T) {
 
 func TestASkillsFactoryThatDeclinesIsReportedAndIsolated(t *testing.T) {
 	dst := t.TempDir()
-	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []contracts.Plugin{
+	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []plugin.Plugin{
 		{
 			Manifest: contracts.Manifest{Kind: "playbook", Category: contracts.CategorySkills},
 			Skills: func(context.Context, contracts.PluginConfig) (fs.FS, error) {
@@ -167,7 +168,7 @@ func TestASkillsFactoryThatDeclinesIsReportedAndIsolated(t *testing.T) {
 
 func TestASkillsFactoryReturningNothingIsReported(t *testing.T) {
 	dst := t.TempDir()
-	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []contracts.Plugin{{
+	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []plugin.Plugin{{
 		Manifest: contracts.Manifest{Kind: "empty", Category: contracts.CategorySkills},
 		Skills: func(context.Context, contracts.PluginConfig) (fs.FS, error) {
 			return nil, errors.New("nothing")
@@ -182,7 +183,7 @@ func TestASkillsFactoryReturningNothingIsReported(t *testing.T) {
 }
 
 func TestTheClashNoteIsRenderedInFrench(t *testing.T) {
-	plugs := []contracts.Plugin{
+	plugs := []plugin.Plugin{
 		{Manifest: contracts.Manifest{Kind: "first"}, Skills: treeOf(map[string]string{"demo": "# from first"})},
 		{Manifest: contracts.Manifest{Kind: "second"}, Skills: treeOf(map[string]string{"demo": "# from second"})},
 	}
@@ -195,7 +196,7 @@ func TestTheClashNoteIsRenderedInFrench(t *testing.T) {
 
 func TestTwoPluginsClaimingOneSkillNameDoNotFightOverIt(t *testing.T) {
 	dst := t.TempDir()
-	plugs := []contracts.Plugin{
+	plugs := []plugin.Plugin{
 		{Manifest: contracts.Manifest{Kind: "first"}, Skills: treeOf(map[string]string{"demo": "# from first"})},
 		{Manifest: contracts.Manifest{Kind: "second"}, Skills: treeOf(map[string]string{"demo": "# from second"})},
 	}
@@ -219,7 +220,7 @@ func TestTwoPluginsClaimingOneSkillNameDoNotFightOverIt(t *testing.T) {
 
 func TestOnlyTheClashingSkillIsLeftOut(t *testing.T) {
 	dst := t.TempDir()
-	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []contracts.Plugin{
+	out, notes := installPluginSkills(context.Background(), testMessages(), testLang(), []plugin.Plugin{
 		{Manifest: contracts.Manifest{Kind: "first"}, Skills: treeOf(map[string]string{"demo": "# from first"})},
 		{Manifest: contracts.Manifest{Kind: "second"}, Skills: treeOf(map[string]string{
 			"demo": "# from second", "other": "# other",

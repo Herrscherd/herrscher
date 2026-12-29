@@ -6,7 +6,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
@@ -78,7 +79,7 @@ type Accounts interface {
 type Forge struct {
 	Name        string
 	Host        contracts.ForgeHost
-	Credentials contracts.ForgeCredentials
+	Credentials forge.Credentials
 }
 
 // RejectedInterface is a plugin whose declared interface is not served, with the reason.
@@ -91,7 +92,7 @@ type RejectedInterface struct {
 type Connector struct {
 	Family    string
 	Connected func() (int, error)
-	Tool      func(ctx context.Context) (contracts.ConnectorTool, bool, error)
+	Tool      func(ctx context.Context) (connector.Tool, bool, error)
 }
 
 // CompactionHistory is the latest recorded run of each compaction stage, the latest that succeeded and the latest that failed. Partial tells that some of the records could not be read.

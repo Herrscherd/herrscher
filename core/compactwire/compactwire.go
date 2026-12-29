@@ -8,10 +8,11 @@ import (
 	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 // ErrNoCompactor reports a backend instance that does not implement
-// contracts.Compactor.
+// backend.Compactor.
 var ErrNoCompactor = errors.New("backend implements no compaction")
 
 // ErrNoticeMalformed reports a compaction notice that cannot be decoded.
@@ -87,7 +88,7 @@ func cutUTF8(text string, limit int) string {
 }
 
 // Request encodes a compaction request as the event the host sends to the bridge.
-func Request(callID string, req contracts.CompactRequest) contracts.CompactEvent {
+func Request(callID string, req backend.CompactRequest) contracts.CompactEvent {
 	return contracts.CompactEvent{
 		CallID:        callID,
 		Trigger:       req.Trigger,
@@ -99,8 +100,8 @@ func Request(callID string, req contracts.CompactRequest) contracts.CompactEvent
 }
 
 // DecodeRequest returns the compaction request an event carries.
-func DecodeRequest(event contracts.CompactEvent) contracts.CompactRequest {
-	return contracts.CompactRequest{
+func DecodeRequest(event contracts.CompactEvent) backend.CompactRequest {
+	return backend.CompactRequest{
 		Trigger:       event.Trigger,
 		UsageMeasured: event.UsageMeasured,
 		TokensUsed:    event.TokensUsed,
@@ -110,7 +111,7 @@ func DecodeRequest(event contracts.CompactEvent) contracts.CompactRequest {
 }
 
 // Result encodes a compaction result, its notice bounded, as the event the bridge sends back.
-func Result(callID string, res contracts.CompactResult) contracts.CompactResultEvent {
+func Result(callID string, res backend.CompactResult) contracts.CompactResultEvent {
 	body := contracts.CompactResultEvent{
 		CallID:         callID,
 		Note:           res.Note,
@@ -126,8 +127,8 @@ func Result(callID string, res contracts.CompactResult) contracts.CompactResultE
 }
 
 // DecodeResult returns the compaction result an event carries.
-func DecodeResult(event contracts.CompactResultEvent) contracts.CompactResult {
-	res := contracts.CompactResult{
+func DecodeResult(event contracts.CompactResultEvent) backend.CompactResult {
+	res := backend.CompactResult{
 		TokensAfter:    event.TokensAfter,
 		TokensMeasured: event.TokensMeasured,
 		Note:           event.Note,

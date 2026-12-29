@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -127,9 +127,9 @@ func skillTestCorruptRecord(t *testing.T, st *state.State, name string) {
 
 func skillTestLearned(t *testing.T) {
 	t.Helper()
-	nodes := map[string]contracts.Node{
-		"agents/ana/skills/deploy": {Key: "agents/ana/skills/deploy", Kind: contracts.KindSkill, Title: "Deploy the branch", Body: "step one", Meta: map[string]string{contracts.MetaState: contracts.StateActive}},
-		"skills/common":            {Key: "skills/common", Kind: contracts.KindSkill, Title: "Common", Body: "common body"},
+	nodes := map[string]memory.Node{
+		"agents/ana/skills/deploy": {Key: "agents/ana/skills/deploy", Kind: memory.KindSkill, Title: "Deploy the branch", Body: "step one", Meta: map[string]string{memory.MetaState: memory.StateActive}},
+		"skills/common":            {Key: "skills/common", Kind: memory.KindSkill, Title: "Common", Body: "common body"},
 	}
 	useFakeMemory(t, &fakeMemory{nodes: nodes})
 }
@@ -226,7 +226,7 @@ func TestAStewardNeverWritesTheLibrary(t *testing.T) {
 }
 
 func TestASessionReadsOnlyWhatItsPersonSees(t *testing.T) {
-	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
+	useFakeMemory(t, &fakeMemory{nodes: make(map[string]memory.Node)})
 	st := authzState(t, []state.Session{{Name: "s1", Person: skillTestAliceOwner}}, map[string]string{skillTestAlice: "member", skillTestBob: "member"})
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "mine", "--body="+skillTestBody("mine", "one"))
@@ -238,7 +238,7 @@ func TestASessionReadsOnlyWhatItsPersonSees(t *testing.T) {
 }
 
 func TestASessionWithNoPersonSeesNoLibrarySkill(t *testing.T) {
-	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
+	useFakeMemory(t, &fakeMemory{nodes: make(map[string]memory.Node)})
 	st := authzState(t, []state.Session{{Name: "guest"}}, map[string]string{skillTestAlice: "member"})
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "mine", "--body="+skillTestBody("mine", "one"))

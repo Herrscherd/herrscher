@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -60,7 +61,7 @@ func escapedLines(text string) string {
 	return termpaint.EscapeLines(text).String()
 }
 
-func (c commands) show(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) show(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, err := c.nameOf(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -180,7 +181,7 @@ func (c commands) skillText(lang i18n.Language, view skillView) string {
 	return strings.Join(lines, "\n")
 }
 
-func (c commands) versions(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) versions(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, err := c.nameOf(input)
 	if err != nil {
 		return contracts.Result{}, err

@@ -5,14 +5,15 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type compactingEditingBackend struct {
 	editingBackend
 }
 
-func (compactingEditingBackend) Compact(context.Context, contracts.CompactRequest, func(contracts.BackendEvent)) (contracts.CompactResult, error) {
-	return contracts.CompactResult{TokensAfter: 7, TokensMeasured: true, Note: "ok"}, nil
+func (compactingEditingBackend) Compact(context.Context, backend.CompactRequest, func(backend.Event)) (backend.CompactResult, error) {
+	return backend.CompactResult{TokensAfter: 7, TokensMeasured: true, Note: "ok"}, nil
 }
 
 func TestHubRoutesCompactionAndHistoryFrames(t *testing.T) {

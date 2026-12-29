@@ -20,7 +20,7 @@ const HistoryLimit = 64 * 1024 * 1024
 // MaxPruneEdits is the most edits one prune event carries; Prune refuses a longer list.
 const MaxPruneEdits = 1000
 
-// ErrNoHistoryEditor reports a backend instance that does not implement contracts.HistoryEditor. Match it with errors.Is.
+// ErrNoHistoryEditor reports a backend instance that does not implement backend.HistoryEditor. Match it with errors.Is.
 var ErrNoHistoryEditor = errors.New("backend implements no history editor")
 
 // ErrFrameMalformed reports a history payload that cannot be decoded. Match it with errors.Is.
@@ -200,7 +200,7 @@ func Failure(callID string, err error) contracts.HistoryErrorEvent {
 	return contracts.HistoryErrorEvent{CallID: callID, Failure: FailureOf(err), Text: err.Error()}
 }
 
-// NoPort encodes the refusal of an instance that does not implement contracts.HistoryEditor.
+// NoPort encodes the refusal of an instance that does not implement backend.HistoryEditor.
 func NoPort(callID string) contracts.HistoryErrorEvent {
 	return contracts.HistoryErrorEvent{CallID: callID, Failure: contracts.HistoryFailureNoEditor, Text: ErrNoHistoryEditor.Error()}
 }

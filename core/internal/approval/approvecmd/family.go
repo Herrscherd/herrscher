@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -106,7 +107,7 @@ type commands struct {
 	Needs
 }
 
-type runner func(ctx context.Context, input contracts.Input) (contracts.Result, error)
+type runner func(ctx context.Context, input command.Input) (contracts.Result, error)
 
 // Mount adds the approval commands built from needs to reg.
 func Mount(reg *cli.Registry, needs Needs) error {
@@ -117,13 +118,13 @@ func Mount(reg *cli.Registry, needs Needs) error {
 	return reg.MountNative(node)
 }
 
-func family(needs Needs) (contracts.FamilyNode, error) {
+func family(needs Needs) (command.FamilyNode, error) {
 	verbs := commands{Needs: needs}
 	var failures []error
-	leaf := func(verb string, effect contracts.Effect, run runner) contracts.LeafNode {
-		return contracts.Leaf(cli.TreeName(verb, &failures), effect, verbs.refusing(run))
+	leaf := func(verb string, effect contracts.Effect, run runner) command.LeafNode {
+		return command.Leaf(cli.TreeName(verb, &failures), effect, verbs.refusing(run))
 	}
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName(FamilyName, &failures), contracts.RoleOperator,
 		readable(leaf(verbList, contracts.EffectRead, verbs.list)).Core(true).AcrossPersons(true),
 		readable(leaf(verbGranted, contracts.EffectRead, verbs.granted)),
@@ -152,31 +153,31 @@ func family(needs Needs) (contracts.FamilyNode, error) {
 			ValueParam(paramSession, clitext.CmdParamApproveRuleSession, false),
 		readable(leaf(verbRules, contracts.EffectRead, verbs.rules)).SessionParam(paramSession).
 			ValueParam(paramSession, clitext.CmdParamApproveRulesSession, false),
-		leaf(verbAsk, contracts.EffectSend, verbs.ask).Role(contracts.RoleMember).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).
-			Daemon(contracts.DaemonRequired).Announced(false).Bound(needs.AskBound).Access(resource).SessionParam(paramSession).
+		leaf(verbAsk, contracts.EffectSend, verbs.ask).Role(contracts.RoleMember).Sessions(command.SessionAll).Stewards(command.SessionAll).
+			Daemon(command.DaemonRequired).Announced(false).Bound(needs.AskBound).Access(resource).SessionParam(paramSession).
 			ValueParam(paramSession, clitext.CmdParamApproveAskSession, true).
 			ValueParam(paramTool, clitext.CmdParamApproveAskTool, true).
 			ValueParam(paramSubject, clitext.CmdParamApproveAskSubject, false).CommandLine(),
 		asked(leaf(verbMode, contracts.EffectAdmin, verbs.mode)).Bound(needs.ModeBound).SessionParam(paramSession).
 			ValueParam(paramSession, clitext.CmdParamApproveModeSession, false).
 			ValueParam(paramMode, clitext.CmdParamApproveModeMode, false),
-	).Reconciled(false).Daemon(contracts.DaemonIfRunning)
+	).Reconciled(false).Daemon(command.DaemonIfRunning)
 	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
+		return command.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }
 
-func readable(leaf contracts.LeafNode) contracts.LeafNode {
-	return leaf.Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll)
+func readable(leaf command.LeafNode) command.LeafNode {
+	return leaf.Role(contracts.RoleViewer).Sessions(command.SessionAll).Stewards(command.SessionAll)
 }
 
-func personal(leaf contracts.LeafNode) contracts.LeafNode {
-	return leaf.Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(resource)
+func personal(leaf command.LeafNode) command.LeafNode {
+	return leaf.Sessions(command.SessionNever).Stewards(command.SessionNever).Access(resource)
 }
 
-func asked(leaf contracts.LeafNode) contracts.LeafNode {
-	return leaf.Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(resource).HumanDecides(cli.AlwaysHuman)
+func asked(leaf command.LeafNode) command.LeafNode {
+	return leaf.Sessions(command.SessionAsks).Stewards(command.SessionAsks).Access(resource).HumanDecides(cli.AlwaysHuman)
 }
 
 func (c commands) text(key clitext.Key, params clitext.Params) string {
@@ -188,7 +189,7 @@ func (c commands) said(key clitext.Key, params clitext.Params) (contracts.Result
 }
 
 func (c commands) refusing(run runner) runner {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		result, err := run(ctx, input)
 		if err != nil {
 			return contracts.Result{}, c.explain(err)

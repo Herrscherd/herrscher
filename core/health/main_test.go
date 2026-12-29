@@ -7,14 +7,16 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 var errTestForgeUnused = errors.New("test forge is not dialled")
 
 func TestMain(m *testing.M) {
-	contracts.Register(contracts.Plugin{
+	plugin.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "testforge", Category: contracts.CategoryForge},
-		Forge: func(context.Context, contracts.PluginConfig, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
+		Forge: func(context.Context, contracts.PluginConfig, contracts.ForgeHost, forge.Credentials) (forge.Forge, error) {
 			return nil, errTestForgeUnused
 		},
 	})

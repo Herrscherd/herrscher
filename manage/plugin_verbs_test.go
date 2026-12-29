@@ -7,21 +7,20 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/terminalcmd"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
-func inputWith(rest []string, pairs ...string) contracts.Input {
+func inputWith(rest []string, pairs ...string) command.Input {
 	args := make(map[string]string, len(pairs)/2)
 	for i := 0; i+1 < len(pairs); i += 2 {
 		args[pairs[i]] = pairs[i+1]
 	}
-	return contracts.Input{Args: args, Rest: rest}
+	return command.Input{Args: args, Rest: rest}
 }
 
-func runPluginHost(t *testing.T, sub string, input contracts.Input) (int, string, string) {
+func runPluginHost(t *testing.T, sub string, input command.Input) (int, string, string) {
 	t.Helper()
 	var out, errOut strings.Builder
 	code := pluginHost(context.Background(), testMessages(), errwriter.New(&out), errwriter.New(&errOut), sub, input)
@@ -52,7 +51,7 @@ func TestPluginListWithoutAHostShowsTheCatalog(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	t.Chdir(t.TempDir())
 
-	code, out, errText := runPluginHost(t, verbList, contracts.Input{})
+	code, out, errText := runPluginHost(t, verbList, command.Input{})
 	if code != 0 {
 		t.Fatalf("plugin list without a host exited %d, want 0; stderr: %s", code, errText)
 	}

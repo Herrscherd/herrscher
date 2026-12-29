@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 )
 
@@ -21,15 +21,15 @@ const (
 	fullBatch   = 100
 )
 
-func humanMessage(id string) contracts.Message {
-	return contracts.Message{ID: id, AuthorName: "Shan", AuthorID: "u1", Content: id}
+func humanMessage(id string) gateway.Message {
+	return gateway.Message{ID: id, AuthorName: "Shan", AuthorID: "u1", Content: id}
 }
 
-func botMessage(id string) contracts.Message {
-	return contracts.Message{ID: id, AuthorName: "bot", AuthorID: "b1", Content: id, AuthorBot: true}
+func botMessage(id string) gateway.Message {
+	return gateway.Message{ID: id, AuthorName: "bot", AuthorID: "b1", Content: id, AuthorBot: true}
 }
 
-func pollBatches(t *testing.T, driver *live.Session, batches ...[]contracts.Message) *cursorReader {
+func pollBatches(t *testing.T, driver *live.Session, batches ...[]gateway.Message) *cursorReader {
 	t.Helper()
 	reader := newCursorReader(len(batches)+1, batches...)
 	readSalon(t, driver, cursorKindA, reader)
@@ -37,8 +37,8 @@ func pollBatches(t *testing.T, driver *live.Session, batches ...[]contracts.Mess
 }
 
 type readCursorStore interface {
-	ReadCursor(session, gateway, channel string) (string, bool)
-	SettledReads(session, gateway, channel string) []string
+	ReadCursor(session, gatewayKind, channel string) (string, bool)
+	SettledReads(session, gatewayKind, channel string) []string
 }
 
 func savedCursor(t *testing.T, st readCursorStore) string {
@@ -51,7 +51,7 @@ func TestAQueuedMessageKeepsTheCursorUntilItIsSettled(t *testing.T) {
 	st := cursorState(t, nil)
 	seedCursor(t, st, "m5")
 	driver := cursorDriver(st, &bytes.Buffer{})
-	pollBatches(t, driver, []contracts.Message{humanMessage("m6")})
+	pollBatches(t, driver, []gateway.Message{humanMessage("m6")})
 	if got := savedCursor(t, st); got != "m5" {
 		t.Fatalf("a queued message moved the cursor to %q, want it kept at m5 until settled", got)
 	}
@@ -69,7 +69,7 @@ func TestOutOfOrderSettlementAdvancesOnlyThroughTheSettledPrefix(t *testing.T) {
 	st := cursorState(t, nil)
 	seedCursor(t, st, "m5")
 	driver := cursorDriver(st, &bytes.Buffer{})
-	pollBatches(t, driver, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
+	pollBatches(t, driver, []gateway.Message{humanMessage("m6"), humanMessage("m7")})
 	entries := driver.Backlog.Waiting()
 	if len(entries) != 2 {
 		t.Fatalf("queued %d messages, want 2", len(entries))
@@ -93,7 +93,7 @@ func TestAHardStopLeavesQueuedMessagesToBeReReadAtRestart(t *testing.T) {
 	seedCursor(t, st, "m5")
 	tap := &socketTap{}
 	driver := tappedCursorDriver(st, &bytes.Buffer{}, tap.record)
-	pollBatches(t, driver, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
+	pollBatches(t, driver, []gateway.Message{humanMessage("m6"), humanMessage("m7")})
 	driver.Backlog.Close(context.Background())
 	if got := abandonedTexts(tap.snapshot()); len(got) != 0 {
 		t.Fatalf("a clean stop announced %v as abandoned, want none", got)
@@ -110,7 +110,7 @@ func TestADefinitiveCloseAbandonsTheQueuedMessages(t *testing.T) {
 	seedCursor(t, st, "m5")
 	tap := &socketTap{}
 	driver := tappedCursorDriver(st, &bytes.Buffer{}, tap.record)
-	pollBatches(t, driver, []contracts.Message{humanMessage("m6")})
+	pollBatches(t, driver, []gateway.Message{humanMessage("m6")})
 	driver.Backlog.CloseForGood()
 	driver.Backlog.Close(context.Background())
 	if got := abandonedTexts(tap.snapshot()); !slices.Contains(got, "m6") {
@@ -138,7 +138,7 @@ func TestAnAcceptedTurnSettlesItsCursorBeforeItRuns(t *testing.T) {
 func TestAnEmptyRestoredCursorWithAFullFirstBatchWarns(t *testing.T) {
 	st := cursorState(t, nil)
 	seedCursor(t, st, "")
-	bots := make([]contracts.Message, 0, fullBatch)
+	bots := make([]gateway.Message, 0, fullBatch)
 	for i := range fullBatch {
 		bots = append(bots, botMessage(fmt.Sprintf("b%03d", i)))
 	}
@@ -171,7 +171,7 @@ func TestAMessageStoppedByTheLoopIsLeftUnsettledUnlessTheStoreIsClosing(t *testi
 	seedCursor(t, st, "m5")
 	tap := &socketTap{}
 	driver := tappedCursorDriver(st, &bytes.Buffer{}, tap.record)
-	pollBatches(t, driver, []contracts.Message{humanMessage("m6")})
+	pollBatches(t, driver, []gateway.Message{humanMessage("m6")})
 	item, ok := driver.Backlog.Next()
 	if !ok {
 		t.Fatal("the read message was not queued")
@@ -191,7 +191,7 @@ func TestAMessageStoppedByTheLoopIsLeftUnsettledUnlessTheStoreIsClosing(t *testi
 }
 
 type cursorWriter interface {
-	SetReadCursor(session, gateway, channel, message string, settled ...string) (bool, error)
+	SetReadCursor(session, gatewayKind, channel, message string, settled ...string) (bool, error)
 }
 
 func seedCursor(t *testing.T, st cursorWriter, message string) {

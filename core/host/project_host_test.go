@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 func TestTheMountedProjectVerbsAreDecidedByTheRunningDaemon(t *testing.T) {
@@ -28,11 +28,11 @@ func TestTheMountedProjectVerbsAreDecidedByTheRunningDaemon(t *testing.T) {
 }
 
 func TestHubCreateForwardsTheRepo(t *testing.T) {
-	spec := contracts.CreateSession{Name: "demo", Project: "shop", Repo: "api"}
+	spec := gateway.CreateSession{Name: "demo", Project: "shop", Repo: "api"}
 	if got := createArgs(spec, "", "")["repo"]; got != "api" {
 		t.Fatalf("repo arg = %q, want api", got)
 	}
-	if _, ok := createArgs(contracts.CreateSession{Name: "demo", Project: "shop"}, "", "")["repo"]; ok {
+	if _, ok := createArgs(gateway.CreateSession{Name: "demo", Project: "shop"}, "", "")["repo"]; ok {
 		t.Fatal("an unset repo must not be sent")
 	}
 }

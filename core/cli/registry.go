@@ -16,8 +16,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -34,7 +34,7 @@ var (
 
 // Registry holds the command tree of a process and the interceptors that wrap its leaves.
 type Registry struct {
-	tree       contracts.Tree
+	tree       command.Tree
 	runners    map[string]Runner
 	helpParams map[clitext.Key]clitext.Params
 	messages   *clitext.Messages
@@ -58,17 +58,17 @@ func (r *Registry) Secretive(path []string) bool {
 // Redacted returns the argv a parsed invocation of path stands for, with every secret value replaced by RedactedValue,
 // wherever the value was written: as a named flag in either form, or as a positional token. A URL param declared as a
 // credential URL keeps its URL but loses the user and password in it.
-func (r *Registry) Redacted(path []string, input contracts.Input) []string {
+func (r *Registry) Redacted(path []string, input command.Input) []string {
 	return r.argv(path, input, true)
 }
 
 // Masks reports whether Redacted shows the command at path differently from its plain argv, that is whether a value
 // of it is hidden at all.
-func (r *Registry) Masks(path []string, input contracts.Input) bool {
+func (r *Registry) Masks(path []string, input command.Input) bool {
 	return !slices.Equal(r.argv(path, input, false), r.argv(path, input, true))
 }
 
-func (r *Registry) shownParams(path []string) map[string]contracts.Shown {
+func (r *Registry) shownParams(path []string) map[string]command.Shown {
 	leaf, rest, ok := r.tree.Lookup(path)
 	if !ok || len(rest) > 0 {
 		return nil
@@ -76,19 +76,19 @@ func (r *Registry) shownParams(path []string) map[string]contracts.Shown {
 	return shownOf(leaf.Facts().Params)
 }
 
-func shownOf(params []contracts.Param) map[string]contracts.Shown {
-	shown := make(map[string]contracts.Shown)
+func shownOf(params []command.Param) map[string]command.Shown {
+	shown := make(map[string]command.Shown)
 	for _, param := range params {
 		shown[param.Name] = param.Shown
 	}
 	return shown
 }
 
-func secretiveShown(shown map[string]contracts.Shown) bool {
-	return hasShown(shown, contracts.ShownSecret) || hasShown(shown, contracts.ShownCredentialURL)
+func secretiveShown(shown map[string]command.Shown) bool {
+	return hasShown(shown, command.ShownSecret) || hasShown(shown, command.ShownCredentialURL)
 }
 
-func hasShown(shown map[string]contracts.Shown, kind contracts.Shown) bool {
+func hasShown(shown map[string]command.Shown, kind command.Shown) bool {
 	for _, declared := range shown {
 		if declared == kind {
 			return true
@@ -97,7 +97,7 @@ func hasShown(shown map[string]contracts.Shown, kind contracts.Shown) bool {
 	return false
 }
 
-func (r *Registry) argv(path []string, input contracts.Input, redact bool) []string {
+func (r *Registry) argv(path []string, input command.Input, redact bool) []string {
 	shown := r.shownParams(path)
 	tokens := append([]string{}, path...)
 	names := make([]string, 0, len(input.Args))
@@ -118,25 +118,25 @@ func (r *Registry) argv(path []string, input contracts.Input, redact bool) []str
 	return tokens
 }
 
-func redactShown(declared contracts.Shown, value string) string {
+func redactShown(declared command.Shown, value string) string {
 	switch declared {
-	case contracts.ShownSecret:
+	case command.ShownSecret:
 		return RedactedValue
-	case contracts.ShownCredentialURL:
+	case command.ShownCredentialURL:
 		return redactCredentials(value)
-	case contracts.ShownCommand:
+	case command.ShownCommand:
 		return RedactCommand(value)
-	case contracts.ShownPlain:
+	case command.ShownPlain:
 		return value
 	}
 	return value
 }
 
-func redactPositional(shown map[string]contracts.Shown, token string, redact bool) string {
+func redactPositional(shown map[string]command.Shown, token string, redact bool) string {
 	switch {
 	case !redact:
 		return token
-	case hasShown(shown, contracts.ShownCredentialURL) && isURL(token):
+	case hasShown(shown, command.ShownCredentialURL) && isURL(token):
 		return redactCredentials(token)
 	case secretiveShown(shown):
 		return RedactedValue
@@ -153,14 +153,14 @@ func NewRegistry(messages *clitext.Messages) *Registry {
 // ParseNode resolves args against the family or leaf node, as a registry would, and parses the arguments that follow the
 // longest declared path. It mounts nothing in any registry and touches no state. It returns the resolved path, or the
 // usage error a registry would report for an unknown command.
-func ParseNode(messages *clitext.Messages, node contracts.TreeNode, args []string) ([]string, contracts.Input, error) {
-	var tree contracts.Tree
-	if err := tree.Insert(contracts.Native(), node); err != nil {
-		return nil, contracts.Input{}, err
+func ParseNode(messages *clitext.Messages, node command.TreeNode, args []string) ([]string, command.Input, error) {
+	var tree command.Tree
+	if err := tree.Insert(command.Native(), node); err != nil {
+		return nil, command.Input{}, err
 	}
 	leaf, rest, ok := tree.Lookup(args)
 	if !ok {
-		return nil, contracts.Input{}, usageFailure(messages, errUnknownCommand, clitext.Params{clitext.ParamName: strconv.Quote(strings.Join(args, " "))})
+		return nil, command.Input{}, usageFailure(messages, errUnknownCommand, clitext.Params{clitext.ParamName: strconv.Quote(strings.Join(args, " "))})
 	}
 	facts := leaf.Facts()
 	input, err := NewRegistry(messages).parse(facts, rest)
@@ -168,30 +168,30 @@ func ParseNode(messages *clitext.Messages, node contracts.TreeNode, args []strin
 }
 
 // ParseLeaf reads the args of verb against leaf alone, as if family held nothing else, and runs nothing.
-func ParseLeaf(messages *clitext.Messages, family, verb string, leaf contracts.LeafNode, args []string) (contracts.Input, error) {
-	name, err := contracts.ParseName(family)
+func ParseLeaf(messages *clitext.Messages, family, verb string, leaf command.LeafNode, args []string) (command.Input, error) {
+	name, err := command.ParseName(family)
 	if err != nil {
-		return contracts.Input{}, err
+		return command.Input{}, err
 	}
-	_, input, err := ParseNode(messages, contracts.Family(name, contracts.RoleViewer, leaf), slices.Concat([]string{family, verb}, args))
+	_, input, err := ParseNode(messages, command.Family(name, contracts.RoleViewer, leaf), slices.Concat([]string{family, verb}, args))
 	return input, err
 }
 
 // ParseOnly is the runner of a leaf that is declared to be parsed and is never run.
-func ParseOnly(context.Context, contracts.Input) (contracts.Result, error) {
+func ParseOnly(context.Context, command.Input) (contracts.Result, error) {
 	return contracts.Result{}, nil
 }
 
 // Mount inserts a family or a leaf of the command tree under root. The registry is left unchanged when the tree refuses
 // the node.
-func (r *Registry) Mount(root contracts.Root, node contracts.TreeNode) error {
-	return r.MountAll(root, []contracts.TreeNode{node}, nil)
+func (r *Registry) Mount(root command.Root, node command.TreeNode) error {
+	return r.MountAll(root, []command.TreeNode{node}, nil)
 }
 
 // MountNative adds each node to the tree as a command of herrscher itself, and stops at the first it cannot add.
-func (r *Registry) MountNative(nodes ...contracts.TreeNode) error {
+func (r *Registry) MountNative(nodes ...command.TreeNode) error {
 	for _, node := range nodes {
-		if err := r.Mount(contracts.Native(), node); err != nil {
+		if err := r.Mount(command.Native(), node); err != nil {
 			return err
 		}
 	}
@@ -200,7 +200,7 @@ func (r *Registry) MountNative(nodes ...contracts.TreeNode) error {
 
 // MountAll mounts every node under root, all or none: the registry is left unchanged when the tree refuses one of them,
 // or when admit refuses a leaf path that the nodes add.
-func (r *Registry) MountAll(root contracts.Root, nodes []contracts.TreeNode, admit func(path []string) error) error {
+func (r *Registry) MountAll(root command.Root, nodes []command.TreeNode, admit func(path []string) error) error {
 	candidate := r.tree
 	for _, node := range nodes {
 		if err := candidate.Insert(root, node); err != nil {
@@ -255,7 +255,7 @@ func (r *Registry) runnerAt(path []string) Runner {
 	if run, wrapped := r.runners[key(path)]; wrapped {
 		return run
 	}
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		leaf, _, _ := r.tree.Lookup(path)
 		return leaf.Exec(ctx, input)
 	}
@@ -325,10 +325,10 @@ func renderData(messages *clitext.Messages, data any, asJSON bool, lang i18n.Lan
 	return renderer.RenderText(messages, lang)
 }
 
-func (r *Registry) resolve(args []string) ([]string, contracts.Input, bool) {
+func (r *Registry) resolve(args []string) ([]string, command.Input, bool) {
 	facts, rest, ok := r.Index().mountedLeaf(args)
 	if !ok {
-		return nil, contracts.Input{}, false
+		return nil, command.Input{}, false
 	}
 	input, parseErr := r.parse(facts, rest)
 	_ = parseErr
@@ -340,7 +340,7 @@ func (r *Registry) resolve(args []string) ([]string, contracts.Input, bool) {
 // SessionControl methods) so they never assemble stringly-typed flag argv that
 // could silently drift from the declared params. Required params are still
 // checked, so a typed caller gets the same validation as the CLI.
-func (r *Registry) Run(ctx context.Context, path []string, input contracts.Input) (contracts.Result, error) {
+func (r *Registry) Run(ctx context.Context, path []string, input command.Input) (contracts.Result, error) {
 	facts, found := r.Index().Mounted(path)
 	if !found {
 		return contracts.Result{}, r.unknownCommand(path)
@@ -361,14 +361,14 @@ func (r *Registry) DeclaredBound(args []string) time.Duration {
 }
 
 // Runner is a command's handler, named so a caller can wrap one.
-type Runner func(context.Context, contracts.Input) (contracts.Result, error)
+type Runner func(context.Context, command.Input) (contracts.Result, error)
 
 // Intercept wraps the handler of every mounted command whose path starts with
 // prefix. wrap receives the facts the command declares and its current handler,
 // and returns the handler to run in its place; returning next leaves the command
 // untouched. Commands mounted afterwards are not wrapped, so a caller installs its
 // interceptors once the registry is complete.
-func (r *Registry) Intercept(prefix []string, wrap func(facts contracts.Facts, next Runner) Runner) {
+func (r *Registry) Intercept(prefix []string, wrap func(facts command.Facts, next Runner) Runner) {
 	if r.runners == nil {
 		r.runners = make(map[string]Runner)
 	}
@@ -406,16 +406,16 @@ func BareSwitches(args []string, names ...string) []string {
 	return explicit
 }
 
-func paramNamed(params []contracts.Param, name string) (contracts.Param, bool) {
+func paramNamed(params []command.Param, name string) (command.Param, bool) {
 	for _, param := range params {
 		if param.Name == name {
 			return param, true
 		}
 	}
-	return contracts.Param{}, false
+	return command.Param{}, false
 }
 
-func flagParam(params []contracts.Param, typed string) (string, contracts.Param, bool) {
+func flagParam(params []command.Param, typed string) (string, command.Param, bool) {
 	if param, ok := paramNamed(params, typed); ok {
 		return typed, param, true
 	}
@@ -424,7 +424,7 @@ func flagParam(params []contracts.Param, typed string) (string, contracts.Param,
 	return hyphenated, param, ok
 }
 
-func (r *Registry) parse(facts contracts.Facts, rest []string) (contracts.Input, error) {
+func (r *Registry) parse(facts command.Facts, rest []string) (command.Input, error) {
 	input, err := r.parseTokens(facts, rest)
 	if err != nil {
 		return input, err
@@ -436,14 +436,14 @@ func (r *Registry) parse(facts contracts.Facts, rest []string) (contracts.Input,
 	return input, r.missingRequired(facts, input.Args)
 }
 
-func bindSessionOperand(name string, input *contracts.Input) {
+func bindSessionOperand(name string, input *command.Input) {
 	if name == "" || len(input.Rest) == 0 || input.Args[name] != "" {
 		return
 	}
 	input.Args[name] = input.Rest[0]
 }
 
-func (r *Registry) bindOperands(facts contracts.Facts, input *contracts.Input) error {
+func (r *Registry) bindOperands(facts command.Facts, input *command.Input) error {
 	declared := false
 	for _, param := range facts.Params {
 		if !param.Operand {
@@ -462,8 +462,8 @@ func (r *Registry) bindOperands(facts contracts.Facts, input *contracts.Input) e
 	return usageFailure(r.messages, errOperandUnknown, clitext.Params{clitext.ParamCommand: key(facts.Path), clitext.ParamName: strconv.Quote(extra)})
 }
 
-func (r *Registry) parseTokens(facts contracts.Facts, rest []string) (contracts.Input, error) {
-	input := contracts.Input{Args: make(map[string]string)}
+func (r *Registry) parseTokens(facts command.Facts, rest []string) (command.Input, error) {
+	input := command.Input{Args: make(map[string]string)}
 	var first error
 	for index := 0; index < len(rest); index++ {
 		tok := rest[index]
@@ -503,7 +503,7 @@ func valueOfRejectedFlag(rest []string, index int) int {
 	return 1
 }
 
-func (r *Registry) parseFlag(facts contracts.Facts, rest []string, index int, input contracts.Input) (int, error) {
+func (r *Registry) parseFlag(facts command.Facts, rest []string, index int, input command.Input) (int, error) {
 	typed, inline, isInline := strings.Cut(strings.TrimPrefix(rest[index], "--"), "=")
 	name, param, ok := flagParam(facts.Params, typed)
 	if !ok {
@@ -525,7 +525,7 @@ func (r *Registry) parseFlag(facts contracts.Facts, rest []string, index int, in
 	}
 }
 
-func (r *Registry) missingRequired(facts contracts.Facts, args map[string]string) error {
+func (r *Registry) missingRequired(facts command.Facts, args map[string]string) error {
 	for _, param := range facts.Params {
 		if !param.Required {
 			continue
@@ -538,7 +538,7 @@ func (r *Registry) missingRequired(facts contracts.Facts, args map[string]string
 }
 
 // Specs returns every mounted command's shape, sorted by path, with its help texts rendered in lang.
-func (r *Registry) Specs(lang i18n.Language) ([]contracts.Spec, error) {
+func (r *Registry) Specs(lang i18n.Language) ([]command.Spec, error) {
 	translator := r.messages.For(lang)
 	if err := translator.Err(); err != nil {
 		return nil, err
@@ -554,7 +554,7 @@ func (r *Registry) Specs(lang i18n.Language) ([]contracts.Spec, error) {
 	return specs, errors.Join(failures...)
 }
 
-func (r *Registry) renderSpec(translator *clitext.Translator, spec *contracts.Spec) error {
+func (r *Registry) renderSpec(translator *clitext.Translator, spec *command.Spec) error {
 	facts, _ := r.Index().Mounted(spec.Path)
 	spec.Tool = facts.Tool || facts.Core
 	var failures []error

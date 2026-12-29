@@ -4,8 +4,8 @@ import (
 	"io"
 	"slices"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
@@ -64,10 +64,10 @@ func (w connectorWiring) commandNeeds(family *hosted.Family) connectorcmd.Needs 
 	}
 }
 
-func (options Options) acceptedConnectors(messages *clitext.Messages) []*contracts.Connector {
+func (options Options) acceptedConnectors(messages *clitext.Messages) []*connector.Connector {
 	declared := options.Connectors
 	if declared == nil {
-		declared = hosted.Declared(contracts.Default.Connectors())
+		declared = hosted.Declared(plugin.Default.Connectors())
 	}
 	return hosted.Accept(declared, connectionview.Ground(options.StatePath, connectorcmd.ReservedFamilies()), warnRefusedConnector(options.Warnings, messages, options.languageSource()))
 }

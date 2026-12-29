@@ -38,7 +38,7 @@ func (c *Conn) Write(event contracts.Event) error {
 	return WriteEvent(c.c, event)
 }
 
-// Emit satisfies contracts.EventSink so the bridge can hand a Conn directly to
+// Emit satisfies gateway.EventSink so the bridge can hand a Conn directly to
 // its turn loop as the event sink. A write error is logged at debug level only:
 // emission is best-effort and the hub's read side detects a dead conn
 // independently.

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/sessiontoken"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
@@ -50,7 +51,7 @@ type tableNeeds struct {
 
 	outboxRoot       string
 	outboundMaxBytes int64
-	fileSenders      map[string]contracts.FileSender
+	fileSenders      map[string]gateway.FileSender
 }
 
 type sessionTable struct {

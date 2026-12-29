@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 )
 
 func TestPluginArgvNoBuildIsAParameter(t *testing.T) {
@@ -18,7 +18,7 @@ func TestPluginArgvNoBuildIsAParameter(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			argv, err := pluginArgv(contracts.Input{Args: tc.args, Rest: []string{"example.test/acme/beta"}}, VerbAdd)
+			argv, err := pluginArgv(command.Input{Args: tc.args, Rest: []string{"example.test/acme/beta"}}, VerbAdd)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -19,14 +20,14 @@ type Wish struct {
 
 // Choice is the backend a session starts on: its plugin, its model when the session names one, and the command to run, empty when the wished one belongs to another backend.
 type Choice struct {
-	Plugin contracts.Plugin
+	Plugin plugin.Plugin
 	Model  modelcatalog.Entry
 	Cmd    string
 }
 
 // Chooser picks a backend among the installed ones.
 type Chooser struct {
-	Installed []contracts.Plugin
+	Installed []plugin.Plugin
 	Models    *modelcatalog.Discovery
 }
 
@@ -45,11 +46,11 @@ func (c Chooser) ForLaunch(ctx context.Context, wish Wish) (Choice, error) {
 	if err != nil {
 		return Choice{}, err
 	}
-	plugin, err := pick(kind, c.Installed)
+	declared, err := pick(kind, c.Installed)
 	if err != nil {
 		return Choice{}, err
 	}
-	return Choice{Plugin: plugin, Model: model, Cmd: commandFor(plugin.Manifest.Kind, wish.Cmd, c.Installed)}, nil
+	return Choice{Plugin: declared, Model: model, Cmd: commandFor(declared.Manifest.Kind, wish.Cmd, c.Installed)}, nil
 }
 
 // Kind names the backend of wish from the models already listed. It does not check that a kind the session names is installed.
@@ -58,8 +59,8 @@ func (c Chooser) Kind(wish Wish) (string, error) {
 	if err != nil || kind != "" {
 		return kind, err
 	}
-	plugin, err := pick("", c.Installed)
-	return plugin.Manifest.Kind, err
+	declared, err := pick("", c.Installed)
+	return declared.Manifest.Kind, err
 }
 
 // KindOnceListed names the backend of wish after listing its model when no list holds it yet.
@@ -91,35 +92,35 @@ func (c Chooser) named(wish Wish) (string, modelcatalog.Entry, error) {
 	return entry.Vendor, entry, nil
 }
 
-func pick(kind string, installed []contracts.Plugin) (contracts.Plugin, error) {
+func pick(kind string, installed []plugin.Plugin) (plugin.Plugin, error) {
 	if kind != "" {
 		return pickNamed(kind, installed)
 	}
 	return pickOnly(installed)
 }
 
-func pickNamed(kind string, installed []contracts.Plugin) (contracts.Plugin, error) {
+func pickNamed(kind string, installed []plugin.Plugin) (plugin.Plugin, error) {
 	for idx := range installed {
 		if installed[idx].Backend != nil && installed[idx].Manifest.Kind == kind {
 			return installed[idx], nil
 		}
 	}
-	return contracts.Plugin{}, &UnknownError{Name: kind}
+	return plugin.Plugin{}, &UnknownError{Name: kind}
 }
 
-func pickOnly(installed []contracts.Plugin) (contracts.Plugin, error) {
-	var only *contracts.Plugin
+func pickOnly(installed []plugin.Plugin) (plugin.Plugin, error) {
+	var only *plugin.Plugin
 	for idx := range installed {
 		if installed[idx].Backend == nil {
 			continue
 		}
 		if only != nil {
-			return contracts.Plugin{}, ErrUnset
+			return plugin.Plugin{}, ErrUnset
 		}
 		only = &installed[idx]
 	}
 	if only == nil {
-		return contracts.Plugin{}, ErrNone
+		return plugin.Plugin{}, ErrNone
 	}
 	return *only, nil
 }

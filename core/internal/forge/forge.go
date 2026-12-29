@@ -15,7 +15,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
@@ -69,22 +69,22 @@ func (execRunner) run(ctx context.Context, dir string, env []string, name string
 	return cmd.CombinedOutput()
 }
 
-type openForge func(ctx context.Context, host contracts.ForgeHost) (contracts.Forge, error)
+type openForge func(ctx context.Context, host contracts.ForgeHost) (forge.Forge, error)
 
 // Client lists and clones the repositories of one forge host.
 type Client struct {
-	creds contracts.ForgeCredentials
+	creds forge.Credentials
 	host  contracts.ForgeHost
 	open  openForge
 	r     runner
 }
 
 // New returns a Client for host, reached through the forge plugin with creds, anonymous when creds is nil.
-func New(creds contracts.ForgeCredentials, host contracts.ForgeHost) *Client {
+func New(creds forge.Credentials, host contracts.ForgeHost) *Client {
 	if creds == nil {
 		creds = unconnected{}
 	}
-	open := func(ctx context.Context, host contracts.ForgeHost) (contracts.Forge, error) {
+	open := func(ctx context.Context, host contracts.ForgeHost) (forge.Forge, error) {
 		return forgeport.Open(ctx, forgeport.Family(), host, creds)
 	}
 	return newClient(creds, host, open, execRunner{})
@@ -92,23 +92,23 @@ func New(creds contracts.ForgeCredentials, host contracts.ForgeHost) *Client {
 
 type unconnected struct{}
 
-func (unconnected) Token(context.Context, contracts.ForgeHost) (contracts.ForgeToken, error) {
-	return contracts.ForgeToken{}, contracts.ErrForgeNotConnected
+func (unconnected) Token(context.Context, contracts.ForgeHost) (forge.Token, error) {
+	return forge.Token{}, forge.ErrNotConnected
 }
 
 func (unconnected) Invalidate(context.Context, contracts.ForgeHost) {}
 
-func newClient(creds contracts.ForgeCredentials, host contracts.ForgeHost, open openForge, r runner) *Client {
+func newClient(creds forge.Credentials, host contracts.ForgeHost, open openForge, r runner) *Client {
 	return &Client{creds: creds, host: host, open: open, r: r}
 }
 
 // List returns the repositories of the forge host, or none without a credential for it.
 func (c *Client) List(ctx context.Context) ([]Repo, error) {
-	forge, err := c.open(ctx, c.host)
+	codeForge, err := c.open(ctx, c.host)
 	if err != nil {
 		return nil, notConnectedAsEmpty(err, "forge open")
 	}
-	items, err := CollectPages(ctx, forge.Repositories)
+	items, err := CollectPages(ctx, codeForge.Repositories)
 	if err != nil {
 		return nil, notConnectedAsEmpty(err, "forge repositories")
 	}
@@ -116,11 +116,11 @@ func (c *Client) List(ctx context.Context) ([]Repo, error) {
 }
 
 // CollectPages fetches every page of a listing in order, failing with ErrTooManyPages past MaxPages.
-func CollectPages[T any](ctx context.Context, fetch func(context.Context, contracts.PageRequest) (contracts.Page[T], error)) ([]T, error) {
+func CollectPages[T any](ctx context.Context, fetch func(context.Context, forge.PageRequest) (forge.Page[T], error)) ([]T, error) {
 	var items []T
-	var cursor contracts.PageCursor
+	var cursor forge.PageCursor
 	for fetched := 1; ; fetched++ {
-		page, err := fetch(ctx, contracts.PageRequest{Cursor: cursor, Limit: contracts.MaxPageLimit})
+		page, err := fetch(ctx, forge.PageRequest{Cursor: cursor, Limit: forge.MaxPageLimit})
 		if err != nil {
 			return nil, err
 		}
@@ -136,11 +136,11 @@ func CollectPages[T any](ctx context.Context, fetch func(context.Context, contra
 }
 
 // CollectUpTo fetches up to limit kept items within MaxPages and reports whether some were left out.
-func CollectUpTo[T any](ctx context.Context, limit int, keep func(T) bool, fetch func(context.Context, contracts.PageRequest) (contracts.Page[T], error)) ([]T, bool, error) {
+func CollectUpTo[T any](ctx context.Context, limit int, keep func(T) bool, fetch func(context.Context, forge.PageRequest) (forge.Page[T], error)) ([]T, bool, error) {
 	var items []T
-	var cursor contracts.PageCursor
+	var cursor forge.PageCursor
 	for fetched := 1; fetched <= MaxPages; fetched++ {
-		page, err := fetch(ctx, contracts.PageRequest{Cursor: cursor, Limit: contracts.MaxPageLimit})
+		page, err := fetch(ctx, forge.PageRequest{Cursor: cursor, Limit: forge.MaxPageLimit})
 		if err != nil {
 			return nil, false, err
 		}
@@ -164,13 +164,13 @@ func CollectUpTo[T any](ctx context.Context, limit int, keep func(T) bool, fetch
 }
 
 func notConnectedAsEmpty(err error, label string) error {
-	if errors.Is(err, contracts.ErrForgeNotConnected) {
+	if errors.Is(err, forge.ErrNotConnected) {
 		return nil
 	}
 	return fmt.Errorf("%s: %w", label, err)
 }
 
-func forgeRepos(items []contracts.ForgeRepo) []Repo {
+func forgeRepos(items []forge.Repo) []Repo {
 	out := make([]Repo, 0, len(items))
 	for _, item := range items {
 		ref := item.Repo()
@@ -222,7 +222,7 @@ func parseCloneTarget(spec string, forgeHost contracts.ForgeHost) (cloneTarget, 
 	if !hasCloneScheme(spec) {
 		return cloneTarget{}, invalidSpec(spec)
 	}
-	ref, err := contracts.ParseRepoRef(spec)
+	ref, err := forge.ParseRepoRef(spec)
 	if err != nil {
 		return intranetTarget(spec)
 	}
@@ -249,7 +249,7 @@ func intranetTarget(spec string) (cloneTarget, error) {
 }
 
 func ownerNameTarget(spec string, forgeHost contracts.ForgeHost) (cloneTarget, error) {
-	ref, err := contracts.ParseRepoRef(forgeHost.String() + "/" + spec)
+	ref, err := forge.ParseRepoRef(forgeHost.String() + "/" + spec)
 	if err != nil {
 		return cloneTarget{}, invalidSpec(spec)
 	}
@@ -326,9 +326,9 @@ func urlLocation(rest string) (string, string, bool) {
 	return host, repoPath, !strings.HasPrefix(userinfo, "-")
 }
 
-func forgeToken(ctx context.Context, creds contracts.ForgeCredentials, target cloneTarget) (contracts.ForgeToken, error) {
+func forgeToken(ctx context.Context, creds forge.Credentials, target cloneTarget) (forge.Token, error) {
 	if !target.forgeHTTP {
-		return contracts.ForgeToken{}, nil
+		return forge.Token{}, nil
 	}
 	return hostToken(ctx, creds, target.host)
 }
@@ -337,7 +337,7 @@ func forgeToken(ctx context.Context, creds contracts.ForgeCredentials, target cl
 // from prompting and, when creds holds a valid token for host, carries that token
 // in GIT_CONFIG_* values only, never on a command line. Without a token the
 // environment holds no credential.
-func GitEnvironment(ctx context.Context, creds contracts.ForgeCredentials, host contracts.ForgeHost) ([]string, error) {
+func GitEnvironment(ctx context.Context, creds forge.Credentials, host contracts.ForgeHost) ([]string, error) {
 	token, err := hostToken(ctx, creds, host)
 	if err != nil {
 		return nil, err
@@ -345,18 +345,18 @@ func GitEnvironment(ctx context.Context, creds contracts.ForgeCredentials, host 
 	return gitEnvironment(host, token), nil
 }
 
-func hostToken(ctx context.Context, creds contracts.ForgeCredentials, host contracts.ForgeHost) (contracts.ForgeToken, error) {
+func hostToken(ctx context.Context, creds forge.Credentials, host contracts.ForgeHost) (forge.Token, error) {
 	if creds == nil {
 		creds = unconnected{}
 	}
 	token, err := creds.Token(ctx, host)
-	if errors.Is(err, contracts.ErrForgeNotConnected) {
-		return contracts.ForgeToken{}, nil
+	if errors.Is(err, forge.ErrNotConnected) {
+		return forge.Token{}, nil
 	}
 	return token, err
 }
 
-func gitEnvironment(host contracts.ForgeHost, token contracts.ForgeToken) []string {
+func gitEnvironment(host contracts.ForgeHost, token forge.Token) []string {
 	env := []string{gitenv.NonInteractive}
 	if !token.Valid() {
 		return env
@@ -373,7 +373,7 @@ func basicAuth(secret string) string {
 	return base64.StdEncoding.EncodeToString([]byte(tokenUser + ":" + secret))
 }
 
-func scrub(out []byte, token contracts.ForgeToken) string {
+func scrub(out []byte, token forge.Token) string {
 	if !token.Valid() {
 		return redact.Output(out)
 	}

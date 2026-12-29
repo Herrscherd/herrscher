@@ -11,7 +11,11 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/errortext"
@@ -26,8 +30,8 @@ import (
 const remoteSkillKey = "skill/from-the-remote-vault"
 
 func remoteVault() *fakeMemory {
-	return &fakeMemory{nodes: map[string]contracts.Node{
-		remoteSkillKey: {Key: remoteSkillKey, Kind: contracts.KindSkill, Title: "from-the-remote-vault", Body: "Run make ship.", Meta: map[string]string{contracts.MetaState: contracts.StateActive}},
+	return &fakeMemory{nodes: map[string]memory.Node{
+		remoteSkillKey: {Key: remoteSkillKey, Kind: memory.KindSkill, Title: "from-the-remote-vault", Body: "Run make ship.", Meta: map[string]string{memory.MetaState: memory.StateActive}},
 	}}
 }
 
@@ -72,22 +76,22 @@ func listThroughTheSkillVerb(t *testing.T, source memorylink.Source) (string, er
 	return dispatchText(WithLocalOperator(t.Context()), reg, []string{"skill", "list"})
 }
 
-func probingPlugin(t *testing.T) contracts.Plugin {
+func probingPlugin(t *testing.T) plugin.Plugin {
 	t.Helper()
-	return memoryPlugin(func(lend contracts.MemoryLender) ([]contracts.FamilyNode, error) {
-		probe := func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-			return lend(ctx, func(mem contracts.Memory) (contracts.Result, error) {
+	return memoryPlugin(func(lend plugin.MemoryLender) ([]command.FamilyNode, error) {
+		probe := func(ctx context.Context, _ command.Input) (contracts.Result, error) {
+			return lend(ctx, func(mem memory.Memory) (contracts.Result, error) {
 				return contracts.DataResult(firstKey(ctx, t, mem)), nil
 			})
 		}
-		return []contracts.FamilyNode{contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, probe).Access(contracts.ResourceConnection))}, nil
+		return []command.FamilyNode{command.Family(mustName(t, "memory"), contracts.RoleOperator, command.Leaf(mustName(t, "probe"), contracts.EffectRead, probe).Access(contracts.ResourceConnection))}, nil
 	})
 }
 
 func searchThroughAPluginVerb(t *testing.T, source memorylink.Source) (string, error) {
 	t.Helper()
 	reg := memoryRegistry(t)
-	mountPlugins(t, reg, plugincmd.Needs{Plugins: []contracts.Plugin{probingPlugin(t)}, Lend: memorylink.Lend(source)})
+	mountPlugins(t, reg, plugincmd.Needs{Plugins: []plugin.Plugin{probingPlugin(t)}, Lend: memorylink.Lend(source)})
 	return dispatchText(t.Context(), reg, []string{"memory", "probe"})
 }
 
@@ -104,9 +108,9 @@ func searchThroughTheSkillWatch(t *testing.T, source memorylink.Source) (string,
 func recallThroughAOneShotTurn(t *testing.T, source memorylink.Source) (string, error) {
 	t.Helper()
 	var seen string
-	contracts.Default.Register(contracts.Plugin{
+	plugin.Default.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "reading-orchestrator", Category: contracts.CategoryOrchestrator},
-		Orchestrator: func(ctx context.Context, _ contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error) {
+		Orchestrator: func(ctx context.Context, _ contracts.PluginConfig, mem memory.Memory) (memory.Orchestrator, error) {
 			seen = firstKey(ctx, t, mem)
 			return &consolidateSpy{}, nil
 		},
@@ -121,7 +125,7 @@ func recallThroughAOneShotTurn(t *testing.T, source memorylink.Source) (string, 
 		messages: clitext.NewMessages(),
 		memories: source,
 		warnings: io.Discard,
-		backend: func(context.Context, state.Session) (contracts.Backend, error) {
+		backend: func(context.Context, state.Session) (backend.Backend, error) {
 			return seedBackend{reply: "réponse"}, nil
 		},
 	})
@@ -174,9 +178,9 @@ func TestTheDaemonClosesTheRemoteMemoryWhenItStops(t *testing.T) {
 		t.Fatal(err)
 	}
 	mem := newCloseGuardMemory()
-	registerPlugins(t, []contracts.Plugin{{
+	registerPlugins(t, []plugin.Plugin{{
 		Manifest: contracts.Manifest{Kind: "guarded-memory", Category: contracts.CategoryMemory},
-		Memory:   func(context.Context, contracts.PluginConfig) (contracts.Memory, error) { return mem, nil },
+		Memory:   func(context.Context, contracts.PluginConfig) (memory.Memory, error) { return mem, nil },
 	}})
 	remote := memorylink.NewRemote(clitext.NewMessages(), func() (*memorylink.Resolver, error) {
 		return memorylink.NewResolver(memorylink.Settings{Messages: clitext.NewMessages(), Log: discardLogger()})
@@ -206,19 +210,19 @@ func TestTheDaemonClosesTheRemoteMemoryWhenItStops(t *testing.T) {
 	}
 }
 
-func firstKey(ctx context.Context, t *testing.T, mem contracts.Memory) string {
+func firstKey(ctx context.Context, t *testing.T, mem memory.Memory) string {
 	t.Helper()
 	if mem == nil {
 		return ""
 	}
-	hits, err := mem.Search(ctx, contracts.Query{Kinds: []contracts.NodeKind{contracts.KindSkill}})
+	hits, err := mem.Search(ctx, memory.Query{Kinds: []memory.NodeKind{memory.KindSkill}})
 	if err != nil {
 		t.Errorf("search: %v", err)
 	}
 	return joinedKeys(hits)
 }
 
-func joinedKeys(nodes []contracts.Node) string {
+func joinedKeys(nodes []memory.Node) string {
 	keys := make([]string, len(nodes))
 	for index := range nodes {
 		keys[index] = nodes[index].Key

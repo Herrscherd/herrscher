@@ -4,6 +4,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 )
 
 type fakeGateway struct{}
@@ -29,17 +30,17 @@ type declaredVerbsGateway struct {
 	fakeGateway
 
 	kind string
-	cmds []contracts.Command
+	cmds []command.Command
 }
 
 func (g declaredVerbsGateway) Manifest() contracts.Manifest {
 	return contracts.Manifest{Kind: g.kind, Category: contracts.CategoryGateway}
 }
 
-func (g declaredVerbsGateway) Commands() ([]contracts.Command, error) {
+func (g declaredVerbsGateway) Commands() ([]command.Command, error) {
 	return g.cmds, nil
 }
 
-func keyedRun(context.Context, contracts.Input) (contracts.Result, error) {
+func keyedRun(context.Context, command.Input) (contracts.Result, error) {
 	return contracts.DataResult("ran"), nil
 }

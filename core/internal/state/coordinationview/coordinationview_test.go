@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -25,11 +25,11 @@ func (r recordedSessions) SnapshotSessions() []state.Session { return r }
 
 type openedWorker struct {
 	by            string
-	spec          contracts.CreateSession
+	spec          gateway.CreateSession
 	vendor, model string
 }
 
-func (o *openedWorker) CreateCoordinated(ctx context.Context, spec contracts.CreateSession, vendor, model string) (contracts.Result, error) {
+func (o *openedWorker) CreateCoordinated(ctx context.Context, spec gateway.CreateSession, vendor, model string) (contracts.Result, error) {
 	*o = openedWorker{by: authz.PrincipalFrom(ctx).ID, spec: spec, vendor: vendor, model: model}
 	return contracts.Result{}, nil
 }

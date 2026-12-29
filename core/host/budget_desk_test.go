@@ -5,9 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -26,7 +25,7 @@ func TestASessionIsRefusedABudgetAboveItsParent(t *testing.T) {
 	spending := sessionstore.Spending{Store: store, Tallies: transcripts.NewCache(discardLogger()), Journals: t.TempDir()}
 	budgets := newSessionBudget(store, sessions, spending, discardLogger())
 	ask := func(limit, value string) error {
-		return withinParentBudget(budgets, "lead", contracts.Input{Args: map[string]string{paramName: "worker", limit: value}})
+		return withinParentBudget(budgets, "lead", command.Input{Args: map[string]string{paramName: "worker", limit: value}})
 	}
 	if err := ask("cost-cap", "4"); err != nil {
 		t.Fatalf("err = %v, want a cap below the parent's allowed", err)

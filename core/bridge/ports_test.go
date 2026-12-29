@@ -5,13 +5,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/internal/lease"
 )
 
-type everyPort struct{ contracts.Backend }
+type everyPort struct{ backend.Backend }
 
-func (everyPort) Compact(context.Context, contracts.CompactRequest, func(contracts.BackendEvent)) (contracts.CompactResult, error) {
-	return contracts.CompactResult{}, nil
+func (everyPort) Compact(context.Context, backend.CompactRequest, func(backend.Event)) (backend.CompactResult, error) {
+	return backend.CompactResult{}, nil
 }
 
 func (everyPort) ResumeToken() string { return "tok" }
@@ -33,24 +34,24 @@ func (everyPort) PruneHistory(context.Context, []contracts.HistoryEdit) (contrac
 func TestOptionalPortsAreFoundThroughTheLeaseWrap(t *testing.T) {
 	ports := []struct {
 		name string
-		held func(contracts.Backend) bool
+		held func(backend.Backend) bool
 	}{
-		{"Compactor", func(b contracts.Backend) bool { _, ok := compactorOf(b); return ok }},
-		{"ResumeAware", func(b contracts.Backend) bool { _, ok := resumeAwareOf(b); return ok }},
-		{"ChoiceInjector", func(b contracts.Backend) bool { _, ok := choiceInjectorOf(b); return ok }},
-		{"SkillNative", func(b contracts.Backend) bool {
+		{"Compactor", func(b backend.Backend) bool { _, ok := compactorOf(b); return ok }},
+		{"ResumeAware", func(b backend.Backend) bool { _, ok := resumeAwareOf(b); return ok }},
+		{"ChoiceInjector", func(b backend.Backend) bool { _, ok := choiceInjectorOf(b); return ok }},
+		{"SkillNative", func(b backend.Backend) bool {
 			native, ok := skillNativeOf(b)
 			return ok && native.NativeSkills()
 		}},
-		{"FileProducer", func(b contracts.Backend) bool { _, ok := fileProducerOf(b); return ok }},
-		{"HistoryEditor", func(b contracts.Backend) bool { _, ok := historyEditorOf(b); return ok }},
+		{"FileProducer", func(b backend.Backend) bool { _, ok := fileProducerOf(b); return ok }},
+		{"HistoryEditor", func(b backend.Backend) bool { _, ok := historyEditorOf(b); return ok }},
 	}
 	wraps := []struct {
 		name  string
-		build func() contracts.Backend
+		build func() backend.Backend
 	}{
-		{"bare", func() contracts.Backend { return everyPort{} }},
-		{"leased", func() contracts.Backend { return lease.Wrap(everyPort{}, func() {}) }},
+		{"bare", func() backend.Backend { return everyPort{} }},
+		{"leased", func() backend.Backend { return lease.Wrap(everyPort{}, func() {}) }},
 	}
 	for _, port := range ports {
 		for _, wrap := range wraps {

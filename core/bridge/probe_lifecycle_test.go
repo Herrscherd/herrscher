@@ -5,10 +5,12 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 type flushCounting struct {
-	contracts.Orchestrator
+	memory.Orchestrator
 
 	reads    *int
 	forReads *int
@@ -27,8 +29,8 @@ func (m flushCounting) ContextFor(context.Context, string, int) string {
 func (flushCounting) Observe(context.Context, contracts.Prompt, string) error { return nil }
 
 func TestSeededSessionProbeKeepsTheSizesOfItsLastTurn(t *testing.T) {
-	backend := &captureBackend{reply: "ok"}
-	factory := func(string) (contracts.Backend, error) { return backend, nil }
+	engine := &captureBackend{reply: "ok"}
+	factory := func(string) (backend.Backend, error) { return engine, nil }
 	input := make(chan contracts.Event, 4)
 	out := make(chan contracts.Event, 8)
 	input <- contracts.Event{Body: contracts.InputEvent{Text: "where is the report"}}
@@ -55,8 +57,8 @@ func TestSeededSessionProbeKeepsTheSizesOfItsLastTurn(t *testing.T) {
 
 func TestContextProbeNeverFlushesTheRecallQueue(t *testing.T) {
 	reads, forReads := 0, 0
-	backend := &captureBackend{reply: "ok"}
-	router := turnRouter{sink: &recordSink{}, backend: backend, orch: flushCounting{reads: &reads, forReads: &forReads}, aff: affordances{log: testLogger(), messages: testMessages(), caps: "the verbs", lastTurn: &turnSizes{}}}
+	engine := &captureBackend{reply: "ok"}
+	router := turnRouter{sink: &recordSink{}, backend: engine, orch: flushCounting{reads: &reads, forReads: &forReads}, aff: affordances{log: testLogger(), messages: testMessages(), caps: "the verbs", lastTurn: &turnSizes{}}}
 	mustRoute(t, router, probe("c7"))
 	if reads != 0 || forReads != 0 {
 		t.Fatalf("a probe before any turn called Context %d times and ContextFor %d times, want 0 and 0: both flush the pending recall", reads, forReads)

@@ -6,9 +6,8 @@ package coordination
 import (
 	"context"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
@@ -124,7 +123,7 @@ type Coordinator struct {
 	merging gate
 }
 
-var _ contracts.Coordinator = (*Coordinator)(nil)
+var _ gateway.Coordinator = (*Coordinator)(nil)
 
 // New returns a coordinator over needs.
 func New(needs Needs) *Coordinator {

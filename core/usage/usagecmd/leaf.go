@@ -5,6 +5,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -24,36 +25,36 @@ const (
 type Report func(ctx context.Context, query usage.Query) usage.Snapshot
 
 // Leaf declares the command over the report it answers.
-func Leaf(report Report) (contracts.LeafNode, error) {
-	name, err := contracts.ParseName(Name)
+func Leaf(report Report) (command.LeafNode, error) {
+	name, err := command.ParseName(Name)
 	if err != nil {
-		return contracts.LeafNode{}, err
+		return command.LeafNode{}, err
 	}
-	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return command.Leaf(name, contracts.EffectRead, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		query, err := queryOf(input)
 		if err != nil {
 			return contracts.Result{}, err
 		}
 		raw, encodeErr := usage.Encode(report(ctx, query))
 		return cli.Data(string(raw), encodeErr)
-	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).Bound(usage.MaxLimitsTimeout).
+	}).Role(contracts.RoleViewer).Sessions(command.SessionReads).Bound(usage.MaxLimitsTimeout).
 		ValueParam(ParamRange, clitext.CmdParamUsageRange, false).
 		ValueParam(ParamAccount, clitext.CmdParamUsageAccount, false).
 		ValueParam(ParamVendor, clitext.CmdParamUsageVendor, false), nil
 }
 
 // Parse reads the arguments of the command against its declaration, without asking for any report.
-func Parse(messages *clitext.Messages, args []string) (contracts.Input, error) {
+func Parse(messages *clitext.Messages, args []string) (command.Input, error) {
 	node, err := Leaf(nil)
 	if err != nil {
-		return contracts.Input{}, err
+		return command.Input{}, err
 	}
 	_, input, err := cli.ParseNode(messages, node, append([]string{Name}, args...))
 	return input, err
 }
 
 // Range is the period the input asks for, the default one when it names none.
-func Range(input contracts.Input) (usage.Range, error) {
+func Range(input command.Input) (usage.Range, error) {
 	text, given := input.Lookup(ParamRange)
 	if !given {
 		return usage.DefaultRange(), nil
@@ -64,7 +65,7 @@ func Range(input contracts.Input) (usage.Range, error) {
 	return usage.ParseRange(text)
 }
 
-func queryOf(input contracts.Input) (usage.Query, error) {
+func queryOf(input command.Input) (usage.Query, error) {
 	rng, err := Range(input)
 	if err != nil {
 		return usage.Query{}, err
@@ -80,7 +81,7 @@ func queryOf(input contracts.Input) (usage.Query, error) {
 	return usage.Query{Range: rng, Account: key, Vendor: vendor}, nil
 }
 
-func accountOf(input contracts.Input) (usage.AccountKey, error) {
+func accountOf(input command.Input) (usage.AccountKey, error) {
 	text, given := input.Lookup(ParamAccount)
 	if given && text == "" {
 		return usage.AccountKey{}, usage.ErrEmptyValue

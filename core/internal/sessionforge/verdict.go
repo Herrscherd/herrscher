@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
@@ -48,10 +48,10 @@ type PlacedNote struct {
 type reviewTarget struct {
 	target
 
-	reviewer contracts.ForgeReviewer
+	reviewer contractsforge.Reviewer
 }
 
-func (d *Desk) reviewTarget(ctx context.Context, name string, effect contracts.Effect, check func(ref contracts.PullRequestRef) error) (reviewTarget, error) {
+func (d *Desk) reviewTarget(ctx context.Context, name string, effect contracts.Effect, check func(ref contractsforge.PullRequestRef) error) (reviewTarget, error) {
 	sess, tree, err := d.recordedTree(name)
 	if err != nil {
 		return reviewTarget{}, err
@@ -60,7 +60,7 @@ func (d *Desk) reviewTarget(ctx context.Context, name string, effect contracts.E
 	if err != nil {
 		return reviewTarget{}, err
 	}
-	ref, err := contracts.NewPullRequestRef(repo, sess.PullRequest.Number)
+	ref, err := contractsforge.NewPullRequestRef(repo, sess.PullRequest.Number)
 	if err != nil {
 		return reviewTarget{}, err
 	}
@@ -77,7 +77,7 @@ func (d *Desk) reviewTarget(ctx context.Context, name string, effect contracts.E
 	if err != nil {
 		return reviewTarget{}, err
 	}
-	reviewer, ok := client.(contracts.ForgeReviewer)
+	reviewer, ok := client.(contractsforge.Reviewer)
 	if !ok {
 		return reviewTarget{}, ErrReviewUnsupported
 	}
@@ -87,22 +87,22 @@ func (d *Desk) reviewTarget(ctx context.Context, name string, effect contracts.E
 	}, nil
 }
 
-func (t reviewTarget) confirmHead(ctx context.Context, head contracts.CommitSHA) (contracts.PullRequest, error) {
-	live, err := t.forge.PullRequest(ctx, t.ref, contracts.Revision(""))
+func (t reviewTarget) confirmHead(ctx context.Context, head contractsforge.CommitSHA) (contractsforge.PullRequest, error) {
+	live, err := t.forge.PullRequest(ctx, t.ref, contractsforge.Revision(""))
 	if err != nil {
-		return contracts.PullRequest{}, err
+		return contractsforge.PullRequest{}, err
 	}
 	if live.HeadSHA.String() != head.String() {
-		cause := fmt.Errorf("%w: %w", ErrHeadChanged, contracts.ErrHeadMoved)
-		return contracts.PullRequest{}, refuse(cause, Facts{Number: t.ref.Number(), Head: head.String(), Live: live.HeadSHA.String()})
+		cause := fmt.Errorf("%w: %w", ErrHeadChanged, contractsforge.ErrHeadMoved)
+		return contractsforge.PullRequest{}, refuse(cause, Facts{Number: t.ref.Number(), Head: head.String(), Live: live.HeadSHA.String()})
 	}
 	return live, nil
 }
 
-func confirmedHead(name, confirmed string) (contracts.CommitSHA, error) {
-	head, err := contracts.ParseCommitSHA(strings.TrimSpace(confirmed))
+func confirmedHead(name, confirmed string) (contractsforge.CommitSHA, error) {
+	head, err := contractsforge.ParseCommitSHA(strings.TrimSpace(confirmed))
 	if err != nil {
-		return contracts.CommitSHA{}, refuse(ErrMergeUnconfirmed, Facts{Session: name})
+		return contractsforge.CommitSHA{}, refuse(ErrMergeUnconfirmed, Facts{Session: name})
 	}
 	return head, nil
 }
@@ -132,13 +132,13 @@ func (d *Desk) Resolve(ctx context.Context, name, threadID string) (int, error) 
 	defer cancel()
 	identifier := strings.TrimSpace(threadID)
 	if identifier == "" {
-		return 0, contracts.ErrInvalidRef
+		return 0, contractsforge.ErrInvalidRef
 	}
 	subject, err := d.reviewTarget(ctx, name, contracts.EffectWrite, nil)
 	if err != nil {
 		return 0, err
 	}
-	thread, err := contracts.NewThreadRef(subject.ref, identifier)
+	thread, err := contractsforge.NewThreadRef(subject.ref, identifier)
 	if err != nil {
 		return 0, subject.refused("", err)
 	}
@@ -157,10 +157,10 @@ func (d *Desk) CommentLine(ctx context.Context, name string, note LineNote) (Pla
 	if err != nil {
 		return PlacedNote{}, err
 	}
-	var comment contracts.LineComment
-	subject, err := d.reviewTarget(ctx, name, contracts.EffectWrite, func(ref contracts.PullRequestRef) error {
+	var comment contractsforge.LineComment
+	subject, err := d.reviewTarget(ctx, name, contracts.EffectWrite, func(ref contractsforge.PullRequestRef) error {
 		var refusal error
-		comment, refusal = contracts.NewLineComment(ref, head, note.Path, line, side, strings.TrimSpace(note.Body))
+		comment, refusal = contractsforge.NewLineComment(ref, head, note.Path, line, side, strings.TrimSpace(note.Body))
 		return lineRefusal(refusal, note.Path, line)
 	})
 	if err != nil {
@@ -172,63 +172,63 @@ func (d *Desk) CommentLine(ctx context.Context, name string, note LineNote) (Pla
 	return PlacedNote{Number: subject.ref.Number(), Path: note.Path, Line: line}, nil
 }
 
-func (d *Desk) recordedHead(name string) (contracts.CommitSHA, error) {
+func (d *Desk) recordedHead(name string) (contractsforge.CommitSHA, error) {
 	sess, err := d.session(name)
 	if err != nil {
-		return contracts.CommitSHA{}, err
+		return contractsforge.CommitSHA{}, err
 	}
 	if sess.PullRequest.Number == 0 {
-		return contracts.CommitSHA{}, refuse(ErrNoPullRequest, Facts{Session: name})
+		return contractsforge.CommitSHA{}, refuse(ErrNoPullRequest, Facts{Session: name})
 	}
 	return parseHead(sess.PullRequest.Number, sess.PullRequest.HeadSHA)
 }
 
-func parseHead(number int, raw string) (contracts.CommitSHA, error) {
-	head, err := contracts.ParseCommitSHA(raw)
+func parseHead(number int, raw string) (contractsforge.CommitSHA, error) {
+	head, err := contractsforge.ParseCommitSHA(raw)
 	if err != nil {
-		return contracts.CommitSHA{}, refuse(ErrHeadUnrecorded, Facts{Number: number})
+		return contractsforge.CommitSHA{}, refuse(ErrHeadUnrecorded, Facts{Number: number})
 	}
 	return head, nil
 }
 
-func (n LineNote) position() (contracts.DiffSide, int, error) {
+func (n LineNote) position() (contractsforge.DiffSide, int, error) {
 	side, err := diffSide(n.Side)
 	if err != nil {
 		return 0, 0, refuse(err, Facts{Value: n.Side})
 	}
 	line, err := strconv.Atoi(strings.TrimSpace(n.Line))
 	if err != nil {
-		return 0, 0, refuse(contracts.ErrInvalidDiffLine, Facts{Value: n.Line})
+		return 0, 0, refuse(contractsforge.ErrInvalidDiffLine, Facts{Value: n.Line})
 	}
 	return side, line, nil
 }
 
-func diffSide(raw string) (contracts.DiffSide, error) {
+func diffSide(raw string) (contractsforge.DiffSide, error) {
 	switch raw {
 	case "", sideRight:
-		return contracts.DiffSideRight, nil
+		return contractsforge.DiffSideRight, nil
 	case sideLeft:
-		return contracts.DiffSideLeft, nil
+		return contractsforge.DiffSideLeft, nil
 	}
-	return 0, contracts.ErrInvalidDiffSide
+	return 0, contractsforge.ErrInvalidDiffSide
 }
 
 func lineRefusal(err error, path string, line int) error {
 	switch {
-	case errors.Is(err, contracts.ErrInvalidDiffPath):
+	case errors.Is(err, contractsforge.ErrInvalidDiffPath):
 		return refuse(err, Facts{Value: path})
-	case errors.Is(err, contracts.ErrInvalidDiffLine):
+	case errors.Is(err, contractsforge.ErrInvalidDiffLine):
 		return refuse(err, Facts{Value: strconv.Itoa(line)})
 	}
 	return err
 }
 
 // Submit gives the verdict on the pull request of the session name at the head confirmed.
-func (d *Desk) Submit(ctx context.Context, name string, verdict contracts.ReviewVerdict, text, confirmed string) (int, error) {
+func (d *Desk) Submit(ctx context.Context, name string, verdict contractsforge.ReviewVerdict, text, confirmed string) (int, error) {
 	ctx, cancel := d.bounded(ctx)
 	defer cancel()
 	body := strings.TrimSpace(text)
-	if verdict == contracts.ReviewVerdictRequestChanges && body == "" {
+	if verdict == contractsforge.ReviewVerdictRequestChanges && body == "" {
 		return 0, d.blankReview(name)
 	}
 	head, err := confirmedHead(name, confirmed)
@@ -242,7 +242,7 @@ func (d *Desk) Submit(ctx context.Context, name string, verdict contracts.Review
 	if _, err = subject.confirmHead(ctx, head); err != nil {
 		return 0, err
 	}
-	review, err := contracts.NewReviewSubmission(subject.ref, head, verdict, body)
+	review, err := contractsforge.NewReviewSubmission(subject.ref, head, verdict, body)
 	if err != nil {
 		return 0, subject.refused(head.String(), err)
 	}
@@ -257,7 +257,7 @@ func (d *Desk) blankReview(name string) error {
 	if sess.PullRequest.Number == 0 {
 		return refuse(ErrNoPullRequest, Facts{Session: name})
 	}
-	return refuse(contracts.ErrReviewBodyRequired, Facts{Number: sess.PullRequest.Number})
+	return refuse(contractsforge.ErrReviewBodyRequired, Facts{Number: sess.PullRequest.Number})
 }
 
 // Merge merges the pull request of the session name at the commit confirmed, which must still be
@@ -278,7 +278,7 @@ func (d *Desk) Merge(ctx context.Context, name, confirmed string) (int, error) {
 		return 0, err
 	}
 	number := subject.ref.Number()
-	merge, err := contracts.NewPullRequestMerge(subject.ref, contracts.MergeMethodMerge, head)
+	merge, err := contractsforge.NewPullRequestMerge(subject.ref, contractsforge.MergeMethodMerge, head)
 	if err != nil {
 		return 0, subject.refused(head.String(), err)
 	}

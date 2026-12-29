@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -23,23 +25,23 @@ func TestTheFirstModelAskedForOnAFreshStateIsListedFirst(t *testing.T) {
 	model := nativeModel("a-1")
 	model.Efforts = []string{"high"}
 	served := servingPlugin("alpha", model)
-	served.Backend = func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
+	served.Backend = func(context.Context, contracts.PluginConfig) (backend.Backend, error) {
 		return nil, errBackendReached
 	}
-	registerPlugins(t, []contracts.Plugin{served})
+	registerPlugins(t, []plugin.Plugin{served})
 	checks := map[string]struct {
 		check func(context.Context, *modelcatalog.Discovery) error
 		want  error
 	}{
 		"model": {check: func(ctx context.Context, models *modelcatalog.Discovery) error {
-			return models.CheckChoice(ctx, contracts.Default.Backends(), "alpha", model.ID)
+			return models.CheckChoice(ctx, plugin.Default.Backends(), "alpha", model.ID)
 		}},
 		"owner": {check: func(ctx context.Context, models *modelcatalog.Discovery) error {
-			_, err := models.VendorOf(ctx, contracts.Default.Backends(), model.ID)
+			_, err := models.VendorOf(ctx, plugin.Default.Backends(), model.ID)
 			return err
 		}},
 		"effort": {check: func(ctx context.Context, models *modelcatalog.Discovery) error {
-			return models.CheckEffort(ctx, contracts.Default.Backends(), "", model.ID, "high")
+			return models.CheckEffort(ctx, plugin.Default.Backends(), "", model.ID, "high")
 		}},
 		"launch": {check: func(ctx context.Context, models *modelcatalog.Discovery) error {
 			_, err := agentlaunch.Installed(models).KindOnceListed(ctx, backends.Wish{Model: model.ID})

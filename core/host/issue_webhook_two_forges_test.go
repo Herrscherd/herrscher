@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
@@ -16,13 +18,13 @@ const secondTestForgeKind = "testforge2"
 
 func registerTwoTestForges(t *testing.T) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	for _, kind := range []string{sessionforgetest.ForgeKind, secondTestForgeKind} {
-		contracts.Register(contracts.Plugin{
+		plugin.Register(plugin.Plugin{
 			Manifest:         contracts.Manifest{Kind: kind, Category: contracts.CategoryForge},
-			ForgeDeclaration: &contracts.ForgeDeclaration{IdentityKey: kind + ".user", Webhook: testIssueWebhook()},
+			ForgeDeclaration: &forge.Declaration{IdentityKey: kind + ".user", Webhook: testIssueWebhook()},
 		})
 	}
 }

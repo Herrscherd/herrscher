@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -22,7 +23,7 @@ type sharedSoulView struct {
 	Soul   string `json:"soul"`
 }
 
-func (c commands) soulHistory(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) soulHistory(_ context.Context, input command.Input) (contracts.Result, error) {
 	name, err := namedAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -45,7 +46,7 @@ func (c commands) soulHistoryText(versions []agent.SoulVersion) string {
 	return out.String()
 }
 
-func (c commands) sharedSoul(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) sharedSoul(_ context.Context, _ command.Input) (contracts.Result, error) {
 	shared, found, err := c.Agents.SharedSoul()
 	if err != nil {
 		return contracts.Result{}, err
@@ -57,7 +58,7 @@ func (c commands) sharedSoul(_ context.Context, _ contracts.Input) (contracts.Re
 	return rendered(cli.Rows([]sharedSoulView{view}), shared.Name+"\n\n"+shared.Soul), nil
 }
 
-func (c commands) setShared(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) setShared(_ context.Context, input command.Input) (contracts.Result, error) {
 	name, given := input.Lookup(paramName)
 	if !given {
 		return contracts.Result{}, errMissingName
@@ -75,7 +76,7 @@ func (c commands) setShared(_ context.Context, input contracts.Input) (contracts
 	return c.said(clitext.HostAgentSharedSoulSet, clitext.Params{clitext.ParamName: name}), nil
 }
 
-func (c commands) writeSoul(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) writeSoul(ctx context.Context, input command.Input) (contracts.Result, error) {
 	phrase, _ := input.Lookup(paramPrompt)
 	if err := agent.CheckSoulPrompt(phrase); err != nil {
 		return contracts.Result{}, err
@@ -98,7 +99,7 @@ func (c commands) writeSoul(ctx context.Context, input contracts.Input) (contrac
 	return rendered(soulDraftView{Soul: soul}, soul), nil
 }
 
-func (c commands) soulTemplates(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) soulTemplates(_ context.Context, _ command.Input) (contracts.Result, error) {
 	templates := c.soulTemplateList()
 	return rendered(cli.Rows(templates), soulTemplatesText(templates)), nil
 }

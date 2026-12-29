@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -29,22 +30,22 @@ func gatewayVerbHub(t *testing.T, seen *string) *hub {
 	st := authzState(t, []state.Session{{Name: "lead"}}, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
 	for _, verb := range gatewayVerbs() {
-		family, err := contracts.ParseName(verb.family)
+		family, err := command.ParseName(verb.family)
 		if err != nil {
 			t.Fatal(err)
 		}
-		leafName, err := contracts.ParseName(verb.leaf)
+		leafName, err := command.ParseName(verb.leaf)
 		if err != nil {
 			t.Fatal(err)
 		}
-		leaf := contracts.Leaf(leafName, verb.effect, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+		leaf := command.Leaf(leafName, verb.effect, func(ctx context.Context, _ command.Input) (contracts.Result, error) {
 			*seen = contracts.PrincipalFrom(ctx)
 			return contracts.DataResult("ran"), nil
 		}).Access(contracts.ResourceConnection).Help(string(clitext.CmdParamHealthDeep))
 		if verb.leaf == "dm" {
 			leaf = leaf.Param("user", string(clitext.CmdParamHealthDeep), true).Param("text", string(clitext.CmdParamHealthDeep), true)
 		}
-		if err := reg.Mount(contracts.PluginRoot(), contracts.Family(family, contracts.RoleOperator, leaf)); err != nil {
+		if err := reg.Mount(command.PluginRoot(), command.Family(family, contracts.RoleOperator, leaf)); err != nil {
 			t.Fatal(err)
 		}
 	}

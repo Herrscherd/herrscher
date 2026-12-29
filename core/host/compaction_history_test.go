@@ -9,7 +9,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
@@ -21,15 +23,15 @@ type readingStage struct {
 	read chan error
 }
 
-func (s readingStage) Compact(ctx context.Context, req contracts.CompactRequest, _ func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (s readingStage) Compact(ctx context.Context, req backend.CompactRequest, _ func(backend.Event)) (backend.CompactResult, error) {
 	_, err := req.History.ReadHistory(ctx)
 	s.read <- err
-	return contracts.CompactResult{}, err
+	return backend.CompactResult{}, err
 }
 
 func TestHangupDuringAHistoryReadReleasesTheStage(t *testing.T) {
 	stage := readingStage{read: make(chan error, 1)}
-	settings := withStage(compactSettings(92, "oak", contracts.CompactStageBackend), "oak", stage)
+	settings := withStage(compactSettings(92, "oak", backend.CompactStageBackend), "oak", stage)
 	f := newCompactFixture(t, policyOf(t, settings))
 	askCompaction(t, f.driver)
 	if frame := nextFrame(t, f); frame.Body.Type() != contracts.EventHistoryRead {
@@ -49,10 +51,10 @@ func TestHangupDuringAHistoryReadReleasesTheStage(t *testing.T) {
 
 func missingCompactorSetting(t *testing.T) *compaction.SettingsError {
 	t.Helper()
-	settings := compactSettings(92, "oak", contracts.CompactStageBackend)
-	settings.Compactors = []contracts.Plugin{{
+	settings := compactSettings(92, "oak", backend.CompactStageBackend)
+	settings.Compactors = []plugin.Plugin{{
 		Manifest:  contracts.Manifest{Kind: "oak", Category: contracts.CategoryCompactor, Config: []contracts.Setting{{Key: "api_key", Env: prunerEnv, Required: true}}},
-		Compactor: func(context.Context, contracts.PluginConfig) (contracts.Compactor, error) { return readingStage{}, nil },
+		Compactor: func(context.Context, contracts.PluginConfig) (backend.Compactor, error) { return readingStage{}, nil },
 	}}
 	_, err := compaction.NewPolicy(t.Context(), settings)
 	missing, ok := errors.AsType[*compaction.SettingsError](err)

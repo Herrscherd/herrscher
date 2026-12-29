@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
@@ -17,9 +18,9 @@ type kindedGatedGateway struct {
 
 func (g kindedGatedGateway) Manifest() contracts.Manifest { return contracts.Manifest{Kind: g.kind} }
 
-func kindedGatedSet(kind string, gate chan struct{}) (contracts.GatewaySet, *gatedRecordingGateway) {
+func kindedGatedSet(kind string, gate chan struct{}) (plugin.GatewaySet, *gatedRecordingGateway) {
 	inner := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: gate}
-	return contracts.GatewaySet{Gateway: kindedGatedGateway{gatedRecordingGateway: inner, kind: kind}}, inner
+	return plugin.GatewaySet{Gateway: kindedGatedGateway{gatedRecordingGateway: inner, kind: kind}}, inner
 }
 
 func roomOf(driver *Delivery, kind string) audience.Room {

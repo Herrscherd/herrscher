@@ -7,6 +7,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -33,10 +35,10 @@ func readsFrom(reads map[contracts.ProfileName]limitRead) contracts.LimitReader 
 
 func accountsReading(t *testing.T, read contracts.LimitReader, profiles ...string) *payingAccounts {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	backendfixture.DeclareWithLimits(&contracts.Default, read)
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	backendfixture.DeclareWithLimits(&plugin.Default, read)
 	store := accounts.Store{Root: t.TempDir()}
 	for _, name := range profiles {
 		if _, err := store.Create(backendfixture.Kind, contracts.ProfileName(name)); err != nil {
@@ -71,17 +73,17 @@ func TestBalanceMovesANewSessionOffASpentAccount(t *testing.T) {
 const otherKind = "otherbackend"
 
 func TestBalanceNeverTakesAnAccountOfAnotherVendor(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
 	paying := accountsReading(t, readsFrom(map[contracts.ProfileName]limitRead{
 		"":     {used: 100},
 		"work": {used: 100},
 	}), "work")
-	contracts.Default.Register(contracts.Plugin{
+	plugin.Default.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: otherKind, Category: contracts.CategoryBackend},
 		Limits:   readsFrom(map[contracts.ProfileName]limitRead{"perso": {used: 0}}),
-		Declaration: &contracts.BackendDeclaration{
-			Home: contracts.HomeDeclaration{Env: "OTHERBACKEND_HOME", Dir: ".otherbackend"},
+		Declaration: &backend.Declaration{
+			Home: backend.HomeDeclaration{Env: "OTHERBACKEND_HOME", Dir: ".otherbackend"},
 		},
 	})
 	if _, err := (accounts.Store{Root: paying.store.Root}).Create(otherKind, "perso"); err != nil {

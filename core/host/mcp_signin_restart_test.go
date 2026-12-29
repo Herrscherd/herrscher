@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 )
 
@@ -46,7 +46,7 @@ func TestTheFifthRefusalOfATurnMessageWarnsTheOperatorOnceAtTheRestart(t *testin
 		}
 	})
 	restart := func() {
-		familiesOf(remindingFamily(t, operatorLedgerIn(dir), operatorThrough(table))).WithdrawLeft(context.Background(), func() []contracts.Gateway { return []contracts.Gateway{operator} })
+		familiesOf(remindingFamily(t, operatorLedgerIn(dir), operatorThrough(table))).WithdrawLeft(context.Background(), func() []gateway.Gateway { return []gateway.Gateway{operator} })
 	}
 	for range operatorpost.MaxLeftAttempts - 1 {
 		restart()

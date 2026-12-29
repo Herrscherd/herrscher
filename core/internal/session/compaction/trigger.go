@@ -5,7 +5,7 @@ import (
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -109,7 +109,7 @@ func (r *Runner) runAutomatic(ctx context.Context, run pass) bool {
 	return true
 }
 
-func (r *Runner) settle(result contracts.CompactResult, limit int, run pass) {
+func (r *Runner) settle(result backend.CompactResult, limit int, run pass) {
 	if !result.TokensMeasured {
 		return
 	}

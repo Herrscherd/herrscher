@@ -7,19 +7,22 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/internal/turnsummary"
 )
 
 const errPrefix = "⚠️ "
 
-func runHubTurns(ctx context.Context, log *slog.Logger, in <-chan contracts.Event, sink contracts.EventSink, backend contracts.Backend) {
-	runHubTurnsCtl(ctx, in, sink, backend, nil, nil, affordances{log: log, messages: newBridgeMessages(log)}, nil)
+func runHubTurns(ctx context.Context, log *slog.Logger, in <-chan contracts.Event, sink gateway.EventSink, engine backend.Backend) {
+	runHubTurnsCtl(ctx, in, sink, engine, nil, nil, affordances{log: log, messages: newBridgeMessages(log)}, nil)
 }
 
-func runHubTurnsCtl(ctx context.Context, events <-chan contracts.Event, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, ctrl *turnController, aff affordances, pin *scopePin) {
+func runHubTurnsCtl(ctx context.Context, events <-chan contracts.Event, sink gateway.EventSink, engine backend.Backend, orch memory.Orchestrator, ctrl *turnController, aff affordances, pin *scopePin) {
 	var lang i18n.Language
-	router := turnRouter{sink: sink, backend: backend, orch: orch, ctrl: ctrl, aff: aff, pin: pin}
+	router := turnRouter{sink: sink, backend: engine, orch: orch, ctrl: ctrl, aff: aff, pin: pin}
 	for {
 		select {
 		case <-ctx.Done():
@@ -32,7 +35,7 @@ func runHubTurnsCtl(ctx context.Context, events <-chan contracts.Event, sink con
 			case contracts.LanguageEvent:
 				lang = languageOf(body.Language)
 			case contracts.PickEvent:
-				runPick(ctx, sink, backend, body.Choice, event.TurnID)
+				runPick(ctx, sink, engine, body.Choice, event.TurnID)
 			default:
 				if err := router.route(ctx, event, lang); err != nil {
 					logTurnFailure(ctx, aff.log, err)
@@ -87,20 +90,20 @@ func turnOutcome(ctrl *turnController, failure error) contracts.TurnOutcome {
 	return ""
 }
 
-func finishTurnReply(ctx context.Context, orch contracts.Orchestrator, eng SkillEngine, out string, turn *openedSkills) string {
+func finishTurnReply(ctx context.Context, orch memory.Orchestrator, eng SkillEngine, out string, turn *openedSkills) string {
 	if eng != nil {
 		names := eng.Detect(out)
 		reportSkillUse(ctx, orch, names)
 		turn.marked(names)
 		out = eng.Strip(out)
 	}
-	if tr, ok := orch.(contracts.TurnReactor); ok {
+	if tr, ok := orch.(memory.TurnReactor); ok {
 		out = tr.React(ctx, out)
 	}
 	return out
 }
 
-func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, event contracts.Event, input contracts.InputEvent, ctrl *turnController, eng SkillEngine, aff affordances, pin *scopePin, lang i18n.Language) error {
+func runOneTurn(ctx context.Context, sink gateway.EventSink, engine backend.Backend, orch memory.Orchestrator, event contracts.Event, input contracts.InputEvent, ctrl *turnController, eng SkillEngine, aff affordances, pin *scopePin, lang i18n.Language) error {
 	mark := turnsummary.Begin(ctx, aff.workdir)
 	recallTokens, recallErr := aff.recallBudget()
 	if refusal := budgetRefusal(aff.skillErr, recallErr); refusal != nil {
@@ -115,18 +118,18 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	sink = turnEventSink{EventSink: sink, identity: event}
 	settledProject := pin.settle(turnCtx, input.Text)
 	memCtx, memItems := memoryContext(turnCtx, aff.log, orch, input.Text, recallTokens, lang)
-	turn := beginTurnOutbox(aff.log, backend, aff.outbox)
+	turn := beginTurnOutbox(aff.log, engine, aff.outbox)
 	defer turn.discard()
 	composed := composeTurnContext(memCtx, eng, aff, input.Text, lang).withMemoryItems(memItems).withTurn(input.Turn)
 	aff.lastTurn.remember(composed.sizes())
-	injected, plan := aff.ledger.plan(event.SessionIncarnation, keepsHistory(backend), resumeToken(backend), input.Text, composed)
+	injected, plan := aff.ledger.plan(event.SessionIncarnation, keepsHistory(engine), resumeToken(engine), input.Text, composed)
 	prompt := contracts.Prompt{Content: input.Text, Context: injected.String(), Author: input.Who, Attachments: input.Attachments, Language: lang, Outbox: turn.dir}
 	var usage contracts.Spend
 	var streamed []string
 	calls := toolCallGuard{log: aff.log}
 	defer calls.report()
 	opened := newOpenedSkills(aff.providedSkills())
-	onEvent := func(event contracts.BackendEvent) {
+	onEvent := func(event backend.Event) {
 		event = calls.receive(event)
 		observeToolCall(opened, event.ToolCall)
 		relayBackendEvent(sink, &usage, event)
@@ -144,11 +147,11 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 			}
 		}
 	}
-	out, err := backend.Respond(turnCtx, prompt, onEvent)
+	out, err := engine.Respond(turnCtx, prompt, onEvent)
 	if err != nil {
 		aff.ledger.reset()
 	} else {
-		aff.ledger.commit(plan, resumeToken(backend))
+		aff.ledger.commit(plan, resumeToken(engine))
 	}
 	var failure error
 	if err != nil {
@@ -160,13 +163,13 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	turn.emitFiles(ctx, sink)
 	out = withSkillNotice(aff.log, finishTurnReply(ctx, orch, eng, strings.TrimSpace(out), opened), aff.skillErr, lang)
 	summary := mark.Finish(ctx, time.Now(), calls.tests.Verdict(err == nil && !ctrl.wasInterrupted()))
-	sink.Emit(contracts.Event{Body: contracts.ReplyEvent{Text: out, Outcome: turnOutcome(ctrl, failure), Injected: injected.sizesWithKeys(), Resume: resumeToken(backend), Project: settledProject, Summary: &summary, Spend: usage}})
+	sink.Emit(contracts.Event{Body: contracts.ReplyEvent{Text: out, Outcome: turnOutcome(ctrl, failure), Injected: injected.sizesWithKeys(), Resume: resumeToken(engine), Project: settledProject, Summary: &summary, Spend: usage}})
 	recordOpenings(ctx, aff, event, opened)
 	observeTurn(ctx, aff.log, orch, &prompt, out)
 	return failure
 }
 
-func observeTurn(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator, prompt *contracts.Prompt, reply string) {
+func observeTurn(ctx context.Context, log *slog.Logger, orch memory.Orchestrator, prompt *contracts.Prompt, reply string) {
 	if orch == nil {
 		return
 	}
@@ -175,14 +178,14 @@ func observeTurn(ctx context.Context, log *slog.Logger, orch contracts.Orchestra
 	}
 }
 
-func refuseBudget(log *slog.Logger, sink contracts.EventSink, event contracts.Event, refusal error, aff affordances, lang i18n.Language) error {
+func refuseBudget(log *slog.Logger, sink gateway.EventSink, event contracts.Event, refusal error, aff affordances, lang i18n.Language) error {
 	log.Warn("turn refused: a budget cannot be used", "err", refusal)
 	turnEventSink{EventSink: sink, identity: event}.Emit(contracts.Event{Body: contracts.ReplyEvent{Text: budgetRefusalText(refusal, aff.messages, lang), Outcome: contracts.TurnFailed}})
 	return nil
 }
 
 type turnEventSink struct {
-	contracts.EventSink
+	gateway.EventSink
 
 	identity contracts.Event
 }
@@ -194,15 +197,15 @@ func (s turnEventSink) Emit(event contracts.Event) {
 	s.EventSink.Emit(event)
 }
 
-func resumeToken(backend contracts.Backend) string {
-	if ra, ok := resumeAwareOf(backend); ok {
+func resumeToken(engine backend.Backend) string {
+	if ra, ok := resumeAwareOf(engine); ok {
 		return ra.ResumeToken()
 	}
 	return ""
 }
 
-func runPick(ctx context.Context, sink contracts.EventSink, backend contracts.Backend, value, turnID string) {
-	inj, ok := choiceInjectorOf(backend)
+func runPick(ctx context.Context, sink gateway.EventSink, engine backend.Backend, value, turnID string) {
+	inj, ok := choiceInjectorOf(engine)
 	if !ok {
 		return
 	}

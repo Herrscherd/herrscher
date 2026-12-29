@@ -4,8 +4,7 @@ import (
 	"context"
 	"os"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 )
@@ -16,8 +15,8 @@ func (options Options) compactionPolicy(ctx context.Context, messages *clitext.M
 		Percent:       options.CompactPercent,
 		Stack:         options.CompactStack,
 		ContextLimits: options.ContextLimits,
-		Backends:      contracts.Default.Backends(),
-		Compactors:    contracts.Default.Compactors(),
+		Backends:      plugin.Default.Backends(),
+		Compactors:    plugin.Default.Compactors(),
 		Getenv:        os.Getenv,
 		Warn: func(cause error, key clitext.Key, params map[string]any) {
 			warnLiveCaused(messages, options.Warnings, options.languageSource(), cause, key, params)

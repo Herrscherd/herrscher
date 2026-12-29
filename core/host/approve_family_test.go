@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -99,10 +100,10 @@ func TestApproveHumanDecidesAreTheLeavesThatChangeAnApprovalSetting(t *testing.T
 
 func TestAReconciledFalseLeafIsCutAtItsDeclaredBound(t *testing.T) {
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	node := contracts.Family(
+	name := func(text string) command.Name { return cli.TreeName(text, &failures) }
+	node := command.Family(
 		name("slowfam"), contracts.RoleOperator,
-		contracts.Leaf(name("wait"), contracts.EffectRead, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+		command.Leaf(name("wait"), contracts.EffectRead, func(ctx context.Context, _ command.Input) (contracts.Result, error) {
 			select {
 			case <-ctx.Done():
 				return contracts.Result{}, ctx.Err()
@@ -129,17 +130,17 @@ func TestApproveRoutesFollowTheDaemonFactOfTheirLeaf(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, tc := range []struct {
 		verb   string
-		daemon contracts.Daemon
+		daemon command.Daemon
 	}{
-		{"ask", contracts.DaemonRequired},
-		{"list", contracts.DaemonIfRunning},
-		{"granted", contracts.DaemonIfRunning},
-		{"rules", contracts.DaemonIfRunning},
-		{"allow", contracts.DaemonIfRunning},
-		{"deny", contracts.DaemonIfRunning},
-		{"defaults", contracts.DaemonIfRunning},
-		{"rule", contracts.DaemonIfRunning},
-		{"mode", contracts.DaemonIfRunning},
+		{"ask", command.DaemonRequired},
+		{"list", command.DaemonIfRunning},
+		{"granted", command.DaemonIfRunning},
+		{"rules", command.DaemonIfRunning},
+		{"allow", command.DaemonIfRunning},
+		{"deny", command.DaemonIfRunning},
+		{"defaults", command.DaemonIfRunning},
+		{"rule", command.DaemonIfRunning},
+		{"mode", command.DaemonIfRunning},
 	} {
 		if got := mountedRoute(t, reg, []string{nsApprove, tc.verb}).daemon; got != tc.daemon {
 			t.Errorf("approve %s routes to %v, want %v", tc.verb, got, tc.daemon)

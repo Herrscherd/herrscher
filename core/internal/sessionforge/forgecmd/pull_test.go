@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/forgeport"
-	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 func TestPROpenRecordsTheNumberAndOpensFromThePushedBranch(t *testing.T) {
@@ -93,8 +93,8 @@ func TestPROpenRefusesAnOriginOffTheForge(t *testing.T) {
 	reg := prRegistry(t, st, fake)
 
 	_, err := runPR(t, reg, "open", "--name", "alpha", "--title", "Titre", "--base", "master")
-	if !errors.Is(err, contracts.ErrForgeWrongHost) {
-		t.Fatalf("open on a gitbox origin = %v, want ErrForgeWrongHost", err)
+	if !errors.Is(err, contractsforge.ErrWrongHost) {
+		t.Fatalf("open on a gitbox origin = %v, want forge.ErrWrongHost", err)
 	}
 	if !strings.Contains(err.Error(), "forge.example.test") {
 		t.Fatalf("error %q does not name the forge host", err)
@@ -107,7 +107,7 @@ func TestPROpenRefusesAnOriginOffTheForge(t *testing.T) {
 func TestPROpenFailsWhenNoForgePluginIsBuilt(t *testing.T) {
 	dir := sessionforgetest.Clone(t)
 	st := sessionforgetest.State(t, dir, "")
-	missing := func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
+	missing := func(context.Context, contracts.ForgeHost, contractsforge.Credentials) (contractsforge.Forge, error) {
 		return nil, forgeport.ErrNoPlugin
 	}
 	reg := prRegistryWithOpener(t, st, missing)
@@ -138,11 +138,11 @@ func TestPRForgeNotConnectedNamesTheRemedy(t *testing.T) {
 	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	reg := prRegistry(t, st, &forgefake.Fake{PullErr: contracts.ErrForgeNotConnected})
+	reg := prRegistry(t, st, &forgefake.Fake{PullErr: contractsforge.ErrNotConnected})
 
 	_, err := runPR(t, reg, "status", "--name", "alpha")
-	if !errors.Is(err, contracts.ErrForgeNotConnected) {
-		t.Fatalf("status = %v, want ErrForgeNotConnected kept matchable", err)
+	if !errors.Is(err, contractsforge.ErrNotConnected) {
+		t.Fatalf("status = %v, want forge.ErrNotConnected kept matchable", err)
 	}
 	if !strings.Contains(err.Error(), "herrscher connect ") {
 		t.Fatalf("error %q does not name the remedy", err)
@@ -156,12 +156,12 @@ func TestPRRateLimitedNamesTheResetTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	reset := time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC)
-	reg := prRegistry(t, st, &forgefake.Fake{PullErr: &contracts.ForgeRateLimitedError{Reset: reset}})
+	reg := prRegistry(t, st, &forgefake.Fake{PullErr: &contractsforge.RateLimitedError{Reset: reset}})
 
 	_, err := runPR(t, reg, "status", "--name", "alpha")
-	var limited *contracts.ForgeRateLimitedError
+	var limited *contractsforge.RateLimitedError
 	if !errors.As(err, &limited) {
-		t.Fatalf("status = %v, want ForgeRateLimitedError kept matchable", err)
+		t.Fatalf("status = %v, want forge.RateLimitedError kept matchable", err)
 	}
 	if !strings.Contains(err.Error(), "2026-11-24T10:00:00Z") {
 		t.Fatalf("error %q does not name the reset time", err)
@@ -176,9 +176,9 @@ func TestPRChecksReadsEveryPageInOrder(t *testing.T) {
 	}
 	fake := &forgefake.Fake{
 		Pull: forgefake.OpenPull(t),
-		CheckPages: [][]contracts.Check{
-			{{Name: "unit", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionSuccess}},
-			{{Name: "lint", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionFailure}},
+		CheckPages: [][]contractsforge.Check{
+			{{Name: "unit", Status: contractsforge.CheckCompleted, Conclusion: contractsforge.ConclusionSuccess}},
+			{{Name: "lint", Status: contractsforge.CheckCompleted, Conclusion: contractsforge.ConclusionFailure}},
 		},
 	}
 	reg := prRegistry(t, st, fake)
@@ -192,8 +192,8 @@ func TestPRChecksReadsEveryPageInOrder(t *testing.T) {
 		t.Fatalf("checks --json %q does not decode: %v", out, err)
 	}
 	want := []checkJSON{
-		{Name: "unit", Status: contracts.CheckCompleted.String(), Conclusion: contracts.ConclusionSuccess.String()},
-		{Name: "lint", Status: contracts.CheckCompleted.String(), Conclusion: contracts.ConclusionFailure.String()},
+		{Name: "unit", Status: contractsforge.CheckCompleted.String(), Conclusion: contractsforge.ConclusionSuccess.String()},
+		{Name: "lint", Status: contractsforge.CheckCompleted.String(), Conclusion: contractsforge.ConclusionFailure.String()},
 	}
 	if !slices.Equal(checks, want) {
 		t.Fatalf("checks = %+v, want %+v in page order", checks, want)
@@ -206,9 +206,9 @@ func TestPRChecksRefusesMoreThanTheBoundedPages(t *testing.T) {
 	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	pages := make([][]contracts.Check, forge.MaxPages+1)
+	pages := make([][]contractsforge.Check, forge.MaxPages+1)
 	for index := range pages {
-		pages[index] = []contracts.Check{{Name: "check", Status: contracts.CheckCompleted}}
+		pages[index] = []contractsforge.Check{{Name: "check", Status: contractsforge.CheckCompleted}}
 	}
 	fake := &forgefake.Fake{Pull: forgefake.OpenPull(t), CheckPages: pages}
 	reg := prRegistry(t, st, fake)
@@ -227,9 +227,9 @@ func TestPRCommentsListsUnresolvedThreadsFirst(t *testing.T) {
 	}
 	fake := &forgefake.Fake{
 		Pull: forgefake.OpenPull(t),
-		ThreadPages: [][]contracts.ReviewThread{{
-			{Path: "resolved.go", Line: 1, Resolved: true, Comments: []contracts.ReviewComment{{Author: contracts.ForgeActor{Login: "ana"}, Body: "done"}}},
-			{Path: "open.go", Line: 2, Comments: []contracts.ReviewComment{{Author: contracts.ForgeActor{Login: "bo"}, Body: "fix this"}}},
+		ThreadPages: [][]contractsforge.ReviewThread{{
+			{Path: "resolved.go", Line: 1, Resolved: true, Comments: []contractsforge.ReviewComment{{Author: contractsforge.Actor{Login: "ana"}, Body: "done"}}},
+			{Path: "open.go", Line: 2, Comments: []contractsforge.ReviewComment{{Author: contractsforge.Actor{Login: "bo"}, Body: "fix this"}}},
 		}},
 	}
 	reg := prRegistry(t, st, fake)
@@ -255,8 +255,8 @@ func TestPRCommentsAreSanitized(t *testing.T) {
 	}
 	fake := &forgefake.Fake{
 		Pull: forgefake.OpenPull(t),
-		ThreadPages: [][]contracts.ReviewThread{{
-			{Path: "main.go", Line: 3, Comments: []contracts.ReviewComment{{Author: contracts.ForgeActor{Login: "eve"}, Body: "\x1b[31mred\x1b[0m"}}},
+		ThreadPages: [][]contractsforge.ReviewThread{{
+			{Path: "main.go", Line: 3, Comments: []contractsforge.ReviewComment{{Author: contractsforge.Actor{Login: "eve"}, Body: "\x1b[31mred\x1b[0m"}}},
 		}},
 	}
 	reg := prRegistry(t, st, fake)
@@ -278,8 +278,8 @@ func TestPRCommentsReadInTheSessionLanguage(t *testing.T) {
 	}
 	fake := &forgefake.Fake{
 		Pull: forgefake.OpenPull(t),
-		ThreadPages: [][]contracts.ReviewThread{{
-			{Path: "main.go", Line: 3, Comments: []contracts.ReviewComment{{Author: contracts.ForgeActor{Login: "eve"}, Body: "merci"}}},
+		ThreadPages: [][]contractsforge.ReviewThread{{
+			{Path: "main.go", Line: 3, Comments: []contractsforge.ReviewComment{{Author: contractsforge.Actor{Login: "eve"}, Body: "merci"}}},
 		}},
 	}
 	reg := prRegistry(t, st, fake)

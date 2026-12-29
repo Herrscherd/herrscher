@@ -4,10 +4,11 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-func (c commands) addMember(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) addMember(ctx context.Context, input command.Input) (contracts.Result, error) {
 	member, err := c.filled(input, paramMember, clitext.ProjectHintMember)
 	if err != nil {
 		return contracts.Result{}, err
@@ -23,7 +24,7 @@ func (c commands) addMember(ctx context.Context, input contracts.Input) (contrac
 	return c.answered(project, clitext.ProjectMemberAdded, clitext.Params{clitext.ParamName: project.Name, clitext.ParamMember: member, clitext.ParamRole: c.roleLabel(role)}), nil
 }
 
-func (c commands) removeMember(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) removeMember(ctx context.Context, input command.Input) (contracts.Result, error) {
 	member, err := c.filled(input, paramMember, clitext.ProjectHintMember)
 	if err != nil {
 		return contracts.Result{}, err
@@ -35,7 +36,7 @@ func (c commands) removeMember(ctx context.Context, input contracts.Input) (cont
 	return c.answered(project, clitext.ProjectMemberRemoved, clitext.Params{clitext.ParamName: project.Name, clitext.ParamMember: member}), nil
 }
 
-func (c commands) setMemberRole(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) setMemberRole(ctx context.Context, input command.Input) (contracts.Result, error) {
 	member, err := c.filled(input, paramMember, clitext.ProjectHintMember)
 	if err != nil {
 		return contracts.Result{}, err
@@ -51,7 +52,7 @@ func (c commands) setMemberRole(ctx context.Context, input contracts.Input) (con
 	return c.answered(project, clitext.ProjectMemberRoleSet, clitext.Params{clitext.ParamName: project.Name, clitext.ParamMember: member, clitext.ParamRole: c.roleLabel(role)}), nil
 }
 
-func (c commands) invite(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) invite(ctx context.Context, input command.Input) (contracts.Result, error) {
 	role, err := c.role(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -70,7 +71,7 @@ func (c commands) invite(ctx context.Context, input contracts.Input) (contracts.
 	return shown(view, invited+"\n"+c.text(clitext.ProjectInviteWarning, nil)), nil
 }
 
-func (c commands) revokeInvite(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) revokeInvite(ctx context.Context, input command.Input) (contracts.Result, error) {
 	token, err := c.token(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -82,7 +83,7 @@ func (c commands) revokeInvite(ctx context.Context, input contracts.Input) (cont
 	return c.said(clitext.ProjectInviteRevoked, clitext.Params{clitext.ParamName: project}), nil
 }
 
-func (c commands) join(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) join(ctx context.Context, input command.Input) (contracts.Result, error) {
 	token, err := c.token(input)
 	if err != nil {
 		return contracts.Result{}, err

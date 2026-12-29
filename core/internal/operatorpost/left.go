@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 )
 
@@ -14,7 +14,7 @@ const MaxLeftAttempts = 5
 
 // Restart is what a start settles the posts of the previous run with; Undrawn, when given, runs once for each post the ledger gives up on.
 type Restart struct {
-	Gateways []contracts.Gateway
+	Gateways []gateway.Gateway
 	Quiet    quiet.Gate
 	Undrawn  func()
 }
@@ -154,16 +154,16 @@ func (l *Ledger) sayAbandoned(ctx context.Context, restart Restart, record Recor
 	if restart.Quiet.Holds(notice, false) {
 		return true
 	}
-	for _, gateway := range restart.Gateways {
-		if !hosts(gateway, record) {
+	for _, chatGateway := range restart.Gateways {
+		if !hosts(chatGateway, record) {
 			continue
 		}
 		conv := contracts.Conversation{Gateway: record.Gateway, ID: record.Conversation}
 		var err error
-		if poster, private := contracts.OperatorPosterOf(gateway); private {
+		if poster, private := gateway.OperatorPosterOf(chatGateway); private {
 			_, err = poster.PostNoticeForOperator(ctx, conv, record.Abandon.Lang, notice)
 		} else {
-			sink, ok := contracts.Degrade(gateway).(contracts.NoticeSink)
+			sink, ok := gateway.Degrade(chatGateway).(gateway.NoticeSink)
 			if !ok {
 				l.book.log.Warn("the abandoned wait was not posted after the restart: the gateway cannot render a notice", "gateway", record.Gateway, "conversation", record.Conversation)
 				return false
@@ -178,17 +178,17 @@ func (l *Ledger) sayAbandoned(ctx context.Context, restart Restart, record Recor
 	return false
 }
 
-func hosts(gateway contracts.Gateway, record Record) bool {
-	return gateway != nil && gateway.Manifest().Kind == record.Gateway
+func hosts(chatGateway gateway.Gateway, record Record) bool {
+	return chatGateway != nil && chatGateway.Manifest().Kind == record.Gateway
 }
 
-func (l *Ledger) withdrawLeftPost(ctx context.Context, gateways []contracts.Gateway, record Record) (bool, bool) {
+func (l *Ledger) withdrawLeftPost(ctx context.Context, gateways []gateway.Gateway, record Record) (bool, bool) {
 	withdrawable := false
-	for _, gateway := range gateways {
-		if !hosts(gateway, record) {
+	for _, chatGateway := range gateways {
+		if !hosts(chatGateway, record) {
 			continue
 		}
-		poster, private := contracts.OperatorPosterOf(gateway)
+		poster, private := gateway.OperatorPosterOf(chatGateway)
 		if !private {
 			continue
 		}
@@ -204,7 +204,7 @@ func (l *Ledger) withdrawLeftPost(ctx context.Context, gateways []contracts.Gate
 }
 
 // WithdrawRecord returns how to withdraw the post of a record through the gateways running when it is called.
-func (l *Ledger) WithdrawRecord(gateways func() []contracts.Gateway, record Record) func(context.Context) bool {
+func (l *Ledger) WithdrawRecord(gateways func() []gateway.Gateway, record Record) func(context.Context) bool {
 	return func(ctx context.Context) bool {
 		if withdrawn, _ := l.withdrawLeftPost(ctx, gateways(), record); !withdrawn {
 			return false
@@ -217,7 +217,7 @@ func (l *Ledger) WithdrawRecord(gateways func() []contracts.Gateway, record Reco
 }
 
 // WithdrawReminder returns how to withdraw every post noted for a reminder; it says whether none is left.
-func (l *Ledger) WithdrawReminder(reminder Reminder, gateways func() []contracts.Gateway) func(context.Context) bool {
+func (l *Ledger) WithdrawReminder(reminder Reminder, gateways func() []gateway.Gateway) func(context.Context) bool {
 	return func(ctx context.Context) bool {
 		if l == nil {
 			return true
@@ -238,12 +238,12 @@ func (l *Ledger) WithdrawReminder(reminder Reminder, gateways func() []contracts
 	}
 }
 
-func withdrawOnce(ctx context.Context, poster contracts.OperatorPoster, conv contracts.Conversation, msg contracts.MessageID) error {
+func withdrawOnce(ctx context.Context, poster gateway.OperatorPoster, conv contracts.Conversation, msg contracts.MessageID) error {
 	err := poster.WithdrawForOperator(ctx, conv, msg)
-	if err != nil && !errors.Is(err, contracts.ErrMessageAbsent) {
+	if err != nil && !errors.Is(err, gateway.ErrMessageAbsent) {
 		err = poster.WithdrawForOperator(ctx, conv, msg)
 	}
-	if errors.Is(err, contracts.ErrMessageAbsent) {
+	if errors.Is(err, gateway.ErrMessageAbsent) {
 		return nil
 	}
 	return err

@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -27,7 +27,7 @@ func (c Caller) isOperator() bool { return c.operator }
 // access and journaling each one.
 type Service struct {
 	catalog     Catalog
-	connector   *contracts.Connector
+	connector   *connector.Connector
 	protected   []string
 	directory   Directory
 	usage       *usageCache
@@ -37,12 +37,12 @@ type Service struct {
 	proposals   *proposalLedger
 	agenda      Agenda
 	forgetBound time.Duration
-	families    []*contracts.Connector
+	families    []*connector.Connector
 }
 
 // NewService binds a catalogue to the connector whose operations it runs.
-func NewService(catalog Catalog, connector *contracts.Connector) Service {
-	return Service{catalog: catalog, connector: connector, usage: newUsageCache(), oauth: newOAuthTokens(connector, oauthflow.VaultStore{Dir: vault.DefaultDir()}, nil), gates: newSyncGates(), posted: newPostedNotices(catalog.Dir()), proposals: newProposalLedger(catalog.Dir()), forgetBound: removeFinishTimeout}
+func NewService(catalog Catalog, conn *connector.Connector) Service {
+	return Service{catalog: catalog, connector: conn, usage: newUsageCache(), oauth: newOAuthTokens(conn, oauthflow.VaultStore{Dir: vault.DefaultDir()}, nil), gates: newSyncGates(), posted: newPostedNotices(catalog.Dir()), proposals: newProposalLedger(catalog.Dir()), forgetBound: removeFinishTimeout}
 }
 
 // Protecting is the service with names, first path segments of a worktree,
@@ -64,7 +64,7 @@ func (s Service) Tracking(directory Directory) Service {
 func (s Service) Catalog() Catalog { return s.catalog }
 
 // Connector is the connector whose operations the service runs.
-func (s Service) Connector() *contracts.Connector { return s.connector }
+func (s Service) Connector() *connector.Connector { return s.connector }
 
 // Visible lists the instances the caller holds at least read access on. The
 // operator sees every instance and every access, a session its own access alone.

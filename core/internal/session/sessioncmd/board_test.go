@@ -7,15 +7,16 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/board"
 )
 
 type boardStub struct {
 	infos  []contracts.SessionInfo
-	lines  []contracts.ScrollbackLine
+	lines  []gateway.ScrollbackLine
 	rows   []board.Row
 	marked []string
 	read   []string
@@ -23,7 +24,7 @@ type boardStub struct {
 
 func (s *boardStub) All(context.Context) []contracts.SessionInfo { return s.infos }
 
-func (s *boardStub) Scrollback(name string) []contracts.ScrollbackLine {
+func (s *boardStub) Scrollback(name string) []gateway.ScrollbackLine {
 	s.read = append(s.read, name)
 	return s.lines
 }
@@ -34,7 +35,7 @@ func (s *boardStub) Mark(name string) { s.marked = append(s.marked, name) }
 
 func (s *boardStub) run(t *testing.T, lang i18n.Language, args ...string) string {
 	t.Helper()
-	declare := func(_ *clitext.Messages, name naming) []contracts.Command {
+	declare := func(_ *clitext.Messages, name naming) []command.Command {
 		return BoardCommands(name, BoardNeeds{Language: speaking(lang), Infos: s, Board: s, Looks: s})
 	}
 	out, err := dispatch(t.Context(), t, declare, lang, args...)
@@ -77,7 +78,7 @@ func TestOverviewPrintsARowForEachSession(t *testing.T) {
 func TestScrollbackSaysAnInterruptionInTheLanguageOfTheCaller(t *testing.T) {
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		t.Run(lang.String(), func(t *testing.T) {
-			stub := &boardStub{lines: []contracts.ScrollbackLine{
+			stub := &boardStub{lines: []gateway.ScrollbackLine{
 				{Role: "user", Text: "hi"},
 				{Role: "notice", Notice: &contracts.Notice{Code: contracts.CodeTurnInterrupted}},
 			}}
@@ -96,9 +97,9 @@ func TestScrollbackSaysAnInterruptionInTheLanguageOfTheCaller(t *testing.T) {
 	}
 }
 
-func (s *boardStub) scrollback(t *testing.T, lang i18n.Language, name string) []contracts.ScrollbackLine {
+func (s *boardStub) scrollback(t *testing.T, lang i18n.Language, name string) []gateway.ScrollbackLine {
 	t.Helper()
-	var lines []contracts.ScrollbackLine
+	var lines []gateway.ScrollbackLine
 	if err := json.Unmarshal([]byte(s.run(t, lang, verbScrollback, "--name", name)), &lines); err != nil {
 		t.Fatal(err)
 	}

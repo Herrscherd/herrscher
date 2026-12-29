@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -98,7 +99,7 @@ func originOf(ctx context.Context) skilllibrary.Origin {
 	return skilllibrary.OriginPerson
 }
 
-func (c commands) propose(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) propose(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, actor, err := c.nameAndWriter(ctx, input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -118,7 +119,7 @@ func (c commands) propose(ctx context.Context, input contracts.Input) (contracts
 	return c.confirmed(clitext.HostSkillLibProposed, params, view.Findings, view), nil
 }
 
-func (c commands) proposals(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) proposals(ctx context.Context, input command.Input) (contracts.Result, error) {
 	review, err := c.reviewFor(c.reader(ctx), cli.FirstOperand("", input.Rest))
 	if err != nil {
 		return contracts.Result{}, err
@@ -184,7 +185,7 @@ func (c commands) unreadableText(lang i18n.Language, fault unreadableView) strin
 	return c.escapedText(lang, clitext.HostSkillLibProposalUnreadable, clitext.Params{clitext.ParamName: fault.Skill, clitext.ParamID: fault.ID})
 }
 
-func (c commands) proposal(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) proposal(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, proposalID, err := c.nameAndProposal(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -256,7 +257,7 @@ func (c commands) proposalText(lang i18n.Language, view proposalDetailView) stri
 	return strings.Join(lines, "\n")
 }
 
-func (c commands) accept(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) accept(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, proposalID, err := c.nameAndProposal(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -278,7 +279,7 @@ func (c commands) accept(ctx context.Context, input contracts.Input) (contracts.
 	return c.confirmed(clitext.HostSkillLibAccepted, params, view.Findings, view), nil
 }
 
-func (c commands) refuse(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) refuse(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, proposalID, err := c.nameAndProposal(input)
 	if err != nil {
 		return contracts.Result{}, err

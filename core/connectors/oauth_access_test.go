@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
 
-func secretsWithTokens(t *testing.T, provider *fakeOAuthProvider, tokens *oauthflow.Tokens) contracts.ConnectorSecrets {
+func secretsWithTokens(t *testing.T, provider *fakeOAuthProvider, tokens *oauthflow.Tokens) connector.Secrets {
 	t.Helper()
 	_, service, store := oauthService(t, provider)
 	if tokens != nil {
@@ -32,7 +32,7 @@ func staleTokens() *oauthflow.Tokens {
 	return &oauthflow.Tokens{AccessToken: "stale", RefreshToken: oauthRefresh, Expiry: time.Now().Add(-time.Hour)}
 }
 
-func secretsWaitingForASignIn(t *testing.T) map[string]contracts.ConnectorSecrets {
+func secretsWaitingForASignIn(t *testing.T) map[string]connector.Secrets {
 	t.Helper()
 	refusing := newFakeOAuthProvider(t)
 	refusing.refuseRefresh = true
@@ -40,7 +40,7 @@ func secretsWaitingForASignIn(t *testing.T) map[string]contracts.ConnectorSecret
 	unnamed.refuseUnnamed = true
 	marked := staleTokens()
 	marked.NeedsSignIn = true
-	return map[string]contracts.ConnectorSecrets{
+	return map[string]connector.Secrets{
 		"the provider refuses the refresh":     secretsWithTokens(t, refusing, staleTokens()),
 		"the provider refuses without a name":  secretsWithTokens(t, unnamed, staleTokens()),
 		"an earlier refusal marked the tokens": secretsWithTokens(t, newFakeOAuthProvider(t), marked),
@@ -51,8 +51,8 @@ func secretsWaitingForASignIn(t *testing.T) map[string]contracts.ConnectorSecret
 func TestAConnectorIsToldItsAccessTokenIsMissingWhenOnlyASignInRepairsIt(t *testing.T) {
 	for name, secrets := range secretsWaitingForASignIn(t) {
 		t.Run(name, func(t *testing.T) {
-			if _, err := secrets.Secret(t.Context(), contracts.ConnectorAccessToken); !errors.Is(err, contracts.ErrConnectorSecretMissing) {
-				t.Fatalf("Secret err = %v, want ErrConnectorSecretMissing", err)
+			if _, err := secrets.Secret(t.Context(), connector.AccessToken); !errors.Is(err, connector.ErrSecretMissing) {
+				t.Fatalf("Secret err = %v, want connector.ErrSecretMissing", err)
 			}
 		})
 	}
@@ -62,10 +62,10 @@ func TestAMissingAccessTokenReadsOnlyAsItsTranslatedCause(t *testing.T) {
 	messages := clitext.NewMessages()
 	for name, secrets := range secretsWaitingForASignIn(t) {
 		t.Run(name, func(t *testing.T) {
-			_, err := secrets.Secret(t.Context(), contracts.ConnectorAccessToken)
+			_, err := secrets.Secret(t.Context(), connector.AccessToken)
 			for _, lang := range []i18n.Language{i18n.French, i18n.English} {
 				text, translated := messages.ErrorText(lang, err)
-				if !translated || strings.Contains(text, contracts.ErrConnectorSecretMissing.Error()) {
+				if !translated || strings.Contains(text, connector.ErrSecretMissing.Error()) {
 					t.Errorf("ErrorText(%s) = %q, translated %v, want the translated cause alone", lang, text, translated)
 				}
 			}
@@ -82,9 +82,9 @@ func TestAProviderOutageIsNotAMissingAccessToken(t *testing.T) {
 	})
 	for name, provider := range map[string]*fakeOAuthProvider{"unreachable": unreachable, "overloaded": overloaded} {
 		t.Run(name, func(t *testing.T) {
-			_, err := secretsWithTokens(t, provider, staleTokens()).Secret(t.Context(), contracts.ConnectorAccessToken)
-			if err == nil || errors.Is(err, contracts.ErrConnectorSecretMissing) {
-				t.Fatalf("Secret err = %v, want the outage without ErrConnectorSecretMissing", err)
+			_, err := secretsWithTokens(t, provider, staleTokens()).Secret(t.Context(), connector.AccessToken)
+			if err == nil || errors.Is(err, connector.ErrSecretMissing) {
+				t.Fatalf("Secret err = %v, want the outage without connector.ErrSecretMissing", err)
 			}
 		})
 	}

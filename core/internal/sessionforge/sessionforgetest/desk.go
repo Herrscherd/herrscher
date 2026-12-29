@@ -7,8 +7,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
@@ -58,7 +58,7 @@ func AddSession(tb testing.TB, store *state.State, name, dir string, number int)
 
 // Needs returns what a desk works with over store when the forge is client: every repository is allowed with
 // the same token, nobody listens to the announcements, and a session that names no language speaks English.
-func Needs(store *state.State, client contracts.Forge) sessionforge.Needs {
+func Needs(store *state.State, client forge.Forge) sessionforge.Needs {
 	return sessionforge.Needs{
 		Messages:     clitext.NewMessages(),
 		Language:     func(name string) i18n.Language { return languageOf(store, name) },
@@ -74,7 +74,7 @@ func Needs(store *state.State, client contracts.Forge) sessionforge.Needs {
 	}
 }
 
-func allowEveryRepository(context.Context, contracts.ForgeRepoRef, contracts.Effect) (contracts.ForgeCredentials, error) {
+func allowEveryRepository(context.Context, forge.RepoRef, contracts.Effect) (forge.Credentials, error) {
 	return testCredentials{}, nil
 }
 
@@ -92,8 +92,8 @@ func languageOf(store *state.State, name string) i18n.Language {
 
 type testCredentials struct{}
 
-func (testCredentials) Token(context.Context, contracts.ForgeHost) (contracts.ForgeToken, error) {
-	return contracts.NewForgeToken("test-token", "", contracts.TokenSourceSaved)
+func (testCredentials) Token(context.Context, contracts.ForgeHost) (forge.Token, error) {
+	return forge.NewToken("test-token", "", forge.TokenSourceSaved)
 }
 
 func (testCredentials) Invalidate(context.Context, contracts.ForgeHost) {}

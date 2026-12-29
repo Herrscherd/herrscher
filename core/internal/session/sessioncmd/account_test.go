@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -63,7 +63,7 @@ func accountSessions(t *testing.T) *state.State {
 func TestTheAccountsOfASessionOnAHostAreNotThoseOfThisMachine(t *testing.T) {
 	st := accountSessions(t)
 	list := func(session string) string {
-		reply, err := run(t, func(messages *clitext.Messages, name func(verb string) contracts.Name) contracts.LeafNode {
+		reply, err := run(t, func(messages *clitext.Messages, name func(verb string) command.Name) command.LeafNode {
 			return Accounts(name, accountNeeds(t, st, messages))
 		}, i18n.English, "accounts", "--name", session)
 		if err != nil {

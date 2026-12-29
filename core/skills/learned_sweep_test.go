@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/stagingtest"
 )
 
@@ -21,7 +21,7 @@ func TestProjectionSweepsAStaleStagingFileBesideASkill(t *testing.T) {
 	fresh := filepath.Join(skillDir, ".SKILL.md.4242541")
 	stagingtest.Plant(t, stale, time.Hour)
 	stagingtest.Plant(t, fresh, time.Second)
-	orch := &learnedOrch{nodes: []contracts.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Read Retry-After.")}}
+	orch := &learnedOrch{nodes: []memory.Node{learnedNode("agents/a/skills/retry-http", "wait out a 429", "Read Retry-After.")}}
 
 	ProjectLearned(context.Background(), testLogger(), orch, cwd)
 

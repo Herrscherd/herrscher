@@ -9,44 +9,43 @@ import (
 	"testing"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
-	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 )
 
-func (f *fakeIssueForge) Connection(context.Context) (contracts.ForgeConnection, error) {
-	return contracts.ForgeConnection{}, contracts.ErrForgeNotConnected
+func (f *fakeIssueForge) Connection(context.Context) (forge.Connection, error) {
+	return forge.Connection{}, forge.ErrNotConnected
 }
 
 type fakePullForge struct {
-	contracts.Forge
+	forge.Forge
 
-	pulls  []contracts.PullRequestSummary
-	closed []contracts.PullRequestSummary
-	asked  []contracts.PullRequestQuery
+	pulls  []forge.PullRequestSummary
+	closed []forge.PullRequestSummary
+	asked  []forge.PullRequestQuery
 }
 
-func (f *fakePullForge) Connection(context.Context) (contracts.ForgeConnection, error) {
-	return contracts.ForgeConnection{Login: "Alice"}, nil
+func (f *fakePullForge) Connection(context.Context) (forge.Connection, error) {
+	return forge.Connection{Login: "Alice"}, nil
 }
 
-func (f *fakePullForge) PullRequests(_ context.Context, _ contracts.ForgeRepoRef, query contracts.PullRequestQuery, page contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
+func (f *fakePullForge) PullRequests(_ context.Context, _ forge.RepoRef, query forge.PullRequestQuery, page forge.PageRequest) (forge.Page[forge.PullRequestSummary], error) {
 	f.asked = append(f.asked, query)
 	if slices.Contains(query.Listed(), contracts.PullRequestOpen) {
-		return forgefake.PageAt([][]contracts.PullRequestSummary{f.pulls}, page.Cursor), nil
+		return forgefake.PageAt([][]forge.PullRequestSummary{f.pulls}, page.Cursor), nil
 	}
-	return forgefake.PageAt([][]contracts.PullRequestSummary{f.closed}, page.Cursor), nil
+	return forgefake.PageAt([][]forge.PullRequestSummary{f.closed}, page.Cursor), nil
 }
 
 const forgeProject = "work"
 
 var errUnknownProject = errors.New("no such project")
 
-func forgeRegistry(t *testing.T, client contracts.Forge) *cli.Registry {
+func forgeRegistry(t *testing.T, client forge.Forge) *cli.Registry {
 	t.Helper()
 	sessionforgetest.RegisterForgeHost(t)
 	repo := sessionforgetest.Clone(t)
@@ -79,7 +78,7 @@ func runForge(t *testing.T, reg *cli.Registry, verb string, args ...string) (str
 }
 
 func TestForgeIssuesListsOpenIssuesOfTheProjectRepositoryWithoutASession(t *testing.T) {
-	fake := &fakeIssueForge{pages: [][]contracts.Issue{{issueNumbered(t, 3, "one"), pullRequestNumbered(t, 4)}}}
+	fake := &fakeIssueForge{pages: [][]forge.Issue{{issueNumbered(t, 3, "one"), pullRequestNumbered(t, 4)}}}
 	reg := forgeRegistry(t, fake)
 
 	out, err := runForge(t, reg, "issues", "--project=work", "--json")
@@ -107,7 +106,7 @@ func TestForgeIssuesListsOpenIssuesOfTheProjectRepositoryWithoutASession(t *test
 	if issue := listing.Issues[0]; issue.Assignees == nil || issue.AssignedToYou != nil {
 		t.Errorf("issue = %+v, want an empty assignees list and no assignedToYou without a connected account", issue)
 	}
-	if len(fake.queries) != 2 || fake.queries[0].State != contracts.IssueOpen || fake.queries[1].State != contracts.IssueClosed || fake.queries[1].UpdatedSince.IsZero() {
+	if len(fake.queries) != 2 || fake.queries[0].State != forge.IssueOpen || fake.queries[1].State != forge.IssueClosed || fake.queries[1].UpdatedSince.IsZero() {
 		t.Fatalf("the forge was asked %+v, want the open issues then the closed ones since a date", fake.queries)
 	}
 }
@@ -115,7 +114,7 @@ func TestForgeIssuesListsOpenIssuesOfTheProjectRepositoryWithoutASession(t *test
 func TestForgePullsAddsTheRecentlyClosedWithTheirRealState(t *testing.T) {
 	merged := pullInState(t, 8, contracts.PullRequestMerged)
 	closed := pullInState(t, 9, contracts.PullRequestClosed)
-	fake := &fakePullForge{pulls: []contracts.PullRequestSummary{pullInState(t, 7, contracts.PullRequestOpen)}, closed: []contracts.PullRequestSummary{merged, closed}}
+	fake := &fakePullForge{pulls: []forge.PullRequestSummary{pullInState(t, 7, contracts.PullRequestOpen)}, closed: []forge.PullRequestSummary{merged, closed}}
 	reg := forgeRegistry(t, fake)
 
 	out, err := runForge(t, reg, "pulls", "--project=work", "--json")
@@ -155,21 +154,21 @@ func TestForgePullsAddsTheRecentlyClosedWithTheirRealState(t *testing.T) {
 	}
 }
 
-func pullInState(t *testing.T, number int, state contracts.PullRequestState) contracts.PullRequestSummary {
+func pullInState(t *testing.T, number int, state contracts.PullRequestState) forge.PullRequestSummary {
 	t.Helper()
-	head, err := contracts.ParseBranchName("feat")
+	head, err := forge.ParseBranchName("feat")
 	if err != nil {
 		t.Fatal(err)
 	}
-	base, err := contracts.ParseBranchName("main")
+	base, err := forge.ParseBranchName("main")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ref, err := contracts.NewPullRequestRef(forgefake.Repo(t), number)
+	ref, err := forge.NewPullRequestRef(forgefake.Repo(t), number)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pull, err := contracts.NewPullRequestSummary(contracts.PullRequestFields{Ref: ref, State: state, Head: head, Base: base, Checks: contracts.ChecksUnknown})
+	pull, err := forge.NewPullRequestSummary(forge.PullRequestFields{Ref: ref, State: state, Head: head, Base: base, Checks: contracts.ChecksUnknown})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,19 +176,19 @@ func pullInState(t *testing.T, number int, state contracts.PullRequestState) con
 }
 
 func TestForgePullsListsOpenPullRequestsThroughTheListingPort(t *testing.T) {
-	head, err := contracts.ParseBranchName("feat")
+	head, err := forge.ParseBranchName("feat")
 	if err != nil {
 		t.Fatal(err)
 	}
-	base, err := contracts.ParseBranchName("main")
+	base, err := forge.ParseBranchName("main")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ref, err := contracts.NewPullRequestRef(forgefake.Repo(t), 7)
+	ref, err := forge.NewPullRequestRef(forgefake.Repo(t), 7)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pull, err := contracts.NewPullRequestSummary(contracts.PullRequestFields{
+	pull, err := forge.NewPullRequestSummary(forge.PullRequestFields{
 		Ref:       ref,
 		Title:     "Add",
 		URL:       "https://forge.example.test/acme/widget/pull/7",
@@ -199,13 +198,13 @@ func TestForgePullsListsOpenPullRequestsThroughTheListingPort(t *testing.T) {
 		Author:    "bob",
 		UpdatedAt: time.Date(2026, time.December, 20, 11, 30, 0, 0, time.FixedZone("", 3600)),
 		Labels:    []string{"ui"},
-		Assignees: []contracts.ForgeActor{{Login: "alice"}},
+		Assignees: []forge.Actor{{Login: "alice"}},
 		Checks:    contracts.ChecksPending,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg := forgeRegistry(t, &fakePullForge{pulls: []contracts.PullRequestSummary{pull}})
+	reg := forgeRegistry(t, &fakePullForge{pulls: []forge.PullRequestSummary{pull}})
 
 	out, err := runForge(t, reg, "pulls", "--project=work", "--json")
 	if err != nil {

@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/agent/botdoor"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -92,15 +94,15 @@ func (h *hub) reconciles(args []string) bool {
 	return !mounted || facts.Reconciled
 }
 
-func (h *hub) Create(ctx context.Context, spec contracts.CreateSession) (contracts.Result, error) {
+func (h *hub) Create(ctx context.Context, spec gateway.CreateSession) (contracts.Result, error) {
 	return h.create(ctx, spec, "", "")
 }
 
-func (h *hub) CreateCoordinated(ctx context.Context, spec contracts.CreateSession, vendor, model string) (contracts.Result, error) {
+func (h *hub) CreateCoordinated(ctx context.Context, spec gateway.CreateSession, vendor, model string) (contracts.Result, error) {
 	return h.create(ctx, spec, vendor, model)
 }
 
-func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, model string) (contracts.Result, error) {
+func (h *hub) create(ctx context.Context, spec gateway.CreateSession, vendor, model string) (contracts.Result, error) {
 	guest, err := h.door.admitCreate(ctx, spec.Name)
 	if err != nil {
 		return contracts.Result{}, err
@@ -111,13 +113,13 @@ func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, 
 	args := createArgs(spec, vendor, model)
 	createPath := []string{nsSession, verbCreate}
 	res, err := h.reconciling(ctx, h.reg.DeclaredBound(createPath), func(runCtx context.Context) (contracts.Result, error) {
-		return h.reg.Run(runCtx, createPath, contracts.Input{Args: args})
+		return h.reg.Run(runCtx, createPath, command.Input{Args: args})
 	})
 	return res, h.door.refusedTakenName(ctx, err)
 }
 
-func guestSpec(spec contracts.CreateSession) contracts.CreateSession {
-	return contracts.CreateSession{
+func guestSpec(spec gateway.CreateSession) gateway.CreateSession {
+	return gateway.CreateSession{
 		Name:           spec.Name,
 		ChannelID:      spec.ChannelID,
 		Project:        spec.Project,
@@ -132,7 +134,7 @@ func guestSpec(spec contracts.CreateSession) contracts.CreateSession {
 	}
 }
 
-func createArgs(spec contracts.CreateSession, vendor, model string) map[string]string {
+func createArgs(spec gateway.CreateSession, vendor, model string) map[string]string {
 	args := map[string]string{paramName: spec.Name}
 	setStr := func(key, value string) {
 		if value != "" {
@@ -187,7 +189,7 @@ func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Res
 	closePath := []string{nsSession, verbClose}
 	notifyKept := h.sessions.KeptTurnsAbandonment(name)
 	result, err := h.reconciling(ctx, h.reg.DeclaredBound(closePath), func(runCtx context.Context) (contracts.Result, error) {
-		return h.reg.Run(runCtx, closePath, contracts.Input{Args: args})
+		return h.reg.Run(runCtx, closePath, command.Input{Args: args})
 	})
 	if err == nil {
 		notifyKept(ctx)
@@ -199,7 +201,7 @@ func (h *hub) Sessions() []contracts.SessionInfo {
 	return h.infos.All(context.Background())
 }
 
-func (h *hub) Scrollback(name string) []contracts.ScrollbackLine {
+func (h *hub) Scrollback(name string) []gateway.ScrollbackLine {
 	return h.infos.Scrollback(name)
 }
 
@@ -215,7 +217,7 @@ func (h *hub) Interrupt(name string) bool {
 	return h.sessions.Interrupt(name)
 }
 
-func (h *hub) Submit(name string, inbound contracts.Inbound) bool {
+func (h *hub) Submit(name string, inbound gateway.Inbound) bool {
 	ctx, authored := asAuthor(context.Background(), inbound)
 	if !authored {
 		return false
@@ -227,7 +229,7 @@ func (h *hub) Submit(name string, inbound contracts.Inbound) bool {
 	return botdoor.GiveBack(reservation, h.sessions.Submit(context.WithoutCancel(ctx), name, inbound)) == nil
 }
 
-func (h *hub) Send(ctx context.Context, name string, inbound contracts.Inbound) error {
+func (h *hub) Send(ctx context.Context, name string, inbound gateway.Inbound) error {
 	reservation, err := h.bots.Admit(ctx, name, inbound.Conversation.Gateway)
 	if err != nil {
 		return err
@@ -238,7 +240,7 @@ func (h *hub) Send(ctx context.Context, name string, inbound contracts.Inbound) 
 	return nil
 }
 
-func (h *hub) deliver(ctx context.Context, name string, inbound contracts.Inbound) error {
+func (h *hub) deliver(ctx context.Context, name string, inbound gateway.Inbound) error {
 	route, routed, err := h.mentions.route(ctx, name, inbound.Text, len(inbound.Attachments) > 0)
 	if err != nil {
 		return err
@@ -252,7 +254,7 @@ func (h *hub) deliver(ctx context.Context, name string, inbound contracts.Inboun
 	}
 	if err := h.sessions.Submit(context.WithoutCancel(ctx), name, inbound); err != nil {
 		if _, missing := errors.AsType[*live.NotRunningError](err); missing {
-			return contracts.ErrNoSession
+			return gateway.ErrNoSession
 		}
 		return err
 	}
@@ -271,7 +273,7 @@ func (h *hub) Pick(name, value string) bool {
 	return handled || h.sessions.Pick(name, value)
 }
 
-func (h *hub) Repos(ctx context.Context) ([]contracts.RepoRef, error) {
+func (h *hub) Repos(ctx context.Context) ([]gateway.RepoRef, error) {
 	out := workspaceRepos(h.st.WorkspaceRoot())
 	connections, err := h.forges.ForgeConnections(ctx)
 	if err != nil {
@@ -305,19 +307,19 @@ func coveredRepos(folders []string, repos []forge.Repo) []forge.Repo {
 	return out
 }
 
-func remoteRepos(repos []forge.Repo) []contracts.RepoRef {
-	out := make([]contracts.RepoRef, 0, len(repos))
+func remoteRepos(repos []forge.Repo) []gateway.RepoRef {
+	out := make([]gateway.RepoRef, 0, len(repos))
 	for _, repo := range repos {
 		spec := repo.Spec()
 		if spec == "" {
 			continue
 		}
-		out = append(out, contracts.RepoRef{Name: spec, Description: repo.Desc})
+		out = append(out, gateway.RepoRef{Name: spec, Description: repo.Desc})
 	}
 	return out
 }
 
-func workspaceRepos(workspace string) []contracts.RepoRef {
+func workspaceRepos(workspace string) []gateway.RepoRef {
 	if workspace == "" {
 		return nil
 	}
@@ -325,7 +327,7 @@ func workspaceRepos(workspace string) []contracts.RepoRef {
 	if err != nil {
 		return nil
 	}
-	var out []contracts.RepoRef
+	var out []gateway.RepoRef
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
@@ -333,16 +335,16 @@ func workspaceRepos(workspace string) []contracts.RepoRef {
 		if _, err := os.Stat(filepath.Join(workspace, entry.Name(), ".git")); err != nil {
 			continue
 		}
-		out = append(out, contracts.RepoRef{Name: entry.Name(), Description: "workspace checkout", Local: true})
+		out = append(out, gateway.RepoRef{Name: entry.Name(), Description: "workspace checkout", Local: true})
 	}
 	return out
 }
 
 var (
-	_ contracts.SessionControl = (*hub)(nil)
-	_ contracts.AgentDirectory = (*hub)(nil)
+	_ gateway.SessionControl = (*hub)(nil)
+	_ gateway.AgentDirectory = (*hub)(nil)
 )
 
-func (h *hub) AgentVoices(gateway string) []contracts.AgentVoice {
-	return h.voices.AgentVoices(gateway)
+func (h *hub) AgentVoices(gatewayKind string) []gateway.AgentVoice {
+	return h.voices.AgentVoices(gatewayKind)
 }

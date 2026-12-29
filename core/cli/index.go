@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
@@ -20,7 +20,7 @@ func (r *Registry) Index() CommandIndex {
 }
 
 // Resolve reports the command path args address, the Input parsed for it and whether a command matched.
-func (x CommandIndex) Resolve(args []string) ([]string, contracts.Input, bool) {
+func (x CommandIndex) Resolve(args []string) ([]string, command.Input, bool) {
 	return x.reg.resolve(args)
 }
 
@@ -30,9 +30,9 @@ func (x CommandIndex) Rejects(args []string) bool {
 }
 
 // Leaves returns the facts of every mounted leaf, in the order the tree declares them.
-func (x CommandIndex) Leaves() []contracts.Facts {
+func (x CommandIndex) Leaves() []command.Facts {
 	specs := x.reg.tree.Specs()
-	leaves := make([]contracts.Facts, 0, len(specs))
+	leaves := make([]command.Facts, 0, len(specs))
 	for index := range specs {
 		if facts, ok := x.Mounted(specs[index].Path); ok {
 			leaves = append(leaves, facts)
@@ -60,11 +60,11 @@ func (x CommandIndex) Verb(path []string) authz.Verb {
 	return verbOf(facts)
 }
 
-func verbOf(facts contracts.Facts) authz.Verb {
+func verbOf(facts command.Facts) authz.Verb {
 	return authz.Verb{Path: facts.Path, Contributed: facts.Contributed, Rule: mountedRule(facts)}
 }
 
-func mountedRule(facts contracts.Facts) authz.Rule {
+func mountedRule(facts command.Facts) authz.Rule {
 	return authz.Rule{Role: facts.Role, Sessions: facts.Sessions, Stewards: facts.Stewards, Level: facts.Effect.Level(), Self: facts.Self, Identified: facts.Identified, Lifecycle: facts.Lifecycle, Unnamed: facts.Unnamed, SessionRefusal: facts.SessionRefusal, AcrossPersons: facts.AcrossPersons}
 }
 
@@ -91,18 +91,18 @@ func (x CommandIndex) HumanDecides(args []string) (bool, bool) {
 }
 
 // Mounted reports the facts of the mounted leaf at exactly path, and whether there is one.
-func (x CommandIndex) Mounted(path []string) (contracts.Facts, bool) {
+func (x CommandIndex) Mounted(path []string) (command.Facts, bool) {
 	facts, rest, ok := x.mountedLeaf(path)
 	if !ok || len(rest) > 0 {
-		return contracts.Facts{}, false
+		return command.Facts{}, false
 	}
 	return facts, true
 }
 
-func (x CommandIndex) mountedLeaf(args []string) (contracts.Facts, []string, bool) {
+func (x CommandIndex) mountedLeaf(args []string) (command.Facts, []string, bool) {
 	leaf, rest, ok := x.reg.tree.Lookup(args)
 	if !ok {
-		return contracts.Facts{}, nil, false
+		return command.Facts{}, nil, false
 	}
 	return leaf.Facts(), rest, true
 }
@@ -120,7 +120,7 @@ func (x CommandIndex) Check(texts clitext.HostTexts) error {
 	return nil
 }
 
-func (x CommandIndex) checkSpecKeys(texts clitext.HostTexts, spec contracts.Spec) error {
+func (x CommandIndex) checkSpecKeys(texts clitext.HostTexts, spec command.Spec) error {
 	key, err := x.reg.mountedHelpKey(spec.Path, spec.Help)
 	if err != nil {
 		return err

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
@@ -22,7 +24,7 @@ var ErrNoBackend = errors.New("singleturn: no backend is installed")
 
 // Needs is what a turn runs with. Backends lists the installed plugins and Getenv reads the settings they resolve from.
 type Needs struct {
-	Backends func() []contracts.Plugin
+	Backends func() []plugin.Plugin
 	Getenv   func(name string) string
 }
 
@@ -42,14 +44,14 @@ func (a *Asker) Configured() bool {
 	return ok
 }
 
-func (a *Asker) plugin() (contracts.Plugin, bool) {
+func (a *Asker) plugin() (plugin.Plugin, bool) {
 	plugins := a.needs.Backends()
 	for index := range plugins {
 		if plugins[index].Backend != nil {
 			return plugins[index], true
 		}
 	}
-	return contracts.Plugin{}, false
+	return plugin.Plugin{}, false
 }
 
 // Turn is one prompt. Timeout bounds the turn. Scratch runs it in an empty temporary directory, removed after the turn, when the backend takes a directory setting.
@@ -68,14 +70,14 @@ type Answer struct {
 
 // Ask runs one turn. It returns ErrNoBackend when no backend is installed.
 func (a *Asker) Ask(ctx context.Context, turn Turn) (Answer, error) {
-	plugin, ok := a.plugin()
+	declared, ok := a.plugin()
 	if !ok {
 		return Answer{}, ErrNoBackend
 	}
-	answer := Answer{Vendor: plugin.Manifest.Kind}
+	answer := Answer{Vendor: declared.Manifest.Kind}
 	ctx, cancel := context.WithTimeout(ctx, turn.Timeout)
 	defer cancel()
-	cfg, err := contracts.Resolve(plugin.Manifest.Config, a.needs.Getenv)
+	cfg, err := plugin.Resolve(declared.Manifest.Config, a.needs.Getenv)
 	if err != nil {
 		return answer, err
 	}
@@ -84,13 +86,13 @@ func (a *Asker) Ask(ctx context.Context, turn Turn) (Answer, error) {
 	if err != nil {
 		return answer, err
 	}
-	backend, err := plugin.Backend(ctx, cfg)
+	engine, err := declared.Backend(ctx, cfg)
 	if err != nil {
 		return answer, err
 	}
-	defer func() { obs.LogCleanup(backend.Close()) }()
+	defer func() { obs.LogCleanup(engine.Close()) }()
 	var spent contracts.Spend
-	text, err := backend.Respond(ctx, contracts.Prompt{Content: turn.Prompt}, func(event contracts.BackendEvent) {
+	text, err := engine.Respond(ctx, contracts.Prompt{Content: turn.Prompt}, func(event backend.Event) {
 		timeline.Absorb(&spent, event)
 	})
 	answer.Text = text

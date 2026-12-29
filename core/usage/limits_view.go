@@ -9,8 +9,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/termpaint"
@@ -76,14 +76,14 @@ func vendorOrder() []string {
 	return kinds
 }
 
-func hasLook(decl *contracts.BackendDeclaration) bool {
+func hasLook(decl *backend.Declaration) bool {
 	return decl.Usage.Name != ""
 }
 
-func usageOf(vendor string) contracts.UsageDeclaration {
+func usageOf(vendor string) backend.UsageDeclaration {
 	decl, ok := declaration.Of(vendor)
 	if !ok {
-		return contracts.UsageDeclaration{}
+		return backend.UsageDeclaration{}
 	}
 	return decl.Usage
 }

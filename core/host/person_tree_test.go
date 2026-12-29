@@ -6,16 +6,15 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/access/admission"
-	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
-	"github.com/Herrscherd/herrscher/core/internal/organisation/organisationcmd"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection/relay"
+	"github.com/Herrscherd/herrscher/core/internal/organisation/organisationcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -48,7 +47,7 @@ func TestAnOperatorRunsEveryPersonLeafWhileAMemberAndAViewerRunNone(t *testing.T
 func TestEveryPersonLeafRunsWhereItIsCalledAndOnlyItsChangesAreWrites(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, args := range personLeaves() {
-		want := leafRoute{daemon: contracts.DaemonNone, writes: slices.Contains(personChanges(), args[1])}
+		want := leafRoute{daemon: command.DaemonNone, writes: slices.Contains(personChanges(), args[1])}
 		if routing := mountedRoute(t, reg, args[:2]); routing != want {
 			t.Fatalf("%v routed as %+v, want %+v", args[:2], routing, want)
 		}
@@ -115,9 +114,9 @@ func TestARoleLessInstallAdmitsALinkedHumanOnAMountedLeafThatDeclaresNoRoleRefus
 func TestTheHostRefusesToStartWhenAMountedLeafDeclaresAnUnknownRoleRefusal(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	var failures []error
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName("acme", &failures), contracts.RoleOperator,
-		contracts.Leaf(cli.TreeName("list", &failures), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+		command.Leaf(cli.TreeName("list", &failures), contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) {
 			return contracts.Result{}, nil
 		}),
 	).RoleRefusal("cli.host.fault.acme_needs_nobody")

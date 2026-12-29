@@ -8,7 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/ciloop"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -53,15 +53,15 @@ type sessionFollow struct {
 
 type watchGroup struct {
 	key      groupKey
-	forge    contracts.Forge
+	forge    contractsforge.Forge
 	saveMu   sync.Mutex
-	last     contracts.PullRequest
+	last     contractsforge.PullRequest
 	lastSeen time.Time
 	hasLast  bool
 	ciMu     sync.Mutex
 	ciBusy   bool
 	ciDirty  bool
-	ciPull   contracts.PullRequest
+	ciPull   contractsforge.PullRequest
 	members  map[string]bool
 	cancel   context.CancelFunc
 	finished chan struct{}
@@ -278,8 +278,8 @@ func (w *Watcher) join(ctx context.Context, key groupKey, name string, subject t
 	return group, nil
 }
 
-func feedOf(remote contracts.Forge) contracts.PullRequestFeed {
-	feed, ok := remote.(contracts.PullRequestFeed)
+func feedOf(remote contractsforge.Forge) contractsforge.PullRequestFeed {
+	feed, ok := remote.(contractsforge.PullRequestFeed)
 	if !ok {
 		return nil
 	}
@@ -313,7 +313,7 @@ func (w *Watcher) startGroupLocked(ctx context.Context, key groupKey, name strin
 	return group, nil
 }
 
-func (w *Watcher) recordedRevision(name string) contracts.Revision {
+func (w *Watcher) recordedRevision(name string) contractsforge.Revision {
 	sess, ok := w.desk.needs.Store.ForgeSession(name)
 	if !ok {
 		return ""
@@ -352,8 +352,8 @@ func (w *Watcher) catchUp(ctx context.Context, group *watchGroup, name string) {
 	}
 }
 
-func (w *Watcher) save(group *watchGroup) func(context.Context, contracts.PullRequest) error {
-	return func(ctx context.Context, pull contracts.PullRequest) error {
+func (w *Watcher) save(group *watchGroup) func(context.Context, contractsforge.PullRequest) error {
+	return func(ctx context.Context, pull contractsforge.PullRequest) error {
 		names, first := w.saveMembers(ctx, group, pull)
 		w.observeReviews(ctx, group, names, pull.Ref)
 		w.observeReviewers(ctx, group, names, pull)
@@ -362,7 +362,7 @@ func (w *Watcher) save(group *watchGroup) func(context.Context, contracts.PullRe
 	}
 }
 
-func (w *Watcher) saveMembers(ctx context.Context, group *watchGroup, pull contracts.PullRequest) ([]string, error) {
+func (w *Watcher) saveMembers(ctx context.Context, group *watchGroup, pull contractsforge.PullRequest) ([]string, error) {
 	group.saveMu.Lock()
 	defer group.saveMu.Unlock()
 	group.last, group.lastSeen, group.hasLast = pull, w.desk.needs.Clock.Now(), true
@@ -376,7 +376,7 @@ func (w *Watcher) saveMembers(ctx context.Context, group *watchGroup, pull contr
 	return names, first
 }
 
-func (w *Watcher) observeCI(ctx context.Context, group *watchGroup, pull contracts.PullRequest) {
+func (w *Watcher) observeCI(ctx context.Context, group *watchGroup, pull contractsforge.PullRequest) {
 	group.ciMu.Lock()
 	group.ciPull = pull
 	if group.ciBusy {
@@ -412,7 +412,7 @@ func (w *Watcher) observeLatest(ctx context.Context, group *watchGroup) {
 	}
 }
 
-func (w *Watcher) observeReviews(ctx context.Context, group *watchGroup, names []string, ref contracts.PullRequestRef) {
+func (w *Watcher) observeReviews(ctx context.Context, group *watchGroup, names []string, ref contractsforge.PullRequestRef) {
 	for _, name := range names {
 		w.watches.Add(1)
 		go func() {
@@ -432,7 +432,7 @@ func (w *Watcher) members(group *watchGroup) []string {
 	return names
 }
 
-func (w *Watcher) saveMember(ctx context.Context, name string, number int, pull contracts.PullRequest, seen time.Time) error {
+func (w *Watcher) saveMember(ctx context.Context, name string, number int, pull contractsforge.PullRequest, seen time.Time) error {
 	release, err := w.desk.refreshes.acquire(ctx, name)
 	if err != nil {
 		return err
@@ -447,7 +447,7 @@ func (w *Watcher) saveMember(ctx context.Context, name string, number int, pull 
 	return nil
 }
 
-func (w *Watcher) observeReviewers(ctx context.Context, group *watchGroup, names []string, pull contracts.PullRequest) {
+func (w *Watcher) observeReviewers(ctx context.Context, group *watchGroup, names []string, pull contractsforge.PullRequest) {
 	w.watches.Add(1)
 	go func() {
 		defer w.watches.Done()

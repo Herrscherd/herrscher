@@ -16,6 +16,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -55,12 +56,12 @@ type servedPicture struct {
 	Data string `json:"data"`
 }
 
-func (c commands) avatarGroup() (contracts.GroupNode, error) {
+func (c commands) avatarGroup() (command.GroupNode, error) {
 	var failures []error
-	leaf := func(verb string, effect contracts.Effect, run runner) contracts.LeafNode {
-		return contracts.Leaf(cli.TreeName(verb, &failures), effect, c.explained(run))
+	leaf := func(verb string, effect contracts.Effect, run runner) command.LeafNode {
+		return command.Leaf(cli.TreeName(verb, &failures), effect, c.explained(run))
 	}
-	node := contracts.Group(
+	node := command.Group(
 		cli.TreeName(verbAvatar, &failures),
 		leaf(verbStore, contracts.EffectWrite, c.avatarStore).Access(agentResource).
 			Param(paramName, clitext.CmdParamAgentShowName, true).Operand().
@@ -83,7 +84,7 @@ func (c commands) avatarGroup() (contracts.GroupNode, error) {
 	return node, errors.Join(failures...)
 }
 
-func (c commands) avatarStore(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) avatarStore(_ context.Context, input command.Input) (contracts.Result, error) {
 	name, err := namedAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -116,7 +117,7 @@ func readPictureFile(path string) ([]byte, error) {
 	return content, nil
 }
 
-func (c commands) avatarVersions(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) avatarVersions(_ context.Context, input command.Input) (contracts.Result, error) {
 	name, err := namedAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -139,7 +140,7 @@ func (c commands) avatarVersionsText(versions []agent.AvatarVersion) string {
 	return out.String()
 }
 
-func (c commands) avatarFrame(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) avatarFrame(_ context.Context, input command.Input) (contracts.Result, error) {
 	name, err := namedAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -154,7 +155,7 @@ func (c commands) avatarFrame(_ context.Context, input contracts.Input) (contrac
 	return c.said(clitext.HostAgentAvatarFrameSet, clitext.Params{clitext.ParamName: name}), nil
 }
 
-func (c commands) avatarContent(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) avatarContent(ctx context.Context, input command.Input) (contracts.Result, error) {
 	value, given := input.Lookup(paramValue)
 	if !given {
 		return contracts.Result{}, errMissingValue
@@ -213,7 +214,7 @@ func (c commands) bankPicture(ctx context.Context, picture agent.BankPicture) ([
 	return content, nil
 }
 
-func framed(input contracts.Input) bool {
+func framed(input command.Input) bool {
 	for _, param := range []string{paramZoom, paramTurn, paramX, paramY} {
 		if _, given := input.Lookup(param); given {
 			return true
@@ -222,7 +223,7 @@ func framed(input contracts.Input) bool {
 	return false
 }
 
-func frameOf(input contracts.Input) (agent.AvatarFrame, error) {
+func frameOf(input command.Input) (agent.AvatarFrame, error) {
 	zoom, err := intParam(input, paramZoom)
 	if err != nil {
 		return agent.AvatarFrame{}, err
@@ -242,7 +243,7 @@ func frameOf(input contracts.Input) (agent.AvatarFrame, error) {
 	return agent.AvatarFrame{Zoom: zoom, Turn: turn, X: offsetX, Y: offsetY}, nil
 }
 
-func intParam(input contracts.Input, param string) (int, error) {
+func intParam(input command.Input, param string) (int, error) {
 	text, _ := input.Lookup(param)
 	value, err := strconv.Atoi(text)
 	if err != nil {
@@ -251,7 +252,7 @@ func intParam(input contracts.Input, param string) (int, error) {
 	return value, nil
 }
 
-func floatParam(input contracts.Input, param string) (float64, error) {
+func floatParam(input command.Input, param string) (float64, error) {
 	text, _ := input.Lookup(param)
 	value, err := strconv.ParseFloat(text, 64)
 	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {

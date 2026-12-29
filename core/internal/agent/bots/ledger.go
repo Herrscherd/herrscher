@@ -12,8 +12,7 @@ import (
 	"sync"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -49,7 +48,7 @@ func NewLedger(path string, now func() time.Time) *Ledger {
 	return &Ledger{path: path, now: now}
 }
 
-// Reserve counts a message from person when rule lets it through, and returns [contracts.ErrStaySilent] when a limit refuses it, without counting it.
+// Reserve counts a message from person when rule lets it through, and returns [gateway.ErrStaySilent] when a limit refuses it, without counting it.
 func (l *Ledger) Reserve(rule Rule, person string) (Reservation, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -60,7 +59,7 @@ func (l *Ledger) Reserve(rule Rule, person string) (Reservation, error) {
 	}
 	entries = keptSince(entries, now.Add(-ledgerRetention))
 	if overLimit(rule, entries, person, now) {
-		return Reservation{}, contracts.ErrStaySilent
+		return Reservation{}, gateway.ErrStaySilent
 	}
 	entry := Entry{ID: rand.Text(), At: now, Person: person}
 	if err := l.save(append(entries, entry)); err != nil {

@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
@@ -34,7 +34,7 @@ func (f fakeAgents) Get(name string) (agent.Agent, bool) {
 func (f fakeAgents) List() ([]agent.Agent, error) { return f.roster, nil }
 
 type fakeLifecycle struct {
-	spec          contracts.CreateSession
+	spec          gateway.CreateSession
 	vendor, model string
 	created       int
 	refuseAt      int
@@ -43,7 +43,7 @@ type fakeLifecycle struct {
 	closeErr      error
 }
 
-func (f *fakeLifecycle) CreateCoordinated(_ context.Context, spec contracts.CreateSession, vendor, model string) (contracts.Result, error) {
+func (f *fakeLifecycle) CreateCoordinated(_ context.Context, spec gateway.CreateSession, vendor, model string) (contracts.Result, error) {
 	f.created++
 	if f.created == f.refuseAt {
 		return contracts.Result{}, f.createErr

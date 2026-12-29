@@ -3,7 +3,7 @@ package host
 import (
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
@@ -74,7 +74,7 @@ func listedAs(t *testing.T, instances ...connectors.Instance) string {
 	}
 	fake := connectorstest.New(t, "alpha")
 	family := openConnectorFamily(t, testLanguage(), nil, partDir, offlineLine{}, fake.Connector())
-	res, err := family.run(WithLocalOperator(t.Context()), verbList, contracts.Input{JSON: true})
+	res, err := family.run(WithLocalOperator(t.Context()), verbList, command.Input{JSON: true})
 	if err != nil {
 		t.Fatalf("alpha list --json: %v", err)
 	}

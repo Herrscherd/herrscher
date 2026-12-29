@@ -6,7 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
@@ -29,13 +29,13 @@ func TestEachStageThatRanIsRecordedWithItsNote(t *testing.T) {
 	}{
 		{
 			name:    "a stage that gave up without an error",
-			oak:     fakeStage{result: contracts.CompactResult{Stats: statsOf("", contracts.CompactFailed)}},
+			oak:     fakeStage{result: backend.CompactResult{Stats: statsOf("", contracts.CompactFailed)}},
 			backend: compactAnswer{result: doneBackend},
 			want:    map[string]string{"oak": fellBackNote, "backend": ""},
 		},
 		{
 			name:    "both stages failed",
-			oak:     fakeStage{result: contracts.CompactResult{Stats: statsOf("", contracts.CompactFailed)}},
+			oak:     fakeStage{result: backend.CompactResult{Stats: statsOf("", contracts.CompactFailed)}},
 			backend: compactAnswer{err: errors.New("boom")},
 			want:    map[string]string{"oak": fellBackNote, "backend": unknownFailureNote},
 		},
@@ -84,7 +84,7 @@ func TestAFailedStageWithoutFiguresLeavesATimedEntry(t *testing.T) {
 }
 
 func TestAStageIsRecordedUnderTheNameOfTheStack(t *testing.T) {
-	stage := &fakeStage{result: contracts.CompactResult{Done: true, Stats: statsOf("its own name", contracts.CompactDone)}}
+	stage := &fakeStage{result: backend.CompactResult{Done: true, Stats: statsOf("its own name", contracts.CompactDone)}}
 	fixture := newRunnerFixture(t, settingsOf(80, oakPlugin(stage)), &fakeBridge{})
 	fixture.Manual(t.Context())
 	if len(fixture.runs) != 1 || fixture.runs[0].Stats.Stage != "oak" {
@@ -98,8 +98,8 @@ func TestAStageIsRecordedUnderTheNameOfTheStack(t *testing.T) {
 func TestAStageThatWasNeverWiredLeavesNoEntry(t *testing.T) {
 	notes := make(stageNotes)
 	stage := recordedStage{name: "oak", compactor: historyStage{}, notes: notes, now: time.Now}
-	result, err := stage.Compact(t.Context(), contracts.CompactRequest{}, nil)
-	if !errors.Is(err, contracts.ErrNilCompactor) || result.Stats != nil || len(notes) != 0 {
+	result, err := stage.Compact(t.Context(), backend.CompactRequest{}, nil)
+	if !errors.Is(err, backend.ErrNilCompactor) || result.Stats != nil || len(notes) != 0 {
 		t.Fatalf("Compact = %+v, %v with notes %v, want ErrNilCompactor and no entry", result, err, notes)
 	}
 }

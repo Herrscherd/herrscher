@@ -12,14 +12,13 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 func runVaultListJSON(t *testing.T) []byte {
 	t.Helper()
-	result, err := vaultRegistry(t, "").Run(t.Context(), []string{FamilyName, "list"}, contracts.Input{})
+	result, err := vaultRegistry(t, "").Run(t.Context(), []string{FamilyName, "list"}, command.Input{})
 	if err != nil {
 		t.Fatal(err)
 	}

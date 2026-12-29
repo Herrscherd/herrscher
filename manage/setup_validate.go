@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -26,26 +27,26 @@ var (
 )
 
 // ValidateSetups checks the setup every plugin declares, and reports the first that is invalid.
-func ValidateSetups(plugins []contracts.Plugin) error {
+func ValidateSetups(plugins []plugin.Plugin) error {
 	names := map[string]bool{sectionModules: true, sectionRoute: true, sectionConnections: true, setupCheckVerb: true, kindNone: true}
 	modules := make(map[string]bool)
 	for index := range plugins {
-		plugin := &plugins[index]
-		if plugin.Setup == nil {
+		declared := &plugins[index]
+		if declared.Setup == nil {
 			continue
 		}
-		if err := cmp.Or(validateSetup(plugin, names, modules), validateSetupVariables(plugins, index)); err != nil {
-			return &declaration.Error{Plugin: plugin.Manifest.Kind, Err: err}
+		if err := cmp.Or(validateSetup(declared, names, modules), validateSetupVariables(plugins, index)); err != nil {
+			return &declaration.Error{Plugin: declared.Manifest.Kind, Err: err}
 		}
 	}
 	return nil
 }
 
-func validateSetup(plugin *contracts.Plugin, names, modules map[string]bool) error {
-	if err := contracts.ValidateSetup(plugin); err != nil {
+func validateSetup(declared *plugin.Plugin, names, modules map[string]bool) error {
+	if err := plugin.ValidateSetup(declared); err != nil {
 		return err
 	}
-	kind, module := plugin.Manifest.Kind, plugin.Setup.Module
+	kind, module := declared.Manifest.Kind, declared.Setup.Module
 	if kind == "" || names[kind] {
 		return ErrSetupName
 	}
@@ -56,7 +57,7 @@ func validateSetup(plugin *contracts.Plugin, names, modules map[string]bool) err
 	return nil
 }
 
-func validateSetupVariables(plugins []contracts.Plugin, index int) error {
+func validateSetupVariables(plugins []plugin.Plugin, index int) error {
 	for _, field := range (&setupModule{plugin: &plugins[index]}).fields() {
 		name := strings.ToUpper(field.Env)
 		switch {
@@ -86,16 +87,16 @@ func systemVariable(name string) bool {
 	}, name)
 }
 
-func variableOfAnother(plugins []contracts.Plugin, index int, name string) bool {
+func variableOfAnother(plugins []plugin.Plugin, index int, name string) bool {
 	for other := range plugins {
 		if other == index {
 			continue
 		}
-		plugin := &plugins[other]
-		if slices.ContainsFunc(plugin.Manifest.Config, func(setting contracts.Setting) bool { return strings.EqualFold(setting.Env, name) }) {
+		declared := &plugins[other]
+		if slices.ContainsFunc(declared.Manifest.Config, func(setting contracts.Setting) bool { return strings.EqualFold(setting.Env, name) }) {
 			return true
 		}
-		if plugin.Setup != nil && slices.ContainsFunc((&setupModule{plugin: plugin}).fields(), func(field contracts.SetupField) bool { return strings.EqualFold(field.Env, name) }) {
+		if declared.Setup != nil && slices.ContainsFunc((&setupModule{plugin: declared}).fields(), func(field plugin.SetupField) bool { return strings.EqualFold(field.Env, name) }) {
 			return true
 		}
 	}

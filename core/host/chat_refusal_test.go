@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -31,7 +33,7 @@ func assertNamesAbsent(t *testing.T, got string, names ...string) {
 
 func takenNameHub(t *testing.T, sessions ...state.Session) *hub {
 	t.Helper()
-	h := hubRunning(t, []string{"session", "create"}, func(context.Context, contracts.Input) (contracts.Result, error) {
+	h := hubRunning(t, []string{"session", "create"}, func(context.Context, command.Input) (contracts.Result, error) {
 		return contracts.Result{}, &lifecycle.ExistsError{Name: "revue"}
 	})
 	for idx := range sessions {
@@ -121,7 +123,7 @@ func TestRefusedDispatchConvertsAnApprovalAddressedToAnotherPerson(t *testing.T)
 func TestCreateFromAChatIdentityOnANameHeldByAnotherPersonGivesTheNameTakenReason(t *testing.T) {
 	h := takenNameHub(t, state.Session{Name: "revue", Person: "sam"})
 	linkedGateway(t, h.st, "operator")
-	_, err := h.Create(contracts.WithPrincipal(context.Background(), linkedChatIdentity), contracts.CreateSession{Name: "revue"})
+	_, err := h.Create(contracts.WithPrincipal(context.Background(), linkedChatIdentity), gateway.CreateSession{Name: "revue"})
 	if !errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("a taken name gave %v, want ErrAccessRefused", err)
 	}
@@ -136,7 +138,7 @@ func TestCreateFromAChatIdentityOnANameHeldByAnotherPersonGivesTheNameTakenReaso
 
 func TestCreateFromAnUnlinkedChatIdentityOnANameHeldByAnotherPersonGivesTheNameTakenReason(t *testing.T) {
 	h := takenNameHub(t, state.Session{Name: "revue", Person: "sam"})
-	_, err := h.Create(contracts.WithPrincipal(context.Background(), "chat:9"), contracts.CreateSession{Name: "revue"})
+	_, err := h.Create(contracts.WithPrincipal(context.Background(), "chat:9"), gateway.CreateSession{Name: "revue"})
 	if got := err.Error(); got != accessNameTakenEN {
 		t.Fatalf("reason = %q, want %q", got, accessNameTakenEN)
 	}
@@ -145,7 +147,7 @@ func TestCreateFromAnUnlinkedChatIdentityOnANameHeldByAnotherPersonGivesTheNameT
 func TestCreateFromAChatIdentityOnANameTakenInItsOwnPersonKeepsTheNotice(t *testing.T) {
 	h := takenNameHub(t, state.Session{Name: "revue", Person: "alex"})
 	linkedGateway(t, h.st, "operator")
-	_, err := h.Create(contracts.WithPrincipal(context.Background(), linkedChatIdentity), contracts.CreateSession{Name: "revue"})
+	_, err := h.Create(contracts.WithPrincipal(context.Background(), linkedChatIdentity), gateway.CreateSession{Name: "revue"})
 	if errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("a name of the same person was refused as taken by another: %v", err)
 	}
@@ -159,7 +161,7 @@ func TestCreateFromADeviceOnANameHeldByAnotherPersonKeepsTheNotice(t *testing.T)
 	if _, err := h.st.SetRole("device:laptop", "owner", ""); err != nil {
 		t.Fatal(err)
 	}
-	_, err := h.Create(authz.WithPrincipal(context.Background(), authz.DevicePrincipal("laptop")), contracts.CreateSession{Name: "revue"})
+	_, err := h.Create(authz.WithPrincipal(context.Background(), authz.DevicePrincipal("laptop")), gateway.CreateSession{Name: "revue"})
 	if errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("a device's taken name was converted: %v", err)
 	}
@@ -170,7 +172,7 @@ func TestCreateFromADeviceOnANameHeldByAnotherPersonKeepsTheNotice(t *testing.T)
 
 func TestCreateFromAChatIdentityOnANameTakenInFrenchGivesTheFrenchReason(t *testing.T) {
 	h := takenNameHub(t, state.Session{Name: "revue", Person: "sam", Language: "fr"})
-	_, err := h.Create(contracts.WithPrincipal(context.Background(), "chat:9"), contracts.CreateSession{Name: "revue"})
+	_, err := h.Create(contracts.WithPrincipal(context.Background(), "chat:9"), gateway.CreateSession{Name: "revue"})
 	if got := err.Error(); got != accessNameTakenFR {
 		t.Fatalf("reason = %q, want %q", got, accessNameTakenFR)
 	}
@@ -203,7 +205,7 @@ func TestSendFromADeviceKeepsTheFullTextOfARefusal(t *testing.T) {
 	if full == nil {
 		t.Fatal("setup: the viewer device was admitted to send")
 	}
-	err := h.Send(ctx, "revue", contracts.Inbound{})
+	err := h.Send(ctx, "revue", gateway.Inbound{})
 	if err == nil || errors.Is(err, contracts.ErrAccessRefused) || err.Error() != full.Error() {
 		t.Fatalf("a device's refused send = %v, want the full text %v", err, full)
 	}
@@ -220,7 +222,7 @@ func TestCreateFromADeviceKeepsTheFullTextOfARefusal(t *testing.T) {
 	if full == nil {
 		t.Fatal("setup: the viewer device was admitted to create")
 	}
-	_, err := h.Create(ctx, contracts.CreateSession{Name: "revue"})
+	_, err := h.Create(ctx, gateway.CreateSession{Name: "revue"})
 	if err == nil || errors.Is(err, contracts.ErrAccessRefused) || err.Error() != full.Error() {
 		t.Fatalf("a device's refused create = %v, want the full text %v", err, full)
 	}

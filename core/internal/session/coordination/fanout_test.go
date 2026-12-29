@@ -4,8 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
 
@@ -15,7 +14,7 @@ func TestFanOutSpawnsCohort(t *testing.T) {
 	c := newTestCoordinator(cr, []string{"scripter"}, true,
 		[]Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}}, &seeded)
 
-	spawned, err := c.FanOut(t.Context(), contracts.FanOutRequest{
+	spawned, err := c.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "scripter", Tasks: []string{"t1", "t2", "t3"},
 	})
 	if err != nil {
@@ -40,7 +39,7 @@ func TestFanOutSealsToCohortSize(t *testing.T) {
 	c := newTestCoordinator(cr, []string{"scripter"}, true,
 		[]Session{{Name: "lead", Worktree: "/wt/lead"}}, &seeded)
 
-	if _, err := c.FanOut(t.Context(), contracts.FanOutRequest{
+	if _, err := c.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "scripter", Tasks: []string{"a", "b", "c"},
 	}); err != nil {
 		t.Fatalf("fanout: %v", err)
@@ -55,7 +54,7 @@ func TestFanOutUnknownAgent(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(cr, nil, true,
 		[]Session{{Name: "lead", Worktree: "/wt/lead"}}, &seeded)
-	if _, err := c.FanOut(t.Context(), contracts.FanOutRequest{
+	if _, err := c.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "ghost", Tasks: []string{"a"},
 	}); err == nil {
 		t.Fatal("agent inconnu devrait échouer")
@@ -72,7 +71,7 @@ func TestFanOutLeadNotFound(t *testing.T) {
 	cr := &fakeCreator{}
 	var seeded []string
 	c := newTestCoordinator(cr, []string{"scripter"}, true, nil, &seeded)
-	if _, err := c.FanOut(t.Context(), contracts.FanOutRequest{
+	if _, err := c.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "ghost", ToAgent: "scripter", Tasks: []string{"a"},
 	}); err == nil {
 		t.Fatal("lead inconnu devrait échouer")
@@ -84,7 +83,7 @@ func TestFanOutNoTasks(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(cr, []string{"scripter"}, true,
 		[]Session{{Name: "lead", Worktree: "/wt/lead"}}, &seeded)
-	if _, err := c.FanOut(t.Context(), contracts.FanOutRequest{
+	if _, err := c.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "scripter", Tasks: nil,
 	}); err == nil {
 		t.Fatal("fanout sans tâche devrait échouer")
@@ -96,7 +95,7 @@ func TestFanOutDirtyLeadSpawnsNone(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(cr, []string{"scripter"}, false,
 		[]Session{{Name: "lead", Worktree: "/wt/lead"}}, &seeded)
-	spawned, err := c.FanOut(t.Context(), contracts.FanOutRequest{
+	spawned, err := c.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "scripter", Tasks: []string{"a", "b"},
 	})
 	if err == nil {
@@ -118,7 +117,7 @@ func TestFanOutPartialSealsToSpawned(t *testing.T) {
 	c := newCoordinator(cr, fakeAgents{known: km}, &fakeWorktrees{clean: true},
 		fakeSessions{list: []Session{{Name: "lead", Worktree: "/wt/lead"}}}, &fakeCloser{}, seed)
 
-	spawned, err := c.FanOut(t.Context(), contracts.FanOutRequest{
+	spawned, err := c.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "scripter", Tasks: []string{"a", "b", "c"},
 	})
 	if err == nil {
@@ -141,7 +140,7 @@ func TestFanOutIncludesPreexistingCohort(t *testing.T) {
 			{Name: "w0", Worktree: "/wt/w0", Parent: "lead"},
 		}, &seeded)
 
-	if _, err := c.FanOut(t.Context(), contracts.FanOutRequest{
+	if _, err := c.FanOut(t.Context(), gateway.FanOutRequest{
 		FromSession: "lead", ToAgent: "scripter", Tasks: []string{"a", "b"},
 	}); err != nil {
 		t.Fatalf("fanout: %v", err)

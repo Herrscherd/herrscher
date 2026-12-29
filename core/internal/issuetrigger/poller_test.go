@@ -16,8 +16,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -30,10 +31,10 @@ func epoch() time.Time {
 }
 
 type fakeForge struct {
-	contracts.Forge
+	forge.Forge
 
 	mu          sync.Mutex
-	issues      []contracts.Issue
+	issues      []forge.Issue
 	mentions    map[int]string
 	version     int
 	conditional bool
@@ -60,15 +61,15 @@ func (f *fakeForge) touch(number int, updated time.Duration) {
 	}
 }
 
-func (f *fakeForge) add(issue contracts.Issue) {
+func (f *fakeForge) add(issue forge.Issue) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.version++
 	f.issues = append(f.issues, issue)
 }
 
-func (f *fakeForge) selected(query contracts.IssueQuery) []contracts.Issue {
-	var out []contracts.Issue
+func (f *fakeForge) selected(query forge.IssueQuery) []forge.Issue {
+	var out []forge.Issue
 	for index := range f.issues {
 		issue := f.issues[index]
 		if !matches(issue, query, f.mentions) {
@@ -76,11 +77,11 @@ func (f *fakeForge) selected(query contracts.IssueQuery) []contracts.Issue {
 		}
 		out = append(out, issue)
 	}
-	slices.SortFunc(out, func(a, b contracts.Issue) int { return a.UpdatedAt.Compare(b.UpdatedAt) })
+	slices.SortFunc(out, func(a, b forge.Issue) int { return a.UpdatedAt.Compare(b.UpdatedAt) })
 	return out
 }
 
-func matches(issue contracts.Issue, query contracts.IssueQuery, mentions map[int]string) bool {
+func matches(issue forge.Issue, query forge.IssueQuery, mentions map[int]string) bool {
 	for _, label := range query.Labels {
 		if !slices.Contains(issue.Labels, label) {
 			return false
@@ -92,39 +93,39 @@ func matches(issue contracts.Issue, query contracts.IssueQuery, mentions map[int
 	return query.UpdatedSince.IsZero() || !issue.UpdatedAt.Before(query.UpdatedSince)
 }
 
-func (f *fakeForge) Issues(_ context.Context, _ contracts.ForgeRepoRef, query contracts.IssueQuery, _ contracts.PageRequest) (contracts.Page[contracts.Issue], error) {
+func (f *fakeForge) Issues(_ context.Context, _ forge.RepoRef, query forge.IssueQuery, _ forge.PageRequest) (forge.Page[forge.Issue], error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.failNext {
 		f.failNext = false
-		return contracts.Page[contracts.Issue]{}, errForgeDown
+		return forge.Page[forge.Issue]{}, errForgeDown
 	}
 	if f.listed != nil {
 		close(f.listed)
 		f.listed = nil
 	}
-	return contracts.Page[contracts.Issue]{Items: f.selected(query)}, nil
+	return forge.Page[forge.Issue]{Items: f.selected(query)}, nil
 }
 
 type conditionalForge struct {
 	*fakeForge
 }
 
-func (f *conditionalForge) IssuesSince(_ context.Context, repo contracts.ForgeRepoRef, query contracts.IssueQuery, page contracts.PageRequest, since contracts.Revision) (contracts.IssueListing, error) {
+func (f *conditionalForge) IssuesSince(_ context.Context, repo forge.RepoRef, query forge.IssueQuery, page forge.PageRequest, since forge.Revision) (forge.IssueListing, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	etag := strconv.Itoa(f.version)
-	if previous, ok := contracts.IssueListingETag(since, repo, query, page); ok && previous == etag {
+	if previous, ok := forge.IssueListingETag(since, repo, query, page); ok && previous == etag {
 		f.notModified++
-		return contracts.IssueListing{}, contracts.ErrForgeNotModified
+		return forge.IssueListing{}, forge.ErrNotModified
 	}
 	if f.failNext {
 		f.failNext = false
-		return contracts.IssueListing{}, errForgeDown
+		return forge.IssueListing{}, errForgeDown
 	}
-	return contracts.IssueListing{
-		Page:     contracts.Page[contracts.Issue]{Items: f.selected(query)},
-		Revision: contracts.IssueListingRevision(repo, query, page, etag),
+	return forge.IssueListing{
+		Page:     forge.Page[forge.Issue]{Items: f.selected(query)},
+		Revision: forge.IssueListingRevision(repo, query, page, etag),
 	}, nil
 }
 
@@ -132,7 +133,7 @@ var errCreate = errors.New("create refused")
 
 type recordingCreator struct {
 	mu         sync.Mutex
-	sessions   []contracts.CreateSession
+	sessions   []gateway.CreateSession
 	closed     []string
 	failNext   bool
 	closeFails bool
@@ -158,7 +159,7 @@ func (c *recordingCreator) Close(_ context.Context, name string, _ bool) (contra
 	return contracts.Result{}, nil
 }
 
-func (c *recordingCreator) Create(ctx context.Context, spec contracts.CreateSession) (contracts.Result, error) {
+func (c *recordingCreator) Create(ctx context.Context, spec gateway.CreateSession) (contracts.Result, error) {
 	if err := ctx.Err(); err != nil {
 		return contracts.Result{}, err
 	}
@@ -210,11 +211,11 @@ type harness struct {
 
 func newHarness(t *testing.T, conditional bool) *harness {
 	t.Helper()
-	repo, err := contracts.ParseRepoRef("github.com/Herrscherd/herrscher")
+	repo, err := forge.ParseRepoRef("github.com/Herrscherd/herrscher")
 	if err != nil {
 		t.Fatal(err)
 	}
-	alice, err := contracts.ParseForgeLogin("alice")
+	alice, err := forge.ParseLogin("alice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,11 +239,11 @@ func newHarness(t *testing.T, conditional bool) *harness {
 }
 
 func (h *harness) newPoller(store *state.State) *issuetrigger.Poller {
-	var forgeClient contracts.Forge = h.forge
+	var forgeClient forge.Forge = h.forge
 	if h.forge.conditional {
 		forgeClient = &conditionalForge{h.forge}
 	}
-	open := func(context.Context, issuetrigger.Target) (contracts.Forge, error) { return forgeClient, nil }
+	open := func(context.Context, issuetrigger.Target) (forge.Forge, error) { return forgeClient, nil }
 	seed := func(session, task string) bool {
 		h.seedMu.Lock()
 		defer h.seedMu.Unlock()
@@ -289,22 +290,22 @@ func workIn(task string) string {
 	return "work on " + found[1]
 }
 
-func (h *harness) issue(number int, updated time.Duration, association contracts.AuthorAssociation, labels ...string) contracts.Issue {
+func (h *harness) issue(number int, updated time.Duration, association forge.AuthorAssociation, labels ...string) forge.Issue {
 	h.t.Helper()
-	repo, err := contracts.ParseRepoRef("github.com/Herrscherd/herrscher")
+	repo, err := forge.ParseRepoRef("github.com/Herrscherd/herrscher")
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	ref, err := contracts.NewIssueRef(repo, number)
+	ref, err := forge.NewIssueRef(repo, number)
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	return contracts.Issue{
+	return forge.Issue{
 		Ref:       ref,
 		Title:     "issue",
 		Labels:    labels,
 		UpdatedAt: epoch().Add(updated),
-		Author:    contracts.ForgeActor{Login: "bob", Association: association},
+		Author:    forge.Actor{Login: "bob", Association: association},
 	}
 }
 
@@ -323,7 +324,7 @@ func (h *harness) start() {
 func TestLabelOpensOneSessionPerIssue(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	h.forge.add(h.issue(7, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(7, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -344,7 +345,7 @@ func TestMentionOpensASession(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
 	h.forge.mentions[8] = "alice"
-	h.forge.add(h.issue(8, time.Minute, contracts.AssociationCollaborator))
+	h.forge.add(h.issue(8, time.Minute, forge.AssociationCollaborator))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -357,7 +358,7 @@ func TestMentionOpensASession(t *testing.T) {
 func TestPullRequestsAreNeverOpened(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	pr := h.issue(9, time.Minute, contracts.AssociationMember, "ready")
+	pr := h.issue(9, time.Minute, forge.AssociationMember, "ready")
 	pr.IsPullRequest = true
 	h.forge.add(pr)
 	h.clock = epoch().Add(2 * time.Minute)
@@ -372,7 +373,7 @@ func TestPullRequestsAreNeverOpened(t *testing.T) {
 func TestUntrustedAuthorsAreNeverOpened(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	h.forge.add(h.issue(10, time.Minute, contracts.AssociationNone, "ready"))
+	h.forge.add(h.issue(10, time.Minute, forge.AssociationNone, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -385,7 +386,7 @@ func TestUntrustedAuthorsAreNeverOpened(t *testing.T) {
 func TestUnchangedListingCostsNothing(t *testing.T) {
 	h := newHarness(t, true)
 	h.start()
-	h.forge.add(h.issue(11, time.Minute, contracts.AssociationOwner, "ready"))
+	h.forge.add(h.issue(11, time.Minute, forge.AssociationOwner, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	for range 2 {
 		if err := h.poll(t); err != nil {
@@ -407,7 +408,7 @@ func TestUnchangedListingCostsNothing(t *testing.T) {
 func TestRestartDoesNotOpenTheSameIssueAgain(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	h.forge.add(h.issue(12, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(12, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -417,7 +418,7 @@ func TestRestartDoesNotOpenTheSameIssueAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.poller = h.newPoller(restored)
-	h.forge.add(h.issue(13, 3*time.Minute, contracts.AssociationMember))
+	h.forge.add(h.issue(13, 3*time.Minute, forge.AssociationMember))
 	h.clock = epoch().Add(4 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -452,7 +453,7 @@ func (h *harness) readDuringTheOpening(concurrent *sync.WaitGroup) {
 func TestConcurrentTicksOpenOneSession(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	h.forge.add(h.issue(14, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(14, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	var concurrent sync.WaitGroup
 	h.creator.beforeAdd = func() {
@@ -472,7 +473,7 @@ func TestForgeErrorKeepsTheWatermark(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
 	watermark := h.store.IssueTriggerRepo("github.com/Herrscherd/herrscher").Watches["label:ready"].Since
-	h.forge.add(h.issue(15, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(15, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	h.forge.failNext = true
 	if err := h.poll(t); !errors.Is(err, errForgeDown) {
@@ -494,7 +495,7 @@ func TestEveryIssueOpensExactlyOnceAcrossTicks(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
 	for number := 20; number < 28; number++ {
-		h.forge.add(h.issue(number, time.Minute, contracts.AssociationMember, "ready"))
+		h.forge.add(h.issue(number, time.Minute, forge.AssociationMember, "ready"))
 	}
 	h.clock = epoch().Add(2 * time.Minute)
 	for tick, want := range []int{3, 6, 8} {
@@ -517,7 +518,7 @@ func TestEveryIssueOpensExactlyOnceAcrossTicks(t *testing.T) {
 func TestCreateFailureReleasesTheIssueForTheNextRead(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	h.forge.add(h.issue(16, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(16, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	h.creator.failNext = true
 	if err := h.poll(t); !errors.Is(err, errCreate) {
@@ -540,8 +541,8 @@ func TestCreateFailureReleasesTheIssueForTheNextRead(t *testing.T) {
 func TestAFailedIssueIsRetriedWhileALaterOneOpens(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	h.forge.add(h.issue(16, time.Minute, contracts.AssociationMember, "ready"))
-	h.forge.add(h.issue(17, 2*time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(16, time.Minute, forge.AssociationMember, "ready"))
+	h.forge.add(h.issue(17, 2*time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(3 * time.Minute)
 	h.creator.failNext = true
 	if err := h.poll(t); !errors.Is(err, errCreate) {
@@ -558,7 +559,7 @@ func TestAFailedIssueIsRetriedWhileALaterOneOpens(t *testing.T) {
 func TestAnEvictedIssueReopensOnlyAfterItsSessionIsRemoved(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	h.forge.add(h.issue(1, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(1, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -585,7 +586,7 @@ func TestAnEvictedIssueReopensOnlyAfterItsSessionIsRemoved(t *testing.T) {
 func TestAnEvictedIssueUpdatedAgainDoesNotReopen(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	h.forge.add(h.issue(1, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(1, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -607,7 +608,7 @@ func TestAnEvictedIssueUpdatedAgainDoesNotReopen(t *testing.T) {
 }
 
 func TestSessionNameFitsTheSessionNameRule(t *testing.T) {
-	repo, err := contracts.ParseRepoRef("github.com/Herrscherd/a.very.long.repository.name.that.keeps.going.and.going.on.and.on")
+	repo, err := forge.ParseRepoRef("github.com/Herrscherd/a.very.long.repository.name.that.keeps.going.and.going.on.and.on")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -624,7 +625,7 @@ func TestASeedRefusedOnTheFirstTickIsRetriedOnTheNextAndDeliveredOnce(t *testing
 	h := newHarness(t, false)
 	h.refuses = 1
 	h.start()
-	h.forge.add(h.issue(17, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(17, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -649,7 +650,7 @@ func TestAFailedCloseKeepsTheSessionAndTheTaskIsRetriedOnThatSession(t *testing.
 	h.refuses = 1
 	h.creator.closeFails = true
 	h.start()
-	h.forge.add(h.issue(18, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(18, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); !errors.Is(err, errClose) {
 		t.Fatalf("poll error = %v, want the close error surfaced", err)
@@ -671,7 +672,7 @@ func TestARepeatedlyRefusedTaskStopsOpeningSessionsAndNotifiesOnce(t *testing.T)
 	h := newHarness(t, false)
 	h.refuses = 99
 	h.start()
-	h.forge.add(h.issue(19, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(19, time.Minute, forge.AssociationMember, "ready"))
 	for tick := 1; tick <= 5; tick++ {
 		h.clock = epoch().Add(time.Duration(2*tick) * time.Minute)
 		if err := h.poll(t); err != nil {
@@ -699,7 +700,7 @@ func TestASessionThatAlreadyBearsTheIssueNameIsNeverClosed(t *testing.T) {
 	if err := h.store.AddSessionInSlot(state.Session{Name: issuetrigger.SessionName(h.target.Repo, 20)}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h.forge.add(h.issue(20, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(20, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -717,7 +718,7 @@ func TestARefusedTaskOnAKeptSessionIsRetriedWithoutClosingIt(t *testing.T) {
 	h.refuses = 1
 	h.creator.closeFails = true
 	h.start()
-	h.forge.add(h.issue(24, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(24, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); !errors.Is(err, errClose) {
 		t.Fatalf("poll error = %v, want the close error", err)
@@ -744,7 +745,7 @@ func TestASessionOfAnotherContextBearingTheIssueNameReceivesNoTask(t *testing.T)
 	h := newHarness(t, false)
 	h.refuses = 1
 	h.start()
-	h.forge.add(h.issue(25, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(25, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -765,7 +766,7 @@ func TestAFailedRecreateKeepsTheRefusalCountAndStopsAtTheBound(t *testing.T) {
 	h := newHarness(t, false)
 	h.refuses = 99
 	h.start()
-	h.forge.add(h.issue(26, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(26, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -789,7 +790,7 @@ func TestAFailedRecreateKeepsTheRefusalCountAndStopsAtTheBound(t *testing.T) {
 func TestAMarkedSeedSurvivesAFailedSaveAndIsNotDeliveredAgain(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	h.forge.add(h.issue(27, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(27, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	h.breakSaves = true
 	if err := h.poll(t); err == nil {
@@ -821,9 +822,9 @@ func TestSettledIssuesDoNotUseUpTheListingLimit(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		h.forge.add(h.issue(number, time.Minute, contracts.AssociationMember, "ready"))
+		h.forge.add(h.issue(number, time.Minute, forge.AssociationMember, "ready"))
 	}
-	h.forge.add(h.issue(31, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(31, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -836,8 +837,8 @@ func TestSettledIssuesDoNotUseUpTheListingLimit(t *testing.T) {
 func TestAnIssueListedTwiceIsDeliveredOnce(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	h.forge.add(h.issue(50, time.Minute, contracts.AssociationMember, "ready"))
-	h.forge.add(h.issue(50, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(50, time.Minute, forge.AssociationMember, "ready"))
+	h.forge.add(h.issue(50, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -854,8 +855,8 @@ func TestARefusedIssueListedTwiceStaysWithinTheBound(t *testing.T) {
 	h := newHarness(t, false)
 	h.refuses = 99
 	h.start()
-	h.forge.add(h.issue(52, time.Minute, contracts.AssociationMember, "ready"))
-	h.forge.add(h.issue(52, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(52, time.Minute, forge.AssociationMember, "ready"))
+	h.forge.add(h.issue(52, time.Minute, forge.AssociationMember, "ready"))
 	for tick := 1; tick <= 5; tick++ {
 		h.clock = epoch().Add(time.Duration(2*tick) * time.Minute)
 		if err := h.poll(t); err != nil {
@@ -873,7 +874,7 @@ func keptSessionAfterRefusal(t *testing.T, number int) *harness {
 	h.refuses = 1
 	h.creator.closeFails = true
 	h.start()
-	h.forge.add(h.issue(number, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(number, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); !errors.Is(err, errClose) {
 		t.Fatalf("poll error = %v, want the close error", err)
@@ -950,7 +951,7 @@ func TestAnEntryWithoutIdentityIsNeitherDeliveredNorBoundNorReopened(t *testing.
 	if err := h.store.AddSessionInSlot(state.Session{Name: name}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h.forge.add(h.issue(55, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(55, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -976,7 +977,7 @@ func TestAnEntryWithoutIdentityIsNeitherDeliveredNorBoundNorReopened(t *testing.
 func TestAnOfferAndAPollOnTheSameIssueDeliverOnce(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	issue := h.issue(56, time.Minute, contracts.AssociationMember, "ready")
+	issue := h.issue(56, time.Minute, forge.AssociationMember, "ready")
 	h.forge.add(issue)
 	h.clock = epoch().Add(2 * time.Minute)
 	open, err := h.poller.Offer(h.target.Repo, issue, nil)
@@ -1004,7 +1005,7 @@ func TestAnOfferAndAPollOnTheSameIssueDeliverOnce(t *testing.T) {
 func TestAPollDuringTheDeliveryOfAnOfferDoesNotDeliverAgain(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	issue := h.issue(57, time.Minute, contracts.AssociationMember, "ready")
+	issue := h.issue(57, time.Minute, forge.AssociationMember, "ready")
 	h.forge.add(issue)
 	h.clock = epoch().Add(2 * time.Minute)
 	open, err := h.poller.Offer(h.target.Repo, issue, nil)
@@ -1041,9 +1042,9 @@ func TestIdentityLessNamedEntriesDoNotUseUpTheBudget(t *testing.T) {
 		if err := h.store.AddSessionInSlot(state.Session{Name: name}, nil); err != nil {
 			t.Fatal(err)
 		}
-		h.forge.add(h.issue(number, time.Minute, contracts.AssociationMember, "ready"))
+		h.forge.add(h.issue(number, time.Minute, forge.AssociationMember, "ready"))
 	}
-	h.forge.add(h.issue(64, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(64, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -1068,9 +1069,9 @@ func TestMismatchedIdentitiesDoNotUseUpTheBudget(t *testing.T) {
 		if err := h.store.BindIssueSession(repo, number, "stale-incarnation"); err != nil {
 			t.Fatal(err)
 		}
-		h.forge.add(h.issue(number, time.Minute, contracts.AssociationMember, "ready"))
+		h.forge.add(h.issue(number, time.Minute, forge.AssociationMember, "ready"))
 	}
-	h.forge.add(h.issue(74, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(74, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -1083,7 +1084,7 @@ func TestMismatchedIdentitiesDoNotUseUpTheBudget(t *testing.T) {
 func TestAFailedOfferReleasesItsMarkAndTheNextPollRetriesIt(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	issue := h.issue(81, time.Minute, contracts.AssociationMember, "ready")
+	issue := h.issue(81, time.Minute, forge.AssociationMember, "ready")
 	h.forge.add(issue)
 	h.clock = epoch().Add(2 * time.Minute)
 	open, err := h.poller.Offer(h.target.Repo, issue, nil)
@@ -1109,7 +1110,7 @@ func TestAFailedOfferReleasesItsMarkAndTheNextPollRetriesIt(t *testing.T) {
 func TestAPollHoldsTheLockWhileItDecidesAndDelivers(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	h.forge.add(h.issue(82, time.Minute, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(82, time.Minute, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	lockFree := false
 	h.duringSeed = func() {
@@ -1130,9 +1131,9 @@ func TestAPollHoldsTheLockWhileItDecidesAndDelivers(t *testing.T) {
 func TestAnOfferInFlightDuringAPollIsRetriedWhenItFails(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	issue := h.issue(91, time.Minute, contracts.AssociationMember, "ready")
+	issue := h.issue(91, time.Minute, forge.AssociationMember, "ready")
 	h.forge.add(issue)
-	h.forge.add(h.issue(92, 90*time.Second, contracts.AssociationMember, "ready"))
+	h.forge.add(h.issue(92, 90*time.Second, forge.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
 	open, err := h.poller.Offer(h.target.Repo, issue, nil)
 	if err != nil {
@@ -1158,7 +1159,7 @@ func TestAnOfferInFlightDuringAPollIsRetriedWhenItFails(t *testing.T) {
 func TestAnOfferStoppedByShutdownReleasesItsMarkAndIsReadAgain(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	issue := h.issue(93, time.Minute, contracts.AssociationMember, "ready")
+	issue := h.issue(93, time.Minute, forge.AssociationMember, "ready")
 	h.forge.add(issue)
 	h.clock = epoch().Add(2 * time.Minute)
 	open, err := h.poller.Offer(h.target.Repo, issue, nil)
@@ -1186,7 +1187,7 @@ func TestAnOfferStoppedByShutdownReleasesItsMarkAndIsReadAgain(t *testing.T) {
 	}
 }
 
-func (h *harness) assertWatchBefore(issue contracts.Issue) {
+func (h *harness) assertWatchBefore(issue forge.Issue) {
 	h.t.Helper()
 	repo := h.target.Repo.String()
 	watch := h.store.IssueTriggerRepo(repo).Watches[h.target.Filters[0].Key()]

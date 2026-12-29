@@ -4,9 +4,8 @@ package settingscmd
 import (
 	"errors"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/settings"
@@ -45,8 +44,8 @@ type commands struct{ Needs }
 func Mount(reg *cli.Registry, needs Needs) error {
 	run := commands{Needs: needs}
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	families := []contracts.TreeNode{run.envFamily(name), run.configFamily(name), run.settingsFamily(name), run.setFamily(name)}
+	name := func(text string) command.Name { return cli.TreeName(text, &failures) }
+	families := []command.TreeNode{run.envFamily(name), run.configFamily(name), run.settingsFamily(name), run.setFamily(name)}
 	if len(failures) > 0 {
 		return errors.Join(failures...)
 	}

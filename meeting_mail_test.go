@@ -18,8 +18,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/operatorterminal"
 )
@@ -177,11 +176,11 @@ func answerSignIn(ctx context.Context, link string) error {
 
 func signedIn(tb testing.TB, statePath, family string, provider *fakeProvider, instance connectors.Instance) connectors.Service {
 	tb.Helper()
-	connector, held := terminalConnector(family)
+	conn, held := terminalConnector(family)
 	if !held {
 		tb.Fatalf("this binary holds no %s connector", family)
 	}
-	service := operatorterminal.ConnectorService(statePath, connector).WithOAuthClient(&http.Client{Transport: provider})
+	service := operatorterminal.ConnectorService(statePath, conn).WithOAuthClient(&http.Client{Transport: provider})
 	answered := make(chan error, 1)
 	link := func(link string) { go func() { answered <- answerSignIn(tb.Context(), link) }() }
 	if err := service.ConnectOAuth(tb.Context(), instance, link, connectors.OAuthPages{}, nil); err != nil {
@@ -217,8 +216,8 @@ func TestAMeetingIsAnnouncedWithTheMailsOfTheRealMailConnector(t *testing.T) {
 	ctx, stop := context.WithTimeout(t.Context(), meetingWait)
 	defer stop()
 	var announced []string
-	calendar.WithPeerFamilies([]*contracts.Connector{mailbox.Connector()}).RunNotifies(ctx,
-		func(_ string, notice contracts.OperatorNotice) bool {
+	calendar.WithPeerFamilies([]*connector.Connector{mailbox.Connector()}).RunNotifies(ctx,
+		func(_ string, notice connector.OperatorNotice) bool {
 			announced = append(announced, fmt.Sprintf("%s %v %v", notice.Key, notice.Params["Title"], notice.Params["Mails"]))
 			stop()
 			return true
@@ -241,7 +240,7 @@ func (h *meetingHost) run(tb testing.TB, service connectors.Service, rounds int,
 	tb.Helper()
 	ctx, stop := context.WithCancel(tb.Context())
 	go service.RunNotifies(ctx,
-		func(_ string, notice contracts.OperatorNotice) bool {
+		func(_ string, notice connector.OperatorNotice) bool {
 			h.posted = append(h.posted, fmt.Sprintf("%s withdraw=%t", notice.ID, notice.Withdraw))
 			onPost()
 			return true

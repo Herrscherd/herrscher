@@ -11,21 +11,22 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
-	"github.com/Herrscherd/herrscher/core/internal/access/admission"
-	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
+	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -43,7 +44,7 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvaldes
 			t.Fatal(err)
 		}
 	}
-	var sessionLeaves []contracts.Command
+	var sessionLeaves []command.Command
 	var testVerbs [][]string
 	for _, path := range verbs {
 		if leaf, ok := sessionLeafOfPath(path); ok {
@@ -53,7 +54,7 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvaldes
 		testVerbs = append(testVerbs, path)
 	}
 	for _, node := range testVerbNodes(t, testVerbs...) {
-		if err := reg.Mount(contracts.Native(), node); err != nil {
+		if err := reg.Mount(command.Native(), node); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -65,17 +66,17 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvaldes
 	return testHub(t, hubNeeds{store: st, reg: reg, approvals: approvals})
 }
 
-func sessionLeafOfPath(path []string) (contracts.Command, bool) {
+func sessionLeafOfPath(path []string) (command.Command, bool) {
 	if path[0] != nsSession {
-		var none contracts.Command
+		var none command.Command
 		return none, false
 	}
 	return sessionAuthzLeaf(path[1])
 }
 
-func testVerbNodes(t *testing.T, verbs ...[]string) []contracts.TreeNode {
+func testVerbNodes(t *testing.T, verbs ...[]string) []command.TreeNode {
 	t.Helper()
-	families := make(map[string][]contracts.Command)
+	families := make(map[string][]command.Command)
 	var order []string
 	for _, path := range verbs {
 		if len(path) != 2 {
@@ -84,16 +85,16 @@ func testVerbNodes(t *testing.T, verbs ...[]string) []contracts.TreeNode {
 		if _, seen := families[path[0]]; !seen {
 			order = append(order, path[0])
 		}
-		families[path[0]] = append(families[path[0]], contracts.Leaf(mustName(t, path[1]), contracts.EffectWrite, testVerbRun).Help(clitext.CmdParamHealthDeep))
+		families[path[0]] = append(families[path[0]], command.Leaf(mustName(t, path[1]), contracts.EffectWrite, testVerbRun).Help(clitext.CmdParamHealthDeep))
 	}
-	nodes := make([]contracts.TreeNode, 0, len(order))
+	nodes := make([]command.TreeNode, 0, len(order))
 	for _, name := range order {
-		nodes = append(nodes, contracts.Family(mustName(t, name), contracts.RoleOperator, families[name]...))
+		nodes = append(nodes, command.Family(mustName(t, name), contracts.RoleOperator, families[name]...))
 	}
 	return nodes
 }
 
-func testVerbRun(context.Context, contracts.Input) (contracts.Result, error) {
+func testVerbRun(context.Context, command.Input) (contracts.Result, error) {
 	return contracts.DataResult("ran"), nil
 }
 
@@ -181,7 +182,7 @@ func TestASessionMayNotSpeakForAnother(t *testing.T) {
 func TestASessionAttachesItselfToAProjectButNotAnother(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}, {Name: "worker", Parent: "revue"}}, nil)
 	var failures []error
-	leaf := sessioncmd.OpenProject(func(verb string) contracts.Name { return cli.TreeName(verb, &failures) }, sessioncmd.LifecycleNeeds{})
+	leaf := sessioncmd.OpenProject(func(verb string) command.Name { return cli.TreeName(verb, &failures) }, sessioncmd.LifecycleNeeds{})
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := errors.Join(append(failures, mountSessionFamily(reg, leaf))...); err != nil {
 		t.Fatal(err)
@@ -403,11 +404,11 @@ func TestDispatchRefusesBeforeReachingTheRegistry(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
 	ran := false
 	reg := cli.NewRegistry(clitext.NewMessages())
-	approveRule := contracts.Leaf(mustName(t, "rule"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+	approveRule := command.Leaf(mustName(t, "rule"), contracts.EffectWrite, func(context.Context, command.Input) (contracts.Result, error) {
 		ran = true
 		return contracts.DataResult("ran"), nil
 	}).Help(clitext.CmdParamHealthDeep)
-	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, "approve"), contracts.RoleOperator, approveRule)); err != nil {
+	if err := reg.Mount(command.Native(), command.Family(mustName(t, "approve"), contracts.RoleOperator, approveRule)); err != nil {
 		t.Fatal(err)
 	}
 	h := testHub(t, hubNeeds{store: st, reg: reg})
@@ -440,7 +441,7 @@ func operatorRegistryForTest(t *testing.T) *cli.Registry {
 	return reg
 }
 
-func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector) (*cli.Registry, *hostEngines) {
+func operatorRegistryWithConnectors(t *testing.T, hosted []*connector.Connector) (*cli.Registry, *hostEngines) {
 	t.Helper()
 	sessionTab := idleTable()
 	approvalTab := testApprovals(t, servedTo(sessionTab))
@@ -457,7 +458,7 @@ func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector)
 }
 
 func TestEverySessionNamingVerbIsClassified(t *testing.T) {
-	reg, deps := operatorRegistryWithConnectors(t, []*contracts.Connector{connectorstest.New(t, "alpha").Connector()})
+	reg, deps := operatorRegistryWithConnectors(t, []*connector.Connector{connectorstest.New(t, "alpha").Connector()})
 	if len(deps.connectors.families.Names()) == 0 {
 		t.Fatal("the registry hosts no connector, so its verbs go unclassified")
 	}
@@ -635,12 +636,12 @@ func TestAGuestSessionActsWithViewerRights(t *testing.T) {
 func declaredSessionHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	var sessionLeaves []contracts.Command
+	var sessionLeaves []command.Command
 	for _, spec := range []struct {
 		verb   string
 		effect contracts.Effect
 	}{{"send", contracts.EffectSend}, {"close", contracts.EffectAdmin}} {
-		leaf := contracts.Leaf(mustName(t, spec.verb), spec.effect, testVerbRun).Help(clitext.CmdParamHealthDeep).ValueParam("name", clitext.CmdParamSessionName, false).Access(authz.SessionResource)
+		leaf := command.Leaf(mustName(t, spec.verb), spec.effect, testVerbRun).Help(clitext.CmdParamHealthDeep).ValueParam("name", clitext.CmdParamSessionName, false).Access(authz.SessionResource)
 		sessionLeaves = append(sessionLeaves, leaf)
 	}
 	if err := mountSessionFamily(reg, sessionLeaves...); err != nil {

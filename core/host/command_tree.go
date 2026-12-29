@@ -6,10 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/memorylink"
-	"github.com/Herrscherd/herrscher/core/plugincmd"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/health/healthcmd"
@@ -29,9 +27,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionview"
 	"github.com/Herrscherd/herrscher/core/internal/ui/uicmd"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
+	"github.com/Herrscherd/herrscher/core/memorylink"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 	"github.com/Herrscherd/herrscher/core/operatorterminal"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 	"github.com/Herrscherd/herrscher/core/service/servicecmd"
 	"github.com/Herrscherd/herrscher/core/terminalcmd"
 	"github.com/Herrscherd/herrscher/core/usage/usagecmd"
@@ -62,7 +62,7 @@ func mountCommandTree(ctx context.Context, engines *hostEngines, live serving) e
 	if err != nil {
 		return err
 	}
-	for _, refusal := range plugincmd.Mount(tree.registry, plugincmd.Needs{Gateways: tree.options.GatewayCommands, Plugins: contracts.Default.Plugins(), Lend: memorylink.Lend(tree.sessions.memories), ConnectorFamilies: tree.connectors.families.Names()}) {
+	for _, refusal := range plugincmd.Mount(tree.registry, plugincmd.Needs{Gateways: tree.options.GatewayCommands, Plugins: plugin.Default.Plugins(), Lend: memorylink.Lend(tree.sessions.memories), ConnectorFamilies: tree.connectors.families.Names()}) {
 		warnHostError(tree.options.Warnings, tree.messages, tree.options.languageSource(), refusal)
 	}
 	localizeCommandErrors(tree.messages, tree.registry, tree.store, tree.options.live)
@@ -89,7 +89,7 @@ func (t commandTree) mountSessions() error {
 	)
 }
 
-func (t commandTree) sessionLeaves(name func(string) contracts.Name) []contracts.Command {
+func (t commandTree) sessionLeaves(name func(string) command.Name) []command.Command {
 	oneShots := t.oneShots()
 	recorded := sessionview.New(sessionview.Needs{
 		Store:        t.store,
@@ -113,7 +113,7 @@ func (t commandTree) sessionLeaves(name func(string) contracts.Name) []contracts
 	})
 	followers := newFollowers(t.store, t.sessions, t.homes, t.lang, operatorLogger(t.options.Warnings))
 	return slices.Concat(
-		[]contracts.Command{
+		[]command.Command{
 			sessioncmd.Seed(name, oneShots.needs()),
 			sessionSendLeaf(name, t.sessions),
 			sessionPickLeaf(name, t.messages, t.lang, t.access, t.approvals, t.sessions),

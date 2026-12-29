@@ -7,7 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -123,7 +123,7 @@ func (e *Enrolment) Enrol(ctx context.Context, caller Caller, form AddForm) (Enr
 	switch {
 	case request.interactive():
 		return e.signIn(ctx, caller, request)
-	case request.Kind.SignIn == contracts.SignInNone:
+	case request.Kind.SignIn == connector.SignInNone:
 		return e.connect(ctx, caller, request, func(instance Instance) error { return e.service.Add(ctx, instance, nil) })
 	}
 	return e.ask(ctx, caller, request)
@@ -148,7 +148,7 @@ func (e *Enrolment) signIn(ctx context.Context, caller Caller, request AddReques
 		return Enrolled{}, err
 	}
 	run := e.signInTyped
-	if request.Kind.SignIn == contracts.SignInOAuth {
+	if request.Kind.SignIn == connector.SignInOAuth {
 		run = e.signInBrowser
 	}
 	return e.connect(ctx, caller, request, func(instance Instance) error { return run(ctx, caller.Session, instance) })
@@ -182,7 +182,7 @@ func (e *Enrolment) claim(ctx context.Context, caller Caller, request AddRequest
 
 func (e *Enrolment) signInTyped(ctx context.Context, session string, instance Instance) error {
 	return e.withLink(ctx, session, instance, func(signInCtx context.Context, link func(SignInLink)) error {
-		run := contracts.SignInRun{
+		run := connector.SignInRun{
 			Link: func(address, _ string) { link(SignInLink{Instance: instance, URL: address}) },
 			Text: e.operator.Texts(session),
 		}

@@ -7,7 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -185,7 +186,7 @@ func TestSessionCreateCloneWithoutForgeConnectionSaysHowToConnect(t *testing.T) 
 	if err := st.SetWorkspace("/ws"); err != nil {
 		t.Fatal(err)
 	}
-	fg.cloneErr = fmt.Errorf("clone: %w", contracts.ErrForgeNotConnected)
+	fg.cloneErr = fmt.Errorf("clone: %w", forge.ErrNotConnected)
 	_, err := h.needs().create(localCtx(), args("name", "demo", "clone", "me/app"))
 	if err == nil || !strings.Contains(err.Error(), "herrscher connect login "+fg.ForgeName()) {
 		t.Fatalf("err = %v, want the connect hint", err)
@@ -297,7 +298,7 @@ func TestCreatingASessionWithoutAnyChannelAdminIsRefusedNotAPanic(t *testing.T) 
 	}
 	h := stageOver(t, homesOf(home.Needs{}), &fakeSup{}, &fakeWT{path: "/wt/x", scratchBase: t.TempDir()}, st)
 
-	for _, input := range []contracts.Input{args("name", "a1"), args("name", "a2", "under", "c1")} {
+	for _, input := range []command.Input{args("name", "a1"), args("name", "a2", "under", "c1")} {
 		if _, err := h.needs().create(localCtx(), input); !errors.Is(err, home.ErrNoChannelAdmin) {
 			t.Fatalf("create %v = %v, want the refusal", input.Args, err)
 		}

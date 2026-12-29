@@ -6,11 +6,12 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 type closing struct{ closed int }
 
-func (c *closing) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+func (c *closing) Respond(context.Context, contracts.Prompt, func(backend.Event)) (string, error) {
 	return "", nil
 }
 
@@ -22,11 +23,11 @@ func (c *closing) Close() error {
 func TestCloseReleasesOnceAndKeepsTheInnerError(t *testing.T) {
 	inner := &closing{}
 	releases := 0
-	backend := Wrap(inner, func() { releases++ })
-	if err := backend.Close(); err == nil || err.Error() != "close failed" {
+	engine := Wrap(inner, func() { releases++ })
+	if err := engine.Close(); err == nil || err.Error() != "close failed" {
 		t.Fatalf("Close error = %v, want the inner error", err)
 	}
-	if err := backend.Close(); err == nil {
+	if err := engine.Close(); err == nil {
 		t.Fatal("second Close error = nil, want the inner error again")
 	}
 	if releases != 1 {
@@ -36,10 +37,10 @@ func TestCloseReleasesOnceAndKeepsTheInnerError(t *testing.T) {
 
 func TestUnwrapReturnsTheInnerBackend(t *testing.T) {
 	inner := &closing{}
-	if got := Unwrap(Wrap(inner, func() {})); got != contracts.Backend(inner) {
+	if got := Unwrap(Wrap(inner, func() {})); got != backend.Backend(inner) {
 		t.Fatalf("Unwrap = %v, want the inner backend", got)
 	}
-	if got := Unwrap(inner); got != contracts.Backend(inner) {
+	if got := Unwrap(inner); got != backend.Backend(inner) {
 		t.Fatalf("Unwrap of a bare backend = %v, want it unchanged", got)
 	}
 }

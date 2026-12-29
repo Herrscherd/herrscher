@@ -8,19 +8,20 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/singleturn"
 )
 
 type scripted struct {
-	events []contracts.BackendEvent
+	events []backend.Event
 	text   string
 	block  bool
 	seen   func(contracts.Prompt)
 }
 
-func (s scripted) Respond(ctx context.Context, prompt contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (s scripted) Respond(ctx context.Context, prompt contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	if s.seen != nil {
 		s.seen(prompt)
 	}
@@ -36,18 +37,18 @@ func (s scripted) Respond(ctx context.Context, prompt contracts.Prompt, onEvent 
 
 func (s scripted) Close() error { return nil }
 
-func plugin(build func(contracts.PluginConfig) contracts.Backend) contracts.Plugin {
-	return contracts.Plugin{
+func pluginBuilding(build func(contracts.PluginConfig) backend.Backend) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "fake"},
-		Backend: func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
+		Backend: func(_ context.Context, cfg contracts.PluginConfig) (backend.Backend, error) {
 			return build(cfg), nil
 		},
 	}
 }
 
-func asker(plugins ...contracts.Plugin) *singleturn.Asker {
+func asker(plugins ...plugin.Plugin) *singleturn.Asker {
 	return singleturn.New(singleturn.Needs{
-		Backends: func() []contracts.Plugin { return plugins },
+		Backends: func() []plugin.Plugin { return plugins },
 		Getenv:   func(string) string { return "" },
 	})
 }
@@ -64,7 +65,7 @@ func TestAskRefusesWithoutInstalledBackend(t *testing.T) {
 }
 
 func TestAskRunsTheFixtureBackendWithoutSession(t *testing.T) {
-	var registry contracts.Registry
+	var registry plugin.Registry
 	backendfixture.Declare(&registry)
 	turns := singleturn.New(singleturn.Needs{
 		Backends: registry.Backends,
@@ -80,11 +81,11 @@ func TestAskRunsTheFixtureBackendWithoutSession(t *testing.T) {
 }
 
 func TestAskKeepsTheResultAsTheSpendOfTheTurn(t *testing.T) {
-	events := []contracts.BackendEvent{
+	events := []backend.Event{
 		{Kind: "usage", InTokens: 10, OutTokens: 4},
 		{Kind: "result", InTokens: 10, OutTokens: 6, Cost: 0.5, Models: []contracts.ModelUsage{{Model: "opal", In: 10, Out: 6, Cost: 0.5}}},
 	}
-	turns := asker(plugin(func(contracts.PluginConfig) contracts.Backend {
+	turns := asker(pluginBuilding(func(contracts.PluginConfig) backend.Backend {
 		return scripted{events: events, text: "soul"}
 	}))
 	answer, err := turns.Ask(t.Context(), singleturn.Turn{Prompt: "x", Timeout: time.Second})
@@ -101,7 +102,7 @@ func TestAskKeepsTheResultAsTheSpendOfTheTurn(t *testing.T) {
 
 func TestAskScratchDirectoryIsEmptyDuringTheTurnAndGoneAfter(t *testing.T) {
 	var dir string
-	turns := asker(plugin(func(cfg contracts.PluginConfig) contracts.Backend {
+	turns := asker(pluginBuilding(func(cfg contracts.PluginConfig) backend.Backend {
 		dir = cfg.Get("dir")
 		entries, err := os.ReadDir(dir)
 		if err != nil || len(entries) != 0 {
@@ -121,7 +122,7 @@ func TestAskScratchDirectoryIsEmptyDuringTheTurnAndGoneAfter(t *testing.T) {
 }
 
 func TestAskStopsWhenTheCallerCancels(t *testing.T) {
-	turns := asker(plugin(func(contracts.PluginConfig) contracts.Backend {
+	turns := asker(pluginBuilding(func(contracts.PluginConfig) backend.Backend {
 		return scripted{block: true}
 	}))
 	ctx, cancel := context.WithCancel(t.Context())
@@ -133,7 +134,7 @@ func TestAskStopsWhenTheCallerCancels(t *testing.T) {
 }
 
 func TestAskStopsAtItsTimeout(t *testing.T) {
-	turns := asker(plugin(func(contracts.PluginConfig) contracts.Backend {
+	turns := asker(pluginBuilding(func(contracts.PluginConfig) backend.Backend {
 		return scripted{block: true}
 	}))
 	_, err := turns.Ask(t.Context(), singleturn.Turn{Prompt: "x", Timeout: time.Millisecond})

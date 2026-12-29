@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 func TestCoordinationViewProjectsJoinState(t *testing.T) {
@@ -17,11 +17,11 @@ func TestCoordinationViewProjectsJoinState(t *testing.T) {
 			{Name: "w3", Worktree: "/wt/w3", Parent: "lead"},
 		}, &seeded)
 
-	if _, err := c.Seal(t.Context(), contracts.SealRequest{FromSession: "lead", Expected: 3}); err != nil {
+	if _, err := c.Seal(t.Context(), gateway.SealRequest{FromSession: "lead", Expected: 3}); err != nil {
 		t.Fatalf("seal: %v", err)
 	}
 	for _, w := range []string{"w1", "w2"} {
-		if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: w, Summary: "ok"}); err != nil {
+		if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: w, Summary: "ok"}); err != nil {
 			t.Fatalf("report %s: %v", w, err)
 		}
 	}
@@ -34,7 +34,7 @@ func TestCoordinationViewProjectsJoinState(t *testing.T) {
 		t.Fatalf("got %+v, want lead reported=2 expected=3 complete=false", got)
 	}
 
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "w3", Summary: "ok"}); err != nil {
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "w3", Summary: "ok"}); err != nil {
 		t.Fatalf("report w3: %v", err)
 	}
 	got, _ = c.View("lead")
@@ -62,7 +62,7 @@ func TestCoordinationViewConcurrentWithReport(t *testing.T) {
 		workers = append(workers, Session{Name: n, Worktree: "/wt/" + n, Parent: "lead"})
 	}
 	c := newTestCoordinator(&fakeCreator{}, nil, true, workers, &seeded)
-	if _, err := c.Seal(t.Context(), contracts.SealRequest{FromSession: "lead", Expected: len(names)}); err != nil {
+	if _, err := c.Seal(t.Context(), gateway.SealRequest{FromSession: "lead", Expected: len(names)}); err != nil {
 		t.Fatalf("seal: %v", err)
 	}
 
@@ -70,7 +70,7 @@ func TestCoordinationViewConcurrentWithReport(t *testing.T) {
 	go func() {
 		defer close(done)
 		for _, w := range names {
-			if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: w, Summary: "ok"}); err != nil {
+			if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: w, Summary: "ok"}); err != nil {
 				t.Errorf("report %s: %v", w, err)
 				return
 			}

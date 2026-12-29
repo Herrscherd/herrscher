@@ -14,6 +14,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const (
@@ -104,20 +106,20 @@ const (
 )
 
 // Declare registers the testbackend fixture declaration into registry.
-func Declare(registry *contracts.Registry) {
-	registry.Register(plugin(nil, nil, nil))
+func Declare(registry *plugin.Registry) {
+	registry.Register(pluginWith(nil, nil, nil))
 }
 
 // DeclarePool registers a backend of the kind provider that takes its keys from the key pool of the same name, which reaches upstream.
-func DeclarePool(registry *contracts.Registry, provider string, upstream contracts.UpstreamDeclaration) {
-	registry.Register(contracts.Plugin{
+func DeclarePool(registry *plugin.Registry, provider string, upstream backend.UpstreamDeclaration) {
+	registry.Register(plugin.Plugin{
 		Manifest:    contracts.Manifest{Kind: provider, Category: contracts.CategoryBackend},
-		Declaration: &contracts.BackendDeclaration{Gateway: contracts.GatewayEnv{Provider: provider}, Upstream: upstream},
+		Declaration: &backend.Declaration{Gateway: backend.GatewayEnv{Provider: provider}, Upstream: upstream},
 	})
 }
 
 // DeclareVendors registers the fixture declaration under several kinds, each with files of its own and some without an approval hook, so that host and manager tests see a daemon with several backends.
-func DeclareVendors(registry *contracts.Registry) {
+func DeclareVendors(registry *plugin.Registry) {
 	owned := map[string][]string{
 		banyanKind:  {".mcp.json", ".banyan/settings.json", ".banyan/settings.local.json", ".banyan/BANYAN.md", ".banyan/USER.md"},
 		cedarKind:   {".cedar/config.toml", agentsFile},
@@ -127,7 +129,7 @@ func DeclareVendors(registry *contracts.Registry) {
 	}
 	unenforced := map[string]bool{acaciaKind: true, cypressKind: true}
 	for _, kind := range []string{acaciaKind, banyanKind, cedarKind, cypressKind, pineKind} {
-		fixture := plugin(nil, nil, nil)
+		fixture := pluginWith(nil, nil, nil)
 		fixture.Manifest.Kind = kind
 		if unenforced[kind] {
 			fixture.Manifest.Capabilities.Gate = contracts.GrainNone
@@ -141,12 +143,12 @@ func DeclareVendors(registry *contracts.Registry) {
 	}
 }
 
-func vendorOwned(kind string, files []string) contracts.OwnedPaths {
-	owned := contracts.OwnedPaths{Worktree: append([]string{WorkspaceFile}, files...)}
+func vendorOwned(kind string, files []string) backend.OwnedPaths {
+	owned := backend.OwnedPaths{Worktree: append([]string{WorkspaceFile}, files...)}
 	for _, file := range files {
 		switch filepath.Base(file) {
 		case "settings.json", "settings.local.json":
-			owned.Merged = append(owned.Merged, contracts.MergedFile{Path: file, Lists: []string{"permissions.allow", "hooks"}})
+			owned.Merged = append(owned.Merged, backend.MergedFile{Path: file, Lists: []string{"permissions.allow", "hooks"}})
 		case agentsFile, "BANYAN.md", "USER.md":
 			owned.Overwritten = append(owned.Overwritten, file)
 		}
@@ -158,29 +160,29 @@ func vendorOwned(kind string, files []string) contracts.OwnedPaths {
 }
 
 // DeclareCommandOnly registers the fixture declaration under kind as a backend whose CLI reaches MCP servers by command only.
-func DeclareCommandOnly(registry *contracts.Registry, kind string) {
-	fixture := plugin(nil, nil, nil)
+func DeclareCommandOnly(registry *plugin.Registry, kind string) {
+	fixture := pluginWith(nil, nil, nil)
 	fixture.Manifest.Kind = kind
 	fixture.Declaration.Workspace = workspacePreparer{kind: kind, commandOnly: true}
 	registry.Register(fixture)
 }
 
 // DeclareOwned registers the fixture declaration under kind with the files it owns, and nothing else.
-func DeclareOwned(registry *contracts.Registry, kind string, owned contracts.OwnedPaths) {
-	fixture := plugin(nil, nil, nil)
+func DeclareOwned(registry *plugin.Registry, kind string, owned backend.OwnedPaths) {
+	fixture := pluginWith(nil, nil, nil)
 	fixture.Manifest.Kind = kind
 	fixture.Declaration.Owned = owned
 	registry.Register(fixture)
 }
 
 // DeclareSharing registers the fixture declaration under kind as a backend that writes the settings model it is given to settings, which it shares with the repository, and its persona to notes, which it replaces.
-func DeclareSharing(registry *contracts.Registry, kind, settings, notes string) {
-	fixture := plugin(nil, nil, nil)
+func DeclareSharing(registry *plugin.Registry, kind, settings, notes string) {
+	fixture := pluginWith(nil, nil, nil)
 	fixture.Manifest.Kind = kind
 	fixture.Declaration.Workspace = workspacePreparer{kind: kind, settingsFile: settings, notesFile: notes}
-	fixture.Declaration.Owned = contracts.OwnedPaths{
+	fixture.Declaration.Owned = backend.OwnedPaths{
 		Worktree:    []string{WorkspaceFile, settings, notes},
-		Merged:      []contracts.MergedFile{{Path: settings, Lists: []string{"permissions.allow", "hooks"}}},
+		Merged:      []backend.MergedFile{{Path: settings, Lists: []string{"permissions.allow", "hooks"}}},
 		Overwritten: []string{notes},
 		IgnoredDirs: []string{filepath.Dir(settings)},
 	}
@@ -188,57 +190,57 @@ func DeclareSharing(registry *contracts.Registry, kind, settings, notes string) 
 }
 
 // DeclareWithoutSessionMCP registers the fixture declaration under kind as a backend whose CLI reads no session MCP configuration, so the host writes it none.
-func DeclareWithoutSessionMCP(registry *contracts.Registry, kind string) {
-	fixture := plugin(nil, nil, nil)
+func DeclareWithoutSessionMCP(registry *plugin.Registry, kind string) {
+	fixture := pluginWith(nil, nil, nil)
 	fixture.Manifest.Kind = kind
 	fixture.Declaration.SessionMCPEnv = ""
 	registry.Register(fixture)
 }
 
 // DeclareOwning registers the fixture declaration under kind, owning the worktree files owned besides the workspace document it writes.
-func DeclareOwning(registry *contracts.Registry, kind string, owned ...string) {
-	fixture := plugin(nil, nil, nil)
+func DeclareOwning(registry *plugin.Registry, kind string, owned ...string) {
+	fixture := pluginWith(nil, nil, nil)
 	fixture.Manifest.Kind = kind
-	fixture.Declaration.Owned = contracts.OwnedPaths{Worktree: append([]string{WorkspaceFile}, owned...)}
+	fixture.Declaration.Owned = backend.OwnedPaths{Worktree: append([]string{WorkspaceFile}, owned...)}
 	registry.Register(fixture)
 }
 
 // DeclareUnenforced registers the fixture declaration under kind as a backend whose CLI exposes no approval hook, so the host passes it none.
-func DeclareUnenforced(registry *contracts.Registry, kind string) {
-	fixture := plugin(nil, nil, nil)
+func DeclareUnenforced(registry *plugin.Registry, kind string) {
+	fixture := pluginWith(nil, nil, nil)
 	fixture.Manifest.Kind = kind
 	fixture.Manifest.Capabilities.Gate = contracts.GrainNone
 	registry.Register(fixture)
 }
 
 // DeclareWithStatusEnv registers the fixture declaration under kind, with the variables its status command must not inherit.
-func DeclareWithStatusEnv(registry *contracts.Registry, kind string, statusEnvDrop []string) {
-	fixture := plugin(nil, nil, nil)
+func DeclareWithStatusEnv(registry *plugin.Registry, kind string, statusEnvDrop []string) {
+	fixture := pluginWith(nil, nil, nil)
 	fixture.Manifest.Kind = kind
 	fixture.Declaration.StatusEnvDrop = statusEnvDrop
 	registry.Register(fixture)
 }
 
 // DeclareWithLimits registers the testbackend fixture declaration with the given limit reader into registry.
-func DeclareWithLimits(registry *contracts.Registry, limits contracts.LimitReader) {
-	registry.Register(plugin(limits, nil, nil))
+func DeclareWithLimits(registry *plugin.Registry, limits contracts.LimitReader) {
+	registry.Register(pluginWith(limits, nil, nil))
 }
 
 // DeclareWith registers the testbackend fixture declaration, whose discovery answers the given models, its backend built by build.
-func DeclareWith(registry *contracts.Registry, models []contracts.ModelSpec, build func(context.Context, contracts.PluginConfig) (contracts.Backend, error)) {
-	registry.Register(plugin(nil, models, build))
+func DeclareWith(registry *plugin.Registry, models []contracts.ModelSpec, build func(context.Context, contracts.PluginConfig) (backend.Backend, error)) {
+	registry.Register(pluginWith(nil, models, build))
 }
 
-func plugin(limits contracts.LimitReader, models []contracts.ModelSpec, build func(context.Context, contracts.PluginConfig) (contracts.Backend, error)) contracts.Plugin {
+func pluginWith(limits contracts.LimitReader, models []contracts.ModelSpec, build func(context.Context, contracts.PluginConfig) (backend.Backend, error)) plugin.Plugin {
 	if models == nil {
 		models = []contracts.ModelSpec{{ID: gatewayModel, Label: "Gateway model", Arg: gatewayModel, Route: contracts.RouteGateway}}
 	}
 	if build == nil {
-		build = func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
+		build = func(context.Context, contracts.PluginConfig) (backend.Backend, error) {
 			return fakeBackend{}, nil
 		}
 	}
-	return contracts.Plugin{
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{
 			Kind:         Kind,
 			Category:     contracts.CategoryBackend,
@@ -246,32 +248,32 @@ func plugin(limits contracts.LimitReader, models []contracts.ModelSpec, build fu
 			Config:       []contracts.Setting{{Key: "cmd", Default: Kind}},
 		},
 		Backend: build,
-		Discover: func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
+		Discover: func(context.Context, plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 			return models, nil
 		},
 		Limits: limits,
-		Declaration: &contracts.BackendDeclaration{
-			Login:         contracts.LoginDeclaration{Command: []string{Kind, "login"}, Form: contracts.LoginBrowser, Issuer: LoginIssuer},
+		Declaration: &backend.Declaration{
+			Login:         backend.LoginDeclaration{Command: []string{Kind, "login"}, Form: backend.LoginBrowser, Issuer: LoginIssuer},
 			Status:        []string{Kind, "status"},
-			Home:          contracts.HomeDeclaration{Env: envHome, Dir: homeDir},
-			Gateway:       contracts.GatewayEnv{BaseURLEnv: envBaseURL, TokenEnv: envGatewayKey, ModelEnv: envModel, Provider: provider, Auth: contracts.GatewayAuthBearer},
-			Quota:         contracts.QuotaDeclaration{Markers: []string{quotaMarker}},
-			Token:         contracts.TokenDeclaration{Env: envOAuthVar, VaultPrefix: tokenPrefix, SetupCommand: []string{Kind, "setup-token"}, Issuer: KeyIssuer},
-			Usage:         contracts.UsageDeclaration{Name: "Testbackend", Glyph: "T", Tone: fixtureTone, Order: fixtureUsageOrder},
+			Home:          backend.HomeDeclaration{Env: envHome, Dir: homeDir},
+			Gateway:       backend.GatewayEnv{BaseURLEnv: envBaseURL, TokenEnv: envGatewayKey, ModelEnv: envModel, Provider: provider, Auth: backend.GatewayAuthBearer},
+			Quota:         backend.QuotaDeclaration{Markers: []string{quotaMarker}},
+			Token:         backend.TokenDeclaration{Env: envOAuthVar, VaultPrefix: tokenPrefix, SetupCommand: []string{Kind, "setup-token"}, Issuer: KeyIssuer},
+			Usage:         backend.UsageDeclaration{Name: "Testbackend", Glyph: "T", Tone: fixtureTone, Order: fixtureUsageOrder},
 			Resumable:     true,
 			StatusEnvDrop: []string{envGatewayKey},
 			Workspace:     workspacePreparer{},
-			Owned:         contracts.OwnedPaths{Worktree: []string{WorkspaceFile}},
+			Owned:         backend.OwnedPaths{Worktree: []string{WorkspaceFile}},
 			Route:         gatewayPreparer{},
 			Transcripts:   transcriptFormat{},
 			SessionMCPEnv: envSessionMCP,
 			Approval:      map[string]string{ShellTool: "Bash"},
-			Upstream:      contracts.UpstreamDeclaration{BaseURL: upstreamURL, Auth: contracts.GatewayAuthBearer, Telemetry: telemetryName},
+			Upstream:      backend.UpstreamDeclaration{BaseURL: upstreamURL, Auth: backend.GatewayAuthBearer, Telemetry: telemetryName},
 			Conversations: conversationFormat{},
 			MCPConfig:     mcpConfigFormat{},
 			ShellSettings: shellSettings{},
 			SkillsDir:     skillsDir,
-			Keybindings: contracts.KeybindingsDeclaration{
+			Keybindings: backend.KeybindingsDeclaration{
 				Path:      keybindingsFile,
 				Actions:   []string{KeyAction},
 				Contexts:  []string{KeyContext},
@@ -284,12 +286,12 @@ func plugin(limits contracts.LimitReader, models []contracts.ModelSpec, build fu
 
 type fakeBackend struct{}
 
-func (fakeBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+func (fakeBackend) Respond(context.Context, contracts.Prompt, func(backend.Event)) (string, error) {
 	return "", nil
 }
 
-func (fakeBackend) Compact(context.Context, contracts.CompactRequest, func(contracts.BackendEvent)) (contracts.CompactResult, error) {
-	return contracts.CompactResult{Done: true}, nil
+func (fakeBackend) Compact(context.Context, backend.CompactRequest, func(backend.Event)) (backend.CompactResult, error) {
+	return backend.CompactResult{Done: true}, nil
 }
 
 func (fakeBackend) Close() error { return nil }
@@ -339,7 +341,7 @@ type workspacePreparer struct {
 	settingsFile string
 }
 
-func (preparer workspacePreparer) PrepareWorkspace(_ context.Context, workspace contracts.Workspace) error {
+func (preparer workspacePreparer) PrepareWorkspace(_ context.Context, workspace backend.Workspace) error {
 	if workspace.Instructions.Persona == FailPersona {
 		return ErrWorkspaceRefused
 	}
@@ -361,7 +363,7 @@ func (preparer workspacePreparer) PrepareWorkspace(_ context.Context, workspace 
 	return preparer.writeShared(workspace)
 }
 
-func (preparer workspacePreparer) writeShared(workspace contracts.Workspace) error {
+func (preparer workspacePreparer) writeShared(workspace backend.Workspace) error {
 	settings, err := settingsWithServers(workspace)
 	if err != nil {
 		return err
@@ -372,7 +374,7 @@ func (preparer workspacePreparer) writeShared(workspace contracts.Workspace) err
 	return writeNamed(workspace.Dir, preparer.notesFile, []byte(workspace.Instructions.Persona))
 }
 
-func settingsWithServers(workspace contracts.Workspace) ([]byte, error) {
+func settingsWithServers(workspace backend.Workspace) ([]byte, error) {
 	if len(workspace.Settings) == 0 || len(workspace.Servers) == 0 {
 		return workspace.Settings, nil
 	}
@@ -399,19 +401,19 @@ func writeNamed(dir, name string, content []byte) error {
 	return os.WriteFile(path, content, filePerm)
 }
 
-func (preparer workspacePreparer) refuseUnreachable(workspace contracts.Workspace) error {
+func (preparer workspacePreparer) refuseUnreachable(workspace backend.Workspace) error {
 	if !preparer.commandOnly || !workspace.RequireServers {
 		return nil
 	}
 	for idx := range workspace.Servers {
 		if workspace.Servers[idx].Command == "" {
-			return &contracts.UnsupportedServerError{Backend: preparer.kind, Server: workspace.Servers[idx].Name, Transport: "http"}
+			return &backend.UnsupportedServerError{Backend: preparer.kind, Server: workspace.Servers[idx].Name, Transport: "http"}
 		}
 	}
 	return nil
 }
 
-func workspaceDocument(workspace contracts.Workspace) Workspace {
+func workspaceDocument(workspace backend.Workspace) Workspace {
 	document := Workspace{
 		Agent:    workspace.Agent,
 		Required: workspace.RequireServers,
@@ -434,8 +436,8 @@ func workspaceDocument(workspace contracts.Workspace) Workspace {
 
 type gatewayPreparer struct{}
 
-func (gatewayPreparer) PrepareGateway(_ context.Context, route contracts.GatewayRoute) (contracts.GatewayPreparation, error) {
-	return contracts.GatewayPreparation{
+func (gatewayPreparer) PrepareGateway(_ context.Context, route backend.GatewayRoute) (backend.GatewayPreparation, error) {
+	return backend.GatewayPreparation{
 		Env:   map[string]string{envSessionConf: filepath.Join(route.SessionDir, configFile), envGatewayKey: route.Token, envBaseURL: route.BaseURL},
 		Files: map[string]string{configFile: fmt.Sprintf(`{"base_url":%q}`, route.BaseURL)},
 	}, nil
@@ -450,7 +452,7 @@ func (transcriptFormat) Dir(profileDir string) (string, bool) {
 	return filepath.Join(profileDir, transcriptsDir), true
 }
 
-func (transcriptFormat) NewReader(string) contracts.TranscriptReader {
+func (transcriptFormat) NewReader(string) backend.TranscriptReader {
 	return &transcriptReader{}
 }
 
@@ -473,13 +475,13 @@ type transcriptReader struct {
 	Lines int64 `json:"lines"`
 }
 
-func (r *transcriptReader) Line(line []byte, emit func(contracts.TokenEvent)) {
+func (r *transcriptReader) Line(line []byte, emit func(backend.TokenEvent)) {
 	var parsed transcriptLine
 	if json.Unmarshal(line, &parsed) != nil || parsed.Key == "" {
 		return
 	}
 	r.Lines++
-	emit(contracts.TokenEvent{
+	emit(backend.TokenEvent{
 		At:          parsed.At,
 		Session:     parsed.Session,
 		Model:       parsed.Model,
@@ -498,7 +500,7 @@ func (r *transcriptReader) State() ([]byte, error) {
 func (r *transcriptReader) Restore(state []byte) error {
 	var restored transcriptReader
 	if err := json.Unmarshal(state, &restored); err != nil {
-		return fmt.Errorf("%w: %w", contracts.ErrTranscriptState, err)
+		return fmt.Errorf("%w: %w", backend.ErrTranscriptState, err)
 	}
 	*r = restored
 	return nil

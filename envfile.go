@@ -8,8 +8,8 @@ import (
 	"os"
 	"path/filepath"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envfile"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -73,4 +73,4 @@ func scanEnvFile(messages *clitext.Messages, r io.Reader, lang i18n.Language) er
 	return nil
 }
 
-func hideGatewayKeys() { host.CaptureGatewayConfig(contracts.Default.Gateways()) }
+func hideGatewayKeys() { host.CaptureGatewayConfig(plugin.Default.Gateways()) }

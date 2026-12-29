@@ -6,17 +6,17 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
 func TestAConnectorIsDegradedOnlyWhenAnInstanceNeedsItsCommand(t *testing.T) {
-	working := contracts.ConnectorTool{Command: "alpha", Version: "1.2.0", Remedy: "alpha.remedy"}
-	broken := contracts.ConnectorTool{Command: "alpha", Remedy: "alpha.remedy"}
+	working := connector.Tool{Command: "alpha", Version: "1.2.0", Remedy: "alpha.remedy"}
+	broken := connector.Tool{Command: "alpha", Remedy: "alpha.remedy"}
 	tests := []struct {
 		name      string
 		connected int
-		tool      contracts.ConnectorTool
+		tool      connector.Tool
 		drives    bool
 		toolErr   error
 		want      contracts.HealthState
@@ -30,14 +30,14 @@ func TestAConnectorIsDegradedOnlyWhenAnInstanceNeedsItsCommand(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			connector := Connector{
+			conn := Connector{
 				Family:    "alpha",
 				Connected: func() (int, error) { return tt.connected, nil },
-				Tool: func(context.Context) (contracts.ConnectorTool, bool, error) {
+				Tool: func(context.Context) (connector.Tool, bool, error) {
 					return tt.tool, tt.drives, tt.toolErr
 				},
 			}
-			report, measured := connector.probe().Run(t.Context(), false)
+			report, measured := conn.probe().Run(t.Context(), false)
 			tt.wantFacts.Name = "alpha" + health.ConnectorSuffix
 			if report.State != tt.want || measured.Connector == nil || *measured.Connector != tt.wantFacts {
 				t.Fatalf("report = %+v, facts = %+v, want %v with %+v", report, measured.Connector, tt.want, tt.wantFacts)
@@ -47,8 +47,8 @@ func TestAConnectorIsDegradedOnlyWhenAnInstanceNeedsItsCommand(t *testing.T) {
 }
 
 func TestAConnectorWhoseInstancesAreUnreadableIsDegraded(t *testing.T) {
-	connector := Connector{Family: "alpha", Connected: func() (int, error) { return 0, errors.New("boom") }}
-	report, measured := connector.probe().Run(t.Context(), false)
+	conn := Connector{Family: "alpha", Connected: func() (int, error) { return 0, errors.New("boom") }}
+	report, measured := conn.probe().Run(t.Context(), false)
 	if report.State != contracts.HealthDegraded || report.Detail.Code != contracts.CodeUnexpected || measured.Connector != nil {
 		t.Fatalf("report = %+v, facts = %+v, want degraded with the reason", report, measured.Connector)
 	}

@@ -7,9 +7,8 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -67,7 +66,7 @@ func moveRegistry(t *testing.T, st *state.State) *cli.Registry {
 		accounts:   unreadAccounts{},
 	})
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	name := func(text string) command.Name { return cli.TreeName(text, &failures) }
 	leaf := sessionMoveCmd(name, messages, testLanguage(), st, mover)
 	if err := errors.Join(failures...); err != nil {
 		t.Fatal(err)

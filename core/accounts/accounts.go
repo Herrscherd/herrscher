@@ -17,6 +17,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
@@ -330,11 +331,11 @@ func OSRunner(ctx context.Context, vendor string, env map[string]string) ([]byte
 }
 
 func statusEnv(vendor string, extra map[string]string) []string {
-	return contracts.MergeEnv(inheritedEnv(vendor, gitenv.Environ()), extra)
+	return backend.MergeEnv(inheritedEnv(vendor, gitenv.Environ()), extra)
 }
 
-func inheritedEnv(backend string, environ []string) []string {
-	drop := StatusEnvDrop(backend)
+func inheritedEnv(vendorKind string, environ []string) []string {
+	drop := StatusEnvDrop(vendorKind)
 	if len(drop) == 0 {
 		return environ
 	}
@@ -345,8 +346,8 @@ func inheritedEnv(backend string, environ []string) []string {
 }
 
 // StatusEnvDrop names the variables a backend's status command must not inherit, because while one of them is set the CLI reports it instead of its login.
-func StatusEnvDrop(backend string) []string {
-	decl, ok := declaration.Of(backend)
+func StatusEnvDrop(vendorKind string) []string {
+	decl, ok := declaration.Of(vendorKind)
 	if !ok {
 		return nil
 	}
@@ -361,10 +362,10 @@ func answerOf(stdout, stderr []byte) []byte {
 }
 
 // LoginCommand returns the login command of a backend CLI, not started yet.
-func LoginCommand(ctx context.Context, backend string) (*exec.Cmd, error) {
-	decl, ok := declaration.Of(backend)
+func LoginCommand(ctx context.Context, vendorKind string) (*exec.Cmd, error) {
+	decl, ok := declaration.Of(vendorKind)
 	if !ok || len(decl.Login.Command) == 0 {
-		return nil, fmt.Errorf("backend %q: %w", backend, contracts.ErrNoProfileHome)
+		return nil, fmt.Errorf("backend %q: %w", vendorKind, backend.ErrNoProfileHome)
 	}
 	return commandOf(ctx, decl.Login.Command), nil
 }
@@ -392,13 +393,13 @@ func Status(ctx context.Context, run Runner, vendor string, env map[string]strin
 	return parseLoginStatus(vendor, out)
 }
 
-func statusCommand(ctx context.Context, backend string) (*exec.Cmd, error) {
-	decl, ok := declaration.Of(backend)
+func statusCommand(ctx context.Context, vendorKind string) (*exec.Cmd, error) {
+	decl, ok := declaration.Of(vendorKind)
 	if !ok {
-		return nil, fmt.Errorf("backend %q: %w", backend, contracts.ErrNoProfileHome)
+		return nil, fmt.Errorf("backend %q: %w", vendorKind, backend.ErrNoProfileHome)
 	}
 	if len(decl.Status) == 0 {
-		return nil, fmt.Errorf("backend %q: %w", backend, ErrNoStatusCheck)
+		return nil, fmt.Errorf("backend %q: %w", vendorKind, ErrNoStatusCheck)
 	}
 	return commandOf(ctx, decl.Status), nil
 }
@@ -407,23 +408,23 @@ func commandOf(ctx context.Context, argv []string) *exec.Cmd {
 	return exec.CommandContext(ctx, argv[0], argv[1:]...)
 }
 
-func parseLoginStatus(backend string, out []byte) (LoginStatus, error) {
-	signedIn := contracts.SignedInFromText
-	var identity contracts.LoginIdentityReader
-	if decl, ok := declaration.Of(backend); ok && decl.LoginStatus != nil {
+func parseLoginStatus(vendorKind string, out []byte) (LoginStatus, error) {
+	signedIn := backend.SignedInFromText
+	var identity backend.LoginIdentityReader
+	if decl, ok := declaration.Of(vendorKind); ok && decl.LoginStatus != nil {
 		signedIn = decl.LoginStatus.SignedIn
-		if reader, reads := decl.LoginStatus.(contracts.LoginIdentityReader); reads {
+		if reader, reads := decl.LoginStatus.(backend.LoginIdentityReader); reads {
 			identity = reader
 		}
 	}
 	status, err := readLoginStatus(out, signedIn, identity)
 	if err != nil {
-		return LoginStatus{}, fmt.Errorf("%s: %w", backend, err)
+		return LoginStatus{}, fmt.Errorf("%s: %w", vendorKind, err)
 	}
 	return status, nil
 }
 
-func readLoginStatus(out []byte, signedIn func([]byte) (bool, error), identity contracts.LoginIdentityReader) (LoginStatus, error) {
+func readLoginStatus(out []byte, signedIn func([]byte) (bool, error), identity backend.LoginIdentityReader) (LoginStatus, error) {
 	loggedIn, err := signedIn(out)
 	if err != nil {
 		return LoginStatus{}, fmt.Errorf("login status: %w", err)

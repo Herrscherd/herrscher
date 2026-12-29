@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
@@ -36,11 +37,11 @@ func (o *slowObserveOrchestrator) Close() error                      { return ni
 
 func TestOneShotSeedReturnsOnlyAfterTheTurnIsObserved(t *testing.T) {
 	orch := &slowObserveOrchestrator{}
-	backend := func(context.Context, state.Session) (contracts.Backend, error) {
+	newBackend := func(context.Context, state.Session) (backend.Backend, error) {
 		return seedBackend{reply: "réponse"}, nil
 	}
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
-	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend}
+	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: newBackend}
 
 	got, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", turn.NewID(), orch, runtime)
 	if err != nil {
@@ -79,11 +80,11 @@ const (
 func TestOneShotSeedReturnsWithinItsGraceWhenObserveNeverReturns(t *testing.T) {
 	orch := &blockedObserveOrchestrator{seen: make(chan context.Context, 1), release: make(chan struct{})}
 	defer close(orch.release)
-	backend := func(context.Context, state.Session) (contracts.Backend, error) {
+	newBackend := func(context.Context, state.Session) (backend.Backend, error) {
 		return seedBackend{reply: "réponse"}, nil
 	}
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
-	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend, joinGrace: oneShotTestGrace}
+	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: newBackend, joinGrace: oneShotTestGrace}
 
 	type outcome struct {
 		reply string
@@ -158,11 +159,11 @@ const gatedHoldWindow = 300 * time.Millisecond
 
 func TestOneShotSeedConsolidatesOnlyAfterTheBridgeReturns(t *testing.T) {
 	orch := &gatedObserveOrchestrator{cancelled: make(chan struct{}), release: make(chan struct{}), events: make(chan string, 8)}
-	backend := func(context.Context, state.Session) (contracts.Backend, error) {
+	newBackend := func(context.Context, state.Session) (backend.Backend, error) {
 		return seedBackend{reply: "réponse"}, nil
 	}
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
-	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend, joinGrace: 2 * gatedHoldWindow}
+	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: newBackend, joinGrace: 2 * gatedHoldWindow}
 
 	returned := make(chan error, 1)
 	go func() {

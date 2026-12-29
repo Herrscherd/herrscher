@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -53,8 +53,8 @@ func dispatchMemoryAs(t *testing.T, st *state.State, session string, args []stri
 }
 
 func TestAMemberSessionReachesMemorySearchThroughTheDispatch(t *testing.T) {
-	useFakeMemory(t, &fakeMemory{nodes: map[string]contracts.Node{
-		"projects/shop/api": {Key: "projects/shop/api", Kind: contracts.KindProject, Title: "api"},
+	useFakeMemory(t, &fakeMemory{nodes: map[string]memory.Node{
+		"projects/shop/api": {Key: "projects/shop/api", Kind: memory.KindProject, Title: "api"},
 	}})
 	st := governedProjectWithStrayViewer(t)
 	if err := dispatchMemoryAs(t, st, "lead", []string{"memory", "search", "--text", "api"}); err != nil {
@@ -63,8 +63,8 @@ func TestAMemberSessionReachesMemorySearchThroughTheDispatch(t *testing.T) {
 }
 
 func TestAStraySessionOutsideTheProjectIsRefusedMemorySearchAndLocate(t *testing.T) {
-	useFakeMemory(t, &fakeMemory{nodes: map[string]contracts.Node{
-		"projects/shop/api": {Key: "projects/shop/api", Kind: contracts.KindProject, Title: "api"},
+	useFakeMemory(t, &fakeMemory{nodes: map[string]memory.Node{
+		"projects/shop/api": {Key: "projects/shop/api", Kind: memory.KindProject, Title: "api"},
 	}})
 	st := governedProjectWithStrayViewer(t)
 	for _, args := range [][]string{

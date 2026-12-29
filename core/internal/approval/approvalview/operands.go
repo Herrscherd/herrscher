@@ -1,7 +1,7 @@
 package approvalview
 
 import (
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -22,7 +22,7 @@ var (
 )
 
 // AllowOperands reads the request an `approve allow` names, and how far its answer reaches.
-func AllowOperands(input contracts.Input) (string, approvaldesk.Scope, error) {
+func AllowOperands(input command.Input) (string, approvaldesk.Scope, error) {
 	operands := append([]string{}, input.Rest...)
 	if requestID := input.Get(paramID); requestID != "" {
 		operands = append([]string{requestID}, operands...)

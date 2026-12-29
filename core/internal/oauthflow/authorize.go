@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 const (
@@ -48,7 +48,7 @@ func (g *Gate) Enter() (func(), error) {
 // provider and is the default client when nil. Gate, when set, admits one sign
 // in at a time.
 type Request struct {
-	Endpoint contracts.OAuthEndpoint
+	Endpoint connector.OAuthEndpoint
 	Pages    Pages
 	Link     func(link string)
 	Wait     time.Duration
@@ -227,7 +227,7 @@ func offer(answers chan<- answer, got answer) {
 	}
 }
 
-func authorizeURL(endpoint contracts.OAuthEndpoint, redirect, state, challenge, resource string) (string, error) {
+func authorizeURL(endpoint connector.OAuthEndpoint, redirect, state, challenge, resource string) (string, error) {
 	authURL, err := url.Parse(endpoint.AuthURL)
 	if err != nil {
 		return "", err
@@ -256,7 +256,7 @@ type tokenAnswer struct {
 	ExpiresIn    int64  `json:"expires_in"`
 }
 
-func exchange(ctx context.Context, client *http.Client, endpoint contracts.OAuthEndpoint, form url.Values, refused, unnamed error) (Tokens, error) {
+func exchange(ctx context.Context, client *http.Client, endpoint connector.OAuthEndpoint, form url.Values, refused, unnamed error) (Tokens, error) {
 	form.Set("client_id", endpoint.ClientID)
 	if endpoint.PublicClientSecret != "" {
 		form.Set("client_secret", endpoint.PublicClientSecret)

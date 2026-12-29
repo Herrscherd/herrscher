@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 )
 
 func TestASessionAgentRunsTheGatewayVerbsItDeclares(t *testing.T) {
@@ -17,7 +18,7 @@ func TestASessionAgentRunsTheGatewayVerbsItDeclares(t *testing.T) {
 		{[]string{"turn", "quiet"}, contracts.LevelWrite},
 	}
 	for _, verb := range verbs {
-		request := Request{Principal: session, Path: verb.path, Contributed: true, Rule: operatorRuleAt(verb.level, contracts.SessionAll)}
+		request := Request{Principal: session, Path: verb.path, Contributed: true, Rule: operatorRuleAt(verb.level, command.SessionAll)}
 		if ok, _ := Decide(request, Agent()); !ok {
 			t.Fatalf("a session agent may not run %v", verb.path)
 		}

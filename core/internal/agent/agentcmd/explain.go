@@ -6,12 +6,14 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
 func (c commands) explained(run runner) runner {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		result, err := run(ctx, input)
 		if err != nil {
 			return contracts.Result{}, c.explain(err)
@@ -86,7 +88,7 @@ func (c commands) unreadable(err *agent.UnreadableError) error {
 }
 
 func (c commands) unknownRule() error {
-	return c.failure(contracts.ErrUnknownReplyRule, clitext.HostErrUnknownReplyRule, clitext.Params{clitext.ParamChoices: clitext.Choices(agent.ReplyRuleNames())})
+	return c.failure(gateway.ErrUnknownReplyRule, clitext.HostErrUnknownReplyRule, clitext.Params{clitext.ParamChoices: clitext.Choices(agent.ReplyRuleNames())})
 }
 
 func (c commands) badChannel(text string) error {

@@ -3,7 +3,7 @@ package connectors
 import (
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 const (
@@ -14,7 +14,7 @@ const (
 // Agenda knows when the host is already taken.
 type Agenda interface {
 	// Occupations lists what takes the host from from, included, to until, excluded, in time order. It stops at limit and reports whether more remained.
-	Occupations(from, until time.Time, limit int) ([]contracts.Occupation, bool)
+	Occupations(from, until time.Time, limit int) ([]connector.Occupation, bool)
 }
 
 // Planned is the service that hands the occupations of agenda to the operations that declare a window of them.
@@ -23,7 +23,7 @@ func (s Service) Planned(agenda Agenda) Service {
 	return s
 }
 
-func (s Service) occupations(spec contracts.OperationSpec, request Request) ([]contracts.Occupation, bool) {
+func (s Service) occupations(spec connector.OperationSpec, request Request) ([]connector.Occupation, bool) {
 	if spec.Occupations == nil || s.agenda == nil {
 		return nil, false
 	}

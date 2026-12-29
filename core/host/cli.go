@@ -6,6 +6,7 @@ import (
 	"os"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -116,11 +117,11 @@ func loadOperatorState(options Options) (*state.State, error) {
 }
 
 func refuseSessionWritesWithoutInstance(reg *cli.Registry, refusal error) {
-	reg.Intercept([]string{nsSession}, func(facts contracts.Facts, next cli.Runner) cli.Runner {
+	reg.Intercept([]string{nsSession}, func(facts command.Facts, next cli.Runner) cli.Runner {
 		if facts.Effect == contracts.EffectRead {
 			return next
 		}
-		return func(context.Context, contracts.Input) (contracts.Result, error) {
+		return func(context.Context, command.Input) (contracts.Result, error) {
 			return contracts.Result{}, refusal
 		}
 	})

@@ -6,8 +6,8 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/connectors"
 )
 
@@ -33,7 +33,7 @@ type Voice interface {
 }
 
 // Gateways lists the gateways open now.
-type Gateways func() []contracts.Gateway
+type Gateways func() []gateway.Gateway
 
 // LeftReminder is a reminder of an earlier run that could not be taken back, with how to try again.
 type LeftReminder struct {

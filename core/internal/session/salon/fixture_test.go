@@ -9,8 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 )
@@ -27,16 +26,16 @@ type readCall struct {
 }
 
 type scriptedReader struct {
-	contracts.ChannelReader
+	gateway.ChannelReader
 
 	begun    time.Time
 	mu       sync.Mutex
 	calls    []readCall
 	failures int
-	batches  [][]contracts.Message
+	batches  [][]gateway.Message
 }
 
-func (r *scriptedReader) Read(_ context.Context, channel string, _ int, after string) ([]contracts.Message, error) {
+func (r *scriptedReader) Read(_ context.Context, channel string, _ int, after string) ([]gateway.Message, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.calls = append(r.calls, readCall{channel: channel, after: after, at: time.Since(r.begun)})
@@ -66,7 +65,7 @@ func (r *scriptedReader) times() []time.Duration {
 	return times
 }
 
-func newReader(batches ...[]contracts.Message) *scriptedReader {
+func newReader(batches ...[]gateway.Message) *scriptedReader {
 	return &scriptedReader{begun: time.Now(), batches: batches}
 }
 
@@ -106,7 +105,7 @@ type session struct {
 	onTake  func()
 
 	mu     sync.Mutex
-	taken  []contracts.Inbound
+	taken  []gateway.Inbound
 	reads  []*readledger.Entry
 	behind []string
 }
@@ -127,7 +126,7 @@ func (s *session) listener() *Listener {
 	})
 }
 
-func (s *session) take(_ context.Context, inbound contracts.Inbound, read *readledger.Entry) error {
+func (s *session) take(_ context.Context, inbound gateway.Inbound, read *readledger.Entry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.refuse != nil {
@@ -173,18 +172,18 @@ func listen(t *testing.T, s *session, lasting time.Duration, check func(t *testi
 	})
 }
 
-func pinned(kind, channel string, reader contracts.ChannelReader) audience.Source {
+func pinned(kind, channel string, reader gateway.ChannelReader) audience.Source {
 	return audience.Source{Kind: kind, Feed: audience.Feed{Reader: reader, Channel: channel, Pinned: true}}
 }
 
-func human(id string) contracts.Message {
-	return contracts.Message{ID: id, AuthorName: "Shan", AuthorID: "u1", Content: id}
+func human(id string) gateway.Message {
+	return gateway.Message{ID: id, AuthorName: "Shan", AuthorID: "u1", Content: id}
 }
 
-func bots(count int) []contracts.Message {
-	messages := make([]contracts.Message, count)
+func bots(count int) []gateway.Message {
+	messages := make([]gateway.Message, count)
 	for index := range messages {
-		messages[index] = contracts.Message{ID: "bot", AuthorBot: true}
+		messages[index] = gateway.Message{ID: "bot", AuthorBot: true}
 	}
 	return messages
 }

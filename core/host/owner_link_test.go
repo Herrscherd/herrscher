@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -32,7 +33,7 @@ func ownedHub(t *testing.T) (*hub, *state.State) {
 		t.Fatal(err)
 	}
 	h := authzHub(t, st, []string{"session", "send"}, []string{"session", "pick"}, []string{"session", "watch"})
-	h.door.gateways = []Deps{{Gateway: contracts.Degrade(&ownerDeclaringGateway{kindGateway: kindGateway{kind: "chat"}, owner: declaredOwner})}}
+	h.door.gateways = []Deps{{Gateway: gateway.Degrade(&ownerDeclaringGateway{kindGateway: kindGateway{kind: "chat"}, owner: declaredOwner})}}
 	return h, st
 }
 

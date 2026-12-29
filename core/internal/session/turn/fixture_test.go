@@ -10,8 +10,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
@@ -92,7 +93,7 @@ type fixture struct {
 	lines    []record.Line
 	traces   []record.Trace
 	projects []string
-	resolved []contracts.Message
+	resolved []gateway.Message
 
 	allowance Allowance
 	left      bool
@@ -122,7 +123,7 @@ func newFixture() *fixture {
 	}
 	fx.link = bridgelink.New(fx.heard, fx.says)
 	log := slog.New(slog.DiscardHandler)
-	followers := audience.New("", audience.Following{Gateways: []contracts.GatewaySet{{Gateway: fx.screen}}})
+	followers := audience.New("", audience.Following{Gateways: []plugin.GatewaySet{{Gateway: fx.screen}}})
 	signature := voice.NewSignature("run-1", "agent-1")
 	tongue := voice.NewTongue(clitext.NewMessages(), nil, func() i18n.Language { return i18n.English })
 	files := outfiles.NewBox(outfiles.Needs{Log: log})
@@ -191,7 +192,7 @@ func (fx *fixture) pendingSignIns(context.Context) []string {
 	return nil
 }
 
-func (fx *fixture) resolve(_ context.Context, message contracts.Message) []string {
+func (fx *fixture) resolve(_ context.Context, message gateway.Message) []string {
 	fx.resolved = append(fx.resolved, message)
 	return []string{"/tmp/" + message.Attachments[0].Filename}
 }

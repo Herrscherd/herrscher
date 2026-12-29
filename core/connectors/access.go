@@ -3,9 +3,9 @@
 // each, the secrets their sign in yielded, the local files a call reads or
 // writes, and the journal of what each session read and wrote, with its
 // quotas. It knows no connector: every family, kind and operation comes from
-// the declarations of a [contracts.Connector].
+// the declarations of a [connector.Connector].
 //
-// [contracts.Connector]: https://pkg.go.dev/github.com/Herrscherd/herrscher-contracts#Connector
+// [connector.Connector]: https://pkg.go.dev/github.com/Herrscherd/herrscher-contracts/connector#Connector
 package connectors
 
 import (

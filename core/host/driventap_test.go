@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func TestEventTapAddressesTheSession(t *testing.T) {
@@ -43,7 +43,7 @@ func TestDrivenSessionTapsTheEventSocket(t *testing.T) {
 	got := make(chan contracts.Event, 8)
 	go runSession(ctx, sessionTab, acc, nil, driverNeeds{
 		name:      name,
-		following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw}),
+		following: followedBy(plugin.GatewaySet{Gateway: gw, Reader: gw}),
 		publish:   eventTap(func(_ string, e contracts.Event) { got <- e }, name),
 		warnings:  io.Discard,
 	})

@@ -1,7 +1,7 @@
 # GitHub as a gateway: feasibility study
 
 This study covers part D2 of issue #210: a GitHub gateway on the
-`contracts.Gateway` port, where `Post` and `Reply` write issue comments and
+`gateway.Gateway` port, where `Post` and `Reply` write issue comments and
 `React` adds a reaction. It is a study only: no GitHub gateway is implemented.
 The names below are those of the host code and of the `herrscher-contracts`
 version pinned in `go.mod`.
@@ -64,12 +64,12 @@ from that default is the first protection to add.
 | `Post(conv, text)` | `POST /repos/{owner}/{repo}/issues/{number}/comments` | Feasible for a session bound to its issue. The returned MessageID is the comment id. |
 | `Reply(conv, replyTo, text)` | same as `Post`, quoting the replied-to body | Feasible but lossy: issue comments have no threads. Review threads have their own port (`ReplyToThread`). |
 | `React(conv, msg, emoji)` | `POST .../issues/comments/{id}/reactions` | GitHub accepts a fixed set of names. The adapter must refuse any other value. The set is not sourced in this study. |
-| `Unreact` (`contracts.ChannelReader`) | `DELETE` of the reaction | Same fixed set. Part of the reader, not of `Gateway`. |
+| `Unreact` (`gateway.ChannelReader`) | `DELETE` of the reaction | Same fixed set. Part of the reader, not of `Gateway`. |
 | `Menu(conv, replyTo, prompt, opts)` | a comment listing the choices | Feasible as text. Declare `SelectMenus: false`. The answer comes back as a comment, through the reader. |
 | `MenuRouter.RouteMenu` | none | Optional, implemented by the reader. Not implemented for GitHub. |
-| `ChannelAdmin.Kind` (`contracts.ChannelAdmin`) | `GET` of the issue | Lets `session adopt-salon` check the issue before it binds a session to it. |
+| `ChannelAdmin.Kind` (`gateway.ChannelAdmin`) | `GET` of the issue | Lets `session adopt-salon` check the issue before it binds a session to it. |
 | file sending | none | Issue comments cannot attach files through the REST API. Declare no file sender. |
-| input (`contracts.ChannelReader`) | `Read` on issue comments | Part of the reader port, not of `Gateway`. The host polls it for each room it shows (see below). |
+| input (`gateway.ChannelReader`) | `Read` on issue comments | Part of the reader port, not of `Gateway`. The host polls it for each room it shows (see below). |
 
 The conversation id must name the repository and the issue number, for example
 `owner/repo#123`. The port treats `Conversation.ID` as opaque, so the adapter
@@ -87,7 +87,7 @@ channel.
   once the adapter implements `ChannelAdmin`.
 - **Replies.** The final replies go through `Post`, unless the gateway takes
   the events itself (see the mechanism above). `Gateway.React` is never called
-  by the host: the only `React` the host calls is `contracts.TurnReactor`, which
+  by the host: the only `React` the host calls is `memory.TurnReactor`, which
   strips memory markers from a reply (`core/bridge/turn.go`). So the free-form
   emoji risk is theoretical today.
 - **Input.** `Listener` (`core/internal/session/salon/reading.go`) calls
@@ -99,9 +99,9 @@ channel.
   only at messages with an `AuthorID`, so the reader must fill it. A gateway
   without a reader gives no input.
 - **Approvals.** `core/internal/approval/approvalprompt` first tries
-  `contracts.MenuRouter.RouteMenu` on the reader. When that fails, when the
+  `gateway.MenuRouter.RouteMenu` on the reader. When that fails, when the
   reader is not a router, or when the conversation has no id, it falls back to
-  `contracts.Degrade(gateway).Menu`. The approval announcements (deadline,
+  `gateway.Degrade(gateway).Menu`. The approval announcements (deadline,
   risk, subject) go only to the gateway when it implements
   `RoutedEventSink` or `EventSink`, never through `Menu`.
 - **Chunks.** `postReply` splits the reply with `chunk`. The split counts runes,

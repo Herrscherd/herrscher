@@ -7,14 +7,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func writeSeedAgentBudget(t *testing.T, stateDir, content string) {
@@ -68,7 +68,7 @@ func TestTheSeedReportsAMalformedSkillBudgetInTheSessionLanguage(t *testing.T) {
 		persists:        newPersistWrites(),
 		messages:        clitext.NewMessages(),
 		sessionLanguage: french,
-		backend: func(context.Context, state.Session) (contracts.Backend, error) {
+		backend: func(context.Context, state.Session) (backend.Backend, error) {
 			return idleSeedBackend{}, nil
 		},
 	}
@@ -80,7 +80,7 @@ func TestTheSeedReportsAMalformedSkillBudgetInTheSessionLanguage(t *testing.T) {
 
 type idleSeedBackend struct{}
 
-func (idleSeedBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+func (idleSeedBackend) Respond(context.Context, contracts.Prompt, func(backend.Event)) (string, error) {
 	return "", nil
 }
 
@@ -107,7 +107,7 @@ func TestTheSeedReportsAMenuFloorInTheSessionLanguage(t *testing.T) {
 		persists:        newPersistWrites(),
 		messages:        clitext.NewMessages(),
 		sessionLanguage: french,
-		backend: func(context.Context, state.Session) (contracts.Backend, error) {
+		backend: func(context.Context, state.Session) (backend.Backend, error) {
 			return idleSeedBackend{}, nil
 		},
 	}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 type fakeGateway struct{}
@@ -28,20 +29,20 @@ func (fakeGateway) Menu(context.Context, contracts.Conversation, contracts.Messa
 	return nil
 }
 
-func gw(kind string, fail bool) contracts.Plugin {
-	return contracts.Plugin{
+func gw(kind string, fail bool) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryGateway},
-		Gateway: func(context.Context, contracts.PluginConfig) (contracts.GatewaySet, error) {
+		Gateway: func(context.Context, contracts.PluginConfig) (plugin.GatewaySet, error) {
 			if fail {
-				return contracts.GatewaySet{}, errors.New("boom")
+				return plugin.GatewaySet{}, errors.New("boom")
 			}
-			return contracts.GatewaySet{Gateway: fakeGateway{}}, nil
+			return plugin.GatewaySet{Gateway: fakeGateway{}}, nil
 		},
 	}
 }
 
 func TestBuildAll(t *testing.T) {
-	hub, err := Build(context.Background(), []contracts.Plugin{gw("chat", false), gw("terminal", false)}, func(string) string { return "" })
+	hub, err := Build(context.Background(), []plugin.Plugin{gw("chat", false), gw("terminal", false)}, func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +55,7 @@ func TestBuildAll(t *testing.T) {
 }
 
 func TestBuildToleratesFailure(t *testing.T) {
-	hub, err := Build(context.Background(), []contracts.Plugin{gw("chat", true), gw("terminal", false)}, func(string) string { return "" })
+	hub, err := Build(context.Background(), []plugin.Plugin{gw("chat", true), gw("terminal", false)}, func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +65,7 @@ func TestBuildToleratesFailure(t *testing.T) {
 }
 
 func TestBuildReportsToleratedFailures(t *testing.T) {
-	hub, err := Build(context.Background(), []contracts.Plugin{gw("chat", true), gw("terminal", false)}, func(string) string { return "" })
+	hub, err := Build(context.Background(), []plugin.Plugin{gw("chat", true), gw("terminal", false)}, func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func TestBuildReportsToleratedFailures(t *testing.T) {
 	if len(got) != 1 || !strings.Contains(got[0], "chat") || !strings.Contains(got[0], "boom") {
 		t.Fatalf("Failures() = %v, want one line naming chat and its cause", got)
 	}
-	clean, err := Build(context.Background(), []contracts.Plugin{gw("terminal", false)}, func(string) string { return "" })
+	clean, err := Build(context.Background(), []plugin.Plugin{gw("terminal", false)}, func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,20 +83,20 @@ func TestBuildReportsToleratedFailures(t *testing.T) {
 }
 
 func TestBuildAllFailedAggregates(t *testing.T) {
-	_, err := Build(context.Background(), []contracts.Plugin{gw("chat", true)}, func(string) string { return "" })
+	_, err := Build(context.Background(), []plugin.Plugin{gw("chat", true)}, func(string) string { return "" })
 	if err == nil || !strings.Contains(err.Error(), "chat") {
 		t.Fatalf("want aggregated error mentioning chat, got %v", err)
 	}
 }
 
 func TestBuildRejectsNilGatewaySet(t *testing.T) {
-	nilSet := contracts.Plugin{
+	nilSet := plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "empty", Category: contracts.CategoryGateway},
-		Gateway: func(context.Context, contracts.PluginConfig) (contracts.GatewaySet, error) {
-			return contracts.GatewaySet{}, nil
+		Gateway: func(context.Context, contracts.PluginConfig) (plugin.GatewaySet, error) {
+			return plugin.GatewaySet{}, nil
 		},
 	}
-	if _, err := Build(context.Background(), []contracts.Plugin{nilSet}, func(string) string { return "" }); err == nil {
+	if _, err := Build(context.Background(), []plugin.Plugin{nilSet}, func(string) string { return "" }); err == nil {
 		t.Fatal("a factory returning a nil Gateway should be skipped and, as the only plugin, fail the build")
 	}
 }

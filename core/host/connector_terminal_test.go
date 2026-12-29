@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
@@ -42,7 +42,7 @@ func TestATerminalSignInRefusedByADeclarationLeavesNothingAndKeepsTheDeclaration
 			}
 			return commit(write)
 		}
-		return service.SignInRecorded(t.Context(), instance, contracts.SignInRun{}, declaring)
+		return service.SignInRecorded(t.Context(), instance, connector.SignInRun{}, declaring)
 	})
 	if !errors.Is(err, connection.ErrExists) {
 		t.Fatalf("a terminal sign in refused by a declaration gave %v, want ErrConnectionExists", err)

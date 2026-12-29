@@ -4,7 +4,7 @@ package home
 import (
 	"slices"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const (
@@ -31,16 +31,16 @@ func TerminalRef() Ref {
 }
 
 // ServedBy returns the running gateway that opens conversations under the home, and false when none does.
-func ServedBy(running []contracts.GatewaySet, under Ref) (contracts.GatewaySet, bool) {
+func ServedBy(running []plugin.GatewaySet, under Ref) (plugin.GatewaySet, bool) {
 	if !KindOf(under.Type).HasChatGateway() {
-		return contracts.GatewaySet{}, false
+		return plugin.GatewaySet{}, false
 	}
 	for index := range running {
 		if running[index].Admin != nil && running[index].Gateway != nil {
 			return running[index], true
 		}
 	}
-	return contracts.GatewaySet{}, false
+	return plugin.GatewaySet{}, false
 }
 
 // Kinds lists every type of home, in the order a message names them.

@@ -7,7 +7,7 @@ import (
 	"os/exec"
 	"strconv"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -104,7 +104,7 @@ func (s *Supervisor) bridgeCommand(ctx context.Context, sess Session) (*exec.Cmd
 	if s.needs.CommandSocket != nil {
 		cmd.Env = append(cmd.Env, envx.CommandSocketVar+"="+s.needs.CommandSocket(sess.Name))
 	}
-	cmd.Env = contracts.MergeEnv(cmd.Env, s.approvalsEnv(sess, s.needs.Bin))
+	cmd.Env = backend.MergeEnv(cmd.Env, s.approvalsEnv(sess, s.needs.Bin))
 	return cmd, nil
 }
 
@@ -112,5 +112,5 @@ func (s *Supervisor) approvalsEnv(sess Session, bin string) map[string]string {
 	if s.needs.Ungated == nil || s.needs.Ungated(sess.Vendor) != nil {
 		return nil
 	}
-	return contracts.ApprovalsEnv(sess.Name, sess.Approvals, bin)
+	return backend.ApprovalsEnv(sess.Name, sess.Approvals, bin)
 }

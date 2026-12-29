@@ -9,9 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/terminalcmd"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
@@ -27,7 +26,7 @@ func hostCheckout(t *testing.T) string {
 	return dir
 }
 
-func runSetupHost(t *testing.T, input contracts.Input) (int, string) {
+func runSetupHost(t *testing.T, input command.Input) (int, string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
 	code := setupHost(context.Background(), testMessages(), fixtureModules(), errwriter.New(&out), errwriter.New(&errOut), false, input)
@@ -82,7 +81,7 @@ func TestSetupStackOnlyFlagNeedsYes(t *testing.T) {
 
 func TestSetupWithoutATerminalPointsAtYes(t *testing.T) {
 	t.Chdir(t.TempDir())
-	code, stderr := runSetupHost(t, contracts.Input{})
+	code, stderr := runSetupHost(t, command.Input{})
 	if code != 1 || !strings.Contains(stderr, "--yes") {
 		t.Fatalf("setup without a terminal exited %d with %q, want a failure pointing at --yes", code, stderr)
 	}

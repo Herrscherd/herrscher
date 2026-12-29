@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -44,10 +45,10 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 	keptSeedToken := sessionTab.tokens.Lend(seedCtx, "kept", sessionstore.Open(st))
 
 	reg := cli.NewRegistry(clitext.NewMessages())
-	command := contracts.Leaf(mustName(t, verb), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+	leaf := command.Leaf(mustName(t, verb), contracts.EffectWrite, func(context.Context, command.Input) (contracts.Result, error) {
 		return contracts.Result{}, remove(st)
 	}).Help(clitext.CmdParamHealthDeep)
-	mountTestFamily(t, reg, "session", command)
+	mountTestFamily(t, reg, "session", leaf)
 	h := newHub(hubNeeds{store: st, bridges: &stubBridges{}, partDir: t.TempDir(), reg: reg, approvals: testApprovals(t), sessions: sessionTab, writes: config.PluginWritesAllow, runtime: isolatedRuntimeDir(t)})
 	t.Cleanup(h.presence.StopLive)
 

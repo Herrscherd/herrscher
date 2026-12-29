@@ -2,7 +2,7 @@ package host
 
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -11,7 +11,7 @@ func ungatedBackend(vendor string) error {
 	if vendor == "" {
 		return approval.ErrBackendUnnamed
 	}
-	backends := contracts.Default.Backends()
+	backends := plugin.Default.Backends()
 	for idx := range backends {
 		if backends[idx].Manifest.Kind == vendor {
 			return ungatedBy(backends[idx].Manifest.Capabilities)

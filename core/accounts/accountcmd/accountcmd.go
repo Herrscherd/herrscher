@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/accounts"
@@ -144,12 +145,12 @@ func (n Needs) Remove(ctx context.Context, vendor string, name contracts.Profile
 }
 
 // ListRun is the run of the command that lists the accounts.
-func (n Needs) ListRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (n Needs) ListRun(ctx context.Context, _ command.Input) (contracts.Result, error) {
 	return n.List(ctx)
 }
 
 // DefaultRun is the run of the command that sets the default account.
-func (n Needs) DefaultRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n Needs) DefaultRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	vendor, name, err := Target(n.Messages, n.Lang(), input.Rest)
 	if err != nil {
 		return contracts.Result{}, err
@@ -174,7 +175,7 @@ func (n Needs) LabelRest(ctx context.Context, args []string) (string, error) {
 }
 
 // LabelRun is the run of the command that names an account.
-func (n Needs) LabelRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n Needs) LabelRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	text, err := n.LabelRest(ctx, input.Rest)
 	if err != nil {
 		return contracts.Result{}, err
@@ -183,7 +184,7 @@ func (n Needs) LabelRun(ctx context.Context, input contracts.Input) (contracts.R
 }
 
 // RemoveRun is the run of the command that removes an account.
-func (n Needs) RemoveRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n Needs) RemoveRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	vendor, name, err := Target(n.Messages, n.Lang(), input.Rest)
 	if err != nil {
 		return contracts.Result{}, err

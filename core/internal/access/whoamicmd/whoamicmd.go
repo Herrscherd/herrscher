@@ -6,6 +6,7 @@ import (
 	"os"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -26,19 +27,19 @@ type Needs struct {
 }
 
 // Command declares the whoami command built from needs.
-func Command(needs Needs) (contracts.LeafNode, error) {
-	name, err := contracts.ParseName(commandName)
+func Command(needs Needs) (command.LeafNode, error) {
+	name, err := command.ParseName(commandName)
 	if err != nil {
-		return contracts.LeafNode{}, err
+		return command.LeafNode{}, err
 	}
-	return contracts.Leaf(name, contracts.EffectRead, needs.answer).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionReads), nil
+	return command.Leaf(name, contracts.EffectRead, needs.answer).Core(true).Role(contracts.RoleViewer).Sessions(command.SessionReads), nil
 }
 
 // Parse reads the arguments of the command against its declaration, without any daemon.
-func Parse(messages *clitext.Messages, args []string) (contracts.Input, error) {
+func Parse(messages *clitext.Messages, args []string) (command.Input, error) {
 	node, err := Command(Needs{Messages: messages})
 	if err != nil {
-		return contracts.Input{}, err
+		return command.Input{}, err
 	}
 	_, input, err := cli.ParseNode(messages, node, append([]string{commandName}, args...))
 	return input, err
@@ -52,7 +53,7 @@ func FromGit(ctx context.Context) contracts.Result {
 	})
 }
 
-func (n Needs) answer(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (n Needs) answer(ctx context.Context, _ command.Input) (contracts.Result, error) {
 	known, err := n.Whois(authz.PrincipalFrom(ctx))
 	if err != nil {
 		return contracts.Result{}, err

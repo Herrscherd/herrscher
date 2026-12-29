@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 )
 
@@ -15,8 +15,8 @@ import (
 // of the installed plugins, which borrow the memory through Lend. The families the hosted connectors hold stay theirs.
 type Needs struct {
 	Gateways          Collected
-	Plugins           []contracts.Plugin
-	Lend              contracts.MemoryLender
+	Plugins           []plugin.Plugin
+	Lend              plugin.MemoryLender
 	ConnectorFamilies []string
 }
 
@@ -30,7 +30,7 @@ func Mount(reg *cli.Registry, needs Needs) []error {
 	return append(refused, mountFamilies(reg, families)...)
 }
 
-func mountMemoryCommands(reg *cli.Registry, plugins []contracts.Plugin, lend contracts.MemoryLender) []error {
+func mountMemoryCommands(reg *cli.Registry, plugins []plugin.Plugin, lend plugin.MemoryLender) []error {
 	admit := admitOpenFamilies(reg.Index().OpenFamilies())
 	var refused []error
 	for index := range plugins {
@@ -43,7 +43,7 @@ func mountMemoryCommands(reg *cli.Registry, plugins []contracts.Plugin, lend con
 			refused = append(refused, &RefusedError{Kind: kind, Reason: err})
 			continue
 		}
-		if err := reg.MountAll(contracts.PluginRoot(), treeNodes(families), admit); err != nil {
+		if err := reg.MountAll(command.PluginRoot(), treeNodes(families), admit); err != nil {
 			refused = append(refused, refusalOf(kind, err))
 		}
 	}
@@ -60,8 +60,8 @@ func admitOpenFamilies(open map[string]bool) func(path []string) error {
 	}
 }
 
-func treeNodes(families []contracts.FamilyNode) []contracts.TreeNode {
-	nodes := make([]contracts.TreeNode, 0, len(families))
+func treeNodes(families []command.FamilyNode) []command.TreeNode {
+	nodes := make([]command.TreeNode, 0, len(families))
 	for index := range families {
 		nodes = append(nodes, families[index])
 	}
@@ -84,7 +84,7 @@ func setAside(families []Family, connectorFamilies []string) ([]Family, []error)
 func mountFamilies(reg *cli.Registry, families []Family) []error {
 	var refused []error
 	for index := range families {
-		if err := reg.Mount(contracts.PluginRoot(), families[index].Node); err != nil {
+		if err := reg.Mount(command.PluginRoot(), families[index].Node); err != nil {
 			refused = append(refused, refusalOf(families[index].Kind, err))
 		}
 	}
@@ -95,7 +95,7 @@ func refusalOf(kind string, err error) error {
 	if _, closed := errors.AsType[*MemoryFamilyError](err); closed {
 		return err
 	}
-	if errors.Is(err, contracts.ErrPluginFamily) {
+	if errors.Is(err, command.ErrPluginFamily) {
 		return &KindReservedError{Kind: kind}
 	}
 	return &RefusedError{Kind: kind, Reason: err}

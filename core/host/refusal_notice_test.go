@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -24,7 +25,7 @@ func TestSessionPickMalformedAnswerNoticeCarriesItsCode(t *testing.T) {
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
-	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": malformedPicks(p.id)[0]}})
+	_, err := cmd.Run(context.Background(), command.Input{Args: map[string]string{paramName: "alpha", "value": malformedPicks(p.id)[0]}})
 	if got := noticeCode(err); got != contracts.CodeApprovalPickMalformed {
 		t.Fatalf("notice code = %v, want %v", got, contracts.CodeApprovalPickMalformed)
 	}
@@ -42,7 +43,7 @@ func TestSessionPickAnotherSessionsApprovalNoticeCarriesItsCode(t *testing.T) {
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
-	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "beta", "value": approvalview.Pick(p.id, approvaldesk.Once)}})
+	_, err := cmd.Run(context.Background(), command.Input{Args: map[string]string{paramName: "beta", "value": approvalview.Pick(p.id, approvaldesk.Once)}})
 	if got := noticeCode(err); got != contracts.CodeApprovalPickNotOwned {
 		t.Fatalf("notice code = %v, want %v", got, contracts.CodeApprovalPickNotOwned)
 	}

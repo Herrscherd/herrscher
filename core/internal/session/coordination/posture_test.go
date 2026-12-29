@@ -5,8 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
@@ -14,7 +13,7 @@ func TestDelegateRecordingRunsTheHookBeforeTheTaskIsSent(t *testing.T) {
 	var events []string
 	c := newPostureCoordinator(&events, &fakeCloser{}, func(string, string) error { return nil })
 
-	worker, err := c.DelegateRecording(t.Context(), contracts.DelegateRequest{
+	worker, err := c.DelegateRecording(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "relis la demande",
 	}, func(reviewer string) error {
 		events = append(events, "record:"+reviewer)
@@ -33,7 +32,7 @@ func TestDelegateWithPostureSetsPostureBeforeSeed(t *testing.T) {
 	var events []string
 	c := newPostureCoordinator(&events, &fakeCloser{}, func(string, string) error { return nil })
 
-	worker, err := c.DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+	worker, err := c.DelegateWithPosture(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 	}, "plan")
 	if err != nil {
@@ -49,7 +48,7 @@ func TestDelegateWithoutPostureLeavesPostureAlone(t *testing.T) {
 	var events []string
 	c := newPostureCoordinator(&events, &fakeCloser{}, func(string, string) error { return nil })
 
-	if _, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	if _, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 	}); err != nil {
 		t.Fatalf("delegate: %v", err)
@@ -65,7 +64,7 @@ func TestDelegateWithPostureRefusedClosesWorkerAndSeedsNothing(t *testing.T) {
 	refusal := errors.New("plan cannot be enforced")
 	c := newPostureCoordinator(&events, closer, func(string, string) error { return refusal })
 
-	_, err := c.DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+	_, err := c.DelegateWithPosture(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 	}, "plan")
 	if !errors.Is(err, refusal) {
@@ -84,7 +83,7 @@ func TestDelegateRefusesAModeMorePermissiveThanTheCallerBeforeCreating(t *testin
 	creator := &fakeCreator{}
 	c := newCappedPostureCoordinator("plan", "bypass", creator, &events)
 
-	_, err := c.DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+	_, err := c.DelegateWithPosture(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 	}, "bypass")
 	if !errors.Is(err, approval.ErrEscalation) {
@@ -103,7 +102,7 @@ func TestDelegateRefusesAModeAboveTheDaemonDefaultWhenTheCallerHasNoMode(t *test
 	creator := &fakeCreator{}
 	c := newCappedPostureCoordinator("", "plan", creator, &events)
 
-	_, err := c.DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+	_, err := c.DelegateWithPosture(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 	}, "auto")
 	if !errors.Is(err, approval.ErrEscalation) {
@@ -118,7 +117,7 @@ func TestDelegateAcceptsAModeAsStrictAsTheCaller(t *testing.T) {
 	var events []string
 	c := newCappedPostureCoordinator("plan", "bypass", &fakeCreator{}, &events)
 
-	worker, err := c.DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+	worker, err := c.DelegateWithPosture(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 	}, "plan")
 	if err != nil {
@@ -133,7 +132,7 @@ func TestDelegateAcceptsAStricterModeThanTheCaller(t *testing.T) {
 	var events []string
 	c := newCappedPostureCoordinator("bypass", "bypass", &fakeCreator{}, &events)
 
-	worker, err := c.DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+	worker, err := c.DelegateWithPosture(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 	}, "plan")
 	if err != nil {
@@ -148,7 +147,7 @@ func TestDelegateWithoutModeInheritsTheCallerWhenStricterThanTheDefault(t *testi
 	var events []string
 	c := newCappedPostureCoordinator("plan", "bypass", &fakeCreator{}, &events)
 
-	worker, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	worker, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 	})
 	if err != nil {
@@ -163,7 +162,7 @@ func TestDelegateWithoutModeKeepsTheDefaultWhenTheCallerIsAsPermissive(t *testin
 	var events []string
 	c := newCappedPostureCoordinator("bypass", "plan", &fakeCreator{}, &events)
 
-	if _, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	if _, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 	}); err != nil {
 		t.Fatalf("delegate: %v", err)
@@ -178,7 +177,7 @@ func TestRedelegationCannotEscalateThroughAWorker(t *testing.T) {
 	creator := &fakeCreator{}
 	c := newCappedPostureCoordinator("plan", "bypass", creator, &events)
 
-	worker, err := c.DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+	worker, err := c.DelegateWithPosture(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 	}, "plan")
 	if err != nil {
@@ -191,7 +190,7 @@ func TestRedelegationCannotEscalateThroughAWorker(t *testing.T) {
 	}
 	creator.spec = Worker{}
 
-	_, err = c.DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+	_, err = c.DelegateWithPosture(t.Context(), gateway.DelegateRequest{
 		FromSession: worker, ToAgent: "scripter", Task: "relance",
 	}, "bypass")
 	if !errors.Is(err, approval.ErrEscalation) {
@@ -207,7 +206,7 @@ func TestDelegateRejectsAnUnknownModeBeforeCreating(t *testing.T) {
 	creator := &fakeCreator{}
 	c := newCappedPostureCoordinator("bypass", "bypass", creator, &events)
 
-	if _, err := c.DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+	if _, err := c.DelegateWithPosture(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 	}, "yolo"); err == nil {
 		t.Fatal("an unknown mode must be refused")
@@ -221,7 +220,7 @@ func TestFanOutCapsEveryWorkerToTheCallerMode(t *testing.T) {
 	var events []string
 	c := newCappedPostureCoordinator("plan", "bypass", &fakeCreator{}, &events)
 
-	if _, err := c.FanOut(t.Context(), contracts.FanOutRequest{FromSession: "lead", ToAgent: "scripter", Tasks: []string{"ecris"}}); err != nil {
+	if _, err := c.FanOut(t.Context(), gateway.FanOutRequest{FromSession: "lead", ToAgent: "scripter", Tasks: []string{"ecris"}}); err != nil {
 		t.Fatalf("fanout: %v", err)
 	}
 	if want := []string{"posture:lead-scripter:plan", "seed:lead-scripter"}; !slices.Equal(events, want) {
@@ -233,7 +232,7 @@ func TestHandoffCapsTheNewSessionToTheCallerMode(t *testing.T) {
 	var events []string
 	c := newCappedPostureCoordinator("plan", "bypass", &fakeCreator{}, &events)
 
-	if _, err := c.Handoff(t.Context(), contracts.HandoffRequest{FromSession: "lead", ToAgent: "scripter", Task: "passe"}); err != nil {
+	if _, err := c.Handoff(t.Context(), gateway.HandoffRequest{FromSession: "lead", ToAgent: "scripter", Task: "passe"}); err != nil {
 		t.Fatalf("handoff: %v", err)
 	}
 	if want := []string{"posture:lead-scripter:plan", "seed:lead-scripter"}; !slices.Equal(events, want) {
@@ -246,7 +245,7 @@ func TestRouteCapsTheRoutedWorkerToTheCallerMode(t *testing.T) {
 	c := newCappedPostureCoordinator("plan", "bypass", &fakeCreator{}, &events)
 	c.Agents = fakeAgents{known: map[string]bool{"scripter": true}, roster: []Agent{{Name: "scripter", Tags: []string{"ecris"}}}}
 
-	if _, _, err := c.Route(t.Context(), contracts.RouteRequest{FromSession: "lead", Task: "ecris"}); err != nil {
+	if _, _, err := c.Route(t.Context(), gateway.RouteRequest{FromSession: "lead", Task: "ecris"}); err != nil {
 		t.Fatalf("route: %v", err)
 	}
 	if want := []string{"posture:lead-scripter:plan", "seed:lead-scripter"}; !slices.Equal(events, want) {
@@ -259,7 +258,7 @@ func TestDelegateRefusesSmartUnderAcceptEditsBeforeCreating(t *testing.T) {
 	creator := &fakeCreator{}
 	c := newCappedPostureCoordinator("accept-edits", "bypass", creator, &events)
 
-	_, err := c.DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+	_, err := c.DelegateWithPosture(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 	}, "smart")
 	if !errors.Is(err, approval.ErrEscalation) {
@@ -275,7 +274,7 @@ func TestDelegateRefusesAcceptEditsUnderSmartBeforeCreating(t *testing.T) {
 	creator := &fakeCreator{}
 	c := newCappedPostureCoordinator("smart", "bypass", creator, &events)
 
-	_, err := c.DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+	_, err := c.DelegateWithPosture(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 	}, "accept-edits")
 	if !errors.Is(err, approval.ErrEscalation) {
@@ -301,7 +300,7 @@ func TestSpawnAbandonsTheWorkerWhenTheLeaderIsLoweredBeforeSeeding(t *testing.T)
 		return nil
 	}
 
-	_, err := c.DelegateWithPosture(t.Context(), contracts.DelegateRequest{
+	_, err := c.DelegateWithPosture(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "lis le module",
 	}, "bypass")
 	if !errors.Is(err, approval.ErrEscalation) {

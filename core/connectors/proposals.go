@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -98,7 +98,7 @@ func (s Service) Propose(ctx context.Context, caller Caller, request Request) (P
 func (s Service) Proposals() ([]Proposal, error) { return s.proposals.all() }
 
 // Decide hands the waiting proposal of that identifier to run and removes it once run succeeds. No other decision takes the proposal meanwhile.
-func (s Service) Decide(identifier string, run func(spec contracts.OperationSpec, request Request) error) error {
+func (s Service) Decide(identifier string, run func(spec connector.OperationSpec, request Request) error) error {
 	item, err := s.proposals.claim(identifier)
 	if err != nil {
 		return err

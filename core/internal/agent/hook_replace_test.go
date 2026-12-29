@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 const currentHook = `{"hooks":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"'/new/herrscher' approve hook"}]}]}}`
@@ -15,7 +15,7 @@ func mergeHook(t *testing.T, held, generated string) string {
 	wt := t.TempDir()
 	writeShared(t, wt, held)
 	err := withHome(wt, func(home homeFS) error {
-		merged := []contracts.MergedFile{{Path: sharedSettings, Lists: []string{"hooks"}}}
+		merged := []backend.MergedFile{{Path: sharedSettings, Lists: []string{"hooks"}}}
 		plans, err := planMerges(home, footprints{}, merged, []providerFile{{rel: sharedSettings, content: []byte(generated)}})
 		if err != nil {
 			return err

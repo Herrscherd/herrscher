@@ -6,16 +6,18 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 type skillOrch struct {
 	plainOrch
 
-	learned []contracts.Node
+	learned []memory.Node
 	used    [][]string
 }
 
-func (o *skillOrch) LearnedSkills(context.Context) ([]contracts.Node, error) {
+func (o *skillOrch) LearnedSkills(context.Context) ([]memory.Node, error) {
 	return o.learned, nil
 }
 
@@ -47,14 +49,14 @@ func TestRunUntilClosedProjectsAndListsTheSkillsOfItsDirectory(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Chdir(t.TempDir())
 	dir := t.TempDir()
-	orch := &skillOrch{learned: []contracts.Node{{Key: "agents/a/skills/brask-release", Kind: contracts.KindSkill, Title: "release the Brask repository", Body: "Run make tag, then make ship ZONE=4."}}}
+	orch := &skillOrch{learned: []memory.Node{{Key: "agents/a/skills/brask-release", Kind: memory.KindSkill, Title: "release the Brask repository", Body: "Run make tag, then make ship ZONE=4."}}}
 	in := make(chan contracts.Event, 1)
 	in <- contracts.Event{Body: contracts.InputEvent{Text: "release it"}}
 	close(in)
 	be := &captureBackend{reply: "ok"}
 
 	session := Session{Channel: "channel", Dir: dir, Skills: testSkills()}
-	if err := RunUntilClosed(context.Background(), testLogger(), session, func(string) (contracts.Backend, error) { return be, nil }, orch, in, make(chan contracts.Event, 8)); err != nil {
+	if err := RunUntilClosed(context.Background(), testLogger(), session, func(string) (backend.Backend, error) { return be, nil }, orch, in, make(chan contracts.Event, 8)); err != nil {
 		t.Fatalf("RunUntilClosed: %v", err)
 	}
 	if len(be.contexts) != 1 || !strings.Contains(be.contexts[0], "brask-release") {

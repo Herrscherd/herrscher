@@ -10,12 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
-	"github.com/Herrscherd/herrscher/core/internal/devicelink"
-	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
-	"github.com/Herrscherd/herrscher/core/plugincmd"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -25,10 +22,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/plugincmd"
 	"github.com/Herrscherd/herrscher/core/selftools"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
@@ -177,7 +178,7 @@ func commandGolden(t *testing.T) string {
 
 func goldenHostedConnectorLines(t *testing.T) []string {
 	t.Helper()
-	reg, _ := operatorRegistryWithConnectors(t, []*contracts.Connector{connectorstest.New(t, "alpha").Connector(), deskOperations(&memoryRemote{})})
+	reg, _ := operatorRegistryWithConnectors(t, []*connector.Connector{connectorstest.New(t, "alpha").Connector(), deskOperations(&memoryRemote{})})
 	specs, err := reg.Specs(i18n.English)
 	if err != nil && !errors.Is(err, clitext.ErrUndeclaredKey) {
 		t.Fatal(err)
@@ -194,7 +195,7 @@ func goldenHostedConnectorLines(t *testing.T) []string {
 			continue
 		}
 		key := strings.Join(spec.Path, " ")
-		tools, _, err := selftools.Measure(mustMarshalSpecs(t, []contracts.Spec{spec}), selftools.ExposureCore)
+		tools, _, err := selftools.Measure(mustMarshalSpecs(t, []command.Spec{spec}), selftools.ExposureCore)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -218,7 +219,7 @@ func goldenSpecsJSONLines(t *testing.T, reg *cli.Registry) []string {
 			continue
 		}
 		for _, spec := range specs {
-			raw, marshalErr := json.Marshal([]contracts.Spec{spec})
+			raw, marshalErr := json.Marshal([]command.Spec{spec})
 			if marshalErr != nil {
 				t.Fatal(marshalErr)
 			}
@@ -244,7 +245,7 @@ func goldenExposureLines(t *testing.T, reg *cli.Registry) []string {
 	}
 	lines := []string{fmt.Sprintf("exposure\tcore-total\ttools=%d\tbytes=%d", all, bytes)}
 	for _, spec := range specs {
-		tools, _, err := selftools.Measure(mustMarshalSpecs(t, []contracts.Spec{spec}), selftools.ExposureCore)
+		tools, _, err := selftools.Measure(mustMarshalSpecs(t, []command.Spec{spec}), selftools.ExposureCore)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -253,7 +254,7 @@ func goldenExposureLines(t *testing.T, reg *cli.Registry) []string {
 	return lines
 }
 
-func mustMarshalSpecs(t *testing.T, specs []contracts.Spec) []byte {
+func mustMarshalSpecs(t *testing.T, specs []command.Spec) []byte {
 	t.Helper()
 	raw, err := json.Marshal(specs)
 	if err != nil {
@@ -312,7 +313,7 @@ func goldenShownLines(reg *cli.Registry, keys []string, byKey map[string]mounted
 func goldenProbeShape(reg *cli.Registry, path []string, name string) (bool, string) {
 	var firstShown string
 	for i, candidate := range goldenCanaryShapes() {
-		input := contracts.Input{Args: map[string]string{name: candidate}}
+		input := command.Input{Args: map[string]string{name: candidate}}
 		shown := strings.Join(reg.Redacted(path, input), " ")
 		if i == 0 {
 			firstShown = shown
@@ -329,8 +330,8 @@ type dispatchProbe struct {
 }
 
 func (p *dispatchProbe) install(reg *cli.Registry) {
-	reg.Intercept(nil, func(contracts.Facts, cli.Runner) cli.Runner {
-		return func(context.Context, contracts.Input) (contracts.Result, error) {
+	reg.Intercept(nil, func(command.Facts, cli.Runner) cli.Runner {
+		return func(context.Context, command.Input) (contracts.Result, error) {
 			p.ran = true
 			return contracts.DataResult("golden"), nil
 		}
@@ -401,7 +402,7 @@ func goldenArgvLines(keys []string, byKey map[string]mountedCommand) []string {
 			args[param.Name] = "golden-value"
 		}
 		for _, asJSON := range []bool{false, true} {
-			input := contracts.Input{Args: args, JSON: asJSON}
+			input := command.Input{Args: args, JSON: asJSON}
 			lines = append(lines, fmt.Sprintf("argv\t%s\tjson=%t\t%s", key, asJSON, strings.Join(argvOf(cmd.Facts, input), " ")))
 		}
 	}
@@ -483,11 +484,11 @@ func goldenDaemonLine(reg *cli.Registry, key string, path []string) string {
 		goldenLocalRefusal(routing, true), goldenLocalRefusal(routing, false), reg.Index().OpenFamilies()[strings.Fields(key)[0]])
 }
 
-func goldenDaemonName(daemon contracts.Daemon) string {
-	names := map[contracts.Daemon]string{
-		contracts.DaemonNone:      "none",
-		contracts.DaemonIfRunning: "if-running",
-		contracts.DaemonRequired:  "required",
+func goldenDaemonName(daemon command.Daemon) string {
+	names := map[command.Daemon]string{
+		command.DaemonNone:      "none",
+		command.DaemonIfRunning: "if-running",
+		command.DaemonRequired:  "required",
 	}
 	if name, ok := names[daemon]; ok {
 		return name
@@ -495,7 +496,7 @@ func goldenDaemonName(daemon contracts.Daemon) string {
 	return "unknown"
 }
 
-func goldenLocalRefusal(routing contracts.Facts, ownsState bool) string {
+func goldenLocalRefusal(routing command.Facts, ownsState bool) string {
 	err := localRunRefusal(routing, ownsState)
 	switch {
 	case err == nil:
@@ -657,10 +658,10 @@ func goldenRenderLines(t *testing.T) []string {
 
 func goldenConnectorSubjectLines(t *testing.T) []string {
 	t.Helper()
-	connector := connectorstest.New(t, "alpha").Connector()
-	family := openConnectorFamily(t, testLanguage(), state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
+	conn := connectorstest.New(t, "alpha").Connector()
+	family := openConnectorFamily(t, testLanguage(), state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, conn)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Mount(contracts.Native(), family.commands.Node()); err != nil {
+	if err := reg.Mount(command.Native(), family.commands.Node()); err != nil {
 		return []string{"connector-subject\terr=" + goldenErrorType(err)}
 	}
 	specs, err := reg.Specs(i18n.English)
@@ -674,7 +675,7 @@ func goldenConnectorSubjectLines(t *testing.T) []string {
 		for _, param := range spec.Params {
 			args[param.Name] = "golden-value"
 		}
-		subject, ok := family.commands.Subject(spec.Path, contracts.Input{Args: args})
+		subject, ok := family.commands.Subject(spec.Path, command.Input{Args: args})
 		lines = append(lines, fmt.Sprintf("connector-subject\t%s\tok=%t\t%s", strings.Join(spec.Path, " "), ok, subject))
 	}
 	return lines

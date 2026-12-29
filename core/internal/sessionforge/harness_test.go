@@ -10,7 +10,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/ciloop"
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
@@ -91,7 +91,7 @@ func seedingWatcher(needs sessionforge.Needs, st *state.State, seed func(session
 		Sessions: st,
 		Seed:     seed,
 		Notify:   func(string, contracts.Notice) bool { return true },
-		Red:      func(string, contracts.PullRequest, ciloop.Red) {},
+		Red:      func(string, forge.PullRequest, ciloop.Red) {},
 		Entropy:  rand.Reader,
 		Limit:    needs.Limit,
 	}))
@@ -99,7 +99,7 @@ func seedingWatcher(needs sessionforge.Needs, st *state.State, seed func(session
 	return watcher, desk
 }
 
-func newWatcher(t *testing.T, st *state.State, client contracts.Forge, clock *sessionforgetest.Clock) (*sessionforge.Watcher, *sessionforge.Desk) {
+func newWatcher(t *testing.T, st *state.State, client forge.Forge, clock *sessionforgetest.Clock) (*sessionforge.Watcher, *sessionforge.Desk) {
 	t.Helper()
 	sessionforgetest.RegisterForgeHost(t)
 	needs := sessionforgetest.Needs(st, client)
@@ -168,5 +168,5 @@ func captureLogs(t *testing.T) *logBuffer {
 }
 
 func openPull() forgefake.Fake {
-	return forgefake.Fake{Pull: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}
+	return forgefake.Fake{Pull: forge.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}
 }

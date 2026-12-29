@@ -4,8 +4,7 @@ import (
 	"context"
 	"io"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/errortext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -48,7 +47,7 @@ func newCoordinator(sessionsOf *hub, cohorts *coordination.Cohorts, deps *hostEn
 	})
 }
 
-func coordinationCommands(name func(string) contracts.Name, lang languageSource, store sessionFinder, sessions *sessionTable, warnings io.Writer, coordinator func() (coordinationcmd.Coordinator, error)) []contracts.Command {
+func coordinationCommands(name func(string) command.Name, lang languageSource, store sessionFinder, sessions *sessionTable, warnings io.Writer, coordinator func() (coordinationcmd.Coordinator, error)) []command.Command {
 	messages := sessions.messages
 	language := languageOfSessions(store, lang)
 	return coordinationcmd.Commands(name, coordinationcmd.Needs{

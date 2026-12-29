@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 // Store keeps the tokens of each instance, by its slot, where only the host reads them.
@@ -37,12 +37,12 @@ func NewRefresher(store Store, client *http.Client) *Refresher {
 }
 
 // AccessFor returns a valid access token for slot, refreshing it when it is stale.
-func (r *Refresher) AccessFor(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint) (string, error) {
+func (r *Refresher) AccessFor(ctx context.Context, slot string, endpoint connector.OAuthEndpoint) (string, error) {
 	return r.Renew(ctx, slot, endpoint, "", false)
 }
 
 // Renew is AccessFor with the RFC 8707 resource and force, which refreshes a fresh token after a 401.
-func (r *Refresher) Renew(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint, resource string, force bool) (string, error) {
+func (r *Refresher) Renew(ctx context.Context, slot string, endpoint connector.OAuthEndpoint, resource string, force bool) (string, error) {
 	release, err := r.lockSlot(ctx, slot)
 	if err != nil {
 		return "", err
@@ -109,7 +109,7 @@ func (r *Refresher) Forget(ctx context.Context, slot string) error {
 }
 
 // RevokeAndForget revokes the tokens of slot at the provider of endpoint, then drops them.
-func (r *Refresher) RevokeAndForget(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint, onRevoked func(Revocation) error) (Revocation, error) {
+func (r *Refresher) RevokeAndForget(ctx context.Context, slot string, endpoint connector.OAuthEndpoint, onRevoked func(Revocation) error) (Revocation, error) {
 	release, err := r.lockSlot(ctx, slot)
 	if err != nil {
 		return RevocationNotConfirmed, err
@@ -123,7 +123,7 @@ func (r *Refresher) RevokeAndForget(ctx context.Context, slot string, endpoint c
 	return outcome, errors.Join(recordErr, r.store.Forget(ctx, slot))
 }
 
-func (r *Refresher) revokeStored(ctx context.Context, slot string, endpoint contracts.OAuthEndpoint) error {
+func (r *Refresher) revokeStored(ctx context.Context, slot string, endpoint connector.OAuthEndpoint) error {
 	tokens, err := r.store.Load(ctx, slot)
 	if errors.Is(err, ErrNoTokens) {
 		return nil

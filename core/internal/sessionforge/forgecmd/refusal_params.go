@@ -3,8 +3,7 @@ package forgecmd
 import (
 	"errors"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
@@ -116,7 +115,7 @@ func pages(commands, refusal) (clitext.Params, error) {
 }
 
 func refusedMerge(commander commands, refused refusal) (clitext.Params, error) {
-	merge, _ := errors.AsType[*contracts.ForgeMergeRefusedError](refused.err)
+	merge, _ := errors.AsType[*contractsforge.MergeRefusedError](refused.err)
 	word, err := commander.mergeWord(refused.language, merge.State)
 	if err != nil {
 		return nil, err
@@ -125,7 +124,7 @@ func refusedMerge(commander commands, refused refusal) (clitext.Params, error) {
 }
 
 func rateReset(commander commands, refused refusal) (clitext.Params, error) {
-	limited, _ := errors.AsType[*contracts.ForgeRateLimitedError](refused.err)
+	limited, _ := errors.AsType[*contractsforge.RateLimitedError](refused.err)
 	word, err := commander.resetWord(refused.language, limited.Reset)
 	if err != nil {
 		return nil, err

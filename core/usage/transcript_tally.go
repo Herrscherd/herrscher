@@ -3,14 +3,14 @@ package usage
 import (
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
-func emptyEvent(event contracts.TokenEvent) bool {
+func emptyEvent(event backend.TokenEvent) bool {
 	return event.In+event.Out+event.CacheRead+event.CacheCreate == 0
 }
 
-func contextBand(event contracts.TokenEvent) int64 {
+func contextBand(event backend.TokenEvent) int64 {
 	context := event.In + event.CacheRead + event.CacheCreate
 	var band int64
 	for _, threshold := range contextThresholds() {
@@ -48,7 +48,7 @@ func keyOf(record Record) tallyKey {
 	return tallyKey{hour: record.Time.Unix(), session: record.Session, model: record.Model, fast: record.Fast, longTier: record.LongTier}
 }
 
-func (t *tally) add(event contracts.TokenEvent) {
+func (t *tally) add(event backend.TokenEvent) {
 	if emptyEvent(event) {
 		return
 	}

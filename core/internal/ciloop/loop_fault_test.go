@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/ciloop"
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
@@ -18,7 +18,7 @@ func TestAnUnwritableStateSendsNothing(t *testing.T) {
 	}
 	dir := t.TempDir()
 	h := newHarnessOn(t, stateWithPullRequest(t, dir))
-	h.client.CheckPages = [][]contracts.Check{{forgefake.FailingWithJob(t, "unit")}}
+	h.client.CheckPages = [][]forge.Check{{forgefake.FailingWithJob(t, "unit")}}
 	h.record(h.pull("1", contracts.ChecksFailed))
 	lockDir(t, dir)
 	for _, head := range []string{"1", "2", "3", "4", "5", "6"} {
@@ -48,7 +48,7 @@ func TestAFailedRefundTellsAHumanAndStopsTheLoop(t *testing.T) {
 	}
 	dir := t.TempDir()
 	h := newHarnessOn(t, stateWithPullRequest(t, dir))
-	h.client.CheckPages = [][]contracts.Check{{forgefake.FailingWithJob(t, "unit")}}
+	h.client.CheckPages = [][]forge.Check{{forgefake.FailingWithJob(t, "unit")}}
 	h.record(h.pull("1", contracts.ChecksFailed))
 	h.hand = func(task string) bool {
 		h.tasks = append(h.tasks, task)
@@ -71,7 +71,7 @@ func TestAFailedRefundTellsAHumanAndStopsTheLoop(t *testing.T) {
 
 func TestTheAttemptIsRecordedBeforeTheMessageLeaves(t *testing.T) {
 	h := newHarness(t)
-	h.client.CheckPages = [][]contracts.Check{{forgefake.FailingWithJob(t, "unit")}}
+	h.client.CheckPages = [][]forge.Check{{forgefake.FailingWithJob(t, "unit")}}
 	var during ciloop.Nudge
 	h.hand = func(string) bool {
 		during = h.nudge()
@@ -84,11 +84,11 @@ func TestTheAttemptIsRecordedBeforeTheMessageLeaves(t *testing.T) {
 	}
 }
 
-func incompleteFailingPages(check string) [][]contracts.Check {
-	pages := make([][]contracts.Check, checksPageLimit+1)
-	pages[0] = []contracts.Check{forgefake.Failing(check)}
+func incompleteFailingPages(check string) [][]forge.Check {
+	pages := make([][]forge.Check, checksPageLimit+1)
+	pages[0] = []forge.Check{forgefake.Failing(check)}
 	for i := 1; i < len(pages); i++ {
-		pages[i] = []contracts.Check{forgefake.Passing("lint")}
+		pages[i] = []forge.Check{forgefake.Passing("lint")}
 	}
 	return pages
 }
@@ -117,11 +117,11 @@ func TestAFailureBeyondTheCheckPagesIsAnnouncedOnceAndNotReread(t *testing.T) {
 
 func TestAnIncompleteListingWithoutAVisibleFailureSendsNothing(t *testing.T) {
 	h := newHarness(t)
-	pages := make([][]contracts.Check, checksPageLimit+1)
+	pages := make([][]forge.Check, checksPageLimit+1)
 	for i := range checksPageLimit {
-		pages[i] = []contracts.Check{forgefake.Passing("lint")}
+		pages[i] = []forge.Check{forgefake.Passing("lint")}
 	}
-	pages[checksPageLimit] = []contracts.Check{forgefake.Failing("unit")}
+	pages[checksPageLimit] = []forge.Check{forgefake.Failing("unit")}
 	h.client.CheckPages = pages
 	pull := h.pull("1", contracts.ChecksFailed)
 	h.observe(pull)
@@ -137,7 +137,7 @@ func TestAnIncompleteListingWithoutAVisibleFailureSendsNothing(t *testing.T) {
 
 func TestTheLoopOnlyReadsTheForge(t *testing.T) {
 	h := newHarness(t)
-	h.client.CheckPages = [][]contracts.Check{{forgefake.FailingWithJob(t, "unit")}}
+	h.client.CheckPages = [][]forge.Check{{forgefake.FailingWithJob(t, "unit")}}
 	for _, head := range []string{"1", "2", "3", "4"} {
 		h.observe(h.pull(head, contracts.ChecksFailed))
 	}

@@ -5,15 +5,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/session/home"
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
+	"github.com/Herrscherd/herrscher/core/internal/session/home"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -55,8 +55,8 @@ func accountNotice() contracts.Notice {
 
 func TestQuietWindowHoldsAccountNoticesOffTheGatewayButKeepsThemOnTheSocket(t *testing.T) {
 	recorder := &socketRecorder{}
-	gateway := newNoticeGateway()
-	sessions := newSessionTable(tableNeeds{messages: clitext.NewMessages(), gateways: []Deps{{Gateway: gateway, Admin: labeledAdmin{"chat"}}}, quiet: quietAtNoon(t, windowAroundNoon())})
+	chatGateway := newNoticeGateway()
+	sessions := newSessionTable(tableNeeds{messages: clitext.NewMessages(), gateways: []Deps{{Gateway: chatGateway, Admin: labeledAdmin{"chat"}}}, quiet: quietAtNoon(t, windowAroundNoon())})
 	sessions.notices = recorder.sink()
 	notices := newHomeNotices(sessions)
 
@@ -65,66 +65,66 @@ func TestQuietWindowHoldsAccountNoticesOffTheGatewayButKeepsThemOnTheSocket(t *t
 
 	assertNoticeOnSocket(t, recorder, contracts.CodeAccountFallback)
 	select {
-	case record := <-gateway.delivered:
+	case record := <-chatGateway.delivered:
 		t.Fatalf("the gateway received %+v during the quiet window", record)
 	default:
 	}
 }
 
 func TestOutsideTheQuietWindowAccountNoticesReachTheGateway(t *testing.T) {
-	gateway := newNoticeGateway()
-	sessions := newSessionTable(tableNeeds{messages: clitext.NewMessages(), gateways: []Deps{{Gateway: gateway, Admin: labeledAdmin{"chat"}}}, quiet: quietAtNoon(t, windowAfterNoon())})
+	chatGateway := newNoticeGateway()
+	sessions := newSessionTable(tableNeeds{messages: clitext.NewMessages(), gateways: []Deps{{Gateway: chatGateway, Admin: labeledAdmin{"chat"}}}, quiet: quietAtNoon(t, windowAfterNoon())})
 	notices := newHomeNotices(sessions)
 
 	notices.Notify(t.Context(), "", home.Ref{ID: "home", Type: "forum"}, nil, "chan-1", i18n.English, accountNotice())
 
-	if record := awaitNotice(t, gateway); record.notice.Code != contracts.CodeAccountFallback {
+	if record := awaitNotice(t, chatGateway); record.notice.Code != contracts.CodeAccountFallback {
 		t.Fatalf("delivered %+v, want the account fallback notice", record)
 	}
 }
 
-func quietDriver(t *testing.T, window approval.QuietHours, gateway contracts.Gateway) (*sessionTable, *live.Session) {
+func quietDriver(t *testing.T, window approval.QuietHours, chatGateway gateway.Gateway) (*sessionTable, *live.Session) {
 	t.Helper()
 	table := idleTable()
-	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway}), quiet: quietAtNoon(t, window)})
+	driver := testDriver(driverNeeds{name: "s1", following: followedBy(plugin.GatewaySet{Gateway: chatGateway}), quiet: quietAtNoon(t, window)})
 	table.register(driver)
 	return table, driver
 }
 
-func requireHeldBack(t *testing.T, driver *live.Session, gateway *noticeGateway) {
+func requireHeldBack(t *testing.T, driver *live.Session, chatGateway *noticeGateway) {
 	t.Helper()
 	driver.Delivery.Start(t.Context())
 	driver.Delivery.TellAgreement(t.Context(), contracts.Notice{Code: contracts.CodeApprovalReminder})
-	if first := awaitNotice(t, gateway); first.notice.Code != contracts.CodeApprovalReminder {
+	if first := awaitNotice(t, chatGateway); first.notice.Code != contracts.CodeApprovalReminder {
 		t.Fatalf("the gateway got %+v during the quiet window, want only the notice of an agreement", first.notice)
 	}
 }
 
 func TestQuietWindowHoldsSessionNoticesOnTheGateway(t *testing.T) {
-	gateway := newNoticeGateway()
-	table, driver := quietDriver(t, windowAroundNoon(), gateway)
+	chatGateway := newNoticeGateway()
+	table, driver := quietDriver(t, windowAroundNoon(), chatGateway)
 
 	table.Notify(t.Context(), "s1", accountNotice())
-	requireHeldBack(t, driver, gateway)
+	requireHeldBack(t, driver, chatGateway)
 }
 
 func TestQuietWindowLetsSessionNoticesThroughOutsideIt(t *testing.T) {
-	gateway := newNoticeGateway()
-	table, driver := quietDriver(t, windowAfterNoon(), gateway)
+	chatGateway := newNoticeGateway()
+	table, driver := quietDriver(t, windowAfterNoon(), chatGateway)
 
 	table.Notify(t.Context(), "s1", accountNotice())
 	driver.Delivery.Start(t.Context())
-	if got := awaitNotice(t, gateway); got.notice.Code != contracts.CodeAccountFallback {
+	if got := awaitNotice(t, chatGateway); got.notice.Code != contracts.CodeAccountFallback {
 		t.Fatalf("outside the quiet window the gateway got %+v, want the account notice", got.notice)
 	}
 }
 
 func TestQuietWindowHoldsBackendNoticesOnTheGateway(t *testing.T) {
-	gateway := newNoticeGateway()
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
+	chatGateway := newNoticeGateway()
+	_, driver := quietDriver(t, windowAroundNoon(), chatGateway)
 
 	driver.Voice.NotifyFromAgent(t.Context(), contracts.Event{Body: contracts.BackendNoticeEvent{Code: 12}})
-	requireHeldBack(t, driver, gateway)
+	requireHeldBack(t, driver, chatGateway)
 }
 
 type emittingNoticeGateway struct {

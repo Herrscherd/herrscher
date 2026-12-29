@@ -5,7 +5,7 @@ import (
 	"errors"
 	"os"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/declaration"
@@ -38,7 +38,7 @@ func StoredTokens() Tokens {
 }
 
 // TokenOf returns the token the backend of a connection declares, and whether it declares one.
-func TokenOf(connID string) (contracts.TokenDeclaration, bool) {
+func TokenOf(connID string) (backend.TokenDeclaration, bool) {
 	return declaration.Token(TypeOf(connID))
 }
 

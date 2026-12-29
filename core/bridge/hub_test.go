@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -23,11 +24,11 @@ type fakeBackend struct {
 	cost  float64
 }
 
-func (b fakeBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (b fakeBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	if onEvent != nil {
-		onEvent(contracts.BackendEvent{Kind: backendKindText, Detail: "thinking"})
+		onEvent(backend.Event{Kind: backendKindText, Detail: "thinking"})
 		if b.cost > 0 {
-			onEvent(contracts.BackendEvent{Kind: backendKindResult, Cost: b.cost})
+			onEvent(backend.Event{Kind: backendKindResult, Cost: b.cost})
 		}
 	}
 	return b.reply, nil
@@ -50,7 +51,7 @@ func TestRunHubReplyCarriesCost(t *testing.T) {
 
 func TestEmitBackendEventThinking(t *testing.T) {
 	sink := &recordSink{}
-	emitBackendEvent(sink, contracts.BackendEvent{Kind: backendKindThinking, Detail: "je réfléchis"}, 0, 0, 0, 0)
+	emitBackendEvent(sink, backend.Event{Kind: backendKindThinking, Detail: "je réfléchis"}, 0, 0, 0, 0)
 	want := []contracts.Event{{Body: contracts.ThinkingEvent{Text: "je réfléchis"}}}
 	if !slices.EqualFunc(sink.events, want, sameEvent) {
 		t.Fatalf("emitted %+v, want %+v", sink.events, want)
@@ -62,9 +63,9 @@ func TestEmitBackendEventPanels(t *testing.T) {
 	agent := contracts.Subagent{ID: "a1", Name: "chercher", Kind: "Explore", State: "active"}
 
 	sink := &recordSink{}
-	emitBackendEvent(sink, contracts.BackendEvent{Kind: backendKindTodos, Todos: todos}, 0, 0, 0, 0)
-	emitBackendEvent(sink, contracts.BackendEvent{Kind: backendKindSubagent, Subagent: &agent}, 0, 0, 0, 0)
-	emitBackendEvent(sink, contracts.BackendEvent{Kind: backendKindSubagent}, 0, 0, 0, 0)
+	emitBackendEvent(sink, backend.Event{Kind: backendKindTodos, Todos: todos}, 0, 0, 0, 0)
+	emitBackendEvent(sink, backend.Event{Kind: backendKindSubagent, Subagent: &agent}, 0, 0, 0, 0)
+	emitBackendEvent(sink, backend.Event{Kind: backendKindSubagent}, 0, 0, 0, 0)
 
 	want := []contracts.Event{{Body: contracts.TodosEvent{Todos: todos}}, {Body: contracts.SubagentEvent{Subagent: agent}}}
 	if !slices.EqualFunc(sink.events, want, sameEvent) {
@@ -74,10 +75,10 @@ func TestEmitBackendEventPanels(t *testing.T) {
 
 type tokenBackend struct{ reply string }
 
-func (b tokenBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
-	onEvent(contracts.BackendEvent{Kind: backendKindUsage, InTokens: 10, OutTokens: 20})
-	onEvent(contracts.BackendEvent{Kind: backendKindText, Detail: "working"})
-	onEvent(contracts.BackendEvent{Kind: backendKindResult, InTokens: 30, OutTokens: 55, Cost: 0.001})
+func (b tokenBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
+	onEvent(backend.Event{Kind: backendKindUsage, InTokens: 10, OutTokens: 20})
+	onEvent(backend.Event{Kind: backendKindText, Detail: "working"})
+	onEvent(backend.Event{Kind: backendKindResult, InTokens: 30, OutTokens: 55, Cost: 0.001})
 	return b.reply, nil
 }
 func (tokenBackend) Close() error { return nil }
@@ -107,12 +108,12 @@ func TestRunOneTurn_StampsTokens(t *testing.T) {
 
 type agenticBackend struct{ reply string }
 
-func (b agenticBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (b agenticBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	for range 3 {
-		onEvent(contracts.BackendEvent{Kind: backendKindUsage, InTokens: 100, OutTokens: 20})
-		onEvent(contracts.BackendEvent{Kind: backendKindText, Detail: "step"})
+		onEvent(backend.Event{Kind: backendKindUsage, InTokens: 100, OutTokens: 20})
+		onEvent(backend.Event{Kind: backendKindText, Detail: "step"})
 	}
-	onEvent(contracts.BackendEvent{Kind: backendKindResult, InTokens: 300, OutTokens: 60, Cost: 0.002})
+	onEvent(backend.Event{Kind: backendKindResult, InTokens: 300, OutTokens: 60, Cost: 0.002})
 	return b.reply, nil
 }
 func (agenticBackend) Close() error { return nil }
@@ -142,10 +143,10 @@ func TestRunOneTurn_AccumulatesUsageAcrossMessages(t *testing.T) {
 
 type cacheBackend struct{ reply string }
 
-func (b cacheBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
-	onEvent(contracts.BackendEvent{Kind: backendKindUsage, InTokens: 10, OutTokens: 20, CacheRead: 12, CacheCreate: 3})
-	onEvent(contracts.BackendEvent{Kind: backendKindText, Detail: "working"})
-	onEvent(contracts.BackendEvent{Kind: backendKindResult, InTokens: 30, OutTokens: 55, CacheRead: 12, CacheCreate: 3, Cost: 0.001})
+func (b cacheBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
+	onEvent(backend.Event{Kind: backendKindUsage, InTokens: 10, OutTokens: 20, CacheRead: 12, CacheCreate: 3})
+	onEvent(backend.Event{Kind: backendKindText, Detail: "working"})
+	onEvent(backend.Event{Kind: backendKindResult, InTokens: 30, OutTokens: 55, CacheRead: 12, CacheCreate: 3, Cost: 0.001})
 	return b.reply, nil
 }
 func (cacheBackend) Close() error { return nil }
@@ -166,7 +167,7 @@ func TestRunOneTurn_StampsTokenBreakdown(t *testing.T) {
 
 type blockingBackend struct{ started chan struct{} }
 
-func (b blockingBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b blockingBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(backend.Event)) (string, error) {
 	close(b.started)
 	<-ctx.Done()
 	return "", ctx.Err()
@@ -206,7 +207,7 @@ func TestInbound_InterruptCancelsTurn(t *testing.T) {
 
 type partialBackend struct{ started chan struct{} }
 
-func (b partialBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(contracts.BackendEvent)) (string, error) {
+func (b partialBackend) Respond(ctx context.Context, _ contracts.Prompt, _ func(backend.Event)) (string, error) {
 	close(b.started)
 	<-ctx.Done()
 	return "half a thought", ctx.Err()
@@ -258,7 +259,7 @@ func TestBackendFailureStillReadsAsAFailure(t *testing.T) {
 
 type errBackend struct{}
 
-func (errBackend) Respond(context.Context, contracts.Prompt, func(contracts.BackendEvent)) (string, error) {
+func (errBackend) Respond(context.Context, contracts.Prompt, func(backend.Event)) (string, error) {
 	return "", errors.New("backend exploded")
 }
 func (errBackend) Close() error { return nil }
@@ -330,10 +331,10 @@ func TestRunHubEmptyReplyStillTerminates(t *testing.T) {
 
 type hangingBackend struct{ calls int }
 
-func (b *hangingBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
+func (b *hangingBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(backend.Event)) (string, error) {
 	b.calls++
 	if b.calls == 1 {
-		onEvent(contracts.BackendEvent{Kind: backendKindText, Detail: "partial"})
+		onEvent(backend.Event{Kind: backendKindText, Detail: "partial"})
 		return "", errors.New("backend: stream ended before reply{done}")
 	}
 	return "second ok", nil
@@ -410,7 +411,7 @@ func TestRunUntilClosedAnswersOnlyTheInputAfterControlFrames(t *testing.T) {
 	close(in)
 	out := make(chan contracts.Event, 8)
 
-	err := RunUntilClosed(context.Background(), testLogger(), Session{Channel: "channel", Skills: testSkills()}, func(string) (contracts.Backend, error) { return be, nil }, nil, in, out)
+	err := RunUntilClosed(context.Background(), testLogger(), Session{Channel: "channel", Skills: testSkills()}, func(string) (backend.Backend, error) { return be, nil }, nil, in, out)
 	if err != nil {
 		t.Fatalf("RunUntilClosed: %v", err)
 	}

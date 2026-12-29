@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/vault"
 	"github.com/Herrscherd/herrscher/internal/jsonl"
@@ -339,13 +339,13 @@ func keyedInstance(name string) Instance {
 	return Instance{Name: name, Kind: connectorstest.KindKeyed, Settings: map[string]string{"region": "eu"}}
 }
 
-func secretOf(t *testing.T, value string) map[string]contracts.ConnectorSecret {
+func secretOf(t *testing.T, value string) map[string]connector.Secret {
 	t.Helper()
-	secret, err := contracts.NewConnectorSecret(value)
+	secret, err := connector.NewSecret(value)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return map[string]contracts.ConnectorSecret{"secret": secret}
+	return map[string]connector.Secret{"secret": secret}
 }
 
 func TestAKeySecretStaysOutOfTheCatalogueAndReachesThePluginAlone(t *testing.T) {

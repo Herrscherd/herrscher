@@ -19,6 +19,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 const (
@@ -56,12 +57,12 @@ type Fake struct {
 	family        string
 	root          string
 	mu            sync.Mutex
-	calls         []contracts.OperationCall
+	calls         []connector.OperationCall
 	ops           []string
-	runs          []contracts.SignInRun
+	runs          []connector.SignInRun
 	lent          []string
-	oauth         contracts.OAuthEndpoint
-	pages         contracts.ConnectorPages
+	oauth         connector.OAuthEndpoint
+	pages         connector.Pages
 	defaultHost   string
 	keyedHost     string
 	hold          chan struct{}
@@ -73,10 +74,10 @@ type Fake struct {
 	forgetRelease chan struct{}
 	limit         int
 	syncEvery     time.Duration
-	syncFn        func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error
+	syncFn        func(context.Context, connector.Config, connector.Secrets) error
 	notifyEvery   time.Duration
-	notifyFn      func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error)
-	ackFn         func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets, []string) error
+	notifyFn      func(context.Context, connector.Config, connector.Secrets) ([]connector.OperatorNotice, error)
+	ackFn         func(context.Context, connector.Config, connector.Secrets, []string) error
 	afterClaim    func()
 	granted       *grantedTokens
 }
@@ -110,14 +111,14 @@ type Listed struct {
 const Truncated = "(more entries were left out)"
 
 // UseOAuth sets the endpoint of the KindOAuth kind, before Connector declares it.
-func (f *Fake) UseOAuth(endpoint contracts.OAuthEndpoint) {
+func (f *Fake) UseOAuth(endpoint connector.OAuthEndpoint) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.oauth = endpoint
 }
 
 // UseSignInPages sets the pages and the default host of the renewing kind, before Connector declares it.
-func (f *Fake) UseSignInPages(pages contracts.ConnectorPages, defaultHost string) {
+func (f *Fake) UseSignInPages(pages connector.Pages, defaultHost string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.pages = pages
@@ -145,49 +146,49 @@ func New(tb testing.TB, family string) *Fake {
 }
 
 // Connector declares the fake.
-func (f *Fake) Connector() *contracts.Connector {
-	target := contracts.OperationParam{Name: f.family, Help: "fake.param.target", Role: contracts.ParamTarget, Required: true}
-	path := func(required bool) contracts.OperationParam {
-		return contracts.OperationParam{Name: "path", Help: "fake.param.path", Role: contracts.ParamScopedPath, Required: required}
+func (f *Fake) Connector() *connector.Connector {
+	target := connector.OperationParam{Name: f.family, Help: "fake.param.target", Role: connector.ParamTarget, Required: true}
+	path := func(required bool) connector.OperationParam {
+		return connector.OperationParam{Name: "path", Help: "fake.param.path", Role: connector.ParamScopedPath, Required: required}
 	}
-	return contracts.NewConnector(
+	return connector.New(
 		f.family, f.kinds(), f.build,
-		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceFolder, Name: "ls", Help: "fake.op.ls", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target, path(false)}}, f.list).WithText(listText),
-		contracts.NewOperation(contracts.OperationSpec{
+		connector.NewOperation(connector.OperationSpec{Resource: contracts.ResourceFolder, Name: "ls", Help: "fake.op.ls", Effect: contracts.EffectRead, Params: []connector.OperationParam{target, path(false)}}, f.list).WithText(listText),
+		connector.NewOperation(connector.OperationSpec{
 			Resource: contracts.ResourceFolder, Name: "read", Help: "fake.op.read", Effect: contracts.EffectRead, Stream: true, MaxBytes: copyBytes,
-			Params: []contracts.OperationParam{target, path(true), {Name: "to", Help: "fake.param.to", Role: contracts.ParamLocalSink}},
+			Params: []connector.OperationParam{target, path(true), {Name: "to", Help: "fake.param.to", Role: connector.ParamLocalSink}},
 		}, f.read),
-		contracts.NewOperation(contracts.OperationSpec{
+		connector.NewOperation(connector.OperationSpec{
 			Resource: contracts.ResourceFolder, Name: "write", Help: "fake.op.write", Effect: contracts.EffectWrite, MaxBytes: copyBytes,
-			Params: []contracts.OperationParam{target, path(true), {Name: "from", Help: "fake.param.from", Role: contracts.ParamLocalSource, Required: true}},
+			Params: []connector.OperationParam{target, path(true), {Name: "from", Help: "fake.param.from", Role: connector.ParamLocalSource, Required: true}},
 		}, f.write),
-		contracts.NewOperation(contracts.OperationSpec{
+		connector.NewOperation(connector.OperationSpec{
 			Resource: contracts.ResourceFolder, Name: "move", Help: "fake.op.move", Effect: contracts.EffectWrite,
-			Params: []contracts.OperationParam{target, path(true), {Name: "dest", Help: "fake.param.dest", Role: contracts.ParamScopedPath, Required: true}},
+			Params: []connector.OperationParam{target, path(true), {Name: "dest", Help: "fake.param.dest", Role: connector.ParamScopedPath, Required: true}},
 		}, f.move),
-		contracts.NewOperation(contracts.OperationSpec{
-			Resource: contracts.ResourceFolder, Name: "count", Help: "fake.op.count", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target},
+		connector.NewOperation(connector.OperationSpec{
+			Resource: contracts.ResourceFolder, Name: "count", Help: "fake.op.count", Effect: contracts.EffectRead, Params: []connector.OperationParam{target},
 		}, f.count),
-		contracts.NewOperation(contracts.OperationSpec{
+		connector.NewOperation(connector.OperationSpec{
 			Resource: contracts.ResourceFolder, Name: "send", Help: "fake.op.send", Effect: contracts.EffectSend,
-			Params: []contracts.OperationParam{target, {Name: "author", Help: "fake.param.author", Role: contracts.ParamValue, OperatorOnly: true}},
+			Params: []connector.OperationParam{target, {Name: "author", Help: "fake.param.author", Role: connector.ParamValue, OperatorOnly: true}},
 		}, f.send),
-		contracts.NewOperation(contracts.OperationSpec{
-			Resource: contracts.ResourceFolder, Name: "purge", Help: "fake.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, path(true)},
+		connector.NewOperation(connector.OperationSpec{
+			Resource: contracts.ResourceFolder, Name: "purge", Help: "fake.op.purge", Effect: contracts.EffectAdmin, Params: []connector.OperationParam{target, path(true)},
 		}, f.purge),
-	).WithHooks(contracts.ConnectorHooks{Holds: f.holds, Forget: f.forget, Tool: f.tool, Sync: f.sync, SyncEvery: f.syncPeriod(), Notify: f.notify, NotifyEvery: f.notifyPeriod(), Acknowledge: f.acknowledge})
+	).WithHooks(connector.Hooks{Holds: f.holds, Forget: f.forget, Tool: f.tool, Sync: f.sync, SyncEvery: f.syncPeriod(), Notify: f.notify, NotifyEvery: f.notifyPeriod(), Acknowledge: f.acknowledge})
 }
 
-func (f *Fake) kinds() []contracts.ConnectorKind {
-	keyed := contracts.ConnectorKind{Name: KindKeyed, Help: "fake.kind.keyed", SignIn: contracts.SignInKeys, Settings: []contracts.ConnectorSetting{
+func (f *Fake) kinds() []connector.Kind {
+	keyed := connector.Kind{Name: KindKeyed, Help: "fake.kind.keyed", SignIn: connector.SignInKeys, Settings: []connector.Setting{
 		{Key: "region", Help: "fake.setting.region"},
 		{Key: "secret", Help: "fake.setting.secret", Required: true, Secret: true},
 	}}
 	keyed.HostSetting, keyed.DefaultHost = f.keyedHostSetting()
-	kinds := []contracts.ConnectorKind{
+	kinds := []connector.Kind{
 		keyed,
-		{Name: KindLinked, Help: "fake.kind.linked", SignIn: contracts.SignInInteractive, Interactive: f.grantSecrets, Linked: true},
-		{Name: KindTyped, Help: "fake.kind.typed", SignIn: contracts.SignInInteractive, Interactive: f.grantSecrets, Settings: []contracts.ConnectorSetting{
+		{Name: KindLinked, Help: "fake.kind.linked", SignIn: connector.SignInInteractive, Interactive: f.grantSecrets, Linked: true},
+		{Name: KindTyped, Help: "fake.kind.typed", SignIn: connector.SignInInteractive, Interactive: f.grantSecrets, Settings: []connector.Setting{
 			{Key: "username", Help: "fake.setting.username", Required: true},
 			{Key: "secret", Help: "fake.setting.password", Required: true, Secret: true, SignInOnly: true},
 			{Key: "code", Help: "fake.setting.code", Secret: true, SignInOnly: true},
@@ -195,16 +196,16 @@ func (f *Fake) kinds() []contracts.ConnectorKind {
 		{Name: KindPlain, Help: "fake.kind.plain"},
 	}
 	if endpoint := f.oauthEndpoint(); endpoint.AuthURL != "" {
-		kind := contracts.ConnectorKind{Name: KindOAuth, Help: "fake.kind.oauth", SignIn: contracts.SignInOAuth, OAuth: endpoint}
+		kind := connector.Kind{Name: KindOAuth, Help: "fake.kind.oauth", SignIn: connector.SignInOAuth, OAuth: endpoint}
 		if endpoint.ClientIDSetting != "" {
-			kind.Settings = []contracts.ConnectorSetting{{Key: endpoint.ClientIDSetting, Help: "fake.setting.client_id", Required: true}}
+			kind.Settings = []connector.Setting{{Key: endpoint.ClientIDSetting, Help: "fake.setting.client_id", Required: true}}
 		}
 		kinds = append(kinds, kind)
-		renewing := contracts.ConnectorKind{
-			Name: KindRenewing, Help: "fake.kind.renewing", SignIn: contracts.SignInInteractive, Interactive: f.grantRenewing,
-			Renewal: contracts.OAuthEndpoint{TokenURL: endpoint.TokenURL, ClientID: endpoint.ClientID, ClientIDSetting: endpoint.ClientIDSetting},
+		renewing := connector.Kind{
+			Name: KindRenewing, Help: "fake.kind.renewing", SignIn: connector.SignInInteractive, Interactive: f.grantRenewing,
+			Renewal: connector.OAuthEndpoint{TokenURL: endpoint.TokenURL, ClientID: endpoint.ClientID, ClientIDSetting: endpoint.ClientIDSetting},
 		}
-		renewing.Settings = append(slices.Clone(kind.Settings), contracts.ConnectorSetting{Key: RenewingHost, Help: "fake.setting.host"})
+		renewing.Settings = append(slices.Clone(kind.Settings), connector.Setting{Key: RenewingHost, Help: "fake.setting.host"})
 		renewing.HostSetting = RenewingHost
 		renewing.Pages, renewing.DefaultHost = f.signInPages()
 		kinds = append(kinds, renewing)
@@ -226,21 +227,21 @@ func (f *Fake) keyedHostSetting() (string, string) {
 	return RenewingHost, f.keyedHost
 }
 
-func (f *Fake) signInPages() (contracts.ConnectorPages, string) {
+func (f *Fake) signInPages() (connector.Pages, string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.pages, f.defaultHost
 }
 
-func (f *Fake) oauthEndpoint() contracts.OAuthEndpoint {
+func (f *Fake) oauthEndpoint() connector.OAuthEndpoint {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.oauth
 }
 
-func (f *Fake) build(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) (*instance, error) {
+func (f *Fake) build(ctx context.Context, config connector.Config, secrets connector.Secrets) (*instance, error) {
 	if config.Kind == KindOAuth || config.Kind == KindRenewing {
-		access, err := secrets.Secret(ctx, contracts.ConnectorAccessToken)
+		access, err := secrets.Secret(ctx, connector.AccessToken)
 		if err != nil {
 			return nil, err
 		}
@@ -260,14 +261,14 @@ func (f *Fake) build(ctx context.Context, config contracts.ConnectorConfig, secr
 	return &instance{fake: f, dir: filepath.Join(f.root, config.Instance.String())}, nil
 }
 
-func (f *Fake) record(operation string, call contracts.OperationCall) {
+func (f *Fake) record(operation string, call connector.OperationCall) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.ops = append(f.ops, operation)
 	f.calls = append(f.calls, call)
 }
 
-func (i *instance) file(call contracts.OperationCall) string {
+func (i *instance) file(call connector.OperationCall) string {
 	return filepath.Join(i.dir, filepath.FromSlash(call.Path("path").String()))
 }
 
@@ -278,20 +279,20 @@ type entry struct {
 	IsDir bool   `json:"IsDir"`
 }
 
-func (f *Fake) list(_ context.Context, drive *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
+func (f *Fake) list(_ context.Context, drive *instance, call connector.OperationCall) (connector.OperationOutput, error) {
 	f.record("ls", call)
 	found, err := os.ReadDir(drive.file(call))
 	if errors.Is(err, fs.ErrNotExist) {
-		return contracts.OperationOutput{}, contracts.ErrConnectorNotFound
+		return connector.OperationOutput{}, connector.ErrNotFound
 	}
 	if err != nil {
-		return contracts.OperationOutput{}, err
+		return connector.OperationOutput{}, err
 	}
 	entries := make([]entry, 0, len(found))
 	for _, item := range found {
 		info, err := item.Info()
 		if err != nil {
-			return contracts.OperationOutput{}, err
+			return connector.OperationOutput{}, err
 		}
 		entries = append(entries, entry{Path: item.Name(), Name: item.Name(), Size: info.Size(), IsDir: item.IsDir()})
 	}
@@ -302,10 +303,10 @@ func (f *Fake) list(_ context.Context, drive *instance, call contracts.Operation
 	if listed.Truncated {
 		entries = entries[:limit]
 	}
-	return contracts.OperationOutput{Data: entries, Meta: listed}, nil
+	return connector.OperationOutput{Data: entries, Meta: listed}, nil
 }
 
-func listText(view contracts.TextView) (string, error) {
+func listText(view connector.TextView) (string, error) {
 	var entries []entry
 	if err := json.Unmarshal(view.Data, &entries); err != nil {
 		return "", err
@@ -330,100 +331,100 @@ func listText(view contracts.TextView) (string, error) {
 	return strings.Join(lines, "\n"), nil
 }
 
-func (f *Fake) read(ctx context.Context, drive *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
+func (f *Fake) read(ctx context.Context, drive *instance, call connector.OperationCall) (connector.OperationOutput, error) {
 	f.record("read", call)
 	if err := f.waitHold(ctx); err != nil {
-		return contracts.OperationOutput{}, err
+		return connector.OperationOutput{}, err
 	}
 	info, err := os.Stat(drive.file(call))
 	if errors.Is(err, fs.ErrNotExist) {
-		return contracts.OperationOutput{}, contracts.ErrConnectorNotFound
+		return connector.OperationOutput{}, connector.ErrNotFound
 	}
 	if err != nil {
-		return contracts.OperationOutput{}, err
+		return connector.OperationOutput{}, err
 	}
 	if info.IsDir() {
-		return contracts.OperationOutput{}, ErrFolder
+		return connector.OperationOutput{}, ErrFolder
 	}
 	file, err := os.Open(drive.file(call))
-	return contracts.OperationOutput{Stream: file}, err
+	return connector.OperationOutput{Stream: file}, err
 }
 
-func (f *Fake) write(_ context.Context, drive *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
+func (f *Fake) write(_ context.Context, drive *instance, call connector.OperationCall) (connector.OperationOutput, error) {
 	f.record("write", call)
 	f.mu.Lock()
 	unsent := f.unsent
 	f.mu.Unlock()
 	if unsent {
-		return contracts.OperationOutput{}, contracts.ErrConnectorUnsent
+		return connector.OperationOutput{}, connector.ErrUnsent
 	}
 	source, _ := call.Source("from")
 	content, err := io.ReadAll(source)
 	if err != nil {
-		return contracts.OperationOutput{}, err
+		return connector.OperationOutput{}, err
 	}
 	if err := os.MkdirAll(filepath.Dir(drive.file(call)), dirMode); err != nil {
-		return contracts.OperationOutput{}, err
+		return connector.OperationOutput{}, err
 	}
-	return contracts.OperationOutput{}, os.WriteFile(drive.file(call), content, fileMode)
+	return connector.OperationOutput{}, os.WriteFile(drive.file(call), content, fileMode)
 }
 
-func (f *Fake) move(_ context.Context, drive *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
+func (f *Fake) move(_ context.Context, drive *instance, call connector.OperationCall) (connector.OperationOutput, error) {
 	f.record("move", call)
 	dest := filepath.Join(drive.dir, filepath.FromSlash(call.Path("dest").String()))
 	if err := os.MkdirAll(filepath.Dir(dest), dirMode); err != nil {
-		return contracts.OperationOutput{}, err
+		return connector.OperationOutput{}, err
 	}
-	return contracts.OperationOutput{}, os.Rename(drive.file(call), dest)
+	return connector.OperationOutput{}, os.Rename(drive.file(call), dest)
 }
 
-func (f *Fake) count(_ context.Context, drive *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
+func (f *Fake) count(_ context.Context, drive *instance, call connector.OperationCall) (connector.OperationOutput, error) {
 	f.record("count", call)
 	found, err := os.ReadDir(drive.dir)
 	if err != nil {
-		return contracts.OperationOutput{}, err
+		return connector.OperationOutput{}, err
 	}
-	return contracts.OperationOutput{Data: len(found)}, nil
+	return connector.OperationOutput{Data: len(found)}, nil
 }
 
-func (f *Fake) send(_ context.Context, _ *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
+func (f *Fake) send(_ context.Context, _ *instance, call connector.OperationCall) (connector.OperationOutput, error) {
 	f.record("send", call)
-	return contracts.OperationOutput{}, nil
+	return connector.OperationOutput{}, nil
 }
 
-func (f *Fake) purge(_ context.Context, drive *instance, call contracts.OperationCall) (contracts.OperationOutput, error) {
+func (f *Fake) purge(_ context.Context, drive *instance, call connector.OperationCall) (connector.OperationOutput, error) {
 	f.record("purge", call)
-	return contracts.OperationOutput{}, os.RemoveAll(drive.file(call))
+	return connector.OperationOutput{}, os.RemoveAll(drive.file(call))
 }
 
-func (f *Fake) grantSecrets(ctx context.Context, run contracts.SignInRun) (contracts.ConnectorGrant, error) {
+func (f *Fake) grantSecrets(ctx context.Context, run connector.SignInRun) (connector.Grant, error) {
 	secrets, err := f.signIn(ctx, run)
-	return contracts.ConnectorGrant{Secrets: secrets}, err
+	return connector.Grant{Secrets: secrets}, err
 }
 
-func (f *Fake) grantRenewing(ctx context.Context, run contracts.SignInRun) (contracts.ConnectorGrant, error) {
+func (f *Fake) grantRenewing(ctx context.Context, run connector.SignInRun) (connector.Grant, error) {
 	secrets, err := f.signIn(ctx, run)
 	if err != nil {
-		return contracts.ConnectorGrant{}, err
+		return connector.Grant{}, err
 	}
 	f.mu.Lock()
 	granted := f.granted
 	f.mu.Unlock()
 	if granted == nil {
-		return contracts.ConnectorGrant{Secrets: secrets}, nil
+		return connector.Grant{Secrets: secrets}, nil
 	}
-	access, err := contracts.NewConnectorSecret(granted.access)
+	access, err := connector.NewSecret(granted.access)
 	if err != nil {
-		return contracts.ConnectorGrant{}, err
+		return connector.Grant{}, err
 	}
-	refresh, err := contracts.NewConnectorSecret(granted.refresh)
+	refresh, err := connector.NewSecret(granted.refresh)
 	if err != nil {
-		return contracts.ConnectorGrant{}, err
+		return connector.Grant{}, err
 	}
-	return contracts.ConnectorGrant{Secrets: secrets, Tokens: &contracts.ConnectorTokens{AccessToken: access, RefreshToken: refresh, Expiry: granted.expiry}}, nil
+	return connector.Grant{Secrets: secrets, Tokens: &connector.Tokens{AccessToken: access, RefreshToken: refresh, Expiry: granted.expiry}}, nil
 }
 
-func (f *Fake) signIn(ctx context.Context, run contracts.SignInRun) (map[string]contracts.ConnectorSecret, error) {
+func (f *Fake) signIn(ctx context.Context, run connector.SignInRun) (map[string]connector.Secret, error) {
 	f.mu.Lock()
 	f.runs = append(f.runs, run)
 	f.mu.Unlock()
@@ -446,7 +447,7 @@ func (f *Fake) signIn(ctx context.Context, run contracts.SignInRun) (map[string]
 	if err := os.MkdirAll(run.Config.Dir, dirMode); err != nil {
 		return nil, err
 	}
-	return make(map[string]contracts.ConnectorSecret), os.WriteFile(filepath.Join(run.Config.Dir, run.Config.Instance.String()+keptSuffix), nil, fileMode)
+	return make(map[string]connector.Secret), os.WriteFile(filepath.Join(run.Config.Dir, run.Config.Instance.String()+keptSuffix), nil, fileMode)
 }
 
 func (f *Fake) holds(_ context.Context, dir string, name contracts.ConnectorName) (bool, error) {
@@ -457,7 +458,7 @@ func (f *Fake) holds(_ context.Context, dir string, name contracts.ConnectorName
 	return err == nil, err
 }
 
-func (f *Fake) forget(_ context.Context, config contracts.ConnectorConfig) error {
+func (f *Fake) forget(_ context.Context, config connector.Config) error {
 	f.mu.Lock()
 	broken := f.forgetBroken
 	started, release := f.forgetStarted, f.forgetRelease
@@ -483,37 +484,37 @@ var ErrToolDown = errors.New("the fake command does not run")
 // ErrForgetDown is the failure the fake connector gives when its forget is broken.
 var ErrForgetDown = errors.New("the fake connector could not forget its files")
 
-func (f *Fake) tool(context.Context, string) (contracts.ConnectorTool, error) {
+func (f *Fake) tool(context.Context, string) (connector.Tool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.broken {
-		return contracts.ConnectorTool{Command: "fake", Remedy: "fake.remedy"}, ErrToolDown
+		return connector.Tool{Command: "fake", Remedy: "fake.remedy"}, ErrToolDown
 	}
-	return contracts.ConnectorTool{Command: "fake", Version: Version}, nil
+	return connector.Tool{Command: "fake", Version: Version}, nil
 }
 
 // SetSync gives the fake connector a sync run by sync every period, before Connector declares it.
-func (f *Fake) SetSync(every time.Duration, run func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error) {
+func (f *Fake) SetSync(every time.Duration, run func(context.Context, connector.Config, connector.Secrets) error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.syncEvery, f.syncFn = every, run
 }
 
 // SetNotify gives the fake connector a notify run by notify every period, before Connector declares it.
-func (f *Fake) SetNotify(every time.Duration, run func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error)) {
+func (f *Fake) SetNotify(every time.Duration, run func(context.Context, connector.Config, connector.Secrets) ([]connector.OperatorNotice, error)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.notifyEvery, f.notifyFn = every, run
 }
 
 // SetAcknowledge gives the fake connector an acknowledge run, called with the identifiers of the notices the host posted.
-func (f *Fake) SetAcknowledge(run func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets, []string) error) {
+func (f *Fake) SetAcknowledge(run func(context.Context, connector.Config, connector.Secrets, []string) error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.ackFn = run
 }
 
-func (f *Fake) acknowledge(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets, ids []string) error {
+func (f *Fake) acknowledge(ctx context.Context, config connector.Config, secrets connector.Secrets, ids []string) error {
 	f.mu.Lock()
 	run := f.ackFn
 	f.mu.Unlock()
@@ -529,7 +530,7 @@ func (f *Fake) notifyPeriod() time.Duration {
 	return f.notifyEvery
 }
 
-func (f *Fake) notify(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
+func (f *Fake) notify(ctx context.Context, config connector.Config, secrets connector.Secrets) ([]connector.OperatorNotice, error) {
 	f.mu.Lock()
 	run := f.notifyFn
 	f.mu.Unlock()
@@ -545,7 +546,7 @@ func (f *Fake) syncPeriod() time.Duration {
 	return f.syncEvery
 }
 
-func (f *Fake) sync(ctx context.Context, config contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) error {
+func (f *Fake) sync(ctx context.Context, config connector.Config, secrets connector.Secrets) error {
 	f.mu.Lock()
 	run := f.syncFn
 	f.mu.Unlock()
@@ -647,7 +648,7 @@ func (f *Fake) Ran() []string {
 }
 
 // Calls is every call the plugin received, in order.
-func (f *Fake) Calls() []contracts.OperationCall {
+func (f *Fake) Calls() []connector.OperationCall {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.calls)
@@ -661,7 +662,7 @@ func (f *Fake) Lent() []string {
 }
 
 // SignIns is every sign in the plugin ran, in order.
-func (f *Fake) SignIns() []contracts.SignInRun {
+func (f *Fake) SignIns() []connector.SignInRun {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.runs)
@@ -676,26 +677,26 @@ const (
 
 // CheckOAuth fails tb unless every OAuth kind of connector builds from its
 // access token alone: the plugin's build asks the secrets for
-// [contracts.ConnectorAccessToken] and for nothing else, and the refresh token
+// [connector.AccessToken] and for nothing else, and the refresh token
 // the host keeps never reaches it.
-func CheckOAuth(tb testing.TB, connector *contracts.Connector) {
+func CheckOAuth(tb testing.TB, conn *connector.Connector) {
 	tb.Helper()
 	name, err := contracts.ParseConnectorName(checkInstance)
 	if err != nil {
 		tb.Fatalf("ParseConnectorName: %v", err)
 	}
-	kinds := connector.Kinds()
+	kinds := conn.Kinds()
 	for index := range kinds {
-		if kinds[index].SignIn != contracts.SignInOAuth {
+		if kinds[index].SignIn != connector.SignInOAuth {
 			continue
 		}
-		source := &checkedSecrets{values: map[string]string{contracts.ConnectorAccessToken: checkAccess, checkRefreshKey: checkRefresh}}
-		config := contracts.ConnectorConfig{Instance: name, Kind: kinds[index].Name, Dir: tb.TempDir()}
-		if _, err := connector.Build(context.Background(), config, source); err != nil {
+		source := &checkedSecrets{values: map[string]string{connector.AccessToken: checkAccess, checkRefreshKey: checkRefresh}}
+		config := connector.Config{Instance: name, Kind: kinds[index].Name, Dir: tb.TempDir()}
+		if _, err := conn.Build(context.Background(), config, source); err != nil {
 			tb.Fatalf("Build of the OAuth kind %s = %v", kinds[index].Name, err)
 		}
-		if !slices.Equal(source.asked, []string{contracts.ConnectorAccessToken}) {
-			tb.Fatalf("the OAuth kind %s asked for %q, want only %q", kinds[index].Name, source.asked, contracts.ConnectorAccessToken)
+		if !slices.Equal(source.asked, []string{connector.AccessToken}) {
+			tb.Fatalf("the OAuth kind %s asked for %q, want only %q", kinds[index].Name, source.asked, connector.AccessToken)
 		}
 	}
 }
@@ -705,15 +706,15 @@ type checkedSecrets struct {
 	asked  []string
 }
 
-func (s *checkedSecrets) Secret(_ context.Context, key string) (contracts.ConnectorSecret, error) {
+func (s *checkedSecrets) Secret(_ context.Context, key string) (connector.Secret, error) {
 	s.asked = append(s.asked, key)
 	value, held := s.values[key]
 	if !held {
-		return contracts.ConnectorSecret{}, contracts.ErrConnectorSecretMissing
+		return connector.Secret{}, connector.ErrSecretMissing
 	}
-	return contracts.NewConnectorSecret(value)
+	return connector.NewSecret(value)
 }
 
-func (s *checkedSecrets) Replace(context.Context, string, contracts.ConnectorSecret) error {
-	return contracts.ErrUndeclaredSecret
+func (s *checkedSecrets) Replace(context.Context, string, connector.Secret) error {
+	return connector.ErrUndeclaredSecret
 }

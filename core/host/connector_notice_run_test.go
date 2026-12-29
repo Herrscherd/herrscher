@@ -9,7 +9,8 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
@@ -37,10 +38,10 @@ func runNoticeHost(t *testing.T, line operatorLine, acknowledged chan []string) 
 	t.Helper()
 	heldBack := newMarkerWriter("connector notice held back")
 	fake := connectorstest.New(t, noticeRunFamily)
-	fake.SetNotify(5*time.Millisecond, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
-		return []contracts.OperatorNotice{{ID: "notice-1", Key: "fake.notice.due"}}, nil
+	fake.SetNotify(5*time.Millisecond, func(context.Context, connector.Config, connector.Secrets) ([]connector.OperatorNotice, error) {
+		return []connector.OperatorNotice{{ID: "notice-1", Key: "fake.notice.due"}}, nil
 	})
-	fake.SetAcknowledge(func(_ context.Context, _ contracts.ConnectorConfig, _ contracts.ConnectorSecrets, ids []string) error {
+	fake.SetAcknowledge(func(_ context.Context, _ connector.Config, _ connector.Secrets, ids []string) error {
 		acknowledged <- ids
 		return nil
 	})
@@ -53,7 +54,7 @@ func runNoticeHost(t *testing.T, line operatorLine, acknowledged chan []string) 
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		families.RunNotifies(ctx, slog.New(slog.NewTextHandler(heldBack, nil)), func() []contracts.Gateway { return nil })
+		families.RunNotifies(ctx, slog.New(slog.NewTextHandler(heldBack, nil)), func() []gateway.Gateway { return nil })
 	}()
 	halt := func() {
 		stop()

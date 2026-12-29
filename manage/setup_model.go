@@ -14,6 +14,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -162,14 +164,14 @@ func startModes(available setupModules, settings map[string]string) map[string]i
 	modes := make(map[string]int)
 	for _, mod := range available.configurable() {
 		declared := mod.screen().Modes
-		index := slices.IndexFunc(declared, func(mode contracts.SetupMode) bool { return modeSaved(&mode, settings) })
+		index := slices.IndexFunc(declared, func(mode plugin.SetupMode) bool { return modeSaved(&mode, settings) })
 		modes[mod.Path] = max(index, 0)
 	}
 	return modes
 }
 
-func modeSaved(mode *contracts.SetupMode, settings map[string]string) bool {
-	return slices.ContainsFunc(mode.Fields, func(field contracts.SetupField) bool { return field.Env != "" && settings[field.Env] != "" })
+func modeSaved(mode *plugin.SetupMode, settings map[string]string) bool {
+	return slices.ContainsFunc(mode.Fields, func(field plugin.SetupField) bool { return field.Env != "" && settings[field.Env] != "" })
 }
 
 func (model *setupModel) startModules(settings map[string]string) (moduleSet, []string) {
@@ -206,7 +208,7 @@ func (model *setupModel) newFields() map[string]textinput.Model {
 	return fields
 }
 
-func (model *setupModel) mode(mod *setupModule) *contracts.SetupMode {
+func (model *setupModel) mode(mod *setupModule) *plugin.SetupMode {
 	return &mod.screen().Modes[model.modes[mod.Path]]
 }
 
@@ -519,7 +521,7 @@ func (model *setupModel) probeRequest(mod *setupModule) probeRequest {
 func (model *setupModel) probe(mod *setupModule, afterLogin bool) tea.Cmd {
 	model.probes[mod.Path] = probeResult{state: probeRunning}
 	request, input, parent, prober := model.probeRequest(mod), model.probeInput(mod), model.ctx, model.deps.prober
-	request.loginExpected = afterLogin || model.mode(mod).Form == contracts.LoginKey
+	request.loginExpected = afterLogin || model.mode(mod).Form == backend.LoginKey
 	return func() tea.Msg {
 		return probeDoneMsg{path: mod.Path, input: input, result: prober.ask(parent, request), afterLogin: afterLogin}
 	}

@@ -8,16 +8,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 type spokenSessions struct{ language string }
@@ -48,14 +48,14 @@ func commandCoordination(t *testing.T, coord *coordination.Coordinator, language
 	return commanded
 }
 
-func (c *commandedCoordination) run(t *testing.T, verb string, input contracts.Input) error {
+func (c *commandedCoordination) run(t *testing.T, verb string, input command.Input) error {
 	t.Helper()
 	_, err := c.reg.Run(authz.WithPrincipal(t.Context(), authz.SessionPrincipal("lead")), []string{nsSession, verb}, input)
 	return err
 }
 
-func delegateInput() contracts.Input {
-	return contracts.Input{Args: map[string]string{"agent": "scripter", "task": "lis"}}
+func delegateInput() command.Input {
+	return command.Input{Args: map[string]string{"agent": "scripter", "task": "lis"}}
 }
 
 func TestSessionCoordinationWarnsTheRefusalInTheLog(t *testing.T) {
@@ -63,7 +63,7 @@ func TestSessionCoordinationWarnsTheRefusalInTheLog(t *testing.T) {
 		name     string
 		refuseAt int
 		verb     string
-		input    contracts.Input
+		input    command.Input
 		want     string
 	}{
 		{
@@ -77,7 +77,7 @@ func TestSessionCoordinationWarnsTheRefusalInTheLog(t *testing.T) {
 			name:     "fanout partial failure",
 			refuseAt: 2,
 			verb:     "fanout",
-			input:    contracts.Input{Args: map[string]string{"agent": "scripter"}, Rest: []string{"lis", "écris"}},
+			input:    command.Input{Args: map[string]string{"agent": "scripter"}, Rest: []string{"lis", "écris"}},
 			want:     "session \"lead\": partial fan-out: 1 launched: coordination: create \"lead-scripter\": no room\n",
 		},
 	}
@@ -96,7 +96,7 @@ func TestSessionCoordinationWarnsTheRefusalInTheLog(t *testing.T) {
 }
 
 func TestSessionCoordinationWithoutAWiredCoordinatorIsRefused(t *testing.T) {
-	err := commandCoordination(t, nil, "en").run(t, "merge", contracts.Input{Args: map[string]string{"worker": "w"}})
+	err := commandCoordination(t, nil, "en").run(t, "merge", command.Input{Args: map[string]string{"worker": "w"}})
 	if !errors.Is(err, errCoordinationNoCoordinator) {
 		t.Fatalf("err = %v, want errCoordinationNoCoordinator", err)
 	}
@@ -143,7 +143,7 @@ type dispatchingLifecycle struct {
 	h *hub
 }
 
-func (d *dispatchingLifecycle) CreateCoordinated(ctx context.Context, spec contracts.CreateSession, vendor, model string) (contracts.Result, error) {
+func (d *dispatchingLifecycle) CreateCoordinated(ctx context.Context, spec gateway.CreateSession, vendor, model string) (contracts.Result, error) {
 	if err := d.h.presence.Reconciling(ctx, func(context.Context) error { return nil }); err != nil {
 		return contracts.Result{}, err
 	}
@@ -178,7 +178,7 @@ func TestHubDispatchSessionCoordinationAllowsCoordinatorReentry(t *testing.T) {
 func TestAReportReachesItsLeadEvenWhenTheDoneMarkCannotBeSaved(t *testing.T) {
 	world := newCoordinationWorld(&fakeLifecycle{}, leadSession(), state.Session{Name: "worker", Parent: "lead", Worktree: "/wt/worker"})
 	world.journal.doneErr = errors.New("state is read only")
-	if lead, err := world.coordinator().Report(t.Context(), contracts.ReportRequest{FromSession: "worker", Summary: "done"}); err != nil || lead != "lead" {
+	if lead, err := world.coordinator().Report(t.Context(), gateway.ReportRequest{FromSession: "worker", Summary: "done"}); err != nil || lead != "lead" {
 		t.Fatalf("report = %q, %v, want it delivered to lead", lead, err)
 	}
 	if events := world.journal.events; len(events) != 2 || events[1] != "done:worker:true" {
@@ -189,7 +189,7 @@ func TestAReportReachesItsLeadEvenWhenTheDoneMarkCannotBeSaved(t *testing.T) {
 func TestForgettingASessionEmptiesItsCohort(t *testing.T) {
 	world := newCoordinationWorld(&fakeLifecycle{}, leadSession())
 	coord := world.coordinator()
-	if _, err := coord.Seal(t.Context(), contracts.SealRequest{FromSession: "lead", Expected: 2}); err != nil {
+	if _, err := coord.Seal(t.Context(), gateway.SealRequest{FromSession: "lead", Expected: 2}); err != nil {
 		t.Fatal(err)
 	}
 	h := testHub(t, hubNeeds{cohorts: world.cohorts})

@@ -4,15 +4,14 @@ import (
 	"encoding/json"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
 
-func (c commands) declarationOf(input contracts.Input) (mcpregistry.Declaration, error) {
+func (c commands) declarationOf(input command.Input) (mcpregistry.Declaration, error) {
 	declared := mcpregistry.Declaration{
 		Name:      serverOf(input),
 		Transport: trimmed(input, paramTransport),

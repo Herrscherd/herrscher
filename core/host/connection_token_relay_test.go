@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -46,21 +48,21 @@ func (u *recordingUpstream) received() []string {
 func registerTokenKind(t *testing.T, upstream string) func() map[string]string {
 	t.Helper()
 	var handed map[string]string
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	plugin := testBackendPlugin(relayTokenKind)
-	plugin.Declaration = &contracts.BackendDeclaration{
-		Token:    contracts.TokenDeclaration{Env: relayTokenEnv, VaultPrefix: "tokkind-oauth", SetupCommand: []string{relayTokenKind, "setup-token"}},
-		Gateway:  contracts.GatewayEnv{BaseURLEnv: relayBaseURLEnv, Provider: "tokkind-pool", Auth: contracts.GatewayAuthBearer},
-		Upstream: contracts.UpstreamDeclaration{BaseURL: upstream, Auth: contracts.GatewayAuthBearer},
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
+	declared := testBackendPlugin(relayTokenKind)
+	declared.Declaration = &backend.Declaration{
+		Token:    backend.TokenDeclaration{Env: relayTokenEnv, VaultPrefix: "tokkind-oauth", SetupCommand: []string{relayTokenKind, "setup-token"}},
+		Gateway:  backend.GatewayEnv{BaseURLEnv: relayBaseURLEnv, Provider: "tokkind-pool", Auth: backend.GatewayAuthBearer},
+		Upstream: backend.UpstreamDeclaration{BaseURL: upstream, Auth: backend.GatewayAuthBearer},
 	}
-	plugin.Backend = func(_ context.Context, cfg contracts.PluginConfig) (contracts.Backend, error) {
-		handed = contracts.ParseEnvSetting(cfg.Get("env"))
+	declared.Backend = func(_ context.Context, cfg contracts.PluginConfig) (backend.Backend, error) {
+		handed = backend.ParseEnvSetting(cfg.Get("env"))
 		return seedBackend{}, nil
 	}
-	contracts.Default.Register(plugin)
-	backendfixture.DeclarePool(&contracts.Default, backendfixture.Provider, contracts.UpstreamDeclaration{BaseURL: "https://api.testpool.example", Auth: contracts.GatewayAuthBearer})
+	plugin.Default.Register(declared)
+	backendfixture.DeclarePool(&plugin.Default, backendfixture.Provider, backend.UpstreamDeclaration{BaseURL: "https://api.testpool.example", Auth: backend.GatewayAuthBearer})
 	return func() map[string]string { return handed }
 }
 
@@ -91,12 +93,12 @@ func TestConnectionTokenRouteEndsWhenTheConnectionIsRemoved(t *testing.T) {
 	proxy := relayTestProxy(t)
 	leases := relay.New(proxy, nil)
 	req := agentlaunch.Request{Vendor: relayTokenKind, Connection: relayConnection, AccountRoot: fx.accounts, Keys: proxy, Session: "s1", Person: authz.LocalPersonID, Holder: fx.standing()}
-	backend, err := agentlaunch.Build(t.Context(), clitext.NewMessages(), req)
+	engine, err := agentlaunch.Build(t.Context(), clitext.NewMessages(), req)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
 	t.Cleanup(func() {
-		if closeErr := backend.Close(); closeErr != nil {
+		if closeErr := engine.Close(); closeErr != nil {
 			t.Errorf("close the backend: %v", closeErr)
 		}
 	})

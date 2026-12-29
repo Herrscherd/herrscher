@@ -8,7 +8,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
@@ -64,7 +65,7 @@ func TestTheSettingsLeavesRunWhereTheyAreCalledAndOnlySetWrites(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, args := range [][]string{settingsDescribe(), settingsGet(), settingsSet()} {
 		routing := mountedRoute(t, reg, args[:2])
-		if routing.writes != (args[1] == "set") || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+		if routing.writes != (args[1] == "set") || routing.daemon != command.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked run where it is called, writing only for set", args[:2], routing)
 		}
 	}
@@ -98,7 +99,7 @@ func TestNoSessionNorStewardReadsOrSetsAPluginSettingEvenByApproval(t *testing.T
 func TestASessionSettingAPluginSettingThroughTheHubWritesNothing(t *testing.T) {
 	envFile := useEnvState(t)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	mountSettingsAt(t, reg, envFile, offlineLine{}, contracts.Plugin{Manifest: contracts.Manifest{
+	mountSettingsAt(t, reg, envFile, offlineLine{}, plugin.Plugin{Manifest: contracts.Manifest{
 		Kind:   "fixture",
 		Config: []contracts.Setting{{Key: "port", Env: "HERRSCHER_FIXTURE_PORT", Kind: contracts.SettingNumber}},
 	}})

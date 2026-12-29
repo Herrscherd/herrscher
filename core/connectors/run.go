@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 // InlineBytes is the largest stream a call returns as text, when it names no local sink.
@@ -22,7 +23,7 @@ const InlineBytes = 1 << 20
 // itself.
 type Result struct {
 	Target  contracts.ConnectorName
-	Paths   map[string]contracts.ScopedPath
+	Paths   map[string]connector.ScopedPath
 	Data    json.RawMessage
 	Meta    json.RawMessage
 	Text    string
@@ -56,7 +57,7 @@ func (s Service) Run(ctx context.Context, caller Caller, request Request) (Resul
 	}
 	result, err = s.runCall(ctx, caller, admitted, request, result)
 	entry.Bytes = result.Bytes
-	if err != nil && admitted.changes() && errors.Is(err, contracts.ErrConnectorUnsent) {
+	if err != nil && admitted.changes() && errors.Is(err, connector.ErrUnsent) {
 		entry.Outcome = OutcomeUnsent
 	}
 	if finishErr := s.finish(ctx, caller, entry, err); finishErr != nil {
@@ -70,9 +71,9 @@ func (s Service) scopesAnswer(admitted admission, result Result) (Result, error)
 	if err != nil {
 		return Result{}, err
 	}
-	scopes := make([]contracts.ConnectorScope, 0, len(folders))
+	scopes := make([]connector.Scope, 0, len(folders))
 	for _, folder := range folders {
-		scopes = append(scopes, contracts.ConnectorScope{Path: folder.String(), Name: folder.String(), IsDir: true})
+		scopes = append(scopes, connector.Scope{Path: folder.String(), Name: folder.String(), IsDir: true})
 	}
 	raw, err := json.Marshal(scopes)
 	if err != nil {
@@ -82,7 +83,7 @@ func (s Service) scopesAnswer(admitted admission, result Result) (Result, error)
 	return result, nil
 }
 
-func (s Service) build(ctx context.Context, instance Instance) (*contracts.ConnectorInstance, error) {
+func (s Service) build(ctx context.Context, instance Instance) (*connector.Instance, error) {
 	config, secrets, err := s.inputsOf(instance)
 	if err != nil {
 		return nil, err
@@ -90,14 +91,14 @@ func (s Service) build(ctx context.Context, instance Instance) (*contracts.Conne
 	return s.connector.Build(ctx, config, secrets)
 }
 
-func (s Service) inputsOf(instance Instance) (contracts.ConnectorConfig, contracts.ConnectorSecrets, error) {
+func (s Service) inputsOf(instance Instance) (connector.Config, connector.Secrets, error) {
 	config, err := instance.config(s.catalog.dir)
 	if err != nil {
-		return contracts.ConnectorConfig{}, nil, err
+		return connector.Config{}, nil, err
 	}
 	secrets, err := s.secretsFor(instance)
 	if err != nil {
-		return contracts.ConnectorConfig{}, nil, err
+		return connector.Config{}, nil, err
 	}
 	config.Peers = s.peerResolver(config.Settings)
 	return config, secrets, nil
@@ -157,9 +158,9 @@ func encoded(value any) json.RawMessage {
 	return raw
 }
 
-func (s Service) operationCall(admitted admission, request Request) contracts.OperationCall {
+func (s Service) operationCall(admitted admission, request Request) connector.OperationCall {
 	occupations, capped := s.occupations(admitted.spec, request)
-	return contracts.OperationCall{
+	return connector.OperationCall{
 		Target:            admitted.target,
 		Paths:             admitted.paths,
 		Values:            declaredValues(admitted.spec, request),
@@ -169,10 +170,10 @@ func (s Service) operationCall(admitted admission, request Request) contracts.Op
 	}
 }
 
-func declaredValues(spec contracts.OperationSpec, request Request) map[string]string {
+func declaredValues(spec connector.OperationSpec, request Request) map[string]string {
 	values := make(map[string]string)
 	for _, param := range spec.Params {
-		if value, given := request.Values[param.Name]; given && param.Role == contracts.ParamValue {
+		if value, given := request.Values[param.Name]; given && param.Role == connector.ParamValue {
 			values[param.Name] = value
 		}
 	}
@@ -194,11 +195,11 @@ func (o *openedSources) close() {
 	}
 }
 
-func (s Service) openSources(caller Caller, spec contracts.OperationSpec, request Request, call *contracts.OperationCall) (*openedSources, error) {
+func (s Service) openSources(caller Caller, spec connector.OperationSpec, request Request, call *connector.OperationCall) (*openedSources, error) {
 	opened := &openedSources{}
 	for _, param := range spec.Params {
 		raw := request.Local[param.Name]
-		if param.Role != contracts.ParamLocalSource || raw == "" {
+		if param.Role != connector.ParamLocalSource || raw == "" {
 			continue
 		}
 		root, name, err := s.localRoot(caller, raw)
@@ -212,7 +213,7 @@ func (s Service) openSources(caller Caller, spec contracts.OperationSpec, reques
 		}
 		opened.files = append(opened.files, file)
 		if size > spec.MaxBytes {
-			return opened, contracts.ErrConnectorTooLarge
+			return opened, connector.ErrTooLarge
 		}
 		if call.Sources == nil {
 			call.Sources, call.SourceSizes = make(map[string]io.Reader), make(map[string]int64)
@@ -266,13 +267,13 @@ func (s Service) streamInto(ctx context.Context, admitted admission, request Req
 		return 0, err
 	}
 	if output.Stream == nil {
-		return 0, contracts.ErrUndeclaredStream
+		return 0, connector.ErrUndeclaredStream
 	}
 	copied, err := io.Copy(staging, output.Stream)
 	return copied, errors.Join(err, output.Stream.Close())
 }
 
-func closeInstance(instance *contracts.ConnectorInstance) {
+func closeInstance(instance *connector.Instance) {
 	if err := instance.Close(); err != nil {
 		slog.Warn("close connector instance", "instance", instance.Name().String(), "err", err)
 	}

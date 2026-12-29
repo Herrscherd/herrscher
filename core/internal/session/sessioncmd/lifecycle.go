@@ -8,8 +8,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -43,11 +43,11 @@ type LifecycleNeeds struct {
 	WriteLimit time.Duration
 }
 
-type leafNamer func(text string) contracts.Name
+type leafNamer func(text string) command.Name
 
-func namedLeaves(build func(name leafNamer) []contracts.Command) ([]contracts.Command, error) {
+func namedLeaves(build func(name leafNamer) []command.Command) ([]command.Command, error) {
 	var failures []error
-	commands := build(func(text string) contracts.Name { return cli.TreeName(text, &failures) })
+	commands := build(func(text string) command.Name { return cli.TreeName(text, &failures) })
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)
 	}
@@ -55,43 +55,43 @@ func namedLeaves(build func(name leafNamer) []contracts.Command) ([]contracts.Co
 }
 
 // LifecycleCommands returns the commands that open, close, archive, resume, relaunch and switch a session.
-func LifecycleCommands(needs LifecycleNeeds) ([]contracts.Command, error) {
-	return namedLeaves(func(name leafNamer) []contracts.Command {
-		return []contracts.Command{
+func LifecycleCommands(needs LifecycleNeeds) ([]command.Command, error) {
+	return namedLeaves(func(name leafNamer) []command.Command {
+		return []command.Command{
 			createLeaf(name("create"), needs),
-			contracts.Leaf(name("close"), contracts.EffectWrite, needs.close).
+			command.Leaf(name("close"), contracts.EffectWrite, needs.close).
 				Bound(lifecycle.RoomWait+workplace.CloneTimeout+lifecycle.StopGrace).
-				Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).
+				Role(contracts.RoleOperator).Sessions(command.SessionAll).Stewards(command.SessionAll).
 				Access(authz.SessionResource).Lifecycle(true).Unnamed(true).SessionParam(paramName).
 				Param(paramName, clitext.CmdParamSessionName, true).
 				Param(paramForce, clitext.CmdParamSessionCloseForce, false),
-			contracts.Leaf(name("archive"), contracts.EffectWrite, needs.archive).
+			command.Leaf(name("archive"), contracts.EffectWrite, needs.archive).
 				Bound(lifecycle.RoomWait+lifecycle.StopGrace).
-				Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).
+				Role(contracts.RoleOperator).Sessions(command.SessionAll).Stewards(command.SessionAll).
 				Access(authz.SessionResource).Lifecycle(true).Unnamed(true).SessionParam(paramName).
 				Param(paramName, clitext.CmdParamSessionName, true),
-			contracts.Leaf(name("resume"), contracts.EffectWrite, needs.resume).
+			command.Leaf(name("resume"), contracts.EffectWrite, needs.resume).
 				Bound(lifecycle.RoomWait+lifecycle.StopGrace).
-				Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).
+				Role(contracts.RoleOperator).Sessions(command.SessionAsks).Stewards(command.SessionAll).
 				Access(authz.SessionResource).SessionParam(paramName).
 				Param(paramName, clitext.CmdParamSessionName, true),
-			contracts.Leaf(name("relaunch"), contracts.EffectWrite, needs.relaunch).
+			command.Leaf(name("relaunch"), contracts.EffectWrite, needs.relaunch).
 				Bound(needs.WriteLimit).
-				Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).
+				Role(contracts.RoleOperator).Sessions(command.SessionAsks).Stewards(command.SessionAll).
 				Access(authz.SessionResource).SessionParam(paramName).
 				Param(paramName, clitext.CmdParamSessionName, true),
-			contracts.Leaf(name("switch"), contracts.EffectAdmin, needs.switchBackend).
+			command.Leaf(name("switch"), contracts.EffectAdmin, needs.switchBackend).
 				Bound(needs.WriteLimit).
-				Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).
+				Role(contracts.RoleOperator).Sessions(command.SessionAsks).Stewards(command.SessionAll).
 				Access(authz.SessionResource).SessionParam(paramName).
 				Param(paramName, clitext.CmdParamSessionName, true).
 				Param(paramVendor, clitext.CmdParamSessionSwitchVendor, true).
 				Param(paramCmd, clitext.CmdParamSessionSwitchCmd, true).CommandLine().
 				Param(paramModel, clitext.CmdParamSessionSwitchModel, false).
 				Param(paramHandoff, clitext.CmdParamSessionSwitchHandoff, false),
-			contracts.Leaf(name("effort"), contracts.EffectAdmin, needs.effort).
+			command.Leaf(name("effort"), contracts.EffectAdmin, needs.effort).
 				Bound(needs.WriteLimit).
-				Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).
+				Role(contracts.RoleOperator).Sessions(command.SessionAsks).Stewards(command.SessionAll).
 				Access(authz.SessionResource).SessionParam(paramName).
 				Param(paramName, clitext.CmdParamSessionName, true).
 				Param(paramEffort, clitext.CmdParamSessionEffortLevel, true),
@@ -100,16 +100,16 @@ func LifecycleCommands(needs LifecycleNeeds) ([]contracts.Command, error) {
 }
 
 // SettingCommands returns the commands that change the project, the name and the approval mode of a session.
-func SettingCommands(needs LifecycleNeeds) ([]contracts.Command, error) {
-	return namedLeaves(func(name leafNamer) []contracts.Command {
-		return []contracts.Command{
-			contracts.Leaf(name("set-project"), contracts.EffectWrite, needs.setProject).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
+func SettingCommands(needs LifecycleNeeds) ([]command.Command, error) {
+	return namedLeaves(func(name leafNamer) []command.Command {
+		return []command.Command{
+			command.Leaf(name("set-project"), contracts.EffectWrite, needs.setProject).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 				Param(paramName, clitext.CmdParamSessionSetProjectName, true).
 				Param(paramProject, clitext.CmdParamSessionSetProjectProject, true),
-			contracts.Leaf(name("rename"), contracts.EffectWrite, needs.rename).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
+			command.Leaf(name("rename"), contracts.EffectWrite, needs.rename).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 				Param(paramName, clitext.CmdParamSessionName, true).
 				Param(paramTo, clitext.CmdParamSessionRenameTo, true),
-			contracts.Leaf(name("set-mode"), contracts.EffectAdmin, needs.setMode).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
+			command.Leaf(name("set-mode"), contracts.EffectAdmin, needs.setMode).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 				Bound(needs.WriteLimit).HumanDecides(decidesByPerson).
 				Param(paramName, clitext.CmdParamSessionName, true).
 				Param(paramMode, clitext.CmdParamSessionSetModeMode, true),
@@ -122,10 +122,10 @@ func decidesByPerson([]string) bool {
 }
 
 // OpenProject returns the command that gives a session without a project the folder of one, under the name that name gives it.
-func OpenProject(name func(verb string) contracts.Name, needs LifecycleNeeds) contracts.LeafNode {
-	return contracts.Leaf(name("open-project"), contracts.EffectWrite, needs.openProject).
+func OpenProject(name func(verb string) command.Name, needs LifecycleNeeds) command.LeafNode {
+	return command.Leaf(name("open-project"), contracts.EffectWrite, needs.openProject).
 		Bound(workplace.CloneTimeout+lifecycle.StopGrace).Role(contracts.RoleOperator).Access(authz.SessionResource).
-		Sessions(contracts.SessionOwn).Stewards(contracts.SessionOwn).Unnamed(true).SessionParam(paramName).
+		Sessions(command.SessionOwn).Stewards(command.SessionOwn).Unnamed(true).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionOpenProjectName, true).
 		Param(paramProject, clitext.CmdParamSessionSetProjectProject, true).
 		Param(paramRepo, clitext.CmdParamSessionCreateRepo, false).
@@ -144,7 +144,7 @@ func quoted(value string) string {
 	return fmt.Sprintf("%#q", value)
 }
 
-func (n LifecycleNeeds) close(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n LifecycleNeeds) close(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, given := input.Lookup(paramName)
 	if !given {
 		return contracts.Result{}, errMissingName
@@ -178,7 +178,7 @@ func (n LifecycleNeeds) setAsideNote(session string, count int) string {
 	return "\n" + n.text(clitext.SessionProjectionSetAside, clitext.Params{clitext.ParamName: quoted(session), clitext.ParamCount: count})
 }
 
-func (n LifecycleNeeds) archive(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n LifecycleNeeds) archive(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, given := input.Lookup(paramName)
 	if !given {
 		return contracts.Result{}, errMissingName
@@ -194,7 +194,7 @@ func (n LifecycleNeeds) archive(ctx context.Context, input contracts.Input) (con
 	return contracts.DataResult(n.text(clitext.SessionArchived, clitext.Params{clitext.ParamName: name}) + note), nil
 }
 
-func (n LifecycleNeeds) resume(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n LifecycleNeeds) resume(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, given := input.Lookup(paramName)
 	if !given {
 		return contracts.Result{}, errMissingName
@@ -205,7 +205,7 @@ func (n LifecycleNeeds) resume(ctx context.Context, input contracts.Input) (cont
 	return contracts.DataResult(n.text(clitext.SessionResumed, clitext.Params{clitext.ParamName: name})), nil
 }
 
-func (n LifecycleNeeds) rename(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n LifecycleNeeds) rename(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, given := input.Lookup(paramName)
 	if !given {
 		return contracts.Result{}, errMissingName
@@ -248,7 +248,7 @@ type relaunchedView struct {
 	ResumesConversation bool   `json:"resumesConversation"`
 }
 
-func (n LifecycleNeeds) relaunch(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (n LifecycleNeeds) relaunch(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, given := input.Lookup(paramName)
 	if !given {
 		return contracts.Result{}, errMissingName

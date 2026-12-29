@@ -10,11 +10,12 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 func TestPullRequestEnumsRoundTripEveryValue(t *testing.T) {
 	for _, state := range contracts.PullRequestStates() {
-		for merge := contracts.MergeStateUnknown; knownMergeState(merge); merge++ {
+		for merge := forge.MergeStateUnknown; knownMergeState(merge); merge++ {
 			for _, checks := range []contracts.ChecksState{contracts.ChecksUnknown, contracts.ChecksNone, contracts.ChecksPending, contracts.ChecksPassed, contracts.ChecksFailed, contracts.ChecksActionRequired} {
 				session := Session{Name: "main", PullRequest: 7, PullRequestState: state, PullRequestMerge: merge, PullRequestChecks: checks}
 				buf, err := json.Marshal(session)
@@ -30,7 +31,7 @@ func TestPullRequestEnumsRoundTripEveryValue(t *testing.T) {
 }
 
 func TestPullRequestEnumsAreStoredAsText(t *testing.T) {
-	session := Session{Name: "main", PullRequest: 7, PullRequestState: contracts.PullRequestMerged, PullRequestMerge: contracts.MergeStateBlocked, PullRequestChecks: contracts.ChecksActionRequired}
+	session := Session{Name: "main", PullRequest: 7, PullRequestState: contracts.PullRequestMerged, PullRequestMerge: forge.MergeStateBlocked, PullRequestChecks: contracts.ChecksActionRequired}
 	buf, err := json.Marshal(session)
 	must(t, err)
 	for _, want := range []string{`"pullRequestState":"merged"`, `"pullRequestMerge":"blocked"`, `"pullRequestChecks":"action_required"`} {
@@ -50,7 +51,7 @@ func TestSessionWithoutPullRequestEnumsReadsUnknown(t *testing.T) {
 	if !ok {
 		t.Fatal("session did not load")
 	}
-	if got.PullRequestState != 0 || got.PullRequestMerge != contracts.MergeStateUnknown || got.PullRequestChecks != contracts.ChecksUnknown {
+	if got.PullRequestState != 0 || got.PullRequestMerge != forge.MergeStateUnknown || got.PullRequestChecks != contracts.ChecksUnknown {
 		t.Fatalf("absent enums read as %v/%v/%v, want the unknown zero values", got.PullRequestState, got.PullRequestMerge, got.PullRequestChecks)
 	}
 }
@@ -71,7 +72,7 @@ func TestUnrecognisedEnumTextReadsUnknownAndWarns(t *testing.T) {
 	if got.PullRequest != 42 || got.PullRequestURL != "u" {
 		t.Fatalf("session fields beside the unknown text = %d %q, want 42 and u", got.PullRequest, got.PullRequestURL)
 	}
-	if got.PullRequestState != 0 || got.PullRequestMerge != contracts.MergeStateUnknown || got.PullRequestChecks != contracts.ChecksUnknown {
+	if got.PullRequestState != 0 || got.PullRequestMerge != forge.MergeStateUnknown || got.PullRequestChecks != contracts.ChecksUnknown {
 		t.Fatalf("unknown text read as %v/%v/%v, want the unknown zero values", got.PullRequestState, got.PullRequestMerge, got.PullRequestChecks)
 	}
 	for _, value := range []string{"reopened", "sideways", "maybe"} {
@@ -91,7 +92,7 @@ func TestSessionWrittenByMasterWithIntegersLoads(t *testing.T) {
 	if !ok {
 		t.Fatal("session written with integers did not load")
 	}
-	if got.PullRequestState != contracts.PullRequestClosed || got.PullRequestMerge != contracts.MergeStateClean || got.PullRequestChecks != contracts.ChecksPassed {
+	if got.PullRequestState != contracts.PullRequestClosed || got.PullRequestMerge != forge.MergeStateClean || got.PullRequestChecks != contracts.ChecksPassed {
 		t.Fatalf("integers 2/1/3 read as %v/%v/%v, want closed/clean/passed", got.PullRequestState, got.PullRequestMerge, got.PullRequestChecks)
 	}
 	if got.PullRequest != 7 || got.PullRequestURL != "u" {
@@ -112,7 +113,7 @@ func TestOutOfRangeIntegersReadUnknownAndWarn(t *testing.T) {
 	if !ok {
 		t.Fatal("session with out-of-range integers did not load")
 	}
-	if got.PullRequestState != 0 || got.PullRequestMerge != contracts.MergeStateUnknown || got.PullRequestChecks != contracts.ChecksUnknown {
+	if got.PullRequestState != 0 || got.PullRequestMerge != forge.MergeStateUnknown || got.PullRequestChecks != contracts.ChecksUnknown {
 		t.Fatalf("out-of-range integers read as %v/%v/%v, want the unknown zero values", got.PullRequestState, got.PullRequestMerge, got.PullRequestChecks)
 	}
 	for _, value := range []string{"9", "42", "-1"} {

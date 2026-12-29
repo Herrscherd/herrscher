@@ -3,7 +3,7 @@ package connectors
 import (
 	"fmt"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -100,4 +100,4 @@ type unsentError struct {
 
 func (e *unsentError) Error() string { return e.cause.Error() }
 
-func (e *unsentError) Unwrap() []error { return []error{e.cause, contracts.ErrConnectorUnsent} }
+func (e *unsentError) Unwrap() []error { return []error{e.cause, connector.ErrUnsent} }

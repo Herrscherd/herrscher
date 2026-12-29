@@ -9,17 +9,15 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/terminalcmd"
-
 	tea "github.com/charmbracelet/bubbletea"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/statedir"
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
@@ -59,13 +57,13 @@ func sectionList(available setupModules) string {
 // rebuilds. An optional section name opens that screen directly; an existing
 // settings file opens the dashboard. With --yes or a stack parameter it composes the
 // stack without prompting, which is the path for scripts.
-func SetupRun(ctx context.Context, messages *clitext.Messages, input contracts.Input) int {
+func SetupRun(ctx context.Context, messages *clitext.Messages, input command.Input) int {
 	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
 	terminal := isTerminal(os.Stdin) && isTerminal(os.Stdout)
 	return errwriter.Finish(setupHost(ctx, messages, availableModules(), out, errOut, terminal, input), out, errOut)
 }
 
-func setupHost(ctx context.Context, messages *clitext.Messages, available setupModules, out, errOut *errwriter.Writer, terminal bool, input contracts.Input) int {
+func setupHost(ctx context.Context, messages *clitext.Messages, available setupModules, out, errOut *errwriter.Writer, terminal bool, input command.Input) int {
 	if input.Bool(terminalcmd.ListParam) {
 		writeCatalog(messages, out, available)
 		return 0
@@ -98,7 +96,7 @@ func setupHost(ctx context.Context, messages *clitext.Messages, available setupM
 	return runSetup(ctx, messages, errOut, deps, screen)
 }
 
-func setupChoices(available setupModules, input contracts.Input) map[string]string {
+func setupChoices(available setupModules, input command.Input) map[string]string {
 	choices := make(map[string]string, len(categories()))
 	for _, cat := range categories() {
 		choices[cat] = available.recommendedKind(cat)
@@ -109,7 +107,7 @@ func setupChoices(available setupModules, input contracts.Input) map[string]stri
 	return choices
 }
 
-func withModules(input contracts.Input) []string {
+func withModules(input command.Input) []string {
 	var modules []string
 	for _, module := range strings.Split(input.Get(terminalcmd.WithParam), ",") {
 		if module = strings.TrimSpace(module); module != "" {
@@ -119,7 +117,7 @@ func withModules(input contracts.Input) []string {
 	return modules
 }
 
-func checkSetupMode(messages *clitext.Messages, input contracts.Input, stack bool) error {
+func checkSetupMode(messages *clitext.Messages, input command.Input, stack bool) error {
 	if stack {
 		if len(input.Rest) > 0 {
 			return failure(messages, errStackTakesNoSection, clitext.SetupStackTakesNoSection, clitext.Params{clitext.ParamName: input.Rest[0]})

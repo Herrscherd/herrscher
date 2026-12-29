@@ -4,8 +4,7 @@ import (
 	"errors"
 	"slices"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/checkpointcmd"
@@ -18,7 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func sessionRepoCommands(messages *clitext.Messages, lang languageSource, store *state.State, rewinds *rewind.Desk, shown *backstage.Reader) ([]contracts.Command, error) {
+func sessionRepoCommands(messages *clitext.Messages, lang languageSource, store *state.State, rewinds *rewind.Desk, shown *backstage.Reader) ([]command.Command, error) {
 	checkpoints, err := checkpointcmd.SessionCommands(checkpointcmd.Needs{
 		Messages:    messages,
 		Desk:        rewinds,
@@ -48,10 +47,10 @@ func sessionRepoCommands(messages *clitext.Messages, lang languageSource, store 
 		return nil, err
 	}
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
+	name := func(text string) command.Name { return cli.TreeName(text, &failures) }
 	told := sessioncmd.Backstage(name, shown)
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)
 	}
-	return slices.Concat(checkouts, reviewed, []contracts.Command{told}, checkpoints), nil
+	return slices.Concat(checkouts, reviewed, []command.Command{told}, checkpoints), nil
 }

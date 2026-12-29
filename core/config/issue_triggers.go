@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 // DefaultIssuePeriod is how often a repository with issue triggers is read when its period is unset.
@@ -64,7 +64,7 @@ func repairIssueTriggers(cfg *Config) []IgnoredValue {
 }
 
 func validateIssueTrigger(repo string, trigger IssueTriggerConfig) error {
-	if _, err := contracts.ParseRepoRef(repo); err != nil {
+	if _, err := forge.ParseRepoRef(repo); err != nil {
 		return fmt.Errorf("%w: %q", ErrIssueTriggerRepo, repo)
 	}
 	if len(trigger.Labels) == 0 && len(trigger.Mentions) == 0 {
@@ -93,7 +93,7 @@ func validateIssueLabels(repo string, labels []string) error {
 
 func validateIssueMentions(repo string, mentions []string) error {
 	for _, mention := range mentions {
-		if _, err := contracts.ParseForgeLogin(strings.TrimSpace(mention)); err != nil {
+		if _, err := forge.ParseLogin(strings.TrimSpace(mention)); err != nil {
 			return fmt.Errorf("%w: %q", ErrIssueTriggerMention, repo)
 		}
 	}

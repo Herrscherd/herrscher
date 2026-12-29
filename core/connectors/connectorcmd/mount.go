@@ -6,8 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
@@ -40,7 +39,7 @@ func mountOne(reg *cli.Registry, needs Needs) (*Commands, error) {
 	if err != nil {
 		return nil, err
 	}
-	if refused := reg.Mount(contracts.Native(), commands.Node()); refused != nil {
+	if refused := reg.Mount(command.Native(), commands.Node()); refused != nil {
 		return nil, refused
 	}
 	reg.MarkCatalogFamily(commands.family)
@@ -66,7 +65,7 @@ func (m *Mounted) owner(path []string) (*Commands, bool) {
 }
 
 // Subject names what a call at path acts on, and false when path is none of these commands.
-func (m *Mounted) Subject(path []string, input contracts.Input) (string, bool) {
+func (m *Mounted) Subject(path []string, input command.Input) (string, bool) {
 	commands, owned := m.owner(path)
 	if !owned {
 		return "", false
@@ -75,7 +74,7 @@ func (m *Mounted) Subject(path []string, input contracts.Input) (string, bool) {
 }
 
 // Guard refuses a call of session as Commands.Guard does, and reports whether path is one of these commands.
-func (m *Mounted) Guard(ctx context.Context, session string, path []string, input contracts.Input, args []string) (bool, error) {
+func (m *Mounted) Guard(ctx context.Context, session string, path []string, input command.Input, args []string) (bool, error) {
 	commands, owned := m.owner(path)
 	if !owned {
 		return false, nil

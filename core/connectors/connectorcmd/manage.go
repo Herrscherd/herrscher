@@ -5,12 +5,13 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 )
 
-func (c *Commands) grant(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c *Commands) grant(ctx context.Context, input command.Input) (contracts.Result, error) {
 	instance, err := c.instanceOf(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -32,7 +33,7 @@ func (c *Commands) grant(ctx context.Context, input contracts.Input) (contracts.
 	return contracts.DataResult(c.text(ctx, clitext.HostConnectorGranted, clitext.Params{clitext.ParamInstance: instance, clitext.ParamAgent: named, clitext.ParamAccess: access.String()})), nil
 }
 
-func (c *Commands) prune(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c *Commands) prune(ctx context.Context, input command.Input) (contracts.Result, error) {
 	session := strings.TrimSpace(input.Get(paramSession))
 	var removal connectors.Removal
 	var err error
@@ -50,7 +51,7 @@ func (c *Commands) prune(ctx context.Context, input contracts.Input) (contracts.
 	return contracts.DataResult(c.text(ctx, clitext.HostConnectorPruned, clitext.Params{clitext.ParamCount: removal.Files, clitext.ParamBytes: removal.Bytes})), nil
 }
 
-func (c *Commands) remove(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c *Commands) remove(ctx context.Context, input command.Input) (contracts.Result, error) {
 	instance, err := c.instanceOf(input)
 	if err != nil {
 		return contracts.Result{}, err

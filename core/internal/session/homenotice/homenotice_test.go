@@ -10,16 +10,18 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/session/homenotice"
 )
 
-type channels struct{ contracts.ChannelAdmin }
+type channels struct{ gateway.ChannelAdmin }
 
 type muteGateway struct {
-	contracts.Gateway
+	gateway.Gateway
 
 	kind string
 }
@@ -61,7 +63,7 @@ func (g *stalledGateway) Notify(ctx context.Context, _ contracts.Conversation, _
 }
 
 type bench struct {
-	running   []contracts.GatewaySet
+	running   []plugin.GatewaySet
 	holds     func(contracts.Notice) bool
 	announced []string
 	log       strings.Builder
@@ -90,7 +92,7 @@ func forum() home.Ref { return home.Ref{ID: "home", Type: home.Forum} }
 
 func TestANoticeReachesTheGatewayOfTheHomeInTheLanguageOfTheSession(t *testing.T) {
 	chat := gatewayCalled("chat")
-	desk := bench{running: []contracts.GatewaySet{{Gateway: chat, Admin: channels{}}}}
+	desk := bench{running: []plugin.GatewaySet{{Gateway: chat, Admin: channels{}}}}
 	desk.tell(t.Context(), forum())
 	want := []shown{{conversation: contracts.Conversation{Gateway: "chat", ID: "chan-1"}, lang: i18n.English, code: contracts.CodeAccountFallback}}
 	if !slices.Equal(chat.shown, want) {
@@ -120,7 +122,7 @@ func TestANoticeGoesToTheOnlyGatewayThatServesItsConversation(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			chat, wireless := gatewayCalled("chat"), gatewayCalled("wireless")
-			desk := bench{running: []contracts.GatewaySet{{Gateway: chat, Admin: channels{}}, {Gateway: wireless}}}
+			desk := bench{running: []plugin.GatewaySet{{Gateway: chat, Admin: channels{}}, {Gateway: wireless}}}
 			desk.tell(t.Context(), tc.under, tc.gateways...)
 			if len(chat.shown) != tc.chat || len(wireless.shown) != tc.wireless {
 				t.Fatalf("chat got %d and wireless %d, want %d and %d", len(chat.shown), len(wireless.shown), tc.chat, tc.wireless)
@@ -137,7 +139,7 @@ func TestANoticeGoesToTheOnlyGatewayThatServesItsConversation(t *testing.T) {
 
 func TestAHeldNoticeIsAnnouncedAndNotShown(t *testing.T) {
 	chat := gatewayCalled("chat")
-	desk := bench{running: []contracts.GatewaySet{{Gateway: chat, Admin: channels{}}}, holds: func(contracts.Notice) bool { return true }}
+	desk := bench{running: []plugin.GatewaySet{{Gateway: chat, Admin: channels{}}}, holds: func(contracts.Notice) bool { return true }}
 	desk.tell(t.Context(), forum())
 	if len(chat.shown) != 0 || len(desk.announced) != 1 {
 		t.Fatalf("shown %d, announced %d, want the notice announced only", len(chat.shown), len(desk.announced))
@@ -145,7 +147,7 @@ func TestAHeldNoticeIsAnnouncedAndNotShown(t *testing.T) {
 }
 
 func TestAGatewayThatShowsNoNoticeIsLogged(t *testing.T) {
-	desk := bench{running: []contracts.GatewaySet{{Gateway: muteGateway{kind: "chat"}, Admin: channels{}}}}
+	desk := bench{running: []plugin.GatewaySet{{Gateway: muteGateway{kind: "chat"}, Admin: channels{}}}}
 	desk.tell(t.Context(), forum())
 	if !strings.Contains(desk.log.String(), "gateway has no notice sink") {
 		t.Fatalf("log %q, want the gateway without notices named", desk.log.String())
@@ -162,8 +164,8 @@ func TestWithoutAGatewayNothingIsLogged(t *testing.T) {
 
 func TestANoticeTheGatewayPostedAsTextCountsAsShown(t *testing.T) {
 	chat := gatewayCalled("chat")
-	chat.refusal = contracts.ErrNoticeFallbackPosted
-	desk := bench{running: []contracts.GatewaySet{{Gateway: chat, Admin: channels{}}}}
+	chat.refusal = gateway.ErrNoticeFallbackPosted
+	desk := bench{running: []plugin.GatewaySet{{Gateway: chat, Admin: channels{}}}}
 	desk.tell(t.Context(), forum())
 	if len(chat.shown) != 1 || desk.log.String() != "" {
 		t.Fatalf("shown %d times, log %q, want one notice and no complaint", len(chat.shown), desk.log.String())
@@ -173,7 +175,7 @@ func TestANoticeTheGatewayPostedAsTextCountsAsShown(t *testing.T) {
 func TestAStalledGatewayHoldsNeitherTheCallerNorTheStopForLong(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		stalled := &stalledGateway{muteGateway: muteGateway{kind: "chat"}}
-		desk := bench{running: []contracts.GatewaySet{{Gateway: stalled, Admin: channels{}}}}
+		desk := bench{running: []plugin.GatewaySet{{Gateway: stalled, Admin: channels{}}}}
 		teller := desk.teller()
 		ctx, cancel := context.WithCancel(t.Context())
 		started := time.Now()

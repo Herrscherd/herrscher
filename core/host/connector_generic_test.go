@@ -13,6 +13,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
@@ -26,40 +28,40 @@ type memoryNotes struct {
 	texts map[string]string
 }
 
-func notesConnector(store *memoryNotes) *contracts.Connector {
-	target := contracts.OperationParam{Name: "book", Help: "notes.param.book", Role: contracts.ParamTarget, Required: true}
-	key := contracts.OperationParam{Name: "key", Help: "notes.param.key", Role: contracts.ParamScopedPath, Required: true}
-	text := contracts.OperationParam{Name: "text", Help: "notes.param.text", Role: contracts.ParamValue, Required: true}
-	return contracts.NewConnector(
+func notesConnector(store *memoryNotes) *connector.Connector {
+	target := connector.OperationParam{Name: "book", Help: "notes.param.book", Role: connector.ParamTarget, Required: true}
+	key := connector.OperationParam{Name: "key", Help: "notes.param.key", Role: connector.ParamScopedPath, Required: true}
+	text := connector.OperationParam{Name: "text", Help: "notes.param.text", Role: connector.ParamValue, Required: true}
+	return connector.New(
 		"notes",
-		[]contracts.ConnectorKind{{Name: "memory", Help: "notes.kind.memory"}},
-		func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) (*memoryNotes, error) {
+		[]connector.Kind{{Name: "memory", Help: "notes.kind.memory"}},
+		func(context.Context, connector.Config, connector.Secrets) (*memoryNotes, error) {
 			return store, nil
 		},
-		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceFolder, Name: "get", Help: "notes.op.get", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target, key}},
-			func(_ context.Context, notes *memoryNotes, call contracts.OperationCall) (contracts.OperationOutput, error) {
+		connector.NewOperation(connector.OperationSpec{Resource: contracts.ResourceFolder, Name: "get", Help: "notes.op.get", Effect: contracts.EffectRead, Params: []connector.OperationParam{target, key}},
+			func(_ context.Context, notes *memoryNotes, call connector.OperationCall) (connector.OperationOutput, error) {
 				notes.mu.Lock()
 				defer notes.mu.Unlock()
 				saved, found := notes.texts[call.Path("key").String()]
 				if !found {
-					return contracts.OperationOutput{}, contracts.ErrConnectorNotFound
+					return connector.OperationOutput{}, connector.ErrNotFound
 				}
-				return contracts.OperationOutput{Data: saved}, nil
+				return connector.OperationOutput{Data: saved}, nil
 			}),
-		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceFolder, Name: "put", Help: "notes.op.put", Effect: contracts.EffectWrite, Params: []contracts.OperationParam{target, key, text}},
-			func(_ context.Context, notes *memoryNotes, call contracts.OperationCall) (contracts.OperationOutput, error) {
+		connector.NewOperation(connector.OperationSpec{Resource: contracts.ResourceFolder, Name: "put", Help: "notes.op.put", Effect: contracts.EffectWrite, Params: []connector.OperationParam{target, key, text}},
+			func(_ context.Context, notes *memoryNotes, call connector.OperationCall) (connector.OperationOutput, error) {
 				saved, _ := call.Value("text")
 				notes.mu.Lock()
 				defer notes.mu.Unlock()
 				notes.texts[call.Path("key").String()] = saved
-				return contracts.OperationOutput{}, nil
+				return connector.OperationOutput{}, nil
 			}),
-		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceFolder, Name: "purge", Help: "notes.op.purge", Effect: contracts.EffectAdmin, Params: []contracts.OperationParam{target, key}},
-			func(_ context.Context, notes *memoryNotes, call contracts.OperationCall) (contracts.OperationOutput, error) {
+		connector.NewOperation(connector.OperationSpec{Resource: contracts.ResourceFolder, Name: "purge", Help: "notes.op.purge", Effect: contracts.EffectAdmin, Params: []connector.OperationParam{target, key}},
+			func(_ context.Context, notes *memoryNotes, call connector.OperationCall) (connector.OperationOutput, error) {
 				notes.mu.Lock()
 				defer notes.mu.Unlock()
 				delete(notes.texts, call.Path("key").String())
-				return contracts.OperationOutput{}, nil
+				return connector.OperationOutput{}, nil
 			}),
 	)
 }
@@ -172,12 +174,12 @@ func TestAnAdminVerbIsRefusedToASessionWithoutAQuestionAndChangesNothing(t *test
 
 func TestDescribeListsConnectorVerbsAsTheHandWrittenDecisions(t *testing.T) {
 	verbs := []authz.Verb{
-		{Path: []string{"notes", "read"}, Rule: authz.Rule{Role: contracts.RoleViewer, Sessions: contracts.SessionReads, Stewards: contracts.SessionAll, Level: contracts.LevelRead}},
-		{Path: []string{"notes", "write"}, Rule: authz.Rule{Role: contracts.RoleOperator, Sessions: contracts.SessionAll, Stewards: contracts.SessionAll, Level: contracts.LevelWrite}},
-		{Path: []string{"notes", "send"}, Rule: authz.Rule{Role: contracts.RoleOperator, Sessions: contracts.SessionAll, Stewards: contracts.SessionAll, Level: contracts.LevelSend}},
-		{Path: []string{"notes", "change"}, Rule: authz.Rule{Role: contracts.RoleOperator, Sessions: contracts.SessionAsks, Stewards: contracts.SessionAsks, Level: contracts.LevelWrite}},
-		{Path: []string{"notes", "grant"}, Rule: authz.Rule{Role: contracts.RoleOperator, Sessions: contracts.SessionNever, Stewards: contracts.SessionNever, Level: contracts.LevelAdmin}},
-		{Path: []string{"session", "list"}, Rule: authz.Rule{Role: contracts.RoleOperator, Sessions: contracts.SessionAsks, Stewards: contracts.SessionAll, Level: contracts.LevelAdmin}},
+		{Path: []string{"notes", "read"}, Rule: authz.Rule{Role: contracts.RoleViewer, Sessions: command.SessionReads, Stewards: command.SessionAll, Level: contracts.LevelRead}},
+		{Path: []string{"notes", "write"}, Rule: authz.Rule{Role: contracts.RoleOperator, Sessions: command.SessionAll, Stewards: command.SessionAll, Level: contracts.LevelWrite}},
+		{Path: []string{"notes", "send"}, Rule: authz.Rule{Role: contracts.RoleOperator, Sessions: command.SessionAll, Stewards: command.SessionAll, Level: contracts.LevelSend}},
+		{Path: []string{"notes", "change"}, Rule: authz.Rule{Role: contracts.RoleOperator, Sessions: command.SessionAsks, Stewards: command.SessionAsks, Level: contracts.LevelWrite}},
+		{Path: []string{"notes", "grant"}, Rule: authz.Rule{Role: contracts.RoleOperator, Sessions: command.SessionNever, Stewards: command.SessionNever, Level: contracts.LevelAdmin}},
+		{Path: []string{"session", "list"}, Rule: authz.Rule{Role: contracts.RoleOperator, Sessions: command.SessionAsks, Stewards: command.SessionAll, Level: contracts.LevelAdmin}},
 	}
 	everything := []string{"notes change", "notes grant", "notes read", "notes send", "notes write", "session list"}
 	readOnly := []string{"notes read"}
@@ -212,7 +214,7 @@ func TestRoleShowOnTheLocalPathClassesHostedReadAndWriteVerbs(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := state.NewState(statePath)
-	options := Options{Runtime: testRuntime(t), StatePath: statePath, DefaultCmd: "banyan", Connectors: []*contracts.Connector{notes}}
+	options := Options{Runtime: testRuntime(t), StatePath: statePath, DefaultCmd: "banyan", Connectors: []*connector.Connector{notes}}
 	reg, _, err := buildTestRegistry(ctx, options, st, testApprovals(t), idleTable())
 	if err != nil {
 		t.Fatal(err)

@@ -8,7 +8,9 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 type countingRecallOrch struct {
@@ -22,12 +24,12 @@ func (o countingRecallOrch) ContextFor(context.Context, string, int) string {
 	return o.recall
 }
 
-func (o countingRecallOrch) ContextForWithItems(context.Context, string, int) (string, []contracts.Node) {
-	return o.recall, make([]contracts.Node, o.count)
+func (o countingRecallOrch) ContextForWithItems(context.Context, string, int) (string, []memory.Node) {
+	return o.recall, make([]memory.Node, o.count)
 }
 
-func (o countingRecallOrch) ContextWithItems(context.Context) (string, []contracts.Node) {
-	return o.recall, make([]contracts.Node, o.count)
+func (o countingRecallOrch) ContextWithItems(context.Context) (string, []memory.Node) {
+	return o.recall, make([]memory.Node, o.count)
 }
 
 func TestMemoryContextCountsEachInjectedRecall(t *testing.T) {
@@ -127,7 +129,7 @@ func TestMemoryItemsReachTheMemoryPartOnly(t *testing.T) {
 func TestRunOneTurnCountsTheMemoryItemsOfThePrompt(t *testing.T) {
 	cases := []struct {
 		name   string
-		orch   contracts.Orchestrator
+		orch   memory.Orchestrator
 		budget func() (int, error)
 		want   int
 	}{
@@ -143,28 +145,28 @@ func TestRunOneTurnCountsTheMemoryItemsOfThePrompt(t *testing.T) {
 			if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, tc.orch, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
 				t.Fatalf("turn failed: %v", err)
 			}
-			memory := memoryPartOf(t, bodyAs[contracts.ReplyEvent](sink.events[len(sink.events)-1]).Injected)
-			if memory.Items == nil || *memory.Items != tc.want {
-				t.Fatalf("reply memory items = %s, want %d", itemsText(memory.Items), tc.want)
+			memoryPart := memoryPartOf(t, bodyAs[contracts.ReplyEvent](sink.events[len(sink.events)-1]).Injected)
+			if memoryPart.Items == nil || *memoryPart.Items != tc.want {
+				t.Fatalf("reply memory items = %s, want %d", itemsText(memoryPart.Items), tc.want)
 			}
 		})
 	}
 }
 
 func TestContextProbeReportsTheItemsOfThePromptSent(t *testing.T) {
-	backend := &ledgerBackend{token: "vendor-1", script: usageScript(1000)}
+	engine := &ledgerBackend{token: "vendor-1", script: usageScript(1000)}
 	aff := deltaAffordances(newContextLedger(true))
 	aff.lastTurn = &turnSizes{}
 	orch := countingRecallOrch{recall: "## one\nfirst", count: 2}
 
-	runCountedTurn(t, backend, aff, orch)
+	runCountedTurn(t, engine, aff, orch)
 	sent := memoryPartOf(t, contextSizes(testLogger(), aff, i18n.English))
 	if sent.Items == nil || *sent.Items != 2 || sent.Tokens == 0 {
 		t.Fatalf("probe after the first turn: tokens = %d, items = %s, want the 2 items of the prompt sent", sent.Tokens, itemsText(sent.Items))
 	}
 
-	runCountedTurn(t, backend, aff, orch)
-	if contexts := backend.contexts(); contexts[1] != "" {
+	runCountedTurn(t, engine, aff, orch)
+	if contexts := engine.contexts(); contexts[1] != "" {
 		t.Fatalf("second turn context = %q, want the unchanged memory omitted", contexts[1])
 	}
 	omitted := memoryPartOf(t, contextSizes(testLogger(), aff, i18n.English))
@@ -173,10 +175,10 @@ func TestContextProbeReportsTheItemsOfThePromptSent(t *testing.T) {
 	}
 }
 
-func runCountedTurn(t *testing.T, backend contracts.Backend, aff affordances, orch contracts.Orchestrator) {
+func runCountedTurn(t *testing.T, engine backend.Backend, aff affordances, orch memory.Orchestrator) {
 	t.Helper()
 	event := contracts.Event{SessionIncarnation: "inc-1", Body: contracts.InputEvent{Text: "hello"}}
-	if err := runOneTurn(context.Background(), &recordSink{}, backend, orch, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), &recordSink{}, engine, orch, event, bodyAs[contracts.InputEvent](event), &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}
 }
@@ -200,7 +202,7 @@ func itemsText(items *int) string {
 }
 
 func TestRecalledItemsCarryTheKeyOfEachMemory(t *testing.T) {
-	nodes := []contracts.Node{{Key: "agents/a"}, {Key: "projects/b"}}
+	nodes := []memory.Node{{Key: "agents/a"}, {Key: "projects/b"}}
 	got := recalledItems(testLogger(), nodes)
 	if got.count == nil || *got.count != 2 {
 		t.Fatalf("recalledItems() count = %v, want 2", got.count)
@@ -217,7 +219,7 @@ func TestRecalledItemsCarryTheKeyOfEachMemory(t *testing.T) {
 }
 
 func TestRecalledItemsSendTheCountWithoutKeysWhenKeysAreNotUnique(t *testing.T) {
-	for _, nodes := range [][]contracts.Node{
+	for _, nodes := range [][]memory.Node{
 		{{Key: "agents/a"}, {Key: "agents/a"}},
 		{{Key: "agents/a"}, {Key: ""}},
 	} {
@@ -232,7 +234,7 @@ func TestRecalledItemsSendTheCountWithoutKeysWhenKeysAreNotUnique(t *testing.T) 
 }
 
 func TestProbeSizesNeverCarryRecallKeys(t *testing.T) {
-	items := recalledItems(testLogger(), []contracts.Node{{Key: "agents/a"}})
+	items := recalledItems(testLogger(), []memory.Node{{Key: "agents/a"}})
 	for _, sized := range composeTurnContext("## one\nfirst", nil, affordances{log: testLogger(), messages: testMessages()}, "", i18n.English).withMemoryItems(items).sizes() {
 		if sized.Keys != nil {
 			t.Fatalf("%s part of the probe carries keys %v", sized.Part, sized.Keys)

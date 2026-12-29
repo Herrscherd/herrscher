@@ -8,12 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
-	"github.com/Herrscherd/herrscher/core/internal/session/live"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
@@ -21,6 +19,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
@@ -166,7 +166,7 @@ func compactSettings(percent int, names ...string) compaction.Settings {
 		Messages: clitext.NewMessages(),
 		Percent:  new(percent),
 		Stack:    names,
-		Backends: []contracts.Plugin{{Manifest: contracts.Manifest{
+		Backends: []plugin.Plugin{{Manifest: contracts.Manifest{
 			Kind:         backendfixture.Kind,
 			Category:     contracts.CategoryBackend,
 			Capabilities: contracts.Capabilities{Compactor: true, HistoryEditor: true},
@@ -176,10 +176,10 @@ func compactSettings(percent int, names ...string) compaction.Settings {
 	}
 }
 
-func withStage(settings compaction.Settings, name string, stage contracts.Compactor) compaction.Settings {
-	settings.Compactors = append(settings.Compactors, contracts.Plugin{
+func withStage(settings compaction.Settings, name string, stage backend.Compactor) compaction.Settings {
+	settings.Compactors = append(settings.Compactors, plugin.Plugin{
 		Manifest:  contracts.Manifest{Kind: name, Category: contracts.CategoryCompactor},
-		Compactor: func(context.Context, contracts.PluginConfig) (contracts.Compactor, error) { return stage, nil },
+		Compactor: func(context.Context, contracts.PluginConfig) (backend.Compactor, error) { return stage, nil },
 	})
 	return settings
 }
@@ -266,10 +266,10 @@ func waitEmitted(t *testing.T, f *compactFixture, kind contracts.EventType) cont
 
 func measuredAnswer(t *testing.T, after int) contracts.Event {
 	t.Helper()
-	return mustAnswer(t, contracts.CompactResult{TokensAfter: after, TokensMeasured: true, Note: "compacté"})
+	return mustAnswer(t, backend.CompactResult{TokensAfter: after, TokensMeasured: true, Note: "compacté"})
 }
 
-func mustAnswer(t *testing.T, result contracts.CompactResult) contracts.Event {
+func mustAnswer(t *testing.T, result backend.CompactResult) contracts.Event {
 	t.Helper()
 	return contracts.Event{Body: compactwire.Result("", result)}
 }
@@ -321,7 +321,7 @@ func TestAutomaticCompactionRunsOnceTheThresholdIsCrossed(t *testing.T) {
 func TestBackendWithoutCompactorIsRefusedBeforeAnySend(t *testing.T) {
 	gateway := newNoticeGateway()
 	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(t, 92), func(needs *driverNeeds) {
-		needs.following = followedBy(contracts.GatewaySet{Gateway: gateway})
+		needs.following = followedBy(plugin.GatewaySet{Gateway: gateway})
 		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	askCompaction(t, f.driver)

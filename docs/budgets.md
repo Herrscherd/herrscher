@@ -61,7 +61,7 @@ herrscher session set-budget --name refactor
 Only the params you actually supply are patched: an omitted (or empty) flag leaves that
 cap unchanged. Passing `0` explicitly is how you **uncap**.
 
-Like every operator command, `session set-budget` is a neutral `contracts.Cmd`, so the same
+Like every operator command, `session set-budget` is a leaf of the command tree (`command.Leaf`), so the same
 verb is reachable from the CLI and from a gateway's command surface.
 
 ## What happens when a cap is hit

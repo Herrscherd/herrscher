@@ -6,13 +6,14 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func TestNoticeIsDeliveredWhenTheParentContextIsCancelledDuringANotify(t *testing.T) {
 	gateway := newNoticeGateway()
 	gateway.entered = make(chan struct{}, 1)
 	gateway.release = make(chan struct{})
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	parent, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	driver.Start(parent)
@@ -31,7 +32,7 @@ func TestNoticeIsDeliveredWhenTheParentContextIsCancelledDuringANotify(t *testin
 
 func TestNoticesReachTheGatewayInTheOrderTheyWereRaised(t *testing.T) {
 	gateway := newNoticeGateway()
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	driver.Start(ctx)

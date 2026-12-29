@@ -4,21 +4,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
-	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 )
 
 const watchedTitle = "Vu par le veilleur"
 
-func watchedPullRequest(t *testing.T, number int) contracts.PullRequest {
+func watchedPullRequest(t *testing.T, number int) contractsforge.PullRequest {
 	t.Helper()
 	pull := forgefake.OpenPull(t)
-	ref, err := contracts.NewPullRequestRef(forgefake.Repo(t), number)
+	ref, err := contractsforge.NewPullRequestRef(forgefake.Repo(t), number)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +29,7 @@ func TestStatusAnswersFromTheWatchersValueOnlyWithinThirtySeconds(t *testing.T) 
 	cases := []struct {
 		name      string
 		age       time.Duration
-		seen      contracts.PullRequest
+		seen      contractsforge.PullRequest
 		wantReads int32
 		wantTitle string
 	}{

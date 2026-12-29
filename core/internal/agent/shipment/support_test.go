@@ -6,8 +6,7 @@ import (
 	"os"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -20,8 +19,8 @@ const (
 )
 
 func TestMain(m *testing.M) {
-	backendfixture.Declare(&contracts.Default)
-	backendfixture.DeclareVendors(&contracts.Default)
+	backendfixture.Declare(&plugin.Default)
+	backendfixture.DeclareVendors(&plugin.Default)
 	os.Exit(gitenvtest.RunMain(m))
 }
 

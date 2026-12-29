@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -20,7 +21,7 @@ func TestSessionPickReportsAnApprovalAlreadySettled(t *testing.T) {
 	mustAnswerApprovalPick(t, approvalTab, "alpha", approvalview.Pick(p.id, approvaldesk.Refused))
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
-	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": approvalview.Pick(p.id, approvaldesk.Once)}})
+	_, err := cmd.Run(context.Background(), command.Input{Args: map[string]string{paramName: "alpha", "value": approvalview.Pick(p.id, approvaldesk.Once)}})
 	if noticeCode(err) != contracts.CodeRequestNotWaiting {
 		t.Fatalf("err = %v, want a CodeRequestNotWaiting refusal", err)
 	}

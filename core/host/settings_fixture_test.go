@@ -4,9 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/settings"
@@ -18,10 +17,10 @@ const (
 	nsSettings = "settings"
 )
 
-func mountSettingsAt(t *testing.T, reg *cli.Registry, file string, line operatorLine, plugins ...contracts.Plugin) {
+func mountSettingsAt(t *testing.T, reg *cli.Registry, file string, line operatorLine, plugins ...plugin.Plugin) {
 	t.Helper()
 	at := func() string { return file }
-	sources := settingsSources{envFile: at, configFile: at, plugins: func() []contracts.Plugin { return plugins }}
+	sources := settingsSources{envFile: at, configFile: at, plugins: func() []plugin.Plugin { return plugins }}
 	if err := mountSettings(reg, clitext.NewMessages(), fixedLanguage(i18n.English), sources, line, settings.NewDaemon(settings.DaemonNeeds{})); err != nil {
 		t.Fatalf("the settings commands refused to mount: %v", err)
 	}

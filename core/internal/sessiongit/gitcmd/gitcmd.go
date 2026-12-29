@@ -9,8 +9,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -52,15 +52,15 @@ type commands struct {
 }
 
 // SessionCommands returns the commands that read, commit, push and revert the git checkout of a session.
-func SessionCommands(needs Needs) ([]contracts.Command, error) {
+func SessionCommands(needs Needs) ([]command.Command, error) {
 	shared := commands{needs}
 	var failures []error
-	leaf := func(verb string, effect contracts.Effect, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
-		return contracts.Leaf(cli.TreeName(verb, &failures), effect, run).
-			Reach(contracts.UIReachAll()).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).
+	leaf := func(verb string, effect contracts.Effect, run func(context.Context, command.Input) (contracts.Result, error)) command.LeafNode {
+		return command.Leaf(cli.TreeName(verb, &failures), effect, run).
+			Reach(contracts.UIReachAll()).Sessions(command.SessionAsks).Stewards(command.SessionAll).
 			SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 	}
-	declared := []contracts.Command{
+	declared := []command.Command{
 		leaf("git", contracts.EffectRead, shared.status).Role(contracts.RoleOperator),
 		leaf("commit", contracts.EffectWrite, shared.commit).Bound(needs.CommitLimit).
 			Access(authz.SessionResource).Role(contracts.RoleOperator).

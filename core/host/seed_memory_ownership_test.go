@@ -12,6 +12,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
@@ -32,11 +35,11 @@ func newCloseGuardMemory() *closeGuardMemory {
 	return &closeGuardMemory{closedCh: make(chan struct{}, 1)}
 }
 
-func (m *closeGuardMemory) Recall(context.Context, string, int) (contracts.Subgraph, error) {
-	return contracts.Subgraph{}, nil
+func (m *closeGuardMemory) Recall(context.Context, string, int) (memory.Subgraph, error) {
+	return memory.Subgraph{}, nil
 }
 
-func (m *closeGuardMemory) Record(context.Context, contracts.Node) error {
+func (m *closeGuardMemory) Record(context.Context, memory.Node) error {
 	m.writes.Add(1)
 	if m.closed.Load() {
 		m.violations.Add(1)
@@ -44,7 +47,7 @@ func (m *closeGuardMemory) Record(context.Context, contracts.Node) error {
 	return nil
 }
 
-func (m *closeGuardMemory) Search(context.Context, contracts.Query) ([]contracts.Node, error) {
+func (m *closeGuardMemory) Search(context.Context, memory.Query) ([]memory.Node, error) {
 	return nil, nil
 }
 
@@ -64,7 +67,7 @@ func (m *closeGuardMemory) Close() error {
 type memoryWritingObserveOrchestrator struct {
 	seen         chan struct{}
 	release      chan struct{}
-	memory       contracts.Memory
+	memory       memory.Memory
 	consolidated atomic.Int32
 }
 
@@ -73,7 +76,7 @@ func (o *memoryWritingObserveOrchestrator) Context(context.Context) string { ret
 func (o *memoryWritingObserveOrchestrator) Observe(ctx context.Context, _ contracts.Prompt, _ string) error {
 	o.seen <- struct{}{}
 	<-o.release
-	return o.memory.Record(ctx, contracts.Node{})
+	return o.memory.Record(ctx, memory.Node{})
 }
 
 func (o *memoryWritingObserveOrchestrator) Consolidate(context.Context) error {
@@ -82,22 +85,22 @@ func (o *memoryWritingObserveOrchestrator) Consolidate(context.Context) error {
 }
 func (o *memoryWritingObserveOrchestrator) Close() error { return nil }
 
-func registerSeedPlugins(t *testing.T, mem contracts.Memory, orch contracts.Orchestrator) *atomic.Int32 {
+func registerSeedPlugins(t *testing.T, mem memory.Memory, orch memory.Orchestrator) *atomic.Int32 {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	var opened atomic.Int32
-	contracts.Default.Register(contracts.Plugin{
+	plugin.Default.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "guard-memory", Category: contracts.CategoryMemory},
-		Memory: func(context.Context, contracts.PluginConfig) (contracts.Memory, error) {
+		Memory: func(context.Context, contracts.PluginConfig) (memory.Memory, error) {
 			opened.Add(1)
 			return mem, nil
 		},
 	})
-	contracts.Default.Register(contracts.Plugin{
+	plugin.Default.Register(plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "guard-orchestrator", Category: contracts.CategoryOrchestrator},
-		Orchestrator: func(context.Context, contracts.PluginConfig, contracts.Memory) (contracts.Orchestrator, error) {
+		Orchestrator: func(context.Context, contracts.PluginConfig, memory.Memory) (memory.Orchestrator, error) {
 			return orch, nil
 		},
 	})
@@ -107,11 +110,11 @@ func registerSeedPlugins(t *testing.T, mem contracts.Memory, orch contracts.Orch
 func TestUnjoinedBridgeClosesMemoryOnlyWhenItEnds(t *testing.T) {
 	mem := newCloseGuardMemory()
 	orch := &memoryWritingObserveOrchestrator{seen: make(chan struct{}, 1), release: make(chan struct{}), memory: mem}
-	backend := func(context.Context, state.Session) (contracts.Backend, error) {
+	newBackend := func(context.Context, state.Session) (backend.Backend, error) {
 		return seedBackend{reply: "réponse"}, nil
 	}
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
-	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend, joinGrace: oneShotTestGrace}
+	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: newBackend, joinGrace: oneShotTestGrace}
 
 	type outcome struct {
 		reply string
@@ -176,7 +179,7 @@ func TestOneShotSeedClosesMemoryOnlyWhenTheBridgeEnds(t *testing.T) {
 	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel", Incarnation: "solo"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	backend := func(context.Context, state.Session) (contracts.Backend, error) {
+	newBackend := func(context.Context, state.Session) (backend.Backend, error) {
 		return seedBackend{reply: "réponse"}, nil
 	}
 	opened := registerSeedPlugins(t, mem, orch)
@@ -185,7 +188,7 @@ func TestOneShotSeedClosesMemoryOnlyWhenTheBridgeEnds(t *testing.T) {
 		persists:  newPersistWrites(),
 		messages:  clitext.NewMessages(),
 		memories:  memorylink.NewLocal(clitext.NewMessages()),
-		backend:   backend,
+		backend:   newBackend,
 		joinGrace: oneShotTestGrace,
 	}
 

@@ -4,13 +4,13 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
 // Notice tells that the checks of pull, the pull request of session, are red.
-func (r Red) Notice(session string, pull contracts.PullRequest) contracts.Notice {
+func (r Red) Notice(session string, pull forge.PullRequest) contracts.Notice {
 	args := []contracts.Arg{
 		contracts.Text(clitext.ParamName, session),
 		contracts.Text(clitext.ParamNumber, strconv.Itoa(pull.Ref.Number())),

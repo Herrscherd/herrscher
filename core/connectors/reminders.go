@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"sync"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -26,7 +26,7 @@ type Withdrawal func(ctx context.Context) bool
 
 // NoticeBoard is where the operator reads the reminders of a family. Post reports whether the operator can read the notice, and returns how to take back whatever part of it was posted. Withdrawal takes back every message posted under a key.
 type NoticeBoard interface {
-	Post(ctx context.Context, key ReminderKey, notice contracts.OperatorNotice) (Withdrawal, bool, error)
+	Post(ctx context.Context, key ReminderKey, notice connector.OperatorNotice) (Withdrawal, bool, error)
 	Withdrawal(key ReminderKey) Withdrawal
 }
 
@@ -47,7 +47,7 @@ func NewReminders() *Reminders {
 }
 
 // Deliver posts notice to noticeBoard, or takes back what was posted under its identifier when it asks for that, and reports whether the notice is settled.
-func (r *Reminders) Deliver(ctx context.Context, noticeBoard NoticeBoard, instance string, notice contracts.OperatorNotice) (bool, error) {
+func (r *Reminders) Deliver(ctx context.Context, noticeBoard NoticeBoard, instance string, notice connector.OperatorNotice) (bool, error) {
 	key := ReminderKey{Instance: instance, NoticeID: notice.ID}
 	if r.Pending(key) {
 		return false, ErrWithdrawPending

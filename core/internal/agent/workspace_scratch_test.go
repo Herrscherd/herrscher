@@ -10,7 +10,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 )
 
@@ -18,7 +19,7 @@ type scratchProbe struct {
 	perm *fs.FileMode
 }
 
-func (p scratchProbe) PrepareWorkspace(_ context.Context, workspace contracts.Workspace) error {
+func (p scratchProbe) PrepareWorkspace(_ context.Context, workspace backend.Workspace) error {
 	info, err := os.Stat(workspace.Dir)
 	if err != nil {
 		return err
@@ -43,9 +44,9 @@ func TestWorkspaceScratchIsPrivateAndGoneWhenThePreparerPanics(t *testing.T) {
 	worktree := t.TempDir()
 	var perm fs.FileMode
 	const kind = "scratchprobe"
-	contracts.Default.Register(contracts.Plugin{
+	plugin.Default.Register(plugin.Plugin{
 		Manifest:    contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend},
-		Declaration: &contracts.BackendDeclaration{Workspace: scratchProbe{perm: &perm}},
+		Declaration: &backend.Declaration{Workspace: scratchProbe{perm: &perm}},
 	})
 	func() {
 		defer func() {

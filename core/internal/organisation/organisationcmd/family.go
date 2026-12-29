@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -68,13 +69,13 @@ type commands struct {
 	Needs
 }
 
-type runner func(ctx context.Context, input contracts.Input) (contracts.Result, error)
+type runner func(ctx context.Context, input command.Input) (contracts.Result, error)
 
 // Mount adds the person and the organisation commands built from needs to reg.
 func Mount(reg *cli.Registry, needs Needs) error {
 	reg.SetHelpParams(clitext.CmdParamOrgRole, clitext.Params{clitext.ParamChoices: clitext.Choices(organisation.RoleNames())})
 	verbs := commands{Needs: needs}
-	for _, family := range []func() (contracts.FamilyNode, error){verbs.personFamily, verbs.orgFamily} {
+	for _, family := range []func() (command.FamilyNode, error){verbs.personFamily, verbs.orgFamily} {
 		node, err := family()
 		if err != nil {
 			return err
@@ -86,12 +87,12 @@ func Mount(reg *cli.Registry, needs Needs) error {
 	return nil
 }
 
-func (c commands) orgFamily() (contracts.FamilyNode, error) {
+func (c commands) orgFamily() (command.FamilyNode, error) {
 	var failures []error
-	leaf := func(verb string, effect contracts.Effect, run runner) contracts.LeafNode {
-		return contracts.Leaf(cli.TreeName(verb, &failures), effect, c.explained(run))
+	leaf := func(verb string, effect contracts.Effect, run runner) command.LeafNode {
+		return command.Leaf(cli.TreeName(verb, &failures), effect, c.explained(run))
 	}
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName(OrgFamily, &failures), contracts.RoleMember,
 		leaf(verbCreate, contracts.EffectWrite, c.create).Access(orgResource),
 		leaf(verbInvite, contracts.EffectWrite, c.invite).Access(orgResource).
@@ -103,28 +104,28 @@ func (c commands) orgFamily() (contracts.FamilyNode, error) {
 		leaf(verbUsage, contracts.EffectRead, c.usage).Role(contracts.RoleViewer).
 			Param(paramMember, clitext.CmdParamOrgMember, false).
 			Param(paramRange, clitext.CmdParamUsageRange, false),
-	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
+	).Sessions(command.SessionNever).Stewards(command.SessionNever)
 	return node, errors.Join(failures...)
 }
 
-func (c commands) personFamily() (contracts.FamilyNode, error) {
+func (c commands) personFamily() (command.FamilyNode, error) {
 	var failures []error
-	leaf := func(verb string, effect contracts.Effect, run runner) contracts.LeafNode {
-		return contracts.Leaf(cli.TreeName(verb, &failures), effect, c.explained(run))
+	leaf := func(verb string, effect contracts.Effect, run runner) command.LeafNode {
+		return command.Leaf(cli.TreeName(verb, &failures), effect, c.explained(run))
 	}
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName(PersonFamily, &failures), contracts.RoleOperator,
 		leaf(verbAdd, contracts.EffectAdmin, c.addPerson).HumanDecides(cli.AlwaysHuman).Access(personResource).
 			ValueParam(paramID, clitext.CmdParamPersonID, false),
 		leaf(verbLink, contracts.EffectAdmin, c.linkPerson).HumanDecides(cli.AlwaysHuman).Access(personResource).
 			ValueParam(paramID, clitext.CmdParamPersonID, false),
 		leaf(verbList, contracts.EffectRead, c.listPeople),
-	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).RoleRefusal(string(ErrPersonNeedsOperator.Key()))
+	).Sessions(command.SessionNever).Stewards(command.SessionNever).RoleRefusal(string(ErrPersonNeedsOperator.Key()))
 	return node, errors.Join(failures...)
 }
 
 func (c commands) explained(run runner) runner {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		result, err := run(ctx, input)
 		if err != nil {
 			return contracts.Result{}, organisation.Explain(c.Messages, err)
@@ -141,7 +142,7 @@ func (c commands) text(key clitext.Key, params clitext.Params) string {
 	return c.Messages.For(c.Language()).Text(key, params)
 }
 
-func operand(input contracts.Input, position int) string {
+func operand(input command.Input, position int) string {
 	if len(input.Rest) <= position {
 		return ""
 	}

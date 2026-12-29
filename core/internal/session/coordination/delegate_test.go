@@ -4,8 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
 
@@ -15,7 +14,7 @@ func TestDelegateCreatesWorkerOnLeadBranchWithParent(t *testing.T) {
 	c := newTestCoordinator(cr, []string{"scripter"}, true,
 		[]Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}}, &seeded)
 
-	worker, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	worker, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "écris le module",
 	})
 	if err != nil {
@@ -57,7 +56,7 @@ func TestDelegateInheritsCedarTargetFromLeadWithoutAgentOverride(t *testing.T) {
 		},
 	)
 
-	if _, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	if _, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "orchestrator", ToAgent: "scripter", Task: "inspect",
 	}); err != nil {
 		t.Fatalf("delegate: %v", err)
@@ -83,7 +82,7 @@ func TestDelegatePreservesExplicitAgentTargetOverride(t *testing.T) {
 		func(string, string, backlog.Handoff) bool { return true },
 	)
 
-	if _, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	if _, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "orchestrator", ToAgent: "scripter", Task: "inspect",
 	}); err != nil {
 		t.Fatalf("delegate: %v", err)
@@ -104,7 +103,7 @@ func TestDelegateKeepsBanyanDefaultsWhenNoParentTarget(t *testing.T) {
 		func(string, string, backlog.Handoff) bool { return true },
 	)
 
-	if _, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	if _, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "inspect",
 	}); err != nil {
 		t.Fatalf("delegate: %v", err)
@@ -119,7 +118,7 @@ func TestDelegateUnknownAgent(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(cr, nil, true,
 		[]Session{{Name: "lead", Worktree: "/wt/lead"}}, &seeded)
-	if _, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	if _, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "inconnu", Task: "x",
 	}); err == nil {
 		t.Fatalf("agent inconnu devrait échouer")
@@ -134,7 +133,7 @@ func TestDelegateDirtyLeadRefused(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(cr, []string{"scripter"}, false,
 		[]Session{{Name: "lead", Worktree: "/wt/lead"}}, &seeded)
-	if _, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	if _, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "x",
 	}); err == nil {
 		t.Fatalf("lead sale devrait être refusé")
@@ -148,7 +147,7 @@ func TestDelegateUnknownLead(t *testing.T) {
 	cr := &fakeCreator{}
 	var seeded []string
 	c := newTestCoordinator(cr, []string{"scripter"}, true, nil, &seeded)
-	if _, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	if _, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "ghost", ToAgent: "scripter", Task: "x",
 	}); err == nil {
 		t.Fatalf("lead inconnu devrait échouer")
@@ -162,7 +161,7 @@ func TestDelegateRefusesWhenTheLeadBranchCannotBeRead(t *testing.T) {
 		[]Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}}, &seeded)
 	worktreesOf(t, c).branchErr = errors.New("HEAD detached")
 
-	if _, err := c.Delegate(t.Context(), contracts.DelegateRequest{
+	if _, err := c.Delegate(t.Context(), gateway.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "écris le module",
 	}); err == nil {
 		t.Fatal("expected refusal when the lead branch cannot be read")

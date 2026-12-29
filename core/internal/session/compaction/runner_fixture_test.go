@@ -9,8 +9,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
@@ -22,20 +23,20 @@ const (
 )
 
 type compactAnswer struct {
-	result contracts.CompactResult
+	result backend.CompactResult
 	err    error
 }
 
 type fakeBridge struct {
 	answers    []compactAnswer
-	requests   []contracts.CompactRequest
+	requests   []backend.CompactRequest
 	history    contracts.History
 	historyErr error
 	edits      []contracts.HistoryEdit
 	during     func()
 }
 
-func (b *fakeBridge) Compact(_ context.Context, req contracts.CompactRequest, _ func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (b *fakeBridge) Compact(_ context.Context, req backend.CompactRequest, _ func(backend.Event)) (backend.CompactResult, error) {
 	b.requests = append(b.requests, req)
 	if b.during != nil {
 		b.during()
@@ -59,15 +60,15 @@ func (b *fakeBridge) PruneHistory(_ context.Context, edits []contracts.HistoryEd
 	return contracts.PruneOutcome{Edited: len(edits)}, b.historyErr
 }
 
-func measured(after int) contracts.CompactResult {
-	return contracts.CompactResult{TokensAfter: after, TokensMeasured: true, Done: true}
+func measured(after int) backend.CompactResult {
+	return backend.CompactResult{TokensAfter: after, TokensMeasured: true, Done: true}
 }
 
-func unmeasured() contracts.CompactResult {
-	return contracts.CompactResult{TokensAfter: 1, Done: true}
+func unmeasured() backend.CompactResult {
+	return backend.CompactResult{TokensAfter: 1, Done: true}
 }
 
-func answering(results ...contracts.CompactResult) *fakeBridge {
+func answering(results ...backend.CompactResult) *fakeBridge {
 	bridge := &fakeBridge{}
 	for index := range results {
 		bridge.answers = append(bridge.answers, compactAnswer{result: results[index]})
@@ -147,14 +148,14 @@ func (w *warnings) of(key clitext.Key) []warning {
 	return found
 }
 
-func backendPlugin(kind string, capabilities contracts.Capabilities) contracts.Plugin {
-	return contracts.Plugin{Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend, Capabilities: capabilities}}
+func backendPlugin(kind string, capabilities contracts.Capabilities) plugin.Plugin {
+	return plugin.Plugin{Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend, Capabilities: capabilities}}
 }
 
-func oakPlugin(compactor contracts.Compactor) contracts.Plugin {
-	return contracts.Plugin{
+func oakPlugin(compactor backend.Compactor) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest:  contracts.Manifest{Kind: "oak", Category: contracts.CategoryCompactor},
-		Compactor: func(context.Context, contracts.PluginConfig) (contracts.Compactor, error) { return compactor, nil },
+		Compactor: func(context.Context, contracts.PluginConfig) (backend.Compactor, error) { return compactor, nil },
 	}
 }
 
@@ -162,7 +163,7 @@ func noEnv(string) string {
 	return ""
 }
 
-func settingsOf(percent int, plugins ...contracts.Plugin) Settings {
+func settingsOf(percent int, plugins ...plugin.Plugin) Settings {
 	stack := make([]string, 0, len(plugins)+1)
 	for index := range plugins {
 		stack = append(stack, plugins[index].Manifest.Kind)
@@ -170,8 +171,8 @@ func settingsOf(percent int, plugins ...contracts.Plugin) Settings {
 	return Settings{
 		Messages:   clitext.NewMessages(),
 		Percent:    &percent,
-		Stack:      append(stack, contracts.CompactStageBackend),
-		Backends:   []contracts.Plugin{backendPlugin(backendfixture.Kind, contracts.Capabilities{Compactor: true, HistoryEditor: true})},
+		Stack:      append(stack, backend.CompactStageBackend),
+		Backends:   []plugin.Plugin{backendPlugin(backendfixture.Kind, contracts.Capabilities{Compactor: true, HistoryEditor: true})},
 		Compactors: plugins,
 		Getenv:     noEnv,
 		Warn:       (&warnings{}).add,
@@ -260,13 +261,13 @@ func (f *runnerFixture) onlyFailure(t *testing.T) (Failure, contracts.Compaction
 }
 
 type fakeStage struct {
-	result   contracts.CompactResult
+	result   backend.CompactResult
 	err      error
 	takes    func()
-	requests []contracts.CompactRequest
+	requests []backend.CompactRequest
 }
 
-func (s *fakeStage) Compact(_ context.Context, req contracts.CompactRequest, _ func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+func (s *fakeStage) Compact(_ context.Context, req backend.CompactRequest, _ func(backend.Event)) (backend.CompactResult, error) {
 	s.requests = append(s.requests, req)
 	if s.takes != nil {
 		s.takes()

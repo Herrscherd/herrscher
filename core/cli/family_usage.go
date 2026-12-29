@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
 // FamilyLeaves returns the mounted leaves of a family, in the order the tree declares them.
-func (x CommandIndex) FamilyLeaves(family string) []contracts.Facts {
-	var leaves []contracts.Facts
+func (x CommandIndex) FamilyLeaves(family string) []command.Facts {
+	var leaves []command.Facts
 	mounted := x.Leaves()
 	for index := range mounted {
 		if len(mounted[index].Path) > 1 && mounted[index].Path[0] == family {

@@ -6,6 +6,7 @@ import (
 	"testing/synctest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
@@ -15,7 +16,7 @@ func TestASubmittedMessageReachesTheAgentWithItsAuthorAndItsFiles(t *testing.T) 
 	synctest.Test(t, func(t *testing.T) {
 		fx := newFixture()
 		fx.start(t)
-		inbound := contracts.Inbound{
+		inbound := gateway.Inbound{
 			Conversation: contracts.Conversation{Gateway: "oak", ID: "room"}, MessageID: "m1",
 			Author: "alice", AuthorID: "u1", Text: "look",
 			Attachments: []contracts.Attachment{{Filename: "a.png"}},
@@ -47,7 +48,7 @@ func TestAMessageShowsItsGatewayAuthorOrTheSessionThatSentIt(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				fx := newFixture()
 				fx.start(t)
-				inbound := contracts.Inbound{Author: "tester", AuthorID: test.authorID, Text: "hello"}
+				inbound := gateway.Inbound{Author: "tester", AuthorID: test.authorID, Text: "hello"}
 				if err := fx.Submit(t.Context(), inbound, exchange.Exchange{From: test.from, Genre: exchange.Message}, nil); err != nil {
 					t.Fatal(err)
 				}
@@ -68,7 +69,7 @@ func TestAMessageWithoutFilesResolvesNone(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fx := newFixture()
 		fx.start(t)
-		if err := fx.Submit(t.Context(), contracts.Inbound{Author: "alice", Text: "look"}, exchange.Exchange{}, nil); err != nil {
+		if err := fx.Submit(t.Context(), gateway.Inbound{Author: "alice", Text: "look"}, exchange.Exchange{}, nil); err != nil {
 			t.Fatal(err)
 		}
 		synctest.Wait()

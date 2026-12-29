@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -15,7 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
-func (c commands) allow(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) allow(ctx context.Context, input command.Input) (contracts.Result, error) {
 	requestID, scope, err := approvalview.AllowOperands(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -23,7 +24,7 @@ func (c commands) allow(ctx context.Context, input contracts.Input) (contracts.R
 	return c.settle(ctx, requestID, approvaldesk.Answer{Scope: scope, Remote: approvalview.RemoteOrigin(ctx)}, clitext.HostApproveAllowed)
 }
 
-func (c commands) deny(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) deny(ctx context.Context, input command.Input) (contracts.Result, error) {
 	requestID := cli.FirstOperand(input.Get(paramID), input.Rest)
 	if requestID == "" {
 		return contracts.Result{}, approvalview.ErrRequestMissing
@@ -58,7 +59,7 @@ func AskArgs(session string, request approval.Request) []string {
 	)
 }
 
-func (c commands) ask(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) ask(ctx context.Context, input command.Input) (contracts.Result, error) {
 	session := strings.TrimSpace(input.Get(paramSession))
 	if !c.Sessions.Authenticated(session, authz.CallerToken(ctx)) {
 		return contracts.Result{}, clitext.RefuseNamed(c.Messages, ErrAskUnauthenticated, clitext.ApproveAskUnauthenticated, contracts.CodeApproveAskUnauthenticated, session)

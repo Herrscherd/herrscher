@@ -1,11 +1,13 @@
 package audience
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+)
 
 // Feed is one channel to read. It is pinned when the session chose the channel,
 // not the gateway.
 type Feed struct {
-	Reader  contracts.ChannelReader
+	Reader  gateway.ChannelReader
 	Channel string
 	Pinned  bool
 }

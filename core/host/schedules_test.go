@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -52,11 +53,11 @@ func storedNightly(st *state.State) (schedule.Schedule, bool) {
 }
 
 type recordingCreator struct {
-	specs      []contracts.CreateSession
+	specs      []gateway.CreateSession
 	principals []string
 }
 
-func (r *recordingCreator) Create(ctx context.Context, spec contracts.CreateSession) (contracts.Result, error) {
+func (r *recordingCreator) Create(ctx context.Context, spec gateway.CreateSession) (contracts.Result, error) {
 	r.specs = append(r.specs, spec)
 	r.principals = append(r.principals, authz.PrincipalFrom(ctx).ID)
 	return contracts.Result{}, nil

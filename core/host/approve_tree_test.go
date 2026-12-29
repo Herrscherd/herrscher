@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
@@ -76,11 +76,11 @@ func TestApproveRoutesAreDeclaredByTheTree(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountApproveForTest(t, reg)
 	allow := mountedRoute(t, reg, []string{nsApprove, verbAllow})
-	if allow.daemon != contracts.DaemonIfRunning || !allow.writes {
+	if allow.daemon != command.DaemonIfRunning || !allow.writes {
 		t.Fatalf("approve allow route = %+v, want daemon if running and writes", allow)
 	}
 	ask := mountedRoute(t, reg, []string{nsApprove, "ask"})
-	if ask.daemon != contracts.DaemonRequired || !ask.writes {
+	if ask.daemon != command.DaemonRequired || !ask.writes {
 		t.Fatalf("approve ask route = %+v, want daemon required and writes", ask)
 	}
 }

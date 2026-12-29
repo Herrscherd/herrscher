@@ -5,12 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/forge"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
-	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func TestWatcherReadsAtMostFiveIssuesPerRound(t *testing.T) {
@@ -50,7 +48,7 @@ func TestWatcherStopsTheRoundAndHoldsTheForgeAfterARateLimit(t *testing.T) {
 	}
 	start := time.Unix(0, 0)
 	reset := start.Add(time.Hour)
-	remote := &taskForge{issue: taskIssue(t), limited: &contracts.ForgeRateLimitedError{Reset: reset}}
+	remote := &taskForge{issue: taskIssue(t), limited: &forge.RateLimitedError{Reset: reset}}
 	clock := sessionforgetest.NewClock(start)
 	w, _ := newWatcher(t, st, remote, clock)
 	ctx := t.Context()

@@ -5,7 +5,7 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/backstage"
@@ -44,8 +44,8 @@ type backstageReply struct {
 }
 
 // Backstage returns the command that shows the exchanges of a session with its sub-agents.
-func Backstage(name func(verb string) contracts.Name, reader BackstageReader) contracts.LeafNode {
-	return contracts.Leaf(name(verbBackstage), contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func Backstage(name func(verb string) command.Name, reader BackstageReader) command.LeafNode {
+	return command.Leaf(name(verbBackstage), contracts.EffectRead, func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		limit, err := backstageLimit(input)
 		if err != nil {
 			return contracts.Result{}, err
@@ -55,12 +55,12 @@ func Backstage(name func(verb string) contracts.Name, reader BackstageReader) co
 			return contracts.Result{}, err
 		}
 		return cli.JSONText(backstageReplyOf(view)), nil
-	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).SessionParam(paramName).
+	}).Role(contracts.RoleViewer).Sessions(command.SessionReads).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramLimit, clitext.CmdParamSessionBackstageLimit, false)
 }
 
-func backstageLimit(input contracts.Input) (int, error) {
+func backstageLimit(input command.Input) (int, error) {
 	raw, given := input.Lookup(paramLimit)
 	if !given {
 		return backstageDefaultLimit, nil

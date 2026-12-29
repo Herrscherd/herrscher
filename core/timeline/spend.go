@@ -1,6 +1,9 @@
 package timeline
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+)
 
 // Kinds of backend events that carry usage.
 const (
@@ -9,7 +12,7 @@ const (
 )
 
 // Absorb adds the usage that event reports to spend.
-func Absorb(spend *contracts.Spend, event contracts.BackendEvent) {
+func Absorb(spend *contracts.Spend, event backend.Event) {
 	switch event.Kind {
 	case BackendKindUsage:
 		if ReportsCount(event.OutTokens) {
@@ -30,7 +33,7 @@ func Absorb(spend *contracts.Spend, event contracts.BackendEvent) {
 	}
 }
 
-func setInputSide(spend *contracts.Spend, event contracts.BackendEvent) {
+func setInputSide(spend *contracts.Spend, event backend.Event) {
 	if ReportsCount(event.InTokens) {
 		spend.TokensIn = event.InTokens
 	}

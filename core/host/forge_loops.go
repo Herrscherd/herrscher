@@ -5,8 +5,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/ciloop"
@@ -51,7 +51,7 @@ func newCILoop(messages *clitext.Messages, lang languageSource, store *state.Sta
 		Sessions: store,
 		Seed:     seed,
 		Notify:   notify,
-		Red: func(session string, pull contracts.PullRequest, red ciloop.Red) {
+		Red: func(session string, pull forge.PullRequest, red ciloop.Red) {
 			notices.FleetAbout(session, red.Notice(session, pull))
 		},
 		Entropy: cryptorand.Reader,

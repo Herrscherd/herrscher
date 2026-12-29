@@ -1,6 +1,8 @@
 package selftools
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	"github.com/Herrscherd/herrscher-contracts/command"
+)
 
 const (
 	typeObject  = "object"
@@ -80,7 +82,7 @@ func runToolDef() Tool {
 	}
 }
 
-func verbTool(declared contracts.Spec) Tool {
+func verbTool(declared command.Spec) Tool {
 	properties := map[string]property{jsonArg: jsonProperty(), restArg: restProperty()}
 	var required []string
 	for _, declaredParam := range declared.Params {

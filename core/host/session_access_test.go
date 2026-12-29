@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -131,7 +132,7 @@ func TestSessionVerbsDeclareTheLevelTheyUse(t *testing.T) {
 	checkSessionTables(t, found, levels, reads)
 }
 
-func checkSessionDeclaration(t *testing.T, verb string, declared contracts.Facts, levels map[string]contracts.Level, reads []string) {
+func checkSessionDeclaration(t *testing.T, verb string, declared command.Facts, levels map[string]contracts.Level, reads []string) {
 	t.Helper()
 	if slices.Contains(reads, verb) {
 		if declared.Effect != contracts.EffectRead || declared.Resource != "" {

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	transport "github.com/Herrscherd/herrscher-transport"
 )
 
@@ -107,7 +107,7 @@ func TestTheResolverLooksForTheMemoryInstanceOfTheEnvironment(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
-	_, _, err = resolver.Memory(ctx, contracts.Default.Memories(), os.Getenv)
+	_, _, err = resolver.Memory(ctx, plugin.Default.Memories(), os.Getenv)
 	if err == nil || !strings.Contains(err.Error(), "the memory memory-far,") {
 		t.Fatalf("resolve = %v, want an error that names memory-far", err)
 	}

@@ -5,8 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 )
@@ -28,7 +27,7 @@ func TestEveryWorkerReceivesTheBriefOfItsLead(t *testing.T) {
 		{
 			name: "delegate",
 			spawn: func(ctx context.Context, c *Coordinator, role string) error {
-				_, err := c.Delegate(ctx, contracts.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Role: role, Task: "écris"})
+				_, err := c.Delegate(ctx, gateway.DelegateRequest{FromSession: "lead", ToAgent: "scripter", Role: role, Task: "écris"})
 				return err
 			},
 			want: []backlog.Handoff{brief},
@@ -36,7 +35,7 @@ func TestEveryWorkerReceivesTheBriefOfItsLead(t *testing.T) {
 		{
 			name: "fanout",
 			spawn: func(ctx context.Context, c *Coordinator, role string) error {
-				_, err := c.FanOut(ctx, contracts.FanOutRequest{FromSession: "lead", ToAgent: "scripter", Role: role, Tasks: []string{"t1", "t2"}})
+				_, err := c.FanOut(ctx, gateway.FanOutRequest{FromSession: "lead", ToAgent: "scripter", Role: role, Tasks: []string{"t1", "t2"}})
 				return err
 			},
 			want: []backlog.Handoff{brief, brief},
@@ -44,7 +43,7 @@ func TestEveryWorkerReceivesTheBriefOfItsLead(t *testing.T) {
 		{
 			name: "route",
 			spawn: func(ctx context.Context, c *Coordinator, role string) error {
-				_, _, err := c.Route(ctx, contracts.RouteRequest{FromSession: "lead", Role: role, Task: "un module lua"})
+				_, _, err := c.Route(ctx, gateway.RouteRequest{FromSession: "lead", Role: role, Task: "un module lua"})
 				return err
 			},
 			want: []backlog.Handoff{brief},
@@ -74,7 +73,7 @@ func TestAHandedOverSessionReceivesItsTaskFromNoLead(t *testing.T) {
 	c := newCoordinator(&fakeCreator{}, fakeAgents{known: map[string]bool{"scripter": true}}, &fakeWorktrees{clean: true},
 		fakeSessions{list: []Session{{Name: "alpha", Worktree: "/wt/alpha"}}}, &fakeCloser{}, sendersInto(&senders))
 
-	if _, err := c.Handoff(t.Context(), contracts.HandoffRequest{FromSession: "alpha", ToAgent: "scripter", Task: "finir"}); err != nil {
+	if _, err := c.Handoff(t.Context(), gateway.HandoffRequest{FromSession: "alpha", ToAgent: "scripter", Task: "finir"}); err != nil {
 		t.Fatalf("handoff: %v", err)
 	}
 	if !slices.Equal(senders, []backlog.Handoff{{}}) {
@@ -87,10 +86,10 @@ func TestAReportAndAMergeAreToldInTheNameOfTheirWorker(t *testing.T) {
 	c := newCoordinator(&fakeCreator{}, fakeAgents{}, &fakeWorktrees{clean: true, merge: MergeConflict, mergeConf: []string{"a.txt"}},
 		fakeSessions{list: []Session{{Name: "lead", Worktree: "/wt/lead"}, {Name: "worker", Worktree: "/wt/worker", Parent: "lead"}}}, &fakeCloser{}, sendersInto(&senders))
 
-	if _, err := c.Report(t.Context(), contracts.ReportRequest{FromSession: "worker", Summary: "ok"}); err != nil {
+	if _, err := c.Report(t.Context(), gateway.ReportRequest{FromSession: "worker", Summary: "ok"}); err != nil {
 		t.Fatalf("report: %v", err)
 	}
-	if _, err := c.Merge(t.Context(), contracts.MergeRequest{FromSession: "lead", Worker: "worker"}); err != nil {
+	if _, err := c.Merge(t.Context(), gateway.MergeRequest{FromSession: "lead", Worker: "worker"}); err != nil {
 		t.Fatalf("merge: %v", err)
 	}
 	want := []backlog.Handoff{

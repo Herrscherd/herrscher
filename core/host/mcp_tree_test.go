@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -66,7 +66,7 @@ func TestOnlyTheOwnerChangesTheMCPRegistryThroughTheMountedLeaves(t *testing.T) 
 	h, reg := mcpRolesHub(t)
 	for _, args := range mcpOwnerWrites() {
 		checkLeafRoles(t, h, args, []string{"chat:1"}, []string{"chat:2", "chat:3", "chat:4"})
-		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != contracts.DaemonIfRunning || routing.stateLocked {
+		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != command.DaemonIfRunning || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked write the daemon runs when it listens", args[:2], routing)
 		}
 	}
@@ -78,10 +78,10 @@ func TestAnOperatorReadsConnectsWeighsAndFetchesHeadersButAMemberDoesNot(t *test
 		checkLeafRoles(t, h, args, []string{"chat:1", "chat:2"}, []string{"chat:3", "chat:4"})
 	}
 	want := map[string]leafRoute{
-		"list":    {daemon: contracts.DaemonIfRunning},
-		"connect": {daemon: contracts.DaemonIfRunning, writes: true},
-		"header":  {daemon: contracts.DaemonIfRunning, writes: true},
-		"weight":  {daemon: contracts.DaemonRequired, writes: true},
+		"list":    {daemon: command.DaemonIfRunning},
+		"connect": {daemon: command.DaemonIfRunning, writes: true},
+		"header":  {daemon: command.DaemonIfRunning, writes: true},
+		"weight":  {daemon: command.DaemonRequired, writes: true},
 	}
 	for verb, route := range want {
 		if routing := mountedRoute(t, reg, []string{mcpcmd.FamilyName, verb}); routing != route {

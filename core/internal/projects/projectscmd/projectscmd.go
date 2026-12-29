@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -47,7 +48,7 @@ type commands struct {
 	Needs
 }
 
-type runner func(ctx context.Context, input contracts.Input) (contracts.Result, error)
+type runner func(ctx context.Context, input command.Input) (contracts.Result, error)
 
 // Mount adds the project commands built from needs to reg.
 func Mount(reg *cli.Registry, needs Needs) error {
@@ -61,18 +62,18 @@ func Mount(reg *cli.Registry, needs Needs) error {
 	return reg.MountNative(node)
 }
 
-func (c commands) family() (contracts.FamilyNode, error) {
+func (c commands) family() (command.FamilyNode, error) {
 	var failures []error
-	leaf := func(verb string, effect contracts.Effect, run runner) contracts.LeafNode {
-		return contracts.Leaf(cli.TreeName(verb, &failures), effect, c.explained(run))
+	leaf := func(verb string, effect contracts.Effect, run runner) command.LeafNode {
+		return command.Leaf(cli.TreeName(verb, &failures), effect, c.explained(run))
 	}
-	change := func(verb string, run runner) contracts.LeafNode {
+	change := func(verb string, run runner) command.LeafNode {
 		return leaf(verb, contracts.EffectWrite, run).Access(projectResource).
 			Param(paramProject, clitext.CmdParamProjectProject, true)
 	}
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName(Family, &failures), contracts.RoleMember,
-		leaf(verbList, contracts.EffectRead, c.list).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
+		leaf(verbList, contracts.EffectRead, c.list).Role(contracts.RoleViewer).Sessions(command.SessionAll),
 		leaf(verbShow, contracts.EffectRead, c.show).Role(contracts.RoleViewer).
 			Param(paramName, clitext.CmdParamProjectName, true),
 		leaf(verbCreate, contracts.EffectWrite, c.create).Role(contracts.RoleOperator).Access(projectResource).
@@ -104,12 +105,12 @@ func (c commands) family() (contracts.FamilyNode, error) {
 			Param(paramKind, clitext.CmdParamProjectKind, true).
 			Param(paramRef, clitext.CmdParamProjectRef, true).
 			Param(paramVisibility, clitext.CmdParamProjectVisibility, true),
-	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Daemon(contracts.DaemonIfRunning)
+	).Sessions(command.SessionNever).Stewards(command.SessionNever).Daemon(command.DaemonIfRunning)
 	return node, errors.Join(failures...)
 }
 
 func (c commands) explained(run runner) runner {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		result, err := run(ctx, input)
 		if err != nil {
 			return contracts.Result{}, projects.Explain(c.Messages, c.Language(), err)

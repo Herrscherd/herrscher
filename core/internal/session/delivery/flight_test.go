@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const flightGuard = 2500 * time.Millisecond
@@ -87,7 +88,7 @@ func awaitIdle(t *testing.T, driver *Delivery) {
 
 func TestLossesCountedWhileAGatewayIsBusyAreAnnouncedAsOneTotal(t *testing.T) {
 	gateway := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	go driver.countAfterStop(t.Context(), roomAt(0, gateway), 1)
 	awaitInFlight(t, driver)
 
@@ -113,7 +114,7 @@ func TestABusyGatewayDoesNotDelayAHealthyOneOutsideTheStop(t *testing.T) {
 	blocked := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
 	t.Cleanup(func() { close(blocked.gate) })
 	healthy := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: openGate()}
-	driver := deliveryTo(contracts.GatewaySet{Gateway: blocked}, contracts.GatewaySet{Gateway: healthy})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: blocked}, plugin.GatewaySet{Gateway: healthy})
 	driver.countUndelivered(roomAt(0, blocked), 1)
 	go driver.flushUndelivered(t.Context())
 	awaitInFlight(t, driver)
@@ -129,7 +130,7 @@ func TestABusyGatewayDoesNotDelayAHealthyOneAtTheStop(t *testing.T) {
 	blocked := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
 	t.Cleanup(func() { close(blocked.gate) })
 	healthy := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: openGate()}
-	driver := deliveryTo(contracts.GatewaySet{Gateway: blocked}, contracts.GatewaySet{Gateway: healthy})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: blocked}, plugin.GatewaySet{Gateway: healthy})
 	driver.countUndelivered(roomAt(0, blocked), 1)
 	go driver.flushUndelivered(t.Context())
 	awaitInFlight(t, driver)
@@ -155,7 +156,7 @@ func TestAStopLogsAGatewayStillBusyWithItsCountOnce(t *testing.T) {
 	gateway := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
 	t.Cleanup(func() { close(gateway.gate) })
 	var logs bytes.Buffer
-	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver := deliveryTo(plugin.GatewaySet{Gateway: gateway})
 	driver.log = slog.New(slog.NewTextHandler(&logs, nil))
 	go driver.countAfterStop(t.Context(), roomAt(0, gateway), 1)
 	awaitInFlight(t, driver)

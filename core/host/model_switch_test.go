@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
@@ -13,8 +14,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
-func switchingPlugins() []contracts.Plugin {
-	return []contracts.Plugin{servingPlugin(
+func switchingPlugins() []plugin.Plugin {
+	return []plugin.Plugin{servingPlugin(
 		"alpha",
 		contracts.ModelSpec{ID: "big", Label: "big", Arg: "big", Route: contracts.RouteNative, Default: true},
 		contracts.ModelSpec{ID: "small", Label: "small", Arg: "small", Route: contracts.RouteNative},

@@ -8,7 +8,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 func leadWorkerSessions() []Session {
@@ -23,7 +23,7 @@ func TestMergeDeliversWorkerBranchToLead(t *testing.T) {
 	c := newTestCoordinator(&fakeCreator{}, nil, true, leadWorkerSessions(), &seeded)
 	worktreesOf(t, c).merge = MergeApplied
 
-	lead, err := c.Merge(t.Context(), contracts.MergeRequest{FromSession: "lead", Worker: "w"})
+	lead, err := c.Merge(t.Context(), gateway.MergeRequest{FromSession: "lead", Worker: "w"})
 	if err != nil {
 		t.Fatalf("unexpected err: %v", err)
 	}
@@ -45,7 +45,7 @@ func TestMergeConflictAbortsAndReports(t *testing.T) {
 	f.merge = MergeConflict
 	f.mergeConf = []string{"a.go", "b.go"}
 
-	lead, err := c.Merge(t.Context(), contracts.MergeRequest{FromSession: "lead", Worker: "w"})
+	lead, err := c.Merge(t.Context(), gateway.MergeRequest{FromSession: "lead", Worker: "w"})
 	if err != nil {
 		t.Fatalf("conflict must not be an error: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestMergeUpToDateIsNeutral(t *testing.T) {
 	c := newTestCoordinator(&fakeCreator{}, nil, true, leadWorkerSessions(), &seeded)
 	worktreesOf(t, c).merge = MergeUpToDate
 
-	if _, err := c.Merge(t.Context(), contracts.MergeRequest{FromSession: "lead", Worker: "w"}); err != nil {
+	if _, err := c.Merge(t.Context(), gateway.MergeRequest{FromSession: "lead", Worker: "w"}); err != nil {
 		t.Fatalf("unexpected err: %v", err)
 	}
 	if len(seeded) != 1 || !strings.Contains(seeded[0], "already up to date") {
@@ -78,7 +78,7 @@ func TestMergeRefusesNonChildWorker(t *testing.T) {
 	}
 	c := newTestCoordinator(&fakeCreator{}, nil, true, sessions, &seeded)
 
-	if _, err := c.Merge(t.Context(), contracts.MergeRequest{FromSession: "lead", Worker: "w"}); err == nil {
+	if _, err := c.Merge(t.Context(), gateway.MergeRequest{FromSession: "lead", Worker: "w"}); err == nil {
 		t.Fatal("expected refusal for non-child worker")
 	}
 	if worktreesOf(t, c).mergedBranch != "" {
@@ -91,7 +91,7 @@ func TestMergeRefusesDirtyWorker(t *testing.T) {
 	c := newTestCoordinator(&fakeCreator{}, nil, true, leadWorkerSessions(), &seeded)
 	worktreesOf(t, c).cleanBy = map[string]bool{"/wt/lead": true, "/wt/w": false}
 
-	if _, err := c.Merge(t.Context(), contracts.MergeRequest{FromSession: "lead", Worker: "w"}); err == nil {
+	if _, err := c.Merge(t.Context(), gateway.MergeRequest{FromSession: "lead", Worker: "w"}); err == nil {
 		t.Fatal("expected refusal for dirty worker")
 	}
 	if worktreesOf(t, c).mergedBranch != "" {
@@ -104,7 +104,7 @@ func TestMergeRefusesDirtyLead(t *testing.T) {
 	c := newTestCoordinator(&fakeCreator{}, nil, true, leadWorkerSessions(), &seeded)
 	worktreesOf(t, c).cleanBy = map[string]bool{"/wt/lead": false, "/wt/w": true}
 
-	if _, err := c.Merge(t.Context(), contracts.MergeRequest{FromSession: "lead", Worker: "w"}); err == nil {
+	if _, err := c.Merge(t.Context(), gateway.MergeRequest{FromSession: "lead", Worker: "w"}); err == nil {
 		t.Fatal("expected refusal for dirty lead")
 	}
 	if worktreesOf(t, c).mergedBranch != "" {
@@ -116,7 +116,7 @@ func TestMergeUnknownWorker(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(&fakeCreator{}, nil, true,
 		[]Session{{Name: "lead", Worktree: "/wt/lead"}}, &seeded)
-	if _, err := c.Merge(t.Context(), contracts.MergeRequest{FromSession: "lead", Worker: "ghost"}); err == nil {
+	if _, err := c.Merge(t.Context(), gateway.MergeRequest{FromSession: "lead", Worker: "ghost"}); err == nil {
 		t.Fatal("expected refusal for unknown worker")
 	}
 }
@@ -125,7 +125,7 @@ func TestMergeUnknownLead(t *testing.T) {
 	var seeded []string
 	c := newTestCoordinator(&fakeCreator{}, nil, true,
 		[]Session{{Name: "w", Parent: "lead", Worktree: "/wt/w"}}, &seeded)
-	if _, err := c.Merge(t.Context(), contracts.MergeRequest{FromSession: "lead", Worker: "w"}); err == nil {
+	if _, err := c.Merge(t.Context(), gateway.MergeRequest{FromSession: "lead", Worker: "w"}); err == nil {
 		t.Fatal("expected refusal for unknown lead")
 	}
 }
@@ -136,7 +136,7 @@ func TestMergeRefusesWhenTheWorkerBranchCannotBeRead(t *testing.T) {
 	fake := worktreesOf(t, c)
 	fake.branchErr = errors.New("HEAD detached")
 
-	if _, err := c.Merge(t.Context(), contracts.MergeRequest{FromSession: "lead", Worker: "w"}); err == nil {
+	if _, err := c.Merge(t.Context(), gateway.MergeRequest{FromSession: "lead", Worker: "w"}); err == nil {
 		t.Fatal("expected refusal when the worker branch cannot be read")
 	}
 	if fake.merged {
@@ -180,7 +180,7 @@ func TestMergesNeverOverlap(t *testing.T) {
 		ended := make(chan error, merges)
 		for range merges {
 			go func() {
-				_, err := c.Merge(t.Context(), contracts.MergeRequest{FromSession: "lead", Worker: "w"})
+				_, err := c.Merge(t.Context(), gateway.MergeRequest{FromSession: "lead", Worker: "w"})
 				ended <- err
 			}()
 		}
@@ -206,14 +206,14 @@ func TestAMergeWaitingBehindAnotherEndsWithItsCaller(t *testing.T) {
 		slow := slowMerges(c)
 		first := make(chan error, 1)
 		go func() {
-			_, err := c.Merge(t.Context(), contracts.MergeRequest{FromSession: "lead", Worker: "w"})
+			_, err := c.Merge(t.Context(), gateway.MergeRequest{FromSession: "lead", Worker: "w"})
 			first <- err
 		}()
 		synctest.Wait()
 
 		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 		defer cancel()
-		if _, err := c.Merge(ctx, contracts.MergeRequest{FromSession: "lead", Worker: "w"}); !errors.Is(err, context.DeadlineExceeded) {
+		if _, err := c.Merge(ctx, gateway.MergeRequest{FromSession: "lead", Worker: "w"}); !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("a merge kept waiting past its caller: %v", err)
 		}
 		if slow.merges != 1 {

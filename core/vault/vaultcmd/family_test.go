@@ -15,7 +15,7 @@ import (
 	"filippo.io/age"
 	"github.com/zalando/go-keyring"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -51,7 +51,7 @@ func vaultRegistry(t *testing.T, stdin string) *cli.Registry {
 
 func runVaultVerb(t *testing.T, stdin, verb string, args map[string]string) (string, error) {
 	t.Helper()
-	result, err := vaultRegistry(t, stdin).Run(t.Context(), []string{FamilyName, verb}, contracts.Input{Args: args})
+	result, err := vaultRegistry(t, stdin).Run(t.Context(), []string{FamilyName, verb}, command.Input{Args: args})
 	if err != nil {
 		return "", err
 	}

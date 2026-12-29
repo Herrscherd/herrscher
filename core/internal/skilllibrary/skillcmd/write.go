@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -26,7 +27,7 @@ type writeView struct {
 	Findings []findingView `json:"findings"`
 }
 
-func (c commands) create(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) create(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, actor, err := c.nameAndWriter(ctx, input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -48,7 +49,7 @@ func (c commands) create(ctx context.Context, input contracts.Input) (contracts.
 	return c.written(clitext.HostSkillLibCreated, clitext.Params{clitext.ParamName: created.Skill.Name(), clitext.ParamVersion: created.Skill.Current().Number}, created), nil
 }
 
-func (c commands) edit(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) edit(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, actor, err := c.nameAndWriter(ctx, input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -69,7 +70,7 @@ func (c commands) edit(ctx context.Context, input contracts.Input) (contracts.Re
 	return c.written(clitext.HostSkillLibEdited, clitext.Params{clitext.ParamName: edited.Skill.Name(), clitext.ParamVersion: edited.Skill.Current().Number}, edited), nil
 }
 
-func (c commands) revert(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) revert(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, actor, err := c.nameAndWriter(ctx, input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -89,7 +90,7 @@ func (c commands) revert(ctx context.Context, input contracts.Input) (contracts.
 	return c.written(clitext.HostSkillLibReverted, clitext.Params{clitext.ParamFrom: target, clitext.ParamName: reverted.Skill.Name(), clitext.ParamVersion: reverted.Skill.Current().Number}, reverted), nil
 }
 
-func (c commands) share(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) share(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, actor, err := c.nameAndWriter(ctx, input)
 	if err != nil {
 		return contracts.Result{}, err

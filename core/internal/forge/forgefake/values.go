@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 // URL is the remote of the repository the fixtures live in, and Number the number of their pull
@@ -23,9 +24,9 @@ const (
 )
 
 // Repo returns the repository URL names.
-func Repo(tb testing.TB) contracts.ForgeRepoRef {
+func Repo(tb testing.TB) forge.RepoRef {
 	tb.Helper()
-	repo, err := contracts.ParseRepoRef(URL)
+	repo, err := forge.ParseRepoRef(URL)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -33,9 +34,9 @@ func Repo(tb testing.TB) contracts.ForgeRepoRef {
 }
 
 // PullRef returns the reference of pull request Number.
-func PullRef(tb testing.TB) contracts.PullRequestRef {
+func PullRef(tb testing.TB) forge.PullRequestRef {
 	tb.Helper()
-	ref, err := contracts.NewPullRequestRef(Repo(tb), Number)
+	ref, err := forge.NewPullRequestRef(Repo(tb), Number)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -43,13 +44,13 @@ func PullRef(tb testing.TB) contracts.PullRequestRef {
 }
 
 // OpenPull returns pull request Number, open from feat to master.
-func OpenPull(tb testing.TB) contracts.PullRequest {
+func OpenPull(tb testing.TB) forge.PullRequest {
 	tb.Helper()
-	return contracts.PullRequest{Ref: PullRef(tb), Title: "Titre", URL: "https://forge.example.test/acme/widget/pull/42", Head: "feat", Base: "master", State: contracts.PullRequestOpen}
+	return forge.PullRequest{Ref: PullRef(tb), Title: "Titre", URL: "https://forge.example.test/acme/widget/pull/42", Head: "feat", Base: "master", State: contracts.PullRequestOpen}
 }
 
 // PullAt returns OpenPull with its head on Commit(digit) and checks as its summary.
-func PullAt(tb testing.TB, digit string, checks contracts.ChecksState) contracts.PullRequest {
+func PullAt(tb testing.TB, digit string, checks contracts.ChecksState) forge.PullRequest {
 	tb.Helper()
 	pull := OpenPull(tb)
 	pull.HeadSHA = Commit(tb, digit)
@@ -58,9 +59,9 @@ func PullAt(tb testing.TB, digit string, checks contracts.ChecksState) contracts
 }
 
 // Commit returns the commit whose name is digit repeated.
-func Commit(tb testing.TB, digit string) contracts.CommitSHA {
+func Commit(tb testing.TB, digit string) forge.CommitSHA {
 	tb.Helper()
-	sha, err := contracts.ParseCommitSHA(strings.Repeat(digit, commitSHASize))
+	sha, err := forge.ParseCommitSHA(strings.Repeat(digit, commitSHASize))
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -68,24 +69,24 @@ func Commit(tb testing.TB, digit string) contracts.CommitSHA {
 }
 
 // Passing returns a check that ended well.
-func Passing(name string) contracts.Check {
-	return contracts.Check{Name: name, Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionSuccess}
+func Passing(name string) forge.Check {
+	return forge.Check{Name: name, Status: forge.CheckCompleted, Conclusion: forge.ConclusionSuccess}
 }
 
 // Failing returns a check that failed, without a job.
-func Failing(name string) contracts.Check {
-	return contracts.Check{Name: name, Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionFailure}
+func Failing(name string) forge.Check {
+	return forge.Check{Name: name, Status: forge.CheckCompleted, Conclusion: forge.ConclusionFailure}
 }
 
 // Pending returns a check still in progress.
-func Pending(name string) contracts.Check {
-	return contracts.Check{Name: name, Status: contracts.CheckInProgress}
+func Pending(name string) forge.Check {
+	return forge.Check{Name: name, Status: forge.CheckInProgress}
 }
 
 // FailingWithJob returns a check that failed in a job whose log can be read.
-func FailingWithJob(tb testing.TB, name string) contracts.Check {
+func FailingWithJob(tb testing.TB, name string) forge.Check {
 	tb.Helper()
-	job, err := contracts.NewJobRef(Repo(tb), failedJob)
+	job, err := forge.NewJobRef(Repo(tb), failedJob)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -96,26 +97,26 @@ func FailingWithJob(tb testing.TB, name string) contracts.Check {
 }
 
 // Owner returns the owner of the repository.
-func Owner() contracts.ForgeActor {
-	return contracts.ForgeActor{Login: "alice", Association: contracts.AssociationOwner}
+func Owner() forge.Actor {
+	return forge.Actor{Login: "alice", Association: forge.AssociationOwner}
 }
 
 // Member returns a member of the organisation that owns the repository.
-func Member(login string) contracts.ForgeActor {
-	return contracts.ForgeActor{Login: login, Association: contracts.AssociationMember}
+func Member(login string) forge.Actor {
+	return forge.Actor{Login: login, Association: forge.AssociationMember}
 }
 
 // Thread returns the review thread t1, open on main.go, with comments.
-func Thread(comments ...contracts.ReviewComment) contracts.ReviewThread {
-	return contracts.ReviewThread{ID: "t1", Path: "main.go", Line: threadLine, Comments: comments}
+func Thread(comments ...forge.ReviewComment) forge.ReviewThread {
+	return forge.ReviewThread{ID: "t1", Path: "main.go", Line: threadLine, Comments: comments}
 }
 
 // OwnerThread returns Thread with one comment of the owner that asks to rename something.
-func OwnerThread() contracts.ReviewThread {
+func OwnerThread() forge.ReviewThread {
 	return Thread(CommentAt(Owner(), "rename this", time.Time{}))
 }
 
 // CommentAt returns the comment author wrote at when.
-func CommentAt(author contracts.ForgeActor, body string, when time.Time) contracts.ReviewComment {
-	return contracts.ReviewComment{Author: author, Body: body, CreatedAt: when}
+func CommentAt(author forge.Actor, body string, when time.Time) forge.ReviewComment {
+	return forge.ReviewComment{Author: author, Body: body, CreatedAt: when}
 }

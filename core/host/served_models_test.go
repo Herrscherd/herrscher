@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -18,26 +19,26 @@ func nativeModel(id string) contracts.ModelSpec {
 	return contracts.ModelSpec{ID: id, Label: id, Arg: id, Route: contracts.RouteNative}
 }
 
-func servingPlugin(kind string, models ...contracts.ModelSpec) contracts.Plugin {
-	return contracts.Plugin{
+func servingPlugin(kind string, models ...contracts.ModelSpec) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend},
-		Discover: func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) { return models, nil },
+		Discover: func(context.Context, plugin.DiscoveryAccess) ([]contracts.ModelSpec, error) { return models, nil },
 	}
 }
 
-func fakePlugins() []contracts.Plugin {
-	return []contracts.Plugin{
+func fakePlugins() []plugin.Plugin {
+	return []plugin.Plugin{
 		servingPlugin("alpha", nativeModel("a-native"), contracts.ModelSpec{ID: "a-gw", Label: "A gateway", Arg: "ag", Route: contracts.RouteGateway}),
 		servingPlugin("beta", nativeModel("b-native")),
 	}
 }
 
-func listedModels(t *testing.T, plugins []contracts.Plugin) *modelcatalog.Discovery {
+func listedModels(t *testing.T, plugins []plugin.Plugin) *modelcatalog.Discovery {
 	t.Helper()
 	return listedModelsAt(t, filepath.Join(t.TempDir(), "state.json"), plugins)
 }
 
-func listedModelsAt(t *testing.T, statePath string, plugins []contracts.Plugin) *modelcatalog.Discovery {
+func listedModelsAt(t *testing.T, statePath string, plugins []plugin.Plugin) *modelcatalog.Discovery {
 	t.Helper()
 	models := agentlaunch.ModelDiscoveryAt(clitext.NewMessages(), statePath)
 	for idx := range plugins {
@@ -52,13 +53,13 @@ func listedModelsAt(t *testing.T, statePath string, plugins []contracts.Plugin) 
 	return models
 }
 
-func registerPlugins(t *testing.T, plugins []contracts.Plugin) {
+func registerPlugins(t *testing.T, plugins []plugin.Plugin) {
 	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
+	saved := plugin.Default
+	t.Cleanup(func() { plugin.Default = saved })
+	plugin.Default = plugin.Registry{}
 	for idx := range plugins {
-		contracts.Default.Register(plugins[idx])
+		plugin.Default.Register(plugins[idx])
 	}
 }
 

@@ -6,7 +6,7 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
@@ -32,20 +32,20 @@ type Needs struct {
 }
 
 // Family returns the notice family.
-func Family(needs Needs) (contracts.FamilyNode, error) {
+func Family(needs Needs) (command.FamilyNode, error) {
 	var failures []error
-	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	node := contracts.Family(
+	name := func(text string) command.Name { return cli.TreeName(text, &failures) }
+	node := command.Family(
 		name(familyName), contracts.RoleMember,
-		contracts.Leaf(name("list"), contracts.EffectRead, needs.list).Role(contracts.RoleViewer),
-	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
+		command.Leaf(name("list"), contracts.EffectRead, needs.list).Role(contracts.RoleViewer),
+	).Sessions(command.SessionNever).Stewards(command.SessionNever)
 	if len(failures) > 0 {
-		return contracts.FamilyNode{}, errors.Join(failures...)
+		return command.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }
 
-func (n Needs) list(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (n Needs) list(ctx context.Context, _ command.Input) (contracts.Result, error) {
 	var shown listing
 	for _, announced := range n.Feed.Recent() {
 		if n.visible(ctx, announced) {

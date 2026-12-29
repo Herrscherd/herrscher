@@ -5,7 +5,7 @@ import (
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envfile"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -25,7 +25,7 @@ var (
 
 // Plugins are the settings the installed plugins declare, each kept in the variable its plugin names.
 type Plugins struct {
-	installed func() []contracts.Plugin
+	installed func() []plugin.Plugin
 	variables *Variables
 }
 
@@ -38,7 +38,7 @@ type Value struct {
 }
 
 // NewPlugins returns the settings of the plugins installed lists, kept in variables.
-func NewPlugins(installed func() []contracts.Plugin, variables *Variables) *Plugins {
+func NewPlugins(installed func() []plugin.Plugin, variables *Variables) *Plugins {
 	return &Plugins{installed: installed, variables: variables}
 }
 

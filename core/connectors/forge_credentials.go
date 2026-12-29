@@ -5,6 +5,8 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -14,7 +16,7 @@ type ForgeConnection struct {
 	Name        string
 	Host        contracts.ForgeHost
 	Folders     []string
-	Credentials contracts.ForgeCredentials
+	Credentials forge.Credentials
 }
 
 // ErrNoDefaultHost is returned when no kind of the connector names a default host.
@@ -23,11 +25,11 @@ var ErrNoDefaultHost = localized.NewSentinel(clitext.HostFaultConnectorNoDefault
 type boundForgeCredentials struct {
 	host    contracts.ForgeHost
 	key     string
-	secrets contracts.ConnectorSecrets
+	secrets connector.Secrets
 }
 
 // ForgeCredentials returns the credentials of the connection that covers repo for caller and effect.
-func (s Service) ForgeCredentials(ctx context.Context, caller Caller, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error) {
+func (s Service) ForgeCredentials(ctx context.Context, caller Caller, repo forge.RepoRef, effect contracts.Effect) (forge.Credentials, error) {
 	instance, err := s.admitRepositoryWhere(ctx, caller, repo.Namespace()+"/"+repo.Name(), effect, s.onHost(repo.Host()))
 	if err != nil {
 		return nil, err
@@ -66,19 +68,19 @@ func (s Service) ForgeConnections(_ context.Context) ([]ForgeConnection, error) 
 func (s Service) bind(instance Instance) (boundForgeCredentials, error) {
 	host, err := s.connectionHost(instance)
 	if err != nil {
-		return boundForgeCredentials{}, contracts.ErrForgeNotConnected
+		return boundForgeCredentials{}, forge.ErrNotConnected
 	}
 	kind := s.kindOf(instance.Kind)
 	key := soleSecret(kind)
 	if kind.RenewsTokens() {
-		key = contracts.ConnectorAccessToken
+		key = connector.AccessToken
 	}
 	if key == "" {
-		return boundForgeCredentials{}, contracts.ErrForgeNotConnected
+		return boundForgeCredentials{}, forge.ErrNotConnected
 	}
 	secrets, err := s.secretsFor(instance)
 	if err != nil {
-		return boundForgeCredentials{}, contracts.ErrForgeNotConnected
+		return boundForgeCredentials{}, forge.ErrNotConnected
 	}
 	return boundForgeCredentials{host: host, key: key, secrets: secrets}, nil
 }
@@ -99,18 +101,18 @@ func (s Service) DefaultHost() (contracts.ForgeHost, error) {
 	return contracts.ForgeHost{}, ErrNoDefaultHost
 }
 
-func (c boundForgeCredentials) Token(ctx context.Context, host contracts.ForgeHost) (contracts.ForgeToken, error) {
+func (c boundForgeCredentials) Token(ctx context.Context, host contracts.ForgeHost) (forge.Token, error) {
 	if host != c.host {
-		return contracts.ForgeToken{}, contracts.ErrForgeNotConnected
+		return forge.Token{}, forge.ErrNotConnected
 	}
 	secret, err := c.secrets.Secret(ctx, c.key)
 	if err != nil {
-		if errors.Is(err, contracts.ErrConnectorSecretMissing) {
-			return contracts.ForgeToken{}, errors.Join(contracts.ErrForgeNotConnected, err)
+		if errors.Is(err, connector.ErrSecretMissing) {
+			return forge.Token{}, errors.Join(forge.ErrNotConnected, err)
 		}
-		return contracts.ForgeToken{}, err
+		return forge.Token{}, err
 	}
-	return contracts.NewForgeToken(secret.Reveal(), "", contracts.TokenSourceSaved)
+	return forge.NewToken(secret.Reveal(), "", forge.TokenSourceSaved)
 }
 
 func (c boundForgeCredentials) Invalidate(context.Context, contracts.ForgeHost) {}

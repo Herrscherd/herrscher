@@ -3,8 +3,7 @@ package host
 import (
 	"context"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -15,7 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 )
 
-func sessionSendLeaf(name func(string) contracts.Name, sessions *sessionTable) contracts.LeafNode {
+func sessionSendLeaf(name func(string) command.Name, sessions *sessionTable) command.LeafNode {
 	return sessioncmd.Send(name, sessioncmd.SendNeeds{
 		Messages:    sessions.messages,
 		Limit:       oneshot.MaxTimeout,
@@ -51,7 +50,7 @@ func recordedIn(sessions sessionFinder) func(name string) bool {
 	}
 }
 
-func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messages, lang languageSource, access *connection.Access, approvals *approvaldesk.Desk, sessions *sessionTable) contracts.LeafNode {
+func sessionPickLeaf(names func(string) command.Name, messages *clitext.Messages, lang languageSource, access *connection.Access, approvals *approvaldesk.Desk, sessions *sessionTable) command.LeafNode {
 	return sessioncmd.Pick(names, sessioncmd.PickNeeds{
 		Messages: messages,
 		Language: lang,

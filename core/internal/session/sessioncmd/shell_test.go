@@ -6,24 +6,23 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/shell"
 )
 
-func shellSaying(t *testing.T, lang i18n.Language, command string) string {
+func shellSaying(t *testing.T, lang i18n.Language, commandLine string) string {
 	t.Helper()
 	folder := shell.New(shell.Needs{
 		Find:    func(string) (shell.Place, bool) { return shell.Place{Dir: t.TempDir()}, true },
 		Approve: func(context.Context, string, string) (bool, string) { return true, "" },
 	})
-	shown, err := run(t, func(messages *clitext.Messages, name func(string) contracts.Name) contracts.LeafNode {
+	shown, err := run(t, func(messages *clitext.Messages, name func(string) command.Name) command.LeafNode {
 		return Shell(name, ShellNeeds{Messages: messages, Language: speaking(lang), Shell: folder, ApprovalWait: time.Second})
-	}, lang, "shell", "demo", "--cmd", command)
+	}, lang, "shell", "demo", "--cmd", commandLine)
 	if err != nil {
-		t.Fatalf("session shell %q: %v", command, err)
+		t.Fatalf("session shell %q: %v", commandLine, err)
 	}
 	return shown
 }

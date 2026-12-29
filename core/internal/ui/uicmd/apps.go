@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/internal/ui"
 )
 
@@ -20,7 +20,7 @@ type appView struct {
 	App      json.RawMessage `json:"app"`
 }
 
-func (c commands) apps(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) apps(ctx context.Context, _ command.Input) (contracts.Result, error) {
 	apps, err := c.Apps.List(ctx)
 	if err != nil {
 		return contracts.Result{}, err
@@ -32,7 +32,7 @@ func (c commands) apps(ctx context.Context, _ contracts.Input) (contracts.Result
 	return answer(views)
 }
 
-func (c commands) app(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) app(ctx context.Context, input command.Input) (contracts.Result, error) {
 	app, err := c.Apps.Get(ctx, input.Get(paramAppID))
 	if err != nil {
 		return contracts.Result{}, err
@@ -40,7 +40,7 @@ func (c commands) app(ctx context.Context, input contracts.Input) (contracts.Res
 	return answer(appView{Revision: app.Revision(), App: json.RawMessage(app)})
 }
 
-func (c commands) setApp(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) setApp(ctx context.Context, input command.Input) (contracts.Result, error) {
 	document := ui.Content(input.Get(paramApp))
 	if err := c.Apps.Set(ctx, input.Get(paramAppID), document, expected(input)); err != nil {
 		return contracts.Result{}, err
@@ -48,6 +48,6 @@ func (c commands) setApp(ctx context.Context, input contracts.Input) (contracts.
 	return contracts.DataResult(document.Revision()), nil
 }
 
-func (c commands) deleteApp(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) deleteApp(ctx context.Context, input command.Input) (contracts.Result, error) {
 	return contracts.Result{}, c.Apps.Delete(ctx, input.Get(paramAppID), expected(input))
 }

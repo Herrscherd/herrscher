@@ -15,7 +15,10 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/memory"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
@@ -33,8 +36,8 @@ import (
 const sharedProjectKey = "projects/shop/api"
 
 func sharedProjectVault() *fakeMemory {
-	return &fakeMemory{nodes: map[string]contracts.Node{
-		sharedProjectKey: {Key: sharedProjectKey, Kind: contracts.KindProject, Title: "api"},
+	return &fakeMemory{nodes: map[string]memory.Node{
+		sharedProjectKey: {Key: sharedProjectKey, Kind: memory.KindProject, Title: "api"},
 	}}
 }
 
@@ -51,9 +54,9 @@ func memoryCommandRegistry(t *testing.T, st *state.State, source memorylink.Sour
 	if err := reg.MountNative(skills); err != nil {
 		t.Fatal(err)
 	}
-	memory := contracts.Family(mustName(t, "memory"), contracts.RoleOperator,
-		contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))
-	mountPlugins(t, reg, plugincmd.Needs{Plugins: []contracts.Plugin{memoryPluginOf(memory)}, Lend: memorylink.Lend(source)})
+	memoryFamily := command.Family(mustName(t, "memory"), contracts.RoleOperator,
+		command.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))
+	mountPlugins(t, reg, plugincmd.Needs{Plugins: []plugin.Plugin{memoryPluginOf(memoryFamily)}, Lend: memorylink.Lend(source)})
 	return reg
 }
 
@@ -329,7 +332,7 @@ func registryWithoutDaemon(t *testing.T, sessionSocket string, remote *memorylin
 
 func TestACommandWithoutADaemonOpensTheRemoteMemoryOfItsOptions(t *testing.T) {
 	opened := registerLocalMemoryTrap(t)
-	contracts.Default.Register(probingPlugin(t))
+	plugin.Default.Register(probingPlugin(t))
 	reg := registryWithoutDaemon(t, "", unreachableRemoteMemory())
 	for _, argv := range [][]string{
 		{"memory", "search", "--text", "vault"},

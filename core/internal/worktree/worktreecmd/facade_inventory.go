@@ -7,12 +7,11 @@ import (
 	"log/slog"
 	"path/filepath"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
-func (f Facade) inventory(ctx context.Context, input contracts.Input) error {
+func (f Facade) inventory(ctx context.Context, input command.Input) error {
 	var request worktree.InventoryRequest
 	inventory, err := f.requested(input, &request, &request)
 	if err != nil {
@@ -25,7 +24,7 @@ func (f Facade) inventory(ctx context.Context, input contracts.Input) error {
 	return f.answer(viewOfWorktrees(worktrees))
 }
 
-func (f Facade) discard(ctx context.Context, input contracts.Input) error {
+func (f Facade) discard(ctx context.Context, input command.Input) error {
 	var request worktree.DiscardRequest
 	inventory, err := f.requested(input, &request, &request.InventoryRequest)
 	if err != nil {
@@ -41,7 +40,7 @@ func (f Facade) discard(ctx context.Context, input contracts.Input) error {
 	return f.answer(worktree.DiscardReply{Removed: true})
 }
 
-func (f Facade) requested(input contracts.Input, request any, facts *worktree.InventoryRequest) (*worktree.Inventory, error) {
+func (f Facade) requested(input command.Input, request any, facts *worktree.InventoryRequest) (*worktree.Inventory, error) {
 	owner := input.Get(paramInstance)
 	if !f.ValidInstance(owner) {
 		return nil, &InvalidInstanceError{Instance: owner}

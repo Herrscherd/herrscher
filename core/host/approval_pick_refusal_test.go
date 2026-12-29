@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -26,7 +27,7 @@ func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 	value := approvalview.Pick(p.id, approvaldesk.Once)
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
-	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": value}})
+	_, err := cmd.Run(context.Background(), command.Input{Args: map[string]string{paramName: "alpha", "value": value}})
 	if noticeCode(err) != contracts.CodeRequestNotWaiting {
 		t.Fatalf("sessionPickVerb err = %v, want a CodeRequestNotWaiting refusal", err)
 	}
@@ -50,7 +51,7 @@ func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
 	value := approvalview.Pick("unknown-approval", approvaldesk.Once)
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
-	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": value}})
+	_, err := cmd.Run(context.Background(), command.Input{Args: map[string]string{paramName: "alpha", "value": value}})
 	if noticeCode(err) != contracts.CodeRequestNotWaiting {
 		t.Fatalf("sessionPickVerb err = %v, want a CodeRequestNotWaiting refusal", err)
 	}

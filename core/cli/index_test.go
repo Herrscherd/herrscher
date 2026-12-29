@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -22,23 +23,23 @@ func loadHostTexts(t *testing.T) clitext.HostTexts {
 	return texts
 }
 
-func noopHandler(context.Context, contracts.Input) (contracts.Result, error) {
+func noopHandler(context.Context, command.Input) (contracts.Result, error) {
 	return contracts.Result{}, nil
 }
 
 func mountedSessionList(t *testing.T) *Registry {
 	t.Helper()
 	reg := NewRegistry(clitext.NewMessages())
-	session, err := contracts.ParseName("session")
+	session, err := command.ParseName("session")
 	if err != nil {
 		t.Fatal(err)
 	}
-	list, err := contracts.ParseName("list")
+	list, err := command.ParseName("list")
 	if err != nil {
 		t.Fatal(err)
 	}
-	family := contracts.Family(session, contracts.RoleOperator, contracts.Leaf(list, contracts.EffectRead, noopHandler))
-	if err := reg.tree.Insert(contracts.Native(), family); err != nil {
+	family := command.Family(session, contracts.RoleOperator, command.Leaf(list, contracts.EffectRead, noopHandler))
+	if err := reg.tree.Insert(command.Native(), family); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 	return reg
@@ -47,17 +48,17 @@ func mountedSessionList(t *testing.T) *Registry {
 func mountedSessionSend(t *testing.T) *Registry {
 	t.Helper()
 	reg := NewRegistry(clitext.NewMessages())
-	session, err := contracts.ParseName("session")
+	session, err := command.ParseName("session")
 	if err != nil {
 		t.Fatal(err)
 	}
-	send, err := contracts.ParseName("send")
+	send, err := command.ParseName("send")
 	if err != nil {
 		t.Fatal(err)
 	}
-	leaf := contracts.Leaf(send, contracts.EffectSend, noopHandler).
+	leaf := command.Leaf(send, contracts.EffectSend, noopHandler).
 		Param("name", clitext.CmdParamSessionName, true).Param("text", clitext.CmdParamSessionSendText, true)
-	if err := reg.tree.Insert(contracts.Native(), contracts.Family(session, contracts.RoleMember, leaf)); err != nil {
+	if err := reg.tree.Insert(command.Native(), command.Family(session, contracts.RoleMember, leaf)); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 	return reg
@@ -112,29 +113,29 @@ func TestIndexResolvesAMountedLeafGivenNoArgumentsToAnEmptyInput(t *testing.T) {
 
 func TestMountedFactsCarryTheDaemonStateLockAndEffect(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
-	probe, err := contracts.ParseName("probe")
+	probe, err := command.ParseName("probe")
 	if err != nil {
 		t.Fatal(err)
 	}
-	write, err := contracts.ParseName("write")
+	write, err := command.ParseName("write")
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, err := contracts.ParseName("read")
+	read, err := command.ParseName("read")
 	if err != nil {
 		t.Fatal(err)
 	}
-	family := contracts.Family(
+	family := command.Family(
 		probe, contracts.RoleOperator,
-		contracts.Leaf(write, contracts.EffectWrite, noopHandler),
-		contracts.Leaf(read, contracts.EffectRead, noopHandler),
-	).Daemon(contracts.DaemonRequired).StateLocked(true)
-	if err := reg.tree.Insert(contracts.Native(), family); err != nil {
+		command.Leaf(write, contracts.EffectWrite, noopHandler),
+		command.Leaf(read, contracts.EffectRead, noopHandler),
+	).Daemon(command.DaemonRequired).StateLocked(true)
+	if err := reg.tree.Insert(command.Native(), family); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 	index := reg.Index()
 	written, ok := index.Mounted([]string{"probe", "write"})
-	if !ok || written.Daemon != contracts.DaemonRequired || !written.StateLocked || written.Effect != contracts.EffectWrite {
+	if !ok || written.Daemon != command.DaemonRequired || !written.StateLocked || written.Effect != contracts.EffectWrite {
 		t.Fatalf("Mounted write = %+v, %t, want daemon required, state locked and write", written, ok)
 	}
 	reading, ok := index.Mounted([]string{"probe", "read"})
@@ -145,8 +146,8 @@ func TestMountedFactsCarryTheDaemonStateLockAndEffect(t *testing.T) {
 
 func TestIndexResolvesARegistryCommandLikeRegistryResolve(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
-	chat := contracts.Family(mustName("chat"), contracts.RoleMember, contracts.Leaf(mustName("post"), contracts.EffectWrite, noopHandler))
-	if err := reg.Mount(contracts.Native(), chat); err != nil {
+	chat := command.Family(mustName("chat"), contracts.RoleMember, command.Leaf(mustName("post"), contracts.EffectWrite, noopHandler))
+	if err := reg.Mount(command.Native(), chat); err != nil {
 		t.Fatal(err)
 	}
 	args := []string{"chat", "post", "hello"}
@@ -160,16 +161,16 @@ func TestIndexResolvesARegistryCommandLikeRegistryResolve(t *testing.T) {
 func mountedLeafWithRequiredParam(t *testing.T) *Registry {
 	t.Helper()
 	reg := NewRegistry(clitext.NewMessages())
-	probe, err := contracts.ParseName("probe")
+	probe, err := command.ParseName("probe")
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, err := contracts.ParseName("read")
+	read, err := command.ParseName("read")
 	if err != nil {
 		t.Fatal(err)
 	}
-	leaf := contracts.Leaf(read, contracts.EffectRead, noopHandler).Param("name", clitext.CmdParamMCPName, true)
-	if err := reg.tree.Insert(contracts.Native(), contracts.Family(probe, contracts.RoleOperator, leaf)); err != nil {
+	leaf := command.Leaf(read, contracts.EffectRead, noopHandler).Param("name", clitext.CmdParamMCPName, true)
+	if err := reg.tree.Insert(command.Native(), command.Family(probe, contracts.RoleOperator, leaf)); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 	return reg
@@ -189,16 +190,16 @@ func TestDispatchRefusesAMountedLeafWithoutItsRequiredArgument(t *testing.T) {
 func mountedLeafWithKeys(t *testing.T, family, name, param string) *Registry {
 	t.Helper()
 	reg := NewRegistry(clitext.NewMessages())
-	probe, err := contracts.ParseName(family)
+	probe, err := command.ParseName(family)
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, err := contracts.ParseName(name)
+	read, err := command.ParseName(name)
 	if err != nil {
 		t.Fatal(err)
 	}
-	leaf := contracts.Leaf(read, contracts.EffectRead, noopHandler).Param("name", param, false)
-	if err := reg.tree.Insert(contracts.Native(), contracts.Family(probe, contracts.RoleOperator, leaf)); err != nil {
+	leaf := command.Leaf(read, contracts.EffectRead, noopHandler).Param("name", param, false)
+	if err := reg.tree.Insert(command.Native(), command.Family(probe, contracts.RoleOperator, leaf)); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 	return reg
@@ -235,17 +236,17 @@ func TestCheckRefusesAMountedParamWhoseKeyIsNotDeclared(t *testing.T) {
 }
 
 func TestCheckRefusesAMountedLeafWhoseRefusalKeyIsNotDeclared(t *testing.T) {
-	mcp, err := contracts.ParseName("mcp")
+	mcp, err := command.ParseName("mcp")
 	if err != nil {
 		t.Fatal(err)
 	}
-	list, err := contracts.ParseName("list")
+	list, err := command.ParseName("list")
 	if err != nil {
 		t.Fatal(err)
 	}
 	reg := NewRegistry(clitext.NewMessages())
-	leaf := contracts.Leaf(list, contracts.EffectRead, noopHandler).SessionRefusal("cli.host.fault.probe")
-	if err := reg.Mount(contracts.Native(), contracts.Family(mcp, contracts.RoleOperator, leaf)); err != nil {
+	leaf := command.Leaf(list, contracts.EffectRead, noopHandler).SessionRefusal("cli.host.fault.probe")
+	if err := reg.Mount(command.Native(), command.Family(mcp, contracts.RoleOperator, leaf)); err != nil {
 		t.Fatal(err)
 	}
 	if err := reg.Index().Check(loadHostTexts(t)); !errors.Is(err, clitext.ErrUndeclaredKey) {
@@ -255,16 +256,16 @@ func TestCheckRefusesAMountedLeafWhoseRefusalKeyIsNotDeclared(t *testing.T) {
 
 func TestVerbsReadAccessAndContributedOfAMountedLeaf(t *testing.T) {
 	reg := NewRegistry(clitext.NewMessages())
-	probe, err := contracts.ParseName("probe")
+	probe, err := command.ParseName("probe")
 	if err != nil {
 		t.Fatal(err)
 	}
-	write, err := contracts.ParseName("write")
+	write, err := command.ParseName("write")
 	if err != nil {
 		t.Fatal(err)
 	}
-	family := contracts.Family(probe, contracts.RoleOperator, contracts.Leaf(write, contracts.EffectWrite, noopHandler).Access(contracts.ResourceConnection))
-	if err := reg.tree.Insert(contracts.PluginRoot(), family); err != nil {
+	family := command.Family(probe, contracts.RoleOperator, command.Leaf(write, contracts.EffectWrite, noopHandler).Access(contracts.ResourceConnection))
+	if err := reg.tree.Insert(command.PluginRoot(), family); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 	var leaf *authz.Verb

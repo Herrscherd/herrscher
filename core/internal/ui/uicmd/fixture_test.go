@@ -9,8 +9,10 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+	contractsui "github.com/Herrscherd/herrscher-contracts/ui"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -32,9 +34,9 @@ func newRig(t *testing.T) *rig {
 	dir := t.TempDir()
 	built := &rig{registry: cli.NewRegistry(clitext.NewMessages()), profilesDir: filepath.Join(dir, "interface")}
 	installed := ui.NewInstalled(
-		func() []contracts.Plugin { return []contracts.Plugin{albumPlugin()} },
+		func() []plugin.Plugin { return []plugin.Plugin{albumPlugin()} },
 		func() []string { return nil },
-		func() []contracts.Facts { return built.registry.Index().Leaves() },
+		func() []command.Facts { return built.registry.Index().Leaves() },
 	)
 	log := slog.New(slog.DiscardHandler)
 	alex := func(context.Context) string { return "alex" }
@@ -54,33 +56,33 @@ func newRig(t *testing.T) *rig {
 func mountAlbum(t *testing.T, registry *cli.Registry) {
 	t.Helper()
 	var failures []error
-	count := contracts.Leaf(cli.TreeName("count", &failures), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+	count := command.Leaf(cli.TreeName("count", &failures), contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) {
 		return contracts.Result{}, nil
 	}).Access(contracts.ResourceConnection)
-	node := contracts.Family(cli.TreeName("album", &failures), contracts.RoleOperator, count)
+	node := command.Family(cli.TreeName("album", &failures), contracts.RoleOperator, count)
 	if len(failures) > 0 {
 		t.Fatal(failures)
 	}
-	if err := registry.Mount(contracts.PluginRoot(), node); err != nil {
+	if err := registry.Mount(command.PluginRoot(), node); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func albumPlugin() contracts.Plugin {
-	return contracts.Plugin{
+func albumPlugin() plugin.Plugin {
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "album"},
 		Catalog: fstest.MapFS{
 			"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"},{"id":"album.count","zero":"no album","one":"{{.Count}} album","other":"{{.Count}} albums"}]`)},
 			"fr.json": {Data: []byte(`[{"id":"album.label","other":"Albums fr"}]`)},
 		},
-		UI: fstest.MapFS{contracts.UIDeclarationFile: {Data: []byte(albumCount)}},
+		UI: fstest.MapFS{contractsui.DeclarationFile: {Data: []byte(albumCount)}},
 	}
 }
 
 func (r *rig) run(t *testing.T, args map[string]string, path ...string) (string, error) {
 	t.Helper()
 	ctx := authz.WithPrincipal(t.Context(), authz.Principal{ID: authz.LocalPrincipal})
-	result, err := r.registry.Run(ctx, append([]string{family}, path...), contracts.Input{Args: args})
+	result, err := r.registry.Run(ctx, append([]string{family}, path...), command.Input{Args: args})
 	return cli.Render(clitext.NewMessages(), result, err, false, i18n.English)
 }
 

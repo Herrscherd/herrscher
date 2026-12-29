@@ -3,7 +3,7 @@ package agentlaunch
 import (
 	"context"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
@@ -24,12 +24,12 @@ func (req Request) credentials(messages *clitext.Messages) *launchenv.Environmen
 	}, launchenv.Launch{Account: req.Account, Connection: req.Connection, Session: req.Session, Person: req.Person})
 }
 
-func (req Request) quotaOf(plugin contracts.Plugin) launchenv.Quota {
-	if plugin.Limits == nil {
+func (req Request) quotaOf(declared plugin.Plugin) launchenv.Quota {
+	if declared.Limits == nil {
 		return nil
 	}
 	return func(ctx context.Context, credential launchenv.Credential) launchenv.Standing {
-		target := usagefeed.LimitTarget(plugin, credential.Profile, false, credential.Getenv, req.Models)
+		target := usagefeed.LimitTarget(declared, credential.Profile, false, credential.Getenv, req.Models)
 		target.Credential = credential.Fingerprint
 		switch read := req.limitsCache().Read(ctx, []usage.Target{target})[0]; {
 		case read.Refused():

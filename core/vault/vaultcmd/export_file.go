@@ -8,9 +8,8 @@ import (
 	"os"
 	"path/filepath"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -19,7 +18,7 @@ import (
 const exportFileMode = fs.FileMode(0o600)
 
 // ExportFile writes the armored export to the file named by --out on this machine. It refuses an existing path before the daemon is asked, and reports handled false when no daemon answers so that the caller can report it.
-func ExportFile(ctx context.Context, messages *clitext.Messages, lang i18n.Language, forward func(context.Context, []string) (string, bool, error), input contracts.Input) (string, bool, error) {
+func ExportFile(ctx context.Context, messages *clitext.Messages, lang i18n.Language, forward func(context.Context, []string) (string, bool, error), input command.Input) (string, bool, error) {
 	out, given := input.Lookup(ParamOut)
 	if !given {
 		return "", false, nil

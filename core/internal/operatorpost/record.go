@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -43,7 +44,7 @@ func newToken() string {
 }
 
 type post struct {
-	poster  contracts.OperatorPoster
+	poster  gateway.OperatorPoster
 	conv    contracts.Conversation
 	id      contracts.MessageID
 	token   string

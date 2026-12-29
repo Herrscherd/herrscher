@@ -3,8 +3,7 @@ package coordination
 import (
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
 
@@ -23,7 +22,7 @@ func TestRoutePicksAndDelegates(t *testing.T) {
 		&fakeCloser{},
 		func(session, task string, _ backlog.Handoff) bool { seeded[session] = task; return true },
 	)
-	agentName, session, err := c.Route(t.Context(), contracts.RouteRequest{
+	agentName, session, err := c.Route(t.Context(), gateway.RouteRequest{
 		FromSession: "lead", Task: "un module network",
 	})
 	if err != nil {
@@ -44,7 +43,7 @@ func TestRouteEmptyTaskRefused(t *testing.T) {
 	c := newCoordinator(&fakeCreator{}, fakeAgents{}, &fakeWorktrees{clean: true},
 		fakeSessions{list: []Session{{Name: "lead", Worktree: "/wt/lead"}}},
 		&fakeCloser{}, func(string, string, backlog.Handoff) bool { return true })
-	if _, _, err := c.Route(t.Context(), contracts.RouteRequest{FromSession: "lead", Task: "  "}); err == nil {
+	if _, _, err := c.Route(t.Context(), gateway.RouteRequest{FromSession: "lead", Task: "  "}); err == nil {
 		t.Fatal("Route empty task = nil err, want refusal")
 	}
 }
@@ -54,7 +53,7 @@ func TestRouteLeadNotFound(t *testing.T) {
 		fakeAgents{roster: []Agent{{Name: "netter", Tags: []string{"network"}}}},
 		&fakeWorktrees{clean: true}, fakeSessions{}, &fakeCloser{},
 		func(string, string, backlog.Handoff) bool { return true })
-	if _, _, err := c.Route(t.Context(), contracts.RouteRequest{FromSession: "ghost", Task: "network"}); err == nil {
+	if _, _, err := c.Route(t.Context(), gateway.RouteRequest{FromSession: "ghost", Task: "network"}); err == nil {
 		t.Fatal("Route unknown lead = nil err, want refusal")
 	}
 }
@@ -65,7 +64,7 @@ func TestRouteNoMatchRefused(t *testing.T) {
 		&fakeWorktrees{clean: true, branches: make(map[string]bool)},
 		fakeSessions{list: []Session{{Name: "lead", Worktree: "/wt/lead"}}},
 		&fakeCloser{}, func(string, string, backlog.Handoff) bool { return true })
-	if _, _, err := c.Route(t.Context(), contracts.RouteRequest{FromSession: "lead", Task: "de la doc markdown"}); err == nil {
+	if _, _, err := c.Route(t.Context(), gateway.RouteRequest{FromSession: "lead", Task: "de la doc markdown"}); err == nil {
 		t.Fatal("Route no match = nil err, want refusal")
 	}
 }
@@ -77,7 +76,7 @@ func TestRouteDirtyLeadSpawnsNone(t *testing.T) {
 		&fakeWorktrees{clean: false},
 		fakeSessions{list: []Session{{Name: "lead", Worktree: "/wt/lead"}}},
 		&fakeCloser{}, func(session, task string, _ backlog.Handoff) bool { seeded[session] = task; return true })
-	if _, _, err := c.Route(t.Context(), contracts.RouteRequest{FromSession: "lead", Task: "network"}); err == nil {
+	if _, _, err := c.Route(t.Context(), gateway.RouteRequest{FromSession: "lead", Task: "network"}); err == nil {
 		t.Fatal("Route dirty lead = nil err, want refusal")
 	}
 	if len(seeded) != 0 {

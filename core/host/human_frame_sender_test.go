@@ -4,13 +4,13 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 func TestHumanFrameSenderPerOrigin(t *testing.T) {
@@ -80,7 +80,7 @@ func askingInBackground(ctx context.Context, d *live.Session) {
 }
 
 func submittingAsAlice(ctx context.Context, d *live.Session) {
-	if err := d.Engine.Submit(ctx, contracts.Inbound{
+	if err := d.Engine.Submit(ctx, gateway.Inbound{
 		Author:       "alice",
 		Text:         "task",
 		Conversation: contracts.Conversation{Gateway: "terminal", ID: "chan-1"},

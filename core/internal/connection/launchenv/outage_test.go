@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/connection/launchenv"
@@ -39,7 +40,7 @@ func TestAnOutageIsAPoolWithEveryKeyOverloaded(t *testing.T) {
 func checkOutage(t *testing.T, tc outageCase) {
 	t.Helper()
 	emptyRegistry(t)
-	backendfixture.DeclareVendors(&contracts.Default)
+	backendfixture.DeclareVendors(&plugin.Default)
 	pool := config.ProviderKeys{BaseURL: overloadedFor(t, tc.overloaded)}
 	for _, name := range tc.keys {
 		pool.Sources = append(pool.Sources, config.KeySource{Name: name, Vault: name})

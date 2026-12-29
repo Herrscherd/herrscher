@@ -6,6 +6,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
@@ -16,7 +18,7 @@ func renewingInstance(name string) Instance {
 
 func signInRenewing(t *testing.T, service Service, name string) error {
 	t.Helper()
-	return service.SignInRecorded(t.Context(), renewingInstance(name), contracts.SignInRun{}, func(write func() error) error {
+	return service.SignInRecorded(t.Context(), renewingInstance(name), connector.SignInRun{}, func(write func() error) error {
 		return write()
 	})
 }
@@ -167,8 +169,8 @@ func TestRenewingForgeTokenRefreshesAndFailsClosedOnRefusal(t *testing.T) {
 		t.Fatalf("Save: %v", err)
 	}
 	_, err = connection.Credentials.Token(t.Context(), connection.Host)
-	if !errors.Is(err, contracts.ErrForgeNotConnected) || !errors.Is(err, oauthflow.ErrReconnect) {
-		t.Fatalf("Token after a refused refresh = %v, want ErrForgeNotConnected joined with ErrReconnect", err)
+	if !errors.Is(err, forge.ErrNotConnected) || !errors.Is(err, oauthflow.ErrReconnect) {
+		t.Fatalf("Token after a refused refresh = %v, want forge.ErrNotConnected joined with ErrReconnect", err)
 	}
 }
 

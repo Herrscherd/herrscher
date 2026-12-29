@@ -9,16 +9,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/terminalcmd"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envfile"
 	"github.com/Herrscherd/herrscher/core/localized"
-	"github.com/Herrscherd/herrscher/internal/errwriter"
-
+	"github.com/Herrscherd/herrscher/core/terminalcmd"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
 var (
@@ -99,8 +96,8 @@ func rewritePlugins(messages *clitext.Messages, errOut *errwriter.Writer, manife
 
 func buildOrRestore(ctx context.Context, messages *clitext.Messages, errOut *errwriter.Writer, dir string, saved map[string][]byte, modules []string) int {
 	target := runningBinary(dir)
-	for _, command := range stackCommands(dir, target, modules) {
-		if code := run(ctx, messages, errOut, command.dir, command.name, command.args...); code != 0 {
+	for _, step := range stackCommands(dir, target, modules) {
+		if code := run(ctx, messages, errOut, step.dir, step.name, step.args...); code != 0 {
 			restoreAfterFailedBuild(messages, errOut, dir, saved)
 			return code
 		}
@@ -171,7 +168,7 @@ func resolveStack(messages *clitext.Messages, available setupModules, choices ma
 	return modules, nil
 }
 
-func stackFlagsSet(input contracts.Input) bool {
+func stackFlagsSet(input command.Input) bool {
 	if _, given := input.Lookup(terminalcmd.WithParam); given {
 		return true
 	}

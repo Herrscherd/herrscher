@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
@@ -46,7 +47,7 @@ type Needs struct {
 	LinkFailed    func(identity string, err error)
 	Refusals      Refusals
 	Check         func(ctx context.Context, call Call) error
-	Canonical     func(path []string, input contracts.Input) (string, bool)
+	Canonical     func(path []string, input command.Input) (string, bool)
 	Choices       ChoiceVerbs
 	Questions     Questions
 	Consent       *consent.Broker
@@ -69,7 +70,7 @@ func New(needs Needs) *Gate {
 type Call struct {
 	Principal authz.Principal
 	Path      []string
-	Input     contracts.Input
+	Input     command.Input
 	Args      []string
 }
 
@@ -227,7 +228,7 @@ func (g *Gate) Target(args []string) string {
 	return g.sessionNamed(path, input)
 }
 
-func (g *Gate) sessionNamed(path []string, input contracts.Input) string {
+func (g *Gate) sessionNamed(path []string, input command.Input) string {
 	facts, mounted := g.Commands.Index().Mounted(path)
 	if !mounted || facts.SessionParam == "" {
 		return ""
@@ -271,7 +272,7 @@ func (g *Gate) redacted(call Call) string {
 	return cli.CommandLine(g.Commands.Redacted(call.Path, call.Input))
 }
 
-func (g *Gate) isPlainChoice(path []string, input contracts.Input) bool {
+func (g *Gate) isPlainChoice(path []string, input command.Input) bool {
 	value := input.Get(paramValue)
 	return slices.Equal(path, g.Choices.Pick) && !g.isPick(value)
 }

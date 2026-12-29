@@ -8,8 +8,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
@@ -51,7 +50,7 @@ func TestAStopBoundsTheWaitForASyncThatIgnoresItsContext(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
-	fake.SetSync(time.Hour, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) error {
+	fake.SetSync(time.Hour, func(context.Context, connector.Config, connector.Secrets) error {
 		close(started)
 		<-release
 		return nil

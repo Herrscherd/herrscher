@@ -6,7 +6,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
@@ -14,11 +15,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/operatorterminal"
 )
 
-func forgeFixture(t *testing.T) *contracts.Connector {
+func forgeFixture(t *testing.T) *connector.Connector {
 	t.Helper()
 	fake := connectorstest.New(t, "forgefix")
-	fake.UseOAuth(contracts.OAuthEndpoint{AuthURL: "https://auth.example.test/authorize", TokenURL: "https://auth.example.test/token", ClientID: "client"})
-	fake.UseSignInPages(contracts.ConnectorPages{Install: "https://forge.example.test/install"}, "forge.example.test")
+	fake.UseOAuth(connector.OAuthEndpoint{AuthURL: "https://auth.example.test/authorize", TokenURL: "https://auth.example.test/token", ClientID: "client"})
+	fake.UseSignInPages(connector.Pages{Install: "https://forge.example.test/install"}, "forge.example.test")
 	return fake.Connector()
 }
 
@@ -47,15 +48,15 @@ func TestTheForgeScreenOffersTheDeviceModeWithItsLoginCommand(t *testing.T) {
 		t.Fatalf("report = %+v, want one declared device mode", report)
 	}
 	mode := report.Modes[0]
-	if mode.Form != contracts.LoginDevice || !slices.Equal(mode.Login, []string{"forgefix", "add"}) {
+	if mode.Form != backend.LoginDevice || !slices.Equal(mode.Login, []string{"forgefix", "add"}) {
 		t.Fatalf("mode = %+v, want the device form with the login command forgefix add", mode)
 	}
 }
 
 func TestTheLoginCommandTheForgeScreenShowsIsACommandOfTheConnector(t *testing.T) {
-	connector := forgeFixture(t)
+	conn := forgeFixture(t)
 	commands, err := connectorcmd.New(connectorcmd.Needs{
-		Service: connectors.NewService(connectors.Open(t.TempDir(), connector.Family()), connector),
+		Service: connectors.NewService(connectors.Open(t.TempDir(), conn.Family()), conn),
 	})
 	if err != nil {
 		t.Fatal(err)

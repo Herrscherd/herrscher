@@ -5,9 +5,8 @@ import (
 	"errors"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -26,10 +25,10 @@ type handoverAssembly struct {
 	store        *state.State
 	sessions     *sessionTable
 	ask          func(ctx context.Context, session, task string) (string, error)
-	checkAccount func(ctx context.Context, input contracts.Input) error
+	checkAccount func(ctx context.Context, input command.Input) error
 }
 
-func sessionHandoffCmd(name func(string) contracts.Name, assembly handoverAssembly) contracts.LeafNode {
+func sessionHandoffCmd(name func(string) command.Name, assembly handoverAssembly) command.LeafNode {
 	messages := assembly.sessions.messages
 	return handovercmd.Leaf(name, handovercmd.Needs{
 		Messages: messages,
@@ -49,7 +48,7 @@ type handoverOpenings struct {
 	messages     *clitext.Messages
 	reg          *cli.Registry
 	store        *state.State
-	checkAccount func(ctx context.Context, input contracts.Input) error
+	checkAccount func(ctx context.Context, input command.Input) error
 }
 
 func (o handoverOpenings) CheckHost(host string) error {
@@ -76,7 +75,7 @@ func (handoverOpenings) RefusesAccount(err error) bool {
 		errors.Is(err, account.ErrAbsentThere)
 }
 
-func creationInput(opening handover.Opening) contracts.Input {
+func creationInput(opening handover.Opening) command.Input {
 	args := map[string]string{paramName: opening.Name}
 	for param, value := range map[string]string{
 		"account":    opening.Account,
@@ -92,5 +91,5 @@ func creationInput(opening handover.Opening) contracts.Input {
 			args[param] = value
 		}
 	}
-	return contracts.Input{Args: args}
+	return command.Input{Args: args}
 }

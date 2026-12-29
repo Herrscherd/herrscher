@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/discovery"
@@ -25,7 +26,7 @@ const (
 	maxTailnetPort   = 65535
 )
 
-func (c commands) discoverRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) discoverRun(ctx context.Context, input command.Input) (contracts.Result, error) {
 	port, err := c.tailnetPort(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -34,7 +35,7 @@ func (c commands) discoverRun(ctx context.Context, input contracts.Input) (contr
 	return contracts.DataResult(hostDiscovery{report: report, tailnetProbed: port > 0}), nil
 }
 
-func (c commands) tailnetPort(input contracts.Input) (int, error) {
+func (c commands) tailnetPort(input command.Input) (int, error) {
 	raw, given := input.Lookup(paramTailnetPort)
 	if !given {
 		return c.TailnetPort()
@@ -126,11 +127,11 @@ func reasonKey(reason discovery.Reason) clitext.Key {
 }
 
 func addHint(translator *clitext.Translator, candidate discovery.Candidate) string {
-	command, ok := addCommand(candidate)
+	commandLine, ok := addCommand(candidate)
 	if !ok {
 		return translator.Text(clitext.DiscoverAddUnsafe, nil)
 	}
-	return translator.Text(clitext.DiscoverAddHint, clitext.Params{clitext.ParamCommand: command})
+	return translator.Text(clitext.DiscoverAddHint, clitext.Params{clitext.ParamCommand: commandLine})
 }
 
 func fingerprintText(translator *clitext.Translator, fingerprint discovery.Fingerprint) string {

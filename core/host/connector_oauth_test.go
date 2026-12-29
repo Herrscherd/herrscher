@@ -17,7 +17,10 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
@@ -72,8 +75,8 @@ func newOAuthProvider(t *testing.T) *oauthProvider {
 	return provider
 }
 
-func (p *oauthProvider) endpoint() contracts.OAuthEndpoint {
-	return contracts.OAuthEndpoint{AuthURL: p.server.URL + "/authorize", TokenURL: p.server.URL + "/token", RevocationURL: p.server.URL + "/revoke", ClientID: "client-test"}
+func (p *oauthProvider) endpoint() connector.OAuthEndpoint {
+	return connector.OAuthEndpoint{AuthURL: p.server.URL + "/authorize", TokenURL: p.server.URL + "/token", RevocationURL: p.server.URL + "/revoke", ClientID: "client-test"}
 }
 
 func (p *oauthProvider) linkIn(text string) string {
@@ -323,7 +326,7 @@ func TestAnOAuthAddIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T
 	provider := newOAuthProvider(t)
 	rig, _ := newOAuthAddRig(t, provider)
 	plain := &plainGateway{}
-	rig.sessions.register(startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(plain)}}))
+	rig.sessions.register(startedSessionDriver(t, "s1", []plugin.GatewaySet{{Gateway: gateway.Degrade(plain)}}))
 
 	out, err := rig.dispatch(t, "alpha", "add", "box", "--kind", "oauth")
 	if err == nil || !strings.Contains(err.Error(), "nowhere safe") {

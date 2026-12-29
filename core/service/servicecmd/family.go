@@ -6,8 +6,8 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/service"
@@ -25,28 +25,28 @@ type Needs struct {
 type commands struct{ Needs }
 
 // Family returns the service family, whose leaves restart or rebuild the running daemon.
-func Family(needs Needs) (contracts.FamilyNode, error) {
+func Family(needs Needs) (command.FamilyNode, error) {
 	run := commands{needs}
 	var failures []error
-	node := contracts.Family(
+	node := command.Family(
 		cli.TreeName(familyName, &failures), contracts.RoleOperator,
-		contracts.Leaf(cli.TreeName("restart", &failures), contracts.EffectAdmin, run.restart).Restarts(true),
+		command.Leaf(cli.TreeName("restart", &failures), contracts.EffectAdmin, run.restart).Restarts(true),
 		updateLeaf(run.update, &failures),
 	).Access(familyName)
 	if err := errors.Join(failures...); err != nil {
-		return contracts.FamilyNode{}, err
+		return command.FamilyNode{}, err
 	}
 	return node, nil
 }
 
-func (c commands) restart(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+func (c commands) restart(ctx context.Context, _ command.Input) (contracts.Result, error) {
 	if err := c.Daemon.Restart(ctx); err != nil {
 		return contracts.Result{}, c.failure(err, clitext.HostServiceRestartFailed, clitext.Params{})
 	}
 	return c.told(clitext.HostServiceRestarting, nil)
 }
 
-func (c commands) update(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) update(ctx context.Context, input command.Input) (contracts.Result, error) {
 	version, err := service.Rebuild(ctx, c.Daemon, !input.Bool(ParamNoPull))
 	if stuck, built := errors.AsType[*service.RestartError](err); built {
 		return contracts.Result{}, c.stuck(stuck)

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/declaration"
 )
@@ -27,7 +27,7 @@ const (
 func sharingAgent(t *testing.T, settings string) Agent {
 	t.Helper()
 	if _, declared := declaration.Of(sharingKind); !declared {
-		backendfixture.DeclareSharing(&contracts.Default, sharingKind, sharedSettings, replacedNotes)
+		backendfixture.DeclareSharing(&plugin.Default, sharingKind, sharedSettings, replacedNotes)
 	}
 	profile := profiledAgent(t, "")
 	profile.Backend = sharingKind
@@ -201,7 +201,7 @@ func TestAWorkspaceWithoutAgentHooksOnlyTheApprovalsItAsksFor(t *testing.T) {
 
 func TestAWorkspaceRequiresItsServersOnlyOnTheBackendOfItsAgent(t *testing.T) {
 	const reach = "commandonlyprobe"
-	backendfixture.DeclareCommandOnly(&contracts.Default, reach)
+	backendfixture.DeclareCommandOnly(&plugin.Default, reach)
 	remote := MCPServer{Name: "remote", URL: "https://mcp.example.test/mcp"}
 	profile := profiledAgent(t, "")
 	profile.MCPSource = sourceOf(remote)
@@ -214,7 +214,7 @@ func TestAWorkspaceRequiresItsServersOnlyOnTheBackendOfItsAgent(t *testing.T) {
 	}
 	profile.Backend = reach
 	err := (Workspaces{}).Materialize(t.Context(), profile, t.TempDir(), testHerrscherBin)
-	if refused, ok := errors.AsType[*contracts.UnsupportedServerError](err); !ok || refused.Server != "remote" {
+	if refused, ok := errors.AsType[*backend.UnsupportedServerError](err); !ok || refused.Server != "remote" {
 		t.Fatalf("agent of that backend: Materialize = %v, want the unsupported server", err)
 	}
 }

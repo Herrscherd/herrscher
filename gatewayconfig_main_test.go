@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/gateways"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/scope"
@@ -17,7 +18,7 @@ import (
 func declaredGatewayKeys(t *testing.T) []string {
 	t.Helper()
 	var keys []string
-	declared := contracts.Default.Gateways()
+	declared := plugin.Default.Gateways()
 	for i := range declared {
 		p := &declared[i]
 		for index := range p.Manifest.Config {
@@ -49,7 +50,7 @@ func TestEveryCompiledInGatewayKeyIsScrubbedFromTheEnvironment(t *testing.T) {
 		t.Setenv(k, "s3cret")
 	}
 
-	t.Cleanup(host.CaptureGatewayConfig(contracts.Default.Gateways()))
+	t.Cleanup(host.CaptureGatewayConfig(plugin.Default.Gateways()))
 
 	envKeepsNoneOf(t, keys)
 }
@@ -88,7 +89,7 @@ func writeGatewaySettings(t *testing.T, keys []string) string {
 func TestTheEnvFileServePassesLeavesNoGatewayKeyBehind(t *testing.T) {
 	keys := declaredGatewayKeys(t)
 	path := writeGatewaySettings(t, keys)
-	t.Cleanup(host.CaptureGatewayConfig(contracts.Default.Gateways()))
+	t.Cleanup(host.CaptureGatewayConfig(plugin.Default.Gateways()))
 
 	if err := loadEnvFile(t.Context(), testMessages(), path, testLang()); err != nil {
 		t.Fatal(err)
@@ -100,19 +101,19 @@ func TestTheEnvFileServePassesLeavesNoGatewayKeyBehind(t *testing.T) {
 func TestTheProductionSequenceStillResolvesEveryDeclaredGatewaySetting(t *testing.T) {
 	keys := declaredGatewayKeys(t)
 	path := writeGatewaySettings(t, keys)
-	var stubs []contracts.Plugin
-	for _, p := range contracts.Default.Gateways() {
+	var stubs []plugin.Plugin
+	for _, p := range plugin.Default.Gateways() {
 		m := p.Manifest
 		m.Kind = "stub-" + m.Kind
-		stubs = append(stubs, contracts.Plugin{
+		stubs = append(stubs, plugin.Plugin{
 			Manifest: m,
-			Gateway: func(context.Context, contracts.PluginConfig) (contracts.GatewaySet, error) {
-				return contracts.GatewaySet{Gateway: talker{}}, nil
+			Gateway: func(context.Context, contracts.PluginConfig) (plugin.GatewaySet, error) {
+				return plugin.GatewaySet{Gateway: talker{}}, nil
 			},
 		})
 	}
 
-	t.Cleanup(host.CaptureGatewayConfig(contracts.Default.Gateways()))
+	t.Cleanup(host.CaptureGatewayConfig(plugin.Default.Gateways()))
 	if err := loadEnvFile(t.Context(), testMessages(), path, testLang()); err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +130,7 @@ func TestTheProductionSequenceStillResolvesEveryDeclaredGatewaySetting(t *testin
 func TestTheLaunchPathStillReadsWhatTheCaptureTookFromIt(t *testing.T) {
 	t.Setenv("TERMINAL_PROJECT", "named-by-the-operator")
 
-	t.Cleanup(host.CaptureGatewayConfig(contracts.Default.Gateways()))
+	t.Cleanup(host.CaptureGatewayConfig(plugin.Default.Gateways()))
 
 	if got := scope.LaunchFromEnv(context.Background()).Project; got != "named-by-the-operator" {
 		t.Fatalf(`herrscher "<task>" lost the project the operator named: got %q`, got)

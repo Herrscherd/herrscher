@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 // AgentPrefix starts the key of every node an agent owns.
@@ -29,17 +29,17 @@ const (
 )
 
 // Kinds returns the node kinds that are memories.
-func Kinds() []contracts.NodeKind {
-	return []contracts.NodeKind{
-		contracts.KindOrganization, contracts.KindProject, contracts.KindRepo,
-		contracts.KindServer, contracts.KindArchitecture, contracts.KindProduction,
-		contracts.KindSession, contracts.KindDecision, contracts.KindUser,
-		contracts.KindAgent, contracts.KindDomain,
+func Kinds() []memory.NodeKind {
+	return []memory.NodeKind{
+		memory.KindOrganization, memory.KindProject, memory.KindRepo,
+		memory.KindServer, memory.KindArchitecture, memory.KindProduction,
+		memory.KindSession, memory.KindDecision, memory.KindUser,
+		memory.KindAgent, memory.KindDomain,
 	}
 }
 
 // IsKind reports whether nodes of kind are memories.
-func IsKind(kind contracts.NodeKind) bool {
+func IsKind(kind memory.NodeKind) bool {
 	return slices.Contains(Kinds(), kind)
 }
 
@@ -52,7 +52,7 @@ type Entry struct {
 }
 
 // Catalogue returns the memories of an agent or a project among nodes, sorted by key.
-func Catalogue(nodes []contracts.Node) []Entry {
+func Catalogue(nodes []memory.Node) []Entry {
 	entries := make([]Entry, 0, len(nodes))
 	for index := range nodes {
 		node := &nodes[index]
@@ -60,7 +60,7 @@ func Catalogue(nodes []contracts.Node) []Entry {
 		if !ok || !IsKind(node.Kind) {
 			continue
 		}
-		entries = append(entries, Entry{Key: node.Key, Scope: scope, Title: titleOf(node), Date: node.Meta[contracts.MetaLastSeen]})
+		entries = append(entries, Entry{Key: node.Key, Scope: scope, Title: titleOf(node), Date: node.Meta[memory.MetaLastSeen]})
 	}
 	slices.SortFunc(entries, func(left, right Entry) int {
 		return cmp.Compare(left.Key, right.Key)
@@ -69,8 +69,8 @@ func Catalogue(nodes []contracts.Node) []Entry {
 }
 
 // CountOfAgent returns how many memories of held belong to the agent called name.
-func CountOfAgent(ctx context.Context, held contracts.Memory, name string) (int, error) {
-	nodes, err := held.Search(ctx, contracts.Query{Kinds: Kinds()})
+func CountOfAgent(ctx context.Context, held memory.Memory, name string) (int, error) {
+	nodes, err := held.Search(ctx, memory.Query{Kinds: Kinds()})
 	if err != nil {
 		return 0, err
 	}
@@ -93,7 +93,7 @@ func scopeOf(key string) (Scope, bool) {
 	return "", false
 }
 
-func titleOf(node *contracts.Node) string {
+func titleOf(node *memory.Node) string {
 	if node.Title != "" {
 		return node.Title
 	}

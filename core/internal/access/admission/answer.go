@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -93,11 +93,11 @@ func (g *Gate) answeredQuestion(call Call) (string, bool) {
 	return cli.FirstOperand(call.Input.Get(paramID), call.Input.Rest), true
 }
 
-func (g *Gate) answeringLeaf(path []string) (contracts.Facts, bool) {
+func (g *Gate) answeringLeaf(path []string) (command.Facts, bool) {
 	facts, mounted := g.Commands.Index().Mounted(path)
 	return facts, mounted && facts.Answers
 }
 
-func declaresParam(facts contracts.Facts, name string) bool {
-	return slices.ContainsFunc(facts.Params, func(param contracts.Param) bool { return param.Name == name })
+func declaresParam(facts command.Facts, name string) bool {
+	return slices.ContainsFunc(facts.Params, func(param command.Param) bool { return param.Name == name })
 }

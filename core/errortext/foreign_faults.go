@@ -4,9 +4,8 @@ import (
 	"errors"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -25,8 +24,8 @@ func foreignFaults() []foreignFault {
 		{state.ErrSessionTitle, clitext.StateFaultSessionTitleInvalid},
 		{state.ErrSalonInUse, clitext.StateFaultSalonInUse},
 		{state.ErrAccountChanged, clitext.HostFaultAccountChanged},
-		{contracts.ErrPeerAbsent, clitext.HostFaultPeerAbsent},
-		{contracts.ErrPeerNotPermitted, clitext.HostFaultPeerNotPermitted},
+		{connector.ErrPeerAbsent, clitext.HostFaultPeerAbsent},
+		{connector.ErrPeerNotPermitted, clitext.HostFaultPeerNotPermitted},
 		{config.ErrKeysVaultName, clitext.HostFaultKeysVaultName},
 		{filelock.ErrNotOwned, clitext.HostFaultLockNotOwned},
 		{filelock.ErrSymlink, clitext.HostFaultLockSymlink},

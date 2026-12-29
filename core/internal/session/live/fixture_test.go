@@ -9,11 +9,10 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
@@ -21,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/session/record"
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 const (
@@ -44,7 +44,7 @@ func (uncounted) TurnStarted()   {}
 func (uncounted) TurnCompleted() {}
 func (uncounted) TurnAbandoned() {}
 
-var _ contracts.NoticeSink = (*screen)(nil)
+var _ gateway.NoticeSink = (*screen)(nil)
 
 type screen struct {
 	kind string
@@ -110,14 +110,14 @@ func (s *screen) texts(kind contracts.EventType) []string {
 }
 
 type salonReader struct {
-	contracts.ChannelReader
+	gateway.ChannelReader
 
 	mu      sync.Mutex
 	after   []string
-	batches [][]contracts.Message
+	batches [][]gateway.Message
 }
 
-func (r *salonReader) Read(_ context.Context, _ string, _ int, after string) ([]contracts.Message, error) {
+func (r *salonReader) Read(_ context.Context, _ string, _ int, after string) ([]gateway.Message, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.after = append(r.after, after)
@@ -164,7 +164,7 @@ func newFixture(name string, configure func(*Needs)) *fixture {
 	needs := Needs{
 		Name:        name,
 		Incarnation: "run-1",
-		Following:   audience.Following{Gateways: []contracts.GatewaySet{{Gateway: fx.screen}}},
+		Following:   audience.Following{Gateways: []plugin.GatewaySet{{Gateway: fx.screen}}},
 		Link:        fx.link,
 		Messages:    clitext.NewMessages(),
 		Operator:    english,
@@ -274,13 +274,13 @@ func textsOf(events []contracts.Event, kind contracts.EventType) []string {
 	return texts
 }
 
-func human(id, text string) contracts.Message {
-	return contracts.Message{ID: id, AuthorName: "Shan", AuthorID: "u1", Content: text}
+func human(id, text string) gateway.Message {
+	return gateway.Message{ID: id, AuthorName: "Shan", AuthorID: "u1", Content: text}
 }
 
-func readIn(gateway *screen, channel string, reader contracts.ChannelReader) audience.Following {
+func readIn(chatGateway *screen, channel string, reader gateway.ChannelReader) audience.Following {
 	return audience.Following{
-		Gateways: []contracts.GatewaySet{{Gateway: gateway, Reader: reader}},
-		Salons:   map[string]string{gateway.kind: channel},
+		Gateways: []plugin.GatewaySet{{Gateway: chatGateway, Reader: reader}},
+		Salons:   map[string]string{chatGateway.kind: channel},
 	}
 }

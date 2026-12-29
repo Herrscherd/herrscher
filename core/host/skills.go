@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -24,7 +24,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/statedir"
 )
 
-func skillFamily(messages *clitext.Messages, lang languageSource, store *state.State, source memorylink.Source) (contracts.FamilyNode, error) {
+func skillFamily(messages *clitext.Messages, lang languageSource, store *state.State, source memorylink.Source) (command.FamilyNode, error) {
 	circles := skillview.CirclesOf(store)
 	return skillcmd.Family(skillcmd.Needs{
 		Messages: messages,

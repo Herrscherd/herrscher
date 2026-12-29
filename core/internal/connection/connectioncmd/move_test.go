@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -39,7 +40,7 @@ func (d *desk) anaJoins(role organisation.Role) {
 	}
 }
 
-func moving(connID, target string) contracts.Input {
+func moving(connID, target string) command.Input {
 	input := words(connID)
 	input.Args = map[string]string{paramTo: target}
 	return input

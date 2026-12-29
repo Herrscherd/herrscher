@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/workplace"
@@ -31,7 +31,7 @@ func TestAFailedCloneSaysWhyInTheLanguageOfTheReader(t *testing.T) {
 		params clitext.Params
 	}{
 		{name: "invalid repository", cause: workplace.ErrRepositorySpec, key: clitext.HostErrRepoSpec},
-		{name: "forge not connected", cause: contracts.ErrForgeNotConnected, key: clitext.HostErrForgeNotConnected, params: clitext.Params{clitext.ParamForge: testForge}},
+		{name: "forge not connected", cause: forge.ErrNotConnected, key: clitext.HostErrForgeNotConnected, params: clitext.Params{clitext.ParamForge: testForge}},
 		{name: "clone failed", cause: refusedByTheForge, key: clitext.HostErrCloneFailed, params: clitext.Params{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

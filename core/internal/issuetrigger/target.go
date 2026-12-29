@@ -6,14 +6,13 @@ import (
 	"strings"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/config"
 )
 
 // Target is one repository with the filters that open sessions for it, read every Period.
 type Target struct {
-	Repo    contracts.ForgeRepoRef
+	Repo    forge.RepoRef
 	Agent   string
 	Period  time.Duration
 	Filters []Filter
@@ -24,7 +23,7 @@ func Targets(triggers map[string]config.IssueTriggerConfig) ([]Target, error) {
 	targets := make([]Target, 0, len(triggers))
 	for _, key := range slices.Sorted(maps.Keys(triggers)) {
 		trigger := triggers[key]
-		repo, err := contracts.ParseRepoRef(key)
+		repo, err := forge.ParseRepoRef(key)
 		if err != nil {
 			return nil, err
 		}
@@ -47,7 +46,7 @@ func filtersOf(trigger config.IssueTriggerConfig) ([]Filter, error) {
 		filters = append(filters, LabelFilter(strings.TrimSpace(label)))
 	}
 	for _, mention := range trigger.Mentions {
-		login, err := contracts.ParseForgeLogin(strings.TrimSpace(mention))
+		login, err := forge.ParseLogin(strings.TrimSpace(mention))
 		if err != nil {
 			return nil, err
 		}
@@ -56,6 +55,6 @@ func filtersOf(trigger config.IssueTriggerConfig) ([]Filter, error) {
 	return filters, nil
 }
 
-func (t Target) selects(issue contracts.Issue, texts []string) bool {
+func (t Target) selects(issue forge.Issue, texts []string) bool {
 	return slices.ContainsFunc(t.Filters, func(filter Filter) bool { return filter.Matches(issue, texts) })
 }

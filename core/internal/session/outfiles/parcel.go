@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 const (
@@ -20,7 +21,7 @@ const (
 // Parcel is files on their way to one conversation. Unsent is told the files of each batch that did not
 // leave.
 type Parcel struct {
-	Sender       contracts.FileSender
+	Sender       gateway.FileSender
 	Conversation contracts.Conversation
 	Files        []contracts.OutboundFile
 	Unsent       func(files []contracts.OutboundFile)
@@ -78,11 +79,11 @@ func inBatches(files []contracts.OutboundFile, sizeOf func(contracts.OutboundFil
 }
 
 // SendersOf returns, by kind, the gateways that take files.
-func SendersOf(gateways []contracts.Gateway) map[string]contracts.FileSender {
-	senders := make(map[string]contracts.FileSender, len(gateways))
-	for _, gateway := range gateways {
-		if sender, ok := gateway.(contracts.FileSender); ok {
-			senders[gateway.Manifest().Kind] = sender
+func SendersOf(gateways []gateway.Gateway) map[string]gateway.FileSender {
+	senders := make(map[string]gateway.FileSender, len(gateways))
+	for _, chatGateway := range gateways {
+		if sender, ok := chatGateway.(gateway.FileSender); ok {
+			senders[chatGateway.Manifest().Kind] = sender
 		}
 	}
 	return senders

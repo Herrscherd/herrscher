@@ -3,14 +3,14 @@ package audience
 import (
 	"strconv"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const noPlace = -1
 
 type places map[string]int
 
-func (p places) seat(sets []contracts.GatewaySet) []Room {
+func (p places) seat(sets []plugin.GatewaySet) []Room {
 	ranks := make(map[string]int)
 	rooms := make([]Room, 0, len(sets))
 	for _, set := range sets {

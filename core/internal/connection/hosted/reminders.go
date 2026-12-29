@@ -7,7 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/connectors"
 )
 
@@ -16,7 +16,7 @@ type noticeBoard struct {
 	gateways Gateways
 }
 
-func (b noticeBoard) Post(ctx context.Context, key connectors.ReminderKey, notice contracts.OperatorNotice) (connectors.Withdrawal, bool, error) {
+func (b noticeBoard) Post(ctx context.Context, key connectors.ReminderKey, notice connector.OperatorNotice) (connectors.Withdrawal, bool, error) {
 	session, reached := b.family.reachedSession()
 	if !reached {
 		return func(context.Context) bool { return true }, false, nil
@@ -31,7 +31,7 @@ func (b noticeBoard) Withdrawal(key connectors.ReminderKey) connectors.Withdrawa
 }
 
 // Deliver posts what instance asks the operator, or takes it back when notice says so, and reports whether that is settled.
-func (f *Family) Deliver(ctx context.Context, gateways Gateways, instance string, notice contracts.OperatorNotice) (bool, error) {
+func (f *Family) Deliver(ctx context.Context, gateways Gateways, instance string, notice connector.OperatorNotice) (bool, error) {
 	return f.needs.Reminders.Deliver(ctx, noticeBoard{family: f, gateways: gateways}, instance, notice)
 }
 
@@ -57,7 +57,7 @@ func (f *Family) retryEvery(ctx context.Context, period time.Duration) {
 
 func (f *Family) runNotifies(ctx context.Context, log *slog.Logger, gateways Gateways) {
 	f.needs.Service.RunNotifies(ctx,
-		func(instance string, notice contracts.OperatorNotice) bool {
+		func(instance string, notice connector.OperatorNotice) bool {
 			delivered, err := f.Deliver(ctx, gateways, instance, notice)
 			logDelivery(log.With("instance", instance, "key", notice.Key), delivered, err)
 			return delivered

@@ -3,7 +3,7 @@ package host
 import (
 	"io"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/backends"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -41,7 +41,7 @@ func newLaunchChooser(assembly launchAssembly) *launch.Chooser {
 			Configured: assembly.backendEnabled,
 			Outage:     assembly.outage,
 		},
-		Models: launchview.Models{Catalog: assembly.models, Installed: contracts.Default.Backends},
+		Models: launchview.Models{Catalog: assembly.models, Installed: plugin.Default.Backends},
 		Accounts: launchview.Accounts{
 			Store:       assembly.store,
 			Local:       agentlaunch.LocalProfiles(assembly.messages),

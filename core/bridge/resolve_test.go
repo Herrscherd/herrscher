@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 func stagedFile(t *testing.T, name, content string) string {
@@ -30,7 +31,7 @@ func stagedFile(t *testing.T, name, content string) string {
 
 func TestResolveAttachmentsFilePassthrough(t *testing.T) {
 	img := stagedFile(t, "paste-0.png", "PNG")
-	m := contracts.Message{
+	m := gateway.Message{
 		ID: "1",
 		Attachments: []contracts.Attachment{
 			{Filename: "paste-0.png", URL: "file://" + img, ContentType: "image/png"},
@@ -43,7 +44,7 @@ func TestResolveAttachmentsFilePassthrough(t *testing.T) {
 }
 
 func TestResolveAttachmentsSkipsMissingFile(t *testing.T) {
-	m := contracts.Message{
+	m := gateway.Message{
 		ID: "1",
 		Attachments: []contracts.Attachment{
 			{Filename: "gone.png", URL: "file:///nonexistent/gone.png", ContentType: "image/png"},
@@ -56,7 +57,7 @@ func TestResolveAttachmentsSkipsMissingFile(t *testing.T) {
 
 func TestResolveAttachmentsSkipsUnsupportedFile(t *testing.T) {
 	zip := stagedFile(t, "bundle.zip", "PK")
-	m := contracts.Message{
+	m := gateway.Message{
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "bundle.zip", URL: "file://" + zip}},
 	}
@@ -67,7 +68,7 @@ func TestResolveAttachmentsSkipsUnsupportedFile(t *testing.T) {
 
 func TestResolveAttachmentsPassesThroughStagedDocument(t *testing.T) {
 	doc := stagedFile(t, "spec.pdf", "%PDF-1.7")
-	m := contracts.Message{
+	m := gateway.Message{
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "spec.pdf", URL: "file://" + doc, ContentType: "application/pdf"}},
 	}
@@ -82,7 +83,7 @@ func TestResolveAttachmentsRejectsUnstagedFile(t *testing.T) {
 	if err := os.WriteFile(img, []byte("PNG"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	m := contracts.Message{
+	m := gateway.Message{
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "secret.png", URL: "file://" + img, ContentType: "image/png"}},
 	}
@@ -100,7 +101,7 @@ func TestResolveAttachmentsRejectsSymlinkOutOfStaging(t *testing.T) {
 	if err := os.Symlink(outside, link); err != nil {
 		t.Fatal(err)
 	}
-	m := contracts.Message{
+	m := gateway.Message{
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "link.png", URL: "file://" + link, ContentType: "image/png"}},
 	}
@@ -110,7 +111,7 @@ func TestResolveAttachmentsRejectsSymlinkOutOfStaging(t *testing.T) {
 }
 
 func TestResolveAttachmentsRejectsHostedFileURL(t *testing.T) {
-	m := contracts.Message{
+	m := gateway.Message{
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "passwd", URL: "file://evil/etc/passwd", ContentType: "image/png"}},
 	}
@@ -126,7 +127,7 @@ func TestResolveAttachmentsMixed(t *testing.T) {
 	defer srv.Close()
 
 	local := stagedFile(t, "local.png", "LOCAL")
-	m := contracts.Message{
+	m := gateway.Message{
 		ID: "7",
 		Attachments: []contracts.Attachment{
 			{Filename: "local.png", URL: "file://" + local, ContentType: "image/png"},
@@ -151,7 +152,7 @@ func TestResolveAttachmentsOffAllowlistCDNSkipped(t *testing.T) {
 		writeOrLog(w, []byte("PNG"))
 	}))
 	defer srv.Close()
-	m := contracts.Message{
+	m := gateway.Message{
 		ID:          "1",
 		Attachments: []contracts.Attachment{{Filename: "x.png", URL: srv.URL + "/x.png", ContentType: "image/png"}},
 	}

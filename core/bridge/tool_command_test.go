@@ -5,22 +5,23 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 const leakedToken = "s3cr3tvalue"
 
-func startedShell(command string) contracts.BackendEvent {
+func startedShell(command string) backend.Event {
 	call := &contracts.ToolCall{ID: "sh", Tool: "bash", Detail: command, Command: command, State: contracts.ToolCallStarted}
-	return contracts.BackendEvent{Kind: backendKindTool, Tool: "bash", Detail: command, ToolCall: call}
+	return backend.Event{Kind: backendKindTool, Tool: "bash", Detail: command, ToolCall: call}
 }
 
-func finishedShell(state contracts.ToolCallState) contracts.BackendEvent {
-	return contracts.BackendEvent{Kind: backendKindToolDone, ToolCall: &contracts.ToolCall{ID: "sh", Tool: "bash", State: state}}
+func finishedShell(state contracts.ToolCallState) backend.Event {
+	return backend.Event{Kind: backendKindToolDone, ToolCall: &contracts.ToolCall{ID: "sh", Tool: "bash", State: state}}
 }
 
-func receiveAll(guard *toolCallGuard, events ...contracts.BackendEvent) contracts.BackendEvent {
-	var got contracts.BackendEvent
+func receiveAll(guard *toolCallGuard, events ...backend.Event) backend.Event {
+	var got backend.Event
 	for i := range events {
 		got = guard.receive(events[i])
 	}
@@ -45,7 +46,7 @@ func TestToolDetailAndStatusTextAreMaskedWhenTheCommandIsSet(t *testing.T) {
 
 func TestToolDetailIsKeptWhenThereIsNoCommand(t *testing.T) {
 	var guard toolCallGuard
-	event := contracts.BackendEvent{Kind: backendKindTool, Tool: "read", Detail: "env.go", ToolCall: startedCall()}
+	event := backend.Event{Kind: backendKindTool, Tool: "read", Detail: "env.go", ToolCall: startedCall()}
 	got := guard.receive(event)
 	if got.Detail != "env.go" || got.ToolCall.Detail != "env.go" {
 		t.Fatalf("Detail %q, call detail %q: want env.go kept", got.Detail, got.ToolCall.Detail)

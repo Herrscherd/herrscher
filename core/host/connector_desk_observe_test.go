@@ -5,7 +5,7 @@ package host
 import (
 	"slices"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 func (r *memoryRemote) snapshot() ([]string, int) {
@@ -20,7 +20,7 @@ func (r *memoryRemote) signedBy() []string {
 	return slices.Clone(r.authors)
 }
 
-func (r *memoryRemote) occupations() ([]contracts.Occupation, bool) {
+func (r *memoryRemote) occupations() ([]connector.Occupation, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return slices.Clone(r.seen), r.capped

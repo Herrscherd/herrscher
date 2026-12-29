@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
@@ -124,7 +125,7 @@ func startSessionEntry(ctx context.Context, desk testDesk, acc *control.Acceptor
 	gw := &fanRecorder{}
 	go runSession(ctx, desk.sessions, acc, desk.Broker, driverNeeds{
 		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw}),
+		following: followedBy(plugin.GatewaySet{Gateway: gw, Reader: gw}),
 		warnings:  io.Discard,
 	})
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
@@ -19,14 +20,14 @@ func NewLimitsCache() *usage.LimitsCache {
 }
 
 // LimitTarget is what reads the limits of account with plugin, in the environment getenv gives.
-func LimitTarget(plugin contracts.Plugin, account contracts.ProfileName, isDefault bool, getenv func(string) string, models *modelcatalog.Discovery) usage.Target {
-	kind := plugin.Manifest.Kind
+func LimitTarget(registered plugin.Plugin, account contracts.ProfileName, isDefault bool, getenv func(string) string, models *modelcatalog.Discovery) usage.Target {
+	kind := registered.Manifest.Kind
 	auth := usage.AuthModeWith(apiKeySet(kind, getenv))
 	return usage.Target{
 		Vendor:  kind,
 		Account: account,
 		Default: isDefault,
-		Read:    limitReader(plugin, getenv, models),
+		Read:    limitReader(registered, getenv, models),
 		Access:  contracts.ProbeAccess{Getenv: getenv, Account: account},
 		Auth:    auth,
 		KeyHint: keyHintOf(kind, getenv),
@@ -58,15 +59,15 @@ func keyHintOf(kind string, getenv func(string) string) string {
 	return accountlist.KeyHint(getenv(token.Env))
 }
 
-func limitReader(plugin contracts.Plugin, getenv func(string) string, models *modelcatalog.Discovery) contracts.LimitReader {
-	installed := contracts.Default.Backends()
+func limitReader(registered plugin.Plugin, getenv func(string) string, models *modelcatalog.Discovery) contracts.LimitReader {
+	installed := plugin.Default.Backends()
 	return func(ctx context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
-		cfg, err := contracts.Resolve(plugin.Manifest.Config, getenv)
+		cfg, err := plugin.Resolve(registered.Manifest.Config, getenv)
 		if err != nil {
 			return contracts.LimitReport{}, err
 		}
 		access.Config = cfg
-		return plugin.Limits(ctx, models.ProbeAccess(installed, plugin.Manifest.Kind, access))
+		return registered.Limits(ctx, models.ProbeAccess(installed, registered.Manifest.Kind, access))
 	}
 }
 

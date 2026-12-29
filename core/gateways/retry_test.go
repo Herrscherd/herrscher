@@ -8,17 +8,18 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
-func flaky(kind string, n int, calls *int) contracts.Plugin {
-	return contracts.Plugin{
+func flaky(kind string, n int, calls *int) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryGateway},
-		Gateway: func(context.Context, contracts.PluginConfig) (contracts.GatewaySet, error) {
+		Gateway: func(context.Context, contracts.PluginConfig) (plugin.GatewaySet, error) {
 			*calls++
 			if *calls <= n {
-				return contracts.GatewaySet{}, errors.New("temporary failure in name resolution")
+				return plugin.GatewaySet{}, errors.New("temporary failure in name resolution")
 			}
-			return contracts.GatewaySet{Gateway: fakeGateway{}}, nil
+			return plugin.GatewaySet{Gateway: fakeGateway{}}, nil
 		},
 	}
 }
@@ -33,7 +34,7 @@ func parkRetries(hub *Hub) {
 
 func TestAGatewayThatLosesTheRaceWithTheNetworkStillJoins(t *testing.T) {
 	calls := 0
-	hub, err := Build(context.Background(), []contracts.Plugin{
+	hub, err := Build(context.Background(), []plugin.Plugin{
 		gw("terminal", false), flaky("remote", 2, &calls),
 	}, func(string) string { return "" })
 	if err != nil {
@@ -59,7 +60,7 @@ func TestAGatewayThatLosesTheRaceWithTheNetworkStillJoins(t *testing.T) {
 }
 
 func TestAGatewayThatKeepsFailingStopsBeingWaitedFor(t *testing.T) {
-	hub, err := Build(context.Background(), []contracts.Plugin{
+	hub, err := Build(context.Background(), []plugin.Plugin{
 		gw("terminal", false), gw("remote", true),
 	}, func(string) string { return "" })
 	if err != nil {
@@ -85,7 +86,7 @@ func TestAGatewayThatKeepsFailingStopsBeingWaitedFor(t *testing.T) {
 }
 
 func TestWaitingStopsWhenTheDaemonIsCancelled(t *testing.T) {
-	hub, err := Build(context.Background(), []contracts.Plugin{
+	hub, err := Build(context.Background(), []plugin.Plugin{
 		gw("terminal", false), gw("remote", true),
 	}, func(string) string { return "" })
 	if err != nil {
@@ -109,7 +110,7 @@ func TestWaitingStopsWhenTheDaemonIsCancelled(t *testing.T) {
 }
 
 func TestAWholeHubIsNotWaitedFor(t *testing.T) {
-	hub, err := Build(context.Background(), []contracts.Plugin{gw("terminal", false)},
+	hub, err := Build(context.Background(), []plugin.Plugin{gw("terminal", false)},
 		func(string) string { return "" })
 	if err != nil {
 		t.Fatalf("Build: %v", err)
@@ -125,7 +126,7 @@ func TestAWholeHubIsNotWaitedFor(t *testing.T) {
 }
 
 func TestEachWaitReportsWhatItIsWaitingOn(t *testing.T) {
-	hub, err := Build(context.Background(), []contracts.Plugin{
+	hub, err := Build(context.Background(), []plugin.Plugin{
 		gw("terminal", false), gw("remote", true),
 	}, func(string) string { return "" })
 	if err != nil {
@@ -152,20 +153,20 @@ func TestEachWaitReportsWhatItIsWaitingOn(t *testing.T) {
 	}
 }
 
-func unconfigured(kind, env string) contracts.Plugin {
-	return contracts.Plugin{
+func unconfigured(kind, env string) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest: contracts.Manifest{
 			Kind: kind, Category: contracts.CategoryGateway,
 			Config: []contracts.Setting{{Key: "token", Env: env, Required: true}},
 		},
-		Gateway: func(context.Context, contracts.PluginConfig) (contracts.GatewaySet, error) {
-			return contracts.GatewaySet{Gateway: fakeGateway{}}, nil
+		Gateway: func(context.Context, contracts.PluginConfig) (plugin.GatewaySet, error) {
+			return plugin.GatewaySet{Gateway: fakeGateway{}}, nil
 		},
 	}
 }
 
 func TestAnUnconfiguredGatewayIsNotWaitedFor(t *testing.T) {
-	hub, err := Build(context.Background(), []contracts.Plugin{
+	hub, err := Build(context.Background(), []plugin.Plugin{
 		gw("terminal", false), unconfigured("chat", "CHAT_BOT_TOKEN"),
 	}, func(string) string { return "" })
 	if err != nil {
@@ -195,7 +196,7 @@ func TestAnUnconfiguredGatewayIsNotWaitedFor(t *testing.T) {
 }
 
 func TestAStackWithNothingConfiguredSaysWhatToSet(t *testing.T) {
-	_, err := Build(context.Background(), []contracts.Plugin{
+	_, err := Build(context.Background(), []plugin.Plugin{
 		unconfigured("chat", "CHAT_BOT_TOKEN"),
 	}, func(string) string { return "" })
 	if err == nil {

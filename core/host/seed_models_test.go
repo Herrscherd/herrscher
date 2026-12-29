@@ -9,6 +9,9 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/agentlaunch"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -24,10 +27,10 @@ func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 	t.Setenv("HERRSCHER_BACKEND", "")
 	model := nativeModel("a-1")
 	served := servingPlugin("alpha", model)
-	served.Backend = func(context.Context, contracts.PluginConfig) (contracts.Backend, error) {
+	served.Backend = func(context.Context, contracts.PluginConfig) (backend.Backend, error) {
 		return nil, errBackendReached
 	}
-	registerPlugins(t, []contracts.Plugin{served})
+	registerPlugins(t, []plugin.Plugin{served})
 	dir := t.TempDir()
 	statePath := filepath.Join(dir, "state.json")
 	store := state.NewState(statePath)
@@ -42,7 +45,7 @@ func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 	reg := sessionLeafRegistry(t, sessioncmd.Seed(testLeafNames(t), desk.needs()))
 	paths := map[string]func() error{
 		"seed": func() error {
-			_, err := reg.Run(principalCtx(t, authz.LocalPrincipal), []string{nsSession, verbSeed}, contracts.Input{Args: map[string]string{paramName: "alpha", "task": "hello"}})
+			_, err := reg.Run(principalCtx(t, authz.LocalPrincipal), []string{nsSession, verbSeed}, command.Input{Args: map[string]string{paramName: "alpha", "task": "hello"}})
 			return err
 		},
 		"handoff brief": func() error {

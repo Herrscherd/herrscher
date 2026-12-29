@@ -8,16 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
-
-	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -41,7 +38,7 @@ func (s unwritableReviews) CompareAndSetReviewPosition(string, reviewloop.Positi
 	return false, s.err
 }
 
-func reviewTestLoop(t *testing.T, st reviewloop.Sessions, seed func(string, string) bool) (*reviewloop.Loop, contracts.PullRequestRef) {
+func reviewTestLoop(t *testing.T, st reviewloop.Sessions, seed func(string, string) bool) (*reviewloop.Loop, forge.PullRequestRef) {
 	t.Helper()
 	loop := reviewloop.New(reviewloop.Needs{
 		Messages: clitext.NewMessages(),
@@ -80,10 +77,10 @@ func TestReplyToAThreadDeliversTheCommentsItLeftOutOfThePosition(t *testing.T) {
 	st := replyTestState(t)
 	recorder := &seedRecorder{accept: true}
 	loop, ref := reviewTestLoop(t, st, recorder.seed)
-	fake := &forgefake.Fake{ThreadPages: [][]contracts.ReviewThread{{forgefake.OwnerThread()}}}
+	fake := &forgefake.Fake{ThreadPages: [][]forge.ReviewThread{{forgefake.OwnerThread()}}}
 	loop.Observe(t.Context(), "alpha", fake, ref)
 
-	fake.ThreadPages = [][]contracts.ReviewThread{{forgefake.Thread(
+	fake.ThreadPages = [][]forge.ReviewThread{{forgefake.Thread(
 		forgefake.CommentAt(forgefake.Owner(), "rename this", time.Time{}),
 		forgefake.CommentAt(forgefake.Member("bob"), "also check the error", time.Now()),
 	)}}
@@ -101,7 +98,7 @@ func TestReplyOfAMemberIsNotHandedBackButALaterHumanReplyIs(t *testing.T) {
 	st := replyTestState(t)
 	recorder := &seedRecorder{accept: true}
 	loop, ref := reviewTestLoop(t, st, recorder.seed)
-	fake := &forgefake.Fake{ThreadPages: [][]contracts.ReviewThread{{forgefake.OwnerThread()}}}
+	fake := &forgefake.Fake{ThreadPages: [][]forge.ReviewThread{{forgefake.OwnerThread()}}}
 	loop.Observe(t.Context(), "alpha", fake, ref)
 
 	postReply(t, replyRegistry(t, st, fake, loop), "done")
@@ -158,8 +155,8 @@ func TestReplyForgetsItsPendingEntryOnlyOnAClearRefusal(t *testing.T) {
 		replyErr    error
 		wantPending int
 	}{
-		{name: "forge refuses the reply", replyErr: contracts.ErrForgeForbidden, wantPending: 0},
-		{name: "rate limited", replyErr: &contracts.ForgeRateLimitedError{}, wantPending: 0},
+		{name: "forge refuses the reply", replyErr: forge.ErrForbidden, wantPending: 0},
+		{name: "rate limited", replyErr: &forge.RateLimitedError{}, wantPending: 0},
 		{name: "reply timed out", replyErr: context.DeadlineExceeded, wantPending: 1},
 		{name: "network failure", replyErr: errors.New("connection reset"), wantPending: 1},
 	}

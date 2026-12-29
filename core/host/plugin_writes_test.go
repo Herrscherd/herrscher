@@ -13,7 +13,9 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
@@ -33,20 +35,20 @@ func newPluginWritesRig(t *testing.T, policy config.PluginWrites) (connRig, *cha
 	t.Helper()
 	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy)
 	verbs := &chatVerbs{}
-	post := contracts.Leaf(mustName(t, "post"), contracts.EffectSend, func(context.Context, contracts.Input) (contracts.Result, error) {
+	post := command.Leaf(mustName(t, "post"), contracts.EffectSend, func(context.Context, command.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
 		return contracts.DataResult("posted"), nil
 	}).Access(contracts.ResourceConnection).Param("text", "chat.text", false).Help(clitext.CmdParamHealthDeep)
-	read := contracts.Leaf(mustName(t, "read"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+	read := command.Leaf(mustName(t, "read"), contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) {
 		verbs.reads.Add(1)
 		return contracts.DataResult("read"), nil
 	}).Access(contracts.ResourceConnection).Help(clitext.CmdParamHealthDeep)
-	wipe := contracts.Leaf(mustName(t, "wipe"), contracts.EffectAdmin, func(context.Context, contracts.Input) (contracts.Result, error) {
+	wipe := command.Leaf(mustName(t, "wipe"), contracts.EffectAdmin, func(context.Context, command.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
 		return contracts.DataResult("wiped"), nil
 	}).Access(contracts.ResourceConnection).Help(clitext.CmdParamHealthDeep)
-	chat := contracts.Family(mustName(t, "chat"), contracts.RoleOperator, contracts.Group(mustName(t, "channel"), post, read, wipe))
-	if err := rig.hub.reg.Mount(contracts.PluginRoot(), chat); err != nil {
+	chat := command.Family(mustName(t, "chat"), contracts.RoleOperator, command.Group(mustName(t, "channel"), post, read, wipe))
+	if err := rig.hub.reg.Mount(command.PluginRoot(), chat); err != nil {
 		t.Fatal(err)
 	}
 	return rig, verbs
@@ -90,19 +92,19 @@ func TestUnderAskAPluginWriteIsPutToTheOperatorAndAReadIsNot(t *testing.T) {
 
 func newMountedPluginWritesRig(t *testing.T, policy config.PluginWrites) (connRig, *chatVerbs) {
 	t.Helper()
-	return newDeclaredPluginWritesRig(t, policy, func(post contracts.LeafNode) contracts.LeafNode { return post })
+	return newDeclaredPluginWritesRig(t, policy, func(post command.LeafNode) command.LeafNode { return post })
 }
 
-func newDeclaredPluginWritesRig(t *testing.T, policy config.PluginWrites, declare func(contracts.LeafNode) contracts.LeafNode) (connRig, *chatVerbs) {
+func newDeclaredPluginWritesRig(t *testing.T, policy config.PluginWrites, declare func(command.LeafNode) command.LeafNode) (connRig, *chatVerbs) {
 	t.Helper()
 	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy)
 	verbs := &chatVerbs{}
-	post := declare(contracts.Leaf(mustName(t, "post"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+	post := declare(command.Leaf(mustName(t, "post"), contracts.EffectWrite, func(context.Context, command.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
 		return contracts.DataResult("posted"), nil
 	}).Access(contracts.ResourceConnection))
-	gateway := declaredVerbsGateway{kind: "chat", cmds: []contracts.Command{contracts.Group(mustName(t, "channel"), post)}}
-	mountPlugins(t, rig.hub.reg, plugincmd.Needs{Gateways: plugincmd.Collect([]contracts.GatewaySet{{Gateway: gateway}})})
+	gateway := declaredVerbsGateway{kind: "chat", cmds: []command.Command{command.Group(mustName(t, "channel"), post)}}
+	mountPlugins(t, rig.hub.reg, plugincmd.Needs{Gateways: plugincmd.Collect([]plugin.GatewaySet{{Gateway: gateway}})})
 	return rig, verbs
 }
 
@@ -118,8 +120,8 @@ func TestAPluginWriteDeclaredNeverForSessionsIsRefusedWithoutAQuestion(t *testin
 
 func assertNeverForSessionsPluginWriteRefused(t *testing.T, policy config.PluginWrites, steward bool) {
 	t.Helper()
-	rig, verbs := newDeclaredPluginWritesRig(t, policy, func(post contracts.LeafNode) contracts.LeafNode {
-		return post.Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
+	rig, verbs := newDeclaredPluginWritesRig(t, policy, func(post command.LeafNode) command.LeafNode {
+		return post.Sessions(command.SessionNever).Stewards(command.SessionNever)
 	})
 	if steward {
 		if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {

@@ -4,7 +4,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/settings"
@@ -16,15 +16,15 @@ const (
 	configResource  = contracts.Resource(familyConfig)
 )
 
-func (c commands) configFamily(name func(string) contracts.Name) contracts.FamilyNode {
-	return contracts.Family(
+func (c commands) configFamily(name func(string) command.Name) command.FamilyNode {
+	return command.Family(
 		name(familyConfig), contracts.RoleOperator,
-		contracts.Leaf(name(verbGet), contracts.EffectRead, c.configGet).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
+		command.Leaf(name(verbGet), contracts.EffectRead, c.configGet).Core(true).Role(contracts.RoleViewer).Sessions(command.SessionAll).
 			ValueParam(paramKey, clitext.CmdParamConfigGetKey, false),
-		contracts.Leaf(name(verbSet), contracts.EffectAdmin, c.configSet).HumanDecides(changesApprovals).Stewards(contracts.SessionAsks).Access(configResource).
+		command.Leaf(name(verbSet), contracts.EffectAdmin, c.configSet).HumanDecides(changesApprovals).Stewards(command.SessionAsks).Access(configResource).
 			Param(paramKey, clitext.CmdParamConfigSetKey, true).
 			Param(paramValue, clitext.CmdParamConfigSetValue, true).Secret(),
-		contracts.Leaf(name(verbUnset), contracts.EffectAdmin, c.configUnset).Stewards(contracts.SessionAsks).Access(configResource).
+		command.Leaf(name(verbUnset), contracts.EffectAdmin, c.configUnset).Stewards(command.SessionAsks).Access(configResource).
 			Param(paramKey, clitext.CmdParamConfigUnsetKey, true),
 	)
 }
@@ -33,11 +33,11 @@ func changesApprovals(args []string) bool {
 	return cli.HasPrefixWord(args, approvalsPrefix)
 }
 
-func (c commands) configGet(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) configGet(_ context.Context, input command.Input) (contracts.Result, error) {
 	return cli.Data(c.Config.Get(cli.FirstOperand(input.Get(paramKey), input.Rest)))
 }
 
-func (c commands) configSet(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) configSet(_ context.Context, input command.Input) (contracts.Result, error) {
 	edited, err := c.Config.Set(input.Get(paramKey), input.Get(paramValue))
 	if err != nil {
 		return contracts.Result{}, err
@@ -45,7 +45,7 @@ func (c commands) configSet(_ context.Context, input contracts.Input) (contracts
 	return cli.Data(c.configEdited(edited, clitext.HostConfigSet))
 }
 
-func (c commands) configUnset(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) configUnset(_ context.Context, input command.Input) (contracts.Result, error) {
 	edited, err := c.Config.Unset(input.Get(paramKey))
 	if err != nil {
 		return contracts.Result{}, err

@@ -7,14 +7,16 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
-func oakAt(percent int, stage *fakeStage) contracts.Plugin {
+func oakAt(percent int, stage *fakeStage) plugin.Plugin {
 	return oakPlugin(triggeredStage{fakeStage: stage, percent: percent})
 }
 
 func leaving(tokens int) *fakeStage {
-	return &fakeStage{result: contracts.CompactResult{TokensAfter: tokens, TokensMeasured: true}}
+	return &fakeStage{result: backend.CompactResult{TokensAfter: tokens, TokensMeasured: true}}
 }
 
 func TestAutomaticRunPicksTheStagesDueAtTheUsage(t *testing.T) {

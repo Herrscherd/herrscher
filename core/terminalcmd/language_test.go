@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
@@ -24,11 +24,11 @@ func envValues(environ []string, name string) []string {
 func TestTheSetupChildRendersInTheLanguageOfItsCallerWhenTheDaemonIsInAnother(t *testing.T) {
 	t.Setenv(i18n.OperatorLanguageEnv, "en")
 	ctx := clitext.WithCallerLanguage(context.Background(), "fr")
-	command, err := setupCheckVerb().child(ctx, "herrscher", contracts.Input{})
+	cmd, err := setupCheckVerb().child(ctx, "herrscher", command.Input{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := envValues(command.Env, i18n.OperatorLanguageEnv); !slices.Equal(got, []string{"fr"}) {
+	if got := envValues(cmd.Env, i18n.OperatorLanguageEnv); !slices.Equal(got, []string{"fr"}) {
 		t.Fatalf("child %s = %v, want exactly the caller language fr", i18n.OperatorLanguageEnv, got)
 	}
 }
@@ -36,22 +36,22 @@ func TestTheSetupChildRendersInTheLanguageOfItsCallerWhenTheDaemonIsInAnother(t 
 func TestTheSetupChildRendersInEnglishWhenTheCallerIsEnglishAndTheDaemonIsNot(t *testing.T) {
 	t.Setenv(i18n.OperatorLanguageEnv, "fr")
 	ctx := clitext.WithCallerLanguage(context.Background(), "en")
-	command, err := setupCheckVerb().child(ctx, "herrscher", contracts.Input{})
+	cmd, err := setupCheckVerb().child(ctx, "herrscher", command.Input{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := envValues(command.Env, i18n.OperatorLanguageEnv); !slices.Equal(got, []string{"en"}) {
+	if got := envValues(cmd.Env, i18n.OperatorLanguageEnv); !slices.Equal(got, []string{"en"}) {
 		t.Fatalf("child %s = %v, want exactly the caller language en", i18n.OperatorLanguageEnv, got)
 	}
 }
 
 func TestTheSetupChildKeepsTheDaemonLanguageWithoutACallerLanguage(t *testing.T) {
 	t.Setenv(i18n.OperatorLanguageEnv, "fr")
-	command, err := setupCheckVerb().child(context.Background(), "herrscher", contracts.Input{})
+	cmd, err := setupCheckVerb().child(context.Background(), "herrscher", command.Input{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := envValues(command.Env, i18n.OperatorLanguageEnv); !slices.Equal(got, []string{"fr"}) {
+	if got := envValues(cmd.Env, i18n.OperatorLanguageEnv); !slices.Equal(got, []string{"fr"}) {
 		t.Fatalf("child %s = %v, want the daemon language fr unchanged", i18n.OperatorLanguageEnv, got)
 	}
 }

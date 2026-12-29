@@ -9,17 +9,14 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/accounts"
+	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/health"
-	"github.com/Herrscherd/herrscher/core/keyproxy"
-	"github.com/Herrscherd/herrscher/core/localized"
-
-	"github.com/Herrscherd/herrscher/core/agenttools"
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
@@ -27,6 +24,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/accountview"
+	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var errHealthNotReady = localized.NewSentinel(clitext.HostFaultHealthNotReady, "health probes not ready")
@@ -64,7 +63,7 @@ func (options Options) healthNeeds(src healthSources) healthcheck.Needs {
 		BackendEnabled: options.backendEnabled(),
 		Language:       options.configuredLanguage(),
 		Models: func(vendor string, access contracts.ProbeAccess) contracts.ProbeAccess {
-			return options.Models.ProbeAccess(contracts.Default.Backends(), vendor, access)
+			return options.Models.ProbeAccess(plugin.Default.Backends(), vendor, access)
 		},
 		Forges:    checkedForges(src.forges),
 		SelfTools: src.selfTools,

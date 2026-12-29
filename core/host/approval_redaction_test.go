@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
@@ -88,8 +89,8 @@ func TestCommandsAndSSHRemotesStayReadable(t *testing.T) {
 
 func TestSessionSwitchShowsItsCommand(t *testing.T) {
 	reg := commandregistry.New(clitext.NewMessages())
-	switching := contracts.Leaf(mustName(t, "switch"), contracts.EffectWrite, noopRun).Param("cmd", "", true)
-	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, nsSession), contracts.RoleOperator, switching)); err != nil {
+	switching := command.Leaf(mustName(t, "switch"), contracts.EffectWrite, noopRun).Param("cmd", "", true)
+	if err := reg.Mount(command.Native(), command.Family(mustName(t, nsSession), contracts.RoleOperator, switching)); err != nil {
 		t.Fatal(err)
 	}
 	h := testHub(t, hubNeeds{reg: reg})
@@ -141,7 +142,7 @@ func TestEverySecretParamOfTheRealRegistryIsMarked(t *testing.T) {
 				continue
 			}
 			checked++
-			input := contracts.Input{Args: map[string]string{param.Name: "https://u:hunter2@host.example/r.git"}}
+			input := command.Input{Args: map[string]string{param.Name: "https://u:hunter2@host.example/r.git"}}
 			if strings.Contains(strings.Join(reg.Redacted(spec.Path, input), " "), "hunter2") {
 				t.Errorf("%s --%s is not marked secret: its value would be displayed", strings.Join(spec.Path, " "), param.Name)
 			}

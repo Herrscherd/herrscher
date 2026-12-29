@@ -3,8 +3,7 @@ package mcpregistry
 import (
 	"context"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
@@ -72,7 +71,7 @@ func (r *Registry) authorize(ctx context.Context, url string, prompt Prompt) (*m
 		return nil, oauthflow.Tokens{}, err
 	}
 	tokens, err := oauthflow.Authorize(ctx, oauthflow.Request{
-		Endpoint: contracts.OAuthEndpoint{AuthURL: meta.AuthURL, TokenURL: meta.TokenURL, ClientID: clientID},
+		Endpoint: connector.OAuthEndpoint{AuthURL: meta.AuthURL, TokenURL: meta.TokenURL, ClientID: clientID},
 		Pages:    prompt.Pages,
 		Link:     prompt.Link,
 		Client:   client,

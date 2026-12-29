@@ -4,7 +4,7 @@ import (
 	"context"
 	"log/slog"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 // SkillEngine discloses the skills of one session: a menu on every turn, then the body of each skill the model asked for.
@@ -25,10 +25,10 @@ type Skills struct {
 	Open           func(dir string, extra []string, projected string) SkillEngine
 	Hidden         HiddenReader
 	Projection     Projection
-	ProjectLearned func(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator, dir string)
+	ProjectLearned func(ctx context.Context, log *slog.Logger, orch memory.Orchestrator, dir string)
 }
 
-func (s Skills) projectLearned(ctx context.Context, log *slog.Logger, orch contracts.Orchestrator, dir string) {
+func (s Skills) projectLearned(ctx context.Context, log *slog.Logger, orch memory.Orchestrator, dir string) {
 	if s.ProjectLearned != nil {
 		s.ProjectLearned(ctx, log, orch, dir)
 	}

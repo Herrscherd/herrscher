@@ -15,6 +15,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -221,16 +223,16 @@ func TestInviteIsNeverAskedAndNeverReachesTheRemoteFromASession(t *testing.T) {
 
 func TestProposalVerbsAreGatedByTheirKindOfAccess(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	mountConnectors(reg, nil, connectionview.Services(t.TempDir(), nil, []*contracts.Connector{deskOperations(&memoryRemote{})}))
+	mountConnectors(reg, nil, connectionview.Services(t.TempDir(), nil, []*connector.Connector{deskOperations(&memoryRemote{})}))
 	for _, path := range [][]string{{deskFamily, "invite"}, {deskFamily, "keep"}, {deskFamily, "ignore"}, {deskFamily, "proposals"}} {
-		if rule := reg.Index().Verb(path).Rule; rule.Sessions != contracts.SessionNever || rule.Role != contracts.RoleOperator {
+		if rule := reg.Index().Verb(path).Rule; rule.Sessions != command.SessionNever || rule.Role != contracts.RoleOperator {
 			t.Errorf("%v: rule %+v, want operator only and never for a session", path, rule)
 		}
 	}
-	if rule := reg.Index().Verb([]string{deskFamily, "propose-put"}).Rule; rule.Sessions != contracts.SessionAll || rule.Role != contracts.RoleOperator {
+	if rule := reg.Index().Verb([]string{deskFamily, "propose-put"}).Rule; rule.Sessions != command.SessionAll || rule.Role != contracts.RoleOperator {
 		t.Errorf("desk propose-put: rule %+v, want the sessions allowed to propose", rule)
 	}
-	if rule := reg.Index().Verb([]string{deskFamily, "put"}).Rule; rule.Sessions != contracts.SessionAsks {
+	if rule := reg.Index().Verb([]string{deskFamily, "put"}).Rule; rule.Sessions != command.SessionAsks {
 		t.Errorf("desk put: rule %+v, want the sessions asked", rule)
 	}
 }
@@ -324,9 +326,9 @@ func TestEventsHandTheHostOccupationsOfItsWindowAndNotThePausedSchedules(t *test
 		t.Fatalf("desk events: %v", err)
 	}
 	occupations, capped := remote.occupations()
-	want := []contracts.Occupation{
-		{Start: utc(9).AddDate(0, 0, 0), Title: "nightly", Origin: contracts.OccupationOriginSchedule},
-		{Start: utc(9).AddDate(0, 0, 1), Title: "nightly", Origin: contracts.OccupationOriginSchedule},
+	want := []connector.Occupation{
+		{Start: utc(9).AddDate(0, 0, 0), Title: "nightly", Origin: connector.OccupationOriginSchedule},
+		{Start: utc(9).AddDate(0, 0, 1), Title: "nightly", Origin: connector.OccupationOriginSchedule},
 	}
 	if capped || len(occupations) != len(want) {
 		t.Fatalf("occupations = %+v capped %v, want %+v", occupations, capped, want)

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -122,7 +123,7 @@ func TestSeedBridgeBuildsItsBackendWithTheSessionAsker(t *testing.T) {
 	failure := errors.New("stop after the context was inspected")
 	runtime := oneShotSeedRuntime{
 		asked: desk.Broker,
-		backend: func(ctx context.Context, _ state.Session) (contracts.Backend, error) {
+		backend: func(ctx context.Context, _ state.Session) (backend.Backend, error) {
 			_, ok := contracts.ApprovalAskerFrom(ctx)
 			seen <- ok
 			return nil, failure
@@ -141,7 +142,7 @@ func TestSeedWithoutADeskFailsBeforeItsBackendIsBuilt(t *testing.T) {
 	built := false
 	runtime := oneShotSeedRuntime{
 		messages: clitext.NewMessages(),
-		backend: func(context.Context, state.Session) (contracts.Backend, error) {
+		backend: func(context.Context, state.Session) (backend.Backend, error) {
 			built = true
 			return nil, errors.New("stop")
 		},
@@ -165,7 +166,7 @@ func TestLocalSeedWithoutADeskStillRunsItsBackend(t *testing.T) {
 		localRun: true,
 		persists: newPersistWrites(),
 		messages: clitext.NewMessages(),
-		backend: func(context.Context, state.Session) (contracts.Backend, error) {
+		backend: func(context.Context, state.Session) (backend.Backend, error) {
 			built = true
 			return nil, failure
 		},
@@ -219,7 +220,7 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 				events <- event
 			}
 		},
-		backend: func(ctx context.Context, _ state.Session) (contracts.Backend, error) {
+		backend: func(ctx context.Context, _ state.Session) (backend.Backend, error) {
 			asker, ok := contracts.ApprovalAskerFrom(ctx)
 			if !ok {
 				return nil, errors.New("the seed backend has no asker")

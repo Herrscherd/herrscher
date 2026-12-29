@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
@@ -47,7 +47,7 @@ func TestASessionAndAStewardRunConnectStatusDirectly(t *testing.T) {
 func TestConnectStatusIsAnUnlockedReadRunWhereItIsCalled(t *testing.T) {
 	reg := productionRegistry(t)
 	routing := mountedRoute(t, reg, connectStatusPath())
-	if routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+	if routing.writes || routing.daemon != command.DaemonNone || routing.stateLocked {
 		t.Fatalf("connect status routed as %+v, want an unlocked read run where it is called", routing)
 	}
 }
@@ -55,7 +55,7 @@ func TestConnectStatusIsAnUnlockedReadRunWhereItIsCalled(t *testing.T) {
 func TestConnectStatusRunsItsChildThroughTheRealRegistry(t *testing.T) {
 	t.Setenv(connectStandInEnv, "1")
 	reg := productionRegistry(t)
-	res, err := reg.Run(principalCtx(t, authz.LocalPrincipal), connectStatusPath(), contracts.Input{})
+	res, err := reg.Run(principalCtx(t, authz.LocalPrincipal), connectStatusPath(), command.Input{})
 	if err != nil {
 		t.Fatalf("connect status through the registry: %v", err)
 	}

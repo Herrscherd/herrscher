@@ -6,12 +6,13 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 )
 
-func changeOf(input contracts.Input) (fleet.Change, error) {
+func changeOf(input command.Input) (fleet.Change, error) {
 	var change fleet.Change
-	for _, read := range []func(contracts.Input, *fleet.Change) error{readProjects, readMaxSessions, readWhenFull, readEphemeral, readStart, readStartCommand} {
+	for _, read := range []func(command.Input, *fleet.Change) error{readProjects, readMaxSessions, readWhenFull, readEphemeral, readStart, readStartCommand} {
 		if err := read(input, &change); err != nil {
 			return fleet.Change{}, err
 		}
@@ -20,7 +21,7 @@ func changeOf(input contracts.Input) (fleet.Change, error) {
 	return change, nil
 }
 
-func readProjects(input contracts.Input, change *fleet.Change) error {
+func readProjects(input command.Input, change *fleet.Change) error {
 	raw, named := input.Lookup(paramAllowProject)
 	every := input.Bool(paramAllowAll)
 	switch {
@@ -48,7 +49,7 @@ func listed(raw string) []string {
 	return names
 }
 
-func readMaxSessions(input contracts.Input, change *fleet.Change) error {
+func readMaxSessions(input command.Input, change *fleet.Change) error {
 	raw, given := input.Lookup(paramMaxSessions)
 	if !given {
 		return nil
@@ -61,7 +62,7 @@ func readMaxSessions(input contracts.Input, change *fleet.Change) error {
 	return nil
 }
 
-func readWhenFull(input contracts.Input, change *fleet.Change) error {
+func readWhenFull(input command.Input, change *fleet.Change) error {
 	raw, given := input.Lookup(paramWhenFull)
 	if !given {
 		return nil
@@ -74,7 +75,7 @@ func readWhenFull(input contracts.Input, change *fleet.Change) error {
 	return nil
 }
 
-func readEphemeral(input contracts.Input, change *fleet.Change) error {
+func readEphemeral(input command.Input, change *fleet.Change) error {
 	raw, given := input.Lookup(paramEphemeral)
 	if !given {
 		return nil
@@ -87,7 +88,7 @@ func readEphemeral(input contracts.Input, change *fleet.Change) error {
 	return nil
 }
 
-func readStartCommand(input contracts.Input, change *fleet.Change) error {
+func readStartCommand(input command.Input, change *fleet.Change) error {
 	raw, given := input.Lookup(paramStartCommand)
 	if !given {
 		return nil
@@ -100,7 +101,7 @@ func readStartCommand(input contracts.Input, change *fleet.Change) error {
 	return nil
 }
 
-func readPrice(input contracts.Input, change *fleet.Change) {
+func readPrice(input command.Input, change *fleet.Change) {
 	amount, currency := trimmed(input, paramHourlyPrice), trimmed(input, paramCurrency)
 	if amount == nil && currency == nil {
 		return
@@ -108,7 +109,7 @@ func readPrice(input contracts.Input, change *fleet.Change) {
 	change.Price = &fleet.PriceChange{Amount: amount, Currency: currency}
 }
 
-func trimmed(input contracts.Input, param string) *string {
+func trimmed(input command.Input, param string) *string {
 	raw, given := input.Lookup(param)
 	if !given {
 		return nil
@@ -116,7 +117,7 @@ func trimmed(input contracts.Input, param string) *string {
 	return new(strings.TrimSpace(raw))
 }
 
-func readStart(input contracts.Input, change *fleet.Change) error {
+func readStart(input command.Input, change *fleet.Change) error {
 	raw, given := input.Lookup(paramStartAt)
 	if !given {
 		return nil

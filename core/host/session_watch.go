@@ -1,8 +1,7 @@
 package host
 
 import (
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/slug"
@@ -17,7 +16,7 @@ const (
 )
 
 // ParseSessionFollow analyses the arguments of session watch and attach, without any daemon state.
-func ParseSessionFollow(messages *clitext.Messages, args []string) (contracts.Input, error) {
+func ParseSessionFollow(messages *clitext.Messages, args []string) (command.Input, error) {
 	return sessioncmd.ParseWatch(messages, nsSession, args)
 }
 

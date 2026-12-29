@@ -13,6 +13,8 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 const (
@@ -95,43 +97,43 @@ func emptyCatalog() fstest.MapFS {
 	return fstest.MapFS{"en.json": {Data: []byte("[]")}, "fr.json": {Data: []byte("[]")}}
 }
 
-func fixturePlugins() []contracts.Plugin {
+func fixturePlugins() []plugin.Plugin {
 	ask := func(name string) func(string) []string {
 		return func(prompt string) []string { return []string{name, "-p", prompt} }
 	}
-	plugins := []contracts.Plugin{
-		fixturePlugin(catBackend, kindBanyan, 0, true, ask(kindBanyan), &contracts.SetupScreen{Title: "fixture.hint", Modes: []contracts.SetupMode{
-			{Form: contracts.LoginBrowser, Label: textBanyanAccount, Check: contracts.SetupCheck{Background: true, Run: checkAccount(kindBanyan)}},
-			{Form: contracts.LoginKey, Fields: []contracts.SetupField{{Key: "key", Env: envBanyanKey, Hint: "fixture.hint", Secret: true, Required: true}}, Check: contracts.SetupCheck{Reads: []string{"key"}, Background: true, Run: checkKey}},
+	plugins := []plugin.Plugin{
+		fixturePlugin(catBackend, kindBanyan, 0, true, ask(kindBanyan), &plugin.SetupScreen{Title: "fixture.hint", Modes: []plugin.SetupMode{
+			{Form: backend.LoginBrowser, Label: textBanyanAccount, Check: plugin.SetupCheck{Background: true, Run: checkAccount(kindBanyan)}},
+			{Form: backend.LoginKey, Fields: []plugin.SetupField{{Key: "key", Env: envBanyanKey, Hint: "fixture.hint", Secret: true, Required: true}}, Check: plugin.SetupCheck{Reads: []string{"key"}, Background: true, Run: checkKey}},
 		}}),
-		fixturePlugin(catBackend, kindCedar, 1, false, func(prompt string) []string { return []string{kindCedar, "exec", prompt} }, &contracts.SetupScreen{Modes: []contracts.SetupMode{
-			{Form: contracts.LoginDevice, Label: textBanyanAccount, Check: contracts.SetupCheck{Run: checkAccount(kindCedar)}},
-			{Form: contracts.LoginKey, Fields: []contracts.SetupField{{Key: "key", Secret: true}}, Check: contracts.SetupCheck{Reads: []string{"key"}, Run: pipeKey}},
+		fixturePlugin(catBackend, kindCedar, 1, false, func(prompt string) []string { return []string{kindCedar, "exec", prompt} }, &plugin.SetupScreen{Modes: []plugin.SetupMode{
+			{Form: backend.LoginDevice, Label: textBanyanAccount, Check: plugin.SetupCheck{Run: checkAccount(kindCedar)}},
+			{Form: backend.LoginKey, Fields: []plugin.SetupField{{Key: "key", Secret: true}}, Check: plugin.SetupCheck{Reads: []string{"key"}, Run: pipeKey}},
 		}}),
-		fixturePlugin(catBackend, kindCypress, 2, false, ask(kindCypress), &contracts.SetupScreen{Modes: []contracts.SetupMode{{
-			Fields: []contracts.SetupField{{Key: "key", Env: envCypressKey, Label: "fixture.token", Secret: true, Required: true}},
+		fixturePlugin(catBackend, kindCypress, 2, false, ask(kindCypress), &plugin.SetupScreen{Modes: []plugin.SetupMode{{
+			Fields: []plugin.SetupField{{Key: "key", Env: envCypressKey, Label: "fixture.token", Secret: true, Required: true}},
 		}}}),
-		fixturePlugin(catBackend, kindPine, 3, false, ask(kindPine), &contracts.SetupScreen{Modes: []contracts.SetupMode{
-			{Form: contracts.LoginBrowser, Label: textPineAccount, Check: contracts.SetupCheck{Run: checkAccount(kindPine)}},
-			{Form: contracts.LoginKey, Fields: []contracts.SetupField{{Key: "key", Env: envPineKey, Secret: true, Required: true}}, Check: contracts.SetupCheck{Reads: []string{"key"}, Run: checkKey}},
+		fixturePlugin(catBackend, kindPine, 3, false, ask(kindPine), &plugin.SetupScreen{Modes: []plugin.SetupMode{
+			{Form: backend.LoginBrowser, Label: textPineAccount, Check: plugin.SetupCheck{Run: checkAccount(kindPine)}},
+			{Form: backend.LoginKey, Fields: []plugin.SetupField{{Key: "key", Env: envPineKey, Secret: true, Required: true}}, Check: plugin.SetupCheck{Reads: []string{"key"}, Run: checkKey}},
 		}}),
-		fixturePlugin(catBackend, kindAcacia, 4, false, nil, &contracts.SetupScreen{Modes: []contracts.SetupMode{
-			{Form: contracts.LoginBrowser, Action: textAcaciaLogin, Check: contracts.SetupCheck{Run: countModels}},
+		fixturePlugin(catBackend, kindAcacia, 4, false, nil, &plugin.SetupScreen{Modes: []plugin.SetupMode{
+			{Form: backend.LoginBrowser, Action: textAcaciaLogin, Check: plugin.SetupCheck{Run: countModels}},
 		}}),
-		fixturePlugin(catGateway, kindLagoon, 2, false, nil, &contracts.SetupScreen{Validate: validateLagoon, Modes: []contracts.SetupMode{{
-			Fields: []contracts.SetupField{{Key: "token", Env: envLagoonToken, Label: "fixture.token", Secret: true, Required: true}, {Key: "user", Env: envLagoonUser, Label: "fixture.user"}},
+		fixturePlugin(catGateway, kindLagoon, 2, false, nil, &plugin.SetupScreen{Validate: validateLagoon, Modes: []plugin.SetupMode{{
+			Fields: []plugin.SetupField{{Key: "token", Env: envLagoonToken, Label: "fixture.token", Secret: true, Required: true}, {Key: "user", Env: envLagoonUser, Label: "fixture.user"}},
 			Action: textHarborProbe,
-			Check:  contracts.SetupCheck{Reads: []string{"token"}, Background: true, Run: checkBot},
+			Check:  plugin.SetupCheck{Reads: []string{"token"}, Background: true, Run: checkBot},
 		}}}),
-		fixturePlugin(catGateway, kindHarbor, 1, true, nil, &contracts.SetupScreen{Intro: "fixture.hint", Modes: []contracts.SetupMode{{
-			Fields: []contracts.SetupField{{Key: "token", Env: envHarborToken, Label: "fixture.token", Secret: true, Required: true}, {Key: "user", Env: envHarborUser, Label: "fixture.user"}},
+		fixturePlugin(catGateway, kindHarbor, 1, true, nil, &plugin.SetupScreen{Intro: "fixture.hint", Modes: []plugin.SetupMode{{
+			Fields: []plugin.SetupField{{Key: "token", Env: envHarborToken, Label: "fixture.token", Secret: true, Required: true}, {Key: "user", Env: envHarborUser, Label: "fixture.user"}},
 			Action: textHarborProbe,
-			Check:  contracts.SetupCheck{Reads: []string{"token"}, Background: true, Run: checkBot},
+			Check:  plugin.SetupCheck{Reads: []string{"token"}, Background: true, Run: checkBot},
 		}}}),
-		fixturePlugin(catMemory, kindLedger, 0, true, nil, &contracts.SetupScreen{Modes: []contracts.SetupMode{{
-			Fields: []contracts.SetupField{{Key: "dir", Env: envLedgerDir, Label: "fixture.user", Placeholder: ledgerPlaceholder, Path: true, Summary: true}},
+		fixturePlugin(catMemory, kindLedger, 0, true, nil, &plugin.SetupScreen{Modes: []plugin.SetupMode{{
+			Fields: []plugin.SetupField{{Key: "dir", Env: envLedgerDir, Label: "fixture.user", Placeholder: ledgerPlaceholder, Path: true, Summary: true}},
 			Action: textLedgerProbe,
-			Check:  contracts.SetupCheck{Reads: []string{"dir"}, Run: checkLedger},
+			Check:  plugin.SetupCheck{Reads: []string{"dir"}, Run: checkLedger},
 		}}}),
 		fixturePlugin(catGateway, kindConsole, 0, true, nil, nil),
 	}
@@ -142,12 +144,12 @@ func fixturePlugins() []contracts.Plugin {
 	return plugins
 }
 
-func fixturePlugin(category, kind string, order int, recommended bool, trial func(string) []string, screen *contracts.SetupScreen) contracts.Plugin {
-	return contracts.Plugin{
+func fixturePlugin(category, kind string, order int, recommended bool, trial func(string) []string, screen *plugin.SetupScreen) plugin.Plugin {
+	return plugin.Plugin{
 		Manifest:    contracts.Manifest{Kind: kind, Category: contracts.Category(category)},
 		Catalog:     emptyCatalog(),
-		Declaration: &contracts.BackendDeclaration{Login: contracts.LoginDeclaration{Command: []string{kind, "login"}, Form: contracts.LoginBrowser}},
-		Setup:       &contracts.SetupDeclaration{Module: "example.com/" + kind, About: "fixture.about", Order: order, Recommended: recommended, Trial: trial, Screen: screen},
+		Declaration: &backend.Declaration{Login: backend.LoginDeclaration{Command: []string{kind, "login"}, Form: backend.LoginBrowser}},
+		Setup:       &plugin.SetupDeclaration{Module: "example.com/" + kind, About: "fixture.about", Order: order, Recommended: recommended, Trial: trial, Screen: screen},
 	}
 }
 
@@ -159,7 +161,7 @@ func fixtureModules() setupModules {
 	return modules
 }
 
-func checkBot(ctx context.Context, probe contracts.SetupProbe) contracts.SetupResult {
+func checkBot(ctx context.Context, probe plugin.SetupProbe) plugin.SetupResult {
 	var bot struct {
 		Username string `json:"username"`
 	}
@@ -167,69 +169,69 @@ func checkBot(ctx context.Context, probe contracts.SetupProbe) contracts.SetupRe
 	status, err := probe.GetJSON(ctx, "https://fixture.example/bot/"+token, http.Header{"Authorization": {token}}, &bot)
 	switch {
 	case err != nil:
-		return contracts.SetupResult{Err: err}
+		return plugin.SetupResult{Err: err}
 	case status != http.StatusOK:
-		return contracts.SetupResult{Message: contracts.SetupMessage{Key: textHarborRefused}}
+		return plugin.SetupResult{Message: plugin.SetupMessage{Key: textHarborRefused}}
 	}
-	return contracts.SetupResult{State: contracts.SetupPassed, Message: contracts.SetupMessage{Key: textHarborOK, Params: map[string]any{"Name": bot.Username}}}
+	return plugin.SetupResult{State: plugin.SetupPassed, Message: plugin.SetupMessage{Key: textHarborOK, Params: map[string]any{"Name": bot.Username}}}
 }
 
-func checkKey(ctx context.Context, probe contracts.SetupProbe) contracts.SetupResult {
+func checkKey(ctx context.Context, probe plugin.SetupProbe) plugin.SetupResult {
 	key := probe.Values["key"]
 	if key == "" {
-		return contracts.SetupResult{State: contracts.SetupKeyEmpty}
+		return plugin.SetupResult{State: plugin.SetupKeyEmpty}
 	}
 	status, err := probe.GetJSON(ctx, "https://fixture.example/key", http.Header{"Authorization": {key}}, nil)
 	switch {
 	case err != nil:
-		return contracts.SetupResult{Err: err}
+		return plugin.SetupResult{Err: err}
 	case status != http.StatusOK:
-		return contracts.SetupResult{State: contracts.SetupKeyRefused}
+		return plugin.SetupResult{State: plugin.SetupKeyRefused}
 	}
-	return contracts.SetupResult{State: contracts.SetupKeyAccepted}
+	return plugin.SetupResult{State: plugin.SetupKeyAccepted}
 }
 
-func checkAccount(kind string) func(context.Context, contracts.SetupProbe) contracts.SetupResult {
-	return func(ctx context.Context, probe contracts.SetupProbe) contracts.SetupResult {
+func checkAccount(kind string) func(context.Context, plugin.SetupProbe) plugin.SetupResult {
+	return func(ctx context.Context, probe plugin.SetupProbe) plugin.SetupResult {
 		out, err := probe.Command(ctx, "", kind, "status")
 		account, signedIn := strings.CutPrefix(strings.TrimSpace(string(out)), "in as ")
 		switch {
 		case errors.Is(err, exec.ErrNotFound):
-			return contracts.SetupResult{State: contracts.SetupCommandMissing, Name: kind}
+			return plugin.SetupResult{State: plugin.SetupCommandMissing, Name: kind}
 		case err != nil:
-			return contracts.SetupResult{Err: err}
+			return plugin.SetupResult{Err: err}
 		case !signedIn:
-			return contracts.SetupResult{State: contracts.SetupSignedOut}
+			return plugin.SetupResult{State: plugin.SetupSignedOut}
 		}
-		return contracts.SetupResult{State: contracts.SetupSignedIn, Name: account}
+		return plugin.SetupResult{State: plugin.SetupSignedIn, Name: account}
 	}
 }
 
-func pipeKey(ctx context.Context, probe contracts.SetupProbe) contracts.SetupResult {
+func pipeKey(ctx context.Context, probe plugin.SetupProbe) plugin.SetupResult {
 	if _, err := probe.Command(ctx, probe.Values["key"], kindCedar, "login", "--with-key"); err != nil {
-		return contracts.SetupResult{Err: err}
+		return plugin.SetupResult{Err: err}
 	}
 	return checkAccount(kindCedar)(ctx, probe)
 }
 
-func countModels(ctx context.Context, probe contracts.SetupProbe) contracts.SetupResult {
+func countModels(ctx context.Context, probe plugin.SetupProbe) plugin.SetupResult {
 	out, err := probe.Command(ctx, "", kindAcacia, "models")
 	if err != nil {
-		return contracts.SetupResult{State: contracts.SetupSignedOut}
+		return plugin.SetupResult{State: plugin.SetupSignedOut}
 	}
-	return contracts.SetupResult{State: contracts.SetupPassed, Message: contracts.SetupMessage{Key: textAcaciaOK, Params: map[string]any{"Count": len(strings.Fields(string(out)))}}}
+	return plugin.SetupResult{State: plugin.SetupPassed, Message: plugin.SetupMessage{Key: textAcaciaOK, Params: map[string]any{"Count": len(strings.Fields(string(out)))}}}
 }
 
-func checkLedger(_ context.Context, probe contracts.SetupProbe) contracts.SetupResult {
+func checkLedger(_ context.Context, probe plugin.SetupProbe) plugin.SetupResult {
 	if strings.HasPrefix(probe.Values["dir"], "/") {
-		return contracts.SetupResult{State: contracts.SetupPassed, Message: contracts.SetupMessage{Key: textLedgerOK}}
+		return plugin.SetupResult{State: plugin.SetupPassed, Message: plugin.SetupMessage{Key: textLedgerOK}}
 	}
-	return contracts.SetupResult{Err: errFixture}
+	return plugin.SetupResult{Err: errFixture}
 }
 
-func validateLagoon(config contracts.PluginConfig) *contracts.SetupMessage {
+func validateLagoon(config contracts.PluginConfig) *plugin.SetupMessage {
 	if _, err := strconv.Atoi(config.Get("owner") + config.Get("users")); err != nil {
-		return &contracts.SetupMessage{Key: textLagoonBad}
+		return &plugin.SetupMessage{Key: textLagoonBad}
 	}
 	return nil
 }

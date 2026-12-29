@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/declaration"
 )
@@ -179,7 +180,7 @@ func dirOf(t *testing.T, store Store, vendor string, name contracts.ProfileName)
 
 func TestDirRefusesAVendorWithoutAProfileHome(t *testing.T) {
 	store := newStore(t)
-	if _, err := store.Dir("victim", mustName(t, "perso")); !errors.Is(err, contracts.ErrNoProfileHome) {
+	if _, err := store.Dir("victim", mustName(t, "perso")); !errors.Is(err, backend.ErrNoProfileHome) {
 		t.Fatalf("Dir of an unknown vendor = %v, want ErrNoProfileHome", err)
 	}
 }
@@ -190,7 +191,7 @@ func TestRemoveRefusesAnUnknownVendorAndKeepsItsDirectory(t *testing.T) {
 	if err := os.MkdirAll(victim, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Remove(context.Background(), "victim", mustName(t, "perso"), false); !errors.Is(err, contracts.ErrNoProfileHome) {
+	if err := store.Remove(context.Background(), "victim", mustName(t, "perso"), false); !errors.Is(err, backend.ErrNoProfileHome) {
 		t.Fatalf("Remove of an unknown vendor = %v, want ErrNoProfileHome", err)
 	}
 	if _, err := os.Stat(victim); err != nil {

@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -178,7 +178,7 @@ func (f *checkpointFixture) requireRelaunched(name, dir string, messages int) {
 	}
 }
 
-func (f *checkpointFixture) CreateCoordinated(ctx context.Context, spec contracts.CreateSession, _, _ string) (contracts.Result, error) {
+func (f *checkpointFixture) CreateCoordinated(ctx context.Context, spec gateway.CreateSession, _, _ string) (contracts.Result, error) {
 	worktree := filepath.Join(f.t.TempDir(), spec.Name)
 	gitIn(ctx, f.t, f.repo, "worktree", "add", "-q", worktree, "-b", spec.Name, spec.Base)
 	f.addSession(spec.Name, worktree)

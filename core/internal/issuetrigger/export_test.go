@@ -4,6 +4,7 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 const (
@@ -27,7 +28,7 @@ func (p *Poller) Deciding() bool {
 	return true
 }
 
-func (p *Poller) Task(issue contracts.Issue) string { return p.task(issue) }
+func (p *Poller) Task(issue forge.Issue) string { return p.task(issue) }
 
 func UndeliveredNotice(repo string, number, failures int) contracts.Notice {
 	return undeliveredNotice(repo, number, failures)

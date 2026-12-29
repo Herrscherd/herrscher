@@ -9,7 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -44,7 +44,7 @@ func (fake *fakeForge) installURL() string {
 }
 
 func (fake *fakeForge) status(context.Context) (forgeAccount, error) {
-	return forgeAccount{connected: fake.connected, login: fake.login, source: contracts.TokenSourceSaved, forgeErr: fake.forgeErr}, fake.statusErr
+	return forgeAccount{connected: fake.connected, login: fake.login, source: forge.TokenSourceSaved, forgeErr: fake.forgeErr}, fake.statusErr
 }
 
 func (fake *fakeForge) connect(ctx context.Context, _ func(key string, params map[string]any) string, show func(link, note string)) error {
@@ -84,7 +84,7 @@ func rowsText(model *setupModel) string {
 }
 
 func connectedText() string {
-	source := msg(testMessages(), clitext.ForgeSourceKey(contracts.TokenSourceSaved), nil)
+	source := msg(testMessages(), clitext.ForgeSourceKey(forge.TokenSourceSaved), nil)
 	return msg(testMessages(), clitext.SetupForgeConnected, clitext.Params{clitext.ParamLogin: "octo", clitext.ParamSource: source})
 }
 
@@ -118,9 +118,9 @@ func TestConnectionsSayWhyTheForgeCannotNameTheAccount(t *testing.T) {
 		key    clitext.Key
 		params clitext.Params
 	}{
-		{"refused credential", contracts.ErrForgeUnauthorized, clitext.SetupForgeRefused, forgeParams()},
-		{"rate limited", &contracts.ForgeRateLimitedError{}, clitext.SetupForgeLimited, forgeParams()},
-		{"not connected at the forge", contracts.ErrForgeNotConnected, clitext.AccountStateDisconnected, nil},
+		{"refused credential", forge.ErrUnauthorized, clitext.SetupForgeRefused, forgeParams()},
+		{"rate limited", &forge.RateLimitedError{}, clitext.SetupForgeLimited, forgeParams()},
+		{"not connected at the forge", forge.ErrNotConnected, clitext.AccountStateDisconnected, nil},
 		{"other failure", errors.New("dial tcp: refused"), clitext.SetupForgeUnreadable, clitext.Params{clitext.ParamName: fakeForgeName}},
 	}
 	for _, tc := range cases {

@@ -13,8 +13,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
@@ -37,7 +37,7 @@ func (v *voice) timesAbandoned() int {
 }
 
 type desk struct {
-	contracts.Gateway
+	gateway.Gateway
 	voice
 
 	withdrawn      []contracts.MessageID
@@ -75,7 +75,7 @@ func (d *desk) WithdrawForOperator(_ context.Context, _ contracts.Conversation, 
 }
 
 type lobby struct {
-	contracts.Gateway
+	gateway.Gateway
 	voice
 }
 
@@ -104,10 +104,10 @@ func alwaysQuiet() quiet.Gate {
 	return quiet.New(quiet.Needs{Hours: func() quiet.Hours { return allDay{} }, Now: time.Now})
 }
 
-func audienceOf(gateways ...contracts.Gateway) operatorpost.Audience {
+func audienceOf(gateways ...gateway.Gateway) operatorpost.Audience {
 	audience := operatorpost.Audience{Lang: i18n.English, Log: discard()}
-	for _, gateway := range gateways {
-		audience.Rooms = append(audience.Rooms, operatorpost.Room{Gateway: gateway, Conversation: contracts.Conversation{Gateway: gateway.Manifest().Kind, ID: "room"}})
+	for _, chatGateway := range gateways {
+		audience.Rooms = append(audience.Rooms, operatorpost.Room{Gateway: chatGateway, Conversation: contracts.Conversation{Gateway: chatGateway.Manifest().Kind, ID: "room"}})
 	}
 	return audience
 }
@@ -145,7 +145,7 @@ func noted(t *testing.T, dir string) []operatorpost.Record {
 	return records
 }
 
-func restart(t *testing.T, dir string, gateways ...contracts.Gateway) []operatorpost.Record {
+func restart(t *testing.T, dir string, gateways ...gateway.Gateway) []operatorpost.Record {
 	t.Helper()
 	return restartWith(t, ledgerIn(dir, discard()), operatorpost.Restart{Gateways: gateways})
 }

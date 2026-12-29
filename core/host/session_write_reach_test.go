@@ -6,13 +6,13 @@ import (
 	"slices"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/plugincmd"
 )
 
 func TestSessionWritesAreRunFromTheInterfaceAndNeverReadByIt(t *testing.T) {
-	var plugins []contracts.Plugin
+	var plugins []plugin.Plugin
 	for _, verb := range []string{"commit", "push", "revert"} {
 		plugins = append(plugins, running("runs-"+verb, "session", verb), reading("reads-"+verb, "session", verb))
 	}

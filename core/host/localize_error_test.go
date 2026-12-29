@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/errortext"
@@ -94,13 +94,13 @@ func TestLocalizeHostErrorTranslatesASentinelBesideATypedNil(t *testing.T) {
 func TestSessionlessOperatorFrenchReachesTheWrappedMessage(t *testing.T) {
 	live := newOperatorLanguage(i18n.French)
 	busy := clitext.Failure(i18n.English, rewind.ErrTurnInFlight, clitext.SessionTurnInFlight, clitext.Params{clitext.ParamName: "alpha"})
-	got := errortext.Localize(clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}, paramName), busy).Error()
+	got := errortext.Localize(clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), command.Input{}, paramName), busy).Error()
 	want := `la session "alpha" a un tour en cours : interrompez-le (échap) avant de revenir en arrière`
 	if got != want {
 		t.Fatalf("sessionless fr operator got %q, want %q", got, want)
 	}
 	wrapped := fmt.Errorf("commande refusée: %w", busy)
-	gotWrapped := errortext.Localize(clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}, paramName), wrapped).Error()
+	gotWrapped := errortext.Localize(clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), command.Input{}, paramName), wrapped).Error()
 	wantWrapped := "commande refusée: " + want
 	if gotWrapped != wantWrapped {
 		t.Fatalf("fmt-wrapped sessionless fr operator got %q, want %q", gotWrapped, wantWrapped)

@@ -4,8 +4,7 @@ import (
 	"context"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
@@ -16,7 +15,7 @@ const (
 	WatchScan       = watchScan
 )
 
-func (d *Desk) ObserveReviewers(ctx context.Context, remote contracts.Forge, pull contracts.PullRequest, names ...string) {
+func (d *Desk) ObserveReviewers(ctx context.Context, remote contractsforge.Forge, pull contractsforge.PullRequest, names ...string) {
 	d.observeReviewers(ctx, remote, pull, names...)
 }
 
@@ -48,11 +47,11 @@ func (d *Desk) HoldRefresh(ctx context.Context, name string) (func(), error) {
 
 func (d *Desk) SetLimit(limit time.Duration) { d.needs.Limit = limit }
 
-func (d *Desk) Remember(name string, pull contracts.PullRequest, seen time.Time) {
+func (d *Desk) Remember(name string, pull contractsforge.PullRequest, seen time.Time) {
 	d.sightings.remember(name, pull, seen)
 }
 
-func (d *Desk) Remembers(name string, ref contracts.PullRequestRef) bool {
+func (d *Desk) Remembers(name string, ref contractsforge.PullRequestRef) bool {
 	_, ok := d.sightings.fresh(name, ref)
 	return ok
 }
@@ -108,7 +107,7 @@ func (w *Watcher) AnnounceHeldEnds(ctx context.Context) { w.announceHeldEnds(ctx
 
 func (w *Watcher) ReadIssueTasks(ctx context.Context) { w.readIssueTasks(ctx) }
 
-func (w *Watcher) CatchUp(ctx context.Context, name string, pull contracts.PullRequest, seen time.Time) {
+func (w *Watcher) CatchUp(ctx context.Context, name string, pull contractsforge.PullRequest, seen time.Time) {
 	key := groupKey{repo: pull.Ref.Repo().String(), number: pull.Ref.Number()}
 	w.catchUp(ctx, &watchGroup{key: key, last: pull, lastSeen: seen, hasLast: true}, name)
 }
@@ -118,7 +117,7 @@ type Group struct {
 	group   *watchGroup
 }
 
-func (w *Watcher) Join(client contracts.Forge, ref contracts.PullRequestRef, names ...string) Group {
+func (w *Watcher) Join(client contractsforge.Forge, ref contractsforge.PullRequestRef, names ...string) Group {
 	members := make(map[string]bool, len(names))
 	for _, name := range names {
 		members[name] = true
@@ -126,7 +125,7 @@ func (w *Watcher) Join(client contracts.Forge, ref contracts.PullRequestRef, nam
 	return Group{watcher: w, group: &watchGroup{key: groupKey{repo: ref.Repo().String(), number: ref.Number()}, forge: client, members: members}}
 }
 
-func (g Group) Save(ctx context.Context, pull contracts.PullRequest) error {
+func (g Group) Save(ctx context.Context, pull contractsforge.PullRequest) error {
 	return g.watcher.save(g.group)(ctx, pull)
 }
 
@@ -140,7 +139,7 @@ func (g Group) Saving() bool {
 	return false
 }
 
-func PushedBranch(ctx context.Context, dir string, repo contracts.ForgeRepoRef) (string, error) {
+func PushedBranch(ctx context.Context, dir string, repo contractsforge.RepoRef) (string, error) {
 	return gitTree(dir).pushedBranch(ctx, repo, nil)
 }
 

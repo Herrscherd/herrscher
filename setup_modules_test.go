@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/manage"
 )
 
@@ -27,7 +27,7 @@ func TestTheInstallableModulesMatchWhatTheirPluginsDeclare(t *testing.T) {
 		t.Fatal(err)
 	}
 	expected := make(map[string]installableModule)
-	plugins := contracts.Default.Plugins()
+	plugins := plugin.Default.Plugins()
 	for index := range plugins {
 		if setup := plugins[index].Setup; setup != nil {
 			expected[setup.Module] = installableModule{Module: setup.Module, Category: string(plugins[index].Manifest.Category), Kind: plugins[index].Manifest.Kind, Order: setup.Order, Recommended: setup.Recommended}
@@ -45,7 +45,7 @@ func TestTheInstallableModulesMatchWhatTheirPluginsDeclare(t *testing.T) {
 }
 
 func TestEveryPluginOfThisBuildDeclaresAValidSetup(t *testing.T) {
-	if err := manage.ValidateSetups(contracts.Default.Plugins()); err != nil {
+	if err := manage.ValidateSetups(plugin.Default.Plugins()); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/stagingtest"
 )
 
@@ -20,7 +20,7 @@ func TestSetReplySweepsAStaleStagingFileOfTheRule(t *testing.T) {
 	stagingtest.Plant(t, stale, time.Hour)
 	stagingtest.Plant(t, fresh, time.Second)
 
-	if err := s.SetReply("rin", contracts.ReplyInChannels); err != nil {
+	if err := s.SetReply("rin", gateway.ReplyInChannels); err != nil {
 		t.Fatalf("SetReply: %v", err)
 	}
 
@@ -41,7 +41,7 @@ func TestSetReplyWithChannelsSweepsTheStagingFilesOfBothFiles(t *testing.T) {
 	stagingtest.Plant(t, staleReply, time.Hour)
 	stagingtest.Plant(t, fresh, time.Second)
 
-	if err := s.SetReplyWithChannels("rin", contracts.ReplyInChannels, nil); err != nil {
+	if err := s.SetReplyWithChannels("rin", gateway.ReplyInChannels, nil); err != nil {
 		t.Fatalf("SetReplyWithChannels: %v", err)
 	}
 

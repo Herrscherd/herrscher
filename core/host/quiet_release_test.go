@@ -1,8 +1,8 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"slices"
 	"testing"
 	"time"
@@ -17,7 +17,8 @@ func TestQuietWindowPassesCompactionStateAndReleasesItsTextAtTheEnd(t *testing.T
 	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway}), quiet: gate})
 
 	const note = "plugin note held by the window"
-	driver.Voice.Say(context.Background(), compactionDoneEvent(t, note, 3))
+	driver.Voice.Say(context.Background(), compactionDoneEvent(3))
+	driver.Voice.Say(context.Background(), contracts.Event{Body: contracts.StatusTextEvent{Text: note}})
 
 	if len(gateway.events) != 1 || gateway.events[0].Body.Type() != contracts.EventCompactionDone || eventview.Of(gateway.events[0]).Text != "" {
 		t.Fatalf("during the quiet window the gateway got %+v, want the compaction state without its text", gateway.events)

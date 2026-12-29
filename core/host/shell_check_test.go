@@ -10,7 +10,7 @@ import (
 )
 
 func checkEvent(command string, outcome contracts.ToolCallState) contracts.Event {
-	return contracts.Event{ToolCall: &contracts.ToolCall{ID: "c1", Tool: "shell", State: outcome, Command: command}}
+	return contracts.Event{Body: contracts.StatusToolEvent{ToolCall: contracts.ToolCall{ID: "c1", Tool: "shell", State: outcome, Command: command}}}
 }
 
 func turnEnd() contracts.Event {

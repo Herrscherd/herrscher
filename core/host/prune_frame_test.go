@@ -1,10 +1,10 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"slices"
 	"strings"
 	"sync"
@@ -101,7 +101,7 @@ func TestMaximumPruneFrameFitsTheControlWire(t *testing.T) {
 		t.Fatalf("Prune of %d edits with %d-byte call ids: %v", len(edits), callIDWidth, err)
 	}
 	var wire bytes.Buffer
-	if err := control.WriteEvent(&wire, frame); err != nil {
+	if err := control.WriteEvent(&wire, contracts.Event{Body: frame}); err != nil {
 		t.Fatalf("WriteEvent: %v", err)
 	}
 	t.Logf("%d edits, %d-byte call ids: frame text %d bytes, control line %d bytes", len(edits), callIDWidth, len(frame.Text), wire.Len())
@@ -131,7 +131,7 @@ func TestChunkLimitFrameFitsTheControlWire(t *testing.T) {
 		t.Fatalf("frame text takes %d bytes, want it to reach the chunk limit of %d", len(frame.Text), historywire.ChunkLimit)
 	}
 	var wire bytes.Buffer
-	if err := control.WriteEvent(&wire, frame); err != nil {
+	if err := control.WriteEvent(&wire, contracts.Event{Body: frame}); err != nil {
 		t.Fatalf("WriteEvent: %v", err)
 	}
 	lineLen := wire.Len() - len("\n")

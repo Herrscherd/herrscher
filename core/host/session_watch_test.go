@@ -77,11 +77,11 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 		t.Fatalf("the renamed session must keep its events, got %v", framestest.Texts(renamed))
 	}
 	notice := journal.CatchUp(protocol.EventCursor{Session: "old"}, journal.Current())
-	if !framestest.Same(notice[:1], contracts.EventClosed+":new"+contracts.ClosedRenamed) || len(notice) != 2 {
+	if !framestest.Same(notice[:1], string(contracts.EventClosed)+":new"+string(contracts.ClosedRenamed)) || len(notice) != 2 {
 		t.Fatalf("a watcher of the old name must be told the new one, got %+v", notice)
 	}
 	closed := journal.CatchUp(protocol.EventCursor{Session: "gone"}, journal.Current())
-	if !framestest.Same(closed[:1], contracts.EventClosed+":") || len(closed) != 2 {
+	if !framestest.Same(closed[:1], string(contracts.EventClosed)+":") || len(closed) != 2 {
 		t.Fatalf("an archived session must be announced closed, got %+v", closed)
 	}
 }

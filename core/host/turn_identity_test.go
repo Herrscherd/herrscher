@@ -1,8 +1,8 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"testing"
 	"time"
 
@@ -64,11 +64,16 @@ func identifiedNeeds(to chan<- contracts.Event, from <-chan contracts.Event) (dr
 	}, emitted
 }
 
+func languageOf(event contracts.Event) string {
+	language, _ := event.Body.(contracts.LanguageEvent)
+	return language.Language
+}
+
 func assertTurnIdentity(t *testing.T, e contracts.Event, incarnation, turnID, agent string) {
 	t.Helper()
 	if e.SessionIncarnation != incarnation || e.TurnID != turnID || e.Agent != agent {
 		t.Fatalf("%s identity = (%q, %q, %q), want (%q, %q, %q)",
-			e.T, e.SessionIncarnation, e.TurnID, e.Agent, incarnation, turnID, agent)
+			e.Body.Type(), e.SessionIncarnation, e.TurnID, e.Agent, incarnation, turnID, agent)
 	}
 }
 
@@ -98,11 +103,11 @@ func TestDriverPreservesSuppliedTurnIdentityAcrossEveryTurnEvent(t *testing.T) {
 	input := receiveTurnEvent(t, inputSeen)
 	assertTurnIdentity(t, input, "incarnation-a", supplied, "reviewer")
 
-	wantTypes := []string{contracts.EventHuman, contracts.EventThinking, contracts.EventStatus, contracts.EventChunk, contracts.EventReset, contracts.EventReply}
+	wantTypes := []contracts.EventType{contracts.EventHuman, contracts.EventThinking, contracts.EventStatus, contracts.EventChunk, contracts.EventReset, contracts.EventReply}
 	for _, wantType := range wantTypes {
 		event := receiveTurnEvent(t, emitted)
-		if eventview.Of(event).Type != wantType {
-			t.Fatalf("event type = %q, want %q", event.T, wantType)
+		if event.Body.Type() != wantType {
+			t.Fatalf("event type = %q, want %q", event.Body.Type(), wantType)
 		}
 		assertTurnIdentity(t, event, "incarnation-a", supplied, "reviewer")
 	}
@@ -161,7 +166,7 @@ func TestDriverAbandonedEventCarriesTurnIdentity(t *testing.T) {
 	human := receiveTurnEvent(t, emitted)
 	abandoned := receiveTurnEvent(t, emitted)
 	if human.Body.Type() != contracts.EventHuman || abandoned.Body.Type() != contracts.EventAbandoned {
-		t.Fatalf("events = [%s, %s], want [human, abandoned]", human.T, abandoned.T)
+		t.Fatalf("events = [%s, %s], want [human, abandoned]", human.Body.Type(), abandoned.Body.Type())
 	}
 	assertTurnIdentity(t, abandoned, "incarnation-a", "turn-abandoned", "reviewer")
 }
@@ -180,7 +185,7 @@ func TestPickReplyOutsideTurnCarriesItsOwnTurnID(t *testing.T) {
 	human := receiveTurnEvent(t, emitted)
 	done := receiveTurnEvent(t, emitted)
 	if human.Body.Type() != contracts.EventHuman || done.Body.Type() != contracts.EventReply || done.TurnID != "turn-last" {
-		t.Fatalf("turn 1 events = [%s %q, %s %q], want [human, reply turn-last]", human.T, human.TurnID, done.T, done.TurnID)
+		t.Fatalf("turn 1 events = [%s %q, %s %q], want [human, reply turn-last]", human.Body.Type(), human.TurnID, done.Body.Type(), done.TurnID)
 	}
 
 	if err := d.Engine.Pick("2"); err != nil {
@@ -246,7 +251,7 @@ func TestDriversWithSameNameRemainDistinguishableByIncarnation(t *testing.T) {
 		_ = receiveTurnEvent(t, toBridge)
 		fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "done"}}
 		if human := receiveTurnEvent(t, emitted); human.Body.Type() != contracts.EventHuman {
-			t.Fatalf("first event = %q, want human", human.T)
+			t.Fatalf("first event = %q, want human", human.Body.Type())
 		}
 		return receiveTurnEvent(t, emitted)
 	}
@@ -275,8 +280,8 @@ func TestDriverSendsAnEmptyLanguageFrameWhenTheSessionHasNoLanguage(t *testing.T
 		t.Fatal("the seeded turn must complete")
 	}
 
-	if first := receiveTurnEvent(t, frames); first.Body.Type() != contracts.EventLanguage || first.Value != "" {
-		t.Fatalf("first frame = %q %q, want the language frame with an empty value", first.T, first.Value)
+	if first := receiveTurnEvent(t, frames); first.Body.Type() != contracts.EventLanguage || languageOf(first) != "" {
+		t.Fatalf("first frame = %q %q, want the language frame with an empty value", first.Body.Type(), languageOf(first))
 	}
 }
 
@@ -297,11 +302,11 @@ func TestDriverTellsTheBridgeTheSessionLanguageBeforeEachTurn(t *testing.T) {
 		t.Fatal("the seeded turn must complete")
 	}
 
-	if first := receiveTurnEvent(t, frames); first.Body.Type() != contracts.EventLanguage || first.Value != i18n.French.String() {
-		t.Fatalf("first frame = %q %q, want the language frame fr", first.T, first.Value)
+	if first := receiveTurnEvent(t, frames); first.Body.Type() != contracts.EventLanguage || languageOf(first) != i18n.French.String() {
+		t.Fatalf("first frame = %q %q, want the language frame fr", first.Body.Type(), languageOf(first))
 	}
 	if second := receiveTurnEvent(t, frames); second.Body.Type() != contracts.EventInput || eventview.Of(second).Text != "bonjour" {
-		t.Fatalf("second frame = %q %q, want the input", second.T, eventview.Of(second).Text)
+		t.Fatalf("second frame = %q %q, want the input", second.Body.Type(), eventview.Of(second).Text)
 	}
 }
 
@@ -332,7 +337,7 @@ func TestBudgetRefusalBeforeATurnCarriesIncarnation(t *testing.T) {
 	mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{TurnID: "turn-refused", Body: contracts.InputEvent{Who: "alice", Text: "refused"}}})
 	paused := receiveTurnEvent(t, emitted)
 	if paused.Body.Type() != contracts.EventPaused {
-		t.Fatalf("first event = %s, want paused", paused.T)
+		t.Fatalf("first event = %s, want paused", paused.Body.Type())
 	}
 	assertTurnIdentity(t, paused, "incarnation-a", "", "")
 }
@@ -354,7 +359,7 @@ func TestBudgetRefusalAfterATurnCarriesIncarnation(t *testing.T) {
 	_ = receiveTurnEvent(t, emitted)
 	paused := receiveTurnEvent(t, emitted)
 	if paused.Body.Type() != contracts.EventPaused {
-		t.Fatalf("third event = %s, want paused after the turn", paused.T)
+		t.Fatalf("third event = %s, want paused after the turn", paused.Body.Type())
 	}
 	assertTurnIdentity(t, paused, "incarnation-a", "turn-served", "reviewer")
 }

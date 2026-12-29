@@ -1,8 +1,8 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"os"
 	"path/filepath"
 	"slices"
@@ -40,7 +40,7 @@ func TestATurnSendsItsFilesToAGatewayThatTakesThem(t *testing.T) {
 	}
 }
 
-func turnFrame(t *testing.T, root string) outbox.Frame {
+func turnFrame(t *testing.T, root string) contracts.TurnFilesEvent {
 	t.Helper()
 	dir, err := outbox.NewTurnDir(root, "chan")
 	if err != nil {
@@ -50,7 +50,7 @@ func turnFrame(t *testing.T, root string) outbox.Frame {
 	if err := os.WriteFile(path, []byte("png"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return outbox.Frame{
+	return contracts.TurnFilesEvent{
 		Dir:   dir,
 		Files: []contracts.OutboundFile{{Path: path, Name: "a.png", ContentType: "image/png"}},
 	}

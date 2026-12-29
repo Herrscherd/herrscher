@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"net"
 	"os"
 	"path/filepath"
@@ -117,11 +118,11 @@ func assertSeedEventIdentity(t *testing.T, events []contracts.Event, sess state.
 	if len(events) != 3 {
 		t.Fatalf("seed events = %+v, want human/status/reply", events)
 	}
-	wantTypes := []string{contracts.EventHuman, contracts.EventStatus, contracts.EventReply}
+	wantTypes := []contracts.EventType{contracts.EventHuman, contracts.EventStatus, contracts.EventReply}
 	for i := range events {
 		event := events[i]
 		if eventview.Of(event).Type != wantTypes[i] {
-			t.Fatalf("event %d type = %q, want %q", i, event.T, wantTypes[i])
+			t.Fatalf("event %d type = %q, want %q", i, event.Body.Type(), wantTypes[i])
 		}
 		assertTurnIdentity(t, event, sess.Incarnation, turnID, sess.Agent)
 	}

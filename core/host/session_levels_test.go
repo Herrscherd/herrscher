@@ -26,10 +26,10 @@ func levelRecordingDep(kind string, got *[]contracts.Event) Deps {
 	return Deps{Gateway: levelRecordingGateway{kind: kind, got: got}}
 }
 
-func levelEventTypes(events []contracts.Event) []string {
-	var types []string
+func levelEventTypes(events []contracts.Event) []contracts.EventType {
+	var types []contracts.EventType
 	for i := range events {
-		types = append(types, events[i].T)
+		types = append(types, events[i].Body.Type())
 	}
 	return types
 }

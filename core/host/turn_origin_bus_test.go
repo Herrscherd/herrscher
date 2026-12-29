@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"testing"
 	"time"
 
@@ -30,13 +31,13 @@ func TestPreparedTurnPutsItsOriginOnTheBusAndTheUserEntry(t *testing.T) {
 	if len(entries) != 1 || entries[0].Role != "user" || entries[0].Origin != "passerelle" {
 		t.Fatalf("user entry = %+v, want role user with origin passerelle", entries)
 	}
-	var human []protocol.EventFrame
+	var human []contracts.EventFrame
 	for _, e := range journal.CatchUp(protocol.EventCursor{Session: "s1", Since: new(uint64(journalTestBase))}, journal.Current()) {
 		if e.Body.Type() == contracts.EventHuman {
 			human = append(human, e)
 		}
 	}
-	if len(human) != 1 || human[0].Origin != "passerelle" || human[0].Text != "bonjour" {
+	if len(human) != 1 || eventview.Of(human[0].Event).Origin != "passerelle" || eventview.Of(human[0].Event).Text != "bonjour" {
 		t.Fatalf("human event on the bus = %+v, want origin passerelle and text bonjour", human)
 	}
 }

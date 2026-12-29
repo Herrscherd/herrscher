@@ -1,10 +1,9 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"fmt"
-	"slices"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -14,7 +13,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
@@ -46,9 +44,9 @@ func (f *compactFixture) relayRequests(ctx context.Context, raw <-chan contracts
 		case <-ctx.Done():
 			return
 		case event := <-raw:
-			if eventview.Of(event).Type == compactwire.EventRequest {
+			if request, isRequest := event.Body.(contracts.CompactEvent); isRequest {
 				f.mu.Lock()
-				f.callID = eventview.Of(event).Who
+				f.callID = request.CallID
 				f.mu.Unlock()
 			}
 			select {
@@ -66,11 +64,9 @@ func (f *compactFixture) relayAnswers(ctx context.Context, bridge chan<- contrac
 		case <-ctx.Done():
 			return
 		case event := <-f.from:
-			if slices.Contains([]string{compactwire.EventProgress, compactwire.EventResult, compactwire.EventError}, event.T) {
-				f.mu.Lock()
-				eventview.Of(event).Who = f.callID
-				f.mu.Unlock()
-			}
+			f.mu.Lock()
+			event = withCallID(event, f.callID)
+			f.mu.Unlock()
 			select {
 			case bridge <- event:
 			case <-ctx.Done():
@@ -99,12 +95,27 @@ func (f *compactFixture) compactionRunningAtEnd() bool {
 	return f.endedWhileRunning
 }
 
-func (f *compactFixture) emittedOf(kind string) []contracts.Event {
+func withCallID(event contracts.Event, callID string) contracts.Event {
+	switch body := event.Body.(type) {
+	case contracts.CompactProgressEvent:
+		body.CallID = callID
+		event.Body = body
+	case contracts.CompactResultEvent:
+		body.CallID = callID
+		event.Body = body
+	case contracts.CompactErrorEvent:
+		body.CallID = callID
+		event.Body = body
+	}
+	return event
+}
+
+func (f *compactFixture) emittedOf(kind contracts.EventType) []contracts.Event {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []contracts.Event
 	for index := range f.emitted {
-		if eventview.Of(f.emitted[index]).Type == kind {
+		if f.emitted[index].Body.Type() == kind {
 			out = append(out, f.emitted[index])
 		}
 	}
@@ -189,20 +200,15 @@ func compactPolicy(t *testing.T, percent int) *compaction.Policy {
 func askCompaction(t *testing.T, d *live.Session) {
 	t.Helper()
 	joined, err := d.Compaction.Request("", func() bool {
-		return d.Backlog.Send(backlog.Item{Event: contracts.Event{T: contracts.EventCompactNow}}) == nil
+		return d.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.CompactNowEvent{}}}) == nil
 	})
 	if err != nil || joined {
 		t.Fatalf("compaction request = joined %t, %v, want it queued", joined, err)
 	}
 }
 
-func compactionDoneEvent(t *testing.T, note string, tokens int) contracts.Event {
-	t.Helper()
-	value, err := protocol.EncodeCompactionDone(eventwire.CompactionDone{Trigger: contracts.TriggerManual})
-	if err != nil {
-		t.Fatalf("EncodeCompactionDone: %v", err)
-	}
-	return contracts.Event{T: contracts.EventCompactionDone, Value: value, Text: note, Tokens: tokens}
+func compactionDoneEvent(tokens int) contracts.Event {
+	return contracts.Event{Body: contracts.CompactionDoneEvent{Trigger: contracts.TriggerManual, TokensAfter: tokens}}
 }
 
 func nextFrame(t *testing.T, f *compactFixture) contracts.Event {
@@ -238,7 +244,7 @@ func compactFrameOrQuiet(t *testing.T, f *compactFixture, answer contracts.Event
 	t.Helper()
 	select {
 	case event := <-f.toBridge:
-		if eventview.Of(event).Type != compactwire.EventRequest {
+		if event.Body.Type() != contracts.EventCompact {
 			t.Fatalf("frame = %+v, want a compaction request", event)
 		}
 		f.from <- answer
@@ -248,7 +254,7 @@ func compactFrameOrQuiet(t *testing.T, f *compactFixture, answer contracts.Event
 	}
 }
 
-func waitEmitted(t *testing.T, f *compactFixture, kind string) contracts.Event {
+func waitEmitted(t *testing.T, f *compactFixture, kind contracts.EventType) contracts.Event {
 	t.Helper()
 	awaitSignal(t, f.seen, fmt.Sprintf("a %s event is emitted", kind), func() bool {
 		return len(f.emittedOf(kind)) > 0
@@ -264,17 +270,13 @@ func measuredAnswer(t *testing.T, after int) contracts.Event {
 
 func mustAnswer(t *testing.T, result contracts.CompactResult) contracts.Event {
 	t.Helper()
-	frame, err := compactwire.Result(result)
-	if err != nil {
-		t.Fatalf("compactwire.Result: %v", err)
-	}
-	return frame
+	return contracts.Event{Body: compactwire.Result("", result)}
 }
 
 func TestCompactionIsNotRunningWhenItsEndIsAnnounced(t *testing.T) {
 	f := newCompactFixture(t, compactPolicy(t, 92))
 	askCompaction(t, f.driver)
-	if req := nextFrame(t, f); eventview.Of(req).Type != compactwire.EventRequest {
+	if req := nextFrame(t, f); req.Body.Type() != contracts.EventCompact {
 		t.Fatalf("frame = %+v, want the compaction request", req)
 	}
 	f.from <- measuredAnswer(t, 4_000)
@@ -293,11 +295,11 @@ func TestCompactionNeverOverlapsATurn(t *testing.T) {
 	askCompaction(t, f.driver)
 	expectNoFrame(t, f)
 	f.from <- contracts.Event{Body: contracts.ReplyEvent{Text: "fini", Spend: contracts.Spend{TokensIn: 10}}}
-	if got := nextFrame(t, f); eventview.Of(got).Type != compactwire.EventRequest || got.Value != contracts.TriggerManual.String() {
+	if got := nextFrame(t, f); got.Body.Type() != contracts.EventCompact || got.Body.(contracts.CompactEvent).Trigger != contracts.TriggerManual {
 		t.Fatalf("frame after the turn = %+v, want the queued manual compaction", got)
 	}
 	f.from <- measuredAnswer(t, 4_000)
-	if done := waitEmitted(t, f, contracts.EventCompactionDone); eventview.Of(done).Tokens != 4_000 {
+	if done := waitEmitted(t, f, contracts.EventCompactionDone); doneOf(t, done).TokensAfter != 4_000 {
 		t.Fatalf("compaction_done = %+v, want 4000 measured", done)
 	}
 }
@@ -308,7 +310,7 @@ func TestAutomaticCompactionRunsOnceTheThresholdIsCrossed(t *testing.T) {
 	if !compactFrameOrQuiet(t, f, measuredAnswer(t, 20_000)) {
 		t.Fatal("no automatic compaction after a turn at 75 percent of the window, threshold 50")
 	}
-	if done := waitEmitted(t, f, contracts.EventCompactionDone); decodeDone(t, done).Trigger != contracts.TriggerAutomatic || eventview.Of(done).Tokens != 20_000 {
+	if done := doneOf(t, waitEmitted(t, f, contracts.EventCompactionDone)); done.Trigger != contracts.TriggerAutomatic || done.TokensAfter != 20_000 {
 		t.Fatalf("compaction_done = %+v, want automatic down to 20000", done)
 	}
 }
@@ -341,10 +343,7 @@ func TestCompactFailureCodeIsKeptWhenNoGatewayIsLinked(t *testing.T) {
 
 func requireUnavailable(t *testing.T, failed contracts.Event) {
 	t.Helper()
-	payload, err := eventwire.DecodeCompactionFailure(failed.Value)
-	if err != nil {
-		t.Fatalf("compaction_failed value = %q, want a payload: %v", failed.Value, err)
-	}
+	payload := failedOf(t, failed)
 	if codeOf(payload.Notice) != uint16(contracts.CodeCompactUnavailable) || payload.Reason != "" {
 		t.Fatalf("compaction_failed payload = %+v, want code %d without a reason", payload, contracts.CodeCompactUnavailable)
 	}
@@ -353,10 +352,10 @@ func requireUnavailable(t *testing.T, failed contracts.Event) {
 func TestNoPortAnswerFailsTheCompaction(t *testing.T) {
 	f := newCompactFixture(t, compactPolicy(t, 92))
 	askCompaction(t, f.driver)
-	if got := nextFrame(t, f); eventview.Of(got).Type != compactwire.EventRequest {
+	if got := nextFrame(t, f); got.Body.Type() != contracts.EventCompact {
 		t.Fatalf("frame = %+v, want a compaction request", got)
 	}
-	f.from <- compactwire.NoPort()
+	f.from <- contracts.Event{Body: compactwire.NoPort("")}
 	waitEmitted(t, f, contracts.EventCompactionFailed)
 }
 

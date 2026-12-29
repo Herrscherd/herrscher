@@ -1,9 +1,9 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -350,13 +350,13 @@ func awaitCall(t *testing.T, calls chan struct{}) {
 	}
 }
 
-func awaitRelayedCode(t *testing.T, events chan contracts.Event, kind string) contracts.Event {
+func awaitRelayedCode(t *testing.T, events chan contracts.Event, kind contracts.EventType) contracts.Event {
 	t.Helper()
 	deadline := time.After(2 * time.Second)
 	for {
 		select {
 		case event := <-events:
-			if eventview.Of(event).Type == kind && relayedCode(t, event) != 0 {
+			if event.Body.Type() == kind && relayedCode(t, event) != 0 {
 				return event
 			}
 		case <-deadline:
@@ -367,11 +367,11 @@ func awaitRelayedCode(t *testing.T, events chan contracts.Event, kind string) co
 
 func relayedCode(t *testing.T, event contracts.Event) uint16 {
 	t.Helper()
-	switch event.T {
+	switch event.Body.Type() {
 	case contracts.EventCompactionDone:
-		return codeOf(decodeDone(t, event).Notice)
+		return codeOf(doneOf(t, event).Notice)
 	case contracts.EventCompactionFailed:
-		return codeOf(decodeFailure(t, event).Notice)
+		return codeOf(failedOf(t, event).Notice)
 	}
 	return 0
 }
@@ -383,20 +383,20 @@ func codeOf(notice *contracts.Notice) uint16 {
 	return uint16(notice.Code)
 }
 
-func decodeDone(t *testing.T, done contracts.Event) eventwire.CompactionDone {
+func doneOf(t *testing.T, done contracts.Event) contracts.CompactionDoneEvent {
 	t.Helper()
-	payload, err := eventwire.DecodeCompactionDone(done.Value)
-	if err != nil {
-		t.Fatalf("compaction_done value = %q, want a payload: %v", done.Value, err)
+	payload, ok := done.Body.(contracts.CompactionDoneEvent)
+	if !ok {
+		t.Fatalf("event = %+v, want a compaction_done body", done)
 	}
 	return payload
 }
 
-func decodeFailure(t *testing.T, failed contracts.Event) eventwire.CompactionFailure {
+func failedOf(t *testing.T, failed contracts.Event) contracts.CompactionFailedEvent {
 	t.Helper()
-	payload, err := eventwire.DecodeCompactionFailure(failed.Value)
-	if err != nil {
-		t.Fatalf("compaction_failed value = %q, want a payload: %v", failed.Value, err)
+	payload, ok := failed.Body.(contracts.CompactionFailedEvent)
+	if !ok {
+		t.Fatalf("event = %+v, want a compaction_failed body", failed)
 	}
 	return payload
 }
@@ -415,7 +415,7 @@ func TestNoticeDeliveryFailureRelaysTheSuccessAsDoneNeverAsAFailure(t *testing.T
 	for _, gateway := range []*failingNoticeGateway{first, second} {
 		awaitCall(t, gateway.calls)
 		relayed := awaitRelayedCode(t, gateway.events, contracts.EventCompactionDone)
-		if code := codeOf(decodeDone(t, relayed).Notice); code != uint16(contracts.CodeCompacted) || eventview.Of(relayed).Text != "" || eventview.Of(relayed).Tokens != 50_000 {
+		if done := doneOf(t, relayed); codeOf(done.Notice) != uint16(contracts.CodeCompacted) || done.TokensAfter != 50_000 {
 			t.Fatalf("relayed = %+v, want compaction_done carrying the compacted code, no text and the measured figures", relayed)
 		}
 	}
@@ -501,7 +501,7 @@ func TestRefusedFailureRelayCarriesACodeAndNoText(t *testing.T) {
 	waitEmitted(t, f, contracts.EventCompactionFailed)
 	awaitCall(t, gateway.calls)
 	relayed := awaitRelayedCode(t, gateway.events, contracts.EventCompactionFailed)
-	payload := decodeFailure(t, relayed)
+	payload := failedOf(t, relayed)
 	if eventview.Of(relayed).Text != "" || payload.Notice == nil || payload.Notice.Code != contracts.CodeCompactUnavailable || len(payload.Notice.Args) != 1 {
 		t.Fatalf("relayed = %+v, want the compact.unavailable notice with its argument and no text", relayed)
 	}

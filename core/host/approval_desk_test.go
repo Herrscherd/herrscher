@@ -1,7 +1,6 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"io"
@@ -216,7 +215,7 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 		warnings: io.Discard,
 		persists: newPersistWrites(),
 		publish: func(session string, event contracts.Event) {
-			if session == "seed" && strings.HasPrefix(event.T, "approval") {
+			if session == "seed" && strings.HasPrefix(string(event.Body.Type()), "approval") {
 				events <- event
 			}
 		},
@@ -248,14 +247,14 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 	}
 
 	opened := awaitOneShotEvent(t, events)
-	if opened.Body.Type() != contracts.EventApproval || opened.Value != pending[0].ID {
+	if opened.Body.Type() != contracts.EventApproval || approvalID(opened.Body) != pending[0].ID {
 		t.Fatalf("the one-shot approval event = %+v, want approval %s on seed", opened, pending[0].ID)
 	}
 	if subject := awaitOneShotEvent(t, events); subject.Body.Type() != contracts.EventApprovalSubject {
 		t.Fatalf("the second one-shot event = %+v, want the subject", subject)
 	}
 	answer := awaitOneShotEvent(t, events)
-	if answer.Body.Type() != contracts.EventApprovalAnswered || answer.Value != pending[0].ID || eventview.Of(answer).Text != approval.Allow.String() {
+	if answer.Body.Type() != contracts.EventApprovalAnswered || approvalID(answer.Body) != pending[0].ID || approvalText(answer.Body) != approval.Allow.String() {
 		t.Fatalf("the last one-shot event = %+v, want allow for %s", answer, pending[0].ID)
 	}
 }

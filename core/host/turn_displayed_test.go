@@ -1,8 +1,8 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"encoding/json"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"strings"
 	"testing"
 
@@ -11,7 +11,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
-	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 type turnCapture struct {
@@ -34,15 +33,11 @@ func newCapturedDriver(gateways []contracts.Gateway, root string) (*live.Session
 	return testDriver(needs), capture
 }
 
-func (c *turnCapture) complete(t *testing.T, d *live.Session, origin contracts.Conversation, reply contracts.Event, frame outbox.Frame) (contracts.Event, transcripts.Entry) {
+func (c *turnCapture) complete(t *testing.T, d *live.Session, origin contracts.Conversation, reply contracts.Event, frame contracts.TurnFilesEvent) (contracts.Event, transcripts.Entry) {
 	t.Helper()
-	files, err := outbox.Encode(frame)
-	if err != nil {
-		t.Fatal(err)
-	}
 	question := inputFrame("question")
 	question.Origin = origin
-	c.agent.answers(t, d, question, contracts.Event{T: outbox.EventFiles, Value: files}, reply)
+	c.agent.answers(t, d, question, contracts.Event{Body: frame}, reply)
 	if len(c.replies) != 1 || len(c.entries) != 2 {
 		t.Fatalf("tapped replies = %d, transcript entries = %d, want one reply after the question", len(c.replies), len(c.entries))
 	}

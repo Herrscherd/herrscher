@@ -1,8 +1,8 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"errors"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"strings"
 	"testing"
 
@@ -39,7 +39,7 @@ func TestASessionFailureBeforeTheSocketsOpenIsKeptByTheJournal(t *testing.T) {
 
 	journal := h.sessions.journal
 	kept := journal.CatchUp(protocol.EventCursor{Session: "revue"}, journal.Current())
-	if len(kept) == 0 || kept[0].Notice == nil || kept[0].Notice.Code != contracts.CodeSessionLaunchFailed {
+	if len(kept) == 0 || eventview.Of(kept[0].Event).Notice == nil || eventview.Of(kept[0].Event).Notice.Code != contracts.CodeSessionLaunchFailed {
 		t.Fatalf("kept %v, want the failure of the session", framestest.Texts(kept))
 	}
 }

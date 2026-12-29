@@ -171,7 +171,8 @@ func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 		t.Fatalf("the parent still holds the moved message: %v", got)
 	}
 	if !slices.ContainsFunc(fx.events, func(event contracts.Event) bool {
-		return event.Value == id && event.Queue != nil && event.Queue.Op == contracts.QueueDropped
+		queued, ok := event.Body.(contracts.QueueEvent)
+		return ok && queued.MessageID == id && queued.Op == contracts.QueueDropped
 	}) {
 		t.Fatalf("the parent never announced that %s left its queue: %+v", id, fx.events)
 	}

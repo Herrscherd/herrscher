@@ -1,8 +1,8 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"strings"
 	"testing"
 	"time"
@@ -113,9 +113,9 @@ func newSpokenSignInFixture(t *testing.T, wait time.Duration, spoken i18n.Langua
 
 func noticeEvents(events []contracts.Event, code contracts.Code) []contracts.Event {
 	var matched []contracts.Event
-	for idx := range events {
-		if event := &events[idx]; event.Notice != nil && event.Notice.Code == code {
-			matched = append(matched, *event)
+	for _, event := range events {
+		if notice := eventview.Of(event).Notice; notice != nil && notice.Code == code {
+			matched = append(matched, event)
 		}
 	}
 	return matched

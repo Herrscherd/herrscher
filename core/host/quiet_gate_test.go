@@ -123,7 +123,7 @@ func TestQuietWindowHoldsBackendNoticesOnTheGateway(t *testing.T) {
 	gateway := newNoticeGateway()
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 
-	driver.Voice.NotifyFromAgent(t.Context(), contracts.Event{T: contracts.EventBackendNotice, Value: "12"})
+	driver.Voice.NotifyFromAgent(t.Context(), contracts.Event{Body: contracts.BackendNoticeEvent{Code: 12}})
 	requireHeldBack(t, driver, gateway)
 }
 

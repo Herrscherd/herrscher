@@ -1,9 +1,9 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"io"
 	"os"
 	"path/filepath"
@@ -338,7 +338,7 @@ func TestDriverPickForwardsWithoutOpeningTurn(t *testing.T) {
 		synctest.Wait()
 		select {
 		case got := <-toBridge:
-			if got.Body.Type() != contracts.EventPick || got.Value != "2" {
+			if pick, ok := got.Body.(contracts.PickEvent); !ok || pick.Choice != "2" {
 				t.Fatalf("driver forwarded %+v, want pick/2", got)
 			}
 		default:

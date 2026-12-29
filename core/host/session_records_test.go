@@ -21,7 +21,7 @@ func TestTheLedgerWarnsAndSendsTheSpendWhenTheToolOutputsCannotBeEncoded(t *test
 	spending := sessionSpending{session: "s", keep: func(_ context.Context, records []usage.Record) { sent = append(sent, records...) }, log: slog.New(slog.NewTextHandler(&logs, nil))}
 	calls := []timeline.Call{{Tool: "bash", OutputTokens: 3, OutputMeasured: true}}
 
-	spending.turn(t.Context(), record.Spent{Event: contracts.Event{TokensIn: 5, Cost: math.NaN()}, Calls: calls})
+	spending.turn(t.Context(), record.Spent{Reply: contracts.ReplyEvent{Spend: contracts.Spend{TokensIn: 5, Cost: math.NaN()}}, Calls: calls})
 
 	if count := strings.Count(logs.String(), "usage tool outputs not recorded"); count != 1 {
 		t.Fatalf("warnings = %d, want the tool outputs not recorded warning once:\n%s", count, logs.String())

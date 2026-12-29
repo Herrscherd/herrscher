@@ -1,9 +1,9 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"io"
 	"slices"
 	"strconv"
@@ -200,7 +200,7 @@ func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 		t.Fatalf("queued item = %+v, want no exchange and author you", item)
 	}
 	if item.Event.Body.Type() != contracts.EventInput {
-		t.Fatalf("queued event type = %v, want input", item.Event.T)
+		t.Fatalf("queued event type = %v, want input", item.Event.Body.Type())
 	}
 }
 

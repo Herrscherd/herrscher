@@ -4,6 +4,7 @@ package host
 
 import (
 	"context"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"io"
 	"net"
 	"os"
@@ -371,11 +372,11 @@ func TestASecretValueNeverReachesTheStreamOnItsWayToTheOperator(t *testing.T) {
 
 	opened := readStreamedEvents(t, client, 2)
 	for _, event := range opened {
-		if strings.Contains(event.Text, "hunter2") {
+		if strings.Contains(eventview.Of(event.Event).Text, "hunter2") {
 			t.Fatalf("the event stream carries the secret: %+v", event)
 		}
 	}
-	if opened[1].Body.Type() != contracts.EventApprovalSubject || opened[1].Text != "Herrscher(config set --key mail.password --value …)" {
+	if opened[1].Body.Type() != contracts.EventApprovalSubject || eventview.Of(opened[1].Event).Text != "Herrscher(config set --key mail.password --value …)" {
 		t.Fatalf("subject event = %+v, want the displayed subject of %s", opened[1], pending.ID)
 	}
 	if !answerApproval(rig.approvals, pending.ID, approval.Deny) {

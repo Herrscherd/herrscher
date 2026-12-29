@@ -184,7 +184,7 @@ func TestCompactionStageOutcomeReachesTheUsageLedger(t *testing.T) {
 		name    string
 		err     error
 		outcome contracts.CompactOutcome
-		kind    string
+		kind    contracts.EventType
 		note    string
 	}{
 		{name: "a successful stage", outcome: contracts.CompactDone, kind: contracts.EventCompactionDone},

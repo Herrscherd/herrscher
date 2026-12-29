@@ -123,7 +123,7 @@ func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T
 		<-writing
 		done := make(chan struct{})
 		go func() {
-			driver.Publish(contracts.Event{T: contracts.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueAdded}})
+			driver.Publish(contracts.Event{Body: contracts.QueueEvent{MessageID: "q1", Op: contracts.QueueAdded}})
 			close(done)
 		}()
 		<-done

@@ -3,9 +3,9 @@
 package host
 
 import (
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"context"
 	"errors"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"io"
 	"path/filepath"
 	"testing"
@@ -40,7 +40,7 @@ func movableSessionState(t *testing.T) string {
 	return statePath
 }
 
-func awaitEvent(t *testing.T, events <-chan daemonlink.Event, kind string) daemonlink.Event {
+func awaitEvent(t *testing.T, events <-chan daemonlink.Event, kind contracts.EventType) daemonlink.Event {
 	t.Helper()
 	limit := time.After(30 * time.Second)
 	for {
@@ -49,7 +49,7 @@ func awaitEvent(t *testing.T, events <-chan daemonlink.Event, kind string) daemo
 			if !open {
 				t.Fatalf("the events socket closed before a %s event", kind)
 			}
-			if eventview.Of(event).Type == kind {
+			if event.Body != nil && event.Body.Type() == kind {
 				return event
 			}
 		case <-limit:
@@ -81,7 +81,7 @@ func TestTheHubPublishesAProjectChangeOnItsEventsSocket(t *testing.T) {
 	if _, err := daemonlink.Dispatch(ctx, layout, socket, []string{"session", "set-project", "--name", "s1", "--project", "lib"}); err != nil {
 		t.Fatalf("set-project = %v", err)
 	}
-	if event := awaitEvent(t, events, contracts.EventProject); event.Session != "s1" || event.Project != "lib" {
+	if event := awaitEvent(t, events, contracts.EventProject); event.Session != "s1" || event.Body.(contracts.ProjectEvent).Project != "lib" {
 		t.Fatalf("event = %+v, want the move of s1 to lib", event)
 	}
 }

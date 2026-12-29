@@ -101,12 +101,12 @@ func (s *seedEmissions) record(_ string, event contracts.Event) {
 	s.events = append(s.events, event)
 }
 
-func (s *seedEmissions) kinds() []string {
+func (s *seedEmissions) kinds() []contracts.EventType {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	kinds := make([]string, 0, len(s.events))
+	kinds := make([]contracts.EventType, 0, len(s.events))
 	for index := range s.events {
-		kinds = append(kinds, s.events[index].T)
+		kinds = append(kinds, s.events[index].Body.Type())
 	}
 	return kinds
 }

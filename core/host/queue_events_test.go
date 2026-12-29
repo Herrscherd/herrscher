@@ -1,9 +1,9 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"bufio"
 	"encoding/json"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"net"
 	"strings"
 	"sync"
@@ -87,19 +87,12 @@ func TestQueueChangesReachTheEventsSocketForEachOperation(t *testing.T) {
 		t.Fatalf("socket sent %d frames, want %d", len(frames.lines), len(want))
 	}
 	for idx, line := range frames.lines {
-		var frame struct {
-			Session string `json:"session"`
-			T       string `json:"t"`
-			Value   string `json:"value"`
-			Text    string `json:"text"`
-			Queue   struct {
-				Op string `json:"op"`
-			} `json:"queue"`
-		}
+		var frame contracts.EventFrame
 		if err := json.Unmarshal([]byte(line), &frame); err != nil {
 			t.Fatalf("unmarshal %q: %v", line, err)
 		}
-		if frame.Session != "api" || eventview.Of(frame).Type != "queue" || frame.Value != want[idx].id || frame.Queue.Op != want[idx].op || frame.Text != "" {
+		queued, _ := frame.Body.(contracts.QueueEvent)
+		if frame.Session != "api" || frame.Body.Type() != contracts.EventQueue || queued.MessageID != want[idx].id || string(queued.Op) != want[idx].op || eventview.Of(frame.Event).Text != "" {
 			t.Fatalf("frame %d = %s, want operation %q on %q for session api with no text", idx, line, want[idx].op, want[idx].id)
 		}
 	}
@@ -133,7 +126,7 @@ func TestARefusedDropOfAGuaranteedMessageSendsNoQueueEvent(t *testing.T) {
 	driver := testDriver(driverNeeds{name: "api", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)), publish: tap.record})
 	sessions := tableOf(driver)
 
-	mustPush(t, driver.Backlog, backlog.Item{Event: contracts.Event{T: "input", Who: "seed", Text: "tâche"}, MustRun: true})
+	mustPush(t, driver.Backlog, backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Who: "seed", Text: "tâche"}}, MustRun: true})
 	id := driver.Backlog.Waiting()[0].ID
 	tap.snapshot()
 	if out, err := runQueue(WithLocalOperator(t.Context()), t, sessions, "drop", "--name", "api", "--id", id); err == nil || out != "" {

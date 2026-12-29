@@ -3,7 +3,6 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"strings"
 	"testing"
@@ -21,10 +20,10 @@ func pendingDeadline(approvals *approvaldesk.Desk, id string) time.Time {
 	return waiting.Deadline.UTC().Truncate(time.Second)
 }
 
-func gatewayText(events []contracts.Event, kind, approvalID string) (string, bool) {
-	for i := range events {
-		if eventview.Of(events[i]).Type == kind && events[i].Value == approvalID {
-			return eventview.Of(events[i]).Text, true
+func gatewayText(events []contracts.Event, kind contracts.EventType, id string) (string, bool) {
+	for _, event := range events {
+		if event.Body != nil && event.Body.Type() == kind && approvalID(event.Body) == id {
+			return approvalText(event.Body), true
 		}
 	}
 	return "", false

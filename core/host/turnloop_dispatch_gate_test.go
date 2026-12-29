@@ -1,8 +1,8 @@
 package host
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"strings"
 	"sync"
 	"testing"
@@ -104,7 +104,9 @@ func TestPausedReachesEmitTap(t *testing.T) {
 	startDriver(ctx, t, d)
 
 	awaitSignal(t, tap.changed, "the publication shows a paused event with reason \"cost\"", func() bool {
-		return tap.has(func(e contracts.Event) bool { return e.Body.Type() == contracts.EventPaused && eventview.Of(e).Text == "cost" })
+		return tap.has(func(e contracts.Event) bool {
+			return e.Body.Type() == contracts.EventPaused && eventview.Of(e).Text == "cost"
+		})
 	})
 }
 
@@ -178,7 +180,7 @@ func (k *emitRecorder) scanRefusal(t *testing.T) refusalScan {
 			t.Fatalf("a turn was opened for input refused by the budget gate: %+v", *e)
 		}
 		scan.paused = scan.paused || e.Body.Type() == contracts.EventPaused
-		scan.refused = scan.refused || (e.Body.Type() == contracts.EventStatus && strings.Contains(e.Text, "refus"))
+		scan.refused = scan.refused || (e.Body.Type() == contracts.EventStatus && strings.Contains(eventview.Of(*e).Text, "refus"))
 	}
 	return scan
 }

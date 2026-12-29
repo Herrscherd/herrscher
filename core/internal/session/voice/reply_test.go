@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 func lastReply() contracts.Event {
@@ -74,7 +73,7 @@ func TestAReplySaidElsewhereWithoutFilesIsUnchanged(t *testing.T) {
 	voice := voiceTo(t, newFileScreen())
 	voice.Answer(fromElsewhere())
 
-	if shown := voice.Reply(t.Context(), lastReply(), outbox.Frame{}); eventview.Of(shown).Text != "hello" {
+	if shown := voice.Reply(t.Context(), lastReply(), contracts.TurnFilesEvent{}); eventview.Of(shown).Text != "hello" {
 		t.Fatalf("reply %q, want it unchanged", eventview.Of(shown).Text)
 	}
 }
@@ -127,7 +126,7 @@ func TestQuietHoursHoldWhatTheHostSaysOfTheFiles(t *testing.T) {
 	}
 }
 
-func requireNamesWithoutPath(t *testing.T, where, text string, frame outbox.Frame) {
+func requireNamesWithoutPath(t *testing.T, where, text string, frame contracts.TurnFilesEvent) {
 	t.Helper()
 	if strings.Count(text, "hello") != 1 || !strings.Contains(text, "a.png") || !strings.Contains(text, "big.bin") {
 		t.Fatalf("%s text %q, want the reply once with the names of both files", where, text)

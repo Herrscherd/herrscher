@@ -42,11 +42,12 @@ func TestTheAgentIsToldTheChoiceOfTheSessionNotOfTheOperator(t *testing.T) {
 	for name, want := range cases {
 		t.Run(name, func(t *testing.T) {
 			event, told := NewTongue(clitext.NewMessages(), want.chosen, speaking(i18n.French)).Announcement()
-			if told != want.told || event.Value != want.value {
+			language, _ := event.Body.(contracts.LanguageEvent)
+			if told != want.told || language.Language != want.value {
 				t.Fatalf("announced %+v, %v, want value %q, %v", event, told, want.value, want.told)
 			}
 			if told && event.Body.Type() != contracts.EventLanguage {
-				t.Fatalf("announced a %q event", event.T)
+				t.Fatalf("announced a %q event", event.Body.Type())
 			}
 		})
 	}

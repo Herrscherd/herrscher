@@ -10,8 +10,8 @@ import (
 
 func wordedFailure() compaction.Failure {
 	return compaction.Failure{
-		Event:  contracts.Event{T: contracts.EventCompactionFailed, Value: "why"},
-		Bare:   contracts.Event{T: contracts.EventCompactionFailed, Value: "bare"},
+		Event:  contracts.Event{Body: contracts.CompactionFailedEvent{Reason: "why"}},
+		Bare:   contracts.Event{Body: contracts.CompactionFailedEvent{Reason: "bare"}},
 		Notice: &contracts.Notice{Code: contracts.CodeCompactUnavailable},
 	}
 }
@@ -22,7 +22,8 @@ func requireFailures(t *testing.T, where string, got []contracts.Event, want ...
 		t.Fatalf("%s got %+v, want %q", where, got, want)
 	}
 	for index := range got {
-		if got[index].Body.Type() != contracts.EventCompactionFailed || got[index].Value != want[index] {
+		failure, _ := got[index].Body.(contracts.CompactionFailedEvent)
+		if got[index].Body.Type() != contracts.EventCompactionFailed || string(failure.Reason) != want[index] {
 			t.Fatalf("%s got %+v, want %q", where, got, want)
 		}
 	}

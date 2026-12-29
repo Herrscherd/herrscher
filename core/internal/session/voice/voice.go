@@ -4,6 +4,7 @@
 package voice
 
 import (
+	"math"
 	"context"
 	"log/slog"
 	"sync/atomic"
@@ -90,8 +91,8 @@ func (v *Voice) Notify(ctx context.Context, notice contracts.Notice, fallback fu
 // NotifyFromAgent gives the gateways the notice whose code event carries, and publishes event.
 func (v *Voice) NotifyFromAgent(ctx context.Context, event contracts.Event) {
 	backend, isNotice := event.Body.(contracts.BackendNoticeEvent)
-	if !isNotice {
-		v.needs.Log.Warn("backend notice dropped, its body is not a notice", keySession, v.needs.Session)
+	if !isNotice || backend.Code < 0 || backend.Code > math.MaxUint16 {
+		v.needs.Log.Warn("backend notice dropped, its body is not a notice of a valid code", keySession, v.needs.Session)
 		return
 	}
 	v.Notify(ctx, contracts.Notice{Code: contracts.Code(backend.Code)}, nil)

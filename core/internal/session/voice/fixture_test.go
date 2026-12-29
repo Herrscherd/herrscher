@@ -174,7 +174,7 @@ func accountNotice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", "work"), contracts.Text("To", "perso")}}
 }
 
-func frameWithPicture(t *testing.T, root string) outbox.Frame {
+func frameWithPicture(t *testing.T, root string) contracts.TurnFilesEvent {
 	t.Helper()
 	dir, err := outbox.NewTurnDir(root, "chan")
 	if err != nil {
@@ -184,17 +184,17 @@ func frameWithPicture(t *testing.T, root string) outbox.Frame {
 	if err := os.WriteFile(path, []byte("png"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return outbox.Frame{
+	return contracts.TurnFilesEvent{
 		Dir:     dir,
 		Files:   []contracts.OutboundFile{{Path: path, Name: "a.png", ContentType: "image/png"}},
 		Refused: []string{"big.bin"},
 	}
 }
 
-func typesOf(events []contracts.Event) []string {
-	types := make([]string, 0, len(events))
+func typesOf(events []contracts.Event) []contracts.EventType {
+	types := make([]contracts.EventType, 0, len(events))
 	for index := range events {
-		types = append(types, events[index].T)
+		types = append(types, events[index].Body.Type())
 	}
 	return types
 }

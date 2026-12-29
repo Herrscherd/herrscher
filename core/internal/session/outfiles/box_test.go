@@ -19,13 +19,13 @@ func boxOver(root string) *outfiles.Box {
 	return outfiles.NewBox(outfiles.Needs{Root: root, MaxBytes: maxBytes, Log: slog.New(slog.DiscardHandler)})
 }
 
-func turnFrame(t *testing.T, root string, names ...string) outbox.Frame {
+func turnFrame(t *testing.T, root string, names ...string) contracts.TurnFilesEvent {
 	t.Helper()
 	dir, err := outbox.NewTurnDir(root, "chan")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return outbox.Frame{Dir: dir, Files: writeFiles(t, dir, names...)}
+	return contracts.TurnFilesEvent{Dir: dir, Files: writeFiles(t, dir, names...)}
 }
 
 func writeFiles(t *testing.T, dir string, names ...string) []contracts.OutboundFile {
@@ -41,13 +41,8 @@ func writeFiles(t *testing.T, dir string, names ...string) []contracts.OutboundF
 	return files
 }
 
-func announcing(t *testing.T, frame outbox.Frame) contracts.Event {
-	t.Helper()
-	value, err := outbox.Encode(frame)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return contracts.Event{T: outbox.EventFiles, Value: value}
+func announcing(frame contracts.TurnFilesEvent) contracts.Event {
+	return contracts.Event{Body: frame}
 }
 
 func namesOf(files []contracts.OutboundFile) []string {
@@ -70,7 +65,7 @@ func exists(t *testing.T, dir string) bool {
 func TestFilesOutsideTheRootAreIgnoredAndLeftAlone(t *testing.T) {
 	foreign := turnFrame(t, t.TempDir(), "a.png")
 
-	got := boxOver(t.TempDir()).Gather(outbox.Frame{}, announcing(t, foreign))
+	got := boxOver(t.TempDir()).Gather(contracts.TurnFilesEvent{}, announcing(foreign))
 
 	if got.Dir != "" || len(got.Files) != 0 {
 		t.Fatalf("gathered %+v, want nothing from outside the root", got)
@@ -80,11 +75,11 @@ func TestFilesOutsideTheRootAreIgnoredAndLeftAlone(t *testing.T) {
 	}
 }
 
-func TestAnUnreadableAnnouncementKeepsTheFilesGathered(t *testing.T) {
+func TestAnAnnouncementThatIsNotAFileListKeepsTheFilesGathered(t *testing.T) {
 	root := t.TempDir()
 	gathered := turnFrame(t, root, "a.png")
 
-	got := boxOver(root).Gather(gathered, contracts.Event{T: outbox.EventFiles, Value: "{"})
+	got := boxOver(root).Gather(gathered, contracts.Event{Body: contracts.ChunkEvent{Text: "{"}})
 
 	if got.Dir != gathered.Dir || !slices.Equal(namesOf(got.Files), []string{"a.png"}) {
 		t.Fatalf("gathered %+v, want the files announced before", got)
@@ -95,7 +90,7 @@ func TestASecondDirectoryReplacesTheFirstAndRemovesIt(t *testing.T) {
 	root := t.TempDir()
 	first, second := turnFrame(t, root, "a.png"), turnFrame(t, root, "b.png")
 
-	got := boxOver(root).Gather(first, announcing(t, second))
+	got := boxOver(root).Gather(first, announcing(second))
 
 	if got.Dir != second.Dir || !slices.Equal(namesOf(got.Files), []string{"b.png"}) {
 		t.Fatalf("gathered %+v, want only the later directory %q", got, second.Dir)
@@ -109,9 +104,9 @@ func TestAnnouncementsOfOneDirectoryAddUp(t *testing.T) {
 	root := t.TempDir()
 	first := turnFrame(t, root, "a.png")
 	first.Refused = []string{"old.bin"}
-	second := outbox.Frame{Dir: first.Dir, Files: writeFiles(t, first.Dir, "b.png"), Refused: []string{"big.bin"}}
+	second := contracts.TurnFilesEvent{Dir: first.Dir, Files: writeFiles(t, first.Dir, "b.png"), Refused: []string{"big.bin"}}
 
-	got := boxOver(root).Gather(first, announcing(t, second))
+	got := boxOver(root).Gather(first, announcing(second))
 
 	if got.Dir != first.Dir || !slices.Equal(namesOf(got.Files), []string{"a.png", "b.png"}) || !slices.Equal(got.Refused, []string{"old.bin", "big.bin"}) {
 		t.Fatalf("gathered %+v, want both announcements", got)

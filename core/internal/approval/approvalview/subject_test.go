@@ -7,7 +7,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -99,20 +98,20 @@ func TestTheStreamedSubjectIsBoundedWhateverTheTool(t *testing.T) {
 func TestARequestIsAnnouncedWithItsDeadlineItsRiskAndItsSubject(t *testing.T) {
 	deadline := time.Date(2026, time.March, 4, 5, 6, 7, 890, time.UTC)
 	asked := Asked{ID: "a1", Request: maskedVerb(), Deadline: deadline}
-	due := contracts.Event{T: contracts.EventApproval, Value: "a1", Text: "2026-03-04T05:06:07Z"}
-	masked := contracts.Event{T: contracts.EventApprovalSubject, Value: "a1", Text: "Herrscher(env set --key API_HOST --value …)"}
-	whole := contracts.Event{T: contracts.EventApprovalSubject, Value: "a1", Text: "Herrscher(env set --key API_HOST --value hunter2)"}
+	due := contracts.Event{Body: contracts.ApprovalEvent{ID: "a1", Deadline: "2026-03-04T05:06:07Z"}}
+	masked := contracts.Event{Body: contracts.ApprovalSubjectEvent{ID: "a1", Subject: "Herrscher(env set --key API_HOST --value …)"}}
+	whole := contracts.Event{Body: contracts.ApprovalSubjectEvent{ID: "a1", Subject: "Herrscher(env set --key API_HOST --value hunter2)"}}
 	assertEvents(t, "stream", asked.StreamEvents(), due, masked)
 	assertEvents(t, "answerers", asked.AnswererEvents(), due, whole)
 
 	asked.Risk = new(approval.RiskHigh)
-	assertEvents(t, "rated", asked.StreamEvents(), due, contracts.Event{T: contracts.EventApprovalRisk, Value: "a1", Text: approval.RiskHigh.String()}, masked)
+	assertEvents(t, "rated", asked.StreamEvents(), due, contracts.Event{Body: contracts.ApprovalRiskEvent{ID: "a1", Risk: contracts.ApprovalRisk(approval.RiskHigh.String())}}, masked)
 }
 
 func assertEvents(t *testing.T, who string, got []contracts.Event, want ...contracts.Event) {
 	t.Helper()
 	same := func(left, right contracts.Event) bool {
-		return left.T == right.T && left.Value == right.Value && left.Text == right.Text
+		return left.Body == right.Body
 	}
 	if !slices.EqualFunc(got, want, same) {
 		t.Errorf("%s: events = %+v, want %+v", who, got, want)
@@ -120,12 +119,12 @@ func assertEvents(t *testing.T, who string, got []contracts.Event, want ...contr
 }
 
 func TestAClosedRequestTellsHowItEnded(t *testing.T) {
-	for outcome, want := range map[approvaldesk.Outcome]string{
-		approvaldesk.Allowed: protocol.ApprovalOutcomeAllow,
-		approvaldesk.Denied:  protocol.ApprovalOutcomeDeny,
-		approvaldesk.Expired: protocol.ApprovalOutcomeExpired,
-		approvaldesk.Ended:   protocol.ApprovalOutcomeEnded,
+	for outcome, want := range map[approvaldesk.Outcome]contracts.ApprovalOutcome{
+		approvaldesk.Allowed: contracts.ApprovalOutcomeAllow,
+		approvaldesk.Denied:  contracts.ApprovalOutcomeDeny,
+		approvaldesk.Expired: contracts.ApprovalOutcomeExpired,
+		approvaldesk.Ended:   contracts.ApprovalOutcomeEnded,
 	} {
-		assertEvents(t, want, []contracts.Event{ClosedEvent("a1", outcome)}, contracts.Event{T: contracts.EventApprovalAnswered, Value: "a1", Text: want})
+		assertEvents(t, string(want), []contracts.Event{ClosedEvent("a1", outcome)}, contracts.Event{Body: contracts.ApprovalAnsweredEvent{ID: "a1", Outcome: want}})
 	}
 }

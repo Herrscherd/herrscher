@@ -9,7 +9,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
-	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 func inEnglish(key clitext.Key, params clitext.Params) string {
@@ -22,7 +21,7 @@ func naming(names string) clitext.Params {
 
 func TestNoticesNameTheFilesThatStayBehind(t *testing.T) {
 	notices := outfiles.Notices{Text: inEnglish}
-	files := outbox.Frame{Files: []contracts.OutboundFile{{Name: "a.png"}, {Name: "b.png"}}, Refused: []string{"big.bin"}}
+	files := contracts.TurnFilesEvent{Files: []contracts.OutboundFile{{Name: "a.png"}, {Name: "b.png"}}, Refused: []string{"big.bin"}}
 	refused := inEnglish(clitext.OutboundRefused, naming("big.bin"))
 	unsent := inEnglish(clitext.OutboundUnsent, naming("a.png, b.png"))
 	tests := []struct {
@@ -32,9 +31,9 @@ func TestNoticesNameTheFilesThatStayBehind(t *testing.T) {
 	}{
 		{name: "carried files are not missing", got: notices.Missing(files, true), want: []string{refused}},
 		{name: "files that nobody carries are missing", got: notices.Missing(files, false), want: []string{refused, unsent}},
-		{name: "nothing is missing of an empty turn", got: notices.Missing(outbox.Frame{}, false)},
+		{name: "nothing is missing of an empty turn", got: notices.Missing(contracts.TurnFilesEvent{}, false)},
 		{name: "a reply said elsewhere names them all", got: notices.Elsewhere(files), want: []string{inEnglish(clitext.OutboundElsewhere, naming("a.png, b.png, big.bin"))}},
-		{name: "a reply said elsewhere without files names none", got: notices.Elsewhere(outbox.Frame{})},
+		{name: "a reply said elsewhere without files names none", got: notices.Elsewhere(contracts.TurnFilesEvent{})},
 		{name: "files a gateway did not take", got: []string{notices.Failed(files.Files)}, want: []string{inEnglish(clitext.OutboundFailed, naming("a.png, b.png"))}},
 	}
 	for _, tt := range tests {
@@ -67,7 +66,7 @@ func TestNoticesGoUnderTheReply(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := outfiles.Under(contracts.Event{Text: tt.reply}, tt.notices).Text; got != tt.want {
+			if got := outfiles.Under(contracts.Event{Body: contracts.ReplyEvent{Text: tt.reply}}, tt.notices).Body.(contracts.ReplyEvent).Text; got != tt.want {
 				t.Fatalf("text = %q, want %q", got, tt.want)
 			}
 		})

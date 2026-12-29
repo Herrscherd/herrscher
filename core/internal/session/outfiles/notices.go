@@ -6,7 +6,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 const (
@@ -27,7 +26,7 @@ func (n Notices) Failed(files []contracts.OutboundFile) string {
 
 // Missing returns what to say of the files that a reply comes without: the refused ones, and the others
 // where carried is false.
-func (n Notices) Missing(files outbox.Frame, carried bool) []string {
+func (n Notices) Missing(files contracts.TurnFilesEvent, carried bool) []string {
 	var notices []string
 	if len(files.Refused) > 0 {
 		notices = append(notices, n.Text(clitext.OutboundRefused, clitext.Params{clitext.ParamNames: n.names(files.Refused)}))
@@ -39,7 +38,7 @@ func (n Notices) Missing(files outbox.Frame, carried bool) []string {
 }
 
 // Elsewhere returns what to say of the files of a reply that is shown in no conversation of the session.
-func (n Notices) Elsewhere(files outbox.Frame) []string {
+func (n Notices) Elsewhere(files contracts.TurnFilesEvent) []string {
 	names := append(namesOf(files.Files), files.Refused...)
 	if len(names) == 0 {
 		return nil
@@ -49,10 +48,12 @@ func (n Notices) Elsewhere(files outbox.Frame) []string {
 
 // Under returns event with notices below its text.
 func Under(event contracts.Event, notices []string) contracts.Event {
-	if len(notices) == 0 {
+	reply, isReply := event.Body.(contracts.ReplyEvent)
+	if len(notices) == 0 || !isReply {
 		return event
 	}
-	event.Text = strings.TrimSpace(event.Text + noticeSeparator + strings.Join(notices, noticeSeparator))
+	reply.Text = strings.TrimSpace(reply.Text + noticeSeparator + strings.Join(notices, noticeSeparator))
+	event.Body = reply
 	return event
 }
 

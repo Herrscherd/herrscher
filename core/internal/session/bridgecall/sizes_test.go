@@ -7,8 +7,6 @@ import (
 	"testing/synctest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/probewire"
 )
@@ -26,7 +24,7 @@ func TestTheSizesAreTheOnesTheBridgeAnswersToThisCall(t *testing.T) {
 			t.Fatalf("request = %+v, want a probe", request)
 		}
 		b.from <- probewire.Answer(contracts.Event{Who: "stale"}, sizesFrame(99))
-		b.from <- contracts.Event{T: eventwire.EventReply, Who: request.Who, Text: "0", Done: true}
+		b.from <- contracts.Event{T: contracts.EventReply, Who: request.Who, Text: "0", Done: true}
 		b.from <- probewire.Answer(request, sizesFrame(4))
 		if got := <-done; got.err != nil || len(got.value) != 1 || got.value[0].Tokens != 4 {
 			t.Fatalf("Sizes = %+v, %v, want the answer to its own call", got.value, got.err)

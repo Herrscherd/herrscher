@@ -3,8 +3,6 @@ package delivery
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func heldLossEvent(count int) contracts.Event {
@@ -16,7 +14,7 @@ func undeliveredEvent(count int) contracts.Event {
 }
 
 func countEvent(code contracts.Code, count int) contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, Notice: &contracts.Notice{Code: code, Args: []contracts.Arg{contracts.Count(count)}}}
+	return contracts.Event{Body: contracts.StatusNoticeEvent{Notice: contracts.Notice{Code: code, Args: []contracts.Arg{contracts.Count(count)}}}}
 }
 
 func displaysOrApplies(event contracts.Event) bool {
@@ -39,7 +37,7 @@ func lostTexts(event contracts.Event) int {
 }
 
 func stateOnly(event contracts.Event) (contracts.Event, bool, error) {
-	if event.T == eventwire.EventStatus {
+	if event.Body.Type() == contracts.EventStatus {
 		return contracts.Event{}, false, nil
 	}
 	event.Text = ""
@@ -54,14 +52,14 @@ func stateOnly(event contracts.Event) (contracts.Event, bool, error) {
 
 func valueWithoutNotice(event contracts.Event) (string, error) {
 	switch event.T {
-	case eventwire.EventCompactionDone:
+	case contracts.EventCompactionDone:
 		done, err := eventwire.DecodeCompactionDone(event.Value)
 		if err != nil {
 			return "", err
 		}
 		done.Notice = nil
 		return protocol.EncodeCompactionDone(done)
-	case eventwire.EventCompactionFailed:
+	case contracts.EventCompactionFailed:
 		failure, err := eventwire.DecodeCompactionFailure(event.Value)
 		if err != nil {
 			return "", err

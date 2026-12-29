@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -151,10 +150,10 @@ func TestSeedCutDuringAHistoryEditLeavesTheSessionUsable(t *testing.T) {
 		t.Fatalf("history after the cut = %q, want the edit unpublished and the history as it was", got)
 	}
 	kinds := emissions.kinds()
-	if !slices.Contains(kinds, eventwire.EventCompactionFailed) {
+	if !slices.Contains(kinds, contracts.EventCompactionFailed) {
 		t.Fatalf("events = %v, want a CompactionFailed for the cut edit", kinds)
 	}
-	if slices.Contains(kinds, eventwire.EventCompactionDone) {
+	if slices.Contains(kinds, contracts.EventCompactionDone) {
 		t.Fatalf("events = %v, a cut compaction must not report itself done", kinds)
 	}
 	reply, err = seedWithHistoryStage(t, backend, time.Minute, &emissions)
@@ -164,7 +163,7 @@ func TestSeedCutDuringAHistoryEditLeavesTheSessionUsable(t *testing.T) {
 	if got := backend.stored(); got != prunedHistoryResult {
 		t.Fatalf("history after the next turn = %q, want the next compaction to apply its edit", got)
 	}
-	if !slices.Contains(emissions.kinds(), eventwire.EventCompactionDone) {
+	if !slices.Contains(emissions.kinds(), contracts.EventCompactionDone) {
 		t.Fatalf("events = %v, want the next compaction to report itself done", emissions.kinds())
 	}
 }

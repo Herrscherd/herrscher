@@ -10,13 +10,12 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestMarshalSessionEventPreservesCompleteEventIdentity(t *testing.T) {
 	want := contracts.Event{
-		T: eventwire.EventStatus, Text: "working", Resume: "resume-token",
+		T: contracts.EventStatus, Text: "working", Resume: "resume-token",
 		Attachments:        []string{"image.png"},
 		SessionIncarnation: "incarnation-a",
 		TurnID:             "turn-a",
@@ -55,7 +54,7 @@ func TestEventSocketMarshalsNestedCoordinationUnchanged(t *testing.T) {
 		Summary:       "modifier les nametags",
 	}
 	line, err := frameLine(protocol.EventFrame{Session: "lead", Event: contracts.Event{
-		T: eventwire.EventReply, Text: "Je délègue.", Done: true, Coordination: &want,
+		T: contracts.EventReply, Text: "Je délègue.", Done: true, Coordination: &want,
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +82,7 @@ func TestEventSocketPrioritizesCoordinationWhenTelemetryQueueFull(t *testing.T) 
 	})
 
 	for range subscriberBuffer {
-		es.Publish("lead", contracts.Event{T: eventwire.EventChunk, Text: "backlog"})
+		es.Publish("lead", contracts.Event{Body: contracts.ChunkEvent{Text: "backlog"}})
 	}
 	want := contracts.CoordinationEvent{
 		Kind:          "delegated",
@@ -91,7 +90,7 @@ func TestEventSocketPrioritizesCoordinationWhenTelemetryQueueFull(t *testing.T) 
 		TargetSession: "worker",
 	}
 	es.Publish("lead", contracts.Event{
-		T: eventwire.EventReply, Done: true, Coordination: &want,
+		T: contracts.EventReply, Done: true, Coordination: &want,
 	})
 
 	go es.serve(sub, es.journal.Current(), func() {})
@@ -121,9 +120,9 @@ func TestEventSocketSendsTheWholeBacklogAfterACoordinationEvent(t *testing.T) {
 		obs.LogCleanup(client.Close())
 	})
 	for idx := range subscriberBuffer {
-		es.Publish("lead", contracts.Event{T: eventwire.EventChunk, Text: strconv.Itoa(idx)})
+		es.Publish("lead", contracts.Event{Body: contracts.ChunkEvent{Text: strconv.Itoa(idx)}})
 	}
-	es.Publish("lead", contracts.Event{T: eventwire.EventReply, Done: true, Coordination: &contracts.CoordinationEvent{Kind: "delegated"}})
+	es.Publish("lead", contracts.Event{T: contracts.EventReply, Done: true, Coordination: &contracts.CoordinationEvent{Kind: "delegated"}})
 	go es.serve(sub, es.journal.Current(), func() {})
 	reader := bufio.NewReader(client)
 	obs.LogCleanup(client.SetReadDeadline(time.Now().Add(5 * time.Second)))
@@ -139,7 +138,7 @@ func TestEventSocketSendsTheWholeBacklogAfterACoordinationEvent(t *testing.T) {
 		if idx < 0 && got.Coordination == nil {
 			t.Fatalf("first line = %+v, want the coordination event ahead of the backlog", got.Event)
 		}
-		if idx >= 0 && (got.T != eventwire.EventChunk || got.Text != strconv.Itoa(idx)) {
+		if idx >= 0 && (got.Body.Type() != contracts.EventChunk || got.Text != strconv.Itoa(idx)) {
 			t.Fatalf("backlog line %d = %+v, a coordination event must not push a queued line out", idx, got.Event)
 		}
 	}
@@ -154,8 +153,8 @@ func TestEventSocketPreservesFIFOAndTurnIdentity(t *testing.T) {
 		obs.LogCleanup(client.Close())
 	})
 
-	es.Publish("solo", contracts.Event{T: eventwire.EventStatus, Text: "one", TurnID: "turn-1"})
-	es.Publish("solo", contracts.Event{T: eventwire.EventReply, Text: "two", Done: true, TurnID: "turn-2"})
+	es.Publish("solo", contracts.Event{TurnID: "turn-1", Body: contracts.StatusTextEvent{Text: "one"}})
+	es.Publish("solo", contracts.Event{TurnID: "turn-2", Body: contracts.ReplyEvent{Text: "two"}})
 
 	obs.LogCleanup(client.SetReadDeadline(time.Now().Add(time.Second)))
 	reader := bufio.NewReader(client)
@@ -177,8 +176,8 @@ func TestEventSocketPreservesFIFOAndTurnIdentity(t *testing.T) {
 		}
 		got = append(got, event)
 	}
-	if got[0].T != eventwire.EventStatus || got[0].TurnID != "turn-1" ||
-		got[1].T != eventwire.EventReply || got[1].TurnID != "turn-2" {
+	if got[0].Body.Type() != contracts.EventStatus || got[0].TurnID != "turn-1" ||
+		got[1].Body.Type() != contracts.EventReply || got[1].TurnID != "turn-2" {
 		t.Fatalf("event socket reordered or dropped identity: %+v", got)
 	}
 }

@@ -13,7 +13,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
@@ -184,7 +183,7 @@ func TestApproveDefaultsResumesAParkedTurnWhenTheDayCapRises(t *testing.T) {
 	sessions := idleTable()
 	d, _, _ := newParkingDriver(t, &lockedGate{})
 	sessions.register(d)
-	d.Backlog.RefuseTurn(t.Context(), backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "hello"}}, pause.Cost)
+	d.Backlog.RefuseTurn(t.Context(), backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: "hello"}}}, pause.Cost)
 	reg, _ := approveReg(t, testApprovals(t), sessions)
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--day-cost", "40"}); err != nil {
 		t.Fatalf("approve defaults --day-cost: %v", err)

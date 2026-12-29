@@ -13,7 +13,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
@@ -234,7 +233,7 @@ func (fx *fixture) hears(t *testing.T, text string) {
 	t.Helper()
 	select {
 	case event := <-fx.heard:
-		if event.T != eventwire.EventInput || event.Text != text {
+		if event.Body.Type() != contracts.EventInput || event.Text != text {
 			t.Fatalf("the agent heard %s %q, want the message %q", event.T, event.Text, text)
 		}
 	default:

@@ -15,7 +15,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
@@ -124,11 +123,11 @@ func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T
 		<-writing
 		done := make(chan struct{})
 		go func() {
-			driver.Publish(contracts.Event{T: eventwire.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueAdded}})
+			driver.Publish(contracts.Event{T: contracts.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueAdded}})
 			close(done)
 		}()
 		<-done
-		if got := <-published; got.T != eventwire.EventQueue {
+		if got := <-published; got.Body.Type() != contracts.EventQueue {
 			t.Fatalf("published %+v, want the queue event", got)
 		}
 	})

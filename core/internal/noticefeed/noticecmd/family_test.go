@@ -11,7 +11,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
 	"github.com/Herrscherd/herrscher/core/internal/noticefeed/noticecmd"
@@ -186,7 +185,7 @@ func TestTheListIsToldInTheLanguageOfTheCaller(t *testing.T) {
 	files, millis := 2, int64(1500)
 	for _, summary := range []*contracts.TurnSummary{{}, {Files: &files, DurationMs: &millis, ReadyToPush: true}} {
 		full.feed.Announce("alpha", contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", "boom")}})
-		full.feed.Publish("alpha", contracts.Event{T: eventwire.EventReply, Done: true, Summary: summary})
+		full.feed.Publish("alpha", contracts.Event{Body: contracts.ReplyEvent{Summary: summary}})
 		text := messagesOf(i18n.French)
 		want := text.Text(clitext.NoticeTurnNotReady, nil)
 		if summary.ReadyToPush {

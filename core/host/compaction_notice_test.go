@@ -16,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -136,7 +135,7 @@ func TestCompactionNoticeReachesTheGatewayTyped(t *testing.T) {
 		Note:           "compacted",
 		Notice:         contracts.Notice{Code: contracts.CodeCompacted},
 	})
-	if done := waitEmitted(t, f, eventwire.EventCompactionDone); done.Text != "" {
+	if done := waitEmitted(t, f, contracts.EventCompactionDone); done.Text != "" {
 		t.Fatalf("compaction_done text = %q, want none once the notice carries the outcome", done.Text)
 	}
 	got := awaitNotice(t, gateway)
@@ -165,7 +164,7 @@ func TestCompactionWithoutNoticeKeepsTheNote(t *testing.T) {
 	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 50_000, TokensMeasured: true, Note: "compacté"})
-	if done := waitEmitted(t, f, eventwire.EventCompactionDone); done.Text != "compacté" {
+	if done := waitEmitted(t, f, contracts.EventCompactionDone); done.Text != "compacté" {
 		t.Fatalf("compaction_done text = %q, want the note", done.Text)
 	}
 }
@@ -183,7 +182,7 @@ func TestNoticeWithUnknownCodeFallsBackToTheNote(t *testing.T) {
 		Note:           "compacté",
 		Notice:         contracts.Notice{Code: 99},
 	})
-	if done := waitEmitted(t, f, eventwire.EventCompactionDone); done.Text != "compacté" || done.Tokens != 50_000 {
+	if done := waitEmitted(t, f, contracts.EventCompactionDone); done.Text != "compacté" || done.Tokens != 50_000 {
 		t.Fatalf("compaction_done = %+v, want the note and the measured figures", done)
 	}
 	expectNoNotice(t, gateway, f.driver)
@@ -205,7 +204,7 @@ func TestBlockedGatewayDoesNotStallTheTurns(t *testing.T) {
 		Note:           "compacted",
 		Notice:         contracts.Notice{Code: contracts.CodeCompacted},
 	})
-	waitEmitted(t, f, eventwire.EventCompactionDone)
+	waitEmitted(t, f, contracts.EventCompactionDone)
 	askCompaction(t, f.driver)
 	nextFrame(t, f)
 }
@@ -217,7 +216,7 @@ func TestUnsupportedCompactionFailureTravelsAsANotice(t *testing.T) {
 		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	askCompaction(t, f.driver)
-	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
+	failed := waitEmitted(t, f, contracts.EventCompactionFailed)
 	got := awaitNotice(t, gateway)
 	if got.notice.Code != contracts.CodeCompactUnavailable {
 		t.Fatalf("notice = %+v, want compact.unavailable", got.notice)
@@ -245,11 +244,11 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 
 func openTurnFromElsewhere(t *testing.T, f *compactFixture, tokensIn int) {
 	t.Helper()
-	mustPush(t, f.driver.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}, Origin: contracts.Conversation{Gateway: "elsewhere"}})
-	if in := nextFrame(t, f); in.T != eventwire.EventInput {
+	mustPush(t, f.driver.Backlog, backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: "vas-y"}}, Origin: contracts.Conversation{Gateway: "elsewhere"}})
+	if in := nextFrame(t, f); in.Body.Type() != contracts.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}
-	f.from <- contracts.Event{T: eventwire.EventReply, Text: "fini", Done: true, TokensIn: tokensIn}
+	f.from <- contracts.Event{Body: contracts.ReplyEvent{Text: "fini", Spend: contracts.Spend{TokensIn: tokensIn}}}
 }
 
 func TestAutomaticCompactionNoticeReachesTheGatewayAfterATurnFromElsewhere(t *testing.T) {
@@ -294,7 +293,7 @@ func TestFailurePayloadIsKeptWhenTheFullQueueDropsItsNotice(t *testing.T) {
 	})
 	blockNotices(t, f.driver, gateway)
 	askCompaction(t, f.driver)
-	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
+	failed := waitEmitted(t, f, contracts.EventCompactionFailed)
 	requireUnavailable(t, failed)
 }
 
@@ -313,7 +312,7 @@ func TestFullNoticeQueueDropsTheNoticeAndTheTurnAdvances(t *testing.T) {
 	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 4_000, TokensMeasured: true, Note: "compacté", Notice: contracts.Notice{Code: contracts.CodeCompacted}})
-	if done := waitEmitted(t, f, eventwire.EventCompactionDone); done.Tokens != 4_000 {
+	if done := waitEmitted(t, f, contracts.EventCompactionDone); done.Tokens != 4_000 {
 		t.Fatalf("compaction_done = %+v, want the turn to advance past the full queue", done)
 	}
 	if out := logs.String(); !strings.Contains(out, "dropped") || !strings.Contains(out, "session=s1") || !strings.Contains(out, "code=1") {
@@ -368,9 +367,9 @@ func awaitRelayedCode(t *testing.T, events chan contracts.Event, kind string) co
 func relayedCode(t *testing.T, event contracts.Event) uint16 {
 	t.Helper()
 	switch event.T {
-	case eventwire.EventCompactionDone:
+	case contracts.EventCompactionDone:
 		return codeOf(decodeDone(t, event).Notice)
-	case eventwire.EventCompactionFailed:
+	case contracts.EventCompactionFailed:
 		return codeOf(decodeFailure(t, event).Notice)
 	}
 	return 0
@@ -411,15 +410,15 @@ func TestNoticeDeliveryFailureRelaysTheSuccessAsDoneNeverAsAFailure(t *testing.T
 	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 50_000, TokensMeasured: true, Note: "compacted", Notice: contracts.Notice{Code: contracts.CodeCompacted}})
-	waitEmitted(t, f, eventwire.EventCompactionDone)
+	waitEmitted(t, f, contracts.EventCompactionDone)
 	for _, gateway := range []*failingNoticeGateway{first, second} {
 		awaitCall(t, gateway.calls)
-		relayed := awaitRelayedCode(t, gateway.events, eventwire.EventCompactionDone)
+		relayed := awaitRelayedCode(t, gateway.events, contracts.EventCompactionDone)
 		if code := codeOf(decodeDone(t, relayed).Notice); code != uint16(contracts.CodeCompacted) || relayed.Text != "" || relayed.Tokens != 50_000 {
 			t.Fatalf("relayed = %+v, want compaction_done carrying the compacted code, no text and the measured figures", relayed)
 		}
 	}
-	if n := len(f.emittedOf(eventwire.EventCompactionFailed)); n != 0 {
+	if n := len(f.emittedOf(contracts.EventCompactionFailed)); n != 0 {
 		t.Fatalf("compaction_failed tapped %d times, want none for a success", n)
 	}
 }
@@ -454,7 +453,7 @@ func TestPostOnlyGatewayAndNoticeSinkEachReceiveTheNoticeOnce(t *testing.T) {
 		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	askCompaction(t, f.driver)
-	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
+	failed := waitEmitted(t, f, contracts.EventCompactionFailed)
 	requireUnavailable(t, failed)
 	got := awaitNotice(t, sink)
 	if got.notice.Code != contracts.CodeCompactUnavailable {
@@ -482,11 +481,11 @@ func TestRefusedFailureNoticeTapsTheFailureOnce(t *testing.T) {
 		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	askCompaction(t, f.driver)
-	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
+	failed := waitEmitted(t, f, contracts.EventCompactionFailed)
 	awaitCall(t, gateway.calls)
 	requireUnavailable(t, failed)
-	awaitRelayedCode(t, gateway.events, eventwire.EventCompactionFailed)
-	if n := len(f.emittedOf(eventwire.EventCompactionFailed)); n != 1 {
+	awaitRelayedCode(t, gateway.events, contracts.EventCompactionFailed)
+	if n := len(f.emittedOf(contracts.EventCompactionFailed)); n != 1 {
 		t.Fatalf("compaction_failed tapped %d times, want exactly once", n)
 	}
 }
@@ -498,9 +497,9 @@ func TestRefusedFailureRelayCarriesACodeAndNoText(t *testing.T) {
 		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	askCompaction(t, f.driver)
-	waitEmitted(t, f, eventwire.EventCompactionFailed)
+	waitEmitted(t, f, contracts.EventCompactionFailed)
 	awaitCall(t, gateway.calls)
-	relayed := awaitRelayedCode(t, gateway.events, eventwire.EventCompactionFailed)
+	relayed := awaitRelayedCode(t, gateway.events, contracts.EventCompactionFailed)
 	payload := decodeFailure(t, relayed)
 	if relayed.Text != "" || payload.Notice == nil || payload.Notice.Code != contracts.CodeCompactUnavailable || len(payload.Notice.Args) != 1 {
 		t.Fatalf("relayed = %+v, want the compact.unavailable notice with its argument and no text", relayed)

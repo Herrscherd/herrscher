@@ -8,7 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -171,7 +170,7 @@ func TestTheDeadlineReachesTheGatewayAsASemanticEvent(t *testing.T) {
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
 	for _, event := range gw.emitted {
-		if event.T != eventwire.EventApproval || event.Value != p.ID {
+		if event.Body.Type() != contracts.EventApproval || event.Value != p.ID {
 			continue
 		}
 		deadline, err := time.Parse(time.RFC3339, event.Text)
@@ -269,7 +268,7 @@ func TestTheRiskReachesTheGatewayAsASemanticEvent(t *testing.T) {
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
 	for _, event := range gw.emitted {
-		if event.T == eventwire.EventApprovalRisk && event.Value == p.ID && event.Text == approval.RiskHigh.String() {
+		if event.Body.Type() == contracts.EventApprovalRisk && event.Value == p.ID && event.Text == approval.RiskHigh.String() {
 			return
 		}
 	}

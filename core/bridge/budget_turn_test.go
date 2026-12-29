@@ -7,7 +7,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func TestRunOneTurnRefusesAnUnreadableSkillsBudgetBeforeTheBackend(t *testing.T) {
@@ -15,7 +14,7 @@ func TestRunOneTurnRefusesAnUnreadableSkillsBudgetBeforeTheBackend(t *testing.T)
 	backend := &memRecordBackend{}
 	sink := &recordSink{}
 	aff := affordances{log: testLogger(), messages: testMessages(), skillErr: skillErr}
-	event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
+	event := contracts.Event{Body: contracts.InputEvent{Text: "hi"}}
 	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: "MEM"}, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("a refused turn must not fail the hub, got %v", err)
 	}

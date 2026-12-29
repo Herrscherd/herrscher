@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func kindsOf(rooms []Room) []string {
@@ -26,9 +25,9 @@ func TestAGatewayAtAgreementsHearsOnlyWhatNeedsTheOperator(t *testing.T) {
 		class Class
 		want  []string
 	}{
-		"the course of a turn":  {ClassOf(contracts.Event{T: eventwire.EventChunk}), []string{"relay"}},
-		"a half written reply":  {ClassOf(contracts.Event{T: eventwire.EventReply}), []string{"relay"}},
-		"the final reply":       {ClassOf(contracts.Event{T: eventwire.EventReply, Done: true}), []string{"chat", "relay"}},
+		"the course of a turn":  {ClassOf(contracts.Event{Body: contracts.ChunkEvent{}}), []string{"relay"}},
+		"a half written reply":  {ClassOf(contracts.Event{Body: contracts.ReplyEvent{}}), []string{"relay"}},
+		"the final reply":       {ClassOf(contracts.Event{Body: contracts.ReplyEvent{}}), []string{"chat", "relay"}},
 		"a question to approve": {Agreement, []string{"chat", "relay"}},
 	} {
 		t.Run(name, func(t *testing.T) {

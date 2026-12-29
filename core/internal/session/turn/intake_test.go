@@ -6,8 +6,6 @@ import (
 	"testing/synctest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
@@ -57,7 +55,7 @@ func TestAMessageShowsItsGatewayAuthorOrTheSessionThatSentIt(t *testing.T) {
 				if asked := fx.hearing(t); asked.AuthorID != test.wantAuthor || asked.From != test.wantFrom {
 					t.Fatalf("the agent heard author %q from %q, want author %q from %q", asked.AuthorID, asked.From, test.wantAuthor, test.wantFrom)
 				}
-				shown := fx.shown(eventwire.EventHuman)
+				shown := fx.shown(contracts.EventHuman)
 				if len(shown) != 1 || shown[0].Who != "tester" || shown[0].AuthorID != test.wantAuthor || shown[0].From != test.wantFrom {
 					t.Fatalf("messages published = %+v, want one with author %q from %q", shown, test.wantAuthor, test.wantFrom)
 				}
@@ -88,7 +86,7 @@ func TestAChoiceReachesTheAgent(t *testing.T) {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		if asked := fx.hearing(t); asked.T != eventwire.EventPick || asked.Value != "2" {
+		if asked := fx.hearing(t); asked.Body.Type() != contracts.EventPick || asked.Value != "2" {
 			t.Fatalf("the agent heard %+v, want the choice", asked)
 		}
 	})
@@ -127,10 +125,10 @@ func TestAnInterruptionStopsTheRunningTurnAndLeavesTheMessageBehindIt(t *testing
 		fx.hearing(t)
 		fx.Interrupt()
 		synctest.Wait()
-		if stopped := fx.hearing(t); stopped.T != eventwire.EventInterrupt {
+		if stopped := fx.hearing(t); stopped.Body.Type() != contracts.EventInterrupt {
 			t.Fatalf("the agent heard %+v, want an interruption", stopped)
 		}
-		fx.say(contracts.Event{T: eventwire.EventReply, Done: true, Outcome: contracts.TurnInterrupted})
+		fx.say(contracts.Event{Body: contracts.ReplyEvent{Outcome: contracts.TurnInterrupted}})
 		if next := fx.hearing(t); next.Text != "behind" {
 			t.Fatalf("the agent heard %+v, want the message behind the turn", next)
 		}
@@ -141,10 +139,10 @@ func TestAnInterruptionDuringACompactionGivesUpTheMessagesBehindIt(t *testing.T)
 	synctest.Test(t, func(t *testing.T) {
 		fx := newFixture()
 		fx.compacting = fx.Interrupt
-		fx.send(t, backlog.Item{Event: contracts.Event{T: eventwire.EventCompactNow}})
+		fx.send(t, backlog.Item{Event: contracts.Event{T: contracts.EventCompactNow}})
 		fx.send(t, message("behind"))
 		fx.start(t)
-		if stopped := fx.hearing(t); stopped.T != eventwire.EventInterrupt {
+		if stopped := fx.hearing(t); stopped.Body.Type() != contracts.EventInterrupt {
 			t.Fatalf("the agent heard %+v, want an interruption", stopped)
 		}
 		fx.hearsNothing(t)

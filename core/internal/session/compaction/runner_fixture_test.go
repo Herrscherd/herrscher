@@ -13,7 +13,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 const (
@@ -227,7 +226,7 @@ func (f *runnerFixture) turnEndsAt(t *testing.T, tokens int) {
 
 func (f *runnerFixture) onlyDone(t *testing.T) contracts.Event {
 	t.Helper()
-	done := f.voice.of(eventwire.EventCompactionDone)
+	done := f.voice.of(contracts.EventCompactionDone)
 	if len(done) != 1 {
 		t.Fatalf("done events = %+v, want one", done)
 	}

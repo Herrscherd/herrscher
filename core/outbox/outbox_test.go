@@ -392,21 +392,17 @@ func TestPurgeRemovesOnlyTurnEntries(t *testing.T) {
 	}
 }
 
-func TestFrameRoundTrip(t *testing.T) {
-	frame := Frame{
+func TestPublicDropsThePathsAndKeepsNamesAndRefusals(t *testing.T) {
+	frame := contracts.TurnFilesEvent{
 		Dir:     "/state/outbox/chan/turn-1",
 		Files:   []contracts.OutboundFile{{Path: "/state/outbox/chan/turn-1/a.png", Name: "a.png", ContentType: "image/png"}},
 		Refused: []string{"big.bin"},
 	}
-	value, err := Encode(frame)
-	if err != nil {
-		t.Fatal(err)
+	want := contracts.OutboundFilesEvent{
+		Files:   []contracts.EventOutboundFile{{Name: "a.png", ContentType: "image/png"}},
+		Refused: []string{"big.bin"},
 	}
-	got, err := Decode(value)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Dir != frame.Dir || !slices.Equal(got.Refused, frame.Refused) || !slices.Equal(got.Files, frame.Files) {
-		t.Fatalf("round trip = %+v, want %+v", got, frame)
+	if got := Public(frame); !slices.Equal(got.Files, want.Files) || !slices.Equal(got.Refused, want.Refused) {
+		t.Fatalf("Public = %+v, want %+v", got, want)
 	}
 }

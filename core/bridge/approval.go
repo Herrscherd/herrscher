@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 const waitParam = "Wait"
@@ -69,7 +68,7 @@ func (c *approvalChannel) ask(ctx context.Context, lang i18n.Language, req contr
 	defer c.unregister(req.ID)
 	timer := time.NewTimer(c.wait)
 	defer timer.Stop()
-	if err := c.send(contracts.Event{T: eventwire.EventApprovalAsk, Value: string(payload)}); err != nil {
+	if err := c.send(contracts.Event{T: contracts.EventApprovalAsk, Value: string(payload)}); err != nil {
 		return c.refusal(lang, req, err.Error())
 	}
 	select {

@@ -7,8 +7,6 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/turnsummary"
 )
 
@@ -124,5 +122,5 @@ func (s *Shells) checksOf(session string) *turnsummary.CheckRuns {
 }
 
 func endsTurn(event contracts.Event) bool {
-	return event.T == eventwire.EventReply && event.Done
+	return event.Body.Type() == contracts.EventReply && event.Done
 }

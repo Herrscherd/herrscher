@@ -5,8 +5,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
@@ -31,7 +29,7 @@ func (a standInAgent) awaitMessage(t *testing.T) contracts.Event {
 	for {
 		select {
 		case event := <-a.heard:
-			if event.T == eventwire.EventInput || event.T == eventwire.EventPick {
+			if event.Body.Type() == contracts.EventInput || event.Body.Type() == contracts.EventPick {
 				return event
 			}
 		case <-limit:

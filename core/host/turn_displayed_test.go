@@ -9,7 +9,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
@@ -26,7 +25,7 @@ func newCapturedDriver(gateways []contracts.Gateway, root string) (*live.Session
 	needs.link = capture.agent.link()
 	needs.sink.Transcript = func(e transcripts.Entry) error { capture.entries = append(capture.entries, e); return nil }
 	needs.publish = func(e contracts.Event) {
-		if e.T == eventwire.EventReply {
+		if e.Body.Type() == contracts.EventReply {
 			capture.replies = append(capture.replies, e)
 		}
 	}
@@ -72,7 +71,7 @@ func TestRefusedFilesShowTheSameTextInTapAndScrollback(t *testing.T) {
 	frame.Refused = []string{"big.bin"}
 	d, capture := newCapturedDriver([]contracts.Gateway{fakeGateway{}}, root)
 
-	tapped, entry := capture.complete(t, d, contracts.Conversation{}, contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, frame)
+	tapped, entry := capture.complete(t, d, contracts.Conversation{}, contracts.Event{Body: contracts.ReplyEvent{Text: "hello"}}, frame)
 
 	assertSameShownText(t, tapped, entry)
 }
@@ -83,7 +82,7 @@ func TestSaidElsewhereShowsTheSameTextInTapAndScrollback(t *testing.T) {
 	frame.Files, frame.Refused = nil, []string{"big.bin"}
 	d, capture := newCapturedDriver([]contracts.Gateway{&fileTakingGateway{}}, root)
 
-	tapped, entry := capture.complete(t, d, contracts.Conversation{Gateway: "elsewhere"}, contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, frame)
+	tapped, entry := capture.complete(t, d, contracts.Conversation{Gateway: "elsewhere"}, contracts.Event{Body: contracts.ReplyEvent{Text: "hello"}}, frame)
 
 	assertSameShownText(t, tapped, entry)
 }
@@ -94,7 +93,7 @@ func TestNoticeOnlyReplyIsRecordedWithItsNotice(t *testing.T) {
 	frame.Refused = []string{"big.bin"}
 	d, capture := newCapturedDriver([]contracts.Gateway{fakeGateway{}}, root)
 
-	tapped, entry := capture.complete(t, d, contracts.Conversation{}, contracts.Event{T: eventwire.EventReply, Done: true}, frame)
+	tapped, entry := capture.complete(t, d, contracts.Conversation{}, contracts.Event{Body: contracts.ReplyEvent{}}, frame)
 
 	if entry.Text != "" {
 		t.Fatalf("transcript Text = %q, want the empty model text", entry.Text)

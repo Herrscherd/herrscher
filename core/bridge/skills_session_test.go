@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func TestSkillActivatedOnOneTurnIsExpandedOnTheNext(t *testing.T) {
@@ -18,8 +17,8 @@ func TestSkillActivatedOnOneTurnIsExpandedOnTheNext(t *testing.T) {
 	writeDemoSkill(t, workspace, "DEMO-BODY-MARKER\n")
 	backend := &captureBackend{reply: `<use-skill>demo</use-skill>`}
 	in := make(chan contracts.Event, 2)
-	in <- contracts.Event{T: eventwire.EventInput, Text: "first"}
-	in <- contracts.Event{T: eventwire.EventInput, Text: "second"}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "first"}}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "second"}}
 	close(in)
 	runHubTurnsCtl(context.Background(), in, &recordSink{}, backend, nil, &turnController{}, sessionAffordances(testSkillSession(testLogger(), backend, workspace)), nil)
 	if len(backend.contexts) != 2 {

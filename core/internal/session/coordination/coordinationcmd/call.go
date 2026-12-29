@@ -7,7 +7,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 )
 
@@ -20,12 +19,12 @@ type call struct {
 }
 
 func (c call) tell(text string) string {
-	c.Publish(c.from, contracts.Event{T: eventwire.EventStatus, Text: text})
+	c.Publish(c.from, contracts.Event{Body: contracts.StatusTextEvent{Text: text}})
 	return text
 }
 
 func (c call) record(outcome contracts.CoordinationEvent) {
-	c.Publish(c.from, contracts.Event{T: eventwire.EventStatus, Coordination: &outcome})
+	c.Publish(c.from, contracts.Event{Body: contracts.StatusCoordinationEvent{Coordination: outcome}})
 }
 
 func (c call) routed(agent, session string) string {

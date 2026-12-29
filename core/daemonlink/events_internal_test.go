@@ -11,8 +11,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -41,7 +39,7 @@ func TestDecodeEventReadsTheFramesTheDaemonWrites(t *testing.T) {
 	events := eventsocket.New(eventjournal.New(time.Now()), time.Now)
 	defer events.Close()
 	events.Attach(daemon, func() {})
-	events.Publish("s1", contracts.Event{T: eventwire.EventChunk, Text: "hi"})
+	events.Publish("s1", contracts.Event{Body: contracts.ChunkEvent{Text: "hi"}})
 	line, err := bufio.NewReader(client).ReadBytes('\n')
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +48,7 @@ func TestDecodeEventReadsTheFramesTheDaemonWrites(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode a frame of this version: %v", err)
 	}
-	if event.Session != "s1" || event.T != eventwire.EventChunk || event.Text != "hi" {
+	if event.Session != "s1" || event.Body.Type() != contracts.EventChunk || event.Text != "hi" {
 		t.Fatalf("decoded %+v", event)
 	}
 }

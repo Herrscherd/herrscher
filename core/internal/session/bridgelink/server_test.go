@@ -14,7 +14,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
@@ -69,7 +68,7 @@ func bridgeAnswer(t *testing.T, ask contracts.ApprovalAsker, request string) con
 	_, dial := served(t, ask)
 	conn := dial()
 	events := heard(conn)
-	if err := conn.Write(contracts.Event{T: eventwire.EventApprovalAsk, Value: request}); err != nil {
+	if err := conn.Write(contracts.Event{T: contracts.EventApprovalAsk, Value: request}); err != nil {
 		t.Fatalf("write request: %v", err)
 	}
 	event := awaitEvent(t, events)
@@ -151,13 +150,13 @@ func TestTheLinkIsCarriedOverEachConnectionInTurn(t *testing.T) {
 	for _, text := range []string{"first", "second"} {
 		conn := dial()
 		events := heard(conn)
-		if !link.Send(t.Context(), contracts.Event{T: eventwire.EventInput, Text: text}) {
+		if !link.Send(t.Context(), contracts.Event{Body: contracts.InputEvent{Text: text}}) {
 			t.Fatalf("the %s bridge hung up before it took the event", text)
 		}
 		if event := awaitEvent(t, events); event.Text != text {
 			t.Fatalf("bridge heard %q, want %q", event.Text, text)
 		}
-		if err := conn.Write(contracts.Event{T: eventwire.EventReply, Text: text}); err != nil {
+		if err := conn.Write(contracts.Event{Body: contracts.ReplyEvent{Text: text}}); err != nil {
 			t.Fatal(err)
 		}
 		if frame := awaitEvent(t, link.Frames()); frame.Text != text {

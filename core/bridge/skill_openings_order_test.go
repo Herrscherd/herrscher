@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 type blockingOpeningSink struct {
@@ -29,7 +28,7 @@ type replySink struct {
 }
 
 func (s *replySink) Emit(e contracts.Event) {
-	if e.T == eventwire.EventReply && e.Done {
+	if e.Body.Type() == contracts.EventReply && e.Done {
 		close(s.replied)
 	}
 }
@@ -58,7 +57,7 @@ func TestTheReplyGoesOutWhileTheOpeningRegistryIsStuck(t *testing.T) {
 		log:       slog.New(slog.DiscardHandler),
 		skillSess: &skillSession{provided: map[string]int{"deploy": 1}, offered: Skills{Projection: Projection{Openings: sink}}},
 	}
-	event := contracts.Event{T: eventwire.EventInput, Text: "go", SessionIncarnation: "inc-1"}
+	event := contracts.Event{SessionIncarnation: "inc-1", Body: contracts.InputEvent{Text: "go"}}
 	finished := make(chan error, 1)
 	go func() {
 		finished <- runOneTurn(context.Background(), replies, skillCallBackend{skill: "deploy"}, stubMemory{}, event, &turnController{}, nil, aff, nil, i18n.Language(0))

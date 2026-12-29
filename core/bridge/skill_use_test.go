@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 type skillOrch struct {
@@ -50,7 +49,7 @@ func TestRunUntilClosedProjectsAndListsTheSkillsOfItsDirectory(t *testing.T) {
 	dir := t.TempDir()
 	orch := &skillOrch{learned: []contracts.Node{{Key: "agents/a/skills/brask-release", Kind: contracts.KindSkill, Title: "release the Brask repository", Body: "Run make tag, then make ship ZONE=4."}}}
 	in := make(chan contracts.Event, 1)
-	in <- contracts.Event{T: eventwire.EventInput, Text: "release it"}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "release it"}}
 	close(in)
 	be := &captureBackend{reply: "ok"}
 

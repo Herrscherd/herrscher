@@ -1,12 +1,12 @@
 package backlog
 
 import (
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
@@ -29,10 +29,10 @@ func TestAnInterruptionDropsKeptTurnsAndLeavesOrdinaryMessages(t *testing.T) {
 	default:
 		t.Fatal("nothing says that turns were dropped")
 	}
-	refusals := len(fx.screen.texts(eventwire.EventStatus))
+	refusals := len(fx.screen.texts(contracts.EventStatus))
 	fx.FlushDropped(t.Context())
-	expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned), "still kept", "relaunched")
-	expectTexts(t, "status", fx.screen.texts(eventwire.EventStatus)[refusals:], interruptedSentence("leo", "still kept"), interruptedSentence("leo", "relaunched"))
+	expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned), "still kept", "relaunched")
+	expectTexts(t, "status", fx.screen.texts(contracts.EventStatus)[refusals:], interruptedSentence("leo", "still kept"), interruptedSentence("leo", "relaunched"))
 	expectTexts(t, "kept", fx.store.texts())
 	fx.refuseFor(0)
 	expectNext(t, fx, "plain")
@@ -68,7 +68,7 @@ func TestCancellingGivesUpOnlyTheMessagesThatWaited(t *testing.T) {
 		}
 	}
 	expectTexts(t, "dropped", dropped, "before")
-	expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned), "before")
+	expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned), "before")
 }
 
 func TestAnInterruptedTurnTheStoreCannotForgetDoesNotComeBack(t *testing.T) {
@@ -97,7 +97,7 @@ func TestEveryDroppedTurnIsTold(t *testing.T) {
 		fx.Interrupt()
 	}
 	fx.FlushDropped(t.Context())
-	if told := len(fx.screen.texts(eventwire.EventAbandoned)); told != rounds*parkedturns.Limit {
+	if told := len(fx.screen.texts(contracts.EventAbandoned)); told != rounds*parkedturns.Limit {
 		t.Fatalf("%d dropped turns are told, want %d", told, rounds*parkedturns.Limit)
 	}
 }

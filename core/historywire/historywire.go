@@ -1,6 +1,3 @@
-// Package historywire is the wire form of a history edit between the host and its
-// bridge: the host reads the conversation of a session and prunes tool calls from
-// it while a compaction stage runs, and the bridge answers from its backend.
 package historywire
 
 import (
@@ -11,100 +8,21 @@ import (
 	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
-// Event types of the history wire.
-const (
-	EventRead    = protocol.EventHistoryRead
-	EventHistory = protocol.EventHistory
-	EventPrune   = protocol.EventHistoryPrune
-	EventPruned  = protocol.EventHistoryPruned
-	EventError   = protocol.EventHistoryError
-)
-
-// ChunkLimit is the most bytes of encoded history one history frame carries, so
-// the frame stays under the line limit of the control wire once escaped again.
 const ChunkLimit = 128 * 1024
 
-// HistoryLimit is the most bytes of encoded history a bridge sends and a
-// Collector accepts.
 const HistoryLimit = 64 * 1024 * 1024
 
-// MaxPruneEdits is the most edits one prune frame carries; Prune refuses a longer list before it is sent.
 const MaxPruneEdits = 1000
 
-// FailureCode names the cause a history_error frame carries in its Value.
-type FailureCode int
-
-// The failure codes of a history_error frame.
-const (
-	FailureOther FailureCode = iota + 1
-	FailureNoEditor
-	FailureInvalidEdit
-	FailureUnknownCall
-	FailureTooLarge
-)
-
-// String returns the wire form of the code.
-func (c FailureCode) String() string {
-	switch c {
-	case FailureNoEditor:
-		return "no_history_editor"
-	case FailureInvalidEdit:
-		return "invalid_edit"
-	case FailureUnknownCall:
-		return "unknown_call"
-	case FailureTooLarge:
-		return "history_too_large"
-	case FailureOther:
-		return "other"
-	}
-	return "other"
-}
-
-// CodeOf returns the failure code of a history_error frame, FailureOther when
-// its Value names no known code.
-func CodeOf(event contracts.Event) FailureCode {
-	for _, code := range []FailureCode{FailureNoEditor, FailureInvalidEdit, FailureUnknownCall, FailureTooLarge} {
-		if event.Value == code.String() {
-			return code
-		}
-	}
-	return FailureOther
-}
-
-// ErrNoHistoryEditor reports a backend instance that does not implement
-// contracts.HistoryEditor. Match it with errors.Is.
 var ErrNoHistoryEditor = errors.New("backend implements no history editor")
 
-// ErrFrameMalformed reports a history frame whose payload cannot be decoded.
-// Match it with errors.Is.
 var ErrFrameMalformed = errors.New("history frame malformed")
 
-// ErrHistoryTooLarge reports a history whose encoding passes HistoryLimit.
-// Match it with errors.Is.
 var ErrHistoryTooLarge = errors.New("history too large")
 
-// ErrTooManyEdits reports a prune request carrying more than MaxPruneEdits edits.
-// Match it with errors.Is.
 var ErrTooManyEdits = errors.New("too many edits for one prune frame")
-
-// IsFrame reports whether an event type belongs to the history wire.
-func IsFrame(eventType string) bool {
-	switch eventType {
-	case EventRead, EventHistory, EventPrune, EventPruned, EventError:
-		return true
-	}
-	return false
-}
-
-// Answer stamps answer with the call id of the request it answers, so the host
-// tells it from the late answer of an abandoned call.
-func Answer(request, answer contracts.Event) contracts.Event {
-	answer.Who = request.Who
-	return answer
-}
 
 type historyFrame struct {
 	Messages []messageFrame `json:"messages"`
@@ -137,16 +55,7 @@ type outcomeFrame struct {
 	CharsAfter  int `json:"chars_after"`
 }
 
-// Read encodes the request the host sends to read the history of the session,
-// under the call id its answers carry back.
-func Read(callID string) contracts.Event {
-	return contracts.Event{T: EventRead, Who: callID}
-}
-
-// History encodes the history a bridge answers a read with, as frames of at most
-// ChunkLimit bytes of text, the last one marked Done. It fails with
-// ErrHistoryTooLarge when the encoding passes HistoryLimit.
-func History(history contracts.History) ([]contracts.Event, error) {
+func History(callID string, history contracts.History) ([]contracts.HistoryEvent, error) {
 	frame := historyFrame{Messages: make([]messageFrame, 0, len(history.Messages))}
 	for _, message := range history.Messages {
 		calls := make([]callFrame, 0, len(message.Calls))
@@ -162,13 +71,13 @@ func History(history contracts.History) ([]contracts.Event, error) {
 	if len(text) > HistoryLimit {
 		return nil, fmt.Errorf("%w: %d bytes, more than %d", ErrHistoryTooLarge, len(text), HistoryLimit)
 	}
-	var frames []contracts.Event
+	var events []contracts.HistoryEvent
 	for text != "" {
 		piece := text[:chunkEnd(text)]
 		text = text[len(piece):]
-		frames = append(frames, contracts.Event{T: EventHistory, Text: piece, Done: text == ""})
+		events = append(events, contracts.HistoryEvent{CallID: callID, Text: piece, Done: text == ""})
 	}
-	return frames, nil
+	return events, nil
 }
 
 func chunkEnd(text string) int {
@@ -182,14 +91,11 @@ func chunkEnd(text string) int {
 	return end
 }
 
-// Collector gathers the history frames of one read until the frame marked Done.
 type Collector struct {
 	text strings.Builder
 }
 
-// Add appends a history frame and reports whether it completes the history. It
-// fails with ErrHistoryTooLarge once the gathered text passes HistoryLimit.
-func (c *Collector) Add(event contracts.Event) (bool, error) {
+func (c *Collector) Add(event contracts.HistoryEvent) (bool, error) {
 	if c.text.Len()+len(event.Text) > HistoryLimit {
 		return false, fmt.Errorf("%w: more than %d bytes", ErrHistoryTooLarge, HistoryLimit)
 	}
@@ -197,7 +103,6 @@ func (c *Collector) Add(event contracts.Event) (bool, error) {
 	return event.Done, nil
 }
 
-// History decodes the gathered history.
 func (c *Collector) History() (contracts.History, error) {
 	var frame historyFrame
 	if err := decode(c.text.String(), &frame); err != nil {
@@ -217,24 +122,19 @@ func (c *Collector) History() (contracts.History, error) {
 	return history, nil
 }
 
-// DecodeHistory decodes the history a bridge answered a read with.
-func DecodeHistory(frames []contracts.Event) (contracts.History, error) {
+func DecodeHistory(events []contracts.HistoryEvent) (contracts.History, error) {
 	var collector Collector
-	for i := range frames {
-		if _, err := collector.Add(frames[i]); err != nil {
+	for i := range events {
+		if _, err := collector.Add(events[i]); err != nil {
 			return contracts.History{}, err
 		}
 	}
 	return collector.History()
 }
 
-// Prune encodes the edits the host asks the bridge to apply, under the call id
-// its answer carries back. It fails with ErrTooManyEdits when there are more than
-// MaxPruneEdits edits, and with ErrHistoryTooLarge when the edits encode to more
-// than ChunkLimit bytes.
-func Prune(callID string, edits []contracts.HistoryEdit) (contracts.Event, error) {
+func Prune(callID string, edits []contracts.HistoryEdit) (contracts.HistoryPruneEvent, error) {
 	if len(edits) > MaxPruneEdits {
-		return contracts.Event{}, ErrTooManyEdits
+		return contracts.HistoryPruneEvent{}, ErrTooManyEdits
 	}
 	frames := make([]editFrame, 0, len(edits))
 	for _, edit := range edits {
@@ -242,16 +142,15 @@ func Prune(callID string, edits []contracts.HistoryEdit) (contracts.Event, error
 	}
 	text, err := encode(frames)
 	if err != nil {
-		return contracts.Event{}, err
+		return contracts.HistoryPruneEvent{}, err
 	}
 	if len(text) > ChunkLimit {
-		return contracts.Event{}, fmt.Errorf("%w: %d bytes of edits, more than %d", ErrHistoryTooLarge, len(text), ChunkLimit)
+		return contracts.HistoryPruneEvent{}, fmt.Errorf("%w: %d bytes of edits, more than %d", ErrHistoryTooLarge, len(text), ChunkLimit)
 	}
-	return contracts.Event{T: EventPrune, Who: callID, Text: text}, nil
+	return contracts.HistoryPruneEvent{CallID: callID, Text: text}, nil
 }
 
-// DecodePrune decodes the edits of a prune request.
-func DecodePrune(event contracts.Event) ([]contracts.HistoryEdit, error) {
+func DecodePrune(event contracts.HistoryPruneEvent) ([]contracts.HistoryEdit, error) {
 	var frames []editFrame
 	if err := decode(event.Text, &frames); err != nil {
 		return nil, err
@@ -263,17 +162,15 @@ func DecodePrune(event contracts.Event) ([]contracts.HistoryEdit, error) {
 	return edits, nil
 }
 
-// Pruned encodes the outcome of applied edits.
-func Pruned(outcome contracts.PruneOutcome) (contracts.Event, error) {
+func Pruned(callID string, outcome contracts.PruneOutcome) (contracts.HistoryPrunedEvent, error) {
 	text, err := encode(outcomeFrame(outcome))
 	if err != nil {
-		return contracts.Event{}, err
+		return contracts.HistoryPrunedEvent{}, err
 	}
-	return contracts.Event{T: EventPruned, Text: text}, nil
+	return contracts.HistoryPrunedEvent{CallID: callID, Text: text}, nil
 }
 
-// DecodePruned decodes the outcome of applied edits.
-func DecodePruned(event contracts.Event) (contracts.PruneOutcome, error) {
+func DecodePruned(event contracts.HistoryPrunedEvent) (contracts.PruneOutcome, error) {
 	var frame outcomeFrame
 	if err := decode(event.Text, &frame); err != nil {
 		return contracts.PruneOutcome{}, err
@@ -281,52 +178,42 @@ func DecodePruned(event contracts.Event) (contracts.PruneOutcome, error) {
 	return contracts.PruneOutcome(frame), nil
 }
 
-// Failure encodes a failed read or prune. An error matching
-// contracts.ErrInvalidHistoryEdit or contracts.ErrUnknownHistoryCall travels with
-// its code, so the host matches it again on the other side.
-func Failure(err error) contracts.Event {
-	return contracts.Event{T: EventError, Value: failureCode(err).String(), Text: err.Error()}
+func Failure(callID string, err error) contracts.HistoryErrorEvent {
+	return contracts.HistoryErrorEvent{CallID: callID, Failure: FailureOf(err), Text: err.Error()}
 }
 
-// NoPort encodes the refusal of an instance that does not implement
-// contracts.HistoryEditor.
-func NoPort() contracts.Event {
-	return contracts.Event{T: EventError, Value: FailureNoEditor.String(), Text: ErrNoHistoryEditor.Error()}
+func NoPort(callID string) contracts.HistoryErrorEvent {
+	return contracts.HistoryErrorEvent{CallID: callID, Failure: contracts.HistoryFailureNoEditor, Text: ErrNoHistoryEditor.Error()}
 }
 
-// DecodeFailure returns the error a failure frame carries. It matches
-// ErrNoHistoryEditor, ErrHistoryTooLarge, contracts.ErrInvalidHistoryEdit or
-// contracts.ErrUnknownHistoryCall when the frame names that code.
-func DecodeFailure(event contracts.Event) error {
-	return failureError{text: event.Text, cause: causeOf(CodeOf(event))}
+func DecodeFailure(event contracts.HistoryErrorEvent) error {
+	return failureError{text: event.Text, cause: CauseOf(event.Failure)}
 }
 
-func failureCode(err error) FailureCode {
+func FailureOf(err error) contracts.HistoryFailure {
 	switch {
 	case errors.Is(err, ErrNoHistoryEditor):
-		return FailureNoEditor
+		return contracts.HistoryFailureNoEditor
 	case errors.Is(err, contracts.ErrInvalidHistoryEdit):
-		return FailureInvalidEdit
+		return contracts.HistoryFailureInvalidEdit
 	case errors.Is(err, contracts.ErrUnknownHistoryCall):
-		return FailureUnknownCall
+		return contracts.HistoryFailureUnknownCall
 	case errors.Is(err, ErrHistoryTooLarge):
-		return FailureTooLarge
+		return contracts.HistoryFailureTooLarge
 	}
-	return FailureOther
+	return contracts.HistoryFailureOther
 }
 
-func causeOf(code FailureCode) error {
-	switch code {
-	case FailureNoEditor:
+func CauseOf(failure contracts.HistoryFailure) error {
+	switch failure {
+	case contracts.HistoryFailureNoEditor:
 		return ErrNoHistoryEditor
-	case FailureInvalidEdit:
+	case contracts.HistoryFailureInvalidEdit:
 		return contracts.ErrInvalidHistoryEdit
-	case FailureUnknownCall:
+	case contracts.HistoryFailureUnknownCall:
 		return contracts.ErrUnknownHistoryCall
-	case FailureTooLarge:
+	case contracts.HistoryFailureTooLarge:
 		return ErrHistoryTooLarge
-	case FailureOther:
-		return nil
 	}
 	return nil
 }

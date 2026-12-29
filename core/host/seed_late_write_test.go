@@ -7,7 +7,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -29,7 +28,7 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 	sink, gate := seedSink(sess, runtime)
 	publish := runtime.publisherThrough(gate, sess)
 
-	publish(contracts.Event{T: eventwire.EventReply})
+	publish(contracts.Event{Body: contracts.ReplyEvent{}})
 	obs.LogCleanup(sink.Transcript(transcripts.Entry{}))
 	sink.Usage(t.Context(), []usage.Record{{In: 1}})
 	if want := []string{"publish", "transcript", "usage"}; !slices.Equal(recorded, want) {
@@ -37,7 +36,7 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 	}
 
 	gate.Shut()
-	publish(contracts.Event{T: eventwire.EventReply})
+	publish(contracts.Event{Body: contracts.ReplyEvent{}})
 	obs.LogCleanup(sink.Transcript(transcripts.Entry{}))
 	sink.Usage(t.Context(), []usage.Record{{In: 1}})
 	if want := []string{"publish", "transcript", "usage"}; !slices.Equal(recorded, want) {

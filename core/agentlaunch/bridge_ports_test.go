@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/bridge"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 type countingBackend struct{ calls int }
@@ -27,8 +26,8 @@ func bridgeReply(t *testing.T, budgets bridge.Budgets, language string) (contrac
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
 	input := make(chan contracts.Event, 2)
-	input <- contracts.Event{T: eventwire.EventLanguage, Value: language}
-	input <- contracts.Event{T: eventwire.EventInput, Text: "hi"}
+	input <- contracts.Event{Body: contracts.LanguageEvent{Language: language}}
+	input <- contracts.Event{Body: contracts.InputEvent{Text: "hi"}}
 	close(input)
 	output := make(chan contracts.Event, 16)
 	backend := &countingBackend{}
@@ -39,7 +38,7 @@ func bridgeReply(t *testing.T, budgets bridge.Budgets, language string) (contrac
 	close(output)
 	var last contracts.Event
 	for event := range output {
-		if event.T == eventwire.EventReply {
+		if event.Body.Type() == contracts.EventReply {
 			last = event
 		}
 	}

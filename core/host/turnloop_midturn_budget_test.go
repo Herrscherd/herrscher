@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
@@ -35,7 +34,7 @@ func (b *budgetedTurn) sawStatus(want string) bool {
 	defer b.mu.Unlock()
 	for idx := range b.tapped {
 		e := b.tapped[idx]
-		if e.T == eventwire.EventStatus && strings.Contains(statusText(e), want) {
+		if e.Body.Type() == contracts.EventStatus && strings.Contains(statusText(e), want) {
 			return true
 		}
 	}
@@ -74,7 +73,7 @@ func startBudgetedTurn(t *testing.T, headroom uint64) *budgetedTurn {
 
 	select {
 	case in := <-toBridge:
-		if in.T != eventwire.EventInput {
+		if in.Body.Type() != contracts.EventInput {
 			t.Fatalf("first frame to the bridge = %+v, want input", in)
 		}
 	case <-time.After(time.Second):
@@ -88,13 +87,13 @@ func TestRunawayTurnInterruptedOnTokenCap(t *testing.T) {
 		b := startBudgetedTurn(t, 100)
 		defer b.stop()
 
-		b.fromBridge <- contracts.Event{T: eventwire.EventChunk, Text: "thinking hard", Tokens: 80, TokensIn: 40}
+		b.fromBridge <- contracts.Event{Body: contracts.ChunkEvent{Text: "thinking hard", Spend: contracts.Spend{Tokens: 80, TokensIn: 40}}}
 
 		deadline := time.After(time.Second)
 		for {
 			select {
 			case ev := <-b.toBridge:
-				if ev.T == eventwire.EventInterrupt {
+				if ev.Body.Type() == contracts.EventInterrupt {
 					b.awaitStatus(t, "interrompu")
 					return
 				}
@@ -110,9 +109,9 @@ func TestBudgetedTurnUnderHeadroomRunsOn(t *testing.T) {
 		b := startBudgetedTurn(t, 100)
 		defer b.stop()
 
-		b.fromBridge <- contracts.Event{T: eventwire.EventChunk, Text: "cheap", Tokens: 10, TokensIn: 5}
-		b.fromBridge <- contracts.Event{T: eventwire.EventStatus, Text: "no usage reported"}
-		b.fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true, Tokens: 10, TokensIn: 5}
+		b.fromBridge <- contracts.Event{Body: contracts.ChunkEvent{Text: "cheap", Spend: contracts.Spend{Tokens: 10, TokensIn: 5}}}
+		b.fromBridge <- contracts.Event{Body: contracts.StatusTextEvent{Text: "no usage reported"}}
+		b.fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "done", Spend: contracts.Spend{Tokens: 10, TokensIn: 5}}}
 
 		synctest.Wait()
 		select {
@@ -129,7 +128,7 @@ func TestRunawayTurnInterruptedOnce(t *testing.T) {
 		defer b.stop()
 
 		for range 3 {
-			b.fromBridge <- contracts.Event{T: eventwire.EventChunk, Text: "more", Tokens: 200, TokensIn: 100}
+			b.fromBridge <- contracts.Event{Body: contracts.ChunkEvent{Text: "more", Spend: contracts.Spend{Tokens: 200, TokensIn: 100}}}
 		}
 
 		interrupts := 0
@@ -137,7 +136,7 @@ func TestRunawayTurnInterruptedOnce(t *testing.T) {
 		for {
 			select {
 			case ev := <-b.toBridge:
-				if ev.T == eventwire.EventInterrupt {
+				if ev.Body.Type() == contracts.EventInterrupt {
 					interrupts++
 				}
 			case <-deadline:

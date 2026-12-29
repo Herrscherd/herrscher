@@ -4,8 +4,6 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/session/record"
 	"github.com/Herrscherd/herrscher/core/outbox"
@@ -28,8 +26,8 @@ func (c *course) run(ctx context.Context) {
 		return
 	}
 	c.recorded.Abandon(ctx)
-	if c.event.T == eventwire.EventInput {
-		c.needs.Voice.Show(ctx, contracts.Event{T: eventwire.EventAbandoned})
+	if c.event.Body.Type() == contracts.EventInput {
+		c.needs.Voice.Show(ctx, contracts.Event{Body: contracts.AbandonedEvent{}})
 	}
 }
 
@@ -53,7 +51,7 @@ func (c *course) await(ctx context.Context) bool {
 		switch {
 		case event.T == outbox.EventFiles:
 			c.files = c.needs.Files.Gather(c.files, event)
-		case event.T == eventwire.EventReply && event.Done:
+		case event.Body.Type() == contracts.EventReply && event.Done:
 			c.complete(ctx, c.needs.Recalled(event))
 			return true
 		default:
@@ -77,7 +75,7 @@ func (c *course) relay(ctx context.Context, event contracts.Event) {
 	if historywire.IsFrame(event.T) || probewire.IsFrame(event.T) {
 		return
 	}
-	if event.T == eventwire.EventBackendNotice {
+	if event.Body.Type() == contracts.EventBackendNotice {
 		c.needs.Voice.NotifyFromAgent(ctx, event)
 		return
 	}

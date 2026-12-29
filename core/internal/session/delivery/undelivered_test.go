@@ -10,8 +10,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func fillNoticeQueue(driver *Delivery) {
@@ -72,7 +70,7 @@ func TestEventsWithTextDroppedOnAFullRelayQueueAreReportedOnceWithTheirTotal(t *
 	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
 	fillRelayQueue(driver, gateway)
 	for range 4 {
-		driver.Relay(t.Context(), contracts.Event{T: eventwire.EventReply, Text: "bonjour"})
+		driver.Relay(t.Context(), contracts.Event{Body: contracts.ReplyEvent{Text: "bonjour"}})
 	}
 	driver.flushUndelivered(t.Context())
 	driver.flushUndelivered(t.Context())
@@ -85,7 +83,7 @@ func TestAnEventWithoutTextDroppedOnAFullRelayQueueIsNotCounted(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
 	fillRelayQueue(driver, gateway)
-	driver.Relay(t.Context(), contracts.Event{T: eventwire.EventThinking})
+	driver.Relay(t.Context(), contracts.Event{Body: contracts.ThinkingEvent{}})
 	driver.flushUndelivered(t.Context())
 	if got := undeliveredCountsOf(gateway); len(got) != 0 {
 		t.Fatalf("reported counts = %v, want none for an event without text", got)
@@ -122,7 +120,7 @@ func TestAProjectChangeDroppedOnBothFullQueuesIsReportedOnceAsTwo(t *testing.T) 
 	fillNoticeQueue(driver)
 	fillRelayQueue(driver, gateway)
 	driver.Tell(t.Context(), contracts.Notice{Code: contracts.CodeSessionProjectSet})
-	driver.Relay(t.Context(), contracts.Event{T: eventwire.EventProject, Project: "lib"})
+	driver.Relay(t.Context(), contracts.Event{Body: contracts.ProjectEvent{Project: "lib"}})
 	driver.flushUndelivered(t.Context())
 	if got := undeliveredCountsOf(gateway); !slices.Equal(got, []int{2}) {
 		t.Fatalf("reported counts = %v, want one report of 2", got)
@@ -134,7 +132,7 @@ func TestAProjectChangeWithTheNoticeQueuedAndTheRelayFullIsCountedOnce(t *testin
 	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
 	fillRelayQueue(driver, gateway)
 	driver.Tell(t.Context(), contracts.Notice{Code: contracts.CodeSessionProjectSet})
-	driver.Relay(t.Context(), contracts.Event{T: eventwire.EventProject, Project: "lib"})
+	driver.Relay(t.Context(), contracts.Event{Body: contracts.ProjectEvent{Project: "lib"}})
 	driver.flushUndelivered(t.Context())
 	if got := undeliveredCountsOf(gateway); !slices.Equal(got, []int{1}) {
 		t.Fatalf("reported counts = %v, want one report of 1", got)
@@ -149,7 +147,7 @@ func TestAProjectChangeWithTheNoticeFullAndTheRelayQueuedIsCountedOnce(t *testin
 	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
 	fillNoticeQueue(driver)
 	driver.Tell(t.Context(), contracts.Notice{Code: contracts.CodeSessionProjectSet})
-	driver.Relay(t.Context(), contracts.Event{T: eventwire.EventProject, Project: "lib"})
+	driver.Relay(t.Context(), contracts.Event{Body: contracts.ProjectEvent{Project: "lib"}})
 	driver.flushUndelivered(t.Context())
 	if got := undeliveredCountsOf(gateway); !slices.Equal(got, []int{1}) {
 		t.Fatalf("reported counts = %v, want one report of 1", got)

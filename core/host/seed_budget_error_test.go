@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -30,8 +29,8 @@ func writeSeedAgentBudget(t *testing.T, stateDir, content string) {
 func runSeedOneTurn(t *testing.T, sess state.Session, runtime oneShotSeedRuntime) []contracts.Event {
 	t.Helper()
 	in := make(chan contracts.Event, 2)
-	in <- contracts.Event{T: eventwire.EventLanguage, Value: i18n.French.String()}
-	in <- contracts.Event{T: eventwire.EventInput, Text: "hello"}
+	in <- contracts.Event{Body: contracts.LanguageEvent{Language: i18n.French.String()}}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "hello"}}
 	close(in)
 	out := make(chan contracts.Event, 8)
 	if err := runtime.answer(t.Context(), sess, nil, in, out); err != nil {

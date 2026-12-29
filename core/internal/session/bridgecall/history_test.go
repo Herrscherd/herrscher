@@ -10,8 +10,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
@@ -111,7 +109,7 @@ func TestAHistoryCallLeavesTheTurnItsFrames(t *testing.T) {
 			t.Fatalf("ReadHistory = %v, want the answer of the bridge ahead of the turn frames", got.err)
 		}
 		b.requireTurnFrames(t, bridgelink.Backlog)
-		go func() { b.from <- contracts.Event{T: eventwire.EventReply, Text: "after", Done: true} }()
+		go func() { b.from <- contracts.Event{Body: contracts.ReplyEvent{Text: "after"}} }()
 		if frame := <-b.link.Frames(); frame.Text != "after" {
 			t.Fatalf("turn frame = %+v, want the one sent after the call", frame)
 		}

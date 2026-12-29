@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
@@ -52,7 +51,7 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 
 			tc.trigger(ctx, d)
 			human := receiveTurnEvent(t, emitted)
-			if human.T != eventwire.EventHuman || human.Who != tc.wantWho {
+			if human.Body.Type() != contracts.EventHuman || human.Who != tc.wantWho {
 				t.Fatalf("human frame = (%s, who %q), want human from %q", human.T, human.Who, tc.wantWho)
 			}
 			if human.Delegated != tc.wantDelegated {

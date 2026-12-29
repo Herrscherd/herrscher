@@ -4,11 +4,10 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func projectRelay(gateway contracts.Gateway) Relay {
-	return Relay{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Project: "lib"}}
+	return Relay{room: roomAt(0, gateway), event: contracts.Event{Body: contracts.ProjectEvent{Project: "lib"}}}
 }
 
 func TestAQueuedProjectRelayCutByTheStopIsCounted(t *testing.T) {

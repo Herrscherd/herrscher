@@ -10,7 +10,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 )
 
@@ -60,14 +59,14 @@ func TestARoutedMessageIsToldToThoseWhoFollowTheParent(t *testing.T) {
 	if got := worker.queued(); !slices.Equal(got, []string{"relis"}) || len(lead.queued()) != 0 {
 		t.Fatalf("worker holds %v and lead %v, want the message in worker", got, lead.queued())
 	}
-	told := lead.shown(eventwire.EventStatus)
+	told := lead.shown(contracts.EventStatus)
 	if len(told) != 1 {
 		t.Fatalf("lead told %v, want the name of the child once", told)
 	}
 	if err := table.SubmitRouted(t.Context(), "lead", "ghost", contracts.Inbound{Text: "relis"}); err == nil {
 		t.Fatal("a child that does not run took a message")
 	}
-	if got := lead.shown(eventwire.EventStatus); len(got) != len(told) {
+	if got := lead.shown(contracts.EventStatus); len(got) != len(told) {
 		t.Fatalf("lead told %v after a refused message", got)
 	}
 }

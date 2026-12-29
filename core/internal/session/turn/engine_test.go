@@ -1,16 +1,14 @@
 package turn
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
+	"github.com/Herrscherd/herrscher/core/internal/session/record"
+	"github.com/Herrscherd/herrscher/core/timeline"
 	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
-	"github.com/Herrscherd/herrscher/core/internal/session/record"
-	"github.com/Herrscherd/herrscher/core/timeline"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -20,11 +18,11 @@ func TestATurnGoesFromItsMessageToItsReply(t *testing.T) {
 		fx := newFixture()
 		fx.start(t)
 		fx.send(t, message("hello"))
-		if asked := fx.hearing(t); asked.T != eventwire.EventInput || asked.Text != "hello" || asked.TurnID != "turn-1" {
+		if asked := fx.hearing(t); asked.Body.Type() != contracts.EventInput || asked.Text != "hello" || asked.TurnID != "turn-1" {
 			t.Fatalf("the agent heard %+v, want the message of turn-1", asked)
 		}
 		fx.say(reply("done"))
-		if shown := fx.shown(eventwire.EventReply); len(shown) != 1 || shown[0].Text != "done" {
+		if shown := fx.shown(contracts.EventReply); len(shown) != 1 || shown[0].Text != "done" {
 			t.Fatalf("replies shown = %+v, want the one of the agent", shown)
 		}
 		if len(fx.lines) != 2 || fx.lines[0].Text != "hello" || fx.lines[1].Speaker != record.Agent || fx.lines[1].TurnID != "turn-1" {
@@ -63,10 +61,10 @@ func TestTheActivityIsTheLastThoughtOrStatusOfTheRunningTurn(t *testing.T) {
 			event contracts.Event
 			want  string
 		}{
-			{contracts.Event{T: eventwire.EventThinking, Text: " je lis le dépôt\n"}, "je lis le dépôt"},
-			{contracts.Event{T: eventwire.EventChunk, Text: "texte de la réponse"}, "je lis le dépôt"},
-			{contracts.Event{T: eventwire.EventStatus, Text: "  "}, "je lis le dépôt"},
-			{contracts.Event{T: eventwire.EventStatus, Text: "go test"}, "go test"},
+			{contracts.Event{Body: contracts.ThinkingEvent{Text: " je lis le dépôt\n"}}, "je lis le dépôt"},
+			{contracts.Event{Body: contracts.ChunkEvent{Text: "texte de la réponse"}}, "je lis le dépôt"},
+			{contracts.Event{Body: contracts.StatusTextEvent{Text: "  "}}, "je lis le dépôt"},
+			{contracts.Event{Body: contracts.StatusTextEvent{Text: "go test"}}, "go test"},
 		} {
 			fx.say(step.event)
 			if got, busy := fx.Activity(); !busy || got != step.want {
@@ -91,7 +89,7 @@ func TestTheActivityIsBounded(t *testing.T) {
 		fx.start(t)
 		fx.send(t, message("hello"))
 		fx.hearing(t)
-		fx.say(contracts.Event{T: eventwire.EventThinking, Text: strings.Repeat("a", timeline.MaxFieldBytes*3)})
+		fx.say(contracts.Event{Body: contracts.ThinkingEvent{Text: strings.Repeat("a", timeline.MaxFieldBytes*3)}})
 		if got, busy := fx.Activity(); !busy || len(got) > timeline.MaxFieldBytes {
 			t.Fatalf("activity holds %d bytes (%v), want at most %d", len(got), busy, timeline.MaxFieldBytes)
 		}
@@ -214,7 +212,7 @@ func TestAReplyIsShownBeforeTheTaskThatWaitsForItIsAnswered(t *testing.T) {
 		answered := make(chan string, 1)
 		early := false
 		fx.published = func(event contracts.Event) {
-			if event.T == eventwire.EventReply {
+			if event.Body.Type() == contracts.EventReply {
 				synctest.Wait()
 				early = len(answered) != 0
 			}

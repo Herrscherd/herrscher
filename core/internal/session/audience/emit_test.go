@@ -7,19 +7,18 @@ import (
 	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func TestAGatewayThatOnlyPostsReceivesFinalRepliesAlone(t *testing.T) {
 	gateway := &postingGateway{kind: "chat"}
 	audience := New("C0", Following{Gateways: []contracts.GatewaySet{{Gateway: gateway}}})
 	for _, event := range []contracts.Event{
-		{T: eventwire.EventHuman, Who: "alice", Text: "hi"},
-		{T: eventwire.EventStatus, Text: "Edit file.go"},
-		{T: eventwire.EventChunk, Text: "thinking"},
-		{T: eventwire.EventReset},
-		{T: eventwire.EventReply, Done: true},
-		{T: eventwire.EventReply, Text: "Pick:\n1) yes\n2) no", Done: true},
+		contracts.Event{Body: contracts.HumanEvent{Who: "alice", Text: "hi"}},
+		contracts.Event{Body: contracts.StatusTextEvent{Text: "Edit file.go"}},
+		contracts.Event{Body: contracts.ChunkEvent{Text: "thinking"}},
+		contracts.Event{Body: contracts.ResetEvent{}},
+		contracts.Event{Body: contracts.ReplyEvent{}},
+		contracts.Event{Body: contracts.ReplyEvent{Text: "Pick:\n1) yes\n2) no"}},
 	} {
 		audience.Emit(t.Context(), onlyRoom(audience), event)
 	}
@@ -34,7 +33,7 @@ func TestAGatewayThatOnlyPostsReceivesFinalRepliesAlone(t *testing.T) {
 func TestALongReplyIsPostedInSeveralMessages(t *testing.T) {
 	gateway := &postingGateway{kind: "chat"}
 	audience := New("", Following{Gateways: []contracts.GatewaySet{{Gateway: gateway}}})
-	audience.Emit(t.Context(), onlyRoom(audience), contracts.Event{T: eventwire.EventReply, Text: strings.Repeat("x", postLimit+50), Done: true})
+	audience.Emit(t.Context(), onlyRoom(audience), contracts.Event{Body: contracts.ReplyEvent{Text: strings.Repeat("x", postLimit+50)}})
 	if len(gateway.posted) != 2 {
 		t.Fatalf("posted %d messages, want 2", len(gateway.posted))
 	}
@@ -45,7 +44,7 @@ func TestAnEventGoesThroughTheRichestSinkOfTheGateway(t *testing.T) {
 	routed := &routedGateway{postingGateway: postingGateway{kind: "routed"}}
 	audience := New("C0", Following{Gateways: []contracts.GatewaySet{{Gateway: sink}, {Gateway: routed}}})
 	for _, room := range audience.Rooms(Stream) {
-		audience.Emit(t.Context(), room, contracts.Event{T: eventwire.EventReply, Text: "done", Done: true})
+		audience.Emit(t.Context(), room, contracts.Event{Body: contracts.ReplyEvent{Text: "done"}})
 	}
 	if len(sink.emitted) != 1 || len(sink.posted) != 0 {
 		t.Fatalf("the event sink received %d events and %d posts, want the event alone", len(sink.emitted), len(sink.posted))
@@ -73,7 +72,7 @@ func TestNothingIsShownToAReleasedGatewayUntilItFollowsAgain(t *testing.T) {
 
 func TestAnEventForAFollowerWithoutAGatewayIsNotRefused(t *testing.T) {
 	audience := New("", Following{Gateways: []contracts.GatewaySet{{Reader: &homeReader{}}}})
-	if !audience.Emit(t.Context(), onlyRoom(audience), contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}) {
+	if !audience.Emit(t.Context(), onlyRoom(audience), contracts.Event{Body: contracts.ReplyEvent{Text: "done"}}) {
 		t.Fatal("an event for a follower without a gateway is refused, want it shown nowhere")
 	}
 }
@@ -102,7 +101,7 @@ func TestAuthorIDReachesOnlyTheRoomOfItsGateway(t *testing.T) {
 	origin := &sinkGateway{postingGateway: postingGateway{kind: "chat"}}
 	other := &sinkGateway{postingGateway: postingGateway{kind: "forum"}}
 	audience := New("C0", Following{Gateways: []contracts.GatewaySet{{Gateway: origin}, {Gateway: other}}})
-	event := contracts.Event{T: eventwire.EventHuman, Who: "tester", AuthorID: "42", Origin: "chat"}
+	event := contracts.Event{Body: contracts.HumanEvent{Who: "tester", AuthorID: "42", Origin: "chat"}}
 	for _, room := range audience.Rooms(Stream) {
 		audience.Emit(t.Context(), room, event)
 	}

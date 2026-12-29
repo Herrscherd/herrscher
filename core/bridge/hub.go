@@ -10,7 +10,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/identity"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -62,7 +61,7 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 		defer close(events)
 		defer endHub()
 		scanErr <- conn.Scan(func(event contracts.Event) error {
-			if event.T == eventwire.EventInterrupt {
+			if event.Body.Type() == contracts.EventInterrupt {
 				ctrl.interrupt()
 				return nil
 			}

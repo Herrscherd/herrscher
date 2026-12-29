@@ -6,7 +6,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
@@ -26,14 +25,14 @@ func TestPreparedTurnPutsItsOriginOnTheBusAndTheUserEntry(t *testing.T) {
 		sink:    sessionSink{Transcript: func(e transcripts.Entry) error { entries = append(entries, e); return nil }},
 	})
 
-	agent.isLeftWithoutAnswer(t, d, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Origin: "passerelle", Text: "bonjour"}})
+	agent.isLeftWithoutAnswer(t, d, backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Who: "alice", Origin: "passerelle", Text: "bonjour"}}})
 
 	if len(entries) != 1 || entries[0].Role != "user" || entries[0].Origin != "passerelle" {
 		t.Fatalf("user entry = %+v, want role user with origin passerelle", entries)
 	}
 	var human []protocol.EventFrame
 	for _, e := range journal.CatchUp(protocol.EventCursor{Session: "s1", Since: new(uint64(journalTestBase))}, journal.Current()) {
-		if e.T == eventwire.EventHuman {
+		if e.Body.Type() == contracts.EventHuman {
 			human = append(human, e)
 		}
 	}

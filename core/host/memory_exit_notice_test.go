@@ -8,8 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -79,11 +77,11 @@ func TestABridgeThatFailsOnItsOwnKeepsTheExitedNotice(t *testing.T) {
 }
 
 func shellStarted(id, command string) contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: id, Tool: "Bash", State: contracts.ToolCallStarted, Command: command}}
+	return contracts.Event{Body: contracts.StatusToolEvent{ToolCall: contracts.ToolCall{ID: id, Tool: "Bash", State: contracts.ToolCallStarted, Command: command}}}
 }
 
 func shellFinished(id string) contracts.Event {
-	return contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: id, Tool: "Bash", State: contracts.ToolCallSucceeded}}
+	return contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: contracts.ToolCall{ID: id, Tool: "Bash", State: contracts.ToolCallSucceeded}}}
 }
 
 func ceilingOpenDuringShell(t *testing.T, events ...contracts.Event) contracts.Notice {
@@ -146,13 +144,13 @@ func TestACeilingNamesTheShellStillRunningWhenALaterOneFinished(t *testing.T) {
 }
 
 func TestACeilingDoesNotNameACommandOfATurnThatEnded(t *testing.T) {
-	reply := contracts.Event{T: eventwire.EventReply, Done: true}
+	reply := contracts.Event{Body: contracts.ReplyEvent{}}
 	notice := ceilingOpenDuringShell(t, shellStarted("c1", "go test ./..."), reply)
 	requireArgNames(t, notice, "Name")
 }
 
 func TestACallWithoutACommandDoesNotHideTheOpenShell(t *testing.T) {
-	plain := contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: "c2", Tool: "Read", State: contracts.ToolCallStarted}}
+	plain := contracts.Event{Body: contracts.StatusToolEvent{ToolCall: contracts.ToolCall{ID: "c2", Tool: "Read", State: contracts.ToolCallStarted}}}
 	notice := ceilingOpenDuringShell(t, shellStarted("c1", "go test ./..."), plain)
 	if args := requireArgNames(t, notice, "Name", "Command"); args["Command"] != "go test ./..." {
 		t.Fatalf("the ceiling names command %q, want the shell still running", args["Command"])

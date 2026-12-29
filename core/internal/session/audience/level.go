@@ -2,8 +2,6 @@ package audience
 
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 const (
@@ -34,7 +32,7 @@ func ClassOf(event contracts.Event) Class {
 }
 
 func isFinalReply(event contracts.Event) bool {
-	return event.T == eventwire.EventReply && event.Done
+	return event.Body.Type() == contracts.EventReply && event.Done
 }
 
 func admits(level string, class Class) bool {

@@ -10,7 +10,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
@@ -87,7 +86,7 @@ func (s *Server) carry(ctx context.Context, conn *control.Conn) {
 }
 
 func (s *Server) receive(ctx context.Context, conn *control.Conn, event contracts.Event) error {
-	if event.T == eventwire.EventApprovalAsk {
+	if event.Body.Type() == contracts.EventApprovalAsk {
 		go s.approvals.answer(ctx, conn, event.Value)
 		return nil
 	}

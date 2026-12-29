@@ -4,8 +4,6 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/outbox"
@@ -49,5 +47,5 @@ func (v *Voice) tellUnsent(ctx context.Context, room audience.Room, files []cont
 	if v.needs.Quiet.Active() {
 		return
 	}
-	v.needs.Delivery.Emit(ctx, room, contracts.Event{T: eventwire.EventStatus, Text: v.notices.Failed(files)})
+	v.needs.Delivery.Emit(ctx, room, contracts.Event{Body: contracts.StatusTextEvent{Text: v.notices.Failed(files)}})
 }

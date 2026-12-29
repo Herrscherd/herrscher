@@ -6,19 +6,18 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func timelineToolStart(id, tool, detail string, tokens int) contracts.Event {
 	call := contracts.ToolCall{ID: id, Tool: tool, Detail: detail, State: contracts.ToolCallStarted, At: time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)}
-	return contracts.Event{T: eventwire.EventStatus, Text: tool + " " + detail, ToolCall: &call, Tokens: tokens}
+	return contracts.Event{Body: contracts.StatusToolEvent{Text: tool + " " + detail, ToolCall: call, Spend: contracts.Spend{Tokens: tokens}}}
 }
 
 func timelineToolDone(id string, tokens int) contracts.Event {
 	call := contracts.ToolCall{ID: id, State: contracts.ToolCallSucceeded, At: time.Date(2026, 11, 22, 10, 0, 1, 0, time.UTC)}
-	return contracts.Event{T: eventwire.EventToolDone, ToolCall: &call, Tokens: tokens}
+	return contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: call, Spend: contracts.Spend{Tokens: tokens}}}
 }
 
 func TestEachTurnStartsItsToolTimelineFresh(t *testing.T) {
@@ -40,11 +39,11 @@ func TestEachTurnStartsItsToolTimelineFresh(t *testing.T) {
 		<-toBridge
 		fromBridge <- timelineToolStart("a", "read", "env.go", 4)
 		fromBridge <- timelineToolDone("a", 9)
-		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "first", Done: true, Tokens: 9}
+		fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "first", Spend: contracts.Spend{Tokens: 9}}}
 		<-toBridge
 		fromBridge <- timelineToolStart("a", "grep", "TODO", 12)
 		fromBridge <- timelineToolDone("a", 20)
-		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "second", Done: true, Tokens: 20}
+		fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "second", Spend: contracts.Spend{Tokens: 20}}}
 	}()
 
 	if reply, err := d.Backlog.Ask(ctx, backlog.Seed{Task: "first task", TurnID: "turn-1"}); err != nil || reply != "first" {

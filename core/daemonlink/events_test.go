@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/daemonlink"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
@@ -43,7 +42,7 @@ func nextEvent(t *testing.T, stream <-chan daemonlink.Event) (daemonlink.Event, 
 }
 
 func writeFrame(w io.Writer, session, text string) {
-	obs.LogCleanup(json.NewEncoder(w).Encode(protocol.EventFrame{Protocol: protocol.Version, Session: session, Event: contracts.Event{T: eventwire.EventReply, Text: text}}))
+	obs.LogCleanup(json.NewEncoder(w).Encode(protocol.EventFrame{Protocol: protocol.Version, Session: session, Event: contracts.Event{Body: contracts.ReplyEvent{Text: text}}}))
 }
 
 func TestSubscribeStreamsTaggedEventsAcrossAnUnreadableLine(t *testing.T) {

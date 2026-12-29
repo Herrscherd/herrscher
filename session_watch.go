@@ -20,7 +20,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/daemonclient"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/errortext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/statedir"
 	"github.com/Herrscherd/herrscher/core/timeline"
@@ -222,13 +221,13 @@ func (f *sessionFollow) takeOvertaking(event *daemonlink.Event) error {
 }
 
 func (f *sessionFollow) take(event *daemonlink.Event) (followStep, error) {
-	if event.T == eventwire.EventGap && event.Value == eventwire.GapDropped {
+	if event.Body.Type() == contracts.EventGap && event.Value == contracts.GapDropped {
 		return stepResume, nil
 	}
 	if event.Session != f.cursor.Session {
 		return stepContinue, nil
 	}
-	if event.T == eventwire.EventGap || event.T == eventwire.EventCaughtUp {
+	if event.Body.Type() == contracts.EventGap || event.Body.Type() == contracts.EventCaughtUp {
 		return stepContinue, f.view.show(event)
 	}
 	if event.Coordination != nil {
@@ -245,10 +244,10 @@ func (f *sessionFollow) take(event *daemonlink.Event) (followStep, error) {
 	if f.hides(event) {
 		return stepContinue, nil
 	}
-	if event.T != eventwire.EventClosed {
+	if event.Body.Type() != contracts.EventClosed {
 		return stepContinue, f.view.show(event)
 	}
-	if event.Value == eventwire.ClosedRenamed && event.Text != "" {
+	if event.Value == contracts.ClosedRenamed && event.Text != "" {
 		f.cursor.Session = event.Text
 		return stepContinue, f.view.show(event)
 	}
@@ -289,40 +288,40 @@ func (p *watchView) render(event *daemonlink.Event) error {
 		return err
 	}
 	switch event.T {
-	case eventwire.EventHuman:
+	case contracts.EventHuman:
 		p.streamed = false
 		return p.line(clitext.SessionWatchHuman, clitext.Params{clitext.ParamName: event.Who, clitext.ParamMessage: event.Text})
-	case eventwire.EventChunk:
+	case contracts.EventChunk:
 		p.streamed = true
 		p.midLine = !strings.HasSuffix(event.Text, "\n")
 		_, err := io.WriteString(p.out, event.Text)
 		return err
-	case eventwire.EventStatus:
+	case contracts.EventStatus:
 		if event.Text == "" {
 			return nil
 		}
 		return p.line(clitext.SessionWatchStatus, clitext.Params{clitext.ParamMessage: event.Text})
-	case eventwire.EventSubagent:
+	case contracts.EventSubagent:
 		if event.Subagent == nil {
 			return nil
 		}
 		return p.line(clitext.SessionWatchSubagent, clitext.Params{clitext.ParamName: event.Subagent.Name, clitext.ParamState: event.Subagent.State})
-	case eventwire.EventNotice, eventwire.EventProject:
+	case contracts.EventNotice, contracts.EventProject:
 		if event.Notice == nil {
 			return nil
 		}
 		return p.line(clitext.SessionWatchNotice, clitext.Params{clitext.ParamMessage: clitext.RenderNotice(p.lang, *event.Notice)})
-	case eventwire.EventBackendNotice:
+	case contracts.EventBackendNotice:
 		return p.line(clitext.SessionWatchNotice, clitext.Params{clitext.ParamMessage: event.Text})
-	case eventwire.EventReply:
+	case contracts.EventReply:
 		return p.reply(event)
-	case eventwire.EventAbandoned:
+	case contracts.EventAbandoned:
 		return p.line(clitext.SessionWatchAbandoned, nil)
-	case eventwire.EventClosed:
+	case contracts.EventClosed:
 		return p.closed(event)
-	case eventwire.EventGap:
+	case contracts.EventGap:
 		return p.line(clitext.SessionWatchGap, nil)
-	case eventwire.EventCaughtUp:
+	case contracts.EventCaughtUp:
 		return p.caughtUp(event)
 	}
 	return nil
@@ -352,7 +351,7 @@ func (p *watchView) printCalls(calls []timeline.Call) error {
 }
 
 func (p *watchView) closed(event *daemonlink.Event) error {
-	if event.Value == eventwire.ClosedRenamed {
+	if event.Value == contracts.ClosedRenamed {
 		return p.line(clitext.SessionWatchRenamed, clitext.Params{clitext.ParamName: event.Session, clitext.ParamTo: event.Text})
 	}
 	return p.line(clitext.SessionWatchClosed, clitext.Params{clitext.ParamName: event.Session})
@@ -360,9 +359,9 @@ func (p *watchView) closed(event *daemonlink.Event) error {
 
 func (p *watchView) caughtUp(event *daemonlink.Event) error {
 	switch event.Value {
-	case eventwire.CaughtUpIdle:
+	case contracts.CaughtUpIdle:
 		return p.line(clitext.SessionWatchIdle, clitext.Params{clitext.ParamName: event.Session})
-	case eventwire.CaughtUpEmpty:
+	case contracts.CaughtUpEmpty:
 		return p.line(clitext.SessionWatchEmpty, clitext.Params{clitext.ParamName: event.Session})
 	}
 	return nil

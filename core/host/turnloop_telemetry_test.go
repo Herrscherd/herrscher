@@ -21,8 +21,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
@@ -123,9 +121,9 @@ func TestCompletedTurnIsExportedWithUsageAndTools(t *testing.T) {
 	d, agent := telemetryDriver(exporter, banyanTerms)
 	agent.answers(
 		t, d, inputFrame("question"),
-		contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: "c1", Tool: "read", State: contracts.ToolCallStarted, At: time.Now()}},
-		contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: "c1", State: contracts.ToolCallSucceeded, At: time.Now()}},
-		contracts.Event{T: eventwire.EventReply, Text: "done", Done: true, TokensIn: 120, Tokens: 45, CacheRead: 900, CacheCreate: 30},
+		contracts.Event{Body: contracts.StatusToolEvent{ToolCall: contracts.ToolCall{ID: "c1", Tool: "read", State: contracts.ToolCallStarted, At: time.Now()}}},
+		contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: contracts.ToolCall{ID: "c1", State: contracts.ToolCallSucceeded, At: time.Now()}}},
+		contracts.Event{Body: contracts.ReplyEvent{Text: "done", Spend: contracts.Spend{TokensIn: 120, Tokens: 45, CacheRead: 900, CacheCreate: 30}}},
 	)
 	flushTelemetry(t, exporter)
 
@@ -157,7 +155,7 @@ func TestAbandonedTurnIsExportedAsErrorWithItsType(t *testing.T) {
 func TestFailedTurnIsExportedAsErrorWithItsFixedType(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
 	d, agent := telemetryDriver(exporter, banyanTerms)
-	agent.answers(t, d, inputFrame("question"), contracts.Event{T: eventwire.EventReply, Text: "partial", Done: true, Outcome: contracts.TurnFailed})
+	agent.answers(t, d, inputFrame("question"), contracts.Event{Body: contracts.ReplyEvent{Text: "partial", Outcome: contracts.TurnFailed}})
 	flushTelemetry(t, exporter)
 
 	turn := collector.named(t, "invoke_agent alpha")
@@ -172,7 +170,7 @@ func TestFailedTurnIsExportedAsErrorWithItsFixedType(t *testing.T) {
 func TestInterruptedTurnIsExportedWithItsOutcomeNotAsError(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
 	d, agent := telemetryDriver(exporter, banyanTerms)
-	agent.answers(t, d, inputFrame("question"), contracts.Event{T: eventwire.EventReply, Text: "stopped", Done: true, Outcome: contracts.TurnInterrupted})
+	agent.answers(t, d, inputFrame("question"), contracts.Event{Body: contracts.ReplyEvent{Text: "stopped", Outcome: contracts.TurnInterrupted}})
 	flushTelemetry(t, exporter)
 
 	turn := collector.named(t, "invoke_agent alpha")

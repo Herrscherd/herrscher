@@ -14,7 +14,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
@@ -196,11 +195,11 @@ func everyVerb() []verbCall {
 }
 
 func status(text string) contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, Text: text}
+	return contracts.Event{Body: contracts.StatusTextEvent{Text: text}}
 }
 
 func outcome(event contracts.CoordinationEvent) contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, Coordination: &event}
+	return contracts.Event{Body: contracts.StatusCoordinationEvent{Coordination: event}}
 }
 
 func eventsJSON(t *testing.T, events []contracts.Event) string {

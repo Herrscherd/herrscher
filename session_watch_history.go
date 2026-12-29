@@ -1,6 +1,7 @@
 package main
 
 import (
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,7 +13,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/sessionturns"
 )
@@ -171,11 +171,11 @@ func (f *sessionFollow) hide(turnID string) {
 }
 
 func (f *sessionFollow) hides(event *daemonlink.Event) bool {
-	if event.T == eventwire.EventHuman {
+	if event.Body.Type() == contracts.EventHuman {
 		f.muteUntagged = false
 	}
 	if event.TurnID == "" {
-		return f.muteUntagged && event.T != eventwire.EventClosed
+		return f.muteUntagged && event.Body.Type() != contracts.EventClosed
 	}
 	return f.hidden[event.TurnID]
 }

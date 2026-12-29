@@ -8,7 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/turnsummary"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
@@ -31,9 +30,9 @@ func runHubTurnsCtl(ctx context.Context, events <-chan contracts.Event, sink con
 				return
 			}
 			switch event.T {
-			case eventwire.EventLanguage:
+			case contracts.EventLanguage:
 				lang = languageOf(event.Value)
-			case eventwire.EventPick:
+			case contracts.EventPick:
 				runPick(ctx, sink, backend, event.Value, event.TurnID)
 			default:
 				if err := router.route(ctx, event, lang); err != nil {
@@ -162,7 +161,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	turn.emitFiles(ctx, sink)
 	out = withSkillNotice(aff.log, finishTurnReply(ctx, orch, eng, strings.TrimSpace(out), opened), aff.skillErr, lang)
 	summary := mark.Finish(ctx, time.Now(), calls.tests.Verdict(err == nil && !ctrl.wasInterrupted()))
-	sink.Emit(contracts.Event{T: eventwire.EventReply, Text: out, Done: true, Outcome: turnOutcome(ctrl, failure), Cost: usage.Cost, Tokens: usage.Output, TokensIn: usage.Input, CacheRead: usage.CacheRead, CacheCreate: usage.CacheCreate, Injected: injected.sizesWithKeys(), Resume: resumeToken(backend), Project: settledProject, Summary: &summary})
+	sink.Emit(contracts.Event{Body: contracts.ReplyEvent{Text: out, Outcome: turnOutcome(ctrl, failure), Injected: injected.sizesWithKeys(), Resume: resumeToken(backend), Project: settledProject, Summary: &summary, Spend: contracts.Spend{Cost: usage.Cost, Tokens: usage.Output, TokensIn: usage.Input, CacheRead: usage.CacheRead, CacheCreate: usage.CacheCreate}}})
 	recordOpenings(ctx, aff, event, opened)
 	observeTurn(ctx, aff.log, orch, &prompt, out)
 	return failure
@@ -179,7 +178,7 @@ func observeTurn(ctx context.Context, log *slog.Logger, orch contracts.Orchestra
 
 func refuseBudget(log *slog.Logger, sink contracts.EventSink, event contracts.Event, refusal error, aff affordances, lang i18n.Language) error {
 	log.Warn("turn refused: a budget cannot be used", "err", refusal)
-	turnEventSink{EventSink: sink, identity: event}.Emit(contracts.Event{T: eventwire.EventReply, Text: budgetRefusalText(refusal, aff.messages, lang), Done: true, Outcome: contracts.TurnFailed})
+	turnEventSink{EventSink: sink, identity: event}.Emit(contracts.Event{Body: contracts.ReplyEvent{Text: budgetRefusalText(refusal, aff.messages, lang), Outcome: contracts.TurnFailed}})
 	return nil
 }
 
@@ -212,7 +211,7 @@ func runPick(ctx context.Context, sink contracts.EventSink, backend contracts.Ba
 	if err != nil {
 		out = errPrefix + err.Error()
 	}
-	sink.Emit(contracts.Event{T: eventwire.EventReply, Text: strings.TrimSpace(out), Done: true, TurnID: turnID})
+	sink.Emit(contracts.Event{TurnID: turnID, Body: contracts.ReplyEvent{Text: strings.TrimSpace(out)}})
 }
 
 func languageOf(tag string) i18n.Language {

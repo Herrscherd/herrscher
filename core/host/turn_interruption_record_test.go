@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
@@ -20,7 +19,7 @@ func finishTurn(t *testing.T, sink sessionSink, text string, outcome contracts.T
 	d := testDriver(driverNeeds{name: "main", link: agent.link(), gate: noBudgetGate{}, sink: sink})
 	question := inputFrame("question")
 	question.Event.TurnID = "turn-1"
-	agent.answers(t, d, question, contracts.Event{T: eventwire.EventReply, Text: text, Done: true, Outcome: outcome})
+	agent.answers(t, d, question, contracts.Event{Body: contracts.ReplyEvent{Text: text, Outcome: outcome}})
 }
 
 func TestInterruptedTurnWithoutOutputRecordsTheInterruption(t *testing.T) {

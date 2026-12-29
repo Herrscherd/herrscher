@@ -11,7 +11,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
@@ -95,7 +94,7 @@ func TestCompactQueuesACompactionWithItsInstruction(t *testing.T) {
 		t.Fatal(err)
 	}
 	queued, _ := api.session.Backlog.Next()
-	if queued.Event.T != eventwire.EventCompactNow || queued.Origin.Gateway != "terminal" {
+	if queued.Event.Body.Type() != contracts.EventCompactNow || queued.Origin.Gateway != "terminal" {
 		t.Fatalf("queued %q from %q, want a compaction from the terminal", queued.Event.T, queued.Origin.Gateway)
 	}
 	api.session.Compaction.Manual(t.Context())

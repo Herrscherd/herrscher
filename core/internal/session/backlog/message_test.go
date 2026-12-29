@@ -1,12 +1,11 @@
 package backlog
 
 import (
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"errors"
 	"slices"
 	"testing"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
@@ -61,7 +60,7 @@ func TestAKeptTurnIsDroppedByItsIdentifier(t *testing.T) {
 		t.Fatalf("drop: %v", err)
 	}
 	expectTexts(t, "kept", fx.store.texts())
-	expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned), "kept")
+	expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned), "kept")
 	if err := fx.Drop(t.Context(), id); !errors.Is(err, turnqueue.ErrNotWaiting) {
 		t.Fatalf("second drop = %v, want ErrNotWaiting", err)
 	}
@@ -83,12 +82,12 @@ func TestADropTheStoreRefusesChangesNothing(t *testing.T) {
 			if still := onlyMessage(t, fx); still.ID != id {
 				t.Fatalf("the message waits as %q, want %q", still.ID, id)
 			}
-			expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned))
+			expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned))
 			fx.store.refuseDrop = false
 			if err := fx.Drop(t.Context(), id); err != nil {
 				t.Fatalf("drop once the store works: %v", err)
 			}
-			expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned), "hello")
+			expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned), "hello")
 		})
 	}
 }
@@ -102,7 +101,7 @@ func TestATurnBeingRelaunchedCannotBeDropped(t *testing.T) {
 		t.Fatalf("drop = %v, want ErrNotWaiting", err)
 	}
 	expectTexts(t, "kept", fx.store.texts(), "hello")
-	expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned))
+	expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned))
 }
 
 func TestTheEditOfARelaunchedTurnSurvivesARestart(t *testing.T) {

@@ -8,7 +8,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
@@ -81,29 +80,29 @@ func (e *SettingsError) Notice() contracts.Notice {
 func knownReason(err error) (string, bool) {
 	switch {
 	case errors.Is(err, bridgelink.ErrGone):
-		return eventwire.CompactReasonBridgeGone, true
+		return contracts.CompactReasonBridgeGone, true
 	case errors.Is(err, ErrNoFactory):
-		return eventwire.CompactReasonNoCompactorFactory, true
+		return contracts.CompactReasonNoCompactorFactory, true
 	case errors.Is(err, ErrNilCompactor):
-		return eventwire.CompactReasonNilCompactor, true
+		return contracts.CompactReasonNilCompactor, true
 	case errors.Is(err, ErrNoPlugin):
-		return eventwire.CompactReasonNoCompactorPlugin, true
+		return contracts.CompactReasonNoCompactorPlugin, true
 	case errors.Is(err, historywire.ErrNoHistoryEditor):
-		return eventwire.CompactReasonNoHistoryPort, true
+		return contracts.CompactReasonNoHistoryPort, true
 	case errors.Is(err, bridgecall.ErrHistoryTimeout):
-		return eventwire.CompactReasonHistoryTimeout, true
+		return contracts.CompactReasonHistoryTimeout, true
 	case errors.Is(err, bridgecall.ErrCompactionTimeout):
-		return eventwire.CompactReasonCompactionTimeout, true
+		return contracts.CompactReasonCompactionTimeout, true
 	case errors.Is(err, bridgelink.ErrFull):
-		return eventwire.CompactReasonTurnQueueFull, true
+		return contracts.CompactReasonTurnQueueFull, true
 	case errors.Is(err, bridgelink.ErrFullAfterSend):
-		return eventwire.CompactReasonTurnQueueFullAfterSend, true
+		return contracts.CompactReasonTurnQueueFullAfterSend, true
 	case errors.Is(err, bridgelink.ErrStopped):
-		return eventwire.CompactReasonDemuxStopped, true
+		return contracts.CompactReasonDemuxStopped, true
 	case errors.Is(err, historywire.ErrHistoryTooLarge):
-		return eventwire.CompactReasonHistoryTooLarge, true
+		return contracts.CompactReasonHistoryTooLarge, true
 	case errors.Is(err, bridgecall.ErrTooManyEdits):
-		return eventwire.CompactReasonTooManyEdits, true
+		return contracts.CompactReasonTooManyEdits, true
 	}
 	return "", false
 }

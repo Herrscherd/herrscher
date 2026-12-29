@@ -3,8 +3,6 @@ package eventjournal
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -88,7 +86,7 @@ func (e *ringEntry) holds(after, upTo uint64) bool {
 }
 
 func (e *ringEntry) absorbs(next contracts.Event) bool {
-	return e.T == eventwire.EventChunk && next.T == eventwire.EventChunk &&
+	return e.Body.Type() == contracts.EventChunk && next.Body.Type() == contracts.EventChunk &&
 		e.Who == next.Who && e.TurnID == next.TurnID &&
 		len(e.Text)+len(next.Text) <= chunkBytes && len(e.marks) < chunkMarks
 }
@@ -108,7 +106,7 @@ func (r *sessionRing) add(stamped protocol.EventFrame) {
 		r.bytes += len(stamped.Text)
 	} else {
 		entry := ringEntry{EventFrame: stamped}
-		if stamped.T == eventwire.EventChunk {
+		if stamped.Body.Type() == contracts.EventChunk {
 			entry.marks = []chunkMark{{seq: stamped.Seq, end: len(stamped.Text)}}
 		}
 		r.entries = append(r.entries, entry)
@@ -149,7 +147,7 @@ func (r *sessionRing) between(after, upTo uint64) []protocol.EventFrame {
 func (r *sessionRing) turnStart(upTo uint64) int {
 	start := 0
 	for idx := range r.entries {
-		if r.entries[idx].T == eventwire.EventHuman && r.entries[idx].Seq <= upTo {
+		if r.entries[idx].Body.Type() == contracts.EventHuman && r.entries[idx].Seq <= upTo {
 			start = idx
 		}
 	}

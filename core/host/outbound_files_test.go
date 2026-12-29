@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
@@ -33,7 +32,7 @@ func TestATurnSendsItsFilesToAGatewayThatTakesThem(t *testing.T) {
 	gateway := &fileTakingGateway{}
 	d, capture := newCapturedDriver([]contracts.Gateway{gateway}, root)
 
-	tapped, _ := capture.complete(t, d, contracts.Conversation{}, contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, turnFrame(t, root))
+	tapped, _ := capture.complete(t, d, contracts.Conversation{}, contracts.Event{Body: contracts.ReplyEvent{Text: "hello"}}, turnFrame(t, root))
 
 	if !slices.Equal(gateway.names, []string{"a.png"}) || tapped.Text != "hello" {
 		t.Fatalf("the gateway took %q under the reply %q, want a.png under the bare reply", gateway.names, tapped.Text)

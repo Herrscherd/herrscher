@@ -12,14 +12,13 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 func TestMarshalSessionEvent(t *testing.T) {
 	line, err := frameLine(protocol.EventFrame{Session: "sess-1", Event: contracts.Event{
-		T: eventwire.EventThinking, Who: "seed", Text: "je réfléchis", Value: "", Done: false, Cost: 0,
+		T: contracts.EventThinking, Who: "seed", Text: "je réfléchis", Value: "", Done: false, Cost: 0,
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +37,7 @@ func TestMarshalSessionEvent(t *testing.T) {
 	if err := json.Unmarshal(line, &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Session != "sess-1" || got.T != eventwire.EventThinking || got.Who != "seed" || got.Text != "je réfléchis" {
+	if got.Session != "sess-1" || got.Body.Type() != contracts.EventThinking || got.Who != "seed" || got.Text != "je réfléchis" {
 		t.Fatalf("wire event = %+v", got)
 	}
 }
@@ -51,7 +50,7 @@ func TestEventSocketPublishReachesSubscriber(t *testing.T) {
 		defer obs.CloseRead(client)
 		es.Attach(server, func() {})
 
-		es.Publish("sess-1", contracts.Event{T: eventwire.EventChunk, Text: "hello"})
+		es.Publish("sess-1", contracts.Event{Body: contracts.ChunkEvent{Text: "hello"}})
 
 		line, err := bufio.NewReader(client).ReadString('\n')
 		if err != nil {
@@ -65,7 +64,7 @@ func TestEventSocketPublishReachesSubscriber(t *testing.T) {
 		if err := json.Unmarshal([]byte(line), &got); err != nil {
 			t.Fatalf("unmarshal %q: %v", line, err)
 		}
-		if got.Session != "sess-1" || got.T != eventwire.EventChunk || got.Text != "hello" {
+		if got.Session != "sess-1" || got.Body.Type() != contracts.EventChunk || got.Text != "hello" {
 			t.Fatalf("received %+v", got)
 		}
 	})
@@ -73,11 +72,11 @@ func TestEventSocketPublishReachesSubscriber(t *testing.T) {
 
 func TestPublishNilSocketNoop(_ *testing.T) {
 	var es *Socket
-	es.Publish("s", contracts.Event{T: eventwire.EventChunk})
+	es.Publish("s", contracts.Event{Body: contracts.ChunkEvent{}})
 }
 
 func TestMarshalWireEventWritesAtMsOnlyWhenStamped(t *testing.T) {
-	stamped, err := frameLine(protocol.EventFrame{Session: "s1", Seq: 3, Event: contracts.Event{T: eventwire.EventHuman, Text: "q", AtMillis: 1795000000123}})
+	stamped, err := frameLine(protocol.EventFrame{Session: "s1", Seq: 3, Event: contracts.Event{AtMillis: 1795000000123, Body: contracts.HumanEvent{Text: "q"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +84,7 @@ func TestMarshalWireEventWritesAtMsOnlyWhenStamped(t *testing.T) {
 		t.Fatalf("stamped line = %s, want the at_ms key with the publication instant", stamped)
 	}
 
-	unstamped, err := frameLine(protocol.EventFrame{Session: "s1", Seq: 4, Event: contracts.Event{T: eventwire.EventHuman, Text: "q"}})
+	unstamped, err := frameLine(protocol.EventFrame{Session: "s1", Seq: 4, Event: contracts.Event{Body: contracts.HumanEvent{Text: "q"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +94,7 @@ func TestMarshalWireEventWritesAtMsOnlyWhenStamped(t *testing.T) {
 }
 
 func TestEveryEventFrameCarriesTheProtocolVersion(t *testing.T) {
-	line, err := frameLine(protocol.EventFrame{Session: "s1", Event: contracts.Event{T: eventwire.EventChunk, Text: "hi"}})
+	line, err := frameLine(protocol.EventFrame{Session: "s1", Event: contracts.Event{Body: contracts.ChunkEvent{Text: "hi"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

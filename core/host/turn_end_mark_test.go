@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/record"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -29,7 +28,7 @@ func completeTurnThenCrash(t *testing.T, text string) (*hub, *state.State, strin
 		gate: noBudgetGate{},
 		sink: sink,
 	})
-	agent.answers(t, d, inputFrame("question"), contracts.Event{T: eventwire.EventReply, Text: text, Done: true})
+	agent.answers(t, d, inputFrame("question"), contracts.Event{Body: contracts.ReplyEvent{Text: text}})
 	return h, st, partDir
 }
 

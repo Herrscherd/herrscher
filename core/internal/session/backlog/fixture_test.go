@@ -14,7 +14,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
@@ -198,7 +197,7 @@ func (fx *fixture) keepRefusedTurns(t *testing.T, reason pause.Reason, texts ...
 }
 
 func input(text string) Item {
-	return Item{Event: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: text}}
+	return Item{Event: contracts.Event{Body: contracts.InputEvent{Who: "leo", Text: text}}}
 }
 
 func mustSend(t *testing.T, fx *fixture, items ...Item) {

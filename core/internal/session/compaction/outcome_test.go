@@ -10,7 +10,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
@@ -22,18 +21,18 @@ func TestEachKnownFailureHasItsReasonAndItsHealthText(t *testing.T) {
 		err    error
 		reason string
 	}{
-		{err: bridgelink.ErrGone, reason: eventwire.CompactReasonBridgeGone},
-		{err: bridgelink.ErrFull, reason: eventwire.CompactReasonTurnQueueFull},
-		{err: bridgelink.ErrFullAfterSend, reason: eventwire.CompactReasonTurnQueueFullAfterSend},
-		{err: bridgelink.ErrStopped, reason: eventwire.CompactReasonDemuxStopped},
-		{err: ErrNoFactory, reason: eventwire.CompactReasonNoCompactorFactory},
-		{err: ErrNilCompactor, reason: eventwire.CompactReasonNilCompactor},
-		{err: ErrNoPlugin, reason: eventwire.CompactReasonNoCompactorPlugin},
-		{err: historywire.ErrNoHistoryEditor, reason: eventwire.CompactReasonNoHistoryPort},
-		{err: historywire.ErrHistoryTooLarge, reason: eventwire.CompactReasonHistoryTooLarge},
-		{err: fmt.Errorf("%w: %w", bridgecall.ErrHistoryTimeout, context.DeadlineExceeded), reason: eventwire.CompactReasonHistoryTimeout},
-		{err: fmt.Errorf("%w: %w", bridgecall.ErrCompactionTimeout, context.DeadlineExceeded), reason: eventwire.CompactReasonCompactionTimeout},
-		{err: bridgecall.ErrTooManyEdits, reason: eventwire.CompactReasonTooManyEdits},
+		{err: bridgelink.ErrGone, reason: contracts.CompactReasonBridgeGone},
+		{err: bridgelink.ErrFull, reason: contracts.CompactReasonTurnQueueFull},
+		{err: bridgelink.ErrFullAfterSend, reason: contracts.CompactReasonTurnQueueFullAfterSend},
+		{err: bridgelink.ErrStopped, reason: contracts.CompactReasonDemuxStopped},
+		{err: ErrNoFactory, reason: contracts.CompactReasonNoCompactorFactory},
+		{err: ErrNilCompactor, reason: contracts.CompactReasonNilCompactor},
+		{err: ErrNoPlugin, reason: contracts.CompactReasonNoCompactorPlugin},
+		{err: historywire.ErrNoHistoryEditor, reason: contracts.CompactReasonNoHistoryPort},
+		{err: historywire.ErrHistoryTooLarge, reason: contracts.CompactReasonHistoryTooLarge},
+		{err: fmt.Errorf("%w: %w", bridgecall.ErrHistoryTimeout, context.DeadlineExceeded), reason: contracts.CompactReasonHistoryTimeout},
+		{err: fmt.Errorf("%w: %w", bridgecall.ErrCompactionTimeout, context.DeadlineExceeded), reason: contracts.CompactReasonCompactionTimeout},
+		{err: bridgecall.ErrTooManyEdits, reason: contracts.CompactReasonTooManyEdits},
 	}
 	for _, tc := range tests {
 		t.Run(tc.reason, func(t *testing.T) {
@@ -54,7 +53,7 @@ func TestAFailureNobodyKnowsIsLoggedAndNotShown(t *testing.T) {
 	fixture.needs.Log = logger
 	fixture.Manual(t.Context())
 	failure, payload := fixture.onlyFailure(t)
-	if payload.Reason != eventwire.CompactReasonUnknown || failure.Notice != nil || strings.Contains(failure.Event.Value, "private") {
+	if payload.Reason != contracts.CompactReasonUnknown || failure.Notice != nil || strings.Contains(failure.Event.Value, "private") {
 		t.Fatalf("failure = %+v, want an unknown reason without the raw error", failure)
 	}
 	if !strings.Contains(log.String(), "a private reason") {
@@ -66,8 +65,8 @@ func TestTheBareFailureSaysOnlyThatItFailed(t *testing.T) {
 	fixture := newRunnerFixture(t, settingsOf(80), failing(bridgelink.ErrGone))
 	fixture.Manual(t.Context())
 	failure, payload := fixture.onlyFailure(t)
-	if payload.Reason != eventwire.CompactReasonBridgeGone {
-		t.Fatalf("reason = %q, want %q", payload.Reason, eventwire.CompactReasonBridgeGone)
+	if payload.Reason != contracts.CompactReasonBridgeGone {
+		t.Fatalf("reason = %q, want %q", payload.Reason, contracts.CompactReasonBridgeGone)
 	}
 	bare, err := eventwire.DecodeCompactionFailure(failure.Bare.Value)
 	if err != nil {
@@ -98,7 +97,7 @@ func TestAFailureWhoseNoticeDoesNotRenderKeepsItsReason(t *testing.T) {
 	fixture := newRunnerFixture(t, settingsOf(80), failing(invalidArgsNoticeError{cause: bridgelink.ErrGone}))
 	fixture.Manual(t.Context())
 	failure, payload := fixture.onlyFailure(t)
-	if failure.Notice != nil || payload.Notice != nil || payload.Reason != eventwire.CompactReasonBridgeGone {
+	if failure.Notice != nil || payload.Notice != nil || payload.Reason != contracts.CompactReasonBridgeGone {
 		t.Fatalf("failure = %+v with %+v, want the reason of its cause", failure, payload)
 	}
 }
@@ -176,7 +175,7 @@ func TestTheProgressOfAStageIsSaid(t *testing.T) {
 	report := fixture.progress(t.Context())
 	report(contracts.BackendEvent{})
 	report(contracts.BackendEvent{Detail: "reading"})
-	if said := fixture.voice.of(eventwire.EventStatus); len(said) != 1 || said[0].Text != "reading" {
+	if said := fixture.voice.of(contracts.EventStatus); len(said) != 1 || said[0].Text != "reading" {
 		t.Fatalf("status events = %+v, want the one with a detail", said)
 	}
 }

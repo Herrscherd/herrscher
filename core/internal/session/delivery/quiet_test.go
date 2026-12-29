@@ -5,8 +5,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func TestQuietHoursHoldCompactionNoticesOnTheGateway(t *testing.T) {
@@ -26,7 +24,7 @@ func TestQuietHoursHoldRelayedNoticesOnTheGateway(t *testing.T) {
 	driver, _ := quietDelivery(gateway)
 	notice := accountNotice()
 
-	driver.Relay(t.Context(), contracts.Event{T: eventwire.EventProject, Notice: &notice})
+	driver.Relay(t.Context(), contracts.Event{Body: contracts.ProjectEvent{Notice: &notice}})
 	driver.Show(t.Context(), <-driver.relays, false)
 	if len(gateway.events) != 1 || gateway.events[0].Notice != nil || gateway.events[0].Text != "" {
 		t.Fatalf("during the quiet hours the gateway got %+v, want the state without the notice", gateway.events)
@@ -49,7 +47,7 @@ func TestQuietHoursHoldARelayedNoticeQueuedBeforeThem(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	driver, _ := quietDelivery(gateway)
 	notice := accountNotice()
-	driver.Show(t.Context(), Relay{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, bypassElsewhere: true}, false)
+	driver.Show(t.Context(), Relay{room: roomAt(0, gateway), event: contracts.Event{Body: contracts.ProjectEvent{Notice: &notice}}, bypassElsewhere: true}, false)
 	if len(gateway.events) != 1 || gateway.events[0].Notice != nil || gateway.events[0].Text != "" {
 		t.Fatalf("a relayed notice queued before the window reached the gateway during it as %v, want the state without the notice", gateway.events)
 	}
@@ -64,7 +62,7 @@ func TestQuietHoursHoldAFallbackRelayCarryingANotice(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	driver.Show(t.Context(), Relay{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventCompactionFailed, Value: failed}, bypassElsewhere: true, notice: &notice}, false)
+	driver.Show(t.Context(), Relay{room: roomAt(0, gateway), event: contracts.Event{T: contracts.EventCompactionFailed, Value: failed}, bypassElsewhere: true, notice: &notice}, false)
 
 	if len(gateway.events) != 1 {
 		t.Fatalf("a fallback relay carrying a notice reached the gateway %d times during the quiet hours, want its state once", len(gateway.events))
@@ -88,7 +86,7 @@ func TestQuietHoursHoldTheNoticeOfACompactedFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	driver.Show(t.Context(), Relay{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventCompactionDone, Value: compacted, Tokens: 3}, bypassElsewhere: true, notice: &notice}, false)
+	driver.Show(t.Context(), Relay{room: roomAt(0, gateway), event: contracts.Event{T: contracts.EventCompactionDone, Value: compacted, Tokens: 3}, bypassElsewhere: true, notice: &notice}, false)
 
 	if len(gateway.events) != 1 {
 		t.Fatalf("a compacted fallback reached the gateway %d times during the quiet hours, want its state once", len(gateway.events))

@@ -13,7 +13,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
@@ -248,14 +247,14 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 	}
 
 	opened := awaitOneShotEvent(t, events)
-	if opened.T != eventwire.EventApproval || opened.Value != pending[0].ID {
+	if opened.Body.Type() != contracts.EventApproval || opened.Value != pending[0].ID {
 		t.Fatalf("the one-shot approval event = %+v, want approval %s on seed", opened, pending[0].ID)
 	}
-	if subject := awaitOneShotEvent(t, events); subject.T != eventwire.EventApprovalSubject {
+	if subject := awaitOneShotEvent(t, events); subject.Body.Type() != contracts.EventApprovalSubject {
 		t.Fatalf("the second one-shot event = %+v, want the subject", subject)
 	}
 	answer := awaitOneShotEvent(t, events)
-	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending[0].ID || answer.Text != approval.Allow.String() {
+	if answer.Body.Type() != contracts.EventApprovalAnswered || answer.Value != pending[0].ID || answer.Text != approval.Allow.String() {
 		t.Fatalf("the last one-shot event = %+v, want allow for %s", answer, pending[0].ID)
 	}
 }

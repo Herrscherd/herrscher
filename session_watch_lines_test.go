@@ -9,7 +9,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func TestFollowSessionPrintsOneStatusLineAndOneOutcomePerCall(t *testing.T) {
@@ -33,8 +32,8 @@ func TestFollowSessionPrintsOneStatusLineAndOneOutcomePerCall(t *testing.T) {
 }
 
 func TestFollowSessionPrintsNoBlankLineForACoordinationEventWithoutText(t *testing.T) {
-	refused := watchEvent(1, "a", contracts.Event{T: eventwire.EventStatus, Text: "delegate refused"})
-	coordination := watchEvent(2, "a", contracts.Event{T: eventwire.EventStatus, Coordination: &contracts.CoordinationEvent{Kind: "delegate_failed", SourceSession: "a", Agent: "scripter", Summary: "delegate refused"}})
+	refused := watchEvent(1, "a", contracts.Event{Body: contracts.StatusTextEvent{Text: "delegate refused"}})
+	coordination := watchEvent(2, "a", contracts.Event{Body: contracts.StatusCoordinationEvent{Coordination: contracts.CoordinationEvent{Kind: "delegate_failed", SourceSession: "a", Agent: "scripter", Summary: "delegate refused"}}})
 	out, err := followed(t, false, refused, coordination, replyDone(3), sessionClosed(4))
 	if err != nil {
 		t.Fatal(err)

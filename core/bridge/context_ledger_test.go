@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/compactwire"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/identity"
 )
@@ -71,7 +70,7 @@ func runTurnWith(t *testing.T, backend contracts.Backend, aff affordances, incar
 func runTurnText(t *testing.T, backend contracts.Backend, aff affordances, incarnation, memory, text string) {
 	t.Helper()
 	sink := &recordSink{}
-	event := contracts.Event{T: eventwire.EventInput, Text: text, SessionIncarnation: incarnation}
+	event := contracts.Event{SessionIncarnation: incarnation, Body: contracts.InputEvent{Text: text}}
 	ctrl := &turnController{}
 	if err := runOneTurn(context.Background(), sink, backend, stubMemory{recall: memory}, event, ctrl, nil, aff, nil, i18n.Language(0)); err != nil {
 		t.Logf("turn ended with %v", err)

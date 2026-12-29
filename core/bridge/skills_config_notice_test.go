@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func isolateBridgeConfig(t *testing.T, body string) {
@@ -51,7 +50,7 @@ func TestAnUnreadableConfigIsAnnouncedInTheReplyWithoutItsPath(t *testing.T) {
 				t.Fatalf("err = %v, want skills off", skillErr)
 			}
 			sink := &recordSink{}
-			if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages(), skillErr: skillErr}, nil, tc.lang); err != nil {
+			if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{Body: contracts.InputEvent{Text: "go"}}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages(), skillErr: skillErr}, nil, tc.lang); err != nil {
 				t.Fatalf("runOneTurn: %v", err)
 			}
 			reply := replyText(t, sink)
@@ -67,7 +66,7 @@ func TestAnUnreadableConfigIsAnnouncedInTheReplyWithoutItsPath(t *testing.T) {
 
 func TestTurnReplyWithoutAConfigErrorIsUnchanged(t *testing.T) {
 	sink := &recordSink{}
-	if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, i18n.English); err != nil {
+	if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{Body: contracts.InputEvent{Text: "go"}}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, i18n.English); err != nil {
 		t.Fatalf("runOneTurn: %v", err)
 	}
 	if reply := replyText(t, sink); reply != "done" {
@@ -78,7 +77,7 @@ func TestTurnReplyWithoutAConfigErrorIsUnchanged(t *testing.T) {
 func replyText(t *testing.T, sink *recordSink) string {
 	t.Helper()
 	for index := range sink.events {
-		if sink.events[index].T == eventwire.EventReply {
+		if sink.events[index].Body.Type() == contracts.EventReply {
 			return sink.events[index].Text
 		}
 	}
@@ -106,7 +105,7 @@ func (b *configFixingBackend) Close() error { return nil }
 func replyTexts(sink *recordSink) []string {
 	var texts []string
 	for index := range sink.events {
-		if sink.events[index].T == eventwire.EventReply {
+		if sink.events[index].Body.Type() == contracts.EventReply {
 			texts = append(texts, sink.events[index].Text)
 		}
 	}
@@ -126,9 +125,9 @@ func TestUnreadableConfigNoticeClearsOnceTheConfigIsFixed(t *testing.T) {
 			isolateBridgeConfig(t, `{not json`)
 			backend := &configFixingBackend{path: filepath.Join(os.Getenv("HERRSCHER_STATE_DIR"), "config.json")}
 			in := make(chan contracts.Event, 3)
-			in <- contracts.Event{T: eventwire.EventLanguage, Value: tc.name}
-			in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
-			in <- contracts.Event{T: eventwire.EventInput, Text: "go"}
+			in <- contracts.Event{Body: contracts.LanguageEvent{Language: tc.name}}
+			in <- contracts.Event{Body: contracts.InputEvent{Text: "go"}}
+			in <- contracts.Event{Body: contracts.InputEvent{Text: "go"}}
 			close(in)
 			sink := &recordSink{}
 			runHubTurnsCtl(context.Background(), in, sink, backend, nil, &turnController{}, sessionAffordances(testSkillSession(testLogger(), backend, t.TempDir())), nil)

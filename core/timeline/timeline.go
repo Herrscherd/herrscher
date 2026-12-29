@@ -11,7 +11,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 // MaxCalls bounds the calls one turn keeps.
@@ -146,12 +145,12 @@ func (r *Recorder) Last() []Call {
 // Apply feeds one event of the turn to the recorder, and returns a copy of the call it started or finished, whether it touched a call, and ErrFull on the first call the turn cannot keep.
 func (r *Recorder) Apply(event contracts.Event) (Call, bool, error) {
 	switch {
-	case event.T == eventwire.EventReset:
+	case event.Body.Type() == contracts.EventReset:
 		r.reset()
 		return Call{}, false, nil
-	case event.ToolCall != nil && event.T == eventwire.EventStatus && event.ToolCall.State == contracts.ToolCallStarted:
+	case event.ToolCall != nil && event.Body.Type() == contracts.EventStatus && event.ToolCall.State == contracts.ToolCallStarted:
 		return r.open(event)
-	case event.ToolCall != nil && event.T == eventwire.EventToolDone && event.ToolCall.State.Finished():
+	case event.ToolCall != nil && event.Body.Type() == contracts.EventToolDone && event.ToolCall.State.Finished():
 		call, touched := r.close(event)
 		return call, touched, nil
 	}
@@ -188,9 +187,9 @@ const (
 func (h Handover) hands(event contracts.Event) bool {
 	switch h {
 	case AtToolDone:
-		return event.T == eventwire.EventToolDone
+		return event.Body.Type() == contracts.EventToolDone
 	case AtGap:
-		return event.T == eventwire.EventGap
+		return event.Body.Type() == contracts.EventGap
 	}
 	return false
 }
@@ -212,19 +211,19 @@ func (r *Recorder) Settle(event contracts.Event, handover Handover) ([]Call, err
 
 func endsTurn(event contracts.Event) bool {
 	switch event.T {
-	case eventwire.EventReply:
+	case contracts.EventReply:
 		return event.Done
-	case eventwire.EventAbandoned:
+	case contracts.EventAbandoned:
 		return true
-	case eventwire.EventClosed:
-		return event.Value != eventwire.ClosedRenamed
+	case contracts.EventClosed:
+		return event.Value != contracts.ClosedRenamed
 	}
 	return false
 }
 
 // Replays reports whether the event starts a call the turn already knows, a replay that adds nothing to the turn.
 func (r *Recorder) Replays(event contracts.Event) bool {
-	return event.T == eventwire.EventStatus && event.ToolCall != nil && r.knows(event.ToolCall.ID)
+	return event.Body.Type() == contracts.EventStatus && event.ToolCall != nil && r.knows(event.ToolCall.ID)
 }
 
 func (r *Recorder) hand(open bool) []Call {
@@ -359,7 +358,7 @@ func (r *Recorder) setMark() {
 
 func carriesTokens(eventType string) bool {
 	switch eventType {
-	case eventwire.EventChunk, eventwire.EventThinking, eventwire.EventStatus, eventwire.EventToolDone, eventwire.EventReply:
+	case contracts.EventChunk, contracts.EventThinking, contracts.EventStatus, contracts.EventToolDone, contracts.EventReply:
 		return true
 	}
 	return false

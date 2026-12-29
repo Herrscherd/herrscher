@@ -8,8 +8,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
 
@@ -31,7 +29,7 @@ func (r *Runner) tellFailed(ctx context.Context, trigger contracts.CompactTrigge
 	case known:
 		payload.Reason = reason
 	default:
-		payload.Reason = eventwire.CompactReasonUnknown
+		payload.Reason = contracts.CompactReasonUnknown
 		r.needs.Log.Warn("compaction failed", "trigger", trigger.String(), "err", redact.Output([]byte(err.Error())))
 	}
 	r.needs.Voice.Fail(ctx, Failure{Event: r.failedEvent(payload), Bare: bare, Notice: payload.Notice})
@@ -60,7 +58,7 @@ func (r *Runner) failedEvent(payload eventwire.CompactionFailure) contracts.Even
 	if err != nil {
 		r.needs.Log.Warn("compaction failure not encoded", "err", err)
 	}
-	return contracts.Event{T: eventwire.EventCompactionFailed, Value: value}
+	return contracts.Event{T: contracts.EventCompactionFailed, Value: value}
 }
 
 func (r *Runner) tellDone(ctx context.Context, trigger contracts.CompactTrigger, result contracts.CompactResult) {
@@ -81,7 +79,7 @@ func (r *Runner) doneEvent(trigger contracts.CompactTrigger, notice *contracts.N
 	if err != nil {
 		r.needs.Log.Warn("compaction done not encoded", "err", err)
 	}
-	return contracts.Event{T: eventwire.EventCompactionDone, Value: value, Tokens: tokens}
+	return contracts.Event{T: contracts.EventCompactionDone, Value: value, Tokens: tokens}
 }
 
 func measuredTokens(result contracts.CompactResult) int {

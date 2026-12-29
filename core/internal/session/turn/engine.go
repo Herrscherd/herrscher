@@ -8,8 +8,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
@@ -118,7 +116,7 @@ func (e *Engine) handle(ctx context.Context, item backlog.Item) bool {
 	}
 	defer e.slot.leave()
 	e.needs.Begun()
-	if item.Event.T == eventwire.EventCompactNow {
+	if item.Event.Body.Type() == contracts.EventCompactNow {
 		e.needs.Compaction.Manual(ctx)
 		return true
 	}

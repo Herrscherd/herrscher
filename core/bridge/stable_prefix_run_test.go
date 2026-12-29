@@ -11,7 +11,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 type promptRecorder struct {
@@ -107,7 +106,7 @@ func runPromptContext(t *testing.T, stable bool) string {
 	}
 	defer closeAndWarn(testLogger(), conn)
 	go drainUntilClosed(conn)
-	line, err := json.Marshal(contracts.Event{T: eventwire.EventInput, Text: "hello"})
+	line, err := json.Marshal(contracts.Event{Body: contracts.InputEvent{Text: "hello"}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,7 +12,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 type askRecord struct {
@@ -83,7 +82,7 @@ func TestTurnCompactAndTurnEachReceiveTheBridgeAsker(t *testing.T) {
 	backend := askingBackend{records: records}
 	aff := affordances{log: testLogger(), messages: testMessages(), approvals: approvals}
 	sink := &recordSink{}
-	input := contracts.Event{T: eventwire.EventInput, Text: "une question"}
+	input := contracts.Event{Body: contracts.InputEvent{Text: "une question"}}
 
 	if err := runOneTurn(context.Background(), sink, backend, nil, input, nil, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("first turn: %v", err)
@@ -163,7 +162,7 @@ func TestApprovalChannelIgnoresAnswersNobodyAwaits(t *testing.T) {
 	if !approvals.deliver(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: `{"ID":"nobody","Decision":"allow"}`}) {
 		t.Fatal("an approval answer was not recognised as one")
 	}
-	if approvals.deliver(contracts.Event{T: eventwire.EventChunk, Text: "chunk"}) {
+	if approvals.deliver(contracts.Event{Body: contracts.ChunkEvent{Text: "chunk"}}) {
 		t.Fatal("a chunk was taken for an approval answer")
 	}
 }

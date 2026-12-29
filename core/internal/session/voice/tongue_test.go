@@ -1,12 +1,12 @@
 package voice
 
 import (
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func TestTheLanguageOfASessionComesFromItsChoiceThenItsOperator(t *testing.T) {
@@ -45,7 +45,7 @@ func TestTheAgentIsToldTheChoiceOfTheSessionNotOfTheOperator(t *testing.T) {
 			if told != want.told || event.Value != want.value {
 				t.Fatalf("announced %+v, %v, want value %q, %v", event, told, want.value, want.told)
 			}
-			if told && event.T != eventwire.EventLanguage {
+			if told && event.Body.Type() != contracts.EventLanguage {
 				t.Fatalf("announced a %q event", event.T)
 			}
 		})

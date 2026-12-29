@@ -12,7 +12,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 )
@@ -67,7 +66,7 @@ func TestAMessageTakenByAnotherSessionIsSettledAndAcknowledged(t *testing.T) {
 	if got := fx.queued(); len(got) != 0 {
 		t.Fatalf("the session kept %v, want the message left to worker", got)
 	}
-	if said := fx.shown(eventwire.EventStatus); len(said) != 1 || !strings.Contains(said[0], "worker") {
+	if said := fx.shown(contracts.EventStatus); len(said) != 1 || !strings.Contains(said[0], "worker") {
 		t.Fatalf("the session said %v, want one line that names worker", said)
 	}
 }
@@ -81,7 +80,7 @@ func TestAMessageThatCannotBeRelayedIsRefusedWithoutFallback(t *testing.T) {
 	if !read.Settled() || len(fx.queued()) != 0 {
 		t.Fatalf("settled %t, queued %v, want the refused message settled and given to nobody", read.Settled(), fx.queued())
 	}
-	if said := fx.shown(eventwire.EventStatus); !slices.Equal(said, []string{errRefused.Error()}) {
+	if said := fx.shown(contracts.EventStatus); !slices.Equal(said, []string{errRefused.Error()}) {
 		t.Fatalf("the session said %v, want the refusal", said)
 	}
 }
@@ -110,7 +109,7 @@ func TestAMessageRefusedByAStoppingSessionIsNeitherAbandonedNorSettled(t *testin
 	if read.Settled() {
 		t.Fatal("a refused message was settled, want it read again at the restart")
 	}
-	if got := fx.shown(eventwire.EventAbandoned); len(got) != 0 {
+	if got := fx.shown(contracts.EventAbandoned); len(got) != 0 {
 		t.Fatalf("a message refused while stopping was announced abandoned: %v", got)
 	}
 }

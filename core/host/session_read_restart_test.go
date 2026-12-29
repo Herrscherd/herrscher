@@ -9,7 +9,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -101,7 +100,7 @@ func TestAMessageWhoseTurnWasKeptBeforeTheCursorWroteRunsOnceAfterARestart(t *te
 	seedCursor(t, st, "m5")
 	turn := parkedturns.Turn{
 		ID:            "park-m6",
-		Event:         contracts.Event{T: eventwire.EventInput, Text: "m6"},
+		Event:         contracts.Event{Body: contracts.InputEvent{Text: "m6"}},
 		OriginGateway: cursorKindA,
 		OriginID:      readChannel,
 		MessageID:     "m6",

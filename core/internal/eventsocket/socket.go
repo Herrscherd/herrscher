@@ -12,8 +12,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
@@ -69,7 +67,7 @@ func (s *Socket) serve(sub *subscriber, upTo uint64, onHangUp func()) {
 		if !ok {
 			return
 		}
-		if sub.dropped.Swap(false) && !sub.write(protocol.EventFrame{Event: contracts.Event{T: eventwire.EventGap, Value: eventwire.GapDropped}}) {
+		if sub.dropped.Swap(false) && !sub.write(protocol.EventFrame{Event: contracts.Event{T: contracts.EventGap, Value: contracts.GapDropped}}) {
 			return
 		}
 		if line == nil {

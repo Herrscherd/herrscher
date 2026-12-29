@@ -11,7 +11,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 )
@@ -67,10 +66,10 @@ func TestSeedRefusesMoreEditsThanOneFrameAndSaysSo(t *testing.T) {
 		t.Fatalf("backend got %d frames committing %d edits, want none: a compaction that cannot fit one frame must edit nothing", frames, committed)
 	}
 	kinds := emissions.kinds()
-	if !slices.Contains(kinds, eventwire.EventCompactionFailed) {
+	if !slices.Contains(kinds, contracts.EventCompactionFailed) {
 		t.Fatalf("events = %v, want the refused compaction announced as failed", kinds)
 	}
-	if slices.Contains(kinds, eventwire.EventCompactionDone) {
+	if slices.Contains(kinds, contracts.EventCompactionDone) {
 		t.Fatalf("events = %v, a refused compaction must not report itself done", kinds)
 	}
 }
@@ -85,7 +84,7 @@ func TestSeedPrunesTheMaximumOfEditsInOneFrame(t *testing.T) {
 	if frames, committed := backend.applied(); frames != 1 || committed != historywire.MaxPruneEdits {
 		t.Fatalf("backend got %d frames committing %d edits, want one frame with all %d", frames, committed, historywire.MaxPruneEdits)
 	}
-	if !slices.Contains(emissions.kinds(), eventwire.EventCompactionDone) {
+	if !slices.Contains(emissions.kinds(), contracts.EventCompactionDone) {
 		t.Fatalf("events = %v, want the compaction reported as done", emissions.kinds())
 	}
 }

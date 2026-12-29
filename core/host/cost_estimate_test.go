@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -22,7 +21,7 @@ func TestCompleteTurnStoresEstimatedCostInTranscript(t *testing.T) {
 		terms: func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
 		sink:  sessionSink{Transcript: func(e transcripts.Entry) error { entries = append(entries, e); return nil }},
 	})
-	event := contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true, TokensIn: 1000, Tokens: 500}
+	event := contracts.Event{Body: contracts.ReplyEvent{Text: "hello", Spend: contracts.Spend{TokensIn: 1000, Tokens: 500}}}
 
 	agent.answers(t, d, inputFrame("question"), event)
 

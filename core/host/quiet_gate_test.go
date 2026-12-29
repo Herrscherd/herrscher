@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -124,7 +123,7 @@ func TestQuietWindowHoldsBackendNoticesOnTheGateway(t *testing.T) {
 	gateway := newNoticeGateway()
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 
-	driver.Voice.NotifyFromAgent(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: "12"})
+	driver.Voice.NotifyFromAgent(t.Context(), contracts.Event{T: contracts.EventBackendNotice, Value: "12"})
 	requireHeldBack(t, driver, gateway)
 }
 

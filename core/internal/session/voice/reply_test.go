@@ -9,13 +9,11 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 func lastReply() contracts.Event {
-	return contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}
+	return contracts.Event{Body: contracts.ReplyEvent{Text: "hello"}}
 }
 
 func TestAReplyIsShownBeforeItsFilesAreSent(t *testing.T) {
@@ -107,7 +105,7 @@ func TestFilesThatAGatewayDoesNotTakeAreNamedInAStatus(t *testing.T) {
 	voice.Reply(t.Context(), lastReply(), frame)
 
 	last := gateway.events[len(gateway.events)-1]
-	if last.T != eventwire.EventStatus || !strings.Contains(last.Text, "a.png") || strings.Contains(last.Text, frame.Dir) {
+	if last.Body.Type() != contracts.EventStatus || !strings.Contains(last.Text, "a.png") || strings.Contains(last.Text, frame.Dir) {
 		t.Fatalf("last event %+v, want a status that names a.png without its path", last)
 	}
 }

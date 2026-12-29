@@ -5,8 +5,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
 )
 
@@ -31,7 +29,7 @@ func ownerBySession(session string) string { return "owner-of-" + session }
 func merged() contracts.Notice { return contracts.Notice{Code: contracts.CodeSessionPRMerged} }
 
 func completedTurn(files int) contracts.Event {
-	return contracts.Event{T: eventwire.EventReply, Done: true, Summary: &contracts.TurnSummary{Files: new(files), ReadyToPush: true}}
+	return contracts.Event{Body: contracts.ReplyEvent{Summary: &contracts.TurnSummary{Files: new(files), ReadyToPush: true}}}
 }
 
 func TestTheRecentAnnouncementsKeepTheLastTwoHundredInOrder(t *testing.T) {
@@ -55,7 +53,7 @@ func TestAnAnnouncementIsHeardUnderItsSessionAndKeptWithItsOwner(t *testing.T) {
 
 	feed.Announce("alpha", merged())
 
-	if len(listeners.heard) != 1 || listeners.heard[0].session != "alpha" || listeners.heard[0].event.T != eventwire.EventNotice {
+	if len(listeners.heard) != 1 || listeners.heard[0].session != "alpha" || listeners.heard[0].event.Body.Type() != contracts.EventNotice {
 		t.Fatalf("heard %+v, want the notice under alpha", listeners.heard)
 	}
 	recent := feed.Recent()

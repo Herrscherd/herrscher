@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
@@ -69,7 +68,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 		}
 	}
 	dispatch("session", "touch")
-	h.sessions.events.Publish("old", contracts.Event{T: eventwire.EventHuman, Text: "q"})
+	h.sessions.events.Publish("old", contracts.Event{Body: contracts.HumanEvent{Text: "q"}})
 	dispatch("session", "rename", "--name", "old", "--to", "new")
 	dispatch("session", "archive", "--name", "gone")
 	journal := h.sessions.journal
@@ -78,11 +77,11 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 		t.Fatalf("the renamed session must keep its events, got %v", framestest.Texts(renamed))
 	}
 	notice := journal.CatchUp(protocol.EventCursor{Session: "old"}, journal.Current())
-	if !framestest.Same(notice[:1], eventwire.EventClosed+":new"+eventwire.ClosedRenamed) || len(notice) != 2 {
+	if !framestest.Same(notice[:1], contracts.EventClosed+":new"+contracts.ClosedRenamed) || len(notice) != 2 {
 		t.Fatalf("a watcher of the old name must be told the new one, got %+v", notice)
 	}
 	closed := journal.CatchUp(protocol.EventCursor{Session: "gone"}, journal.Current())
-	if !framestest.Same(closed[:1], eventwire.EventClosed+":") || len(closed) != 2 {
+	if !framestest.Same(closed[:1], contracts.EventClosed+":") || len(closed) != 2 {
 		t.Fatalf("an archived session must be announced closed, got %+v", closed)
 	}
 }

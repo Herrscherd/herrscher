@@ -4,8 +4,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
 )
 
@@ -54,7 +52,7 @@ func assertNoticeOnSocket(t *testing.T, r *socketRecorder, code contracts.Code) 
 		t.Fatalf("published %d events on the events socket, want exactly the notice", len(r.events))
 	}
 	got := r.events[0]
-	if got.session != testSession || got.event.T != eventwire.EventNotice || got.event.Notice == nil || got.event.Notice.Code != code {
+	if got.session != testSession || got.event.Body.Type() != contracts.EventNotice || got.event.Notice == nil || got.event.Notice.Code != code {
 		t.Fatalf("published %+v, want notice code %d for session %q", got, code, testSession)
 	}
 }

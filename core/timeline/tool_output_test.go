@@ -6,19 +6,18 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func sizedStart() contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: "a", Tool: "bash", State: contracts.ToolCallStarted, At: callAt()}}
+	return contracts.Event{Body: contracts.StatusToolEvent{ToolCall: contracts.ToolCall{ID: "a", Tool: "bash", State: contracts.ToolCallStarted, At: callAt()}}}
 }
 
 func sizedDone(id string, size int) contracts.Event {
-	return contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: id, State: contracts.ToolCallSucceeded, At: callAt().Add(time.Second), OutputBytes: &size}}
+	return contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: contracts.ToolCall{ID: id, State: contracts.ToolCallSucceeded, At: callAt().Add(time.Second), OutputBytes: &size}}}
 }
 
 func unsizedDone(id string) contracts.Event {
-	return contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: id, State: contracts.ToolCallSucceeded, At: callAt().Add(time.Second)}}
+	return contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: contracts.ToolCall{ID: id, State: contracts.ToolCallSucceeded, At: callAt().Add(time.Second)}}}
 }
 
 func TestAFinishedCallEstimatesItsOutputAtFourBytesPerToken(t *testing.T) {

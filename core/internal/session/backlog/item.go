@@ -2,8 +2,6 @@ package backlog
 
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
@@ -37,7 +35,7 @@ type Handoff struct {
 // HandedOver is a task another session, or the host, gives to the session.
 func HandedOver(task, turnID string, handoff Handoff) Item {
 	return Item{
-		Event:    contracts.Event{T: eventwire.EventInput, Who: authorHandoff, Text: task, TurnID: turnID, Delegated: handoff.Delegated, From: handoff.Exchange.From},
+		Event:    contracts.Event{TurnID: turnID, Body: contracts.InputEvent{Who: authorHandoff, Text: task, Delegated: handoff.Delegated, From: handoff.Exchange.From}},
 		Exchange: handoff.Exchange,
 		MustRun:  true,
 	}
@@ -51,12 +49,12 @@ type Seed struct {
 }
 
 func (s Seed) item() Item {
-	return Item{Event: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: s.Task, TurnID: s.TurnID, From: s.From}, MustRun: true}
+	return Item{Event: contracts.Event{TurnID: s.TurnID, Body: contracts.InputEvent{Who: authorSeed, Text: s.Task, From: s.From}}, MustRun: true}
 }
 
 // Listed reports whether the item is shown among the waiting messages.
 func (i Item) Listed() bool {
-	return i.Event.T == eventwire.EventInput
+	return i.Event.Body.Type() == contracts.EventInput
 }
 
 // Guaranteed reports whether nobody may withdraw or edit the item.
@@ -85,7 +83,7 @@ func (i Item) released() Item {
 }
 
 func (i Item) abandoned() contracts.Event {
-	return contracts.Event{T: eventwire.EventAbandoned, Who: i.Event.Who, Text: i.Event.Text, TurnID: i.Event.TurnID}
+	return contracts.Event{TurnID: i.Event.TurnID, Body: contracts.AbandonedEvent{Who: i.Event.Who, Text: i.Event.Text}}
 }
 
 func keptItem(turn *parkedturns.Turn) Item {

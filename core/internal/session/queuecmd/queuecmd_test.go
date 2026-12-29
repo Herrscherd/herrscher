@@ -13,7 +13,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
@@ -90,7 +89,7 @@ func (s stage) wait(item backlog.Item) string {
 }
 
 func typed(text string, attachments ...string) backlog.Item {
-	return backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "leo", Origin: "terminal", Text: text, Attachments: attachments}}
+	return backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Who: "leo", Origin: "terminal", Text: text, Attachments: attachments}}}
 }
 
 func TestListShowsEachWaitingMessageWithItsIdentifier(t *testing.T) {

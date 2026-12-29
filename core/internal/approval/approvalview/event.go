@@ -5,7 +5,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 )
@@ -29,11 +28,11 @@ func (a Asked) AnswererEvents() []contracts.Event {
 }
 
 func (a Asked) events(subject string) []contracts.Event {
-	events := []contracts.Event{{T: eventwire.EventApproval, Value: a.ID, Text: DeadlineText(a.Deadline)}}
+	events := []contracts.Event{{T: contracts.EventApproval, Value: a.ID, Text: DeadlineText(a.Deadline)}}
 	if a.Risk != nil {
-		events = append(events, contracts.Event{T: eventwire.EventApprovalRisk, Value: a.ID, Text: a.Risk.String()})
+		events = append(events, contracts.Event{T: contracts.EventApprovalRisk, Value: a.ID, Text: a.Risk.String()})
 	}
-	return append(events, contracts.Event{T: eventwire.EventApprovalSubject, Value: a.ID, Text: subject})
+	return append(events, contracts.Event{T: contracts.EventApprovalSubject, Value: a.ID, Text: subject})
 }
 
 // DeadlineText writes a deadline the way the approval events carry it.
@@ -43,7 +42,7 @@ func DeadlineText(deadline time.Time) string {
 
 // ClosedEvent tells that the request id no longer waits, and why.
 func ClosedEvent(id string, outcome approvaldesk.Outcome) contracts.Event {
-	return contracts.Event{T: eventwire.EventApprovalAnswered, Value: id, Text: outcomeWord(outcome)}
+	return contracts.Event{T: contracts.EventApprovalAnswered, Value: id, Text: outcomeWord(outcome)}
 }
 
 func outcomeWord(outcome approvaldesk.Outcome) string {

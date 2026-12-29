@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
@@ -163,7 +162,7 @@ func TestSessionRelaunchRefusesASessionThatIsNotReadyForOne(t *testing.T) {
 	}{
 		{"archived", func(st *state.State) error { return st.SetArchived("s1", true) }, lifecycle.ErrRelaunchArchived},
 		{"with a turn in its queue", func(st *state.State) error {
-			_, err := st.AddParkedTurn("s1", parkedturns.Turn{ID: "1", Event: contracts.Event{T: eventwire.EventInput, Text: "next"}}, 8)
+			_, err := st.AddParkedTurn("s1", parkedturns.Turn{ID: "1", Event: contracts.Event{Body: contracts.InputEvent{Text: "next"}}}, 8)
 			return err
 		}, lifecycle.ErrRelaunchQueued},
 	}

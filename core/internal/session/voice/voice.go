@@ -10,8 +10,6 @@ import (
 	"sync/atomic"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
@@ -80,7 +78,7 @@ func (v *Voice) Show(ctx context.Context, event contracts.Event) {
 
 // ShowNotice shows notice as Show does an event.
 func (v *Voice) ShowNotice(ctx context.Context, notice contracts.Notice) {
-	v.Show(ctx, contracts.Event{T: eventwire.EventStatus, Notice: &notice})
+	v.Show(ctx, contracts.Event{Body: contracts.StatusNoticeEvent{Notice: notice}})
 }
 
 // Say shows an event in the words of the host: the conversations get it after the quiet hours.

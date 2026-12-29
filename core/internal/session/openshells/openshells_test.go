@@ -4,8 +4,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func call(id, command string, outcome contracts.ToolCallState) contracts.Event {
@@ -17,7 +15,7 @@ func checkEvent(command string, outcome contracts.ToolCallState) contracts.Event
 }
 
 func turnEnd() contracts.Event {
-	return contracts.Event{T: eventwire.EventReply, Done: true}
+	return contracts.Event{Body: contracts.ReplyEvent{}}
 }
 
 func TestOpenShellsFollowsACheckFromItsStartToItsResult(t *testing.T) {
@@ -99,7 +97,7 @@ func TestFollowsOnlyToolCallsAndTurnEnds(t *testing.T) {
 	if !Follows(checkEvent("ls", contracts.ToolCallStarted)) || !Follows(turnEnd()) {
 		t.Fatal("a tool call or the end of a turn is not followed")
 	}
-	if Follows(contracts.Event{T: eventwire.EventReply}) || Follows(contracts.Event{T: eventwire.EventBackendNotice, Done: true}) {
+	if Follows(contracts.Event{Body: contracts.ReplyEvent{}}) || Follows(contracts.Event{T: contracts.EventBackendNotice, Done: true}) {
 		t.Fatal("an event that opens or closes no command is followed")
 	}
 }

@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
@@ -33,7 +31,7 @@ func newBridge(t *testing.T) *bridge {
 
 func (b *bridge) sendTurnFrames(count int) {
 	for index := range count {
-		b.from <- contracts.Event{T: eventwire.EventBackendNotice, Text: strconv.Itoa(index)}
+		b.from <- contracts.Event{T: contracts.EventBackendNotice, Text: strconv.Itoa(index)}
 	}
 }
 

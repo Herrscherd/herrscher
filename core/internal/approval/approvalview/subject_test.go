@@ -9,7 +9,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 )
@@ -100,14 +99,14 @@ func TestTheStreamedSubjectIsBoundedWhateverTheTool(t *testing.T) {
 func TestARequestIsAnnouncedWithItsDeadlineItsRiskAndItsSubject(t *testing.T) {
 	deadline := time.Date(2026, time.March, 4, 5, 6, 7, 890, time.UTC)
 	asked := Asked{ID: "a1", Request: maskedVerb(), Deadline: deadline}
-	due := contracts.Event{T: eventwire.EventApproval, Value: "a1", Text: "2026-03-04T05:06:07Z"}
-	masked := contracts.Event{T: eventwire.EventApprovalSubject, Value: "a1", Text: "Herrscher(env set --key API_HOST --value …)"}
-	whole := contracts.Event{T: eventwire.EventApprovalSubject, Value: "a1", Text: "Herrscher(env set --key API_HOST --value hunter2)"}
+	due := contracts.Event{T: contracts.EventApproval, Value: "a1", Text: "2026-03-04T05:06:07Z"}
+	masked := contracts.Event{T: contracts.EventApprovalSubject, Value: "a1", Text: "Herrscher(env set --key API_HOST --value …)"}
+	whole := contracts.Event{T: contracts.EventApprovalSubject, Value: "a1", Text: "Herrscher(env set --key API_HOST --value hunter2)"}
 	assertEvents(t, "stream", asked.StreamEvents(), due, masked)
 	assertEvents(t, "answerers", asked.AnswererEvents(), due, whole)
 
 	asked.Risk = new(approval.RiskHigh)
-	assertEvents(t, "rated", asked.StreamEvents(), due, contracts.Event{T: eventwire.EventApprovalRisk, Value: "a1", Text: approval.RiskHigh.String()}, masked)
+	assertEvents(t, "rated", asked.StreamEvents(), due, contracts.Event{T: contracts.EventApprovalRisk, Value: "a1", Text: approval.RiskHigh.String()}, masked)
 }
 
 func assertEvents(t *testing.T, who string, got []contracts.Event, want ...contracts.Event) {
@@ -127,6 +126,6 @@ func TestAClosedRequestTellsHowItEnded(t *testing.T) {
 		approvaldesk.Expired: protocol.ApprovalOutcomeExpired,
 		approvaldesk.Ended:   protocol.ApprovalOutcomeEnded,
 	} {
-		assertEvents(t, want, []contracts.Event{ClosedEvent("a1", outcome)}, contracts.Event{T: eventwire.EventApprovalAnswered, Value: "a1", Text: want})
+		assertEvents(t, want, []contracts.Event{ClosedEvent("a1", outcome)}, contracts.Event{T: contracts.EventApprovalAnswered, Value: "a1", Text: want})
 	}
 }

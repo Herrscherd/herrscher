@@ -1,20 +1,19 @@
 package eventjournal
 
 import (
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func turnState(events []protocol.EventFrame) string {
 	if len(events) == 0 {
-		return eventwire.CaughtUpEmpty
+		return contracts.CaughtUpEmpty
 	}
 	last := events[len(events)-1]
-	if last.T == eventwire.EventAbandoned || last.T == eventwire.EventReply && last.Done {
-		return eventwire.CaughtUpIdle
+	if last.Body.Type() == contracts.EventAbandoned || last.Body.Type() == contracts.EventReply && last.Done {
+		return contracts.CaughtUpIdle
 	}
-	return eventwire.CaughtUpRunning
+	return contracts.CaughtUpRunning
 }
 
 type replayRange struct {

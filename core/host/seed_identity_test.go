@@ -15,7 +15,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -106,7 +105,7 @@ func dispatchCommandPipe(ctx context.Context, t *testing.T, disp daemonsocket.Di
 func turnEventsOnly(events []contracts.Event) []contracts.Event {
 	kept := make([]contracts.Event, 0, len(events))
 	for idx := range events {
-		if events[idx].T != eventwire.EventQueue {
+		if events[idx].Body.Type() != contracts.EventQueue {
 			kept = append(kept, events[idx])
 		}
 	}
@@ -118,7 +117,7 @@ func assertSeedEventIdentity(t *testing.T, events []contracts.Event, sess state.
 	if len(events) != 3 {
 		t.Fatalf("seed events = %+v, want human/status/reply", events)
 	}
-	wantTypes := []string{eventwire.EventHuman, eventwire.EventStatus, eventwire.EventReply}
+	wantTypes := []string{contracts.EventHuman, contracts.EventStatus, contracts.EventReply}
 	for i := range events {
 		event := events[i]
 		if event.T != wantTypes[i] {

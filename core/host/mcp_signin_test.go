@@ -13,7 +13,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
@@ -189,7 +188,7 @@ func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 	if !sameRendering(*required[0].Notice, want) {
 		t.Fatalf("bus notice = %+v, want the code and its parameters %+v", *required[0].Notice, want)
 	}
-	if required[0].T != eventwire.EventStatus || required[0].Text != "" {
+	if required[0].Body.Type() != contracts.EventStatus || required[0].Text != "" {
 		t.Fatalf("bus event = %+v, want a status event that carries the code and no text", required[0])
 	}
 }
@@ -323,7 +322,7 @@ func TestShutdownAbandonsTheSuspendedMessageExplicitly(t *testing.T) {
 
 func hasAbandonedEvent(events []contracts.Event, text string) bool {
 	for idx := range events {
-		if events[idx].T == eventwire.EventAbandoned && events[idx].Text == text {
+		if events[idx].Body.Type() == contracts.EventAbandoned && events[idx].Text == text {
 			return true
 		}
 	}

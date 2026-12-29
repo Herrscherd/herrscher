@@ -8,7 +8,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/budget"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
@@ -48,7 +47,7 @@ func TestDispatchRefusedWhilePaused(t *testing.T) {
 	stop()
 	select {
 	case ev := <-toBridge:
-		if ev.T == eventwire.EventInput {
+		if ev.Body.Type() == contracts.EventInput {
 			t.Fatalf("driver opened a turn while paused: wrote %+v", ev)
 		}
 	default:
@@ -75,7 +74,7 @@ func TestDispatchProceedsWhenNotPaused(t *testing.T) {
 
 	select {
 	case in := <-toBridge:
-		if in.T != eventwire.EventInput || in.Text != "hello" {
+		if in.Body.Type() != contracts.EventInput || in.Text != "hello" {
 			t.Fatalf("driver wrote %+v, want input/hello", in)
 		}
 	case <-time.After(10 * time.Second):
@@ -104,7 +103,7 @@ func TestPausedReachesEmitTap(t *testing.T) {
 	startDriver(ctx, t, d)
 
 	awaitSignal(t, tap.changed, "the publication shows a paused event with reason \"cost\"", func() bool {
-		return tap.has(func(e contracts.Event) bool { return e.T == eventwire.EventPaused && e.Text == "cost" })
+		return tap.has(func(e contracts.Event) bool { return e.Body.Type() == contracts.EventPaused && e.Text == "cost" })
 	})
 }
 
@@ -174,11 +173,11 @@ func (k *emitRecorder) scanRefusal(t *testing.T) refusalScan {
 	var scan refusalScan
 	for index := range k.events {
 		e := &k.events[index]
-		if e.T == eventwire.EventHuman {
+		if e.Body.Type() == contracts.EventHuman {
 			t.Fatalf("a turn was opened for input refused by the budget gate: %+v", *e)
 		}
-		scan.paused = scan.paused || e.T == eventwire.EventPaused
-		scan.refused = scan.refused || (e.T == eventwire.EventStatus && strings.Contains(e.Text, "refus"))
+		scan.paused = scan.paused || e.Body.Type() == contracts.EventPaused
+		scan.refused = scan.refused || (e.Body.Type() == contracts.EventStatus && strings.Contains(e.Text, "refus"))
 	}
 	return scan
 }

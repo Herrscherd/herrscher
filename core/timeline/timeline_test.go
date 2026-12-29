@@ -10,7 +10,6 @@ import (
 	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func callAt() time.Time {
@@ -18,11 +17,11 @@ func callAt() time.Time {
 }
 
 func startEvent(id, detail string) contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: id, Tool: "read", Detail: detail, State: contracts.ToolCallStarted, At: callAt()}}
+	return contracts.Event{Body: contracts.StatusToolEvent{ToolCall: contracts.ToolCall{ID: id, Tool: "read", Detail: detail, State: contracts.ToolCallStarted, At: callAt()}}}
 }
 
 func failedEvent(errText string) contracts.Event {
-	return contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: "a", State: contracts.ToolCallFailed, Error: errText, At: callAt().Add(time.Second)}}
+	return contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: contracts.ToolCall{ID: "a", State: contracts.ToolCallFailed, Error: errText, At: callAt().Add(time.Second)}}}
 }
 
 func TestDetailAndErrorAreCutAtTheBound(t *testing.T) {
@@ -74,23 +73,23 @@ func TestBoundNeverSplitsACharacter(t *testing.T) {
 }
 
 func tokenStart(id string, tokens int) contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, Tokens: tokens, ToolCall: &contracts.ToolCall{ID: id, Tool: "read", State: contracts.ToolCallStarted, At: callAt()}}
+	return contracts.Event{Body: contracts.StatusToolEvent{ToolCall: contracts.ToolCall{ID: id, Tool: "read", State: contracts.ToolCallStarted, At: callAt()}, Spend: contracts.Spend{Tokens: tokens}}}
 }
 
 func tokenDone(id string, tokens int) contracts.Event {
-	return contracts.Event{T: eventwire.EventToolDone, Tokens: tokens, ToolCall: &contracts.ToolCall{ID: id, State: contracts.ToolCallSucceeded, At: callAt().Add(time.Second)}}
+	return contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: contracts.ToolCall{ID: id, State: contracts.ToolCallSucceeded, At: callAt().Add(time.Second)}, Spend: contracts.Spend{Tokens: tokens}}}
 }
 
 func chunkEvent(tokens int) contracts.Event {
-	return contracts.Event{T: eventwire.EventChunk, Text: "x", Tokens: tokens}
+	return contracts.Event{Body: contracts.ChunkEvent{Text: "x", Spend: contracts.Spend{Tokens: tokens}}}
 }
 
 func replyEvent(tokens int) contracts.Event {
-	return contracts.Event{T: eventwire.EventReply, Done: true, Tokens: tokens}
+	return contracts.Event{Body: contracts.ReplyEvent{Spend: contracts.Spend{Tokens: tokens}}}
 }
 
 func resetEvent() contracts.Event {
-	return contracts.Event{T: eventwire.EventReset}
+	return contracts.Event{Body: contracts.ResetEvent{}}
 }
 
 func feed(t *testing.T, r *Recorder, events ...contracts.Event) {
@@ -124,7 +123,7 @@ func TestResetKeepsOpenCallsUnfinished(t *testing.T) {
 	if _, _, err := r.Apply(startEvent("a", "env.go")); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := r.Apply(contracts.Event{T: eventwire.EventReset}); err != nil {
+	if _, _, err := r.Apply(contracts.Event{Body: contracts.ResetEvent{}}); err != nil {
 		t.Fatal(err)
 	}
 	_, touched, err := r.Apply(failedEvent("exit 2"))
@@ -145,7 +144,7 @@ func TestReusedIDAfterResetOpensANewCall(t *testing.T) {
 	if _, _, err := r.Apply(startEvent("a", "env.go")); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := r.Apply(contracts.Event{T: eventwire.EventReset}); err != nil {
+	if _, _, err := r.Apply(contracts.Event{Body: contracts.ResetEvent{}}); err != nil {
 		t.Fatal(err)
 	}
 	_, touched, err := r.Apply(startEvent("a", "env.go"))
@@ -424,7 +423,7 @@ func TestBoundDoesNotCountUnknownDones(t *testing.T) {
 
 func TestToolDoneWithUnfinishedStateDoesNotCloseTheCall(t *testing.T) {
 	var r Recorder
-	feed(t, &r, startEvent("a", "env.go"), contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: "a", State: contracts.ToolCallStarted, At: callAt().Add(time.Second)}})
+	feed(t, &r, startEvent("a", "env.go"), contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: contracts.ToolCall{ID: "a", State: contracts.ToolCallStarted, At: callAt().Add(time.Second)}}})
 	call := r.Calls()[0]
 	if call.Finished() || call.DurationMs != nil {
 		t.Fatalf("call = %+v, want still open: a done whose state is not finished must not close it", call)

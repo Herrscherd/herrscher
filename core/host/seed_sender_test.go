@@ -7,7 +7,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -52,7 +51,7 @@ func seedHumanFrom(ctx context.Context, t *testing.T, sess state.Session) string
 	mu.Lock()
 	defer mu.Unlock()
 	for idx := range events {
-		if events[idx].T == eventwire.EventHuman {
+		if events[idx].Body.Type() == contracts.EventHuman {
 			return events[idx].From
 		}
 	}

@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/identity"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -127,7 +126,7 @@ func TestTurnContextSizesTheSelfToolsDeclarationsWithoutInjectingThem(t *testing
 
 func TestTurnReplyWithNothingInjectedStillCarriesZeroSizes(t *testing.T) {
 	sink := &recordSink{}
-	if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, stubMemory{}, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, nil,
+	if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, stubMemory{}, contracts.Event{Body: contracts.InputEvent{Text: "hi"}}, nil, nil,
 		affordances{log: testLogger(), messages: testMessages()}, nil, 0); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}
@@ -166,7 +165,7 @@ func TestTurnReplyCarriesTheInjectedSizes(t *testing.T) {
 			recall := strings.Repeat("remembered fact ", 40)
 			nodes := []contracts.Node{{Key: "first"}, {Key: "second"}, {Key: "third"}}
 			sink := &recordSink{}
-			if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, stubMemory{recall: recall, nodes: nodes}, contracts.Event{T: eventwire.EventInput, Text: "hi"}, nil, eng,
+			if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, stubMemory{recall: recall, nodes: nodes}, contracts.Event{Body: contracts.InputEvent{Text: "hi"}}, nil, eng,
 				aff, nil, i18n.English); err != nil {
 				t.Fatalf("turn failed: %v", err)
 			}

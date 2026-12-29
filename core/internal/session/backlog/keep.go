@@ -6,7 +6,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
@@ -34,7 +33,7 @@ func (b *Backlog) Accept(ctx context.Context, item Item) bool {
 }
 
 func (b *Backlog) showStatus(ctx context.Context, text string) {
-	b.needs.Voice.Show(ctx, contracts.Event{T: eventwire.EventStatus, Text: text})
+	b.needs.Voice.Show(ctx, contracts.Event{Body: contracts.StatusTextEvent{Text: text}})
 }
 
 func (b *Backlog) keepRefused(item Item, reason pause.Reason) (string, bool) {

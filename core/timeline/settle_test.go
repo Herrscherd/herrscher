@@ -6,23 +6,22 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func gapEvent() contracts.Event {
-	return contracts.Event{T: eventwire.EventGap, Value: eventwire.GapExpired}
+	return contracts.Event{T: contracts.EventGap, Value: contracts.GapExpired}
 }
 
 func doneReplyEvent() contracts.Event {
-	return contracts.Event{T: eventwire.EventReply, Done: true}
+	return contracts.Event{Body: contracts.ReplyEvent{}}
 }
 
 func abandonedEvent() contracts.Event {
-	return contracts.Event{T: eventwire.EventAbandoned}
+	return contracts.Event{Body: contracts.AbandonedEvent{}}
 }
 
 func closedEvent(value string) contracts.Event {
-	return contracts.Event{T: eventwire.EventClosed, Value: value}
+	return contracts.Event{Body: contracts.ClosedEvent{Reason: contracts.ClosedReason(value)}}
 }
 
 func settleAll(t *testing.T, r *Recorder, at Handover, events ...contracts.Event) []Call {
@@ -81,7 +80,7 @@ func TestADoneReplyEndsTheTurnWithItsOpenCallsUnfinished(t *testing.T) {
 
 func TestAReplyThatIsNotDoneKeepsTheTurnOpen(t *testing.T) {
 	var r Recorder
-	handed := settleAll(t, &r, AtGap, startEvent("a", "env.go"), contracts.Event{T: eventwire.EventReply})
+	handed := settleAll(t, &r, AtGap, startEvent("a", "env.go"), contracts.Event{Body: contracts.ReplyEvent{}})
 	if len(handed) != 0 {
 		t.Fatalf("handed = %+v at a reply that is not done, want nothing", handed)
 	}
@@ -108,7 +107,7 @@ func TestAClosedSessionEndsTheTurn(t *testing.T) {
 
 func TestARenamedSessionKeepsTheTurn(t *testing.T) {
 	var r Recorder
-	handed := settleAll(t, &r, AtToolDone, startEvent("a", "env.go"), closedEvent(eventwire.ClosedRenamed))
+	handed := settleAll(t, &r, AtToolDone, startEvent("a", "env.go"), closedEvent(contracts.ClosedRenamed))
 	if len(handed) != 0 {
 		t.Fatalf("handed = %+v at a rename, want the turn kept", handed)
 	}

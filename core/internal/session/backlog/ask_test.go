@@ -1,12 +1,11 @@
 package backlog
 
 import (
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"context"
 	"errors"
 	"testing"
 	"testing/synctest"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 )
@@ -91,5 +90,5 @@ func TestATaskAClosedSessionRefusesIsAbandoned(t *testing.T) {
 	if _, err := fx.Ask(t.Context(), Seed{Task: "task", TurnID: "turn-1"}); !errors.Is(err, turnqueue.ErrClosed) {
 		t.Fatalf("ask = %v, want ErrClosed", err)
 	}
-	expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned), "task")
+	expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned), "task")
 }

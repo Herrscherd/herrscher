@@ -7,8 +7,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 const maxSessions = 64
@@ -70,10 +68,10 @@ func (j *Journal) CatchUp(cursor protocol.EventCursor, upTo uint64) []protocol.E
 	rng := j.replayFor(cursor, upTo)
 	var replay []protocol.EventFrame
 	if rng.expired {
-		replay = append(replay, protocol.EventFrame{Event: contracts.Event{T: eventwire.EventGap, Value: eventwire.GapExpired}, Session: cursor.Session})
+		replay = append(replay, protocol.EventFrame{Event: contracts.Event{T: contracts.EventGap, Value: contracts.GapExpired}, Session: cursor.Session})
 	}
 	replay = append(replay, rng.events()...)
-	caughtUp := contracts.Event{T: eventwire.EventCaughtUp, Value: turnState(rng.ring.between(0, upTo))}
+	caughtUp := contracts.Event{T: contracts.EventCaughtUp, Value: turnState(rng.ring.between(0, upTo))}
 	return append(replay, protocol.EventFrame{Event: caughtUp, Session: cursor.Session})
 }
 

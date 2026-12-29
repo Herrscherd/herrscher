@@ -7,8 +7,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 const recentLimit = 200
@@ -57,7 +55,7 @@ func (f *Feed) Announce(session string, notice contracts.Notice) {
 	if session == "" {
 		return
 	}
-	f.Publish(session, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
+	f.Publish(session, contracts.Event{Body: contracts.NoticeEvent{Notice: notice}})
 }
 
 // Fleet tells notice to everybody.
@@ -67,7 +65,7 @@ func (f *Feed) Fleet(notice contracts.Notice) {
 
 // FleetAbout tells notice to everybody and remembers it as an announcement of session.
 func (f *Feed) FleetAbout(session string, notice contracts.Notice) {
-	f.route("", session, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
+	f.route("", session, contracts.Event{Body: contracts.NoticeEvent{Notice: notice}})
 }
 
 // Recent returns the last announcements, the oldest first.
@@ -92,9 +90,9 @@ func (f *Feed) route(target, about string, event contracts.Event) {
 
 func (f *Feed) remember(about string, event contracts.Event) {
 	switch {
-	case event.T == eventwire.EventNotice && event.Notice != nil:
+	case event.Body.Type() == contracts.EventNotice && event.Notice != nil:
 		f.keep(Announcement{Session: about, Notice: event.Notice})
-	case event.T == eventwire.EventReply && event.Done && event.Outcome == "" && event.Summary != nil && about != "":
+	case event.Body.Type() == contracts.EventReply && event.Done && event.Outcome == "" && event.Summary != nil && about != "":
 		f.recent = slices.DeleteFunc(f.recent, func(kept Announcement) bool {
 			return kept.Summary != nil && kept.Session == about
 		})

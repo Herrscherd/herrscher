@@ -8,8 +8,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
@@ -109,9 +107,9 @@ func (fx *fixture) expectSteps(t *testing.T, want ...string) {
 }
 
 func reply(text string) contracts.Event {
-	return contracts.Event{T: eventwire.EventReply, Text: text, Done: true}
+	return contracts.Event{Body: contracts.ReplyEvent{Text: text}}
 }
 
 func toolCall(id string, state contracts.ToolCallState) contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: id, Tool: "bash", State: state}}
+	return contracts.Event{Body: contracts.StatusToolEvent{ToolCall: contracts.ToolCall{ID: id, Tool: "bash", State: state}}}
 }

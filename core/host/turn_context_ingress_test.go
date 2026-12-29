@@ -7,7 +7,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 )
@@ -77,7 +76,7 @@ func TestTurnContextNeverLeavesTheHostInBroadcasts(t *testing.T) {
 		defer stop()
 
 		turn := &contracts.TurnContext{Speaker: contracts.TurnSpeaker{Name: "jane"}}
-		d.Voice.Show(context.Background(), contracts.Event{T: eventwire.EventReply, Done: true, Text: "ok", Turn: turn})
+		d.Voice.Show(context.Background(), contracts.Event{T: contracts.EventReply, Done: true, Text: "ok", Turn: turn})
 
 		for _, event := range seen() {
 			if event.Turn != nil {

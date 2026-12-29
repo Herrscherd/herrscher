@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
@@ -33,7 +32,7 @@ func TestSeededSessionProbeKeepsTheSizesOfItsLastTurn(t *testing.T) {
 	factory := func(string) (contracts.Backend, error) { return backend, nil }
 	input := make(chan contracts.Event, 4)
 	out := make(chan contracts.Event, 8)
-	input <- contracts.Event{T: eventwire.EventInput, Text: "where is the report"}
+	input <- contracts.Event{Body: contracts.InputEvent{Text: "where is the report"}}
 	input <- probewire.Probe("c6")
 	close(input)
 	if err := RunUntilClosed(context.Background(), testLogger(), Session{Channel: "chan", Dir: t.TempDir(), Skills: testSkills()}, factory, stubMemory{recall: "remembered fact"}, input, out); err != nil {
@@ -63,7 +62,7 @@ func TestContextProbeNeverFlushesTheRecallQueue(t *testing.T) {
 	if reads != 0 || forReads != 0 {
 		t.Fatalf("a probe before any turn called Context %d times and ContextFor %d times, want 0 and 0: both flush the pending recall", reads, forReads)
 	}
-	mustRoute(t, router, contracts.Event{T: eventwire.EventInput, Text: "first"})
+	mustRoute(t, router, contracts.Event{Body: contracts.InputEvent{Text: "first"}})
 	readsBefore, forReadsBefore := reads, forReads
 	mustRoute(t, router, probewire.Probe("c8"))
 	if reads != readsBefore || forReads != forReadsBefore {

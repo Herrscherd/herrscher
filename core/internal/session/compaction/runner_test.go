@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
 )
 
@@ -78,7 +77,7 @@ func TestTheEventsCarryTheTokensOnlyWhenTheyAreMeasured(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			fixture := newRunnerFixture(t, settingsOf(50), answering(tc.result))
 			fixture.turnEndsAt(t, 150_000)
-			started := fixture.voice.of(eventwire.EventCompactionStarted)
+			started := fixture.voice.of(contracts.EventCompactionStarted)
 			if len(started) != 1 || started[0].Tokens != 150_000 || started[0].Value != contracts.TriggerAutomatic.String() {
 				t.Fatalf("started events = %+v, want the reading of an automatic compaction", started)
 			}
@@ -102,7 +101,7 @@ func TestABackendWithoutCompactorIsRefusedBeforeItIsAsked(t *testing.T) {
 		t.Fatalf("Supported() = %v, want ErrUnsupported", err)
 	}
 	fixture.Manual(t.Context())
-	if len(stage.requests) != 0 || len(fixture.bridge.requests) != 0 || len(fixture.voice.of(eventwire.EventCompactionStarted)) != 0 {
+	if len(stage.requests) != 0 || len(fixture.bridge.requests) != 0 || len(fixture.voice.of(contracts.EventCompactionStarted)) != 0 {
 		t.Fatal("a stage ran for a backend that cannot compact")
 	}
 	failure, payload := fixture.onlyFailure(t)

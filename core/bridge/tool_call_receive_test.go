@@ -6,7 +6,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -91,7 +90,7 @@ func checkRefusedCallStatus(t *testing.T, got contracts.BackendEvent, call *cont
 		t.Fatalf("emitted %d events, want the refused call's status", len(sink.events))
 	}
 	emitted := sink.events[0]
-	if want := strings.TrimSpace(call.Tool + " " + call.Detail); emitted.Text != want || emitted.T != eventwire.EventStatus {
+	if want := strings.TrimSpace(call.Tool + " " + call.Detail); emitted.Text != want || emitted.Body.Type() != contracts.EventStatus {
 		t.Fatalf("emitted %+v, want a status with text %q", emitted, want)
 	}
 	if emitted.ToolCall != nil || emitted.Tokens != 9 {
@@ -127,7 +126,7 @@ func TestToolDoneCarriesCallWithoutStatusLine(t *testing.T) {
 		t.Fatalf("events = %d, want one tool_done and no status", len(sink.events))
 	}
 	event := sink.events[0]
-	if event.T != eventwire.EventToolDone || event.ToolCall == nil || event.ToolCall.ID != "a" {
+	if event.Body.Type() != contracts.EventToolDone || event.ToolCall == nil || event.ToolCall.ID != "a" {
 		t.Fatalf("event = %+v, want tool_done carrying call a", event)
 	}
 	if event.Text != "" || event.Tokens != 12 {
@@ -151,7 +150,7 @@ func TestToolStartKeepsToolAndDetailAndCall(t *testing.T) {
 		t.Fatalf("events = %d, want one status", len(sink.events))
 	}
 	event := sink.events[0]
-	if event.T != eventwire.EventStatus || event.Text != "read env.go" || event.ToolCall == nil {
+	if event.Body.Type() != contracts.EventStatus || event.Text != "read env.go" || event.ToolCall == nil {
 		t.Fatalf("event = %+v, want a status reading \"read env.go\" with its call", event)
 	}
 }

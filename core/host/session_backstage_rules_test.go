@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -199,7 +198,7 @@ func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 	if !ok || item.Exchange != (exchange.Exchange{}) || item.Event.Who != "you" {
 		t.Fatalf("queued item = %+v, want no exchange and author you", item)
 	}
-	if item.Event.T != eventwire.EventInput {
+	if item.Event.Body.Type() != contracts.EventInput {
 		t.Fatalf("queued event type = %v, want input", item.Event.T)
 	}
 }
@@ -214,7 +213,7 @@ func TestAbandonedSessionMessageReachesOnlyTheTap(t *testing.T) {
 		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
 	})
 	item := backlog.Item{
-		Event:    contracts.Event{T: eventwire.EventInput, Who: "lead", Text: "corrige X"},
+		Event:    contracts.Event{Body: contracts.InputEvent{Who: "lead", Text: "corrige X"}},
 		Exchange: exchange.Exchange{From: "lead", Genre: exchange.Message},
 	}
 

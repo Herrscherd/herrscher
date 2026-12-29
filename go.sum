@@ -22,6 +22,8 @@ github.com/Herrscherd/herrscher-codex-backend v0.24.0 h1:RzTEiu71E61ZUwNAb9sQz3j
 github.com/Herrscherd/herrscher-codex-backend v0.24.0/go.mod h1:W/if/dCoNKt3aPiVDfXCSHhcS6m+oBJye2cR6RO1Jdc=
 github.com/Herrscherd/herrscher-contracts v0.142.0 h1:IDEWZgzcGxIdx1jUlXMq4T2LxgkbR1VqrjT9IU+prAQ=
 github.com/Herrscherd/herrscher-contracts v0.142.0/go.mod h1:PBkn9zC/t1c6VMo7BvsbUZJODrI2aSPrOa3e4XymUfI=
+github.com/Herrscherd/herrscher-contracts v0.143.0 h1:44I7Yk99OdjjcwmdM7TGhMNF1NkYStTpcoIOCKYe8iE=
+github.com/Herrscherd/herrscher-contracts v0.143.0/go.mod h1:PBkn9zC/t1c6VMo7BvsbUZJODrI2aSPrOa3e4XymUfI=
 github.com/Herrscherd/herrscher-cursor-backend v0.18.0 h1:NWdO/ZUa3P6N81r8qxm9/1qCD0Wf+aC9eTyKg2JFC0g=
 github.com/Herrscherd/herrscher-cursor-backend v0.18.0/go.mod h1:vgsoD244abiwwTX4XCicHy1Y4gFrL+kLkIKa3RIce8I=
 github.com/Herrscherd/herrscher-discord-gateway v0.55.0 h1:aNZ9ZT3MBpKaGCdEd+JdT3ijNtWJgm6yJ+xnrH6n+ek=

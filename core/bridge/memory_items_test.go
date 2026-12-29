@@ -9,7 +9,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 type countingRecallOrch struct {
@@ -139,7 +138,7 @@ func TestRunOneTurnCountsTheMemoryItemsOfThePrompt(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			sink := &recordSink{}
-			event := contracts.Event{T: eventwire.EventInput, Text: "hi"}
+			event := contracts.Event{Body: contracts.InputEvent{Text: "hi"}}
 			aff := affordances{log: testLogger(), messages: testMessages(), memoryBudget: tc.budget}
 			if err := runOneTurn(context.Background(), sink, &captureBackend{reply: "ok"}, tc.orch, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
 				t.Fatalf("turn failed: %v", err)
@@ -176,7 +175,7 @@ func TestContextProbeReportsTheItemsOfThePromptSent(t *testing.T) {
 
 func runCountedTurn(t *testing.T, backend contracts.Backend, aff affordances, orch contracts.Orchestrator) {
 	t.Helper()
-	event := contracts.Event{T: eventwire.EventInput, Text: "hello", SessionIncarnation: "inc-1"}
+	event := contracts.Event{SessionIncarnation: "inc-1", Body: contracts.InputEvent{Text: "hello"}}
 	if err := runOneTurn(context.Background(), &recordSink{}, backend, orch, event, &turnController{}, nil, aff, nil, i18n.English); err != nil {
 		t.Fatalf("turn failed: %v", err)
 	}

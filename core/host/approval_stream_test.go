@@ -18,7 +18,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -77,10 +76,10 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 	pending := onlyPending(t, approvals)
 
 	got := readStreamedEvents(t, client, 2)
-	if got[0].T != eventwire.EventApproval || got[0].Value != pending.ID || got[0].Session != "s1" {
+	if got[0].Body.Type() != contracts.EventApproval || got[0].Value != pending.ID || got[0].Session != "s1" {
 		t.Fatalf("first approval event = %+v, want approval %s on s1", got[0], pending.ID)
 	}
-	if got[1].T != eventwire.EventApprovalSubject || got[1].Value != pending.ID || got[1].Text != "Bash(make test)" {
+	if got[1].Body.Type() != contracts.EventApprovalSubject || got[1].Value != pending.ID || got[1].Text != "Bash(make test)" {
 		t.Fatalf("second approval event = %+v, want the subject", got[1])
 	}
 
@@ -89,7 +88,7 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 	}
 	awaitAsk(t, out)
 	answer := readStreamedEvents(t, client, 1)[0]
-	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approval.Allow.String() || answer.Session != "s1" {
+	if answer.Body.Type() != contracts.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approval.Allow.String() || answer.Session != "s1" {
 		t.Fatalf("answer event = %+v, want allow on s1", answer)
 	}
 }
@@ -110,7 +109,7 @@ func TestAnUnansweredApprovalIsPublishedAsExpired(t *testing.T) {
 
 	events := readStreamedEvents(t, client, 3)
 	answer := events[len(events)-1]
-	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != protocol.ApprovalOutcomeExpired {
+	if answer.Body.Type() != contracts.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != protocol.ApprovalOutcomeExpired {
 		t.Fatalf("last event = %+v, want the expiry of %s", answer, pending.ID)
 	}
 }
@@ -165,7 +164,7 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 	awaitAsk(t, out)
 
 	answer := readStreamedEvents(t, client, 1)[0]
-	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != protocol.ApprovalOutcomeEnded {
+	if answer.Body.Type() != contracts.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != protocol.ApprovalOutcomeEnded {
 		t.Fatalf("answer event = %+v, want the session end of %s", answer, pending.ID)
 	}
 	if left := approvals.Waiting(); len(left) != 0 {
@@ -210,7 +209,7 @@ func TestResumedStreamShowsAnAnsweredApprovalAsAnswered(t *testing.T) {
 			last = event
 		}
 	}
-	if last.T != eventwire.EventApprovalAnswered || last.Text != approval.Deny.String() {
+	if last.Body.Type() != contracts.EventApprovalAnswered || last.Text != approval.Deny.String() {
 		t.Fatalf("a late subscriber must see the approval closed last, got %+v", last)
 	}
 }
@@ -230,7 +229,7 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 	pending := onlyPending(t, approvals)
 
 	opened := readStreamedEvents(t, client, 2)
-	if opened[0].T != eventwire.EventApproval || opened[0].Value != pending.ID || opened[0].Session != "seed" {
+	if opened[0].Body.Type() != contracts.EventApproval || opened[0].Value != pending.ID || opened[0].Session != "seed" {
 		t.Fatalf("one-shot approval event = %+v, want approval %s on seed", opened[0], pending.ID)
 	}
 	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "seed", approvalview.Pick(pending.ID, approvaldesk.Refused), false); err != nil || !handled {
@@ -238,7 +237,7 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 	}
 	awaitAsk(t, out)
 	answer := readStreamedEvents(t, client, 1)[0]
-	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approval.Deny.String() || answer.Session != "seed" {
+	if answer.Body.Type() != contracts.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approval.Deny.String() || answer.Session != "seed" {
 		t.Fatalf("answer event = %+v, want deny on seed", answer)
 	}
 }
@@ -265,7 +264,7 @@ func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing
 	}
 	awaitAsk(t, out)
 	answer := readStreamedEvents(t, client, 1)[0]
-	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approval.Deny.String() {
+	if answer.Body.Type() != contracts.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approval.Deny.String() {
 		t.Fatalf("answer event = %+v, want the closed approval %s to reach the stream", answer, pending.ID)
 	}
 }

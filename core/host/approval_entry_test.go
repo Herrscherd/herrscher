@@ -13,7 +13,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -145,7 +144,7 @@ func sendBridgeQuestion(t *testing.T, bridge net.Conn, req contracts.ApprovalReq
 
 func writeBridgeQuestion(t *testing.T, bridge net.Conn, request string) {
 	t.Helper()
-	if err := control.WriteEvent(bridge, contracts.Event{T: eventwire.EventApprovalAsk, Value: request}); err != nil {
+	if err := control.WriteEvent(bridge, contracts.Event{T: contracts.EventApprovalAsk, Value: request}); err != nil {
 		t.Fatalf("write question: %v", err)
 	}
 }

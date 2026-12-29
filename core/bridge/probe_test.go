@@ -7,7 +7,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
@@ -45,7 +44,7 @@ func TestContextProbeReportsTheSizesOfTheTurnThatWasSent(t *testing.T) {
 	backend := &captureBackend{reply: "ok"}
 	sink := &recordSink{}
 	router := turnRouter{sink: sink, backend: backend, orch: stubMemory{recall: "remembered fact"}, aff: affordances{log: testLogger(), messages: testMessages(), caps: "the verbs", lastTurn: &turnSizes{}}}
-	mustRoute(t, router, contracts.Event{T: eventwire.EventInput, Text: "where is the report"})
+	mustRoute(t, router, contracts.Event{Body: contracts.InputEvent{Text: "where is the report"}})
 	mustRoute(t, router, probewire.Probe("c4"))
 	answer := sink.events[len(sink.events)-1]
 	if answer.T != probewire.EventSizes || answer.Who != "c4" {
@@ -89,7 +88,7 @@ func TestContextProbeLeavesTheRecallForTheNextTurn(t *testing.T) {
 	if reads != 0 {
 		t.Fatalf("a probe read the memory %d times, want 0: it would consume the recall of the next turn", reads)
 	}
-	mustRoute(t, router, contracts.Event{T: eventwire.EventInput, Text: "first"})
+	mustRoute(t, router, contracts.Event{Body: contracts.InputEvent{Text: "first"}})
 	if reads != 1 || !strings.Contains(backend.contexts[0], "remembered fact") {
 		t.Fatalf("the next turn read the memory %d times and sent %q, want the recall once", reads, backend.contexts[0])
 	}

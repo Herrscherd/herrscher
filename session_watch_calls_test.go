@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -20,19 +19,19 @@ func watchStart() time.Time {
 }
 
 func toolStart(seq uint64, id string) daemonlink.Event {
-	return watchEvent(seq, "a", contracts.Event{T: eventwire.EventStatus, Text: "read env.go", ToolCall: &contracts.ToolCall{ID: id, Tool: "read", Detail: "env.go", State: contracts.ToolCallStarted, At: watchStart()}})
+	return watchEvent(seq, "a", contracts.Event{Body: contracts.StatusToolEvent{Text: "read env.go", ToolCall: contracts.ToolCall{ID: id, Tool: "read", Detail: "env.go", State: contracts.ToolCallStarted, At: watchStart()}}})
 }
 
 func toolDone(seq uint64, id string, elapsed time.Duration, state contracts.ToolCallState) daemonlink.Event {
-	return watchEvent(seq, "a", contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: id, State: state, At: watchStart().Add(elapsed)}})
+	return watchEvent(seq, "a", contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: contracts.ToolCall{ID: id, State: state, At: watchStart().Add(elapsed)}}})
 }
 
 func replyDone(seq uint64) daemonlink.Event {
-	return watchEvent(seq, "a", contracts.Event{T: eventwire.EventReply, Text: "ok", Done: true})
+	return watchEvent(seq, "a", contracts.Event{Body: contracts.ReplyEvent{Text: "ok"}})
 }
 
 func sessionClosed(seq uint64) daemonlink.Event {
-	return watchEvent(seq, "a", contracts.Event{T: eventwire.EventClosed})
+	return watchEvent(seq, "a", contracts.Event{Body: contracts.ClosedEvent{}})
 }
 
 func TestFollowSessionRendersToolOutcomeWithoutADuplicateStatus(t *testing.T) {
@@ -110,7 +109,7 @@ func TestFollowSessionTextMatchesEnglishCatalogueLine(t *testing.T) {
 }
 
 func TestFollowSessionClosesAnAbandonedTurnsOpenCallAsUnfinished(t *testing.T) {
-	out, err := followed(t, false, toolStart(1, "a"), watchEvent(2, "a", contracts.Event{T: eventwire.EventAbandoned}), toolDone(3, "a", time.Second, contracts.ToolCallSucceeded), replyDone(4), sessionClosed(5))
+	out, err := followed(t, false, toolStart(1, "a"), watchEvent(2, "a", contracts.Event{Body: contracts.AbandonedEvent{}}), toolDone(3, "a", time.Second, contracts.ToolCallSucceeded), replyDone(4), sessionClosed(5))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +122,7 @@ func TestFollowSessionClosesAnAbandonedTurnsOpenCallAsUnfinished(t *testing.T) {
 }
 
 func TestFollowSessionFinishesACallWhoseDoneComesAfterAGap(t *testing.T) {
-	out, err := followed(t, false, toolStart(1, "a"), watchEvent(2, "a", contracts.Event{T: eventwire.EventGap, Value: eventwire.GapExpired}), toolStart(3, "a"), toolDone(4, "a", time.Second, contracts.ToolCallSucceeded), replyDone(5), sessionClosed(6))
+	out, err := followed(t, false, toolStart(1, "a"), watchEvent(2, "a", contracts.Event{T: contracts.EventGap, Value: contracts.GapExpired}), toolStart(3, "a"), toolDone(4, "a", time.Second, contracts.ToolCallSucceeded), replyDone(5), sessionClosed(6))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +135,7 @@ func TestFollowSessionFinishesACallWhoseDoneComesAfterAGap(t *testing.T) {
 }
 
 func TestFollowSessionIgnoresAReplayedDoneOfAFinishedCall(t *testing.T) {
-	out, err := followed(t, false, toolStart(1, "a"), toolDone(2, "a", time.Second, contracts.ToolCallSucceeded), watchEvent(3, "a", contracts.Event{T: eventwire.EventGap, Value: eventwire.GapExpired}), toolDone(4, "a", time.Second, contracts.ToolCallSucceeded), replyDone(5), sessionClosed(6))
+	out, err := followed(t, false, toolStart(1, "a"), toolDone(2, "a", time.Second, contracts.ToolCallSucceeded), watchEvent(3, "a", contracts.Event{T: contracts.EventGap, Value: contracts.GapExpired}), toolDone(4, "a", time.Second, contracts.ToolCallSucceeded), replyDone(5), sessionClosed(6))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +145,7 @@ func TestFollowSessionIgnoresAReplayedDoneOfAFinishedCall(t *testing.T) {
 }
 
 func TestFollowSessionListsAGapCallUnfinishedOnlyAtTheReply(t *testing.T) {
-	out, err := followed(t, false, toolStart(1, "a"), watchEvent(2, "a", contracts.Event{T: eventwire.EventGap, Value: eventwire.GapExpired}), replyDone(3), sessionClosed(4))
+	out, err := followed(t, false, toolStart(1, "a"), watchEvent(2, "a", contracts.Event{T: contracts.EventGap, Value: contracts.GapExpired}), replyDone(3), sessionClosed(4))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +198,7 @@ func TestFollowSessionPrintsEachConcurrentCallAtItsOwnDone(t *testing.T) {
 }
 
 func resetEvent(seq uint64) daemonlink.Event {
-	return watchEvent(seq, "a", contracts.Event{T: eventwire.EventReset})
+	return watchEvent(seq, "a", contracts.Event{Body: contracts.ResetEvent{}})
 }
 
 func TestFollowSessionKeepsTheCallOpenBeforeAResetUnfinishedAndShowsAReusedID(t *testing.T) {

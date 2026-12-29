@@ -46,7 +46,7 @@ func (t *Turn) End(ctx context.Context, reply contracts.ReplyEvent) contracts.Re
 		t.prompt = promptSize(reply.Spend)
 	}
 	t.model = t.book.needs.Model()
-	reply.Spend.Cost = t.model.cost(reply.Spend)
+	reply.Cost = t.model.cost(reply.Spend)
 	if reply.Outcome == contracts.TurnInterrupted {
 		t.book.needs.Marks.Interrupted(t.id, reply.Resume)
 	} else {
@@ -71,8 +71,8 @@ func (t *Turn) Reply(ctx context.Context, reply contracts.ReplyEvent, shown stri
 	err := t.keep(Line{
 		Speaker:  Agent,
 		Text:     reply.Text,
-		Cost:     reply.Spend.Cost,
-		Tokens:   Tokens{In: reply.Spend.TokensIn, Out: reply.Spend.Tokens, CacheRead: reply.Spend.CacheRead, CacheCreate: reply.Spend.CacheCreate, Context: t.prompt},
+		Cost:     reply.Cost,
+		Tokens:   Tokens{In: reply.TokensIn, Out: reply.Tokens, CacheRead: reply.CacheRead, CacheCreate: reply.CacheCreate, Context: t.prompt},
 		Took:     t.book.needs.Now().Sub(t.began),
 		Calls:    calls,
 		Injected: reply.Injected,

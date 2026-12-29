@@ -1,3 +1,4 @@
+// Package eventview projects event bodies onto flat, comparable views for tests.
 package eventview
 
 import (
@@ -60,11 +61,11 @@ func Of(event contracts.Event) View {
 	return view
 }
 
-// BodyAs returns body as T, or the zero T when body is another kind.
-func BodyAs[T contracts.EventBody](body contracts.EventBody) T {
-	value, isT := body.(T)
-	if !isT {
-		var zero T
+// BodyAs returns body as Kind, or the zero Kind when body is another kind.
+func BodyAs[Kind contracts.EventBody](body contracts.EventBody) Kind {
+	value, isKind := body.(Kind)
+	if !isKind {
+		var zero Kind
 		return zero
 	}
 	return value

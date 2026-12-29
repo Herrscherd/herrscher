@@ -1,3 +1,4 @@
+// Package framestest renders event frames to comparable text for tests.
 package framestest
 
 import (

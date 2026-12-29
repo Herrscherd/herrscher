@@ -12,14 +12,20 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 func fixedLanguage(lang i18n.Language) languageSource {
@@ -227,6 +233,86 @@ func TestSessionCommandReplyFollowsTheOperatorUnlessItsLanguageIsRecorded(t *tes
 	}
 	if kept != wantEnglish {
 		t.Fatalf("session with a recorded english replied %q after the operator switched, want the english %q", kept, wantEnglish)
+	}
+}
+
+func compactWithAValidNotice(t *testing.T, d *live.Session, toBridge <-chan contracts.Event, fromBridge chan<- contracts.Event) {
+	t.Helper()
+	go func() {
+		callID := eventview.BodyAs[contracts.CompactEvent]((<-toBridge).Body).CallID
+		fromBridge <- contracts.Event{Body: compactwire.Result(callID, contracts.CompactResult{Note: "compacted", Notice: contracts.Notice{Code: contracts.CodeCompacted}})}
+	}()
+	askCompaction(t, d)
+}
+
+func compactNoticeDriver(t *testing.T, st *state.State, operator *operatorLanguage, gateway *noticeGateway) (*live.Session, chan contracts.Event, chan contracts.Event) {
+	t.Helper()
+	h := testHub(t, hubNeeds{store: st, languages: spokenLanguages{fallback: operator.Get}})
+	toBridge := make(chan contracts.Event, 1)
+	fromBridge := make(chan contracts.Event, 1)
+	link := bridgelink.New(toBridge, fromBridge)
+	d := testDriver(driverNeeds{
+		name:      "s1",
+		link:      link,
+		following: followedBy(contracts.GatewaySet{Gateway: gateway}),
+		language:  liveSessionLanguage(st, "s1"),
+		operator:  h.languages.operator,
+		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: backendfixture.Kind} },
+		policy:    compactPolicy(t, 92),
+	})
+	mustStartLink(t.Context(), t, link)
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	t.Cleanup(func() {
+		cancel()
+		<-stopped
+	})
+	go func() {
+		defer close(stopped)
+		d.Run(ctx)
+	}()
+	return d, toBridge, fromBridge
+}
+
+func TestCompactionNoticeFollowsTheLiveSessionLanguage(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1"}, nil); err != nil {
+		t.Fatalf("AddSession: %v", err)
+	}
+	operator := newOperatorLanguage(i18n.English)
+	gateway := newNoticeGateway()
+	d, toBridge, fromBridge := compactNoticeDriver(t, st, operator, gateway)
+
+	compactWithAValidNotice(t, d, toBridge, fromBridge)
+	if got := awaitNotice(t, gateway).lang; got != i18n.English {
+		t.Fatalf("before the session switched, the notice was given in %v, want english", got)
+	}
+	if _, err := st.SetSessionLanguage("s1", "fr"); err != nil {
+		t.Fatalf("SetSessionLanguage: %v", err)
+	}
+	compactWithAValidNotice(t, d, toBridge, fromBridge)
+	if got := awaitNotice(t, gateway).lang; got != i18n.French {
+		t.Fatalf("after the session switched to french, the notice was given in %v, want french", got)
+	}
+}
+
+func TestCompactionNoticeFollowsTheOperatorWithoutASessionLanguage(t *testing.T) {
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1"}, nil); err != nil {
+		t.Fatalf("AddSession: %v", err)
+	}
+	operator := newOperatorLanguage(i18n.English)
+	gateway := newNoticeGateway()
+	d, toBridge, fromBridge := compactNoticeDriver(t, st, operator, gateway)
+
+	compactWithAValidNotice(t, d, toBridge, fromBridge)
+	if got := awaitNotice(t, gateway).lang; got != i18n.English {
+		t.Fatalf("before the operator switched, the notice was given in %v, want english", got)
+	}
+	operator.set(i18n.French)
+	compactWithAValidNotice(t, d, toBridge, fromBridge)
+	if got := awaitNotice(t, gateway).lang; got != i18n.French {
+		t.Fatalf("after the operator switched to french, the notice was given in %v, want french", got)
 	}
 }
 

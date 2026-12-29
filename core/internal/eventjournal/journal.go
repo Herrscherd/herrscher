@@ -27,20 +27,32 @@ func New(started time.Time) *Journal {
 
 // Record numbers event, keeps it under session and returns the frame to publish.
 func (j *Journal) Record(session string, event contracts.Event) contracts.EventFrame {
+	stamped := j.Number(session, event)
+	j.Keep(stamped)
+	return stamped
+}
+
+// Number gives event the next number under session without keeping it: a frame that cannot be published is not kept, its number is simply skipped.
+func (j *Journal) Number(session string, event contracts.Event) contracts.EventFrame {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.seq++
-	stamped := contracts.EventFrame{Event: withBoundedToolFields(event), Session: session, Seq: j.seq}
-	ring, known := j.rings[session]
+	return contracts.EventFrame{Event: withBoundedToolFields(event), Session: session, Seq: j.seq}
+}
+
+// Keep stores a frame numbered by Number, so that a client that reconnects can replay it.
+func (j *Journal) Keep(stamped contracts.EventFrame) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	ring, known := j.rings[stamped.Session]
 	if !known {
 		if len(j.rings) >= maxSessions {
 			j.evictQuietest()
 		}
 		ring = &sessionRing{floor: j.floor}
-		j.rings[session] = ring
+		j.rings[stamped.Session] = ring
 	}
 	ring.add(stamped)
-	return stamped
 }
 
 func (j *Journal) evictQuietest() {

@@ -5,7 +5,9 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"sync"
 	"time"
@@ -155,12 +157,14 @@ func (s *Socket) Publish(session string, event contracts.Event) {
 	wire.AtMillis = s.now().UnixMilli()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	stamped := s.journal.Record(session, wire)
-	if len(s.subs) == 0 {
-		return
-	}
+	stamped := s.journal.Number(session, wire)
 	line, err := frameLine(stamped)
 	if err != nil {
+		slog.Error("event not published, the codec refuses its body", "session", session, "body", fmt.Sprintf("%T", wire.Body), "err", err)
+		return
+	}
+	s.journal.Keep(stamped)
+	if len(s.subs) == 0 {
 		return
 	}
 	_, coordination := stamped.Body.(contracts.StatusCoordinationEvent)

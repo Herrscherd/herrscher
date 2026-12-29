@@ -2,7 +2,9 @@ package eventsocket
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
+	"log/slog"
 	"net"
 	"slices"
 	"strings"
@@ -13,6 +15,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/framestest"
 )
 
 func TestMarshalSessionEvent(t *testing.T) {
@@ -186,5 +189,29 @@ func TestCursorWithSinceAndNoSessionAnswersMalformedCursor(t *testing.T) {
 	}
 	if errBody, isError := frame.Body.(contracts.ErrorEvent); !isError || errBody.Code != contracts.ErrorMalformedCursor {
 		t.Fatalf("answer = %+v, want an error event with malformed_cursor", frame)
+	}
+}
+
+func TestPublishKeepsOutARefusedBodyAndLogsIt(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	es := socketFromBase()
+	defer es.Close()
+	live := subscribeToSocket(t, es, nil)
+	es.Publish("a", contracts.Event{Body: contracts.StatusNoticeEvent{}})
+	es.Publish("a", contracts.Event{Body: contracts.StatusTextEvent{Text: "valid"}})
+
+	if got := live.read(1); !framestest.Same(got, "status:valid") {
+		t.Fatalf("live subscriber received %v, want only the valid event", framestest.Texts(got))
+	}
+	replayed := subscribeToSocket(t, es, &protocol.EventCursor{Session: "a", Since: new(uint64(journalBase))})
+	if got := replayed.read(2); !framestest.Same(got, "status:valid", "caught_up:running") {
+		t.Fatalf("replaying subscriber received %v, want only the valid event", framestest.Texts(got))
+	}
+	if !strings.Contains(logs.String(), "event not published") || !strings.Contains(logs.String(), "contracts.StatusNoticeEvent") {
+		t.Fatalf("refused body not logged: %s", logs.String())
 	}
 }

@@ -64,10 +64,10 @@ func turnTracer(session string, exporter otelexport.Exporter, log *slog.Logger) 
 			Started:             trace.Started,
 			Ended:               trace.Ended,
 			Outcome:             tracedOutcome(trace),
-			InputTokens:         trace.Event.Spend.TokensIn,
-			OutputTokens:        trace.Event.Spend.Tokens,
-			CacheReadTokens:     trace.Event.Spend.CacheRead,
-			CacheCreationTokens: trace.Event.Spend.CacheCreate,
+			InputTokens:         trace.Event.TokensIn,
+			OutputTokens:        trace.Event.Tokens,
+			CacheReadTokens:     trace.Event.CacheRead,
+			CacheCreationTokens: trace.Event.CacheCreate,
 			Calls:               trace.Calls,
 		})
 		if err != nil {

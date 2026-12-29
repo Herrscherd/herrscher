@@ -13,8 +13,8 @@ import (
 
 func TestFollowSessionPrintsOneStatusLineAndOneOutcomePerCall(t *testing.T) {
 	out, err := followed(t, false,
-		toolStart(1, "a"), toolDone(2, "a", time.Second, contracts.ToolCallSucceeded),
-		toolStart(3, "b"), toolDone(4, "b", 2*time.Second, contracts.ToolCallSucceeded),
+		toolStart(1, "a"), toolDone(2, "a", time.Second),
+		toolStart(3, "b"), toolDone(4, "b", 2*time.Second),
 		replyDone(5), sessionClosed(6))
 	if err != nil {
 		t.Fatal(err)

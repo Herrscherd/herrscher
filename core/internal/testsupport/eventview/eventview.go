@@ -5,6 +5,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
+// View is the flat, comparable projection of an event body used by tests.
 type View struct {
 	contracts.Spend
 
@@ -29,6 +30,7 @@ type View struct {
 	Op          contracts.QueueOp
 }
 
+// Of projects an event onto a View.
 func Of(event contracts.Event) View {
 	if event.Body == nil {
 		return View{}
@@ -58,6 +60,7 @@ func Of(event contracts.Event) View {
 	return view
 }
 
+// BodyAs returns body as T, or the zero T when body is another kind.
 func BodyAs[T contracts.EventBody](body contracts.EventBody) T {
 	value, isT := body.(T)
 	if !isT {

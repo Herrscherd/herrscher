@@ -55,6 +55,7 @@ func BoundNotice(notice contracts.Notice) contracts.Notice {
 	return contracts.Notice{Code: notice.Code, Args: bounded}
 }
 
+// Bound cuts text to the wire limit, marking the cut.
 func Bound(text string) string {
 	if len(text) <= maxTextBytes {
 		return text
@@ -85,6 +86,7 @@ func cutUTF8(text string, limit int) string {
 	return text[:cut]
 }
 
+// Request encodes a compaction request as the event the host sends to the bridge.
 func Request(callID string, req contracts.CompactRequest) contracts.CompactEvent {
 	return contracts.CompactEvent{
 		CallID:        callID,
@@ -96,6 +98,7 @@ func Request(callID string, req contracts.CompactRequest) contracts.CompactEvent
 	}
 }
 
+// DecodeRequest returns the compaction request an event carries.
 func DecodeRequest(event contracts.CompactEvent) contracts.CompactRequest {
 	return contracts.CompactRequest{
 		Trigger:       event.Trigger,
@@ -106,6 +109,7 @@ func DecodeRequest(event contracts.CompactEvent) contracts.CompactRequest {
 	}
 }
 
+// Result encodes a compaction result, its notice bounded, as the event the bridge sends back.
 func Result(callID string, res contracts.CompactResult) contracts.CompactResultEvent {
 	body := contracts.CompactResultEvent{
 		CallID:         callID,
@@ -121,6 +125,7 @@ func Result(callID string, res contracts.CompactResult) contracts.CompactResultE
 	return body
 }
 
+// DecodeResult returns the compaction result an event carries.
 func DecodeResult(event contracts.CompactResultEvent) contracts.CompactResult {
 	res := contracts.CompactResult{
 		TokensAfter:    event.TokensAfter,
@@ -134,18 +139,22 @@ func DecodeResult(event contracts.CompactResultEvent) contracts.CompactResult {
 	return res
 }
 
+// Progress encodes one progress line of a running compaction.
 func Progress(callID, line string) contracts.CompactProgressEvent {
 	return contracts.CompactProgressEvent{CallID: callID, Line: line}
 }
 
+// Failure encodes the error that ended a compaction.
 func Failure(callID string, err error) contracts.CompactErrorEvent {
 	return contracts.CompactErrorEvent{CallID: callID, Text: err.Error()}
 }
 
+// NoPort encodes the failure of a compaction asked of a backend without compaction.
 func NoPort(callID string) contracts.CompactErrorEvent {
 	return contracts.CompactErrorEvent{CallID: callID, NoCompactor: true, Text: ErrNoCompactor.Error()}
 }
 
+// DecodeFailure returns the error an event carries, wrapping ErrNoCompactor when the backend has none.
 func DecodeFailure(event contracts.CompactErrorEvent) error {
 	if event.NoCompactor {
 		return compactFailureError{text: event.Text, cause: ErrNoCompactor}

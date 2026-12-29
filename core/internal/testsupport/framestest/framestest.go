@@ -6,6 +6,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
+// Texts renders each frame as its body type and detail, for comparison in tests.
 func Texts(frames []contracts.EventFrame) []string {
 	texts := make([]string, len(frames))
 	for idx := range frames {
@@ -14,6 +15,7 @@ func Texts(frames []contracts.EventFrame) []string {
 	return texts
 }
 
+// Same reports whether frames render to exactly want.
 func Same(frames []contracts.EventFrame, want ...string) bool {
 	return strings.Join(Texts(frames), "|") == strings.Join(want, "|")
 }

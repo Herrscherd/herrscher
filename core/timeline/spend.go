@@ -2,11 +2,13 @@ package timeline
 
 import contracts "github.com/Herrscherd/herrscher-contracts"
 
+// Kinds of backend events that carry usage.
 const (
 	BackendKindUsage  = "usage"
 	BackendKindResult = "result"
 )
 
+// Absorb adds the usage that event reports to spend.
 func Absorb(spend *contracts.Spend, event contracts.BackendEvent) {
 	switch event.Kind {
 	case BackendKindUsage:

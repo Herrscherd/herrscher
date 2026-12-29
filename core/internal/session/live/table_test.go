@@ -156,17 +156,17 @@ func TestTheTableReachesTheFollowersOfASession(t *testing.T) {
 		if !table.Tell(t.Context(), "alpha", contracts.Notice{Code: contracts.CodeSessionProjectSet}) {
 			t.Fatal("the notice reached no session")
 		}
-		table.Relay(t.Context(), "alpha", contracts.Event{T: contracts.EventProject, Text: "lib"})
+		table.Relay(t.Context(), "alpha", contracts.Event{Body: contracts.ProjectEvent{Project: "lib"}})
 		synctest.Wait()
 		if got := fx.screen.noticed(); !slices.Equal(got, []contracts.Code{contracts.CodeSessionProjectSet}) {
 			t.Fatalf("the followers received the notices %v, want the project one", got)
 		}
-		if got := fx.screen.texts(contracts.EventProject); len(got) != 0 {
+		if got := fx.screen.projects(); len(got) != 0 {
 			t.Fatalf("the followers received %v during the turn, want it after", got)
 		}
 		fx.says <- contracts.Event{Body: contracts.ReplyEvent{Text: "relu"}}
 		synctest.Wait()
-		if got := fx.screen.texts(contracts.EventProject); !slices.Equal(got, []string{"lib"}) {
+		if got := fx.screen.projects(); !slices.Equal(got, []string{"lib"}) {
 			t.Fatalf("the followers received the project events %v, want lib", got)
 		}
 	})
@@ -199,7 +199,7 @@ func TestTheInterruptionOfASessionReachesItsAgent(t *testing.T) {
 		select {
 		case event := <-fx.heard:
 			if event.Body.Type() != contracts.EventInterrupt {
-				t.Fatalf("the agent heard %s, want the interruption", event.T)
+				t.Fatalf("the agent heard %s, want the interruption", event.Body.Type())
 			}
 		default:
 			t.Fatal("the agent was not interrupted")

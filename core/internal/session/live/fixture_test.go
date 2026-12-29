@@ -90,6 +90,18 @@ func (s *screen) noticed() []contracts.Code {
 	return append([]contracts.Code(nil), s.codes...)
 }
 
+func (s *screen) projects() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var projects []string
+	for index := range s.events {
+		if body, ok := s.events[index].Body.(contracts.ProjectEvent); ok {
+			projects = append(projects, body.Project)
+		}
+	}
+	return projects
+}
+
 func (s *screen) texts(kind contracts.EventType) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -235,7 +247,7 @@ func (fx *fixture) hears(t *testing.T, text string) {
 	select {
 	case event := <-fx.heard:
 		if event.Body.Type() != contracts.EventInput || eventview.Of(event).Text != text {
-			t.Fatalf("the agent heard %s %q, want the message %q", event.T, eventview.Of(event).Text, text)
+			t.Fatalf("the agent heard %s %q, want the message %q", event.Body.Type(), eventview.Of(event).Text, text)
 		}
 	default:
 		t.Fatalf("the agent heard nothing, want %q", text)

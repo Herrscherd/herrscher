@@ -54,7 +54,10 @@ func deliverable(notice contracts.Notice) bool {
 
 func (r *Runner) tellDone(ctx context.Context, trigger contracts.CompactTrigger, result contracts.CompactResult) {
 	if !deliverable(result.Notice) {
-		r.needs.Voice.Say(ctx, contracts.Event{Body: contracts.StatusTextEvent{Text: result.Note}})
+		r.needs.Voice.Say(ctx, r.doneEvent(trigger, nil, measuredTokens(result)))
+		if result.Note != "" {
+			r.needs.Voice.Say(ctx, contracts.Event{Body: contracts.StatusTextEvent{Text: result.Note}})
+		}
 		return
 	}
 	r.needs.Voice.Notify(ctx, result.Notice, func() contracts.Event {

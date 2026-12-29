@@ -1,10 +1,10 @@
 package compaction
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"strings"
 	"testing"
 
@@ -20,7 +20,7 @@ import (
 func TestEachKnownFailureHasItsReasonAndItsHealthText(t *testing.T) {
 	tests := []struct {
 		err    error
-		reason string
+		reason contracts.CompactReason
 	}{
 		{err: bridgelink.ErrGone, reason: contracts.CompactReasonBridgeGone},
 		{err: bridgelink.ErrFull, reason: contracts.CompactReasonTurnQueueFull},
@@ -36,7 +36,7 @@ func TestEachKnownFailureHasItsReasonAndItsHealthText(t *testing.T) {
 		{err: bridgecall.ErrTooManyEdits, reason: contracts.CompactReasonTooManyEdits},
 	}
 	for _, tc := range tests {
-		t.Run(tc.reason, func(t *testing.T) {
+		t.Run(string(tc.reason), func(t *testing.T) {
 			wrapped := fmt.Errorf("stage: %w", tc.err)
 			if reason, known := knownReason(wrapped); !known || reason != tc.reason {
 				t.Fatalf("knownReason = %q, %t, want %q", reason, known, tc.reason)
@@ -54,7 +54,7 @@ func TestAFailureNobodyKnowsIsLoggedAndNotShown(t *testing.T) {
 	fixture.needs.Log = logger
 	fixture.Manual(t.Context())
 	failure, payload := fixture.onlyFailure(t)
-	if payload.Reason != contracts.CompactReasonUnknown || failure.Notice != nil || strings.Contains(failure.Event.Value, "private") {
+	if payload.Reason != contracts.CompactReasonUnknown || failure.Notice != nil || strings.Contains(fmt.Sprint(failure.Event.Body), "private") {
 		t.Fatalf("failure = %+v, want an unknown reason without the raw error", failure)
 	}
 	if !strings.Contains(log.String(), "a private reason") {
@@ -69,10 +69,7 @@ func TestTheBareFailureSaysOnlyThatItFailed(t *testing.T) {
 	if payload.Reason != contracts.CompactReasonBridgeGone {
 		t.Fatalf("reason = %q, want %q", payload.Reason, contracts.CompactReasonBridgeGone)
 	}
-	bare, err := eventwire.DecodeCompactionFailure(failure.Bare.Value)
-	if err != nil {
-		t.Fatal(err)
-	}
+	bare, _ := failure.Bare.Body.(contracts.CompactionFailedEvent)
 	if bare.Reason != "" || bare.Notice != nil || bare.Trigger != contracts.TriggerManual {
 		t.Fatalf("bare failure = %+v, want its trigger alone", bare)
 	}
@@ -131,14 +128,11 @@ func TestADeliverableNoticeIsNotifiedBesideTheDoneEvent(t *testing.T) {
 	if len(fixture.voice.notices) != 1 || fixture.voice.notices[0].Code != contracts.CodeTurnInterrupted {
 		t.Fatalf("notices = %+v, want the one of the backend", fixture.voice.notices)
 	}
-	fallback, err := eventwire.DecodeCompactionDone(fixture.voice.fallbacks[0].Value)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if fallback.Notice == nil || eventview.Of(fixture.voice.fallbacks[0]).Tokens != 20_000 {
+	fallback, _ := fixture.voice.fallbacks[0].Body.(contracts.CompactionDoneEvent)
+	if fallback.Notice == nil || fallback.TokensAfter != 20_000 {
 		t.Fatalf("fallback = %+v, want the notice and the figures", fixture.voice.fallbacks[0])
 	}
-	if done := fixture.onlyDone(t); eventview.Of(done).Text != "" || eventview.Of(done).Tokens != 20_000 {
+	if done, _ := fixture.onlyDone(t).Body.(contracts.CompactionDoneEvent); done.Notice != nil || done.TokensAfter != 20_000 {
 		t.Fatalf("done event = %+v, want the figures without the note", done)
 	}
 }

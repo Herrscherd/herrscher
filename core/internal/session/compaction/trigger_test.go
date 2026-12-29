@@ -1,7 +1,6 @@
 package compaction
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"errors"
 	"slices"
 	"strconv"
@@ -124,9 +123,8 @@ func TestACompactionThatFreesTooLittleSaysSoOnceAndRearms(t *testing.T) {
 	if len(fixture.bridge.requests) != 1 {
 		t.Fatalf("compactions = %d, want one while the context stays above the threshold", len(fixture.bridge.requests))
 	}
-	status := fixture.voice.of(contracts.EventStatus)
-	if len(status) != 1 || eventview.Of(status[0]).Text == "" {
-		t.Fatalf("status events = %+v, want one with its text", status)
+	if notes := fixture.notesSaid(); len(notes) != 1 || notes[0] == "" {
+		t.Fatalf("status texts = %q, want one with its text", notes)
 	}
 	fixture.turnEndsAt(t, 10_000)
 	fixture.turnEndsAt(t, 150_000)

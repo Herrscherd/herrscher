@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 const (
@@ -233,14 +234,22 @@ func (f *runnerFixture) onlyDone(t *testing.T) contracts.Event {
 	return done[0]
 }
 
-func (f *runnerFixture) onlyFailure(t *testing.T) (Failure, eventwire.CompactionFailure) {
+func (f *runnerFixture) notesSaid() []string {
+	var texts []string
+	for _, event := range f.voice.of(contracts.EventStatus) {
+		texts = append(texts, eventview.Of(event).Text)
+	}
+	return texts
+}
+
+func (f *runnerFixture) onlyFailure(t *testing.T) (Failure, contracts.CompactionFailedEvent) {
 	t.Helper()
 	if len(f.voice.failures) != 1 {
 		t.Fatalf("failures = %+v, want one", f.voice.failures)
 	}
-	payload, err := eventwire.DecodeCompactionFailure(f.voice.failures[0].Event.Value)
-	if err != nil {
-		t.Fatal(err)
+	payload, ok := f.voice.failures[0].Event.Body.(contracts.CompactionFailedEvent)
+	if !ok {
+		t.Fatalf("failure = %+v, want a compaction failure", f.voice.failures[0].Event)
 	}
 	return f.voice.failures[0], payload
 }

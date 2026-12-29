@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/echotest"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
@@ -23,6 +24,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
 )
+
+const rawAnswerWait = 5 * time.Second
 
 func served(t *testing.T, ask contracts.ApprovalAsker) (*Server, func() *control.Conn) {
 	t.Helper()
@@ -143,10 +146,8 @@ func TestDaemonRefusesARequestOfAnotherProtocolVersionOrNone(t *testing.T) {
 	}
 }
 
-func TestDaemonKeepsTheLinkAfterAMalformedAsk(t *testing.T) {
-	ask := func(_ context.Context, request contracts.ApprovalRequest) contracts.ApprovalAnswer {
-		return contracts.ApprovalAnswer{ID: request.ID, Decision: contracts.DecisionAllow}
-	}
+func answersToRawAsks(t *testing.T, ask contracts.ApprovalAsker, asks string, count int) []contracts.ApprovalAnswer {
+	t.Helper()
 	path := runtimetest.SocketPath(t, "bridge.sock")
 	serveAt(t, path, ask)
 	raw, err := (&net.Dialer{}).DialContext(t.Context(), "unix", path)
@@ -158,30 +159,71 @@ func TestDaemonKeepsTheLinkAfterAMalformedAsk(t *testing.T) {
 			t.Error(closeErr)
 		}
 	})
-	request := contracts.ApprovalRequest{ID: "req-30", Tool: "Bash", Subject: "git push", Protocol: protocol.Version}
-	valid, err := json.Marshal(contracts.Event{Body: contracts.ApprovalAskEvent{Request: request}})
-	if err != nil {
-		t.Fatalf("encode ask: %v", err)
+	if err = raw.SetReadDeadline(time.Now().Add(rawAnswerWait)); err != nil {
+		t.Fatalf("set the read deadline: %v", err)
 	}
-	malformed := strings.Replace(string(valid), `\"ID\":\"req-30\"`, `\"ID\":\"\"`, 1)
-	if malformed == string(valid) {
-		t.Fatal("the wire form of an ask has no ID to blank")
-	}
-	if _, err = io.WriteString(raw, malformed+"\n"+string(valid)+"\n"); err != nil {
+	if _, err = io.WriteString(raw, asks); err != nil {
 		t.Fatalf("write asks: %v", err)
 	}
 	lines := bufio.NewScanner(raw)
-	if !lines.Scan() {
-		t.Fatalf("no answer after the malformed ask: %v", lines.Err())
+	var answers []contracts.ApprovalAnswer
+	for len(answers) < count {
+		if !lines.Scan() {
+			t.Fatalf("%d answers, want %d: %v", len(answers), count, lines.Err())
+		}
+		event, decodeErr := contracts.DecodeEvent(lines.Bytes())
+		if decodeErr != nil {
+			t.Fatalf("decode answer: %v", decodeErr)
+		}
+		answered, ok := event.Body.(contracts.ApprovalAnswerEvent)
+		if !ok {
+			t.Fatalf("event %+v, want an approval answer", event.Body)
+		}
+		answers = append(answers, answered.Answer)
 	}
-	event, err := contracts.DecodeEvent(lines.Bytes())
+	return answers
+}
+
+func rawAsk(t *testing.T, id string) string {
+	t.Helper()
+	request := contracts.ApprovalRequest{ID: id, Tool: "Bash", Subject: "git push", Protocol: protocol.Version}
+	line, err := json.Marshal(contracts.Event{Body: contracts.ApprovalAskEvent{Request: request}})
 	if err != nil {
-		t.Fatalf("decode answer: %v", err)
+		t.Fatalf("encode ask: %v", err)
 	}
-	answered, ok := event.Body.(contracts.ApprovalAnswerEvent)
-	if !ok || answered.Answer.ID != "req-30" || !answered.Answer.Allowed() {
-		t.Fatalf("answer %+v, want req-30 allowed: the malformed ask must not cut the link", event.Body)
+	return string(line) + "\n"
+}
+
+func spoiled(t *testing.T, ask, valid, wrong string) string {
+	t.Helper()
+	spoiledAsk := strings.Replace(ask, valid, wrong, 1)
+	if spoiledAsk == ask {
+		t.Fatalf("the wire form of an ask has no %s", valid)
 	}
+	return spoiledAsk
+}
+
+func allowing(_ context.Context, request contracts.ApprovalRequest) contracts.ApprovalAnswer {
+	return contracts.ApprovalAnswer{ID: request.ID, Decision: contracts.DecisionAllow}
+}
+
+func TestDaemonKeepsTheLinkAfterAMalformedAsk(t *testing.T) {
+	valid := rawAsk(t, "req-30")
+	malformed := spoiled(t, valid, `\"ID\":\"req-30\"`, `\"ID\":\"\"`)
+	answer := answersToRawAsks(t, allowing, malformed+valid, 1)[0]
+	if answer.ID != "req-30" || !answer.Allowed() {
+		t.Fatalf("answer %+v, want req-30 allowed: the malformed ask must not cut the link", answer)
+	}
+}
+
+func TestDaemonRefusesAnAskItCannotDecodeWithItsOwnID(t *testing.T) {
+	const secret = "4815162342"
+	unreadable := spoiled(t, rawAsk(t, "req-10"), `\"Tool\":\"Bash\"`, `\"Tool\":`+secret)
+	answers := answersToRawAsks(t, neverAsked(t), unreadable, 1)
+	if answer := answers[0]; answer.ID != "req-10" || answer.Allowed() || answer.Refusal != contracts.RefusalInvalid {
+		t.Fatalf("answer %+v, want req-10 refused as invalid", answer)
+	}
+	echotest.RequireNoSecretFragment(t, answers[0].Reason, secret)
 }
 
 func TestDaemonRefusesWithAReasonWhenTheSessionHasNoDesk(t *testing.T) {

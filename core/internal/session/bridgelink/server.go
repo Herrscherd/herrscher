@@ -2,6 +2,7 @@ package bridgelink
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -63,8 +64,10 @@ func (s *Server) carry(ctx context.Context, conn *control.Conn) {
 	defer s.link.HangUp()
 
 	go func() {
-		obs.LogCleanup(conn.Scan(func(event contracts.Event) error {
+		obs.LogCleanup(conn.ScanReporting(func(event contracts.Event) error {
 			return s.receive(connected, conn, event)
+		}, func(line []byte) {
+			refuseUnreadableAsk(conn, line)
 		}))
 		disconnect()
 	}()
@@ -112,6 +115,29 @@ func (a Approvals) answer(ctx context.Context, conn *control.Conn, request contr
 
 func (a Approvals) refusal(requestID string, cause error, key clitext.Key) contracts.ApprovalAnswer {
 	return contracts.ApprovalAnswer{ID: requestID, Decision: contracts.DecisionDeny, Reason: a.Messages.CausedText(a.Language(), cause, key, nil)}
+}
+
+func refuseUnreadableAsk(conn *control.Conn, line []byte) {
+	if id := unreadableAskID(line); id != "" {
+		reply(conn, contracts.ApprovalAnswer{ID: id, Decision: contracts.DecisionDeny, Refusal: contracts.RefusalInvalid})
+	}
+}
+
+func unreadableAskID(line []byte) string {
+	var event struct {
+		Type  contracts.EventType `json:"t"`
+		Value string              `json:"value"`
+	}
+	if json.Unmarshal(line, &event) != nil || event.Type != contracts.EventApprovalAsk {
+		return ""
+	}
+	var request struct {
+		ID string `json:"ID"`
+	}
+	if json.Unmarshal([]byte(event.Value), &request) != nil {
+		return ""
+	}
+	return request.ID
 }
 
 func reply(conn *control.Conn, answer contracts.ApprovalAnswer) {

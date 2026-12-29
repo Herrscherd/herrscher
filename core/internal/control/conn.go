@@ -55,6 +55,12 @@ func (c *Conn) Scan(fn func(contracts.Event) error) error {
 	return ScanEvents(c.c, fn)
 }
 
+// ScanReporting is Scan that also hands refused each line the contracts refuse, so the reader can still
+// answer the peer that wrote it.
+func (c *Conn) ScanReporting(fn func(contracts.Event) error, refused func(line []byte)) error {
+	return scanEvents(c.c, fn, refused)
+}
+
 // Close closes the underlying connection.
 func (c *Conn) Close() error { return c.c.Close() }
 

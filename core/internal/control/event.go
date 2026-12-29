@@ -32,8 +32,12 @@ const (
 	scanMaxLine       = 1024 * 1024
 )
 
-// ScanEvents decodes events from r and passes each one to fn until r ends or fn fails.
+// ScanEvents decodes events from r and passes each one to handle until r ends or handle fails.
 func ScanEvents(r io.Reader, handle func(contracts.Event) error) error {
+	return scanEvents(r, handle, func([]byte) {})
+}
+
+func scanEvents(r io.Reader, handle func(contracts.Event) error, refused func(line []byte)) error {
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 0, scanInitialBuffer), scanMaxLine)
 	for scanner.Scan() {
@@ -46,6 +50,7 @@ func ScanEvents(r io.Reader, handle func(contracts.Event) error) error {
 		case err == nil:
 		case errors.Is(err, contracts.ErrInvalidEvent) && isJSONObject([]byte(line)):
 			slog.Warn("event line refused by the contracts, ignored", "err", err)
+			refused([]byte(line))
 			continue
 		default:
 			return fmt.Errorf("%w: %w", ErrMalformedEventLine, err)

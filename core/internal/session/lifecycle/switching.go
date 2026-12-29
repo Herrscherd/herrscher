@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
@@ -16,7 +17,7 @@ type Switch struct {
 	Cmd        string
 	Model      string
 	ModelGiven bool
-	Handoff    HandoffMode
+	Handoff    contracts.HandoffMode
 }
 
 // Carried says how a switched session goes on with its conversation.
@@ -76,11 +77,11 @@ func (d *Desk) Switch(ctx context.Context, wanted Switch) (Switched, error) {
 	return Switched{Carried: d.carry(ctx, session, wanted.Handoff), Gap: d.gapOf(session, nil)}, nil
 }
 
-func (d *Desk) carry(ctx context.Context, session Session, handoff HandoffMode) Carried {
+func (d *Desk) carry(ctx context.Context, session Session, handoff contracts.HandoffMode) Carried {
 	switch {
 	case session.ResumeToken != "":
 		return CarriedByBackend
-	case handoff == HandoffNone:
+	case handoff == contracts.HandoffNone:
 		return CarriedNothing
 	case d.Courier.Carry(ctx, session.Name, d.Traces.Turns(session.Name, HandoffDepth), handoff):
 		return CarriedByHandoff

@@ -28,15 +28,24 @@ func (n LifecycleNeeds) switchBackend(ctx context.Context, input contracts.Input
 	return contracts.DataResult(n.switchedText(wanted, switched)), nil
 }
 
-func (n LifecycleNeeds) wantedHandoff(word string) (lifecycle.HandoffMode, error) {
+func (n LifecycleNeeds) wantedHandoff(word string) (contracts.HandoffMode, error) {
 	if word == "" {
-		return lifecycle.HandoffNone, nil
+		return contracts.HandoffNone, nil
 	}
-	mode, known := lifecycle.ParseHandoffMode(word)
-	if !known {
-		return "", n.invalid(paramHandoff, word, clitext.SessionHintChoice, clitext.Params{clitext.ParamChoices: clitext.Choices(lifecycle.HandoffModeNames()).Text(n.Language())})
+	mode, err := contracts.ParseHandoffMode(word)
+	if err != nil {
+		return "", n.invalid(paramHandoff, word, clitext.SessionHintChoice, clitext.Params{clitext.ParamChoices: clitext.Choices(HandoffWords()).Text(n.Language())})
 	}
 	return mode, nil
+}
+
+func HandoffWords() []string {
+	modes := contracts.HandoffModes()
+	words := make([]string, 0, len(modes))
+	for _, mode := range modes {
+		words = append(words, string(mode))
+	}
+	return words
 }
 
 func (n LifecycleNeeds) switchedText(wanted lifecycle.Switch, switched lifecycle.Switched) string {

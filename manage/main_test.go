@@ -6,11 +6,11 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/language"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
 func TestMain(m *testing.M) {
-	if err := os.Setenv(language.EnvVar, "en"); err != nil {
+	if err := os.Setenv(i18n.OperatorLanguageEnv, "en"); err != nil {
 		panic(err)
 	}
 	home, err := os.MkdirTemp("", "manage-test-home-")

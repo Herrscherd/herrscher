@@ -10,10 +10,10 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
-	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -88,7 +88,7 @@ func callerLanguageEnv(ctx context.Context, environ []string) []string {
 	if !sent {
 		return environ
 	}
-	return append(withoutVariable(environ, language.EnvVar), language.EnvVar+"="+lang.String())
+	return append(withoutVariable(environ, i18n.OperatorLanguageEnv), i18n.OperatorLanguageEnv+"="+lang.String())
 }
 
 func withoutVariable(environ []string, name string) []string {

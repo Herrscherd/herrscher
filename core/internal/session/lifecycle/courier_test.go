@@ -7,6 +7,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 type door struct {
@@ -28,14 +30,14 @@ func (d *door) courier() Courier {
 
 func TestACourierWithoutRecordedTurnsSendsNothing(t *testing.T) {
 	var opened door
-	if !opened.courier().Carry(t.Context(), "alpha", nil, HandoffFull) || len(opened.attempts) != 0 {
+	if !opened.courier().Carry(t.Context(), "alpha", nil, contracts.HandoffFull) || len(opened.attempts) != 0 {
 		t.Fatalf("attempts = %v, a session without turns has nothing to hand over", opened.attempts)
 	}
 }
 
 func TestACourierSendsTheEarlierTurnsToTheSession(t *testing.T) {
 	opened := door{open: true}
-	if !opened.courier().Carry(t.Context(), "alpha", entries(2), HandoffFull) || len(opened.attempts) != 1 {
+	if !opened.courier().Carry(t.Context(), "alpha", entries(2), contracts.HandoffFull) || len(opened.attempts) != 1 {
 		t.Fatalf("attempts = %v, want one delivery", opened.attempts)
 	}
 	name, message, _ := strings.Cut(opened.attempts[0], "|")
@@ -61,7 +63,7 @@ func TestACourierAnnouncesAGivenUpMessageOnceNotPerAttempt(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 2*seedRetryWait+seedRetryWait/2)
 		defer cancel()
 		var shut door
-		if shut.courier().Carry(ctx, "alpha", entries(1), HandoffFull) || len(shut.attempts) != 3 || shut.refusals != 1 {
+		if shut.courier().Carry(ctx, "alpha", entries(1), contracts.HandoffFull) || len(shut.attempts) != 3 || shut.refusals != 1 {
 			t.Fatalf("attempts = %d refusals = %d, want three attempts and one refusal", len(shut.attempts), shut.refusals)
 		}
 	})

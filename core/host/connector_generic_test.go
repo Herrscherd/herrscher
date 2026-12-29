@@ -19,7 +19,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/language"
 )
 
 type memoryNotes struct {
@@ -126,7 +125,7 @@ func TestASecondConnectorsWriteIsAskedUnderItsCanonicalSubjectAndJournaled(t *te
 }
 
 func TestASecondConnectorsAccessAndAdminAreTheHosts(t *testing.T) {
-	t.Setenv(language.EnvVar, "en")
+	t.Setenv(i18n.OperatorLanguageEnv, "en")
 	rig, store := newNotesRig(t, connectors.AccessRead)
 	rig.refusedWithoutAQuestion(t, "notes", "put", "mine", "ideas/today", "--text", "overwritten")
 	if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {

@@ -138,7 +138,7 @@ oldest first. It is a JSON array with one entry per announcement, or per turn en
 
 ```json
 [
-  {"session":"alpha","at":"2026-12-26T10:00:00Z","notice":{"Code":"...","Args":[],"KeptBranch":false}},
+  {"session":"alpha","at":"2026-12-26T10:00:00Z","notice":{"code":1}},
   {"session":"alpha","at":"2026-12-26T10:12:00Z","summary":{"files":2,"tests":"passed","duration_ms":41000,"ready_to_push":true}}
 ]
 ```

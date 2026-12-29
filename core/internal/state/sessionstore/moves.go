@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
@@ -78,7 +79,7 @@ func (m Moving) ClaimIdle(name string) (func(), bool) {
 
 // HandOver gives the session name the last of its own transcript, and reports whether it was delivered.
 func (m Moving) HandOver(ctx context.Context, name string) bool {
-	return m.Courier.Carry(ctx, name, transcripts.Last(m.Store.Log(), transcripts.Path(m.PartDir, name), lifecycle.HandoffDepth), lifecycle.HandoffFull)
+	return m.Courier.Carry(ctx, name, transcripts.Last(m.Store.Log(), transcripts.Path(m.PartDir, name), lifecycle.HandoffDepth), contracts.HandoffFull)
 }
 
 // CheckWriter refuses a caller who may not write in the project of session.

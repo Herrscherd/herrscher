@@ -56,7 +56,7 @@ func TestPickIsSilentOnAQuietLocale(t *testing.T) {
 
 func TestOperatorIgnoresTheLocale(t *testing.T) {
 	log, _ := silentLog()
-	t.Setenv(EnvVar, "")
+	t.Setenv(i18n.OperatorLanguageEnv, "")
 	t.Setenv("LANG", "fr_FR.UTF-8")
 	if got := Operator(log, ""); got != i18n.English {
 		t.Fatalf("Operator = %v, want English: the daemon does not read $LANG", got)
@@ -65,11 +65,11 @@ func TestOperatorIgnoresTheLocale(t *testing.T) {
 
 func TestOperatorReadsEnvThenConfig(t *testing.T) {
 	log, _ := silentLog()
-	t.Setenv(EnvVar, "en")
+	t.Setenv(i18n.OperatorLanguageEnv, "en")
 	if got := Operator(log, "fr"); got != i18n.English {
 		t.Fatalf("Operator = %v, want the env value to win over config", got)
 	}
-	t.Setenv(EnvVar, "")
+	t.Setenv(i18n.OperatorLanguageEnv, "")
 	if got := Operator(log, "fr"); got != i18n.French {
 		t.Fatalf("Operator = %v, want the config value when env is unset", got)
 	}
@@ -89,7 +89,7 @@ func TestClientOrderIsEnvThenConfigThenLocaleThenEnglish(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			log, _ := silentLog()
-			t.Setenv(EnvVar, tc.env)
+			t.Setenv(i18n.OperatorLanguageEnv, tc.env)
 			t.Setenv("LANG", tc.locale)
 			if got := Client(log, tc.configured); got != tc.want {
 				t.Fatalf("Client = %v, want %v", got, tc.want)
@@ -100,7 +100,7 @@ func TestClientOrderIsEnvThenConfigThenLocaleThenEnglish(t *testing.T) {
 
 func TestClientReadsLocaleWhenNothingElseIsSet(t *testing.T) {
 	log, _ := silentLog()
-	t.Setenv(EnvVar, "")
+	t.Setenv(i18n.OperatorLanguageEnv, "")
 	t.Setenv("LANG", "fr_FR.UTF-8")
 	if got := Client(log, ""); got != i18n.French {
 		t.Fatalf("Client = %v, want French from $LANG", got)
@@ -108,7 +108,7 @@ func TestClientReadsLocaleWhenNothingElseIsSet(t *testing.T) {
 }
 
 func TestExportPublishesTheResolvedLanguageForThePlugins(t *testing.T) {
-	t.Setenv(EnvVar, "")
+	t.Setenv(i18n.OperatorLanguageEnv, "")
 	if err := Export(i18n.French); err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestExportPublishesTheResolvedLanguageForThePlugins(t *testing.T) {
 
 func TestResolveWarnsOnceForAnInvalidConfigLanguage(t *testing.T) {
 	log, buf := silentLog()
-	t.Setenv(EnvVar, "")
+	t.Setenv(i18n.OperatorLanguageEnv, "")
 	t.Setenv("LANG", "fr_FR.UTF-8")
 	langs := Resolve(log, "klingon", "")
 	if langs.Operator != i18n.English || langs.Client != i18n.French {
@@ -132,32 +132,32 @@ func TestResolveWarnsOnceForAnInvalidConfigLanguage(t *testing.T) {
 }
 
 func TestExplicitOnlyForASupportedValue(t *testing.T) {
-	t.Setenv(EnvVar, "")
+	t.Setenv(i18n.OperatorLanguageEnv, "")
 	if Explicit("") || Explicit("klingon") {
 		t.Fatal("nothing named, or an unsupported value, is not explicit")
 	}
 	if !Explicit("fr") {
 		t.Fatal("a supported config value is explicit")
 	}
-	t.Setenv(EnvVar, "fr")
+	t.Setenv(i18n.OperatorLanguageEnv, "fr")
 	if !Explicit("") {
 		t.Fatal("a supported HERRSCHER_LANG is explicit")
 	}
 }
 
 func TestForClientFollowsLocaleWithoutExportingIt(t *testing.T) {
-	t.Setenv(EnvVar, "")
+	t.Setenv(i18n.OperatorLanguageEnv, "")
 	t.Setenv("LANG", "fr_FR.UTF-8")
 	if got := ForClient(""); got != i18n.French {
 		t.Fatalf("ForClient = %v, want French from LANG", got)
 	}
-	if got := os.Getenv(EnvVar); got != "" {
+	if got := os.Getenv(i18n.OperatorLanguageEnv); got != "" {
 		t.Fatalf("ForClient published %q, want nothing", got)
 	}
 }
 
 func TestResolveKeepsTheConfiguredDefaultApartFromTheStoredSetting(t *testing.T) {
-	t.Setenv(EnvVar, "")
+	t.Setenv(i18n.OperatorLanguageEnv, "")
 	log, _ := silentLog()
 	langs := Resolve(log, "en", "fr")
 	if langs.Operator != i18n.French {

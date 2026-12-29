@@ -12,7 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
-	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/terminalcmd"
@@ -36,7 +36,7 @@ func addChoices(reg *cli.Registry) {
 	setChoices(reg, clitext.ParamChoices, sessionforge.IssueStates(), clitext.CmdParamSessionIssueState)
 	setChoices(reg, clitext.ParamChoices, mcpcmd.ToolRuleNames(), clitext.CmdParamMCPRule)
 	setChoices(reg, clitext.ParamChoices, mcp.Transports(), clitext.CmdParamMCPTransport)
-	setChoices(reg, clitext.ParamChoices, lifecycle.HandoffModeNames(), clitext.CmdParamSessionSwitchHandoff)
+	setChoices(reg, clitext.ParamChoices, sessioncmd.HandoffWords(), clitext.CmdParamSessionSwitchHandoff)
 	setChoices(reg, clitext.ParamChoices, terminalcmd.SetupToneNames(), clitext.CommandHelpKey(terminalcmd.SetupCheckPath()))
 	setChoices(reg, clitext.ParamModes, approval.ModeNames(), clitext.CommandHelpKey([]string{familyApprove, "mode"}), clitext.CommandHelpKey([]string{familySession, "set-mode"}), clitext.CmdParamSessionCreateApprovals)
 	setSyntax(reg, clitext.ParamModes, clitext.Pipes(approval.ModeNames()), clitext.CmdParamApproveModeMode, clitext.CmdParamSessionSetModeMode)

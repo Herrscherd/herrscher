@@ -12,14 +12,14 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/startupsecret"
 )
 
 const (
-	envLanguage     = language.EnvVar
+	envLanguage     = i18n.OperatorLanguageEnv
 	envPolicy       = modelcatalog.EnvRoutePolicy
 	envModel        = modelcatalog.EnvDefaultModel
 	envGatewayURL   = startupsecret.GatewayURLVar

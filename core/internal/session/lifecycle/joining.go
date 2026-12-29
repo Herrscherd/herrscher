@@ -55,7 +55,7 @@ func (d *Desk) OpenProject(ctx context.Context, wanted Opening) (Session, error)
 	if attachErr := d.attach(ctx, session, placed); attachErr != nil {
 		return Session{}, attachErr
 	}
-	if !d.Courier.Carry(ctx, session.Name, d.Traces.Turns(session.Name, HandoffDepth), HandoffFull) {
+	if !d.Courier.Carry(ctx, session.Name, d.Traces.Turns(session.Name, HandoffDepth), contracts.HandoffFull) {
 		d.Log.WarnContext(ctx, "conversation not redelivered", "session", session.Name)
 	}
 	d.announceProject(session.Name, wanted.Project)

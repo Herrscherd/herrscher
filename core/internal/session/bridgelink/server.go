@@ -117,6 +117,6 @@ func (a Approvals) refusal(requestID string, cause error, key clitext.Key) contr
 func reply(conn *control.Conn, answer contracts.ApprovalAnswer) {
 	answer.Protocol = protocol.Version
 	if err := conn.Write(contracts.Event{Body: contracts.ApprovalAnswerEvent{Answer: answer}}); err != nil {
-		slog.Debug("approval answer not delivered", "err", err)
+		slog.Warn("approval answer not delivered", "err", err)
 	}
 }

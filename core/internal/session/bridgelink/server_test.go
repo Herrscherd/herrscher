@@ -2,9 +2,11 @@ package bridgelink
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net"
 	"strings"
 	"testing"
@@ -107,6 +109,22 @@ func TestTheBridgeGetsTheAnswerGivenToItsRequest(t *testing.T) {
 	answer := bridgeAnswer(t, ask, contracts.ApprovalRequest{ID: "req-9", Tool: "Bash", Subject: "git push", Protocol: protocol.Version})
 	if answer.ID != "req-9" || !answer.Allowed() || answer.Reason != "Bash git push" {
 		t.Fatalf("answer %+v, want req-9 allowed for what it asked", answer)
+	}
+}
+
+func TestAnAnswerThatCannotBeDeliveredIsLoggedAsAWarning(t *testing.T) {
+	_, dial := served(t, nil)
+	conn := dial()
+	if err := conn.Close(); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+	var logged bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	reply(conn, contracts.ApprovalAnswer{ID: "req-40", Decision: contracts.DecisionAllow})
+	if !strings.Contains(logged.String(), "level=WARN") || !strings.Contains(logged.String(), "approval answer not delivered") {
+		t.Fatalf("log = %q, want a warning that the answer was not delivered", logged.String())
 	}
 }
 

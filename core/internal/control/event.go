@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -41,7 +42,12 @@ func ScanEvents(r io.Reader, handle func(contracts.Event) error) error {
 			continue
 		}
 		event, err := contracts.DecodeEvent([]byte(line))
-		if err != nil {
+		switch {
+		case err == nil:
+		case errors.Is(err, contracts.ErrInvalidEvent) && isJSONObject([]byte(line)):
+			slog.Warn("event line refused by the contracts, ignored", "err", err)
+			continue
+		default:
 			return fmt.Errorf("%w: %w", ErrMalformedEventLine, err)
 		}
 		if err := handle(event); err != nil {
@@ -49,4 +55,9 @@ func ScanEvents(r io.Reader, handle func(contracts.Event) error) error {
 		}
 	}
 	return scanner.Err()
+}
+
+func isJSONObject(line []byte) bool {
+	var object map[string]json.RawMessage
+	return json.Unmarshal(line, &object) == nil && object != nil
 }

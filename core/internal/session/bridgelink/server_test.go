@@ -1,7 +1,11 @@
 package bridgelink
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
+	"io"
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -21,14 +25,7 @@ import (
 func served(t *testing.T, ask contracts.ApprovalAsker) (*Server, func() *control.Conn) {
 	t.Helper()
 	path := runtimetest.SocketPath(t, "bridge.sock")
-	listener, err := control.Listen(t.Context(), path)
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	acceptor := control.Serve(t.Context(), listener)
-	t.Cleanup(func() { obs.CloseRead(acceptor) })
-	server := NewServer(Approvals{Ask: ask, Messages: clitext.NewMessages(), Language: func() i18n.Language { return i18n.English }})
-	go server.Serve(t.Context(), acceptor.Conns())
+	server := serveAt(t, path, ask)
 	return server, func() *control.Conn {
 		conn, dialErr := control.DialContext(t.Context(), path)
 		if dialErr != nil {
@@ -37,6 +34,19 @@ func served(t *testing.T, ask contracts.ApprovalAsker) (*Server, func() *control
 		t.Cleanup(func() { obs.CloseRead(conn) })
 		return conn
 	}
+}
+
+func serveAt(t *testing.T, path string, ask contracts.ApprovalAsker) *Server {
+	t.Helper()
+	listener, err := control.Listen(t.Context(), path)
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	acceptor := control.Serve(t.Context(), listener)
+	t.Cleanup(func() { obs.CloseRead(acceptor) })
+	server := NewServer(Approvals{Ask: ask, Messages: clitext.NewMessages(), Language: func() i18n.Language { return i18n.English }})
+	go server.Serve(t.Context(), acceptor.Conns())
+	return server
 }
 
 func heard(conn *control.Conn) <-chan contracts.Event {
@@ -112,6 +122,43 @@ func TestDaemonRefusesARequestOfAnotherProtocolVersionOrNone(t *testing.T) {
 				t.Fatalf("answer %+v, want req-20 refused with the reason that the protocol version differs", answer)
 			}
 		})
+	}
+}
+
+func TestDaemonKeepsTheLinkAfterAMalformedAsk(t *testing.T) {
+	ask := func(_ context.Context, request contracts.ApprovalRequest) contracts.ApprovalAnswer {
+		return contracts.ApprovalAnswer{ID: request.ID, Decision: contracts.DecisionAllow}
+	}
+	path := runtimetest.SocketPath(t, "bridge.sock")
+	serveAt(t, path, ask)
+	raw, err := net.Dial("unix", path)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	t.Cleanup(func() { raw.Close() })
+	request := contracts.ApprovalRequest{ID: "req-30", Tool: "Bash", Subject: "git push", Protocol: protocol.Version}
+	valid, err := json.Marshal(contracts.Event{Body: contracts.ApprovalAskEvent{Request: request}})
+	if err != nil {
+		t.Fatalf("encode ask: %v", err)
+	}
+	malformed := strings.Replace(string(valid), `\"ID\":\"req-30\"`, `\"ID\":\"\"`, 1)
+	if malformed == string(valid) {
+		t.Fatal("the wire form of an ask has no ID to blank")
+	}
+	if _, err := io.WriteString(raw, malformed+"\n"+string(valid)+"\n"); err != nil {
+		t.Fatalf("write asks: %v", err)
+	}
+	lines := bufio.NewScanner(raw)
+	if !lines.Scan() {
+		t.Fatalf("no answer after the malformed ask: %v", lines.Err())
+	}
+	event, err := contracts.DecodeEvent(lines.Bytes())
+	if err != nil {
+		t.Fatalf("decode answer: %v", err)
+	}
+	answered, ok := event.Body.(contracts.ApprovalAnswerEvent)
+	if !ok || answered.Answer.ID != "req-30" || !answered.Answer.Allowed() {
+		t.Fatalf("answer %+v, want req-30 allowed: the malformed ask must not cut the link", event.Body)
 	}
 }
 

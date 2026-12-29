@@ -3,10 +3,11 @@ package voice
 import (
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func TestTheLanguageOfASessionComesFromItsChoiceThenItsOperator(t *testing.T) {
@@ -42,11 +43,12 @@ func TestTheAgentIsToldTheChoiceOfTheSessionNotOfTheOperator(t *testing.T) {
 	for name, want := range cases {
 		t.Run(name, func(t *testing.T) {
 			event, told := NewTongue(clitext.NewMessages(), want.chosen, speaking(i18n.French)).Announcement()
-			if told != want.told || event.Value != want.value {
+			language, isLanguage := event.Body.(contracts.LanguageEvent)
+			if told != want.told || language.Language != want.value {
 				t.Fatalf("announced %+v, %v, want value %q, %v", event, told, want.value, want.told)
 			}
-			if told && event.T != eventwire.EventLanguage {
-				t.Fatalf("announced a %q event", event.T)
+			if told && !isLanguage {
+				t.Fatalf("announced a %q event", event.Body.Type())
 			}
 		})
 	}

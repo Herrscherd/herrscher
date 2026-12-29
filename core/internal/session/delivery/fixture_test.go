@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -27,7 +29,7 @@ func (q *quietHours) Holds(_ contracts.Notice, agreement bool) bool {
 }
 
 func (q *quietHours) HoldsEvent(event contracts.Event) bool {
-	return event.Notice != nil && q.Holds(*event.Notice, false)
+	return eventview.Of(event).Notice != nil && q.Holds(*eventview.Of(event).Notice, false)
 }
 
 func (q *quietHours) Arm(release func()) {

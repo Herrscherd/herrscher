@@ -8,7 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -171,12 +170,12 @@ func TestTheDeadlineReachesTheGatewayAsASemanticEvent(t *testing.T) {
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
 	for _, event := range gw.emitted {
-		if event.T != eventwire.EventApproval || event.Value != p.ID {
+		if event.Body.Type() != contracts.EventApproval || approvalID(event.Body) != p.ID {
 			continue
 		}
-		deadline, err := time.Parse(time.RFC3339, event.Text)
+		deadline, err := time.Parse(time.RFC3339, approvalText(event.Body))
 		if err != nil {
-			t.Fatalf("deadline %q is not RFC3339: %v", event.Text, err)
+			t.Fatalf("deadline %q is not RFC3339: %v", approvalText(event.Body), err)
 		}
 		if deadline.Before(before.Add(4*time.Minute)) || deadline.After(before.Add(6*time.Minute)) {
 			t.Fatalf("deadline %v is not about five minutes after the ask at %v", deadline, before)
@@ -269,7 +268,7 @@ func TestTheRiskReachesTheGatewayAsASemanticEvent(t *testing.T) {
 	gw.mu.Lock()
 	defer gw.mu.Unlock()
 	for _, event := range gw.emitted {
-		if event.T == eventwire.EventApprovalRisk && event.Value == p.ID && event.Text == approval.RiskHigh.String() {
+		if event.Body.Type() == contracts.EventApprovalRisk && approvalID(event.Body) == p.ID && approvalText(event.Body) == approval.RiskHigh.String() {
 			return
 		}
 	}

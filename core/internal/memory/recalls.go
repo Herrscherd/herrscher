@@ -66,8 +66,12 @@ func (r *Recalls) remember(turns []string) {
 }
 
 // Observe counts the memories that the turn answered by reply recalled.
-func (r *Recalls) Observe(reply contracts.Event) {
+func (r *Recalls) Observe(event contracts.Event) {
 	if r == nil {
+		return
+	}
+	reply, isReply := event.Body.(contracts.ReplyEvent)
+	if !isReply {
 		return
 	}
 	counted, keys := recalledBy(reply.Injected)
@@ -77,11 +81,11 @@ func (r *Recalls) Observe(reply contracts.Event) {
 	if len(keys) == 0 {
 		return
 	}
-	if reply.TurnID == "" {
+	if event.TurnID == "" {
 		r.needs.Log.Warn("memory recall ignored: the reply carries no turn identity, so a replay could count it twice")
 		return
 	}
-	turn := reply.SessionIncarnation + turnSeparator + reply.TurnID
+	turn := event.SessionIncarnation + turnSeparator + event.TurnID
 	if r.seen[turn] {
 		return
 	}

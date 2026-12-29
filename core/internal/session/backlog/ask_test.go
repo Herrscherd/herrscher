@@ -6,9 +6,10 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 type outcome struct {
@@ -67,8 +68,8 @@ func TestAnAskedTaskNamesTheSessionThatGivesIt(t *testing.T) {
 			}
 		}()
 		synctest.Wait()
-		if asked := expectNext(t, fx, "task")[0]; asked.Event.From != "lead" {
-			t.Errorf("the task comes from %q, want lead", asked.Event.From)
+		if asked := expectNext(t, fx, "task")[0]; eventview.Of(asked.Event).From != "lead" {
+			t.Errorf("the task comes from %q, want lead", eventview.Of(asked.Event).From)
 		}
 	})
 }
@@ -91,5 +92,5 @@ func TestATaskAClosedSessionRefusesIsAbandoned(t *testing.T) {
 	if _, err := fx.Ask(t.Context(), Seed{Task: "task", TurnID: "turn-1"}); !errors.Is(err, turnqueue.ErrClosed) {
 		t.Fatalf("ask = %v, want ErrClosed", err)
 	}
-	expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned), "task")
+	expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned), "task")
 }

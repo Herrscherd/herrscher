@@ -11,13 +11,11 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/livetest"
-	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
 const stageKind = "oak"
@@ -95,8 +93,8 @@ func TestCompactQueuesACompactionWithItsInstruction(t *testing.T) {
 		t.Fatal(err)
 	}
 	queued, _ := api.session.Backlog.Next()
-	if queued.Event.T != eventwire.EventCompactNow || queued.Origin.Gateway != "terminal" {
-		t.Fatalf("queued %q from %q, want a compaction from the terminal", queued.Event.T, queued.Origin.Gateway)
+	if queued.Event.Body.Type() != contracts.EventCompactNow || queued.Origin.Gateway != "terminal" {
+		t.Fatalf("queued %q from %q, want a compaction from the terminal", queued.Event.Body.Type(), queued.Origin.Gateway)
 	}
 	api.session.Compaction.Manual(t.Context())
 	if api.stage.last != "garde les décisions" {
@@ -228,7 +226,7 @@ func TestContextWritesTheSizesTheBridgeReports(t *testing.T) {
 	api := steered{session: livetest.Session("api", func(needs *live.Needs) { needs.Link = link })}
 	go func() {
 		probe := <-toBridge
-		fromBridge <- probewire.Answer(probe, contracts.Event{T: probewire.EventSizes, Injected: reported})
+		fromBridge <- contracts.Event{Body: contracts.ContextSizesEvent{CallID: bridgelink.CallIDOf(probe.Body), Injected: reported}}
 	}()
 	raw, err := api.steer(t, "context", "--name", "api")
 	if err != nil {

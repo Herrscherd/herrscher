@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 )
@@ -33,8 +32,8 @@ func TestHangupDuringAHistoryReadReleasesTheStage(t *testing.T) {
 	settings := withStage(compactSettings(92, "oak", contracts.CompactStageBackend), "oak", stage)
 	f := newCompactFixture(t, policyOf(t, settings))
 	askCompaction(t, f.driver)
-	if frame := nextFrame(t, f); frame.T != historywire.EventRead {
-		t.Fatalf("frame = %+v, want %s", frame, historywire.EventRead)
+	if frame := nextFrame(t, f); frame.Body.Type() != contracts.EventHistoryRead {
+		t.Fatalf("frame = %+v, want a history read", frame)
 	}
 	f.link.HangUp()
 	select {

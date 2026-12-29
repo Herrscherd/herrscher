@@ -8,8 +8,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
@@ -45,7 +43,7 @@ type Needs struct {
 	Allowance   func() Allowance
 	KeepsAccess func() bool
 	Attachments func(ctx context.Context, message contracts.Message) []string
-	Recalled    func(event contracts.Event) contracts.Event
+	Recalled    func(event contracts.Event, reply contracts.ReplyEvent) contracts.ReplyEvent
 	Mentions    func(ctx context.Context, inbound contracts.Inbound) []contracts.TurnMention
 	Project     func(project string)
 	Begun       func()
@@ -71,7 +69,7 @@ func New(needs Needs) *Engine {
 		needs.KeepsAccess = func() bool { return true }
 	}
 	if needs.Recalled == nil {
-		needs.Recalled = func(event contracts.Event) contracts.Event { return event }
+		needs.Recalled = func(_ contracts.Event, reply contracts.ReplyEvent) contracts.ReplyEvent { return reply }
 	}
 	if needs.Project == nil {
 		needs.Project = func(string) {}
@@ -118,7 +116,7 @@ func (e *Engine) handle(ctx context.Context, item backlog.Item) bool {
 	}
 	defer e.slot.leave()
 	e.needs.Begun()
-	if item.Event.T == eventwire.EventCompactNow {
+	if item.Event.Body.Type() == contracts.EventCompactNow {
 		e.needs.Compaction.Manual(ctx)
 		return true
 	}

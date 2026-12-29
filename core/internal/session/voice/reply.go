@@ -4,16 +4,13 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
-	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 // Reply shows a reply and sends its files to the conversations that take them. It returns the reply as
 // shown, with a line for the files that its readers do not get.
-func (v *Voice) Reply(ctx context.Context, event contracts.Event, files outbox.Frame) contracts.Event {
+func (v *Voice) Reply(ctx context.Context, event contracts.Event, files contracts.TurnFilesEvent) contracts.Event {
 	return v.speak(ctx, event, v.needs.Files.Vet(files), v.needs.Quiet.HoldsEvent)
 }
 
@@ -26,7 +23,7 @@ func (v *Voice) carriesFiles() bool {
 	return false
 }
 
-func (v *Voice) inRoom(event contracts.Event, files outbox.Frame, canSend bool) contracts.Event {
+func (v *Voice) inRoom(event contracts.Event, files contracts.TurnFilesEvent, canSend bool) contracts.Event {
 	missing := v.notices.Missing(files, canSend)
 	if len(missing) > 0 && v.needs.Quiet.Active() {
 		return event
@@ -49,5 +46,5 @@ func (v *Voice) tellUnsent(ctx context.Context, room audience.Room, files []cont
 	if v.needs.Quiet.Active() {
 		return
 	}
-	v.needs.Delivery.Emit(ctx, room, contracts.Event{T: eventwire.EventStatus, Text: v.notices.Failed(files)})
+	v.needs.Delivery.Emit(ctx, room, contracts.Event{Body: contracts.StatusTextEvent{Text: v.notices.Failed(files)}})
 }

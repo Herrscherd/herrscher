@@ -6,8 +6,6 @@ import (
 	"testing/synctest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
@@ -23,9 +21,9 @@ func TestAMessageOfASalonGoesToTheAgentAndItsReplyToTheFollowers(t *testing.T) {
 		fx.Bind(readIn(followers, "S1", reader))
 		fx.start(t)
 		fx.hears(t, "bonjour")
-		fx.says <- contracts.Event{T: eventwire.EventReply, Text: "salut", Done: true}
+		fx.says <- contracts.Event{Body: contracts.ReplyEvent{Text: "salut"}}
 		synctest.Wait()
-		if got := followers.texts(eventwire.EventReply); !slices.Equal(got, []string{"salut"}) {
+		if got := followers.texts(contracts.EventReply); !slices.Equal(got, []string{"salut"}) {
 			t.Fatalf("the followers saw the replies %v, want salut", got)
 		}
 		if got := cursors.reached(); got != "m2" {
@@ -54,12 +52,12 @@ func TestTheFollowersOfAMomentAloneReceiveWhatTheSessionSays(t *testing.T) {
 		fx.start(t)
 		next := &screen{kind: cypress}
 		fx.Bind(audience.Following{Gateways: []contracts.GatewaySet{{Gateway: next}}})
-		fx.Voice.Say(t.Context(), contracts.Event{T: eventwire.EventStatus, Text: "prêt"})
+		fx.Voice.Say(t.Context(), contracts.Event{Body: contracts.StatusTextEvent{Text: "prêt"}})
 		synctest.Wait()
-		if got := next.texts(eventwire.EventStatus); !slices.Equal(got, []string{"prêt"}) {
+		if got := next.texts(contracts.EventStatus); !slices.Equal(got, []string{"prêt"}) {
 			t.Fatalf("the new follower saw %v, want prêt", got)
 		}
-		if got := fx.screen.texts(eventwire.EventStatus); len(got) != 0 {
+		if got := fx.screen.texts(contracts.EventStatus); len(got) != 0 {
 			t.Fatalf("the former follower saw %v, want nothing", got)
 		}
 	})

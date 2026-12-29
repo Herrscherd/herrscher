@@ -33,29 +33,30 @@ func (t *Turn) Begin() {
 // Observe follows an event of the turn that is not its last one.
 func (t *Turn) Observe(event contracts.Event) {
 	t.follow(event)
-	if size := promptSize(event); size > 0 {
+	spend, _ := timeline.SpendOf(event.Body)
+	if size := promptSize(spend); size > 0 {
 		t.prompt = size
 	}
 }
 
 // End closes the run of the turn on its last event, and returns that event with its cost.
-func (t *Turn) End(ctx context.Context, event contracts.Event) contracts.Event {
-	t.trace(ctx, Trace{Event: event})
+func (t *Turn) End(ctx context.Context, reply contracts.ReplyEvent) contracts.ReplyEvent {
+	t.trace(ctx, Trace{Event: reply})
 	if t.prompt == 0 {
-		t.prompt = promptSize(event)
+		t.prompt = promptSize(reply.Spend)
 	}
 	t.model = t.book.needs.Model()
-	event.Cost = t.model.cost(event)
-	if event.Outcome == contracts.TurnInterrupted {
-		t.book.needs.Marks.Interrupted(t.id, event.Resume)
+	reply.Cost = t.model.cost(reply.Spend)
+	if reply.Outcome == contracts.TurnInterrupted {
+		t.book.needs.Marks.Interrupted(t.id, reply.Resume)
 	} else {
-		t.book.needs.Marks.Finished(t.id, event.Resume)
+		t.book.needs.Marks.Finished(t.id, reply.Resume)
 	}
-	if event.Outcome == contracts.TurnFailed {
+	if reply.Outcome == contracts.TurnFailed {
 		t.book.needs.Marks.Failed(t.id)
 	}
-	t.follow(event)
-	return event
+	t.follow(contracts.Event{Body: reply})
+	return reply
 }
 
 // Context is the size of the last prompt the agent sent in the turn.
@@ -64,19 +65,19 @@ func (t *Turn) Context() int {
 }
 
 // Reply keeps the last event of the turn, what it spent and the text the conversations saw. The turn is settled once the transcript holds it.
-func (t *Turn) Reply(ctx context.Context, event contracts.Event, shown string) {
+func (t *Turn) Reply(ctx context.Context, reply contracts.ReplyEvent, shown string) {
 	calls := t.calls.Calls()
-	t.book.needs.Spend(ctx, Spent{At: t.book.needs.Now().UTC(), Model: t.model.Name, Event: event, Calls: calls})
+	t.book.needs.Spend(ctx, Spent{At: t.book.needs.Now().UTC(), Model: t.model.Name, Reply: reply, Calls: calls})
 	err := t.keep(Line{
 		Speaker:  Agent,
-		Text:     event.Text,
-		Cost:     event.Cost,
-		Tokens:   Tokens{In: event.TokensIn, Out: event.Tokens, CacheRead: event.CacheRead, CacheCreate: event.CacheCreate, Context: t.prompt},
+		Text:     reply.Text,
+		Cost:     reply.Cost,
+		Tokens:   Tokens{In: reply.TokensIn, Out: reply.Tokens, CacheRead: reply.CacheRead, CacheCreate: reply.CacheCreate, Context: t.prompt},
 		Took:     t.book.needs.Now().Sub(t.began),
 		Calls:    calls,
-		Injected: event.Injected,
+		Injected: reply.Injected,
 	}, shown)
-	if err == nil && event.Outcome == contracts.TurnInterrupted {
+	if err == nil && reply.Outcome == contracts.TurnInterrupted {
 		err = t.interrupt()
 	}
 	if err == nil {
@@ -123,6 +124,6 @@ func (t *Turn) keep(line Line, shown string) error {
 	return t.book.needs.Write(line)
 }
 
-func promptSize(event contracts.Event) int {
-	return event.TokensIn + event.CacheRead + event.CacheCreate
+func promptSize(spend contracts.Spend) int {
+	return spend.TokensIn + spend.CacheRead + spend.CacheCreate
 }

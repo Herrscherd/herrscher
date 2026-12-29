@@ -69,7 +69,7 @@ func prompterOver(published *[]contracts.Event, rooms ...approvalprompt.Room) *a
 }
 
 func question() approvalprompt.Question {
-	return approvalprompt.Question{Announced: []contracts.Event{{T: "asked"}}, Prompt: "allow?", Hint: " (how)"}
+	return approvalprompt.Question{Announced: []contracts.Event{{Body: contracts.ApprovalEvent{ID: "asked"}}}, Prompt: "allow?", Hint: " (how)"}
 }
 
 func TestAQuestionIsPutWhereItCanBeAnswered(t *testing.T) {
@@ -154,7 +154,7 @@ func TestAnApprovalReachesTheStreamMaskedAndEveryRoomInFull(t *testing.T) {
 
 func requireSame(t *testing.T, who string, got, want []contracts.Event) {
 	t.Helper()
-	if !slices.EqualFunc(got, want, func(a, b contracts.Event) bool { return a.T == b.T && a.Value == b.Value && a.Text == b.Text }) {
+	if !slices.EqualFunc(got, want, func(a, b contracts.Event) bool { return a.Body == b.Body }) {
 		t.Fatalf("%s got %+v, want %+v", who, got, want)
 	}
 }

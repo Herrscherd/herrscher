@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
@@ -124,7 +123,7 @@ func TestAnAcceptedTurnSettlesItsCursorBeforeItRuns(t *testing.T) {
 	driver := testDriver(driverNeeds{name: "alpha", link: bridgelink.New(toBridge, nil), gate: &lockedGate{}})
 	var persisted []string
 	ledger := readledger.New(nil, nil, func(message string, _ []string) { persisted = append(persisted, message) })
-	item := backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "m6"}, Read: ledger.Read("m6")}
+	item := backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: "m6"}}, Read: ledger.Read("m6")}
 	stop := startDriver(t.Context(), t, driver)
 	if err := driver.Backlog.Send(item); err != nil {
 		t.Fatal(err)
@@ -155,7 +154,7 @@ func TestAMessageHandedToAChildSettlesItsCursor(t *testing.T) {
 	fx := newRelayFixture(t)
 	var persisted []string
 	ledger := readledger.New(nil, nil, func(message string, _ []string) { persisted = append(persisted, message) })
-	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon"}, Read: ledger.Read("m6")}); err != nil {
+	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: "brouillon"}}, Read: ledger.Read("m6")}); err != nil {
 		t.Fatal(err)
 	}
 	id := fx.lead.Backlog.Waiting()[0].ID

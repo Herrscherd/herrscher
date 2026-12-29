@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
@@ -30,8 +30,13 @@ func TestKeptMessagesAreListedBeforeTheQueue(t *testing.T) {
 	fx.refuseFor(pause.Cost)
 	fx.keepRefusedTurns(t, pause.Cost, "kept")
 	queued := input("queued")
-	queued.Event.Origin = "salon"
-	queued.Event.Attachments = []string{"a.png", "b.png"}
+	message, isInput := queued.Event.Body.(contracts.InputEvent)
+	if !isInput {
+		t.Fatal("a queued message must carry an input body")
+	}
+	message.Origin = "salon"
+	message.Attachments = []string{"a.png", "b.png"}
+	queued.Event.Body = message
 	mustSend(t, fx, queued)
 	waiting := fx.Waiting()
 	for index := range waiting {
@@ -61,7 +66,7 @@ func TestAKeptTurnIsDroppedByItsIdentifier(t *testing.T) {
 		t.Fatalf("drop: %v", err)
 	}
 	expectTexts(t, "kept", fx.store.texts())
-	expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned), "kept")
+	expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned), "kept")
 	if err := fx.Drop(t.Context(), id); !errors.Is(err, turnqueue.ErrNotWaiting) {
 		t.Fatalf("second drop = %v, want ErrNotWaiting", err)
 	}
@@ -83,12 +88,12 @@ func TestADropTheStoreRefusesChangesNothing(t *testing.T) {
 			if still := onlyMessage(t, fx); still.ID != id {
 				t.Fatalf("the message waits as %q, want %q", still.ID, id)
 			}
-			expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned))
+			expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned))
 			fx.store.refuseDrop = false
 			if err := fx.Drop(t.Context(), id); err != nil {
 				t.Fatalf("drop once the store works: %v", err)
 			}
-			expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned), "hello")
+			expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned), "hello")
 		})
 	}
 }
@@ -102,7 +107,7 @@ func TestATurnBeingRelaunchedCannotBeDropped(t *testing.T) {
 		t.Fatalf("drop = %v, want ErrNotWaiting", err)
 	}
 	expectTexts(t, "kept", fx.store.texts(), "hello")
-	expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned))
+	expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned))
 }
 
 func TestTheEditOfARelaunchedTurnSurvivesARestart(t *testing.T) {
@@ -181,5 +186,16 @@ func TestAMessageThatCannotBeHandedOverStays(t *testing.T) {
 				t.Fatalf("the other session received %+v", arrived)
 			}
 		})
+	}
+}
+
+func TestAHandedOverMessageKeepsItsMessageID(t *testing.T) {
+	fx, target := newFixture(), newFixture()
+	mustSend(t, fx, messageItem("m-5", "draft"))
+	if err := fx.HandOver(onlyMessage(t, fx).ID, target.Backlog, "proofread"); err != nil {
+		t.Fatalf("hand over: %v", err)
+	}
+	if moved := expectNext(t, target, "proofread")[0]; moved.MessageID != "m-5" {
+		t.Fatalf("handed over message ID = %q, want m-5", moved.MessageID)
 	}
 }

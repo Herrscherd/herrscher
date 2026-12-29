@@ -9,12 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
@@ -142,8 +143,8 @@ func (d *desk) run(ctx context.Context, asked verbCall) (string, error) {
 
 func (d *desk) firstStatus() string {
 	for index := range d.published {
-		if d.published[index].Text != "" {
-			return d.published[index].Text
+		if eventview.Of(d.published[index]).Text != "" {
+			return eventview.Of(d.published[index]).Text
 		}
 	}
 	return ""
@@ -196,11 +197,11 @@ func everyVerb() []verbCall {
 }
 
 func status(text string) contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, Text: text}
+	return contracts.Event{Body: contracts.StatusTextEvent{Text: text}}
 }
 
 func outcome(event contracts.CoordinationEvent) contracts.Event {
-	return contracts.Event{T: eventwire.EventStatus, Coordination: &event}
+	return contracts.Event{Body: contracts.StatusCoordinationEvent{Coordination: event}}
 }
 
 func eventsJSON(t *testing.T, events []contracts.Event) string {

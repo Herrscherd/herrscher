@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 // Bridge is what a compaction asks the process that runs the agent.
@@ -25,6 +24,7 @@ type Bridge interface {
 type Voice interface {
 	Show(ctx context.Context, event contracts.Event)
 	Say(ctx context.Context, event contracts.Event)
+	Publish(event contracts.Event)
 	Notify(ctx context.Context, notice contracts.Notice, fallback func() contracts.Event)
 	Fail(ctx context.Context, failure Failure)
 }
@@ -124,7 +124,7 @@ func (r *Runner) execute(ctx context.Context, trigger contracts.CompactTrigger, 
 		TokenLimit:    limit,
 		Instruction:   instruction,
 	}
-	r.needs.Voice.Show(ctx, contracts.Event{T: eventwire.EventCompactionStarted, Value: trigger.String(), Tokens: r.reading})
+	r.needs.Voice.Show(ctx, contracts.Event{Body: contracts.CompactionStartedEvent{Trigger: trigger, Tokens: r.reading}})
 	result, err := contracts.RunCompactStack(ctx, stages, req, r.progress(ctx))
 	if len(result.StageStats) > 0 {
 		r.needs.Record(ctx, notes.runs(result.StageStats))
@@ -139,7 +139,7 @@ func (r *Runner) execute(ctx context.Context, trigger contracts.CompactTrigger, 
 func (r *Runner) progress(ctx context.Context) func(contracts.BackendEvent) {
 	return func(event contracts.BackendEvent) {
 		if event.Detail != "" {
-			r.needs.Voice.Say(ctx, contracts.Event{T: eventwire.EventStatus, Text: event.Detail})
+			r.needs.Voice.Say(ctx, contracts.Event{Body: contracts.StatusTextEvent{Text: event.Detail}})
 		}
 	}
 }

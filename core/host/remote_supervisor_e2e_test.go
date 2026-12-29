@@ -15,7 +15,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
@@ -152,7 +151,7 @@ func holdLocalHub(ctx context.Context, t *testing.T, layout RuntimeLayout, instI
 	acceptor := control.Serve(ctx, listener)
 	go func() {
 		for conn := range acceptor.Conns() {
-			obs.LogCleanup(conn.Write(contracts.Event{T: eventwire.EventInput, Text: e2eFirstTurn}))
+			obs.LogCleanup(conn.Write(contracts.Event{Body: contracts.InputEvent{Text: e2eFirstTurn}}))
 			go func() {
 				<-ctx.Done()
 				obs.CloseRead(conn)

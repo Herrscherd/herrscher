@@ -8,11 +8,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/memory/recallfile"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
@@ -76,14 +77,14 @@ func TestATurnCountsTheMemoriesItRecalledAndHidesTheirKeys(t *testing.T) {
 	agent := newStandInAgent()
 	var replies []contracts.Event
 	driver := testDriver(driverNeeds{name: "s", link: agent.link(), recalls: recalls, publish: func(event contracts.Event) {
-		if event.T == eventwire.EventReply {
+		if event.Body.Type() == contracts.EventReply {
 			replies = append(replies, event)
 		}
 	}})
-	agent.answers(t, driver, inputFrame("hello"), contracts.Event{T: eventwire.EventReply, Done: true, SessionIncarnation: "inc", TurnID: "t1", Injected: []contracts.InjectedPart{
+	agent.answers(t, driver, inputFrame("hello"), contracts.Event{SessionIncarnation: "inc", TurnID: "t1", Body: contracts.ReplyEvent{Injected: []contracts.InjectedPart{
 		{Part: contracts.ContextMemory, Keys: []string{"agents/a"}, Items: new(1)},
-	}})
-	if len(replies) != 1 || len(replies[0].Injected) != 1 || replies[0].Injected[0].Keys != nil {
+	}}})
+	if len(replies) != 1 || len(eventview.Of(replies[0]).Injected) != 1 || eventview.Of(replies[0]).Injected[0].Keys != nil {
 		t.Fatalf("published replies = %+v, want one whose memory part carries no key", replies)
 	}
 	if err := recalls.Flush(t.Context()); err != nil {

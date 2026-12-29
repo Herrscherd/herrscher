@@ -8,14 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
-	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/outbox"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func lastReply() contracts.Event {
-	return contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}
+	return contracts.Event{Body: contracts.ReplyEvent{Text: "hello"}}
 }
 
 func TestAReplyIsShownBeforeItsFilesAreSent(t *testing.T) {
@@ -31,7 +30,7 @@ func TestAReplyIsShownBeforeItsFilesAreSent(t *testing.T) {
 	if !slices.Equal(gateway.texts, []string{""}) || !slices.Equal(gateway.names, []string{"a.png"}) {
 		t.Fatalf("sent texts %q and files %q, want the picture alone", gateway.texts, gateway.names)
 	}
-	text := gateway.events[0].Text
+	text := eventview.Of(gateway.events[0]).Text
 	if !strings.HasPrefix(text, "hello") || !strings.Contains(text, "big.bin") || strings.Contains(text, "a.png") {
 		t.Fatalf("reply %q, want the reply and the name of the refused file only", text)
 	}
@@ -48,7 +47,7 @@ func TestAReplyNamesTheFilesThatNoGatewayTakes(t *testing.T) {
 	if len(gateway.events) != 1 || len(voice.published) != 1 {
 		t.Fatalf("showed %d and published %d replies, want one of each", len(gateway.events), len(voice.published))
 	}
-	for name, text := range map[string]string{"returned": shown.Text, "shown": gateway.events[0].Text, "published": voice.published[0].Text} {
+	for name, text := range map[string]string{"returned": eventview.Of(shown).Text, "shown": eventview.Of(gateway.events[0]).Text, "published": eventview.Of(voice.published[0]).Text} {
 		requireNamesWithoutPath(t, name, text, frame)
 	}
 }
@@ -65,18 +64,18 @@ func TestAReplySaidElsewhereNamesTheFilesThatStayBehind(t *testing.T) {
 	if len(gateway.calls) != 0 {
 		t.Fatalf("the gateway got %q, want nothing of a reply said elsewhere", gateway.calls)
 	}
-	if len(voice.published) != 1 || voice.published[0].Text != shown.Text {
+	if len(voice.published) != 1 || eventview.Of(voice.published[0]).Text != eventview.Of(shown).Text {
 		t.Fatalf("published %+v, want the reply as returned", voice.published)
 	}
-	requireNamesWithoutPath(t, "published", shown.Text, frame)
+	requireNamesWithoutPath(t, "published", eventview.Of(shown).Text, frame)
 }
 
 func TestAReplySaidElsewhereWithoutFilesIsUnchanged(t *testing.T) {
 	voice := voiceTo(t, newFileScreen())
 	voice.Answer(fromElsewhere())
 
-	if shown := voice.Reply(t.Context(), lastReply(), outbox.Frame{}); shown.Text != "hello" {
-		t.Fatalf("reply %q, want it unchanged", shown.Text)
+	if shown := voice.Reply(t.Context(), lastReply(), contracts.TurnFilesEvent{}); eventview.Of(shown).Text != "hello" {
+		t.Fatalf("reply %q, want it unchanged", eventview.Of(shown).Text)
 	}
 }
 
@@ -92,8 +91,8 @@ func TestAReplyChecksItsFilesAgainBeforeItSendsThem(t *testing.T) {
 	if len(gateway.names) != 0 {
 		t.Fatalf("sent %q, want the file swapped for a link refused", gateway.names)
 	}
-	if !strings.Contains(gateway.events[0].Text, "a.png") {
-		t.Fatalf("reply %q does not name the refused file", gateway.events[0].Text)
+	if !strings.Contains(eventview.Of(gateway.events[0]).Text, "a.png") {
+		t.Fatalf("reply %q does not name the refused file", eventview.Of(gateway.events[0]).Text)
 	}
 }
 
@@ -107,7 +106,7 @@ func TestFilesThatAGatewayDoesNotTakeAreNamedInAStatus(t *testing.T) {
 	voice.Reply(t.Context(), lastReply(), frame)
 
 	last := gateway.events[len(gateway.events)-1]
-	if last.T != eventwire.EventStatus || !strings.Contains(last.Text, "a.png") || strings.Contains(last.Text, frame.Dir) {
+	if last.Body.Type() != contracts.EventStatus || !strings.Contains(eventview.Of(last).Text, "a.png") || strings.Contains(eventview.Of(last).Text, frame.Dir) {
 		t.Fatalf("last event %+v, want a status that names a.png without its path", last)
 	}
 }
@@ -120,15 +119,15 @@ func TestQuietHoursHoldWhatTheHostSaysOfTheFiles(t *testing.T) {
 
 	voice.Reply(t.Context(), lastReply(), frameWithPicture(t, root))
 
-	if len(gateway.events) != 1 || gateway.events[0].Text != "hello" {
+	if len(gateway.events) != 1 || eventview.Of(gateway.events[0]).Text != "hello" {
 		t.Fatalf("the gateway got %+v during the quiet hours, want the bare reply", gateway.events)
 	}
-	if !strings.Contains(voice.published[0].Text, "big.bin") {
-		t.Fatalf("published %q, want the refused file named: a publication is never held", voice.published[0].Text)
+	if !strings.Contains(eventview.Of(voice.published[0]).Text, "big.bin") {
+		t.Fatalf("published %q, want the refused file named: a publication is never held", eventview.Of(voice.published[0]).Text)
 	}
 }
 
-func requireNamesWithoutPath(t *testing.T, where, text string, frame outbox.Frame) {
+func requireNamesWithoutPath(t *testing.T, where, text string, frame contracts.TurnFilesEvent) {
 	t.Helper()
 	if strings.Count(text, "hello") != 1 || !strings.Contains(text, "a.png") || !strings.Contains(text, "big.bin") {
 		t.Fatalf("%s text %q, want the reply once with the names of both files", where, text)

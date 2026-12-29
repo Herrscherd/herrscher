@@ -177,10 +177,10 @@ func (needs driverNeeds) fetchAttachments(ctx context.Context, message contracts
 	return bridge.ResolveAttachments(ctx, Logger(false).With("component", "bridge"), nil, message, needs.name, hosts)
 }
 
-func (needs driverNeeds) settleRecalls(event contracts.Event) contracts.Event {
+func (needs driverNeeds) settleRecalls(event contracts.Event, reply contracts.ReplyEvent) contracts.ReplyEvent {
 	needs.recalls.Observe(event)
-	event.Injected = memory.WithoutKeys(event.Injected)
-	return event
+	reply.Injected = memory.WithoutKeys(reply.Injected)
+	return reply
 }
 
 func (needs driverNeeds) awaitedCursors() live.Cursors {

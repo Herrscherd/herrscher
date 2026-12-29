@@ -50,14 +50,14 @@ func (r Rates) Cost(tokens Tokens) float64 {
 }
 
 // CostOfTurn is what the event says the turn cost, or an estimate at these rates when the backend reports none.
-func (r Rates) CostOfTurn(event contracts.Event) float64 {
-	if event.Cost > 0 {
-		return event.Cost
+func (r Rates) CostOfTurn(spend contracts.Spend) float64 {
+	if spend.Cost > 0 {
+		return spend.Cost
 	}
 	return r.Cost(Tokens{
-		UncachedInput: event.TokensIn,
-		Output:        event.Tokens,
-		CacheRead:     event.CacheRead,
-		CacheWrite:    event.CacheCreate,
+		UncachedInput: spend.TokensIn,
+		Output:        spend.Tokens,
+		CacheRead:     spend.CacheRead,
+		CacheWrite:    spend.CacheCreate,
 	})
 }

@@ -5,10 +5,6 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/compactwire"
-	"github.com/Herrscherd/herrscher/core/historywire"
-	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
 type waiter struct {
@@ -86,7 +82,7 @@ func (c *calls) stop() {
 
 func (c *calls) route(ctx context.Context, frame contracts.Event) bool {
 	c.mu.Lock()
-	opened, ok := c.open[frame.Who]
+	opened, ok := c.open[CallIDOf(frame.Body)]
 	c.mu.Unlock()
 	if !ok {
 		return true
@@ -101,10 +97,42 @@ func (c *calls) route(ctx context.Context, frame contracts.Event) bool {
 	}
 }
 
-func isAnswer(eventType string) bool {
-	switch eventType {
-	case compactwire.EventProgress, compactwire.EventResult, compactwire.EventError:
+// IsAnswer tells whether a body is an answer the bridge sends to a call it was asked.
+func IsAnswer(body contracts.EventBody) bool {
+	switch body.(type) {
+	case contracts.CompactProgressEvent, contracts.CompactResultEvent, contracts.CompactErrorEvent,
+		contracts.HistoryEvent, contracts.HistoryPrunedEvent, contracts.HistoryErrorEvent,
+		contracts.ContextSizesEvent:
 		return true
 	}
-	return probewire.IsFrame(eventType) || historywire.IsFrame(eventType)
+	return false
+}
+
+// CallIDOf returns the call a body belongs to, the empty string for a body that belongs to none.
+func CallIDOf(body contracts.EventBody) string {
+	switch body := body.(type) {
+	case contracts.CompactEvent:
+		return body.CallID
+	case contracts.CompactProgressEvent:
+		return body.CallID
+	case contracts.CompactResultEvent:
+		return body.CallID
+	case contracts.CompactErrorEvent:
+		return body.CallID
+	case contracts.HistoryReadEvent:
+		return body.CallID
+	case contracts.HistoryEvent:
+		return body.CallID
+	case contracts.HistoryPruneEvent:
+		return body.CallID
+	case contracts.HistoryPrunedEvent:
+		return body.CallID
+	case contracts.HistoryErrorEvent:
+		return body.CallID
+	case contracts.ContextProbeEvent:
+		return body.CallID
+	case contracts.ContextSizesEvent:
+		return body.CallID
+	}
+	return ""
 }

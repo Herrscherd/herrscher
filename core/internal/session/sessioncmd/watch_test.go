@@ -10,10 +10,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/framestest"
@@ -30,15 +28,15 @@ func followed(t *testing.T, journal *eventjournal.Journal, lang i18n.Language, a
 
 func TestWatchAndAttachReadTheEventsTheDaemonKeeps(t *testing.T) {
 	journal := eventjournal.New(time.UnixMicro(1000))
-	first := journal.Record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
-	journal.Record("a", contracts.Event{T: eventwire.EventStatus, Text: "x"})
+	first := journal.Record("a", contracts.Event{Body: contracts.HumanEvent{Text: "q"}})
+	journal.Record("a", contracts.Event{Body: contracts.StatusTextEvent{Text: "x"}})
 	for _, verb := range []string{VerbWatch, verbAttach} {
-		read := func(args ...string) []protocol.EventFrame {
+		read := func(args ...string) []contracts.EventFrame {
 			out, err := followed(t, journal, i18n.English, append([]string{verb}, args...)...)
 			if err != nil {
 				t.Fatalf("session %s %v: %v", verb, args, err)
 			}
-			var events []protocol.EventFrame
+			var events []contracts.EventFrame
 			if err := json.Unmarshal([]byte(out), &events); err != nil {
 				t.Fatalf("session %s prints %q: %v", verb, out, err)
 			}

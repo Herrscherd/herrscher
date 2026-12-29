@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
@@ -33,14 +33,14 @@ func newBridge(t *testing.T) *bridge {
 
 func (b *bridge) sendTurnFrames(count int) {
 	for index := range count {
-		b.from <- contracts.Event{T: eventwire.EventBackendNotice, Text: strconv.Itoa(index)}
+		b.from <- contracts.Event{Body: contracts.ChunkEvent{Text: strconv.Itoa(index)}}
 	}
 }
 
 func (b *bridge) requireTurnFrames(t *testing.T, count int) {
 	t.Helper()
 	for want := range count {
-		if frame := <-b.link.Frames(); frame.Text != strconv.Itoa(want) {
+		if frame := <-b.link.Frames(); eventview.Of(frame).Text != strconv.Itoa(want) {
 			t.Fatalf("turn frame %d = %+v: frames reordered or lost", want, frame)
 		}
 	}

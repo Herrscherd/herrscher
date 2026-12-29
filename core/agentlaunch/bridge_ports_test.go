@@ -8,9 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/bridge"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 type countingBackend struct{ calls int }
@@ -27,8 +28,8 @@ func bridgeReply(t *testing.T, budgets bridge.Budgets, language string) (contrac
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
 	input := make(chan contracts.Event, 2)
-	input <- contracts.Event{T: eventwire.EventLanguage, Value: language}
-	input <- contracts.Event{T: eventwire.EventInput, Text: "hi"}
+	input <- contracts.Event{Body: contracts.LanguageEvent{Language: language}}
+	input <- contracts.Event{Body: contracts.InputEvent{Text: "hi"}}
 	close(input)
 	output := make(chan contracts.Event, 16)
 	backend := &countingBackend{}
@@ -39,7 +40,7 @@ func bridgeReply(t *testing.T, budgets bridge.Budgets, language string) (contrac
 	close(output)
 	var last contracts.Event
 	for event := range output {
-		if event.T == eventwire.EventReply {
+		if event.Body.Type() == contracts.EventReply {
 			last = event
 		}
 	}
@@ -52,14 +53,14 @@ func assertBudgetRefused(t *testing.T, budgets bridge.Budgets, language, want, h
 	if calls != 0 {
 		t.Fatalf("a refused turn must not reach the backend, got %d calls", calls)
 	}
-	if !strings.Contains(reply.Text, want) {
-		t.Fatalf("reply = %q, want %q", reply.Text, want)
+	if !strings.Contains(eventview.Of(reply).Text, want) {
+		t.Fatalf("reply = %q, want %q", eventview.Of(reply).Text, want)
 	}
-	if strings.Contains(reply.Text, hiddenPath) {
-		t.Fatalf("reply = %q, must not name the agents root to the channel", reply.Text)
+	if strings.Contains(eventview.Of(reply).Text, hiddenPath) {
+		t.Fatalf("reply = %q, must not name the agents root to the channel", eventview.Of(reply).Text)
 	}
-	if reply.Outcome != contracts.TurnFailed {
-		t.Fatalf("the refusal must end the turn as failed, got outcome %q", reply.Outcome)
+	if eventview.Of(reply).Outcome != contracts.TurnFailed {
+		t.Fatalf("the refusal must end the turn as failed, got outcome %q", eventview.Of(reply).Outcome)
 	}
 }
 
@@ -123,8 +124,8 @@ func TestBridgeBudgetsAreOffWithoutAnAgent(t *testing.T) {
 		t.Fatalf("no agent must mean no budget, got %+v", budgets)
 	}
 	reply, calls := bridgeReply(t, budgets, "en")
-	if calls != 1 || reply.Text != "ok" {
-		t.Fatalf("a session without an agent must answer, got %q after %d calls", reply.Text, calls)
+	if calls != 1 || eventview.Of(reply).Text != "ok" {
+		t.Fatalf("a session without an agent must answer, got %q after %d calls", eventview.Of(reply).Text, calls)
 	}
 }
 

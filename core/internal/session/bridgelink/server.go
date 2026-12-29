@@ -10,7 +10,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
@@ -65,8 +64,10 @@ func (s *Server) carry(ctx context.Context, conn *control.Conn) {
 	defer s.link.HangUp()
 
 	go func() {
-		obs.LogCleanup(conn.Scan(func(event contracts.Event) error {
+		obs.LogCleanup(conn.ScanReporting(func(event contracts.Event) error {
 			return s.receive(connected, conn, event)
+		}, func(line []byte) {
+			refuseUnreadableAsk(conn, line)
 		}))
 		disconnect()
 	}()
@@ -87,8 +88,8 @@ func (s *Server) carry(ctx context.Context, conn *control.Conn) {
 }
 
 func (s *Server) receive(ctx context.Context, conn *control.Conn, event contracts.Event) error {
-	if event.T == eventwire.EventApprovalAsk {
-		go s.approvals.answer(ctx, conn, event.Value)
+	if ask, isAsk := event.Body.(contracts.ApprovalAskEvent); isAsk {
+		go s.approvals.answer(ctx, conn, ask.Request)
 		return nil
 	}
 	select {
@@ -99,15 +100,7 @@ func (s *Server) receive(ctx context.Context, conn *control.Conn, event contract
 	}
 }
 
-func (a Approvals) answer(ctx context.Context, conn *control.Conn, value string) {
-	var request contracts.ApprovalRequest
-	if err := json.Unmarshal([]byte(value), &request); err != nil {
-		slog.Warn("approval request from the bridge is unreadable", "err", err)
-		if id := unreadableID(value); id != "" {
-			reply(conn, a.refusal(id, err, clitext.ApprovalRequestUnreadable))
-		}
-		return
-	}
+func (a Approvals) answer(ctx context.Context, conn *control.Conn, request contracts.ApprovalRequest) {
 	if request.Protocol != protocol.Version {
 		slog.Warn("approval request from the bridge is refused", "protocol", request.Protocol, "want", protocol.Version)
 		reply(conn, contracts.ApprovalAnswer{ID: request.ID, Decision: contracts.DecisionDeny, Refusal: contracts.RefusalInvalid})
@@ -124,24 +117,32 @@ func (a Approvals) refusal(requestID string, cause error, key clitext.Key) contr
 	return contracts.ApprovalAnswer{ID: requestID, Decision: contracts.DecisionDeny, Reason: a.Messages.CausedText(a.Language(), cause, key, nil)}
 }
 
-func unreadableID(value string) string {
-	var envelope struct {
-		ID string `json:"ID"`
+func refuseUnreadableAsk(conn *control.Conn, line []byte) {
+	if id := unreadableAskID(line); id != "" {
+		reply(conn, contracts.ApprovalAnswer{ID: id, Decision: contracts.DecisionDeny, Refusal: contracts.RefusalInvalid})
 	}
-	if json.Unmarshal([]byte(value), &envelope) != nil {
+}
+
+func unreadableAskID(line []byte) string {
+	var event struct {
+		Type  contracts.EventType `json:"t"`
+		Value string              `json:"value"`
+	}
+	if json.Unmarshal(line, &event) != nil || event.Type != contracts.EventApprovalAsk {
 		return ""
 	}
-	return envelope.ID
+	var request struct {
+		ID string `json:"ID"`
+	}
+	if json.Unmarshal([]byte(event.Value), &request) != nil {
+		return ""
+	}
+	return request.ID
 }
 
 func reply(conn *control.Conn, answer contracts.ApprovalAnswer) {
 	answer.Protocol = protocol.Version
-	payload, err := json.Marshal(answer)
-	if err != nil {
-		slog.Warn("approval answer cannot be encoded", "err", err)
-		return
-	}
-	if err := conn.Write(contracts.Event{T: eventwire.ApprovalAnswerMessage, Value: string(payload)}); err != nil {
-		slog.Debug("approval answer not delivered", "err", err)
+	if err := conn.Write(contracts.Event{Body: contracts.ApprovalAnswerEvent{Answer: answer}}); err != nil {
+		slog.Warn("approval answer not delivered", "err", err)
 	}
 }

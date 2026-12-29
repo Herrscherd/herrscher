@@ -1,20 +1,19 @@
 package eventjournal
 
 import (
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
-func turnState(events []protocol.EventFrame) string {
+func turnState(events []contracts.EventFrame) contracts.CaughtUpState {
 	if len(events) == 0 {
-		return eventwire.CaughtUpEmpty
+		return contracts.CaughtUpEmpty
 	}
-	last := events[len(events)-1]
-	if last.T == eventwire.EventAbandoned || last.T == eventwire.EventReply && last.Done {
-		return eventwire.CaughtUpIdle
+	switch events[len(events)-1].Body.(type) {
+	case contracts.AbandonedEvent, contracts.ReplyEvent:
+		return contracts.CaughtUpIdle
 	}
-	return eventwire.CaughtUpRunning
+	return contracts.CaughtUpRunning
 }
 
 type replayRange struct {
@@ -41,8 +40,8 @@ func (j *Journal) replayFor(cursor protocol.EventCursor, upTo uint64) replayRang
 	return replayRange{ring: ring, after: after, upTo: upTo, expired: expired}
 }
 
-func (r replayRange) events() []protocol.EventFrame {
-	var events []protocol.EventFrame
+func (r replayRange) events() []contracts.EventFrame {
+	var events []contracts.EventFrame
 	for idx := r.from; idx < len(r.ring.entries); idx++ {
 		if shown, held := r.ring.entries[idx].between(r.after, r.upTo); held {
 			events = append(events, shown)

@@ -9,11 +9,12 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
@@ -90,7 +91,19 @@ func (s *screen) noticed() []contracts.Code {
 	return append([]contracts.Code(nil), s.codes...)
 }
 
-func (s *screen) texts(kind string) []string {
+func (s *screen) projects() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var projects []string
+	for index := range s.events {
+		if body, ok := s.events[index].Body.(contracts.ProjectEvent); ok {
+			projects = append(projects, body.Project)
+		}
+	}
+	return projects
+}
+
+func (s *screen) texts(kind contracts.EventType) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return textsOf(s.events, kind)
@@ -190,7 +203,7 @@ func (fx *fixture) publish(event contracts.Event) {
 	fx.events = append(fx.events, event)
 }
 
-func (fx *fixture) shown(kind string) []string {
+func (fx *fixture) shown(kind contracts.EventType) []string {
 	fx.mu.Lock()
 	defer fx.mu.Unlock()
 	return textsOf(fx.events, kind)
@@ -234,8 +247,8 @@ func (fx *fixture) hears(t *testing.T, text string) {
 	t.Helper()
 	select {
 	case event := <-fx.heard:
-		if event.T != eventwire.EventInput || event.Text != text {
-			t.Fatalf("the agent heard %s %q, want the message %q", event.T, event.Text, text)
+		if event.Body.Type() != contracts.EventInput || eventview.Of(event).Text != text {
+			t.Fatalf("the agent heard %s %q, want the message %q", event.Body.Type(), eventview.Of(event).Text, text)
 		}
 	default:
 		t.Fatalf("the agent heard nothing, want %q", text)
@@ -251,11 +264,11 @@ func (fx *fixture) queued() []string {
 	return texts
 }
 
-func textsOf(events []contracts.Event, kind string) []string {
+func textsOf(events []contracts.Event, kind contracts.EventType) []string {
 	var texts []string
 	for index := range events {
-		if events[index].T == kind {
-			texts = append(texts, events[index].Text)
+		if eventview.Of(events[index]).Type == kind {
+			texts = append(texts, eventview.Of(events[index]).Text)
 		}
 	}
 	return texts

@@ -4,11 +4,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
 
@@ -33,7 +33,7 @@ func refusingDriver(t *testing.T, tap *socketTap) *live.Session {
 func refusedAnnouncements(events []contracts.Event) []contracts.Event {
 	var refused []contracts.Event
 	for idx := range events {
-		if events[idx].T == eventwire.EventAbandoned {
+		if events[idx].Body.Type() == contracts.EventAbandoned {
 			refused = append(refused, events[idx])
 		}
 	}
@@ -43,7 +43,7 @@ func refusedAnnouncements(events []contracts.Event) []contracts.Event {
 func TestRefusedSeedIsAnnouncedWithItsIncarnationAndTurn(t *testing.T) {
 	tap := &socketTap{}
 	driver := refusingDriver(t, tap)
-	seed := backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "handoff", Text: "le seed", TurnID: "turn-seed"}, MustRun: true}
+	seed := backlog.Item{Event: contracts.Event{TurnID: "turn-seed", Body: contracts.InputEvent{Who: "handoff", Text: "le seed"}}, MustRun: true}
 	if err := driver.Backlog.Send(seed); err == nil {
 		t.Fatal("a seed into a full queue is accepted")
 	}
@@ -52,8 +52,8 @@ func TestRefusedSeedIsAnnouncedWithItsIncarnationAndTurn(t *testing.T) {
 		t.Fatalf("abandoned events %v, want the refused seed once", announced)
 	}
 	got := announced[0]
-	if got.Text != "le seed" || got.TurnID != "turn-seed" || got.SessionIncarnation != "inc-1" || got.Agent != "" {
-		t.Fatalf("refused seed is text %q, turn %q, incarnation %q, agent %q: want the seed's own text and turn, incarnation inc-1, no agent", got.Text, got.TurnID, got.SessionIncarnation, got.Agent)
+	if eventview.Of(got).Text != "le seed" || got.TurnID != "turn-seed" || got.SessionIncarnation != "inc-1" || got.Agent != "" {
+		t.Fatalf("refused seed is text %q, turn %q, incarnation %q, agent %q: want the seed's own text and turn, incarnation inc-1, no agent", eventview.Of(got).Text, got.TurnID, got.SessionIncarnation, got.Agent)
 	}
 }
 

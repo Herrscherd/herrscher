@@ -14,11 +14,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -372,11 +373,11 @@ func TestASecretValueNeverReachesTheStreamOnItsWayToTheOperator(t *testing.T) {
 
 	opened := readStreamedEvents(t, client, 2)
 	for _, event := range opened {
-		if strings.Contains(event.Text, "hunter2") {
+		if strings.Contains(eventview.Of(event.Event).Text, "hunter2") {
 			t.Fatalf("the event stream carries the secret: %+v", event)
 		}
 	}
-	if opened[1].T != eventwire.EventApprovalSubject || opened[1].Text != "Herrscher(config set --key mail.password --value …)" {
+	if opened[1].Body.Type() != contracts.EventApprovalSubject || approvalText(opened[1].Body) != "Herrscher(config set --key mail.password --value …)" {
 		t.Fatalf("subject event = %+v, want the displayed subject of %s", opened[1], pending.ID)
 	}
 	if !answerApproval(rig.approvals, pending.ID, approval.Deny) {

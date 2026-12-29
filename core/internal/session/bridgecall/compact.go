@@ -16,27 +16,23 @@ const progressKind = "progress"
 // A result whose notice cannot be read comes back with compactwire.ErrNoticeMalformed: the compaction
 // is done all the same.
 func (c *Calls) Compact(ctx context.Context, req contracts.CompactRequest, onEvent func(contracts.BackendEvent)) (contracts.CompactResult, error) {
-	request, err := compactwire.Request(c.nextID(), req)
-	if err != nil {
-		return contracts.CompactResult{}, err
-	}
+	request := compactwire.Request(c.nextID(), req)
 	var result contracts.CompactResult
-	err = c.link.Exchange(ctx, bridgelink.Call{
-		Request:      request,
+	err := c.link.Exchange(ctx, bridgelink.Call{
+		Request:      contracts.Event{Body: request},
 		Timeout:      c.waits.Compaction,
 		TimeoutCause: ErrCompactionTimeout,
 		Ended:        endedBy(ErrCompactionTimeout),
 		GivenUp:      c.giveUp,
 		Answer: func(reply contracts.Event) (bool, error) {
-			switch reply.T {
-			case compactwire.EventResult:
-				var decodeErr error
-				result, decodeErr = compactwire.DecodeResult(reply)
-				return true, decodeErr
-			case compactwire.EventError:
-				return true, compactwire.DecodeFailure(reply)
-			case compactwire.EventProgress:
-				onEvent(contracts.BackendEvent{Kind: progressKind, Detail: reply.Text})
+			switch body := reply.Body.(type) {
+			case contracts.CompactResultEvent:
+				result = compactwire.DecodeResult(body)
+				return true, nil
+			case contracts.CompactErrorEvent:
+				return true, compactwire.DecodeFailure(body)
+			case contracts.CompactProgressEvent:
+				onEvent(contracts.BackendEvent{Kind: progressKind, Detail: body.Line})
 			}
 			return false, nil
 		},

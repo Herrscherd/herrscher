@@ -5,8 +5,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
@@ -19,19 +17,11 @@ const interruptPatience = 2 * time.Second
 func (e *Engine) Submit(ctx context.Context, inbound contracts.Inbound, sent exchange.Exchange, read *readledger.Entry) error {
 	e.needs.Book.Heard(inbound.AuthorID)
 	return e.needs.Backlog.Submit(ctx, backlog.Item{
-		Event: contracts.Event{
-			T:           eventwire.EventInput,
-			Who:         inbound.Author,
-			Origin:      inbound.Conversation.Gateway,
-			Text:        inbound.Text,
-			Attachments: e.attachmentsOf(ctx, inbound),
-			Turn:        e.turnOf(ctx, inbound, sent),
-			AuthorID:    gatewayAuthor(inbound, sent),
-			From:        sent.From,
-		},
-		Origin:   inbound.Conversation,
-		Exchange: sent,
-		Read:     read,
+		Event:     contracts.Event{Body: contracts.InputEvent{Who: inbound.Author, Origin: inbound.Conversation.Gateway, Text: inbound.Text, Attachments: e.attachmentsOf(ctx, inbound), Turn: e.turnOf(ctx, inbound, sent), AuthorID: gatewayAuthor(inbound, sent), From: sent.From}},
+		MessageID: string(inbound.MessageID),
+		Origin:    inbound.Conversation,
+		Exchange:  sent,
+		Read:      read,
 	})
 }
 
@@ -77,7 +67,7 @@ func (e *Engine) attachmentsOf(ctx context.Context, inbound contracts.Inbound) [
 
 // Pick sends the choice of a menu.
 func (e *Engine) Pick(value string) error {
-	return e.needs.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventPick, Value: value}})
+	return e.needs.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.PickEvent{Choice: value}}})
 }
 
 // Seed sends a task handed over by the host or by another session.
@@ -102,5 +92,5 @@ func (e *Engine) Interrupt() {
 	}
 	e.needs.Backlog.Interrupt()
 	e.needs.SignIns.Interrupt()
-	go e.needs.Link.Offer(contracts.Event{T: eventwire.EventInterrupt}, interruptPatience)
+	go e.needs.Link.Offer(contracts.Event{Body: contracts.InterruptEvent{}}, interruptPatience)
 }

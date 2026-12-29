@@ -122,7 +122,7 @@ func (d *Delivery) emitStamped(ctx context.Context, room audience.Room, event co
 	if d.needs.Audience.Emit(ctx, room, event) {
 		return
 	}
-	d.log.Warn("event for a gateway no longer followed not sent", keyGateway, room.Kind(), keyEvent, event.T)
+	d.log.Warn("event for a gateway no longer followed not sent", keyGateway, room.Kind(), keyEvent, event.Body.Type())
 	d.countReleasedDrop(lostTexts(event))
 }
 

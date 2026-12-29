@@ -3,6 +3,8 @@ package host
 import (
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -14,7 +16,7 @@ func TestAReplyTypedInTheSalonReachesTheSession(t *testing.T) {
 	if !ok {
 		t.Fatal("the reply typed in the salon did not reach the session queue")
 	}
-	if item.Event.Text != "oui" || item.Origin != (contracts.Conversation{Gateway: followProbeKind, ID: "S1"}) {
-		t.Fatalf("queued %q from %+v, want the reply from the salon of the gateway", item.Event.Text, item.Origin)
+	if eventview.Of(item.Event).Text != "oui" || item.Origin != (contracts.Conversation{Gateway: followProbeKind, ID: "S1"}) {
+		t.Fatalf("queued %q from %+v, want the reply from the salon of the gateway", eventview.Of(item.Event).Text, item.Origin)
 	}
 }

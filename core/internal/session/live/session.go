@@ -77,7 +77,7 @@ type Needs struct {
 	Book        *record.Book
 	KeepsAccess func() bool
 	Attachments func(ctx context.Context, message contracts.Message, hosts map[string]bool) []string
-	Recalled    func(event contracts.Event) contracts.Event
+	Recalled    func(event contracts.Event, reply contracts.ReplyEvent) contracts.ReplyEvent
 	Mentions    func(ctx context.Context, inbound contracts.Inbound) []contracts.TurnMention
 	Project     func(project string)
 	Begun       func()

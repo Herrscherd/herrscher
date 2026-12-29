@@ -11,7 +11,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 
@@ -164,7 +163,7 @@ func TestCompactionStatsReachTheUsageLedgerThroughTheBridge(t *testing.T) {
 	nextFrame(t, f)
 	stats := stageStats("backend", contracts.CompactShort)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 30_000, TokensMeasured: true, Note: "compacté", Stats: &stats})
-	waitEmitted(t, f, eventwire.EventCompactionDone)
+	waitEmitted(t, f, contracts.EventCompactionDone)
 	records := capture.all()
 	if len(records) != 1 || !sameEntry(t, records[0].Compaction, recordedCompaction("backend", contracts.CompactShort)) {
 		t.Fatalf("records = %+v, want the bridge stage recorded as short", records)
@@ -185,11 +184,11 @@ func TestCompactionStageOutcomeReachesTheUsageLedger(t *testing.T) {
 		name    string
 		err     error
 		outcome contracts.CompactOutcome
-		kind    string
+		kind    contracts.EventType
 		note    string
 	}{
-		{name: "a successful stage", outcome: contracts.CompactDone, kind: eventwire.EventCompactionDone},
-		{name: "a failed stage", err: errors.New("boom"), outcome: contracts.CompactFailed, kind: eventwire.EventCompactionFailed, note: "compaction.unknown_failure"},
+		{name: "a successful stage", outcome: contracts.CompactDone, kind: contracts.EventCompactionDone},
+		{name: "a failed stage", err: errors.New("boom"), outcome: contracts.CompactFailed, kind: contracts.EventCompactionFailed, note: "compaction.unknown_failure"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

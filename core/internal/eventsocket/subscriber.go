@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Herrscherd/herrscher-contracts/protocol"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
@@ -23,7 +23,7 @@ type subscriber struct {
 	dropped    atomic.Bool
 }
 
-func (sub *subscriber) write(event protocol.EventFrame) bool {
+func (sub *subscriber) write(event contracts.EventFrame) bool {
 	line, err := frameLine(event)
 	return err == nil && sub.send(line)
 }

@@ -6,23 +6,16 @@ package voice
 import (
 	"context"
 	"log/slog"
-	"strconv"
+	"math"
 	"sync/atomic"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
-	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
-const (
-	keySession  = "session"
-	decimal     = 10
-	noticeWidth = 16
-)
+const keySession = "session"
 
 // Quiet is the quiet hours of the operator.
 type Quiet interface {
@@ -75,17 +68,17 @@ func (v *Voice) Publish(event contracts.Event) {
 
 // Show publishes event and shows it in the conversations of the session.
 func (v *Voice) Show(ctx context.Context, event contracts.Event) {
-	v.speak(ctx, event, outbox.Frame{}, v.needs.Quiet.HoldsEvent)
+	v.speak(ctx, event, contracts.TurnFilesEvent{}, v.needs.Quiet.HoldsEvent)
 }
 
 // ShowNotice shows notice as Show does an event.
 func (v *Voice) ShowNotice(ctx context.Context, notice contracts.Notice) {
-	v.Show(ctx, contracts.Event{T: eventwire.EventStatus, Notice: &notice})
+	v.Show(ctx, contracts.Event{Body: contracts.StatusNoticeEvent{Notice: notice}})
 }
 
 // Say shows an event in the words of the host: the conversations get it after the quiet hours.
 func (v *Voice) Say(ctx context.Context, event contracts.Event) {
-	v.speak(ctx, event, outbox.Frame{}, func(event contracts.Event) bool {
+	v.speak(ctx, event, contracts.TurnFilesEvent{}, func(event contracts.Event) bool {
 		return v.needs.Quiet.HoldsEvent(event) || v.needs.Quiet.Active()
 	})
 }
@@ -97,16 +90,16 @@ func (v *Voice) Notify(ctx context.Context, notice contracts.Notice, fallback fu
 
 // NotifyFromAgent gives the gateways the notice whose code event carries, and publishes event.
 func (v *Voice) NotifyFromAgent(ctx context.Context, event contracts.Event) {
-	code, err := strconv.ParseUint(event.Value, decimal, noticeWidth)
-	if err != nil {
-		v.needs.Log.Warn("backend notice dropped, its code is not a number", keySession, v.needs.Session, "value", event.Value)
+	backend, isNotice := event.Body.(contracts.BackendNoticeEvent)
+	if !isNotice || backend.Code < 0 || backend.Code > math.MaxUint16 {
+		v.needs.Log.Warn("backend notice dropped, its body is not a notice of a valid code", keySession, v.needs.Session)
 		return
 	}
-	v.Notify(ctx, contracts.Notice{Code: contracts.Code(code)}, nil)
+	v.Notify(ctx, contracts.Notice{Code: contracts.Code(backend.Code)}, nil)
 	v.Publish(event)
 }
 
-func (v *Voice) speak(ctx context.Context, event contracts.Event, files outbox.Frame, held func(contracts.Event) bool) contracts.Event {
+func (v *Voice) speak(ctx context.Context, event contracts.Event, files contracts.TurnFilesEvent, held func(contracts.Event) bool) contracts.Event {
 	if v.Elsewhere() {
 		shown := outfiles.Under(event, v.notices.Elsewhere(files))
 		v.Publish(shown)
@@ -120,7 +113,7 @@ func (v *Voice) speak(ctx context.Context, event contracts.Event, files outbox.F
 	return shown
 }
 
-func (v *Voice) speakIn(ctx context.Context, room audience.Room, event contracts.Event, files outbox.Frame, held bool) {
+func (v *Voice) speakIn(ctx context.Context, room audience.Room, event contracts.Event, files contracts.TurnFilesEvent, held bool) {
 	sender, canSend := v.needs.Senders[room.Kind()]
 	reply := v.inRoom(event, files, canSend)
 	if held {

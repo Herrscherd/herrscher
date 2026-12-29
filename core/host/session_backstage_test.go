@@ -5,8 +5,9 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -42,7 +43,7 @@ func TestSessionExchangeReachesTapButNoGateway(t *testing.T) {
 	agent.isLeftWithoutAnswer(t, d, backlog.HandedOver("cherche le bug", "turn-1", sender))
 
 	for _, e := range gateway.events {
-		if e.T == eventwire.EventHuman {
+		if e.Body.Type() == contracts.EventHuman {
 			t.Fatalf("gateway received the inter-session brief as a user message: %+v", e)
 		}
 	}
@@ -73,7 +74,7 @@ func TestOperatorMessageStillReachesGateways(t *testing.T) {
 
 func hasHumanText(events []contracts.Event, text string) bool {
 	for i := range events {
-		if events[i].T == eventwire.EventHuman && events[i].Text == text {
+		if events[i].Body.Type() == contracts.EventHuman && eventview.Of(events[i]).Text == text {
 			return true
 		}
 	}

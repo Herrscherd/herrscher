@@ -19,7 +19,7 @@ type heldItem struct {
 
 func (h *heldItem) trace() (string, any) {
 	if h.relay != nil {
-		return keyEvent, h.relay.event.T
+		return keyEvent, h.relay.event.Body.Type()
 	}
 	return keyCode, h.notice.notice.Code
 }
@@ -39,12 +39,7 @@ func (d *Delivery) Hold(ctx context.Context, room audience.Room, event contracts
 
 func (d *Delivery) holdAndShowState(ctx context.Context, relay Relay) {
 	d.hold(ctx, heldItem{room: relay.room, relay: &relay})
-	state, ok, err := stateOnly(relay.event)
-	if err != nil {
-		d.log.Warn("state of a held event not sent, its payload does not decode", keyEvent, relay.event.T, keyErr, err)
-		return
-	}
-	if ok {
+	if state, ok := stateOnly(relay.event); ok {
 		d.Emit(ctx, relay.room, state)
 	}
 }

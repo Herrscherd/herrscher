@@ -21,7 +21,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
@@ -29,6 +28,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state/connectionview"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
@@ -211,8 +211,8 @@ func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	})
 	obs.LogCleanup(daemonSide.Close())
 	for _, line := range followedLines(received) {
-		var event protocol.EventFrame
-		if err := json.Unmarshal([]byte(line), &event); err != nil || event.Seq == 0 || strings.Contains(event.Text, connectorstest.Link) {
+		var event contracts.EventFrame
+		if err := json.Unmarshal([]byte(line), &event); err != nil || event.Seq == 0 || strings.Contains(eventview.Of(event.Event).Text, connectorstest.Link) {
 			t.Fatalf("the events socket sent %q: every event a follower reads carries its seq and never the link", line)
 		}
 	}

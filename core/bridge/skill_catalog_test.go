@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -40,8 +39,8 @@ func TestSkillCatalogIsLoadedOncePerSessionAcrossTurns(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := make(chan contracts.Event, 2)
-	in <- contracts.Event{T: eventwire.EventInput, Text: "first turn"}
-	in <- contracts.Event{T: eventwire.EventInput, Text: "second turn"}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "first turn"}}
+	in <- contracts.Event{Body: contracts.InputEvent{Text: "second turn"}}
 	close(in)
 	sink := &recordSink{}
 	runHubTurnsCtl(context.Background(), in, sink, plainBackend{}, nil, &turnController{}, sessionAffordances(session), nil)

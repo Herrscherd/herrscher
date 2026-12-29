@@ -7,12 +7,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/turn"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -53,7 +54,7 @@ func TestRunningTurnExposesItsStartWhileOpen(t *testing.T) {
 	}
 	select {
 	case in := <-toBridge:
-		if in.T != eventwire.EventInput {
+		if in.Body.Type() != contracts.EventInput {
 			t.Fatalf("bridge got %+v, want the input", in)
 		}
 	case <-time.After(10 * time.Second):
@@ -62,7 +63,7 @@ func TestRunningTurnExposesItsStartWhileOpen(t *testing.T) {
 	if _, ok := d.Engine.StartedAt(); !ok {
 		t.Fatal("running turn reports no start")
 	}
-	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "fini", Done: true}
+	fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "fini"}}
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		if _, ok := d.Engine.StartedAt(); !ok {
@@ -147,7 +148,7 @@ func TestRelaunchedTurnReplyIsNotDeliveredToAWaitingSeed(t *testing.T) {
 	d.Backlog.Resume()
 	select {
 	case in := <-toBridge:
-		if in.T != eventwire.EventInput || in.Text != "human" {
+		if in.Body.Type() != contracts.EventInput || eventview.Of(in).Text != "human" {
 			t.Fatalf("bridge got %+v, want the relaunched human turn first", in)
 		}
 	case <-time.After(10 * time.Second):
@@ -168,16 +169,16 @@ func seedGetsItsOwnReply(t *testing.T, d *live.Session, toBridge, fromBridge cha
 		got <- r
 	}()
 	awaitSignal(t, pollEvery(t, 5*time.Millisecond), "the seed waits", func() bool { return d.Backlog.Len() == 1 })
-	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "answer-to-human", Done: true}
+	fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "answer-to-human"}}
 	select {
 	case in := <-toBridge:
-		if in.Text != "task2" {
+		if eventview.Of(in).Text != "task2" {
 			t.Fatalf("bridge got %+v, want task2 next", in)
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("task2 never reached the bridge")
 	}
-	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "answer-to-task2", Done: true}
+	fromBridge <- contracts.Event{Body: contracts.ReplyEvent{Text: "answer-to-task2"}}
 	select {
 	case r := <-got:
 		if r != "answer-to-task2" {

@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -21,10 +20,10 @@ func pendingDeadline(approvals *approvaldesk.Desk, id string) time.Time {
 	return waiting.Deadline.UTC().Truncate(time.Second)
 }
 
-func gatewayText(events []contracts.Event, kind, approvalID string) (string, bool) {
-	for i := range events {
-		if events[i].T == kind && events[i].Value == approvalID {
-			return events[i].Text, true
+func gatewayText(events []contracts.Event, kind contracts.EventType, id string) (string, bool) {
+	for _, event := range events {
+		if event.Body != nil && event.Body.Type() == kind && approvalID(event.Body) == id {
+			return approvalText(event.Body), true
 		}
 	}
 	return "", false
@@ -79,8 +78,8 @@ func TestApproveListShowsTheSameDeadlineAndRiskAsTheGateway(t *testing.T) {
 		gw.mu.Lock()
 		defer gw.mu.Unlock()
 		var deadlineHeard, riskHeard bool
-		gatewayDeadline, deadlineHeard = gatewayText(gw.emitted, eventwire.EventApproval, pending.ID)
-		gatewayRisk, riskHeard = gatewayText(gw.emitted, eventwire.EventApprovalRisk, pending.ID)
+		gatewayDeadline, deadlineHeard = gatewayText(gw.emitted, contracts.EventApproval, pending.ID)
+		gatewayRisk, riskHeard = gatewayText(gw.emitted, contracts.EventApprovalRisk, pending.ID)
 		return deadlineHeard && riskHeard
 	})
 
@@ -114,7 +113,7 @@ func TestApproveListShowsTheAccessQuestionDeadlineAsTheGateway(t *testing.T) {
 	})
 	question := rig.ask(t, contracts.LevelRead)
 	askAccess(context.Background(), driver, question)
-	gatewayDeadline, ok := gatewayText(tapped, eventwire.EventApproval, question.ID)
+	gatewayDeadline, ok := gatewayText(tapped, contracts.EventApproval, question.ID)
 	if !ok {
 		t.Fatal("the gateway was not sent the access question deadline")
 	}

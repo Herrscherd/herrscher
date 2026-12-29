@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
@@ -19,10 +21,10 @@ func TestSessionFailureNoticeCarriesTheCodeAndTheCause(t *testing.T) {
 		published = append(published, event)
 	})
 	failuresOf(h).report(supervisor.Session{Name: "revue"}, supervisor.StagePrepare, errors.New("boom"))
-	if len(published) != 1 || published[0].Notice == nil {
+	if len(published) != 1 || eventview.Of(published[0]).Notice == nil {
 		t.Fatalf("published = %+v, want one notice", published)
 	}
-	notice := *published[0].Notice
+	notice := *eventview.Of(published[0]).Notice
 	if notice.Code != contracts.CodeSessionPrepareFailed {
 		t.Fatalf("code = %v, want the prepare failure", notice.Code.Key())
 	}
@@ -38,7 +40,7 @@ func TestASessionFailureBeforeTheSocketsOpenIsKeptByTheJournal(t *testing.T) {
 
 	journal := h.sessions.journal
 	kept := journal.CatchUp(protocol.EventCursor{Session: "revue"}, journal.Current())
-	if len(kept) == 0 || kept[0].Notice == nil || kept[0].Notice.Code != contracts.CodeSessionLaunchFailed {
+	if len(kept) == 0 || eventview.Of(kept[0].Event).Notice == nil || eventview.Of(kept[0].Event).Notice.Code != contracts.CodeSessionLaunchFailed {
 		t.Fatalf("kept %v, want the failure of the session", framestest.Texts(kept))
 	}
 }

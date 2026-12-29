@@ -10,11 +10,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
@@ -95,7 +96,7 @@ func (s *memoryStore) texts() []string {
 	var texts []string
 	kept := s.ParkedTurns(testSession)
 	for index := range kept {
-		texts = append(texts, kept[index].Event.Text)
+		texts = append(texts, eventview.Of(kept[index].Event).Text)
 	}
 	return texts
 }
@@ -118,23 +119,23 @@ func (s *screen) Publish(event contracts.Event) {
 	s.published = append(s.published, event)
 }
 
-func (s *screen) texts(kind string) []string {
+func (s *screen) texts(kind contracts.EventType) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return textsOf(s.shown, kind)
 }
 
-func (s *screen) announced(kind string) []string {
+func (s *screen) announced(kind contracts.EventType) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return textsOf(s.published, kind)
 }
 
-func textsOf(events []contracts.Event, kind string) []string {
+func textsOf(events []contracts.Event, kind contracts.EventType) []string {
 	var texts []string
 	for index := range events {
-		if events[index].T == kind {
-			texts = append(texts, events[index].Text)
+		if eventview.Of(events[index]).Type == kind {
+			texts = append(texts, eventview.Of(events[index]).Text)
 		}
 	}
 	return texts
@@ -198,14 +199,14 @@ func (fx *fixture) keepRefusedTurns(t *testing.T, reason pause.Reason, texts ...
 }
 
 func input(text string) Item {
-	return Item{Event: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: text}}
+	return Item{Event: contracts.Event{Body: contracts.InputEvent{Who: "leo", Text: text}}}
 }
 
 func mustSend(t *testing.T, fx *fixture, items ...Item) {
 	t.Helper()
 	for index := range items {
 		if err := fx.Send(items[index]); err != nil {
-			t.Fatalf("%q is refused: %v", items[index].Event.Text, err)
+			t.Fatalf("%q is refused: %v", eventview.Of(items[index].Event).Text, err)
 		}
 	}
 }
@@ -215,8 +216,8 @@ func expectNext(t *testing.T, fx *fixture, texts ...string) []Item {
 	items := make([]Item, 0, len(texts))
 	for _, text := range texts {
 		item, ok := fx.Next()
-		if !ok || item.Event.Text != text {
-			t.Fatalf("next item is %q (%v), want %q", item.Event.Text, ok, text)
+		if !ok || eventview.Of(item.Event).Text != text {
+			t.Fatalf("next item is %q (%v), want %q", eventview.Of(item.Event).Text, ok, text)
 		}
 		items = append(items, item)
 	}
@@ -226,7 +227,7 @@ func expectNext(t *testing.T, fx *fixture, texts ...string) []Item {
 func expectNothing(t *testing.T, fx *fixture) {
 	t.Helper()
 	if item, ok := fx.Next(); ok {
-		t.Fatalf("next item is %q, want none", item.Event.Text)
+		t.Fatalf("next item is %q, want none", eventview.Of(item.Event).Text)
 	}
 }
 

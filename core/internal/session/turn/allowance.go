@@ -6,6 +6,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
+	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 // Allowance is what a session may still spend: the reason that holds it, if any, and the tokens left to a turn when they are counted.
@@ -45,5 +46,6 @@ func (c *ceiling) notice(spent uint64) contracts.Notice {
 }
 
 func tokensOf(event contracts.Event) uint64 {
-	return uint64(max(event.Tokens, 0)) + uint64(max(event.TokensIn, 0))
+	spend, _ := timeline.SpendOf(event.Body)
+	return uint64(max(spend.Tokens, 0)) + uint64(max(spend.TokensIn, 0))
 }

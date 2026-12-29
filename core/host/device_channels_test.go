@@ -27,7 +27,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/errortext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
@@ -452,7 +451,7 @@ func awaitLiveEvents(t *testing.T, h *hub, conn net.Conn) {
 		arrived <- err
 	}()
 	waitForDevice(t, func() bool {
-		h.sessions.events.Publish("s1", contracts.Event{T: eventwire.EventStatus, Text: "live"})
+		h.sessions.events.Publish("s1", contracts.Event{Body: contracts.StatusTextEvent{Text: "live"}})
 		select {
 		case err := <-arrived:
 			if err != nil {

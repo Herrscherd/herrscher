@@ -7,6 +7,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/session/mention"
 
@@ -14,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/errortext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -157,7 +158,7 @@ func TestAnAgentMessageOnAPolledChannelIsNeverRoutedByAnAtName(t *testing.T) {
 
 func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 	fx := newRelayFixture(t)
-	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon"}}); err != nil {
+	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: "brouillon"}}}); err != nil {
 		t.Fatal(err)
 	}
 	id := fx.lead.Backlog.Waiting()[0].ID
@@ -171,7 +172,8 @@ func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 		t.Fatalf("the parent still holds the moved message: %v", got)
 	}
 	if !slices.ContainsFunc(fx.events, func(event contracts.Event) bool {
-		return event.Value == id && event.Queue != nil && event.Queue.Op == contracts.QueueDropped
+		queued, ok := event.Body.(contracts.QueueEvent)
+		return ok && queued.MessageID == id && queued.Op == contracts.QueueDropped
 	}) {
 		t.Fatalf("the parent never announced that %s left its queue: %+v", id, fx.events)
 	}
@@ -179,7 +181,7 @@ func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 
 func TestAQueuedMessageWithAFileMovesToTheChildNamedAlone(t *testing.T) {
 	fx := newRelayFixture(t)
-	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon", Attachments: []string{"plan.png"}}}); err != nil {
+	if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: "brouillon", Attachments: []string{"plan.png"}}}}); err != nil {
 		t.Fatal(err)
 	}
 	id := fx.lead.Backlog.Waiting()[0].ID
@@ -197,11 +199,11 @@ func TestAQueuedMessageRefusedByItsChildStaysAtItsPlaceInTheParent(t *testing.T)
 		worker.queueCapacity, worker.enqueueTimeout = 1, time.Millisecond
 	})
 	for _, text := range []string{"premier", "second", "troisième"} {
-		if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: text}}); err != nil {
+		if err := fx.lead.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: text}}}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := fx.worker.Backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "occupé"}}); err != nil {
+	if err := fx.worker.Backlog.Send(backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: "occupé"}}}); err != nil {
 		t.Fatal(err)
 	}
 	before := fx.lead.Backlog.Waiting()
@@ -223,6 +225,6 @@ func (s *sinkRecorder) toldAbout(word string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.ContainsFunc(s.emitted, func(event contracts.Event) bool {
-		return event.T == eventwire.EventStatus && strings.Contains(event.Text, word)
+		return event.Body.Type() == contracts.EventStatus && strings.Contains(eventview.Of(event).Text, word)
 	})
 }

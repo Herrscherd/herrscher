@@ -6,8 +6,9 @@ import (
 	"testing"
 	"testing/synctest"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
@@ -35,8 +36,8 @@ func TestClosingAbandonsWhatWaitsAndWhatArrives(t *testing.T) {
 		fx.Close(t.Context())
 		expectClosed(t, <-blocked)
 		expectClosed(t, fx.Send(input("late")))
-		expectTexts(t, "abandoned at the closing", fx.screen.texts(eventwire.EventAbandoned), "first")
-		expectTexts(t, "refused", fx.screen.announced(eventwire.EventAbandoned), "blocked", "late")
+		expectTexts(t, "abandoned at the closing", fx.screen.texts(contracts.EventAbandoned), "first")
+		expectTexts(t, "refused", fx.screen.announced(contracts.EventAbandoned), "blocked", "late")
 	})
 }
 
@@ -50,7 +51,7 @@ func TestClosingLeavesKeptTurnsAndReadMessagesForTheRestart(t *testing.T) {
 	mustSend(t, fx, read)
 	fx.Close(t.Context())
 	expectClosed(t, fx.Submit(t.Context(), read))
-	expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned))
+	expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned))
 	expectTexts(t, "settled reads", settled)
 	expectNext(t, fixtureOn(fx.store), "kept")
 }
@@ -76,7 +77,7 @@ func TestClosingForGoodAbandonsTheReadMessagesUnlessTakenBack(t *testing.T) {
 			}
 			fx.Close(t.Context())
 			fx.Unstarted(t.Context(), taken)
-			expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned), test.abandoned...)
+			expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned), test.abandoned...)
 		})
 	}
 }
@@ -88,7 +89,7 @@ func TestAKeptTurnTheStopCaughtBeforeItsStartStaysKept(t *testing.T) {
 	stopping, stop := context.WithCancel(t.Context())
 	stop()
 	fx.Unstarted(stopping, item)
-	expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned))
+	expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned))
 	expectTexts(t, "kept", fx.store.texts(), "hello")
 }
 
@@ -98,22 +99,22 @@ func TestTheKeptTurnsOfAClosedSessionAreAbandoned(t *testing.T) {
 	abandon := fx.AbandonKept()
 	fx.store.turns = nil
 	abandon(t.Context())
-	expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned), "one", "two")
+	expectTexts(t, "abandoned", fx.screen.texts(contracts.EventAbandoned), "one", "two")
 }
 
 func TestAMessageFromASessionIsAbandonedOnTheScreensOnly(t *testing.T) {
 	fx := newFixture()
 	item := HandedOver("report", "turn", Handoff{Exchange: exchange.Exchange{From: "worker", Genre: exchange.Report}})
 	fx.Abandon(t.Context(), item)
-	expectTexts(t, "shown to everyone", fx.screen.texts(eventwire.EventAbandoned))
-	expectTexts(t, "published", fx.screen.announced(eventwire.EventAbandoned), "report")
+	expectTexts(t, "shown to everyone", fx.screen.texts(contracts.EventAbandoned))
+	expectTexts(t, "published", fx.screen.announced(contracts.EventAbandoned), "report")
 }
 
 func TestOnlyAMessageIsAnnouncedAsRefused(t *testing.T) {
 	fx := newFixture()
 	pick := input("pick")
-	pick.Event.T = eventwire.EventPick
+	pick.Event.Body = contracts.PickEvent{}
 	fx.Refuse(pick)
 	fx.Refuse(input("message"))
-	expectTexts(t, "refused", fx.screen.announced(eventwire.EventAbandoned), "message")
+	expectTexts(t, "refused", fx.screen.announced(contracts.EventAbandoned), "message")
 }

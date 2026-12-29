@@ -109,7 +109,7 @@ func (s sessionSpending) turn(ctx context.Context, spent record.Spent) {
 	if s.keep == nil {
 		return
 	}
-	records, err := usage.OfTurn(s.session, spent.At, spent.Model, spent.Event, spent.Calls)
+	records, err := usage.OfTurn(s.session, spent.At, spent.Model, spent.Reply.Spend, spent.Reply.Injected, spent.Calls)
 	if err != nil {
 		s.log.Warn("usage tool outputs not recorded", "err", err)
 	}

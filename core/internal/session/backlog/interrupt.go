@@ -86,8 +86,8 @@ func (b *Backlog) FlushDropped(ctx context.Context) {
 	dropped := b.drops.take()
 	for index := range dropped {
 		b.showStatus(ctx, b.needs.Text(clitext.TurnParkInterrupted, clitext.Params{
-			clitext.ParamAuthor:  dropped[index].Event.Who,
-			clitext.ParamExcerpt: excerpt(dropped[index].Event.Text),
+			clitext.ParamAuthor:  dropped[index].input().Who,
+			clitext.ParamExcerpt: excerpt(dropped[index].input().Text),
 		}))
 		b.abandon(ctx, dropped[index])
 	}
@@ -102,7 +102,7 @@ func (b *Backlog) drop(item Item) {
 }
 
 func (b *Backlog) logDropped(item Item, cause dropCause) {
-	b.log.Warn("a parked turn will not be relaunched", "reason", string(cause), "author", item.Event.Who)
+	b.log.Warn("a parked turn will not be relaunched", "reason", string(cause), "author", item.input().Who)
 }
 
 func excerpt(text string) string {

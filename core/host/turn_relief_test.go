@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -100,8 +102,8 @@ func TestDayChangeRelaunchesTheDayCappedTurnAtTheBoundary(t *testing.T) {
 	}
 	gate.set(0)
 	clock.advance(usage.Range24h.Span() - time.Hour)
-	if item := awaitItem(t, d); item.Event.Text != "hello" {
-		t.Fatalf("relaunched %q, want hello", item.Event.Text)
+	if item := awaitItem(t, d); eventview.Of(item.Event).Text != "hello" {
+		t.Fatalf("relaunched %q, want hello", eventview.Of(item.Event).Text)
 	}
 }
 

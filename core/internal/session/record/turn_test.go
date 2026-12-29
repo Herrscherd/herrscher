@@ -49,7 +49,7 @@ func TestAReplyKeepsWhatTheTurnUsed(t *testing.T) {
 	turn := fx.Pick("t1")
 	turn.Begin()
 	turn.Observe(toolCall("a", contracts.ToolCallStarted))
-	turn.Observe(contracts.Event{TokensIn: 5, CacheRead: 6, CacheCreate: 7})
+	turn.Observe(contracts.Event{Body: contracts.ChunkEvent{Spend: contracts.Spend{TokensIn: 5, CacheRead: 6, CacheCreate: 7}}})
 	turn.Observe(toolCall("a", contracts.ToolCallSucceeded))
 	fx.now = fx.now.Add(3 * time.Second)
 	event := reply("salut")
@@ -67,7 +67,7 @@ func TestAReplyKeepsWhatTheTurnUsed(t *testing.T) {
 	if line.Cost != 1 || line.Took != 3*time.Second || line.Displayed != "salut !" || len(line.Calls) != 1 {
 		t.Errorf("reply = %+v", line)
 	}
-	if spent := fx.spent[0]; spent.Model != "opal" || spent.Event.Cost != 1 || len(spent.Calls) != 1 {
+	if spent := fx.spent[0]; spent.Model != "opal" || spent.Reply.Cost != 1 || len(spent.Calls) != 1 {
 		t.Errorf("spent = %+v", spent)
 	}
 	trace := fx.traces[0]

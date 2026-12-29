@@ -5,15 +5,13 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 )
 
 func wordedFailure() compaction.Failure {
 	return compaction.Failure{
-		Event:  contracts.Event{T: eventwire.EventCompactionFailed, Value: "why"},
-		Bare:   contracts.Event{T: eventwire.EventCompactionFailed, Value: "bare"},
+		Event:  contracts.Event{Body: contracts.CompactionFailedEvent{Reason: "why"}},
+		Bare:   contracts.Event{Body: contracts.CompactionFailedEvent{Reason: "bare"}},
 		Notice: &contracts.Notice{Code: contracts.CodeCompactUnavailable},
 	}
 }
@@ -24,7 +22,8 @@ func requireFailures(t *testing.T, where string, got []contracts.Event, want ...
 		t.Fatalf("%s got %+v, want %q", where, got, want)
 	}
 	for index := range got {
-		if got[index].T != eventwire.EventCompactionFailed || got[index].Value != want[index] {
+		failure, isFailure := got[index].Body.(contracts.CompactionFailedEvent)
+		if !isFailure || string(failure.Reason) != want[index] {
 			t.Fatalf("%s got %+v, want %q", where, got, want)
 		}
 	}

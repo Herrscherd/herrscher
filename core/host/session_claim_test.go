@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 )
@@ -119,15 +121,15 @@ func TestMessagesReceivedDuringAClaimAreTakenOnceAndInOrderAfterIt(t *testing.T)
 	if !ok {
 		t.Fatal("the turn slot must be claimed")
 	}
-	mustPush(t, driver.Backlog, backlog.Item{Event: contracts.Event{Value: "1"}})
-	mustPush(t, driver.Backlog, backlog.Item{Event: contracts.Event{Value: "2"}})
+	mustPush(t, driver.Backlog, backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: "1"}}})
+	mustPush(t, driver.Backlog, backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Text: "2"}}})
 	release()
 
-	if first := mustTake(t, driver.Backlog); first.Event.Value != "1" {
-		t.Fatalf("first taken message = %q, want the first one received", first.Event.Value)
+	if first := eventview.BodyAs[contracts.InputEvent](mustTake(t, driver.Backlog).Event.Body); first.Text != "1" {
+		t.Fatalf("first taken message = %+v, want the first one received", first)
 	}
-	if second := mustTake(t, driver.Backlog); second.Event.Value != "2" {
-		t.Fatalf("second taken message = %q, want the second one received", second.Event.Value)
+	if second := eventview.BodyAs[contracts.InputEvent](mustTake(t, driver.Backlog).Event.Body); second.Text != "2" {
+		t.Fatalf("second taken message = %+v, want the second one received", second)
 	}
 	if _, more := driver.Backlog.Next(); more {
 		t.Fatal("each message must be taken once")

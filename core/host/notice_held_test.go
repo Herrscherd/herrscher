@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -15,7 +17,7 @@ func TestAStartupNoticeWithoutASessionIsKeptForTheFirstSessionOnce(t *testing.T)
 	table := idleTable()
 	var delivered []string
 	table.notices = noticesHeardBy(func(session string, event contracts.Event) {
-		delivered = append(delivered, session+" "+event.Notice.Code.Key())
+		delivered = append(delivered, session+" "+eventview.Of(event).Notice.Code.Key())
 	})
 	table.raise(func() []string { return nil }, ledgerUnreadable())
 	table.tellHeld("first")

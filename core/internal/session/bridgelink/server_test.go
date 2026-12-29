@@ -1,12 +1,18 @@
 package bridgelink
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
+	"io"
+	"log/slog"
+	"net"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/echotest"
@@ -14,23 +20,17 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
 )
 
+const rawAnswerWait = 5 * time.Second
+
 func served(t *testing.T, ask contracts.ApprovalAsker) (*Server, func() *control.Conn) {
 	t.Helper()
 	path := runtimetest.SocketPath(t, "bridge.sock")
-	listener, err := control.Listen(t.Context(), path)
-	if err != nil {
-		t.Fatalf("listen: %v", err)
-	}
-	acceptor := control.Serve(t.Context(), listener)
-	t.Cleanup(func() { obs.CloseRead(acceptor) })
-	server := NewServer(Approvals{Ask: ask, Messages: clitext.NewMessages(), Language: func() i18n.Language { return i18n.English }})
-	go server.Serve(t.Context(), acceptor.Conns())
+	server := serveAt(t, path, ask)
 	return server, func() *control.Conn {
 		conn, dialErr := control.DialContext(t.Context(), path)
 		if dialErr != nil {
@@ -39,6 +39,19 @@ func served(t *testing.T, ask contracts.ApprovalAsker) (*Server, func() *control
 		t.Cleanup(func() { obs.CloseRead(conn) })
 		return conn
 	}
+}
+
+func serveAt(t *testing.T, path string, ask contracts.ApprovalAsker) *Server {
+	t.Helper()
+	listener, err := control.Listen(t.Context(), path)
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	acceptor := control.Serve(t.Context(), listener)
+	t.Cleanup(func() { obs.CloseRead(acceptor) })
+	server := NewServer(Approvals{Ask: ask, Messages: clitext.NewMessages(), Language: func() i18n.Language { return i18n.English }})
+	go server.Serve(t.Context(), acceptor.Conns())
+	return server
 }
 
 func heard(conn *control.Conn) <-chan contracts.Event {
@@ -64,22 +77,20 @@ func awaitEvent(t *testing.T, events <-chan contracts.Event) contracts.Event {
 	return contracts.Event{}
 }
 
-func bridgeAnswer(t *testing.T, ask contracts.ApprovalAsker, request string) contracts.ApprovalAnswer {
+func bridgeAnswer(t *testing.T, ask contracts.ApprovalAsker, request contracts.ApprovalRequest) contracts.ApprovalAnswer {
 	t.Helper()
 	_, dial := served(t, ask)
 	conn := dial()
 	events := heard(conn)
-	if err := conn.Write(contracts.Event{T: eventwire.EventApprovalAsk, Value: request}); err != nil {
+	if err := conn.Write(contracts.Event{Body: contracts.ApprovalAskEvent{Request: request}}); err != nil {
 		t.Fatalf("write request: %v", err)
 	}
 	event := awaitEvent(t, events)
-	if event.T != eventwire.ApprovalAnswerMessage {
-		t.Fatalf("event %q, want an approval answer", event.T)
+	answered, ok := event.Body.(contracts.ApprovalAnswerEvent)
+	if !ok {
+		t.Fatalf("event %q, want an approval answer", eventview.Of(event).Type)
 	}
-	var answer contracts.ApprovalAnswer
-	if err := json.Unmarshal([]byte(event.Value), &answer); err != nil {
-		t.Fatal(err)
-	}
+	answer := answered.Answer
 	if answer.Protocol != protocol.Version {
 		t.Fatalf("answer protocol %d, want %d: the daemon writes its version on every answer to the bridge", answer.Protocol, protocol.Version)
 	}
@@ -98,32 +109,32 @@ func TestTheBridgeGetsTheAnswerGivenToItsRequest(t *testing.T) {
 	ask := func(_ context.Context, request contracts.ApprovalRequest) contracts.ApprovalAnswer {
 		return contracts.ApprovalAnswer{ID: request.ID, Decision: contracts.DecisionAllow, Reason: request.Tool + " " + request.Subject}
 	}
-	answer := bridgeAnswer(t, ask, fmt.Sprintf(`{"ID":"req-9","Tool":"Bash","Subject":"git push","protocol":%d}`, protocol.Version))
+	answer := bridgeAnswer(t, ask, contracts.ApprovalRequest{ID: "req-9", Tool: "Bash", Subject: "git push", Protocol: protocol.Version})
 	if answer.ID != "req-9" || !answer.Allowed() || answer.Reason != "Bash git push" {
 		t.Fatalf("answer %+v, want req-9 allowed for what it asked", answer)
 	}
 }
 
-func TestDaemonRefusesARequestItCannotDecodeWithItsOwnID(t *testing.T) {
-	answer := bridgeAnswer(t, neverAsked(t), `{"ID":"req-10","Tool":5}`)
-	if answer.ID != "req-10" || answer.Allowed() || answer.Reason == "" {
-		t.Fatalf("answer %+v, want req-10 refused with a reason", answer)
+func TestAnAnswerThatCannotBeDeliveredIsLoggedAsAWarning(t *testing.T) {
+	_, dial := served(t, nil)
+	conn := dial()
+	if err := conn.Close(); err != nil {
+		t.Fatalf("close: %v", err)
 	}
-}
-
-func TestDaemonRefusesAnUnreadableRequestWithoutEchoingItsNumbers(t *testing.T) {
-	const secret = "4815162342"
-	answer := bridgeAnswer(t, neverAsked(t), `{"ID":"req-12","Tool":`+secret+`}`)
-	if answer.ID != "req-12" || answer.Allowed() || answer.Reason == "" {
-		t.Fatalf("answer %+v, want req-12 refused with a reason", answer)
+	var logged bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	reply(conn, contracts.ApprovalAnswer{ID: "req-40", Decision: contracts.DecisionAllow})
+	if !strings.Contains(logged.String(), "level=WARN") || !strings.Contains(logged.String(), "approval answer not delivered") {
+		t.Fatalf("log = %q, want a warning that the answer was not delivered", logged.String())
 	}
-	echotest.RequireNoSecretFragment(t, answer.Reason, secret)
 }
 
 func TestDaemonRefusesARequestOfAnotherProtocolVersionOrNone(t *testing.T) {
-	cases := map[string]string{
-		"without a version":     `{"ID":"req-20","Tool":"Bash","Subject":"git push"}`,
-		"of an unknown version": fmt.Sprintf(`{"ID":"req-20","Tool":"Bash","Subject":"git push","protocol":%d}`, protocol.Version+1),
+	cases := map[string]contracts.ApprovalRequest{
+		"without a version":     {ID: "req-20", Tool: "Bash", Subject: "git push"},
+		"of an unknown version": {ID: "req-20", Tool: "Bash", Subject: "git push", Protocol: protocol.Version + 1},
 	}
 	for name, request := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -135,8 +146,88 @@ func TestDaemonRefusesARequestOfAnotherProtocolVersionOrNone(t *testing.T) {
 	}
 }
 
+func answersToRawAsks(t *testing.T, ask contracts.ApprovalAsker, asks string, count int) []contracts.ApprovalAnswer {
+	t.Helper()
+	path := runtimetest.SocketPath(t, "bridge.sock")
+	serveAt(t, path, ask)
+	raw, err := (&net.Dialer{}).DialContext(t.Context(), "unix", path)
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := raw.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	if err = raw.SetReadDeadline(time.Now().Add(rawAnswerWait)); err != nil {
+		t.Fatalf("set the read deadline: %v", err)
+	}
+	if _, err = io.WriteString(raw, asks); err != nil {
+		t.Fatalf("write asks: %v", err)
+	}
+	lines := bufio.NewScanner(raw)
+	var answers []contracts.ApprovalAnswer
+	for len(answers) < count {
+		if !lines.Scan() {
+			t.Fatalf("%d answers, want %d: %v", len(answers), count, lines.Err())
+		}
+		event, decodeErr := contracts.DecodeEvent(lines.Bytes())
+		if decodeErr != nil {
+			t.Fatalf("decode answer: %v", decodeErr)
+		}
+		answered, ok := event.Body.(contracts.ApprovalAnswerEvent)
+		if !ok {
+			t.Fatalf("event %+v, want an approval answer", event.Body)
+		}
+		answers = append(answers, answered.Answer)
+	}
+	return answers
+}
+
+func rawAsk(t *testing.T, id string) string {
+	t.Helper()
+	request := contracts.ApprovalRequest{ID: id, Tool: "Bash", Subject: "git push", Protocol: protocol.Version}
+	line, err := json.Marshal(contracts.Event{Body: contracts.ApprovalAskEvent{Request: request}})
+	if err != nil {
+		t.Fatalf("encode ask: %v", err)
+	}
+	return string(line) + "\n"
+}
+
+func spoiled(t *testing.T, ask, valid, wrong string) string {
+	t.Helper()
+	spoiledAsk := strings.Replace(ask, valid, wrong, 1)
+	if spoiledAsk == ask {
+		t.Fatalf("the wire form of an ask has no %s", valid)
+	}
+	return spoiledAsk
+}
+
+func allowing(_ context.Context, request contracts.ApprovalRequest) contracts.ApprovalAnswer {
+	return contracts.ApprovalAnswer{ID: request.ID, Decision: contracts.DecisionAllow}
+}
+
+func TestDaemonKeepsTheLinkAfterAMalformedAsk(t *testing.T) {
+	valid := rawAsk(t, "req-30")
+	malformed := spoiled(t, valid, `\"ID\":\"req-30\"`, `\"ID\":\"\"`)
+	answer := answersToRawAsks(t, allowing, malformed+valid, 1)[0]
+	if answer.ID != "req-30" || !answer.Allowed() {
+		t.Fatalf("answer %+v, want req-30 allowed: the malformed ask must not cut the link", answer)
+	}
+}
+
+func TestDaemonRefusesAnAskItCannotDecodeWithItsOwnID(t *testing.T) {
+	const secret = "4815162342"
+	unreadable := spoiled(t, rawAsk(t, "req-10"), `\"Tool\":\"Bash\"`, `\"Tool\":`+secret)
+	answers := answersToRawAsks(t, neverAsked(t), unreadable, 1)
+	if answer := answers[0]; answer.ID != "req-10" || answer.Allowed() || answer.Refusal != contracts.RefusalInvalid {
+		t.Fatalf("answer %+v, want req-10 refused as invalid", answer)
+	}
+	echotest.RequireNoSecretFragment(t, answers[0].Reason, secret)
+}
+
 func TestDaemonRefusesWithAReasonWhenTheSessionHasNoDesk(t *testing.T) {
-	answer := bridgeAnswer(t, nil, fmt.Sprintf(`{"ID":"req-11","Tool":"Bash","Subject":"git push","protocol":%d}`, protocol.Version))
+	answer := bridgeAnswer(t, nil, contracts.ApprovalRequest{ID: "req-11", Tool: "Bash", Subject: "git push", Protocol: protocol.Version})
 	if answer.ID != "req-11" || answer.Allowed() || !strings.Contains(answer.Reason, "approval desk") {
 		t.Fatalf("answer %+v, want req-11 refused with the reason that the session has no approval desk", answer)
 	}
@@ -151,17 +242,17 @@ func TestTheLinkIsCarriedOverEachConnectionInTurn(t *testing.T) {
 	for _, text := range []string{"first", "second"} {
 		conn := dial()
 		events := heard(conn)
-		if !link.Send(t.Context(), contracts.Event{T: eventwire.EventInput, Text: text}) {
+		if !link.Send(t.Context(), contracts.Event{Body: contracts.InputEvent{Text: text}}) {
 			t.Fatalf("the %s bridge hung up before it took the event", text)
 		}
-		if event := awaitEvent(t, events); event.Text != text {
-			t.Fatalf("bridge heard %q, want %q", event.Text, text)
+		if event := awaitEvent(t, events); eventview.Of(event).Text != text {
+			t.Fatalf("bridge heard %q, want %q", eventview.Of(event).Text, text)
 		}
-		if err := conn.Write(contracts.Event{T: eventwire.EventReply, Text: text}); err != nil {
+		if err := conn.Write(contracts.Event{Body: contracts.ReplyEvent{Text: text}}); err != nil {
 			t.Fatal(err)
 		}
-		if frame := awaitEvent(t, link.Frames()); frame.Text != text {
-			t.Fatalf("session heard %q, want %q", frame.Text, text)
+		if frame := awaitEvent(t, link.Frames()); eventview.Of(frame).Text != text {
+			t.Fatalf("session heard %q, want %q", eventview.Of(frame).Text, text)
 		}
 		obs.CloseRead(conn)
 		select {

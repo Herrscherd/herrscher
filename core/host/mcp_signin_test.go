@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	"github.com/Herrscherd/herrscher/core/internal/state/mcpview"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
@@ -13,7 +15,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
@@ -113,9 +114,9 @@ func newSpokenSignInFixture(t *testing.T, wait time.Duration, spoken i18n.Langua
 
 func noticeEvents(events []contracts.Event, code contracts.Code) []contracts.Event {
 	var matched []contracts.Event
-	for idx := range events {
-		if event := &events[idx]; event.Notice != nil && event.Notice.Code == code {
-			matched = append(matched, *event)
+	for _, event := range events {
+		if notice := eventview.Of(event).Notice; notice != nil && notice.Code == code {
+			matched = append(matched, event)
 		}
 	}
 	return matched
@@ -186,10 +187,10 @@ func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 		contracts.Text(clitext.ParamName, signInTestServer),
 		contracts.Text(clitext.ParamCommand, strings.Join(mcpcmd.ConnectArgs(signInTestServer), signInCommandSeparator)),
 	}}
-	if !sameRendering(*required[0].Notice, want) {
-		t.Fatalf("bus notice = %+v, want the code and its parameters %+v", *required[0].Notice, want)
+	if !sameRendering(*eventview.Of(required[0]).Notice, want) {
+		t.Fatalf("bus notice = %+v, want the code and its parameters %+v", *eventview.Of(required[0]).Notice, want)
 	}
-	if required[0].T != eventwire.EventStatus || required[0].Text != "" {
+	if required[0].Body.Type() != contracts.EventStatus || eventview.Of(required[0]).Text != "" {
 		t.Fatalf("bus event = %+v, want a status event that carries the code and no text", required[0])
 	}
 }
@@ -225,13 +226,13 @@ func TestSignInExpiryNamesEveryServerStillWaiting(t *testing.T) {
 		t.Fatalf("expiry notice %q does not name both waiting servers", expired)
 	}
 	events := noticeEvents(fixture.tap.snapshot(), contracts.CodeMCPSignInExpired)
-	if len(events) != 1 || events[0].Text != "" {
+	if len(events) != 1 || eventview.Of(events[0]).Text != "" {
 		t.Fatalf("expiry events = %+v, want one status event that carries the code and no text", events)
 	}
-	if rendered := clitext.RenderNotice(i18n.English, *events[0].Notice); rendered != expired {
+	if rendered := clitext.RenderNotice(i18n.English, *eventview.Of(events[0]).Notice); rendered != expired {
 		t.Fatalf("expiry notice renders %q on the bus, gateways were told %q", rendered, expired)
 	}
-	if !strings.Contains(clitext.RenderNotice(i18n.English, *events[0].Notice), second) {
+	if !strings.Contains(clitext.RenderNotice(i18n.English, *eventview.Of(events[0]).Notice), second) {
 		t.Fatalf("expiry notice on the bus does not name %q", second)
 	}
 }
@@ -323,7 +324,7 @@ func TestShutdownAbandonsTheSuspendedMessageExplicitly(t *testing.T) {
 
 func hasAbandonedEvent(events []contracts.Event, text string) bool {
 	for idx := range events {
-		if events[idx].T == eventwire.EventAbandoned && events[idx].Text == text {
+		if events[idx].Body.Type() == contracts.EventAbandoned && eventview.Of(events[idx]).Text == text {
 			return true
 		}
 	}

@@ -2,11 +2,9 @@ package bridge
 
 import (
 	"context"
-	"strconv"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 type noticeBackend struct{}
@@ -19,14 +17,13 @@ func (noticeBackend) Close() error { return nil }
 
 func TestABackendNoticeReachesTheSinkAsItsCode(t *testing.T) {
 	sink := &recordSink{}
-	if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{T: eventwire.EventInput, Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0); err != nil {
+	if err := runOneTurn(context.Background(), sink, noticeBackend{}, nil, contracts.Event{Body: contracts.InputEvent{Text: "go"}}, contracts.InputEvent{Text: "go"}, &turnController{}, nil, affordances{log: testLogger(), messages: testMessages()}, nil, 0); err != nil {
 		t.Fatalf("runOneTurn: %v", err)
 	}
-	want := strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)
 	for _, event := range sink.events {
-		if event.T == eventwire.EventBackendNotice && event.Value == want {
+		if event.Body.Type() == contracts.EventBackendNotice && bodyAs[contracts.BackendNoticeEvent](event).Code == int(contracts.CodeResumeLost) {
 			return
 		}
 	}
-	t.Fatalf("events = %+v, want a backend notice with code %s", sink.events, want)
+	t.Fatalf("events = %+v, want a backend notice with code %d", sink.events, contracts.CodeResumeLost)
 }

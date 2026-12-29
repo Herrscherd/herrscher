@@ -3,13 +3,11 @@ package bridge
 import (
 	"errors"
 	"log/slog"
-	"strconv"
 	"strings"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/turnsummary"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
@@ -86,36 +84,41 @@ func (g *toolCallGuard) report() {
 	g.log.Warn("backend tool calls refused in this turn, their events keep their text and tokens", "count", g.refused, "err", g.firstError)
 }
 
-func relayBackendEvent(sink contracts.EventSink, usage *timeline.Spend, event contracts.BackendEvent) {
-	usage.Absorb(event)
-	emitBackendEvent(sink, event, usage.Output, usage.Input, usage.CacheRead, usage.CacheCreate)
+func relayBackendEvent(sink contracts.EventSink, usage *contracts.Spend, event contracts.BackendEvent) {
+	timeline.Absorb(usage, event)
+	emitBackendEvent(sink, event, usage.Tokens, usage.TokensIn, usage.CacheRead, usage.CacheCreate)
 }
 
 func emitBackendEvent(sink contracts.EventSink, event contracts.BackendEvent, tokens, tokensIn, cacheRead, cacheCreate int) {
 	switch event.Kind {
 	case backendKindThinking:
-		sink.Emit(contracts.Event{T: eventwire.EventThinking, Text: event.Detail, Tokens: tokens, TokensIn: tokensIn, CacheRead: cacheRead, CacheCreate: cacheCreate})
+		sink.Emit(contracts.Event{Body: contracts.ThinkingEvent{Text: event.Detail, Spend: contracts.Spend{Tokens: tokens, TokensIn: tokensIn, CacheRead: cacheRead, CacheCreate: cacheCreate}}})
 	case backendKindText:
-		sink.Emit(contracts.Event{T: eventwire.EventChunk, Text: event.Detail, Tokens: tokens, TokensIn: tokensIn, CacheRead: cacheRead, CacheCreate: cacheCreate})
+		sink.Emit(contracts.Event{Body: contracts.ChunkEvent{Text: event.Detail, Spend: contracts.Spend{Tokens: tokens, TokensIn: tokensIn, CacheRead: cacheRead, CacheCreate: cacheCreate}}})
 	case backendKindTool:
 		if text := timeline.BoundField(strings.TrimSpace(event.Tool + " " + event.Detail)); text != "" {
-			sink.Emit(contracts.Event{T: eventwire.EventStatus, Text: text, ToolCall: event.ToolCall, Tokens: tokens, TokensIn: tokensIn, CacheRead: cacheRead, CacheCreate: cacheCreate})
+			spend := contracts.Spend{Tokens: tokens, TokensIn: tokensIn, CacheRead: cacheRead, CacheCreate: cacheCreate}
+			if event.ToolCall == nil {
+				sink.Emit(contracts.Event{Body: contracts.StatusTextEvent{Text: text, Spend: spend}})
+			} else {
+				sink.Emit(contracts.Event{Body: contracts.StatusToolEvent{Text: text, ToolCall: *event.ToolCall, Spend: spend}})
+			}
 		}
 	case backendKindToolDone:
 		if event.ToolCall != nil {
-			sink.Emit(contracts.Event{T: eventwire.EventToolDone, ToolCall: event.ToolCall, Tokens: tokens, TokensIn: tokensIn, CacheRead: cacheRead, CacheCreate: cacheCreate})
+			sink.Emit(contracts.Event{Body: contracts.ToolDoneEvent{ToolCall: *event.ToolCall, Spend: contracts.Spend{Tokens: tokens, TokensIn: tokensIn, CacheRead: cacheRead, CacheCreate: cacheCreate}}})
 		}
 	case backendKindTodos:
-		sink.Emit(contracts.Event{T: eventwire.EventTodos, Todos: event.Todos})
+		sink.Emit(contracts.Event{Body: contracts.TodosEvent{Todos: event.Todos}})
 	case backendKindSubagent:
 		if event.Subagent != nil {
-			sink.Emit(contracts.Event{T: eventwire.EventSubagent, Subagent: event.Subagent})
+			sink.Emit(contracts.Event{Body: contracts.SubagentEvent{Subagent: *event.Subagent}})
 		}
 	case backendKindReset:
-		sink.Emit(contracts.Event{T: eventwire.EventReset})
+		sink.Emit(contracts.Event{Body: contracts.ResetEvent{}})
 	case backendKindNotice:
 		if event.Notice != nil {
-			sink.Emit(contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(event.Notice.Code), 10)})
+			sink.Emit(contracts.Event{Body: contracts.BackendNoticeEvent{Code: int(event.Notice.Code)}})
 		}
 	}
 }

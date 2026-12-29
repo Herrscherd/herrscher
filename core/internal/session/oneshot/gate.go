@@ -7,7 +7,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
@@ -67,7 +66,7 @@ func (g *Gate) Events(publish func(contracts.Event)) func(contracts.Event) {
 		return nil
 	}
 	return func(event contracts.Event) {
-		if event.T == eventwire.EventApprovalAnswered || event.T == eventwire.EventQueue {
+		if event.Body.Type() == contracts.EventApprovalAnswered || event.Body.Type() == contracts.EventQueue {
 			publish(event)
 			return
 		}

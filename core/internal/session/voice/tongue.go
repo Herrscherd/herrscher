@@ -5,7 +5,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 // Tongue is the language of a session: the one chosen for it, or else the one of its operator.
@@ -53,11 +52,11 @@ func (t *Tongue) Announcement() (contracts.Event, bool) {
 	if t.chosen == nil {
 		return contracts.Event{}, false
 	}
-	announcement := contracts.Event{T: eventwire.EventLanguage}
+	var language string
 	if lang := t.Chosen(); lang != 0 {
-		announcement.Value = lang.String()
+		language = lang.String()
 	}
-	return announcement, true
+	return contracts.Event{Body: contracts.LanguageEvent{Language: language}}, true
 }
 
 func ask(source func() i18n.Language) i18n.Language {

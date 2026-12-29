@@ -8,7 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -36,8 +35,8 @@ func menuFloorFor(eng SkillEngine, messages *bridgeMessages) int {
 func refusedReplies(events []contracts.Event) []string {
 	var texts []string
 	for i := range events {
-		if events[i].Outcome == contracts.TurnFailed {
-			texts = append(texts, events[i].Text)
+		if bodyAs[contracts.ReplyEvent](events[i]).Outcome == contracts.TurnFailed {
+			texts = append(texts, textOf(events[i]))
 		}
 	}
 	return texts
@@ -60,9 +59,9 @@ func TestMenuFloorIsCheckedAgainstTheBudgetOfEveryTurn(t *testing.T) {
 			session := budgetedSkillSession(plainBackend{}, workspace, sequenceBudget(SkillBudget{Menu: floor}, SkillBudget{Menu: 1}))
 
 			in := make(chan contracts.Event, 3)
-			in <- contracts.Event{T: eventwire.EventLanguage, Value: tc.language}
-			in <- contracts.Event{T: eventwire.EventInput, Text: "first turn"}
-			in <- contracts.Event{T: eventwire.EventInput, Text: "second turn"}
+			in <- contracts.Event{Body: contracts.LanguageEvent{Language: tc.language}}
+			in <- contracts.Event{Body: contracts.InputEvent{Text: "first turn"}}
+			in <- contracts.Event{Body: contracts.InputEvent{Text: "second turn"}}
 			close(in)
 			sink := &recordSink{}
 			runHubTurnsCtl(context.Background(), in, sink, plainBackend{}, nil, &turnController{}, sessionAffordances(session), nil)

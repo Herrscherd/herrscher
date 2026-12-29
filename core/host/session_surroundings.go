@@ -2,8 +2,6 @@ package host
 
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 )
@@ -31,12 +29,12 @@ func (s sessionSurroundings) Forget(session string) {
 }
 
 func (s sessionSurroundings) Closed(session, renamedTo string) {
-	closed := contracts.Event{T: eventwire.EventClosed}
+	closed := contracts.ClosedEvent{}
 	if renamedTo != "" {
 		s.sessions.journal.Rename(session, renamedTo)
-		closed.Value, closed.Text = eventwire.ClosedRenamed, renamedTo
+		closed = contracts.ClosedEvent{Reason: contracts.ClosedRenamed, Text: renamedTo}
 	}
-	s.sessions.notices.Publish(session, closed)
+	s.sessions.notices.Publish(session, contracts.Event{Body: closed})
 }
 
 func (s sessionSurroundings) KeepTokens(live func(session string) bool) {

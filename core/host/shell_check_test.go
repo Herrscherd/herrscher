@@ -5,18 +5,16 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit/sessiongittest"
 )
 
 func checkEvent(command string, outcome contracts.ToolCallState) contracts.Event {
-	return contracts.Event{ToolCall: &contracts.ToolCall{ID: "c1", Tool: "shell", State: outcome, Command: command}}
+	return contracts.Event{Body: contracts.StatusToolEvent{ToolCall: contracts.ToolCall{ID: "c1", Tool: "shell", State: outcome, Command: command}}}
 }
 
 func turnEnd() contracts.Event {
-	return contracts.Event{T: eventwire.EventReply, Done: true}
+	return contracts.Event{Body: contracts.ReplyEvent{}}
 }
 
 func tapShell(t *testing.T, watch *shellWatch, event contracts.Event) {

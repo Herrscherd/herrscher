@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	"github.com/Herrscherd/herrscher/core/internal/connection/hosted"
 
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
@@ -271,7 +273,7 @@ func (g *plainGateway) Menu(context.Context, contracts.Conversation, contracts.M
 func (g *plainGateway) EmitTo(_ contracts.Conversation, event contracts.Event) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.emitted = append(g.emitted, event.Text)
+	g.emitted = append(g.emitted, eventview.Of(event).Text)
 	g.signalLocked()
 }
 

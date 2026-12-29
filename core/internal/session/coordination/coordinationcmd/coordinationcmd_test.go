@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -254,7 +256,8 @@ func TestAReportFromAnOrphanSaysHowToCloseIt(t *testing.T) {
 			if !strings.HasPrefix(got, want) || !strings.HasSuffix(got, "herrscher session close lead-scripter") {
 				t.Fatalf("status %q does not name the orphan and its close command", got)
 			}
-			if len(d.published) != 2 || d.published[1].Coordination == nil || d.published[1].Coordination.Summary != got {
+			status := eventview.BodyAs[contracts.StatusCoordinationEvent](d.published[1].Body)
+			if len(d.published) != 2 || status.Coordination.Summary != got {
 				t.Fatalf("the summary of the refused report does not match the status %q", got)
 			}
 		})

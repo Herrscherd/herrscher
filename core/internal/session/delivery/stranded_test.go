@@ -13,7 +13,7 @@ func strandTwoTexts(driver *Delivery) {
 	released := &eventRecordingGateway{namedGateway: namedGateway{kind: "departed"}}
 	unfollow(driver, released)
 	for range 2 {
-		driver.Emit(context.Background(), roomAt(0, released), contracts.Event{Text: "held"})
+		driver.Emit(context.Background(), roomAt(0, released), contracts.Event{Body: contracts.ChunkEvent{Text: "held"}})
 	}
 }
 

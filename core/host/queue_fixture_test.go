@@ -7,7 +7,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/commandregistry"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
@@ -17,7 +16,7 @@ import (
 )
 
 func inputFrame(text string) backlog.Item {
-	return backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: text}}
+	return backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{Who: "leo", Text: text}}}
 }
 
 func mustPush(t *testing.T, waiting *backlog.Backlog, item backlog.Item) {

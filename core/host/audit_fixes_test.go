@@ -9,7 +9,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -60,7 +59,7 @@ func TestDriverEnqueueIsBounded(t *testing.T) {
 				enqueueTimeout: 50 * time.Millisecond,
 			})
 			for d.Backlog.Len() < turnQueueCapacity {
-				mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput}})
+				mustPush(t, d.Backlog, backlog.Item{Event: contracts.Event{Body: contracts.InputEvent{}}})
 			}
 			done := make(chan bool, 1)
 			go func() { done <- tc.call(d) }()

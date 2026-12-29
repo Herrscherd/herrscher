@@ -13,7 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 )
 
 const (
@@ -81,6 +81,7 @@ func failing(err error) *fakeBridge {
 
 type fakeVoice struct {
 	events    []contracts.Event
+	published []contracts.Event
 	notices   []contracts.Notice
 	fallbacks []contracts.Event
 	failures  []Failure
@@ -94,6 +95,10 @@ func (v *fakeVoice) Say(_ context.Context, event contracts.Event) {
 	v.events = append(v.events, event)
 }
 
+func (v *fakeVoice) Publish(event contracts.Event) {
+	v.published = append(v.published, event)
+}
+
 func (v *fakeVoice) Notify(_ context.Context, notice contracts.Notice, fallback func() contracts.Event) {
 	v.notices = append(v.notices, notice)
 	v.fallbacks = append(v.fallbacks, fallback())
@@ -103,10 +108,10 @@ func (v *fakeVoice) Fail(_ context.Context, failure Failure) {
 	v.failures = append(v.failures, failure)
 }
 
-func (v *fakeVoice) of(kind string) []contracts.Event {
+func (v *fakeVoice) of(kind contracts.EventType) []contracts.Event {
 	var found []contracts.Event
 	for index := range v.events {
-		if v.events[index].T == kind {
+		if eventview.Of(v.events[index]).Type == kind {
 			found = append(found, v.events[index])
 		}
 	}
@@ -227,21 +232,29 @@ func (f *runnerFixture) turnEndsAt(t *testing.T, tokens int) {
 
 func (f *runnerFixture) onlyDone(t *testing.T) contracts.Event {
 	t.Helper()
-	done := f.voice.of(eventwire.EventCompactionDone)
+	done := f.voice.of(contracts.EventCompactionDone)
 	if len(done) != 1 {
 		t.Fatalf("done events = %+v, want one", done)
 	}
 	return done[0]
 }
 
-func (f *runnerFixture) onlyFailure(t *testing.T) (Failure, eventwire.CompactionFailure) {
+func (f *runnerFixture) notesSaid() []string {
+	var texts []string
+	for _, event := range f.voice.of(contracts.EventStatus) {
+		texts = append(texts, eventview.Of(event).Text)
+	}
+	return texts
+}
+
+func (f *runnerFixture) onlyFailure(t *testing.T) (Failure, contracts.CompactionFailedEvent) {
 	t.Helper()
 	if len(f.voice.failures) != 1 {
 		t.Fatalf("failures = %+v, want one", f.voice.failures)
 	}
-	payload, err := eventwire.DecodeCompactionFailure(f.voice.failures[0].Event.Value)
-	if err != nil {
-		t.Fatal(err)
+	payload, ok := f.voice.failures[0].Event.Body.(contracts.CompactionFailedEvent)
+	if !ok {
+		t.Fatalf("failure = %+v, want a compaction failure", f.voice.failures[0].Event)
 	}
 	return f.voice.failures[0], payload
 }

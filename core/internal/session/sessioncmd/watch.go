@@ -35,7 +35,7 @@ var errReplayIsLocal = localized.NewSentinel(clitext.SessionWatchLocalOnly, "ses
 // Events reads the live events the daemon keeps of its sessions.
 type Events interface {
 	Current() uint64
-	CatchUp(cursor protocol.EventCursor, upTo uint64) []protocol.EventFrame
+	CatchUp(cursor protocol.EventCursor, upTo uint64) []contracts.EventFrame
 }
 
 // WatchNeeds is what the commands that follow a session ask of their host.

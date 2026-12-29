@@ -5,13 +5,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
-	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 type turnCapture struct {
@@ -26,7 +26,7 @@ func newCapturedDriver(gateways []contracts.Gateway, root string) (*live.Session
 	needs.link = capture.agent.link()
 	needs.sink.Transcript = func(e transcripts.Entry) error { capture.entries = append(capture.entries, e); return nil }
 	needs.publish = func(e contracts.Event) {
-		if e.T == eventwire.EventReply {
+		if e.Body.Type() == contracts.EventReply {
 			capture.replies = append(capture.replies, e)
 		}
 	}
@@ -34,15 +34,11 @@ func newCapturedDriver(gateways []contracts.Gateway, root string) (*live.Session
 	return testDriver(needs), capture
 }
 
-func (c *turnCapture) complete(t *testing.T, d *live.Session, origin contracts.Conversation, reply contracts.Event, frame outbox.Frame) (contracts.Event, transcripts.Entry) {
+func (c *turnCapture) complete(t *testing.T, d *live.Session, origin contracts.Conversation, reply contracts.Event, frame contracts.TurnFilesEvent) (contracts.Event, transcripts.Entry) {
 	t.Helper()
-	files, err := outbox.Encode(frame)
-	if err != nil {
-		t.Fatal(err)
-	}
 	question := inputFrame("question")
 	question.Origin = origin
-	c.agent.answers(t, d, question, contracts.Event{T: outbox.EventFiles, Value: files}, reply)
+	c.agent.answers(t, d, question, contracts.Event{Body: frame}, reply)
 	if len(c.replies) != 1 || len(c.entries) != 2 {
 		t.Fatalf("tapped replies = %d, transcript entries = %d, want one reply after the question", len(c.replies), len(c.entries))
 	}
@@ -52,8 +48,8 @@ func (c *turnCapture) complete(t *testing.T, d *live.Session, origin contracts.C
 func assertSameShownText(t *testing.T, tapped contracts.Event, entry transcripts.Entry) {
 	t.Helper()
 	shown := entry.ShownText()
-	if shown != tapped.Text {
-		t.Fatalf("scrollback shows %q, the tap delivered %q: they must be the same text", shown, tapped.Text)
+	if shown != eventview.Of(tapped).Text {
+		t.Fatalf("scrollback shows %q, the tap delivered %q: they must be the same text", shown, eventview.Of(tapped).Text)
 	}
 	if entry.Text != "hello" {
 		t.Fatalf("transcript Text = %q, want the model text %q", entry.Text, "hello")
@@ -72,7 +68,7 @@ func TestRefusedFilesShowTheSameTextInTapAndScrollback(t *testing.T) {
 	frame.Refused = []string{"big.bin"}
 	d, capture := newCapturedDriver([]contracts.Gateway{fakeGateway{}}, root)
 
-	tapped, entry := capture.complete(t, d, contracts.Conversation{}, contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, frame)
+	tapped, entry := capture.complete(t, d, contracts.Conversation{}, contracts.Event{Body: contracts.ReplyEvent{Text: "hello"}}, frame)
 
 	assertSameShownText(t, tapped, entry)
 }
@@ -83,7 +79,7 @@ func TestSaidElsewhereShowsTheSameTextInTapAndScrollback(t *testing.T) {
 	frame.Files, frame.Refused = nil, []string{"big.bin"}
 	d, capture := newCapturedDriver([]contracts.Gateway{&fileTakingGateway{}}, root)
 
-	tapped, entry := capture.complete(t, d, contracts.Conversation{Gateway: "elsewhere"}, contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, frame)
+	tapped, entry := capture.complete(t, d, contracts.Conversation{Gateway: "elsewhere"}, contracts.Event{Body: contracts.ReplyEvent{Text: "hello"}}, frame)
 
 	assertSameShownText(t, tapped, entry)
 }
@@ -94,14 +90,14 @@ func TestNoticeOnlyReplyIsRecordedWithItsNotice(t *testing.T) {
 	frame.Refused = []string{"big.bin"}
 	d, capture := newCapturedDriver([]contracts.Gateway{fakeGateway{}}, root)
 
-	tapped, entry := capture.complete(t, d, contracts.Conversation{}, contracts.Event{T: eventwire.EventReply, Done: true}, frame)
+	tapped, entry := capture.complete(t, d, contracts.Conversation{}, contracts.Event{Body: contracts.ReplyEvent{}}, frame)
 
 	if entry.Text != "" {
 		t.Fatalf("transcript Text = %q, want the empty model text", entry.Text)
 	}
 	shown := entry.ShownText()
-	if shown != tapped.Text || !strings.Contains(shown, "big.bin") {
-		t.Fatalf("scrollback shows %q, the tap delivered %q: the notice must replay as it was shown", shown, tapped.Text)
+	if shown != eventview.Of(tapped).Text || !strings.Contains(shown, "big.bin") {
+		t.Fatalf("scrollback shows %q, the tap delivered %q: the notice must replay as it was shown", shown, eventview.Of(tapped).Text)
 	}
 }
 

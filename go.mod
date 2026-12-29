@@ -10,9 +10,9 @@ require (
 	github.com/Herrscherd/herrscher-calendar v0.13.0
 	github.com/Herrscherd/herrscher-claude-backend v0.37.0
 	github.com/Herrscherd/herrscher-codex-backend v0.24.0
-	github.com/Herrscherd/herrscher-contracts v0.142.0
+	github.com/Herrscherd/herrscher-contracts v0.143.0
 	github.com/Herrscherd/herrscher-cursor-backend v0.18.0
-	github.com/Herrscherd/herrscher-discord-gateway v0.55.0
+	github.com/Herrscherd/herrscher-discord-gateway v0.56.0
 	github.com/Herrscherd/herrscher-github-forge v0.21.0
 	github.com/Herrscherd/herrscher-grok-backend v0.11.0
 	github.com/Herrscherd/herrscher-imagebank v0.1.0
@@ -24,7 +24,7 @@ require (
 	github.com/Herrscherd/herrscher-pixellab-backend v0.3.1
 	github.com/Herrscherd/herrscher-rclone-drive v0.4.1
 	github.com/Herrscherd/herrscher-superset-skills v0.5.0
-	github.com/Herrscherd/herrscher-telegram-gateway v0.12.0
+	github.com/Herrscherd/herrscher-telegram-gateway v0.13.0
 	github.com/Herrscherd/herrscher-transport v0.12.0
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/charmbracelet/bubbles v1.0.1

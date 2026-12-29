@@ -2,8 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"io"
 	"net"
 	"sync"
@@ -13,7 +11,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -108,8 +105,7 @@ func TestTheBridgeOfASessionGetsTheOperatorsDecisionAndNeverChoosesTheSession(t 
 		}
 		defer obs.CloseRead(bridge)
 
-		request := fmt.Sprintf(`{"ID":"req-9","Tool":"Bash","Subject":"git push","Session":"victim","protocol":%d}`, protocol.Version)
-		writeBridgeQuestion(t, bridge, request)
+		sendBridgeQuestion(t, bridge, contracts.ApprovalRequest{ID: "req-9", Tool: "Bash", Subject: "git push"})
 		pending := awaitPendingLive(t, approvalTab, 1)
 		if pending[0].Session != "s1" {
 			t.Fatalf("the request was asked for session %q, want s1: the payload must not choose the session", pending[0].Session)
@@ -136,16 +132,12 @@ func startSessionEntry(ctx context.Context, desk testDesk, acc *control.Acceptor
 func sendBridgeQuestion(t *testing.T, bridge net.Conn, req contracts.ApprovalRequest) {
 	t.Helper()
 	req.Protocol = protocol.Version
-	payload, err := json.Marshal(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeBridgeQuestion(t, bridge, string(payload))
+	writeBridgeQuestion(t, bridge, req)
 }
 
-func writeBridgeQuestion(t *testing.T, bridge net.Conn, request string) {
+func writeBridgeQuestion(t *testing.T, bridge net.Conn, request contracts.ApprovalRequest) {
 	t.Helper()
-	if err := control.WriteEvent(bridge, contracts.Event{T: eventwire.EventApprovalAsk, Value: request}); err != nil {
+	if err := control.WriteEvent(bridge, contracts.Event{Body: contracts.ApprovalAskEvent{Request: request}}); err != nil {
 		t.Fatalf("write question: %v", err)
 	}
 }
@@ -154,9 +146,8 @@ func scanBridgeAnswers(bridge net.Conn) <-chan contracts.ApprovalAnswer {
 	answers := make(chan contracts.ApprovalAnswer, 1)
 	go func() {
 		obs.LogCleanup(control.ScanEvents(bridge, func(event contracts.Event) error {
-			var answer contracts.ApprovalAnswer
-			if event.T == eventwire.ApprovalAnswerMessage && json.Unmarshal([]byte(event.Value), &answer) == nil {
-				answers <- answer
+			if body, ok := event.Body.(contracts.ApprovalAnswerEvent); ok {
+				answers <- body.Answer
 			}
 			return nil
 		}))

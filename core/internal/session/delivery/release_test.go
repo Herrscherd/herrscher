@@ -10,9 +10,10 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func scriptedDeadlines(t *testing.T, driver *Delivery) chan chan time.Time {
@@ -41,14 +42,14 @@ func awaitDeadline(t *testing.T, requests chan chan time.Time) chan time.Time {
 
 func fillRelayQueue(driver *Delivery, gateway contracts.Gateway) {
 	for range cap(driver.relays) {
-		driver.relays <- Relay{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Text: "pad"}, bypassElsewhere: true}
+		driver.relays <- Relay{room: roomAt(0, gateway), event: contracts.Event{Body: contracts.ProjectEvent{Project: "pad"}}, bypassElsewhere: true}
 	}
 }
 
 func countNoticeEvents(gateway *emittingNoticeGateway) int {
 	count := 0
 	for index := range gateway.events {
-		if notice := gateway.events[index].Notice; notice != nil && notice.Code != contracts.CodeHeldNoticesLost {
+		if notice := eventview.Of(gateway.events[index]).Notice; notice != nil && notice.Code != contracts.CodeHeldNoticesLost {
 			count++
 		}
 	}
@@ -58,7 +59,7 @@ func countNoticeEvents(gateway *emittingNoticeGateway) int {
 func lossCounts(gateway *emittingNoticeGateway) []int {
 	var counts []int
 	for index := range gateway.events {
-		notice := gateway.events[index].Notice
+		notice := eventview.Of(gateway.events[index]).Notice
 		if notice == nil || notice.Code != contracts.CodeHeldNoticesLost {
 			continue
 		}
@@ -93,7 +94,7 @@ func holdNoticesAt(t *testing.T, driver *Delivery, gateway contracts.Gateway, in
 	t.Helper()
 	for range count {
 		notice := accountNotice()
-		driver.Show(t.Context(), Relay{room: roomAt(index, gateway), event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, bypassElsewhere: true, notice: &notice}, false)
+		driver.Show(t.Context(), Relay{room: roomAt(index, gateway), event: contracts.Event{Body: contracts.ProjectEvent{Notice: &notice}}, bypassElsewhere: true, notice: &notice}, false)
 	}
 }
 
@@ -219,7 +220,7 @@ func TestStopHeldReturnsOnlyAfterAReleaseGoroutineHasFinished(t *testing.T) {
 		driver.liveUntil(ctx)
 		gate := make(chan struct{})
 		never := make(chan time.Time)
-		item := heldItem{room: roomAt(0, gateway), relay: &Relay{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject}}}
+		item := heldItem{room: roomAt(0, gateway), relay: &Relay{room: roomAt(0, gateway), event: contracts.Event{Body: contracts.ProjectEvent{}}}}
 		driver.goRelease(func() {
 			driver.requeue(item, never)
 			<-gate
@@ -286,8 +287,8 @@ func TestAnExpiredDeadlineWithAFreeQueueSendsNothing(t *testing.T) {
 		driver.mu.Unlock()
 		held := roomAt(0, gateway)
 		group := []heldItem{
-			{room: held, relay: &Relay{room: held, event: contracts.Event{T: eventwire.EventProject, Text: "late"}}},
-			{room: held, relay: &Relay{room: held, event: contracts.Event{T: eventwire.EventProject, Text: "later"}}},
+			{room: held, relay: &Relay{room: held, event: contracts.Event{Body: contracts.ProjectEvent{Project: "late"}}}},
+			{room: held, relay: &Relay{room: held, event: contracts.Event{Body: contracts.ProjectEvent{Project: "later"}}}},
 		}
 
 		driver.releaseRoom(&release{room: held, items: group})
@@ -296,7 +297,7 @@ func TestAnExpiredDeadlineWithAFreeQueueSendsNothing(t *testing.T) {
 			t.Fatalf("%d relays queued for two texts whose deadline had passed, want only the loss report", queued)
 		}
 		report := <-driver.relays
-		if report.lost != 2 || report.notice != nil || report.event.Text != "" {
+		if report.lost != 2 || report.notice != nil || eventview.Of(report.event).Text != "" {
 			t.Fatalf("the report is %+v, want one loss of 2 and no text", report)
 		}
 	}
@@ -310,7 +311,7 @@ func TestAHeldTextReleasedAfterTheStopIsCountedOnce(t *testing.T) {
 		driver.liveUntil(ctx)
 		stop()
 		held := roomAt(0, gateway)
-		group := []heldItem{{room: held, relay: &Relay{room: held, event: contracts.Event{T: eventwire.EventProject, Text: "held"}}}}
+		group := []heldItem{{room: held, relay: &Relay{room: held, event: contracts.Event{Body: contracts.ProjectEvent{Project: "held"}}}}}
 		driver.goRelease(func() { driver.releaseRoom(&release{room: held, items: group}) })
 		driver.Stop(t.Context())
 
@@ -327,7 +328,7 @@ func TestAPumpAfterTheStopDeliversNothingAndCountsWhatItDrops(t *testing.T) {
 		ctx, stop := context.WithCancel(t.Context())
 		driver.liveUntil(ctx)
 		held := roomAt(0, gateway)
-		driver.relays <- Relay{room: held, event: contracts.Event{T: eventwire.EventProject, Text: "queued"}, bypassElsewhere: true, released: true}
+		driver.relays <- Relay{room: held, event: contracts.Event{Body: contracts.ProjectEvent{Project: "queued"}}, bypassElsewhere: true, released: true}
 		stop()
 		driver.Show(ctx, <-driver.relays, false)
 		driver.Stop(t.Context())
@@ -344,7 +345,7 @@ func TestAPumpAfterTheStopDeliversNothingAndCountsWhatItDrops(t *testing.T) {
 func countTexts(gateway *emittingNoticeGateway, text string) int {
 	count := 0
 	for index := range gateway.events {
-		if gateway.events[index].Text == text {
+		if eventview.Of(gateway.events[index]).Text == text {
 			count++
 		}
 	}
@@ -359,7 +360,7 @@ func TestAFallbackBlockedOnAFullQueueIsCountedWhenTheSessionStops(t *testing.T) 
 		ctx, stop := context.WithCancel(t.Context())
 		driver.liveUntil(ctx)
 		notice := accountNotice()
-		delivery := noticeDelivery{sink: refusingNoticeSink{}, lang: inFrench, room: roomAt(0, gateway), notice: notice, released: true, fallback: func() contracts.Event { return contracts.Event{T: eventwire.EventProject, Notice: &notice} }}
+		delivery := noticeDelivery{sink: refusingNoticeSink{}, lang: inFrench, room: roomAt(0, gateway), notice: notice, released: true, fallback: func() contracts.Event { return contracts.Event{Body: contracts.ProjectEvent{Notice: &notice}} }}
 		finished := make(chan struct{})
 		go func() {
 			driver.deliverNotice(ctx, delivery)
@@ -385,7 +386,7 @@ func TestANoticeFallbackAfterTheStopIsCountedNotQueued(t *testing.T) {
 	driver.Stop(t.Context())
 
 	notice := accountNotice()
-	driver.relayOrWait(context.Background(), Relay{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, notice: &notice})
+	driver.relayOrWait(context.Background(), Relay{room: roomAt(0, gateway), event: contracts.Event{Body: contracts.ProjectEvent{Notice: &notice}}, notice: &notice})
 
 	if queued := len(driver.relays); queued != 0 {
 		t.Fatalf("%d relays queued after the stop, nothing drains them any more, want none", queued)
@@ -401,7 +402,7 @@ func TestANoticeWrittenAfterTheStopIsCountedNotQueued(t *testing.T) {
 	driver.Stop(t.Context())
 
 	notice := accountNotice()
-	driver.Relay(t.Context(), contracts.Event{T: eventwire.EventProject, Notice: &notice})
+	driver.Relay(t.Context(), contracts.Event{Body: contracts.ProjectEvent{Notice: &notice}})
 	driver.queueOrHold(t.Context(), noticeDelivery{room: roomAt(0, gateway), notice: notice})
 
 	if queued := len(driver.relays) + len(driver.notices); queued != 0 {
@@ -418,7 +419,7 @@ func TestAHeldRelayAfterTheStopIsCounted(t *testing.T) {
 	driver.Stop(t.Context())
 
 	notice := accountNotice()
-	driver.holdAndShowState(t.Context(), Relay{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Notice: &notice}})
+	driver.holdAndShowState(t.Context(), Relay{room: roomAt(0, gateway), event: contracts.Event{Body: contracts.ProjectEvent{Notice: &notice}}})
 	if held := len(driver.held); held != 0 {
 		t.Fatalf("a relay held after the stop stayed in the held list (%d items), want none", held)
 	}

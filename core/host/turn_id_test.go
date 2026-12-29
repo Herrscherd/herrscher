@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -34,8 +33,8 @@ func TestTurnRecordsUserAndAssistantWithTheTurnID(t *testing.T) {
 
 	agent.answers(
 		t, d,
-		backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "bonjour", TurnID: "turn-9"}},
-		contracts.Event{T: eventwire.EventReply, Text: "salut", Done: true, TokensIn: 1000, Tokens: 500},
+		backlog.Item{Event: contracts.Event{TurnID: "turn-9", Body: contracts.InputEvent{Text: "bonjour"}}},
+		contracts.Event{Body: contracts.ReplyEvent{Text: "salut", Spend: contracts.Spend{TokensIn: 1000, Tokens: 500}}},
 	)
 
 	if len(entries) != 2 {

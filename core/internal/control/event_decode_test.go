@@ -1,27 +1,25 @@
 package control
 
 import (
-	"errors"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-func TestScanEventsRefusesAWrongJSONTypeOfAnEventField(t *testing.T) {
-	handled := 0
-	err := ScanEvents(strings.NewReader(`{"t":"chunk","tokens":"12"}`+"\n"), func(contracts.Event) error {
-		handled++
+func TestScanEventsSkipsAWrongJSONTypeOfAnEventField(t *testing.T) {
+	var handled []contracts.Event
+	err := ScanEvents(strings.NewReader(`{"t":"chunk","tokens":"12"}`+"\n"+`{"t":"chunk","text":"next","tokens":12}`+"\n"), func(event contracts.Event) error {
+		handled = append(handled, event)
 		return nil
 	})
-	if !errors.Is(err, contracts.ErrInvalidEvent) {
-		t.Fatalf("err = %v, want contracts.ErrInvalidEvent", err)
+	if err != nil {
+		t.Fatalf("ScanEvents = %v, want the refused line skipped and the link kept", err)
 	}
-	if !strings.Contains(err.Error(), "tokens") {
-		t.Fatalf("err = %q, want it to name the wire field tokens", err)
-	}
-	if handled != 0 {
-		t.Fatalf("handled %d events, want the malformed line refused before any handler", handled)
+	if len(handled) != 1 || eventview.BodyAs[contracts.ChunkEvent](handled[0].Body).Text != "next" {
+		t.Fatalf("handled %v, want only the well-formed line after the refused one", handled)
 	}
 }
 
@@ -34,7 +32,7 @@ func TestScanEventsKeepsAWellFormedEvent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ScanEvents: %v", err)
 	}
-	if got.Text != "hi" || got.Tokens != 12 {
+	if eventview.Of(got).Text != "hi" || eventview.Of(got).Tokens != 12 {
 		t.Fatalf("event = %+v, want text hi and tokens 12", got)
 	}
 }

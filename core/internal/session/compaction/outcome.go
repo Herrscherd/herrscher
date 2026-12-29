@@ -56,7 +56,7 @@ func (r *Runner) tellDone(ctx context.Context, trigger contracts.CompactTrigger,
 	if !deliverable(result.Notice) {
 		r.needs.Voice.Say(ctx, r.doneEvent(trigger, nil, measuredTokens(result)))
 		if result.Note != "" {
-			r.needs.Voice.Say(ctx, contracts.Event{Body: contracts.StatusTextEvent{Text: result.Note}})
+			r.needs.Voice.Publish(contracts.Event{Body: contracts.StatusTextEvent{Text: result.Note}})
 		}
 		return
 	}

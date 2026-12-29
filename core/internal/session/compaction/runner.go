@@ -24,6 +24,7 @@ type Bridge interface {
 type Voice interface {
 	Show(ctx context.Context, event contracts.Event)
 	Say(ctx context.Context, event contracts.Event)
+	Publish(event contracts.Event)
 	Notify(ctx context.Context, notice contracts.Notice, fallback func() contracts.Event)
 	Fail(ctx context.Context, failure Failure)
 }

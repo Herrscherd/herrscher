@@ -81,6 +81,7 @@ func failing(err error) *fakeBridge {
 
 type fakeVoice struct {
 	events    []contracts.Event
+	published []contracts.Event
 	notices   []contracts.Notice
 	fallbacks []contracts.Event
 	failures  []Failure
@@ -92,6 +93,10 @@ func (v *fakeVoice) Show(_ context.Context, event contracts.Event) {
 
 func (v *fakeVoice) Say(_ context.Context, event contracts.Event) {
 	v.events = append(v.events, event)
+}
+
+func (v *fakeVoice) Publish(event contracts.Event) {
+	v.published = append(v.published, event)
 }
 
 func (v *fakeVoice) Notify(_ context.Context, notice contracts.Notice, fallback func() contracts.Event) {

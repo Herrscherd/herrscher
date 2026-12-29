@@ -151,8 +151,8 @@ func TestAMalformedNoticeIsReportedAndKeepsTheResult(t *testing.T) {
 	if done := eventview.BodyAs[contracts.CompactionDoneEvent](fixture.onlyDone(t).Body); done.TokensAfter != 3 {
 		t.Fatalf("done event = %+v, want the figures", done)
 	}
-	if notes := fixture.notesSaid(); len(notes) != 1 || notes[0] != "shorter" {
-		t.Fatalf("notes = %q, want the note on its own", notes)
+	if published := fixture.voice.published; len(published) != 1 || eventview.BodyAs[contracts.StatusTextEvent](published[0].Body).Text != "shorter" {
+		t.Fatalf("published = %+v, want the note on its own", published)
 	}
 	got := fixture.warnings.of(clitext.WarnSessionCompactionNotice)
 	if len(got) != 1 || !errors.Is(got[0].cause, compactwire.ErrNoticeMalformed) || got[0].params[clitext.ParamName] != sessionName {

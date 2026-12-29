@@ -138,6 +138,21 @@ func TestADeliverableNoticeIsNotifiedBesideTheDoneEvent(t *testing.T) {
 	}
 }
 
+func TestANoteWithoutNoticeIsPublishedAndNotSaidToTheConversations(t *testing.T) {
+	result := measured(20_000)
+	result.Note = "a note"
+	fixture := newRunnerFixture(t, settingsOf(80), answering(result))
+	fixture.Manual(t.Context())
+	if len(fixture.voice.published) != 1 || eventview.BodyAs[contracts.StatusTextEvent](fixture.voice.published[0].Body).Text != "a note" {
+		t.Fatalf("published = %+v, want the note once, for the readers of the session", fixture.voice.published)
+	}
+	for _, event := range fixture.voice.events {
+		if _, isText := event.Body.(contracts.StatusTextEvent); isText {
+			t.Fatalf("said %+v, want the note out of the conversations", event)
+		}
+	}
+}
+
 func TestTheRefusalsNameTheSession(t *testing.T) {
 	tests := []struct {
 		name string

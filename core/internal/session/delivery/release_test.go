@@ -41,7 +41,7 @@ func awaitDeadline(t *testing.T, requests chan chan time.Time) chan time.Time {
 
 func fillRelayQueue(driver *Delivery, gateway contracts.Gateway) {
 	for range cap(driver.relays) {
-		driver.relays <- Relay{room: roomAt(0, gateway), event: contracts.Event{T: contracts.EventProject, Text: "pad"}, bypassElsewhere: true}
+		driver.relays <- Relay{room: roomAt(0, gateway), event: contracts.Event{Body: contracts.ProjectEvent{Project: "pad"}}, bypassElsewhere: true}
 	}
 }
 
@@ -286,8 +286,8 @@ func TestAnExpiredDeadlineWithAFreeQueueSendsNothing(t *testing.T) {
 		driver.mu.Unlock()
 		held := roomAt(0, gateway)
 		group := []heldItem{
-			{room: held, relay: &Relay{room: held, event: contracts.Event{T: contracts.EventProject, Text: "late"}}},
-			{room: held, relay: &Relay{room: held, event: contracts.Event{T: contracts.EventProject, Text: "later"}}},
+			{room: held, relay: &Relay{room: held, event: contracts.Event{Body: contracts.ProjectEvent{Project: "late"}}}},
+			{room: held, relay: &Relay{room: held, event: contracts.Event{Body: contracts.ProjectEvent{Project: "later"}}}},
 		}
 
 		driver.releaseRoom(&release{room: held, items: group})
@@ -310,7 +310,7 @@ func TestAHeldTextReleasedAfterTheStopIsCountedOnce(t *testing.T) {
 		driver.liveUntil(ctx)
 		stop()
 		held := roomAt(0, gateway)
-		group := []heldItem{{room: held, relay: &Relay{room: held, event: contracts.Event{T: contracts.EventProject, Text: "held"}}}}
+		group := []heldItem{{room: held, relay: &Relay{room: held, event: contracts.Event{Body: contracts.ProjectEvent{Project: "held"}}}}}
 		driver.goRelease(func() { driver.releaseRoom(&release{room: held, items: group}) })
 		driver.Stop(t.Context())
 
@@ -327,7 +327,7 @@ func TestAPumpAfterTheStopDeliversNothingAndCountsWhatItDrops(t *testing.T) {
 		ctx, stop := context.WithCancel(t.Context())
 		driver.liveUntil(ctx)
 		held := roomAt(0, gateway)
-		driver.relays <- Relay{room: held, event: contracts.Event{T: contracts.EventProject, Text: "queued"}, bypassElsewhere: true, released: true}
+		driver.relays <- Relay{room: held, event: contracts.Event{Body: contracts.ProjectEvent{Project: "queued"}}, bypassElsewhere: true, released: true}
 		stop()
 		driver.Show(ctx, <-driver.relays, false)
 		driver.Stop(t.Context())

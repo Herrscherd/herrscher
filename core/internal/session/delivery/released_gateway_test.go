@@ -22,7 +22,7 @@ func TestTextsDroppedForAReleasedGatewayAreCountedOnceOnTheSurvivor(t *testing.T
 	released := &eventRecordingGateway{namedGateway: namedGateway{kind: "departed"}}
 	driver := deliveryTo(contracts.GatewaySet{Gateway: survivor})
 	unfollow(driver, released)
-	held := contracts.Event{Text: "held"}
+	held := contracts.Event{Body: contracts.ChunkEvent{Text: "held"}}
 	for range 3 {
 		driver.Emit(context.Background(), roomAt(0, released), held)
 	}
@@ -40,7 +40,7 @@ func TestADroppedTextWithNoGatewayLeftIsCountedOnTheSession(t *testing.T) {
 	driver := deliveryTo()
 	unfollow(driver, released)
 	for range 2 {
-		driver.Emit(context.Background(), roomAt(0, released), contracts.Event{Text: "held"})
+		driver.Emit(context.Background(), roomAt(0, released), contracts.Event{Body: contracts.ChunkEvent{Text: "held"}})
 	}
 	if len(released.events) != 0 || len(driver.undelivered) != 0 {
 		t.Fatalf("a text with no gateway left was sent %d times or counted on a gateway %v", len(released.events), driver.undelivered)
@@ -57,7 +57,7 @@ func TestADroppedCountStaysOnItsSurvivorWhenAGatewayIsAddedLater(t *testing.T) {
 	driver := deliveryTo(contracts.GatewaySet{Gateway: chat}, contracts.GatewaySet{Gateway: relay})
 	follow(driver, contracts.GatewaySet{Gateway: relay})
 	for range 2 {
-		driver.Emit(context.Background(), roomAt(0, chat), contracts.Event{Text: "held"})
+		driver.Emit(context.Background(), roomAt(0, chat), contracts.Event{Body: contracts.ChunkEvent{Text: "held"}})
 	}
 	follow(driver, contracts.GatewaySet{Gateway: relay}, contracts.GatewaySet{Gateway: relayTwo})
 	driver.flushUndelivered(context.Background())

@@ -153,7 +153,11 @@ func TestDaemonKeepsTheLinkAfterAMalformedAsk(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	t.Cleanup(func() { _ = raw.Close() })
+	t.Cleanup(func() {
+		if closeErr := raw.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
 	request := contracts.ApprovalRequest{ID: "req-30", Tool: "Bash", Subject: "git push", Protocol: protocol.Version}
 	valid, err := json.Marshal(contracts.Event{Body: contracts.ApprovalAskEvent{Request: request}})
 	if err != nil {

@@ -1,9 +1,9 @@
 package bridgelink
 
 import (
-	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"context"
 	"errors"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/eventview"
 	"strconv"
 	"testing"
 	"testing/synctest"
@@ -155,6 +155,40 @@ func TestEachAnswerGoesToItsOwnCall(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+func TestEachHistoryAnswerGoesToItsOwnCall(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := started(t.Context(), t, 2)
+		first, second := b.start(t.Context(), historyCallNamed("h1")), b.start(t.Context(), historyCallNamed("h2"))
+		<-b.to
+		<-b.to
+		b.from <- historyAnswerTo("h2")
+		if err := <-second; err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case err := <-first:
+			t.Fatalf("the first history call ended on the answer to the second: %v", err)
+		default:
+		}
+		b.from <- historyAnswerTo("h1")
+		if err := <-first; err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func historyCallNamed(who string) Call {
+	return Call{
+		Request: contracts.Event{Body: contracts.HistoryReadEvent{CallID: who}},
+		Ended:   context.Cause,
+		Answer:  func(contracts.Event) (bool, error) { return true, nil },
+	}
+}
+
+func historyAnswerTo(who string) contracts.Event {
+	return contracts.Event{Body: contracts.HistoryEvent{CallID: who}}
 }
 
 func TestAtTheCeilingACallTheBridgeHasNotReceivedIsRefused(t *testing.T) {

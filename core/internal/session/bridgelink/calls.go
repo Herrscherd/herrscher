@@ -5,7 +5,6 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 )
 
 type waiter struct {

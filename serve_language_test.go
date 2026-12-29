@@ -19,7 +19,7 @@ import (
 
 func clearPublishedLanguage(t *testing.T) {
 	t.Helper()
-	t.Setenv(language.EnvVar, "")
+	t.Setenv(i18n.OperatorLanguageEnv, "")
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 }
 
@@ -44,21 +44,21 @@ func TestPrepareLanguagesHonorsTheOperatorSetLang(t *testing.T) {
 	if langs.Default != i18n.English {
 		t.Fatalf("default = %v, want the configured English", langs.Default)
 	}
-	if got := os.Getenv(language.EnvVar); got != "fr" {
-		t.Fatalf("published %s = %q, want fr so plugins follow", language.EnvVar, got)
+	if got := os.Getenv(i18n.OperatorLanguageEnv); got != "fr" {
+		t.Fatalf("published %s = %q, want fr so plugins follow", i18n.OperatorLanguageEnv, got)
 	}
 }
 
 func TestPrepareLanguagesEnvironmentStillBeatsTheOperatorSetLang(t *testing.T) {
 	clearPublishedLanguage(t)
-	t.Setenv(language.EnvVar, "en")
+	t.Setenv(i18n.OperatorLanguageEnv, "en")
 	storeOperatorLanguage(t, "fr")
 	langs, err := prepareLanguages(silentLogger(), config.Config{}, statedir.DefaultStatePath())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if langs.Operator != i18n.English {
-		t.Fatalf("operator = %v, want English from %s", langs.Operator, language.EnvVar)
+		t.Fatalf("operator = %v, want English from %s", langs.Operator, i18n.OperatorLanguageEnv)
 	}
 }
 
@@ -75,8 +75,8 @@ func TestPrepareLanguagesKeepsTheClientLocaleOutOfTheDaemon(t *testing.T) {
 	if langs.Operator != i18n.English {
 		t.Fatalf("operator = %v, want English: the daemon does not read LANG", langs.Operator)
 	}
-	if got := os.Getenv(language.EnvVar); got != "" {
-		t.Fatalf("%s = %q, want nothing published: the daemon would inherit the client locale", language.EnvVar, got)
+	if got := os.Getenv(i18n.OperatorLanguageEnv); got != "" {
+		t.Fatalf("%s = %q, want nothing published: the daemon would inherit the client locale", i18n.OperatorLanguageEnv, got)
 	}
 }
 
@@ -90,14 +90,14 @@ func TestPrepareLanguagesPublishesTheConfiguredLanguage(t *testing.T) {
 	if langs.Operator != i18n.French {
 		t.Fatalf("operator = %v, want French from config.json", langs.Operator)
 	}
-	if got := os.Getenv(language.EnvVar); got != "fr" {
-		t.Fatalf("%s = %q, want fr before any plugin loads", language.EnvVar, got)
+	if got := os.Getenv(i18n.OperatorLanguageEnv); got != "fr" {
+		t.Fatalf("%s = %q, want fr before any plugin loads", i18n.OperatorLanguageEnv, got)
 	}
 }
 
 func TestPrepareLanguagesKeepsAPublishedLanguageWithoutConfig(t *testing.T) {
 	clearPublishedLanguage(t)
-	t.Setenv(language.EnvVar, "fr")
+	t.Setenv(i18n.OperatorLanguageEnv, "fr")
 	langs, err := prepareLanguages(silentLogger(), config.Config{}, statedir.DefaultStatePath())
 	if err != nil {
 		t.Fatal(err)
@@ -105,8 +105,8 @@ func TestPrepareLanguagesKeepsAPublishedLanguageWithoutConfig(t *testing.T) {
 	if langs.Operator != i18n.French {
 		t.Fatalf("operator = %v, want French from HERRSCHER_LANG", langs.Operator)
 	}
-	if got := os.Getenv(language.EnvVar); got != "fr" {
-		t.Fatalf("%s = %q, want fr kept", language.EnvVar, got)
+	if got := os.Getenv(i18n.OperatorLanguageEnv); got != "fr" {
+		t.Fatalf("%s = %q, want fr kept", i18n.OperatorLanguageEnv, got)
 	}
 }
 
@@ -120,14 +120,14 @@ func TestPrepareLanguagesDefaultsToEnglishWithoutPublishing(t *testing.T) {
 	if langs.Operator != i18n.English {
 		t.Fatalf("operator = %v, want English", langs.Operator)
 	}
-	if got := os.Getenv(language.EnvVar); got != "" {
-		t.Fatalf("%s = %q, want nothing published without an explicit language", language.EnvVar, got)
+	if got := os.Getenv(i18n.OperatorLanguageEnv); got != "" {
+		t.Fatalf("%s = %q, want nothing published without an explicit language", i18n.OperatorLanguageEnv, got)
 	}
 }
 
 func TestPrepareLanguagesWarnsOnceForAnInvalidHerrscherLang(t *testing.T) {
 	clearPublishedLanguage(t)
-	t.Setenv(language.EnvVar, "klingon")
+	t.Setenv(i18n.OperatorLanguageEnv, "klingon")
 	t.Setenv("LANG", "")
 	var out bytes.Buffer
 	logger := bufferedLogger(&out)
@@ -139,7 +139,7 @@ func TestPrepareLanguagesWarnsOnceForAnInvalidHerrscherLang(t *testing.T) {
 		t.Fatalf("operator = %v, want English", langs.Operator)
 	}
 	if n := strings.Count(out.String(), "language ignored"); n != 1 {
-		t.Fatalf("warnings = %d, want exactly one for an invalid %s:\n%s", n, language.EnvVar, out.String())
+		t.Fatalf("warnings = %d, want exactly one for an invalid %s:\n%s", n, i18n.OperatorLanguageEnv, out.String())
 	}
 }
 

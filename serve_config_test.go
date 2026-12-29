@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -30,7 +31,7 @@ func TestRunServeRefusesAConfigThatIsNotJSONInBothLanguages(t *testing.T) {
 func refusedServeOutput(t *testing.T, lang string) string {
 	t.Helper()
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	t.Setenv(language.EnvVar, lang)
+	t.Setenv(i18n.OperatorLanguageEnv, lang)
 	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, []byte(`{"contextDelta": {"enabled": true}`), 0o600); err != nil {
 		t.Fatal(err)

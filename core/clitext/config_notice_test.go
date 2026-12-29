@@ -6,14 +6,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/language"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
 func isolateConfig(t *testing.T, body string) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("LANG", "en_US.UTF-8")
-	t.Setenv(language.EnvVar, "")
+	t.Setenv(i18n.OperatorLanguageEnv, "")
 	state := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", state)
 	if err := os.WriteFile(filepath.Join(state, "config.json"), []byte(body), 0o600); err != nil {

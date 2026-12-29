@@ -8,9 +8,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
-// EnvVar names the environment variable that carries the resolved language to plugins.
-const EnvVar = "HERRSCHER_LANG"
-
 // Source is one place a language may be read from, in priority order.
 type Source struct {
 	Origin string
@@ -46,7 +43,7 @@ func Operator(log *slog.Logger, configured string) i18n.Language {
 func OperatorSetting(log *slog.Logger, stored, configured string) i18n.Language {
 	return Pick(
 		log,
-		Source{Origin: EnvVar, Value: os.Getenv(EnvVar)},
+		Source{Origin: i18n.OperatorLanguageEnv, Value: os.Getenv(i18n.OperatorLanguageEnv)},
 		Source{Origin: "operator setting", Value: stored, Quiet: true},
 		Source{Origin: "config.json language", Value: configured},
 	)
@@ -56,7 +53,7 @@ func OperatorSetting(log *slog.Logger, stored, configured string) i18n.Language 
 func Client(log *slog.Logger, configured string) i18n.Language {
 	return Pick(
 		log,
-		Source{Origin: EnvVar, Value: os.Getenv(EnvVar)},
+		Source{Origin: i18n.OperatorLanguageEnv, Value: os.Getenv(i18n.OperatorLanguageEnv)},
 		Source{Origin: "config.json language", Value: configured},
 		Source{Origin: "LANG", Value: os.Getenv("LANG"), Quiet: true},
 	)
@@ -85,7 +82,7 @@ func ForClient(configured string) i18n.Language {
 
 // Explicit reports whether config.json or HERRSCHER_LANG names a supported language.
 func Explicit(configured string) bool {
-	return supported(configured) || supported(os.Getenv(EnvVar))
+	return supported(configured) || supported(os.Getenv(i18n.OperatorLanguageEnv))
 }
 
 func supported(value string) bool {
@@ -98,7 +95,7 @@ func supported(value string) bool {
 
 // Export publishes lang in HERRSCHER_LANG so that plugins read the same language.
 func Export(lang i18n.Language) error {
-	return os.Setenv(EnvVar, lang.String())
+	return os.Setenv(i18n.OperatorLanguageEnv, lang.String())
 }
 
 // Auto is the language setting value that follows the operator language.

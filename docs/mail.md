@@ -17,8 +17,9 @@ Two kinds of accounts. Each connected account is one mailbox.
   starred and the moves to the inbox, the archive, the trash or spam are written on
   the server. It sends only when the `smtp_host` setting is given, over SMTP with the
   same user and password: without it, `mail send`, `mail schedule`, `mail cancel` and
-  `mail resolve` are refused. `mail snooze`, `mail rule-set`, `mail rule-remove` and
-  any other label are refused before any network call. A sent message is copied to
+  `mail resolve` are refused. Snooze, rules and labels work there too; what depends on
+  the server, such as labels kept as IMAP keywords, is detailed in the README of the
+  plugin. A sent message is copied to
   the folder that the server marks `\Sent`; without that folder it still leaves, and
   you get a notice that its copy is missing. Follow-ups need that folder too, and a
   message sent from an alias is watched only when the `aliases` setting names that
@@ -27,8 +28,9 @@ Two kinds of accounts. Each connected account is one mailbox.
 | Verb | Access | What it does |
 |------|--------|--------------|
 | `mail ls` | read | Lists the synced messages of a folder, a label or a rule. |
-| `mail read` | read | Shows one message: headers, text and the list of its attachments. |
-| `mail thread` | read | Shows the messages of one thread, with its summary. |
+| `mail read` | read | Shows one message: headers, text, links and the list of its attachments. |
+| `mail thread` | read | Shows the messages of one thread, with its summary and links. |
+| `mail compare` | read | Compares an attachment with its previous version in the mailbox. |
 | `mail search` | read | Searches the synced messages, without the network. |
 | `mail folders` | read | Counts the messages and the unread ones of each folder. |
 | `mail labels` | read | Lists the labels of the mailbox. |
@@ -41,7 +43,7 @@ Two kinds of accounts. Each connected account is one mailbox.
 | `mail draft-read` | read | Shows one draft. |
 | `mail draft` | write | Creates or edits a draft, or a reply to a message. |
 | `mail slots` | write | Adds the free periods of a calendar to a draft. |
-| `mail attach`, `mail detach` | write | Adds a file to a draft, or removes it. |
+| `mail attach`, `mail detach` | write | Adds a file to a draft, as an attachment or as a drive link, or removes it. |
 | `mail discard` | write | Deletes a draft. |
 | `mail check` | read | Lists what looks wrong in a draft, and corrects nothing. |
 | `mail send` | send | Queues a draft, which leaves 10 seconds later. |
@@ -54,6 +56,13 @@ Two kinds of accounts. Each connected account is one mailbox.
 | `mail rule-set`, `mail rule-remove` | admin | Creates, edits or removes a rule. |
 | `mail digests` | read | Lists the summaries of the threads. |
 | `mail digest`, `mail digest-remove` | write | Writes or removes the summary of a thread. |
+| `mail untriaged` | read | Lists the received messages of the inbox without a decision. |
+| `mail triage` | write | Records whether a message needs a reply. |
+| `mail to-reply` | read | Lists the messages that need a reply and have none, oldest first. |
+| `mail day-write` | write | Writes the summary of a day. |
+| `mail days` | read | Lists the summaries of the days. |
+| `mail links` | read | Lists the links of the messages. |
+| `mail link`, `mail unlink` | write | Links a message to a session, an issue, an event, a drive folder or a project, or removes the link. |
 | `mail followups` | read | Lists the sent messages still without a reply, nearest due first. |
 | `mail followup` | write | Sets the follow-up delay of a thread, or turns it off. |
 
@@ -77,7 +86,7 @@ never sent again on its own, and you get a notice.
 Attachments of received messages are described by name, type and size. On an IMAP
 message over 2 MiB, only the attachments that start within the first 2 MiB are
 listed, and the size of one cut by that limit is partial. Their content is not
-kept.
+kept: `mail compare` reads it from the server when you ask, and writes nothing.
 
 ## Follow-ups
 
@@ -94,6 +103,29 @@ A bounce or an automatic reply does not count as a reply. A notice comes only
 after a complete sync that started at or after the due time, so a mailbox that
 cannot be read raises nothing. On a mailbox too large for one sync, a reply left
 unread by that sync is not seen, and a notice can come for an answered message.
+
+## Triage by an agent
+
+The plugin calls no model. A [scheduled task](self-tools.md) runs the agent, which
+reads `mail untriaged`, records a decision per message with `mail triage`, and writes
+the summary of the day with `mail day-write`. Decisions and summaries stay on this
+machine. `mail to-reply` then lists what you still owe an answer, and a message leaves
+that list when the mailbox answers in its thread. The README of the plugin gives an
+instruction to start from.
+
+## Links
+
+`mail link` ties a message to a session, an issue, an event, a drive folder or a
+project. The link is a note kept on this machine: nothing is sent to the mail server
+or to the target, and the plugin does not check that the target exists.
+
+## A file sent as a drive link
+
+`mail attach --as link` sends a link instead of the file. The `drive` setting of the
+mailbox names the [drive](drives.md) connection that receives it, in the folder that
+drive offers with `--peer-folder`. The file is deposited, and the recipients of To and
+Cc get read access, only when the message leaves. If it does not leave, the access is
+taken back. Only Google Drive can give that access.
 
 ## Free slots in a draft
 

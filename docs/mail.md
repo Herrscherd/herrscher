@@ -17,7 +17,8 @@ Two kinds of accounts. Each connected account is one mailbox.
   starred and the moves to the inbox, the archive, the trash or spam are written on
   the server. It sends only when the `smtp_host` setting is given, over SMTP with the
   same user and password: without it, `mail send`, `mail schedule`, `mail cancel` and
-  `mail resolve` are refused. Snooze, rules and labels work there too; what depends on
+  `mail resolve` are refused. Rules and labels work there too, and snooze
+  when the server announces `UIDPLUS`; what depends on
   the server, such as labels kept as IMAP keywords, is detailed in the README of the
   plugin. A sent message is copied to
   the folder that the server marks `\Sent`; without that folder it still leaves, and
@@ -78,9 +79,9 @@ reserved to you.
 The daemon syncs each mailbox at the period the plugin declares, with no session
 and no model involved. The same pass sends the queued messages that are due,
 brings the snoozed ones back and applies the rules to new messages. The read
-verbs use the local copy only, so they answer without the network, except
-`mail check`, which asks GitHub, GitLab or Codeberg whether a linked repository
-is public.
+verbs use the local copy only, so they answer without the network, except two:
+`mail check` asks GitHub, GitLab or Codeberg whether a linked repository is
+public, and `mail compare` reads the attachments from the mail server.
 
 A failed pass never deletes a message: only a deletion confirmed by the server,
 an exclusion or the storage cap of the plugin removes one. A message leaves once:
@@ -129,13 +130,14 @@ A rule applies once to each message that arrives after it was created. Its actio
 star, mark, label, archive or trash the message, link it to a project
 (`project:<name>`), file it in a group (`group:<name>`) or deposit its PDFs on a drive
 (`file-pdf`). `mail week` lists what each group received over seven days,
-without calling a model.
+at most 20 groups and 50 messages per group, without calling a model.
 
 `file-pdf` deposits each PDF attachment in the folder that the [drive](drives.md) of the
 `drive` setting offers with `--peer-folder`, and links the message to the file. Any
-drive that offers a folder can receive them, and nothing is shared. A PDF is deposited
-once: when the drive gives no clear answer you get a notice naming the file, and it is
-never deposited again on its own.
+drive that offers a folder can receive them, and nothing is shared. A PDF
+that the drive refuses before it leaves is tried again by the next pass. When the drive
+gives no clear answer you get a notice naming the file, and it is never deposited again
+on its own.
 
 ## A file sent as a drive link
 

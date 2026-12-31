@@ -54,6 +54,9 @@ Two kinds of accounts. Each connected account is one mailbox.
 | `mail rules` | read | Lists the rules of the mailbox. |
 | `mail rule-test` | read | Shows the messages a rule would match, and writes nothing. |
 | `mail rule-set`, `mail rule-remove` | admin | Creates, edits or removes a rule. |
+| `mail groups`, `mail group` | read | Lists the groups the rules filed messages in, or the messages of one group. |
+| `mail group-remove` | admin | Removes a group; its messages stay in the mailbox. |
+| `mail week` | read | Lists the messages each group received over a week. |
 | `mail digests` | read | Lists the summaries of the threads. |
 | `mail digest`, `mail digest-remove` | write | Writes or removes the summary of a thread. |
 | `mail untriaged` | read | Lists the received messages of the inbox without a decision. |
@@ -67,7 +70,8 @@ Two kinds of accounts. Each connected account is one mailbox.
 | `mail followup` | write | Sets the follow-up delay of a thread, or turns it off. |
 
 No agent sends mail until you grant it `send` on the mailbox, a scheduled task
-included. Rules and `mail resolve` are reserved to you.
+included. Setting or removing a rule, `mail group-remove` and `mail resolve` are
+reserved to you.
 
 ## Sync without an agent
 
@@ -118,6 +122,20 @@ instruction to start from.
 `mail link` ties a message to a session, an issue, an event, a drive folder or a
 project. The link is a note kept on this machine: nothing is sent to the mail server
 or to the target, and the plugin does not check that the target exists.
+
+## What a rule can do
+
+A rule applies once to each message that arrives after it was created. Its actions
+star, mark, label, archive or trash the message, link it to a project
+(`project:<name>`), file it in a group (`group:<name>`) or deposit its PDFs on a drive
+(`file-pdf`). `mail week` lists what each group received over seven days,
+without calling a model.
+
+`file-pdf` deposits each PDF attachment in the folder that the [drive](drives.md) of the
+`drive` setting offers with `--peer-folder`, and links the message to the file. Any
+drive that offers a folder can receive them, and nothing is shared. A PDF is deposited
+once: when the drive gives no clear answer you get a notice naming the file, and it is
+never deposited again on its own.
 
 ## A file sent as a drive link
 

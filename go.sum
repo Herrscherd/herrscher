@@ -36,8 +36,8 @@ github.com/Herrscherd/herrscher-jev-compactor v0.7.0 h1:hTltnr/8Z2sYvLnW4Ikib6FQ
 github.com/Herrscherd/herrscher-jev-compactor v0.7.0/go.mod h1:H5oYJMEdsAypFU85wWgYd32wUteFQZ8+Tg3LvoBqnXg=
 github.com/Herrscherd/herrscher-llm-extractor v0.6.0 h1:YGtn3tJQOsr28+hg8+39AbGnZAeXONwhOzOgSPoz1n0=
 github.com/Herrscherd/herrscher-llm-extractor v0.6.0/go.mod h1:WYaZFkS9eQ0qbzJfCOT1S6ldL4fwcjs9EXkql/xVuoI=
-github.com/Herrscherd/herrscher-mail v0.20.0 h1:E+tRqq4TbYVIgWXCF0LDy+/JALcQu5WCM0ASTuZQIY4=
-github.com/Herrscherd/herrscher-mail v0.20.0/go.mod h1:OIXlYzzaZAWnFDu4a8opBIe+rGZfETDoMpK2UXmo490=
+github.com/Herrscherd/herrscher-mail v0.26.0 h1:TfZBeHuFmY7Vn45L8/5cHxqseeC5FxZbN3d7NaAO9/w=
+github.com/Herrscherd/herrscher-mail v0.26.0/go.mod h1:8PDWDj/Q+/mRzfma8WRZf1x0gapNs2jNDquEvMquMfo=
 github.com/Herrscherd/herrscher-mail/mailapi v0.1.0 h1:LjsWB+5+aWPgTHWzohrBfLjpFgj2uPJ82hXmPhpCJHw=
 github.com/Herrscherd/herrscher-mail/mailapi v0.1.0/go.mod h1:mTMXUhmPCxZOgW8CCIPIVraf9nl55IT+XrLFN2fxadM=
 github.com/Herrscherd/herrscher-obsidian-memory v0.10.0 h1:85Bv0pFBOMk5BxXalHYaqy65kvqEMCutHuVe1IfpWu8=
@@ -46,8 +46,8 @@ github.com/Herrscherd/herrscher-orchestrator v0.13.0 h1:zd2s7rB64N4FQUr+DJEt4rGV
 github.com/Herrscherd/herrscher-orchestrator v0.13.0/go.mod h1:QqbLQqSav1t7Sl9ehe9EIyyv/+O6VTdHvwz2pjOdc0o=
 github.com/Herrscherd/herrscher-pixellab-backend v0.4.0 h1:kV/vROeK82GRVe6bTR2M1uVJFMF1Wy+fvTu/rTV+6ss=
 github.com/Herrscherd/herrscher-pixellab-backend v0.4.0/go.mod h1:pKIvUPeS5UlqQBlIQL8Ek91D9qhDmBHRtQd63vzjFXU=
-github.com/Herrscherd/herrscher-rclone-drive v0.7.0 h1:nbbKG5karPwtiF/hXJ6/8IhwwxZro1m5g6vVOXbEvYQ=
-github.com/Herrscherd/herrscher-rclone-drive v0.7.0/go.mod h1:fN9ExZYVMi4R+Wb5rZzV5OMNwp0aYMtO/0ulVeBoIOA=
+github.com/Herrscherd/herrscher-rclone-drive v0.8.0 h1:CBUClNPn5gfggxNBJdho2F1LTSFdXvZqlQcyWaxqzM0=
+github.com/Herrscherd/herrscher-rclone-drive v0.8.0/go.mod h1:fN9ExZYVMi4R+Wb5rZzV5OMNwp0aYMtO/0ulVeBoIOA=
 github.com/Herrscherd/herrscher-rclone-drive/driveapi v0.1.0 h1:kJsuDEuKFbQY+kBaBMOoIZbFKWsOdPSTNTbZFxOpNjw=
 github.com/Herrscherd/herrscher-rclone-drive/driveapi v0.1.0/go.mod h1:SRSGF4ugxLgPGKT3JEPeCYHIWV7iY25oG98sbIoh1Pk=
 github.com/Herrscherd/herrscher-superset-skills v0.6.0 h1:zFPHKDFmQZEvLOlC36+GhwVfw4Tl83VqPa4+tnL7K/8=

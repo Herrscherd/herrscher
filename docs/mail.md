@@ -16,10 +16,13 @@ Two kinds of accounts. Each connected account is one mailbox.
 - `imap`: an IMAP server over TLS or STARTTLS, such as Proton Mail Bridge. Read,
   starred and the moves to the inbox, the archive, the trash or spam are written on
   the server. It sends only when the `smtp_host` setting is given, over SMTP with the
-  same user and password. Labels, `mail snooze`, `mail rule-set` and
-  `mail rule-remove` are refused before any network call. Follow-ups need a Sent
-  folder that the server marks `\Sent`, and a message sent from an alias is watched
-  only when the `aliases` setting names that alias.
+  same user and password: without it, `mail send`, `mail schedule`, `mail cancel` and
+  `mail resolve` are refused. `mail snooze`, `mail rule-set`, `mail rule-remove` and
+  any other label are refused before any network call. A sent message is copied to
+  the folder that the server marks `\Sent`; without that folder it still leaves, and
+  you get a notice that its copy is missing. Follow-ups need that folder too, and a
+  message sent from an alias is watched only when the `aliases` setting names that
+  alias.
 
 | Verb | Access | What it does |
 |------|--------|--------------|

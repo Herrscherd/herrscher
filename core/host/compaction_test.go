@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -387,9 +388,10 @@ func TestAutomaticCompactionStillAboveThresholdSaysSoInFrench(t *testing.T) {
 	if !compactFrameOrQuiet(t, f, measuredAnswer(t, 150_000)) {
 		t.Fatal("automatic compaction did not run")
 	}
-	status := waitEmitted(t, f, contracts.EventStatus)
 	want := "compaction automatique sans effet : le contexte reste au-dessus de 50 %, pas de nouvelle tentative avant qu'il repasse sous le seuil"
-	if eventview.Of(status).Text != want {
-		t.Fatalf("status = %q, want %q", eventview.Of(status).Text, want)
-	}
+	awaitSignal(t, f.seen, fmt.Sprintf("the status %q is emitted", want), func() bool {
+		return slices.ContainsFunc(f.emittedOf(contracts.EventStatus), func(status contracts.Event) bool {
+			return eventview.Of(status).Text == want
+		})
+	})
 }

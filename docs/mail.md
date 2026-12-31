@@ -13,11 +13,14 @@ Two kinds of accounts. Each connected account is one mailbox.
 
 - `gmail`: Gmail and Google Workspace. The sign-in asks Google for the
   `gmail.modify` scope.
-- `imap`: an IMAP server over TLS or STARTTLS, such as Proton Mail Bridge. It is
-  read only: the verbs that mark, label, move or snooze messages, that send,
-  schedule or cancel them, `mail resolve`, `mail rule-set` and `mail rule-remove`
-  are refused before any network call. Drafts, with their attachments, stay on
-  this machine. Follow-ups need a Sent folder that the server marks `\Sent`, and a
+- `imap`: an IMAP server over TLS or STARTTLS, such as Proton Mail Bridge. Read,
+  starred and the moves to the inbox, the archive, the trash or spam are written on
+  the server. It sends only when the `smtp_host` setting is given, over SMTP with the
+  same user and password: without it, `mail send`, `mail schedule`, `mail cancel` and
+  `mail resolve` are refused. `mail snooze`, `mail rule-set`, `mail rule-remove` and
+  any other label are refused before any network call. A sent message is copied to
+  the folder that the server marks `\Sent`; without that folder it still leaves, and
+  you get a notice that its copy is missing. Follow-ups need that folder too, and a
   message sent from an alias is watched only when the `aliases` setting names that
   alias.
 
@@ -25,6 +28,7 @@ Two kinds of accounts. Each connected account is one mailbox.
 |------|--------|--------------|
 | `mail ls` | read | Lists the synced messages of a folder, a label or a rule. |
 | `mail read` | read | Shows one message: headers, text and the list of its attachments. |
+| `mail thread` | read | Shows the messages of one thread, with its summary. |
 | `mail search` | read | Searches the synced messages, without the network. |
 | `mail folders` | read | Counts the messages and the unread ones of each folder. |
 | `mail labels` | read | Lists the labels of the mailbox. |
@@ -36,6 +40,7 @@ Two kinds of accounts. Each connected account is one mailbox.
 | `mail drafts` | read | Lists the drafts, which stay on this machine. |
 | `mail draft-read` | read | Shows one draft. |
 | `mail draft` | write | Creates or edits a draft, or a reply to a message. |
+| `mail slots` | write | Adds the free periods of a calendar to a draft. |
 | `mail attach`, `mail detach` | write | Adds a file to a draft, or removes it. |
 | `mail discard` | write | Deletes a draft. |
 | `mail check` | read | Lists what looks wrong in a draft, and corrects nothing. |
@@ -47,6 +52,8 @@ Two kinds of accounts. Each connected account is one mailbox.
 | `mail rules` | read | Lists the rules of the mailbox. |
 | `mail rule-test` | read | Shows the messages a rule would match, and writes nothing. |
 | `mail rule-set`, `mail rule-remove` | admin | Creates, edits or removes a rule. |
+| `mail digests` | read | Lists the summaries of the threads. |
+| `mail digest`, `mail digest-remove` | write | Writes or removes the summary of a thread. |
 | `mail followups` | read | Lists the sent messages still without a reply, nearest due first. |
 | `mail followup` | write | Sets the follow-up delay of a thread, or turns it off. |
 
@@ -64,8 +71,8 @@ is public.
 
 A failed pass never deletes a message: only a deletion confirmed by the server,
 an exclusion or the storage cap of the plugin removes one. A message leaves once:
-when Gmail gives no clear answer it is marked uncertain, it is never sent again
-on its own, and you get a notice.
+when Gmail or the SMTP server gives no clear answer it is marked uncertain, it is
+never sent again on its own, and you get a notice.
 
 Attachments of received messages are described by name, type and size. On an IMAP
 message over 2 MiB, only the attachments that start within the first 2 MiB are
@@ -87,6 +94,14 @@ A bounce or an automatic reply does not count as a reply. A notice comes only
 after a complete sync that started at or after the due time, so a mailbox that
 cannot be read raises nothing. On a mailbox too large for one sync, a reply left
 unread by that sync is not seen, and a notice can come for an answered message.
+
+## Free slots in a draft
+
+`mail slots` reads the calendar connection named by the `calendar` setting of the
+mailbox and adds its free periods to the body of a draft, one per line. It writes
+nothing in the calendar and sends nothing. Each task or reminder of Herrscher blocks
+one minute from its start, because only its start is known, so a slot can overlap one
+that lasts longer.
 
 ## Excluded domains
 

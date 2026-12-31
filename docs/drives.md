@@ -103,6 +103,12 @@ herrscher drive add pd --kind proton --username alice@proton.me --folders Docume
 - `--folders` lists the folders the agents see, comma separated, relative to
   the root of the remote (for `s3` and `r2`, the bucket comes first). Without
   it, the whole remote is exposed.
+- `--peer-folder` names the one folder the drive offers to the other connectors,
+  such as `Herrscher/Deposits`, relative to the root of the remote. A connector can
+  add a new file to an existing folder under it, never overwrite or remove one. On
+  Google Drive it can also give named addresses read access to one of its files, and
+  take it back; Google sends them no mail. Without it, the drive offers nothing to
+  another connector.
 - `--agents` is the access of every agent the drive does not name, and of a
   session that runs no agent: `none` by default, `read` or `write`.
 

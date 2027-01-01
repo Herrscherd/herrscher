@@ -74,6 +74,9 @@ No agent sends mail until you grant it `send` on the mailbox, a scheduled task
 included. Setting or removing a rule, `mail group-remove` and `mail resolve` are
 reserved to you.
 
+A scheduled task has the access its agent holds at each call, not the one it held when you
+created the task. Take `send` back, and its next send is refused.
+
 ## Sync without an agent
 
 The daemon syncs each mailbox at the period the plugin declares, with no session

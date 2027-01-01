@@ -88,6 +88,7 @@ func (c commands) botFamily() (command.FamilyNode, error) {
 			Param(paramNickname, clitext.CmdParamBotNickname, false).
 			Param(paramBanner, clitext.CmdParamBotBanner, false).
 			Param(paramInheritImage, clitext.CmdParamBotInheritImage, false).
+			Param(paramInheritName, clitext.CmdParamBotInheritName, false).
 			Param(paramStatus, clitext.CmdParamBotStatus, false).
 			Param(paramActivity, clitext.CmdParamBotActivity, false).
 			Param(paramActivityText, clitext.CmdParamBotActivityText, false).
@@ -277,8 +278,13 @@ func planBot(input command.Input) (botPlan, error) {
 	if err != nil {
 		return botPlan{}, err
 	}
-	if profile.Inherit != nil {
-		changes = append(changes, inheritRule(*profile.Inherit))
+	if profile.InheritImage != nil {
+		changes = append(changes, inheritImageRule(*profile.InheritImage))
+	}
+	if profile.InheritName != nil {
+		changes = append(changes, inheritNameRule(*profile.InheritName))
+	} else if profile.Nickname != nil {
+		changes = append(changes, inheritNameRule(false))
 	}
 	if presence.touched() {
 		changes = append(changes, presence.change())

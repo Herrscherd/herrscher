@@ -240,3 +240,39 @@ func (d *desk) requireReply(t *testing.T, want gateway.ReplyRule) {
 		t.Fatalf("reply = %q, want %q", got, want)
 	}
 }
+
+func TestRenameGivesTheNewNameToBotsThatInheritIt(t *testing.T) {
+	opened := deskWithRin(t)
+	platform := platformOf(t, opened)
+	opened.must(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--inherit-name", "on")
+	platform.writes = nil
+	opened.must(t, "agent", "rename", "--name", rin, "--new-name", "ren")
+	if len(platform.writes) != 1 || platform.writes[0].Nickname == nil || *platform.writes[0].Nickname != "ren" {
+		t.Fatalf("writes = %+v, want the new name written as nickname", platform.writes)
+	}
+}
+
+func TestRenameLeavesBotsThatDoNotInheritTheNameAlone(t *testing.T) {
+	opened := deskWithRin(t)
+	platform := platformOf(t, opened)
+	opened.must(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--about", "a helper")
+	platform.writes = nil
+	opened.must(t, "agent", "rename", "--name", rin, "--new-name", "ren")
+	if len(platform.writes) != 0 {
+		t.Fatalf("writes = %+v, want none for a bot that keeps its nickname", platform.writes)
+	}
+}
+
+func TestRenameNamesTheGatewayThatDidNotFollowTheName(t *testing.T) {
+	opened := deskWithRin(t)
+	platform := platformOf(t, opened)
+	opened.must(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--inherit-name", "on")
+	platform.writeErr = gateway.ErrBotProfileRefused
+	text := opened.must(t, "agent", "rename", "--name", rin, "--new-name", "ren")
+	if !strings.Contains(text, runningGateway) {
+		t.Fatalf("reply = %q, want it to name %s", text, runningGateway)
+	}
+	if opened.shown(t, "ren").Name != "ren" {
+		t.Fatal("the agent was not renamed although the bot refused to follow")
+	}
+}

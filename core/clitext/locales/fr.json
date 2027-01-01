@@ -17227,6 +17227,11 @@
     "other": "{{.Choices}} ; on écrit l'image de l'agent comme image du bot et la suit à chaque changement ; off laisse l'image du bot telle quelle"
   },
   {
+    "id": "cli.help.param.bot.set.inherit_name",
+    "description": "Aide du paramètre --inherit-name de la commande bot set",
+    "other": "{{.Choices}} ; on écrit le nom de l'agent comme surnom du bot et le suit à chaque renommage ; off laisse le surnom du bot tel quel"
+  },
+  {
     "id": "cli.help.param.bot.set.status",
     "description": "Aide du paramètre --status de la commande bot set",
     "other": "présence affichée par le bot, l'une des valeurs que sa plateforme offre (bot show les liste) ; un texte vide garde le défaut de la plateforme"
@@ -17255,6 +17260,11 @@
     "id": "cli.host.bot.image_not_followed",
     "description": "Ligne de réponse, passerelle dont l'image du bot n'a pas suivi",
     "other": "image du bot non mise à jour sur {{.Gateway}}"
+  },
+  {
+    "id": "cli.host.bot.name_not_followed",
+    "description": "Ligne de réponse, passerelle dont le surnom du bot n'a pas suivi le nom de l'agent",
+    "other": "surnom du bot non mis à jour sur {{.Gateway}}"
   },
   {
     "id": "cli.host.bot.presence_not_applied",
@@ -17397,9 +17407,14 @@
     "other": "la passerelle {{.Gateway}} ne tourne pas ici, utilise {{.Choices}}"
   },
   {
+    "id": "cli.host.err.bot_name_nickname",
+    "description": "Réponse d'une commande de l'hôte, --inherit-name on avec --nickname, qui s'excluent",
+    "other": "--inherit-name on et --nickname s'excluent : le bot prend le nom de l'agent ou un surnom à lui, pas les deux"
+  },
+  {
     "id": "cli.host.err.bot_nothing",
     "description": "Réponse d'une commande de l'hôte, rien à régler",
-    "other": "rien à régler : donne --active, --answers-to, --hourly, --per-minute, --daily, --about, --nickname, --banner, --inherit-image ou --show-session"
+    "other": "rien à régler : donne --active, --answers-to, --hourly, --per-minute, --daily, --about, --nickname, --banner, --inherit-image, --inherit-name ou --show-session"
   },
   {
     "id": "cli.host.err.bot_whole",

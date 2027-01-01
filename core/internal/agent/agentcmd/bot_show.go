@@ -46,6 +46,7 @@ type botShowProfile struct {
 	Nickname      string         `json:"nickname,omitempty"`
 	Banner        *botShowBanner `json:"banner,omitempty"`
 	InheritsImage bool           `json:"inheritsImage"`
+	InheritsName  bool           `json:"inheritsName"`
 }
 
 type botShowBanner struct {
@@ -162,7 +163,7 @@ func newBotShowView(kind string, rule *bots.Rule) botShowView {
 		Gateway:  kind,
 		Active:   rule.Active,
 		Access:   botShowAccess{Unknown: rule.Unknown.String()},
-		Profile:  &botShowProfile{InheritsImage: rule.InheritImage},
+		Profile:  &botShowProfile{InheritsImage: rule.InheritImage, InheritsName: rule.InheritName},
 		Presence: presenceOfRule(rule),
 		Limits:   botShowLimits{PerMinute: limitOrNil(rule.PerMinute)},
 	}
@@ -218,7 +219,7 @@ func (v *botShowView) fillPlatform(standing *gateway.BotStanding) {
 	v.Server = standing.Server
 	v.ConnectedAt = formatInstant(standing.ConnectedAt)
 	v.LatencyMs = latencyOrNil(standing.Latency)
-	v.Profile = profileOf(&standing.Profile, v.Profile.InheritsImage)
+	v.Profile = profileOf(&standing.Profile, *v.Profile)
 	v.fillPresence(standing)
 	v.fillApplication(&standing.Application)
 	v.Places = placesOf(standing.Places)
@@ -252,8 +253,8 @@ func latencyOrNil(latency time.Duration) *int64 {
 	return &milliseconds
 }
 
-func profileOf(profile *gateway.BotProfile, inheritsImage bool) *botShowProfile {
-	view := &botShowProfile{About: profile.About, Nickname: profile.Nickname, InheritsImage: inheritsImage}
+func profileOf(profile *gateway.BotProfile, inherits botShowProfile) *botShowProfile {
+	view := &botShowProfile{About: profile.About, Nickname: profile.Nickname, InheritsImage: inherits.InheritsImage, InheritsName: inherits.InheritsName}
 	if len(profile.Banner.Data) > 0 {
 		view.Banner = &botShowBanner{Data: profile.Banner.Data, Format: profile.Banner.Format, Width: profile.Banner.Width, Height: profile.Banner.Height}
 	}

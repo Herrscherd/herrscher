@@ -152,7 +152,7 @@ func (c commands) avatarFrame(ctx context.Context, input command.Input) (contrac
 	if setErr := c.Agents.SetAvatarFrame(name, frame); setErr != nil {
 		return contracts.Result{}, setErr
 	}
-	return c.imageSaid(ctx, name, clitext.HostAgentAvatarFrameSet, clitext.Params{clitext.ParamName: name}), nil
+	return c.followedSaid(ctx, name, c.imageFollow(), clitext.HostAgentAvatarFrameSet, clitext.Params{clitext.ParamName: name}), nil
 }
 
 func (c commands) avatarContent(ctx context.Context, input command.Input) (contracts.Result, error) {

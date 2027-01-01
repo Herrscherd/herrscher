@@ -138,8 +138,8 @@ func TestBotShowOmitsFactsTheDaemonDoesNotKnow(t *testing.T) {
 		}
 	}
 	profile := childOf(t, shown, "profile")
-	if len(profile) != 1 || profile["inheritsImage"] != false {
-		t.Fatalf("profile = %v, want only inheritsImage false", profile)
+	if len(profile) != 2 || profile["inheritsImage"] != false || profile["inheritsName"] != false {
+		t.Fatalf("profile = %v, want only inheritsImage and inheritsName false", profile)
 	}
 	if shown["partial"] != false {
 		t.Fatalf("partial = %v", shown["partial"])

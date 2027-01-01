@@ -106,6 +106,20 @@ func TestTheAgentImageIsNotInheritedUnlessAskedFor(t *testing.T) {
 	}
 }
 
+func TestTheAgentNameIsNotInheritedUnlessAskedFor(t *testing.T) {
+	if DefaultRule().InheritName {
+		t.Fatal("a new bot rule inherits the agent name, want it off")
+	}
+	encoded, err := json.Marshal(Rule{InheritName: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := Decode(encoded)
+	if err != nil || !decoded.InheritName {
+		t.Fatalf("decoded = %+v, %v, want the inherited name kept", decoded, err)
+	}
+}
+
 func TestComposeActivityTextJoinsSetTextAndDesignation(t *testing.T) {
 	cases := []struct {
 		name, set, session, want string

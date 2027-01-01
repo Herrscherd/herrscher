@@ -17249,7 +17249,7 @@
   {
     "id": "cli.host.err.bot_platform",
     "description": "Reply of a host command, err bot platform",
-    "other": "the platform of {{.Gateway}} did not take the bot profile, nothing was written there"
+    "other": "the platform of {{.Gateway}} did not confirm the bot profile, part of it may be written; bot show tells what it kept"
   },
   {
     "id": "cli.host.err.bot_no_image",

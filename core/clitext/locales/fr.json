@@ -17249,7 +17249,7 @@
   {
     "id": "cli.host.err.bot_platform",
     "description": "Réponse d'une commande de l'hôte, err bot platform",
-    "other": "la plateforme de {{.Gateway}} n'a pas pris le profil du bot, rien n'a été écrit là-bas"
+    "other": "la plateforme de {{.Gateway}} n'a pas confirmé le profil du bot, une partie a pu être écrite ; bot show dit ce qu'elle a gardé"
   },
   {
     "id": "cli.host.err.bot_no_image",

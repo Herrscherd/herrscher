@@ -197,9 +197,9 @@ func (c commands) followImage(ctx context.Context, name string) []string {
 }
 
 func (c commands) imageSaid(ctx context.Context, name string, key clitext.Key, params clitext.Params) contracts.Result {
-	text := c.text(key, params)
+	lines := []string{c.text(key, params)}
 	for _, kind := range c.followImage(ctx, name) {
-		text += "\n" + c.text(clitext.HostBotImageNotFollowed, clitext.Params{clitext.ParamGateway: kind})
+		lines = append(lines, c.text(clitext.HostBotImageNotFollowed, clitext.Params{clitext.ParamGateway: kind}))
 	}
-	return contracts.DataResult(text)
+	return contracts.DataResult(strings.Join(lines, "\n"))
 }

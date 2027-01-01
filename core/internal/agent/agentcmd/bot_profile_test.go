@@ -1,6 +1,7 @@
 package agentcmd_test
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
 const (
@@ -63,11 +65,9 @@ func walkRules(t *testing.T, opened *desk, visit func(path string)) {
 	}
 }
 
-func setAgentImage(t *testing.T, opened *desk, width, height int) string {
+func setAgentImage(t *testing.T, opened *desk, width, height int) {
 	t.Helper()
-	value := storePicture(t, opened, width, height)
-	opened.set(t, "avatar", value)
-	return value
+	opened.set(t, "avatar", storePicture(t, opened, width, height))
 }
 
 func platformOf(t *testing.T, opened *desk) *fakeDesk {
@@ -128,6 +128,18 @@ func TestBotSetUnknownGatewayIsRefusedBeforeThePlatform(t *testing.T) {
 	}
 }
 
+func TestBotSetUnknownAgentIsRefusedBeforeThePlatform(t *testing.T) {
+	opened := deskWithRin(t, runningGateway)
+	platform := platformOf(t, opened)
+	err := opened.refused(t, "bot", "set", "--name", "nobody", "--gateway", runningGateway, "--about", profileAbout)
+	if _, missing := errors.AsType[*agent.NotFoundError](err); !missing {
+		t.Fatalf("refusal = %v, want the unknown agent", err)
+	}
+	if len(platform.writes) != 0 {
+		t.Fatalf("writes = %+v, want none for an unknown agent", platform.writes)
+	}
+}
+
 func TestBotSetEmptyNicknameClearsIt(t *testing.T) {
 	opened := deskWithRin(t, runningGateway)
 	platform := platformOf(t, opened)
@@ -165,7 +177,7 @@ func TestBotSetBannerRefusesAFileThatIsNotAPicture(t *testing.T) {
 	opened := deskWithRin(t, runningGateway)
 	platform := platformOf(t, opened)
 	path := writePictureFile(t, "notes.txt", []byte("not a picture"))
-	opened.refused(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--banner", path)
+	requireKey(t, opened.refused(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--banner", path), clitext.HostErrAvatarFormat)
 	if len(platform.writes) != 0 {
 		t.Fatalf("writes = %+v, want none for a banner that is not a picture", platform.writes)
 	}

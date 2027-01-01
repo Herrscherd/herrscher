@@ -1385,8 +1385,9 @@ and every later change of the agent picture or of its frame rewrites it on each
 gateway where it is on. `off` leaves the picture of the bot as it is. `on` is refused
 when the agent has no picture or its picture cannot be read. The values are checked
 first, then the platform is written, and the rule is stored only once the platform
-has taken the change. When the platform refuses or does not answer in time, nothing
-is stored and the reply says so. When a change of the agent picture cannot reach a
+has taken the change. When the platform refuses or does not answer in time, the
+rule is not stored and the reply says so; the platform may have kept part of the
+profile, and `bot show` tells which. When a change of the agent picture cannot reach a
 gateway, the agent picture still changes and the reply names each gateway that did
 not follow. `bot show` reports the flag as `profile.inheritsImage`.
 

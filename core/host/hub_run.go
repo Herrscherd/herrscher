@@ -247,8 +247,8 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		return err
 	}
 	deviceAccess := devicelink.NewAccess(messages, settings.devicePlan, store, store, time.Now)
-	if err := deviceAccess.Start(ctx); err != nil {
-		return err
+	if startErr := deviceAccess.Start(ctx); startErr != nil {
+		return startErr
 	}
 	defer deviceAccess.Close()
 	options.deviceAccess = deviceAccess

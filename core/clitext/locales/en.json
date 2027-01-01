@@ -17367,6 +17367,16 @@
     "other": "{{.Name}} ({{.Display}})"
   },
   {
+    "id": "cli.gateway.routing.access_open",
+    "description": "Line of gateway list for the operator while the device doors are open, Address is where devices reach the daemon",
+    "other": "devices reach this daemon at {{.Address}}"
+  },
+  {
+    "id": "cli.gateway.routing.access_closed",
+    "description": "Line of gateway list for the operator while the device doors are switched off",
+    "other": "device doors are closed: no device reaches this daemon"
+  },
+  {
     "id": "cli.gateway.routing.none",
     "description": "Reply of a gateway list with no gateway surface, the app only",
     "other": "none, the app only"

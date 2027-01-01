@@ -51,6 +51,7 @@ func (g *commandGate) drain(wait time.Duration) {
 
 type gatedChannels struct {
 	Channels
+
 	gate *commandGate
 }
 

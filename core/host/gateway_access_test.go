@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
@@ -96,6 +97,27 @@ func TestAccessShowsTheConfiguredAddressWhileSwitchedOff(t *testing.T) {
 	}
 	if listing.Access == nil || listing.Access.Enabled || listing.Access.Address != testDirectListen {
 		t.Fatalf("access = %+v, want it off with the configured address", listing.Access)
+	}
+}
+
+func TestTheTextListSaysWhetherDevicesReachTheDaemon(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		access *gatewayAccess
+		want   string
+	}{
+		{name: "open", access: &gatewayAccess{Enabled: true, Address: "192.0.2.7:7443"}, want: "devices reach this daemon at 192.0.2.7:7443"},
+		{name: "closed", access: &gatewayAccess{Address: "192.0.2.7:7443"}, want: "no device reaches this daemon"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			text, err := gatewayListing{Access: tc.access}.RenderText(clitext.NewMessages(), i18n.English)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(text, tc.want) {
+				t.Fatalf("text = %q, want %q in it", text, tc.want)
+			}
+		})
 	}
 }
 

@@ -51,17 +51,16 @@ type Access struct {
 	switches  Switch
 	clock     func() time.Time
 	announcer *Announcer
-	serving   context.Context
-	channels  Channels
+	attend    func(opened *openDoors)
 	current   *openDoors
 	ended     bool
 	lifetimes sync.WaitGroup
 }
 
 type openDoors struct {
-	doors *Doors
-	gate  *commandGate
-	stop  context.CancelFunc
+	doors   *Doors
+	gate    *commandGate
+	drained chan struct{}
 }
 
 // NewAccess prepares the device doors of plan without opening them.
@@ -89,9 +88,9 @@ func (a *Access) Start(ctx context.Context) error {
 // Serve answers the devices of the open doors until ctx ends. The channel closes once every door has released its connections.
 func (a *Access) Serve(ctx context.Context, channels Channels) <-chan struct{} {
 	a.mu.Lock()
-	a.serving, a.channels = ctx, channels
+	a.attend = a.attendant(ctx, channels)
 	if a.current != nil {
-		a.serveLocked()
+		a.attend(a.current)
 	}
 	a.mu.Unlock()
 	finished := make(chan struct{})
@@ -180,22 +179,28 @@ func (a *Access) openLocked(ctx context.Context) error {
 		return err
 	}
 	a.announcer.setZone(opened.directZone())
-	a.current = &openDoors{doors: opened, gate: newCommandGate()}
-	if a.serving != nil {
-		a.serveLocked()
+	a.current = &openDoors{doors: opened, gate: newCommandGate(), drained: make(chan struct{})}
+	if a.attend != nil {
+		a.attend(a.current)
 	}
 	return nil
 }
 
-func (a *Access) serveLocked() {
-	ctx, stop := context.WithCancel(a.serving)
-	a.current.stop = stop
-	released := a.current.doors.Serve(ctx, gatedChannels{Channels: a.channels, gate: a.current.gate})
-	a.lifetimes.Add(1)
-	go func() {
-		defer a.lifetimes.Done()
-		<-released
-	}()
+func (a *Access) attendant(ctx context.Context, channels Channels) func(opened *openDoors) {
+	return func(opened *openDoors) {
+		serving, stop := context.WithCancel(ctx)
+		released := opened.doors.Serve(serving, gatedChannels{Channels: channels, gate: opened.gate})
+		a.lifetimes.Add(1)
+		go func() {
+			defer a.lifetimes.Done()
+			select {
+			case <-opened.drained:
+			case <-released:
+			}
+			stop()
+			<-released
+		}()
+	}
 }
 
 func (a *Access) closeLocked() {
@@ -207,11 +212,8 @@ func (a *Access) closeLocked() {
 	a.announcer.setZone(nil)
 	current.doors.Close()
 	current.gate.close()
-	stop := current.stop
 	go func() {
+		defer close(current.drained)
 		current.gate.drain(commandDrainWait)
-		if stop != nil {
-			stop()
-		}
 	}()
 }

@@ -37,6 +37,7 @@ const (
 	paramAllowGateway = "gateway"
 	paramAllowChat    = "chat"
 	chatReadWait      = 5 * time.Second
+	listingHeadLines  = 2
 	paramSetName      = "name"
 	paramSetEnabled   = "enabled"
 	paramSurfaces     = "surfaces"
@@ -509,15 +510,25 @@ func askNames() []string {
 
 func (l gatewayListing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	translator := messages.For(lang)
-	lines := make([]string, 0, len(l.Gateways)+1)
+	lines := make([]string, 0, len(l.Gateways)+listingHeadLines)
 	lines = append(lines, translator.Text(clitext.GatewayDefaultsLine, clitext.Params{
 		clitext.ParamSurfaces: surfacesText(translator, l.Defaults.Surfaces),
 		clitext.ParamAsk:      l.Defaults.Ask,
 	}))
+	if l.Access != nil {
+		lines = append(lines, l.Access.text(translator))
+	}
 	for _, row := range l.Gateways {
 		lines = append(lines, translator.Text(clitext.GatewayListRow, clitext.Params{clitext.ParamName: row.Name, clitext.ParamDisplay: row.DisplayName}))
 	}
 	return strings.Join(lines, "\n"), nil
+}
+
+func (a gatewayAccess) text(translator *clitext.Translator) string {
+	if !a.Enabled {
+		return translator.Text(clitext.GatewayAccessClosed, nil)
+	}
+	return translator.Text(clitext.GatewayAccessOpen, clitext.Params{clitext.ParamAddress: a.Address})
 }
 
 func surfacesText(translator *clitext.Translator, surfaces []string) string {

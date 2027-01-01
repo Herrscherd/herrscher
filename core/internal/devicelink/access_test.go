@@ -1,8 +1,10 @@
 package devicelink
 
 import (
+	"bufio"
 	"context"
 	"errors"
+	"io"
 	"net"
 	"path/filepath"
 	"testing"
@@ -10,6 +12,8 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
@@ -51,7 +55,7 @@ func TestTurningTheDoorsOffClosesThemAndOnReopensThem(t *testing.T) {
 	}
 	dialer := net.Dialer{Timeout: accessDialWait}
 	if conn, err := dialer.DialContext(t.Context(), "tcp", route.Addresses[0]); err == nil {
-		conn.Close()
+		obs.LogCleanup(conn.Close())
 		t.Fatal("the closed door still accepts a connection")
 	}
 	if err := access.Set(t.Context(), true); err != nil {
@@ -116,6 +120,67 @@ func TestTheCommandGateRefusesCommandsOnceShutAndDrainsTheRunningOnes(t *testing
 	}
 	gate.leave()
 	<-drained
+}
+
+type switchOffChannels struct {
+	echoChannels
+
+	access *Access
+}
+
+func (c switchOffChannels) ServeCommands(ctx context.Context, conn net.Conn, _ Identity) {
+	reply := "closed\n"
+	if err := c.access.Set(ctx, false); err != nil {
+		reply = err.Error() + "\n"
+	}
+	if _, err := io.WriteString(conn, reply); err != nil {
+		obs.LogCleanup(err)
+	}
+}
+
+func TestADeviceThatClosesTheDoorsGetsItsReplyAndLosesItsEvents(t *testing.T) {
+	access, st := newAccessFixture(t, filepath.Join(t.TempDir(), "state.json"), Settings{Listen: "127.0.0.1:0"})
+	if err := access.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	released := access.Serve(ctx, switchOffChannels{access: access})
+	t.Cleanup(func() {
+		cancel()
+		<-released
+	})
+	route, open := access.Status().Best()
+	if !open {
+		t.Fatal("no door is open")
+	}
+	rig := deviceRig{
+		deviceFixture: deviceFixture{t: t, st: st, desk: devices.NewDesk(st, time.Now), clock: time.Now},
+		addr:          route.Addresses[0],
+		authority:     access.current.doors.server.authority,
+	}
+	creds, _ := rig.pairAndApprove()
+	events, err := Dial(t.Context(), rig.addr, creds, ChannelEvents)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer obs.CloseRead(events)
+	commands, err := Dial(t.Context(), rig.addr, creds, ChannelCommand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer obs.CloseRead(commands)
+	limit := time.Now().Add(commandDrainWait / 2)
+	if deadlineErr := errors.Join(events.SetDeadline(limit), commands.SetDeadline(limit)); deadlineErr != nil {
+		t.Fatal(deadlineErr)
+	}
+	reply, err := bufio.NewReader(commands).ReadString('\n')
+	if err != nil || reply != "closed\n" {
+		t.Fatalf("the device that closed the doors read %q, %v", reply, err)
+	}
+	var timeout net.Error
+	if _, err := events.Read(make([]byte, 1)); err == nil || errors.As(err, &timeout) && timeout.Timeout() {
+		t.Fatalf("the events connection is still open: %v", err)
+	}
 }
 
 type recordingChannels struct {

@@ -24,6 +24,7 @@ const (
 	HostErrBotNoPresenceValues = "cli.host.err.bot_no_presence_values"
 	HostErrBotNoImage          = "cli.host.err.bot_no_image"
 	HostErrBotImageRead        = "cli.host.err.bot_image_read"
+	HostErrBotSessionActivity  = "cli.host.err.bot_session_activity"
 	CmdParamBotName            = "cli.help.param.bot.set.name"
 	CmdParamBotGateway         = "cli.help.param.bot.set.gateway"
 	CmdParamBotActive          = "cli.help.param.bot.set.active"
@@ -38,6 +39,7 @@ const (
 	CmdParamBotStatus          = "cli.help.param.bot.set.status"
 	CmdParamBotActivity        = "cli.help.param.bot.set.activity"
 	CmdParamBotActivityText    = "cli.help.param.bot.set.activity_text"
+	CmdParamBotShowSession     = "cli.help.param.bot.set.show_session"
 )
 
 func botKeys() map[Key][]string {
@@ -62,6 +64,7 @@ func botKeys() map[Key][]string {
 		HostErrBotNoPresenceValues: {ParamGateway},
 		HostErrBotNoImage:          nil,
 		HostErrBotImageRead:        nil,
+		HostErrBotSessionActivity:  nil,
 		CmdParamBotName:            nil,
 		CmdParamBotGateway:         nil,
 		CmdParamBotActive:          {ParamChoices},
@@ -76,5 +79,6 @@ func botKeys() map[Key][]string {
 		CmdParamBotStatus:          nil,
 		CmdParamBotActivity:        nil,
 		CmdParamBotActivityText:    nil,
+		CmdParamBotShowSession:     {ParamChoices},
 	}
 }

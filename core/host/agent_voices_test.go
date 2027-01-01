@@ -23,7 +23,7 @@ func TestGatewayReceivesTheAgentDirectoryThroughDegrade(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 	h := newTestHub(t, func(needs *hubNeeds) {
-		needs.voices = agent.NewDirectory(store, []string{"CHAT_BOT_TOKEN_RIN=secret-value"}, nil)
+		needs.voices = agent.NewDirectory(store, []string{"CHAT_BOT_TOKEN_RIN=secret-value"}, nil, nil)
 	})
 	chatGateway := &bindingGateway{kindGateway: kindGateway{kind: "chat"}}
 	bindSessionControl([]Deps{{Gateway: gateway.Degrade(chatGateway)}}, h)

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher/core/internal/agent/bots"
 )
 
 const testSecret = "sekret-token-value"
@@ -21,7 +22,7 @@ func directoryWith(t *testing.T, environ []string) (*Store, *Directory, *bytes.B
 	store := NewStore(t.TempDir())
 	logs := &bytes.Buffer{}
 	clock := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
-	dir := NewDirectory(store, environ, slog.New(slog.NewTextHandler(logs, nil)))
+	dir := NewDirectory(store, environ, slog.New(slog.NewTextHandler(logs, nil)), nil)
 	dir.now = func() time.Time { return clock }
 	return store, dir, logs, &clock
 }
@@ -190,5 +191,27 @@ func TestRefusedBotTokenIsLoggedBySentinelNeverByValue(t *testing.T) {
 	}
 	if strings.Contains(logs.String(), testSecret) {
 		t.Fatal("the token value leaked into the log")
+	}
+}
+
+func TestSessionVoicesFollowOnlyActiveBotsThatShowTheSession(t *testing.T) {
+	store, dir, _, _ := directoryWith(t, []string{"CHAT_BOT_TOKEN_RIN=" + testSecret, "CHAT_BOT_TOKEN_ANNA=" + testSecret, "CHAT_BOT_TOKEN_PAUL=" + testSecret})
+	shown := bots.Rule{Active: true, ShowSession: true, Activity: "playing", ActivityText: "the hall"}
+	for name, rule := range map[string]bots.Rule{
+		"rin":  shown,
+		"anna": {Active: true, Activity: "playing", ActivityText: "the hall"},
+		"paul": {ShowSession: true, Activity: "playing", ActivityText: "the hall"},
+	} {
+		if _, err := store.Create(CreateSpec{Name: name}); err != nil {
+			t.Fatalf("create %s: %v", name, err)
+		}
+		if err := store.SetBotRule(name, "chat", rule); err != nil {
+			t.Fatalf("set bot rule of %s: %v", name, err)
+		}
+	}
+	dir.running = func(string, string) (string, bool) { return "Sprint", true }
+	followed := dir.SessionVoices("chat")
+	if len(followed) != 1 || followed[0].Agent != "rin" || followed[0].Presence.Text != "the hall · Sprint" {
+		t.Fatalf("followed = %+v; want only rin, showing the session", followed)
 	}
 }

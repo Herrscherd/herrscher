@@ -56,16 +56,17 @@ type SoulDrafter interface {
 
 // Needs is everything the commands are built from. Language is the language of the operator. Memories counts what an agent remembers, and answers false when the count is not known or the caller may not have it. Plugin dispatches a command as the caller, which is how the picture of a connector is read. Soul writes drafts of souls. BotPending counts the approvals waiting in the sessions an agent runs on a gateway. BotDesk gives the bot desk of a running gateway kind, and BotCredential tells what the daemon holds of the bot token of an agent on a gateway. BotWait bounds the reading of a bot desk.
 type Needs struct {
-	Messages      *clitext.Messages
-	Language      func() i18n.Language
-	Agents        *agent.Roster
-	Memories      func(ctx context.Context, name string) (int, bool)
-	BotPending    func(name, gateway string) int
-	BotDesk       func(kind string) (gateway.BotDesk, bool)
-	BotCredential func(ctx context.Context, name, kind string) (BotCredential, bool)
-	BotWait       time.Duration
-	Plugin        func(ctx context.Context, args []string) (contracts.Result, error)
-	Soul          SoulDrafter
+	Messages       *clitext.Messages
+	Language       func() i18n.Language
+	Agents         *agent.Roster
+	Memories       func(ctx context.Context, name string) (int, bool)
+	BotPending     func(name, gateway string) int
+	BotDesk        func(kind string) (gateway.BotDesk, bool)
+	BotCredential  func(ctx context.Context, name, kind string) (BotCredential, bool)
+	BotWait        time.Duration
+	RunningSession agent.RunningSession
+	Plugin         func(ctx context.Context, args []string) (contracts.Result, error)
+	Soul           SoulDrafter
 }
 
 type commands struct {

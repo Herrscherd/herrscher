@@ -62,6 +62,8 @@ type botShowPresence struct {
 	Status       string          `json:"status,omitempty"`
 	Activity     string          `json:"activity,omitempty"`
 	ActivityText string          `json:"activityText,omitempty"`
+	ShowsSession bool            `json:"showsSession,omitempty"`
+	Session      string          `json:"session,omitempty"`
 	Statuses     []botShowStatus `json:"statuses,omitempty"`
 	Activities   []botShowOption `json:"activities,omitempty"`
 }
@@ -148,6 +150,7 @@ func (c commands) showBot(ctx context.Context, input command.Input) (contracts.R
 		return contracts.Result{}, err
 	}
 	view := newBotShowView(kind, &rule)
+	view.fillSession(c.RunningSession.Designation(name, kind), rule.ShowSession)
 	c.showCredential(ctx, name, kind, &view)
 	c.readPlatform(ctx, name, kind, &view)
 	return rendered(view, c.botShowText(name, &view)), nil
@@ -253,6 +256,17 @@ func profileOf(profile *gateway.BotProfile, inheritsImage bool) *botShowProfile 
 		view.Banner = &botShowBanner{Data: profile.Banner.Data, Format: profile.Banner.Format, Width: profile.Banner.Width, Height: profile.Banner.Height}
 	}
 	return view
+}
+
+func (v *botShowView) fillSession(designation string, showing bool) {
+	if designation == "" && !showing {
+		return
+	}
+	if v.Presence == nil {
+		v.Presence = &botShowPresence{}
+	}
+	v.Presence.ShowsSession = showing
+	v.Presence.Session = designation
 }
 
 func (v *botShowView) fillPresence(standing *gateway.BotStanding) {

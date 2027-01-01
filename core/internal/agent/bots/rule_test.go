@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
@@ -101,5 +103,68 @@ func TestTheAgentImageIsNotInheritedUnlessAskedFor(t *testing.T) {
 	decoded, err := Decode(encoded)
 	if err != nil || !decoded.InheritImage {
 		t.Fatalf("decoded = %+v, %v, want the inherited image kept", decoded, err)
+	}
+}
+
+func TestComposeActivityTextJoinsSetTextAndDesignation(t *testing.T) {
+	cases := []struct {
+		name, set, session, want string
+	}{
+		{name: "no session keeps the set text", set: "#dev", want: "#dev"},
+		{name: "session alone", session: "Refonte du module", want: "Refonte du module"},
+		{name: "set text then session", set: "#dev", session: "Refonte", want: "#dev · Refonte"},
+		{name: "blank session is no session", set: "#dev", session: "  \t ", want: "#dev"},
+		{name: "session name is joined on one line", session: "Refonte\n du  module", want: "Refonte du module"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ComposeActivityText(tc.set, tc.session); got != tc.want {
+				t.Fatalf("ComposeActivityText(%q, %q) = %q, want %q", tc.set, tc.session, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestComposeActivityTextCutsAtMaxRunesWithEllipsis(t *testing.T) {
+	long := strings.Repeat("é", MaxActivityTextRunes+1)
+	got := ComposeActivityText("", long)
+	if utf8.RuneCountInString(got) != MaxActivityTextRunes || !strings.HasSuffix(got, "…") {
+		t.Fatalf("cut = %q (%d runes)", got, utf8.RuneCountInString(got))
+	}
+	if exact := strings.Repeat("a", MaxActivityTextRunes); ComposeActivityText("", exact) != exact {
+		t.Fatalf("a text of exactly the maximum is cut")
+	}
+	cut := ComposeActivityText("", strings.Repeat("a", 126)+"  b")
+	if strings.Contains(cut, " …") || strings.HasSuffix(cut, " …") {
+		t.Fatalf("cut kept a space before the ellipsis: %q", cut)
+	}
+}
+
+func TestShownTextFollowsTheSessionOnlyWhenTheRuleShowsIt(t *testing.T) {
+	hidden := Rule{ActivityText: "#dev"}
+	if got := hidden.ShownText("Refonte"); got != "#dev" {
+		t.Fatalf("hidden session shows %q", got)
+	}
+	shown := Rule{ActivityText: "#dev", ShowSession: true}
+	if got := shown.ShownText("Refonte"); got != "#dev · Refonte" {
+		t.Fatalf("shown session = %q", got)
+	}
+	if got := shown.ShownText(""); got != "#dev" {
+		t.Fatalf("no running session = %q", got)
+	}
+	if got := shown.Presence("Refonte").Text; got != "#dev · Refonte" {
+		t.Fatalf("presence text = %q", got)
+	}
+}
+
+func TestSessionNeedsActivityOnlyWhenShownWithoutActivity(t *testing.T) {
+	if !(Rule{ShowSession: true}).SessionNeedsActivity() {
+		t.Fatal("a shown session without activity is accepted")
+	}
+	if (Rule{ShowSession: true, Activity: "watching"}).SessionNeedsActivity() {
+		t.Fatal("a shown session with activity is refused")
+	}
+	if (Rule{Activity: ""}).SessionNeedsActivity() {
+		t.Fatal("a hidden session without activity is refused")
 	}
 }

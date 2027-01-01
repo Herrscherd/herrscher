@@ -21,7 +21,14 @@ func (d *Desk) gatewaysOf(list string, chatServesHome bool) ([]string, error) {
 	if chosen := gatewaysIn(list); len(chosen) > 0 {
 		return chosen, nil
 	}
-	return slices.Clone(d.DefaultGateways), nil
+	return d.defaultGateways(), nil
+}
+
+func (d *Desk) defaultGateways() []string {
+	if d.DefaultGateways == nil {
+		return nil
+	}
+	return slices.Clone(d.DefaultGateways())
 }
 
 func gatewaysIn(list string) []string {

@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
@@ -41,6 +42,7 @@ type sessionTable struct {
 	compaction    *compaction.Policy
 	store         *state.State
 	quiet         quiet.Gate
+	routes        func() noticeroute.Policy
 	outboxRoot    string
 	arrivals      *signinwait.Arrivals
 	turnWaits     *signInWaits

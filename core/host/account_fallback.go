@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
@@ -76,6 +77,7 @@ type gatewayNotices struct {
 	gateways   []Deps
 	socket     *sessionNotices
 	quiet      quiet.Gate
+	routes     func() noticeroute.Policy
 	delivering *sync.WaitGroup
 }
 
@@ -86,6 +88,18 @@ func newGatewayNotices(gateways []Deps, socket *sessionNotices) gatewayNotices {
 func (r gatewayNotices) withQuiet(gate quiet.Gate) gatewayNotices {
 	r.quiet = gate
 	return r
+}
+
+func (r gatewayNotices) withRoutes(routes func() noticeroute.Policy) gatewayNotices {
+	r.routes = routes
+	return r
+}
+
+func (r gatewayNotices) cutByRoutes(notice contracts.Notice, kind string) bool {
+	if r.routes == nil {
+		return false
+	}
+	return !r.routes().Admits(notice, kind)
 }
 
 func (r gatewayNotices) Wait() {
@@ -107,7 +121,11 @@ func (r gatewayNotices) Notify(ctx context.Context, session string, current home
 		slog.Warn("account notice dropped, gateway has no notice sink", "code", notice.Code)
 		return
 	}
-	conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: channelID}
+	kind := gateway.Gateway.Manifest().Kind
+	if r.cutByRoutes(notice, kind) {
+		return
+	}
+	conv := contracts.Conversation{Gateway: kind, ID: channelID}
 	r.delivering.Add(1)
 	go func() {
 		defer r.delivering.Done()

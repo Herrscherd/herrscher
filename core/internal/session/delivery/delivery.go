@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
@@ -44,10 +45,19 @@ type Needs struct {
 	Audience *audience.Audience
 	Quiet    Quiet
 	Stamp    func(event contracts.Event) contracts.Event
+	Routing  func() noticeroute.Policy
 	Language func() i18n.Language
 	Spoken   func() i18n.Language
 	After    func(delay time.Duration) <-chan time.Time
 	Log      *slog.Logger
+}
+
+// Policy returns the notice routes in force now: every notice goes out when none is set.
+func (d *Delivery) Policy() noticeroute.Policy {
+	if d.needs.Routing == nil {
+		return noticeroute.Policy{}
+	}
+	return d.needs.Routing()
 }
 
 // Delivery is the way out of one session. It is safe for concurrent use.

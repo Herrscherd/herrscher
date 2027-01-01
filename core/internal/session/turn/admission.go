@@ -40,7 +40,7 @@ func (e *Engine) admit(ctx context.Context, item backlog.Item) (*course, bool) {
 }
 
 func (e *Engine) follow(event contracts.Event) *course {
-	e.needs.Voice.Answer(contracts.Conversation{})
+	e.needs.Voice.Unanswered()
 	event.SessionIncarnation = ""
 	event.TurnID = ""
 	if event.T == eventwire.EventPick {

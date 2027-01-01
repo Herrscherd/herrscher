@@ -285,6 +285,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	sessions.relief.oldest = options.usage.OldestDaySpend
 	go sessions.runDayRelief(ctx)
 	sessions.quiet = quietGateOf(store, time.Now, runAfter)
+	sessions.routes = store.NoticePolicy
 	sessions.ledger = operatorLedgerIn(partDir)
 	sessions.recalls = openMemoryRecalls(options.StatePath, log)
 	go sessions.recalls.Run(ctx)

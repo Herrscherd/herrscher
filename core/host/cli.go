@@ -237,7 +237,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	})
 	desk := newForgeDesk(sessions, options, hostState, seedCoord)
 	sessions.mentionReads = desk
-	announced := newGatewayNotices(sessions.gateways, sessions.notices).withQuiet(sessions.quiet)
+	announced := newGatewayNotices(sessions.gateways, sessions.notices).withQuiet(sessions.quiet).withRoutes(sessions.routes)
 	living := newLifecycleNeeds(sessions.messages, options.live.Get, newLifecycleDesk(ctx, lifecycleAssembly{
 		messages:   sessions.messages,
 		options:    options,

@@ -22,6 +22,7 @@ func (t *sessionTable) equip(needs driverNeeds) driverNeeds {
 	needs.messages = t.messages
 	needs.log = obs.Stderr(false)
 	needs.quiet = t.quiet
+	needs.routing = t.routes
 	needs.files = outfiles.NewBox(outfiles.Needs{Root: t.outboxRoot, MaxBytes: t.outboundMaxBytes, Log: slog.Default()})
 	needs.fileSenders = t.fileSenders
 	needs.keepsAccess = sessionKeepsAccess(t.store, needs.name)

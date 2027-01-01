@@ -17,6 +17,12 @@ const (
 	HostBotPresenceNotApplied  = "cli.host.bot.presence_not_applied"
 	HostBotPlace               = "cli.host.bot.place"
 	HostBotPlaceAlready        = "cli.host.bot.place_already"
+	HostBotDuoSet              = "cli.host.bot.duo_set"
+	HostBotDuoLine             = "cli.host.bot.duo_line"
+	HostBotDuoReviewer         = "cli.host.bot.duo_reviewer"
+	HostBotDuoNoReviewer       = "cli.host.bot.duo_no_reviewer"
+	HostBotDuoRequest          = "cli.host.bot.duo_request"
+	HostBotDuoPullRequest      = "cli.host.bot.duo_pull_request"
 	HostErrBotValue            = "cli.host.err.bot_value"
 	HostErrBotWhole            = "cli.host.err.bot_whole"
 	HostErrBotLine             = "cli.host.err.bot_line"
@@ -61,6 +67,7 @@ const (
 	CmdParamBotShowSession     = "cli.help.param.bot.set.show_session"
 	CmdParamBotUnknown         = "cli.help.param.bot.set.unknown"
 	CmdParamBotPlace           = "cli.help.param.bot.place.place"
+	CmdParamBotDuoWhen         = "cli.help.param.bot.duo.when"
 )
 
 func botKeys() map[Key][]string {
@@ -78,6 +85,13 @@ func botKeys() map[Key][]string {
 		HostBotPresenceNotApplied:  {ParamGateway},
 		HostBotPlace:               {ParamName, ParamChannels},
 		HostBotPlaceAlready:        {ParamName, ParamChannel},
+		HostBotDuoSet:              {ParamState},
+		HostBotDuoLine:             {ParamState},
+		HostBotDuoReviewer:         {ParamName},
+		HostBotDuoNoReviewer:       nil,
+		HostBotDuoRequest:          nil,
+		HostBotDuoPullRequest:      nil,
+		CmdParamBotDuoWhen:         nil,
 		HostErrBotValue:            {ParamField, ParamValue, ParamChoices},
 		HostErrBotWhole:            {ParamField, ParamValue},
 		HostErrBotLine:             {ParamField, ParamMax},

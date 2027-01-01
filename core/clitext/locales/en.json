@@ -17700,5 +17700,40 @@
     "id": "cli.help.param.bot.place.place",
     "description": "Help of the place operand of the command bot place",
     "other": "the name or the identifier of the conversation"
+  },
+  {
+    "id": "cli.host.bot.duo_set",
+    "description": "Reply of a host command, bot duo set the moment of the default reviewer",
+    "other": "duo set to {{.State}}"
+  },
+  {
+    "id": "cli.host.bot.duo_line",
+    "description": "Line of the listing of bots, the moment of the duo setting",
+    "other": "duo: {{.State}}"
+  },
+  {
+    "id": "cli.host.bot.duo_reviewer",
+    "description": "Line of the listing of bots, the default reviewer",
+    "other": "default reviewer: {{.Name}}"
+  },
+  {
+    "id": "cli.host.bot.duo_no_reviewer",
+    "description": "Line of the listing of bots, no default reviewer is set",
+    "other": "no default reviewer"
+  },
+  {
+    "id": "cli.host.bot.duo_request",
+    "description": "Moment of the duo setting, when the reviewer is asked for",
+    "other": "on request"
+  },
+  {
+    "id": "cli.host.bot.duo_pull_request",
+    "description": "Moment of the duo setting, before the pull request is opened",
+    "other": "before the pull request"
+  },
+  {
+    "id": "cli.help.param.bot.duo.when",
+    "description": "Help of the when operand of the command bot duo",
+    "other": "request, to ask the default reviewer, or pr, to have it read a session before its pull request"
   }
 ]

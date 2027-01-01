@@ -2,12 +2,13 @@ package agent
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/internal/atomicfile"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 // DuoMoment is when the default reviewer reads the work of a session: before its pull request is opened, or only when asked.
@@ -19,6 +20,9 @@ const (
 	// DuoPullRequest has the default reviewer read the work of a session before the session opens its pull request.
 	DuoPullRequest
 )
+
+// ErrDuoMoment is returned when a word is not one of DuoMomentWords.
+var ErrDuoMoment = errors.New("unknown duo moment")
 
 const (
 	duoWordRequest     = "request"
@@ -53,7 +57,7 @@ func ParseDuoMoment(text string) (DuoMoment, error) {
 	if word == duoWordPullRequest {
 		return DuoPullRequest, nil
 	}
-	return 0, &ProfileValueError{Field: duoFile, Value: text}
+	return 0, fmt.Errorf("%w: %q", ErrDuoMoment, text)
 }
 
 // Duo returns the duo moment of the host, DuoRequest when none is set.

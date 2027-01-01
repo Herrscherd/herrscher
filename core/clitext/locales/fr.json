@@ -17700,5 +17700,40 @@
     "id": "cli.help.param.bot.place.place",
     "description": "Aide de l'opérande salon de la commande bot place",
     "other": "le nom ou l'identifiant du salon"
+  },
+  {
+    "id": "cli.host.bot.duo_set",
+    "description": "Réponse d'une commande de l'hôte, bot duo règle le moment du relecteur par défaut",
+    "other": "duo réglé sur {{.State}}"
+  },
+  {
+    "id": "cli.host.bot.duo_line",
+    "description": "Ligne de la liste des bots, le moment du réglage duo",
+    "other": "duo : {{.State}}"
+  },
+  {
+    "id": "cli.host.bot.duo_reviewer",
+    "description": "Ligne de la liste des bots, le relecteur par défaut",
+    "other": "relecteur par défaut : {{.Name}}"
+  },
+  {
+    "id": "cli.host.bot.duo_no_reviewer",
+    "description": "Ligne de la liste des bots, aucun relecteur par défaut",
+    "other": "aucun relecteur par défaut"
+  },
+  {
+    "id": "cli.host.bot.duo_request",
+    "description": "Moment du réglage duo, quand le relecteur est demandé",
+    "other": "sur demande"
+  },
+  {
+    "id": "cli.host.bot.duo_pull_request",
+    "description": "Moment du réglage duo, avant l'ouverture de la pull request",
+    "other": "avant la pull request"
+  },
+  {
+    "id": "cli.help.param.bot.duo.when",
+    "description": "Aide de l'opérande when de la commande bot duo",
+    "other": "request, pour demander le relecteur par défaut, ou pr, pour qu'il lise une session avant sa pull request"
   }
 ]

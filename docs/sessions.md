@@ -1392,6 +1392,19 @@ message is let through and logged. A message is counted when it is accepted and
 given back when the send fails, so a failed send is not counted. A refused message
 is not counted.
 
+`herrscher bot place rin discord salon-general` makes `rin` answer in one more
+conversation on `discord`. The conversation is a channel name, a `#name`, a mention
+of the channel or its identifier, and the bot must be able to see and write there.
+The name is looked up on the platform and written to the agent's channels, the
+kept ones stay and the new one is added at the end. When the agent already answers
+in that conversation the command says so and writes nothing. An agent whose reply
+rule is `never` is refused: `herrscher agent set-reply rin channels` must come first.
+A conversation that is unknown, ambiguous or not visible to the bot is refused and
+nothing is written. When the platform does not answer, the command says so instead
+of calling the conversation missing. The bot's presence is refreshed once the
+conversation is written; when the refresh fails the conversation is kept and the
+answer says the presence was not updated.
+
 The same command sets the public face of the bot on its gateway: `--about TEXT`,
 `--nickname TEXT` and `--banner FILE`. A flag left out keeps what the platform has,
 an empty text clears it, and `--banner ""` removes the banner. A banner file is read

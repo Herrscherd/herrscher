@@ -25,6 +25,7 @@ const VerbBotToken = "token"
 
 const (
 	verbBotSet       = "set"
+	verbPlace        = "place"
 	paramGateway     = "gateway"
 	paramActive      = "active"
 	paramAnswers     = "answers-to"
@@ -32,6 +33,7 @@ const (
 	paramPerMin      = "per-minute"
 	paramDaily       = "daily"
 	paramShowSession = "show-session"
+	paramPlace       = "place"
 	paramUnknown     = "unknown"
 )
 
@@ -90,6 +92,10 @@ func (c commands) botFamily() (command.FamilyNode, error) {
 			Param(paramActivityText, clitext.CmdParamBotActivityText, false).
 			Param(paramShowSession, clitext.CmdParamBotShowSession, false).
 			Param(paramUnknown, clitext.CmdParamBotUnknown, false),
+		command.Leaf(cli.TreeName(verbPlace, &failures), contracts.EffectWrite, c.explained(c.placeBot)).Access(agentResource).
+			Param(paramName, clitext.CmdParamBotName, true).Operand().
+			Param(paramGateway, clitext.CmdParamBotGateway, true).Operand().
+			Param(paramPlace, clitext.CmdParamBotPlace, true).Operand(),
 		botTokenParams(command.Leaf(cli.TreeName(VerbBotToken, &failures), contracts.EffectAdmin, c.explained(c.tokenRefused)).Access(agentResource).Sessions(command.SessionNever).Stewards(command.SessionNever)),
 	)
 	return node, errors.Join(failures...)

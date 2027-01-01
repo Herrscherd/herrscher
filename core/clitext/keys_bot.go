@@ -15,6 +15,8 @@ const (
 	HostBotApproverOperator    = "cli.host.bot.approver_operator"
 	HostBotImageNotFollowed    = "cli.host.bot.image_not_followed"
 	HostBotPresenceNotApplied  = "cli.host.bot.presence_not_applied"
+	HostBotPlace               = "cli.host.bot.place"
+	HostBotPlaceAlready        = "cli.host.bot.place_already"
 	HostErrBotValue            = "cli.host.err.bot_value"
 	HostErrBotWhole            = "cli.host.err.bot_whole"
 	HostErrBotLine             = "cli.host.err.bot_line"
@@ -36,6 +38,12 @@ const (
 	HostErrBotTokenInvalid     = "cli.host.err.bot_token_invalid"
 	HostErrBotTokenOperands    = "cli.host.err.bot_token_operands"
 	HostErrBotTokenTerminal    = "cli.host.err.bot_token_terminal"
+	HostErrBotPlaceMissing     = "cli.host.err.bot_place_missing"
+	HostErrBotPlaceNoDesk      = "cli.host.err.bot_place_no_desk"
+	HostErrBotPlaceUnknown     = "cli.host.err.bot_place_unknown"
+	HostErrBotPlaceAmbiguous   = "cli.host.err.bot_place_ambiguous"
+	HostErrBotPlaceUnreachable = "cli.host.err.bot_place_unreachable"
+	HostErrBotPlaceNever       = "cli.host.err.bot_place_never"
 	CmdParamBotName            = "cli.help.param.bot.set.name"
 	CmdParamBotGateway         = "cli.help.param.bot.set.gateway"
 	CmdParamBotActive          = "cli.help.param.bot.set.active"
@@ -52,6 +60,7 @@ const (
 	CmdParamBotActivityText    = "cli.help.param.bot.set.activity_text"
 	CmdParamBotShowSession     = "cli.help.param.bot.set.show_session"
 	CmdParamBotUnknown         = "cli.help.param.bot.set.unknown"
+	CmdParamBotPlace           = "cli.help.param.bot.place.place"
 )
 
 func botKeys() map[Key][]string {
@@ -67,6 +76,8 @@ func botKeys() map[Key][]string {
 		HostBotApproverOperator:    nil,
 		HostBotImageNotFollowed:    {ParamGateway},
 		HostBotPresenceNotApplied:  {ParamGateway},
+		HostBotPlace:               {ParamName, ParamChannels},
+		HostBotPlaceAlready:        {ParamName, ParamChannel},
 		HostErrBotValue:            {ParamField, ParamValue, ParamChoices},
 		HostErrBotWhole:            {ParamField, ParamValue},
 		HostErrBotLine:             {ParamField, ParamMax},
@@ -88,6 +99,12 @@ func botKeys() map[Key][]string {
 		HostErrBotTokenInvalid:     nil,
 		HostErrBotTokenOperands:    nil,
 		HostErrBotTokenTerminal:    nil,
+		HostErrBotPlaceMissing:     nil,
+		HostErrBotPlaceNoDesk:      {ParamGateway},
+		HostErrBotPlaceUnknown:     {ParamChannel, ParamGateway},
+		HostErrBotPlaceAmbiguous:   {ParamChannel},
+		HostErrBotPlaceUnreachable: {ParamGateway},
+		HostErrBotPlaceNever:       {ParamName},
 		CmdParamBotName:            nil,
 		CmdParamBotGateway:         nil,
 		CmdParamBotActive:          {ParamChoices},
@@ -104,5 +121,6 @@ func botKeys() map[Key][]string {
 		CmdParamBotActivityText:    nil,
 		CmdParamBotShowSession:     {ParamChoices},
 		CmdParamBotUnknown:         {ParamChoices},
+		CmdParamBotPlace:           nil,
 	}
 }

@@ -32,6 +32,7 @@ const (
 	HostAgentSharedSoulCleared      = "cli.host.agent.shared_soul_cleared"
 	HostAgentRenamed                = "cli.host.agent.renamed"
 	HostAgentRenamedStale           = "cli.host.agent.renamed_stale"
+	HostAgentRenamedTrigger         = "cli.host.agent.renamed_trigger"
 	HostAgentDeleted                = "cli.host.agent.deleted"
 	HostAgentDeletedSessions        = "cli.host.agent.deleted_sessions"
 	HostAgentFieldSet               = "cli.host.agent.field_set"
@@ -308,6 +309,7 @@ func hostKeys() map[Key][]string {
 		HostAgentSharedSoulCleared:      {ParamName},
 		HostAgentRenamed:                {ParamName, ParamNewName},
 		HostAgentRenamedStale:           {ParamGateway},
+		HostAgentRenamedTrigger:         {ParamRepo, ParamName, ParamNewName},
 		HostAgentDeleted:                {ParamName},
 		HostAgentDeletedSessions:        {ParamName, ParamSessions},
 		HostAgentFieldSet:               {ParamName, ParamField},

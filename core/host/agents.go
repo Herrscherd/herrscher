@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/agentcmd"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -48,6 +49,8 @@ type agentHost struct {
 	deps       []Deps
 	memory     memorylink.Source
 	partDir    string
+	configPath string
+	families   func() []string
 	approvals  *approvaldesk.Desk
 	day        func(countSubscriptions bool) (float64, error)
 	mcpServers func(ctx context.Context, name string) agent.MCPSource
@@ -79,6 +82,8 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 			Tokens:              vaultTokens{},
 			LiveBots:            host,
 			Names:               host.store,
+			Connectors:          connectors.AgentRenamer{PartDir: host.partDir, Families: host.families},
+			IssueAgents:         issueTriggerAgents(host.messages, host.configPath),
 			Gateways:            func() []string { return host.gateways },
 			KnowsHost:           host.knowsHost,
 			FallbackVendor:      func(modelID string) (string, error) { return host.fallbackVendor(ctx, modelID) },
@@ -90,6 +95,20 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 			Log:                 operatorLogger(host.warnings),
 		}),
 	})
+}
+
+func issueTriggerAgents(messages *clitext.Messages, configPath string) func() (map[string]string, error) {
+	return func() (map[string]string, error) {
+		cfg, err := loadHubConfig(messages, configPath)
+		if err != nil {
+			return nil, err
+		}
+		agents := make(map[string]string, len(cfg.IssueTriggers))
+		for repo, trigger := range cfg.IssueTriggers {
+			agents[repo] = trigger.Agent
+		}
+		return agents, nil
+	}
 }
 
 func (h agentHost) orgKnown(org string) bool {

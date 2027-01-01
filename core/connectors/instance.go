@@ -39,6 +39,22 @@ func (i Instance) AccessOf(agent string) Access {
 	return i.Default
 }
 
+func (i Instance) renamedAgent(name, newName string) (Instance, bool) {
+	held, named := i.Agents[name]
+	_, taken := i.Agents[newName]
+	if !named && !taken {
+		return i, false
+	}
+	agents := maps.Clone(i.Agents)
+	delete(agents, name)
+	delete(agents, newName)
+	if named {
+		agents[newName] = held
+	}
+	i.Agents = agents
+	return i, true
+}
+
 // WithAccess is the instance with the access of one agent set, or the default when agent is AllAgents.
 func (i Instance) WithAccess(agent string, access Access) Instance {
 	if agent == AllAgents {

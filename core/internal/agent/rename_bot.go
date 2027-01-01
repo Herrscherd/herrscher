@@ -32,9 +32,10 @@ type AgentNames interface {
 	RenameAgent(name, newName string) error
 }
 
-// Renamed says what a rename left behind: Unsynced names the gateways whose live bot still answers to the old name.
+// Renamed says what a rename left behind: Unsynced names the gateways whose live bot still answers to the old name, and Triggers names the repositories whose issue trigger still names the old agent.
 type Renamed struct {
 	Unsynced []string
+	Triggers []string
 }
 
 type keyPair struct {
@@ -70,8 +71,50 @@ func (r *Roster) Rename(ctx context.Context, name, newName string) (Renamed, err
 	if err != nil {
 		return Renamed{}, r.restoreHome(ctx, name, newName, r.restoreTokens(ctx, moves, err))
 	}
+	err = r.renameConnectors(ctx, name, newName)
+	if err != nil {
+		return Renamed{}, r.restoreHome(ctx, name, newName, r.restoreTokens(ctx, moves, r.restoreNames(name, newName, err)))
+	}
 	r.needs.Voices.MoveTokens(moves)
-	return Renamed{Unsynced: r.renameLive(ctx, name, newName)}, nil
+	return Renamed{Unsynced: r.renameLive(ctx, name, newName), Triggers: r.staleTriggers(name)}, nil
+}
+
+func (r *Roster) renameConnectors(ctx context.Context, name, newName string) error {
+	if r.needs.Connectors == nil {
+		return nil
+	}
+	return r.needs.Connectors.RenameAgent(ctx, name, newName)
+}
+
+func (r *Roster) restoreNames(name, newName string, cause error) error {
+	if r.needs.Names == nil {
+		return cause
+	}
+	if err := r.needs.Names.RenameAgent(newName, name); err != nil {
+		return errors.Join(cause, fmt.Errorf("restore agent %s state: %w", name, err))
+	}
+	return cause
+}
+
+func (r *Roster) staleTriggers(name string) []string {
+	if r.needs.IssueAgents == nil {
+		return nil
+	}
+	agents, err := r.needs.IssueAgents()
+	if err != nil {
+		if r.needs.Log != nil {
+			r.needs.Log.Warn("issue triggers not read after a rename", "agent", name, "err", err)
+		}
+		return nil
+	}
+	var repos []string
+	for repo, agent := range agents {
+		if agent == name {
+			repos = append(repos, repo)
+		}
+	}
+	slices.Sort(repos)
+	return repos
 }
 
 func (r *Roster) renameNames(name, newName string) error {

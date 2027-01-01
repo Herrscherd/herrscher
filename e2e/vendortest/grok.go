@@ -91,10 +91,7 @@ type grokPlay struct {
 }
 
 func (v *vendor) grokTurn(streams Streams, resume, prompt string) (bool, error) {
-	if err := v.recordPrompt(prompt); err != nil {
-		return false, err
-	}
-	turn, err := v.nextTurn()
+	turn, err := v.takeTurn(prompt)
 	if err != nil {
 		return false, err
 	}

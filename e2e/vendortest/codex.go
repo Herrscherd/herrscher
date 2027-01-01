@@ -136,10 +136,7 @@ func (v *vendor) startTurn(out io.Writer, message rpcMessage) error {
 		return err
 	}
 	prompt := params.prompt()
-	if err := v.recordPrompt(prompt); err != nil {
-		return err
-	}
-	turn, err := v.nextTurn()
+	turn, err := v.takeTurn(prompt)
 	if err != nil {
 		return err
 	}

@@ -67,10 +67,7 @@ func (r *replay) answer(streams Streams, line []byte) (turnOutcome, error) {
 		return outcomeAnswered, writeJSON(streams.Out, servedModels(user.RequestID))
 	}
 	prompt := user.Message.Content
-	if err := r.record("prompt " + strconv.Quote(prompt)); err != nil {
-		return 0, err
-	}
-	turn, err := r.beginTurn()
+	turn, err := r.takeTurn(prompt)
 	if err != nil {
 		return 0, err
 	}
@@ -204,16 +201,13 @@ func (r *replay) oneShot(stdin io.Reader, out io.Writer, args []string) error {
 	if readErr != nil {
 		return readErr
 	}
-	if err := r.record("prompt " + strconv.Quote(prompt)); err != nil {
-		return err
-	}
 	if isAuthStatusProbe(args) {
-		return writeJSON(out, authStatus{LoggedIn: true})
+		return errors.Join(r.recordPrompt(prompt), writeJSON(out, authStatus{LoggedIn: true}))
 	}
 	if isHealthProbe(args) {
-		return writeJSON(out, r.result(echoPrefix+lastLine(prompt), prompt, 0))
+		return errors.Join(r.recordPrompt(prompt), writeJSON(out, r.result(echoPrefix+lastLine(prompt), prompt, 0)))
 	}
-	turn, err := r.beginTurn()
+	turn, err := r.takeTurn(prompt)
 	if err != nil {
 		return err
 	}
@@ -231,6 +225,18 @@ func oneShotReply(turn Turn, prompt string) string {
 		return echoPrefix + lastLine(prompt)
 	}
 	return strings.Join(texts, "\n\n")
+}
+
+func (r *replay) recordPrompt(prompt string) error {
+	return r.record("prompt " + strconv.Quote(prompt))
+}
+
+func (r *replay) takeTurn(prompt string) (Turn, error) {
+	turn, err := r.beginTurn()
+	if err != nil {
+		return Turn{}, err
+	}
+	return turn, r.recordPrompt(prompt)
 }
 
 func (r *replay) beginTurn() (Turn, error) {

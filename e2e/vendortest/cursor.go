@@ -66,10 +66,7 @@ type cursorResult struct {
 }
 
 func (v *vendor) cursorTurn(out io.Writer, resume, prompt string) error {
-	if err := v.recordPrompt(prompt); err != nil {
-		return err
-	}
-	turn, err := v.nextTurn()
+	turn, err := v.takeTurn(prompt)
 	if err != nil {
 		return err
 	}

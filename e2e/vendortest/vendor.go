@@ -36,8 +36,12 @@ func (v *vendor) recordPrompt(prompt string) error {
 	return v.record("prompt " + strconv.Quote(prompt))
 }
 
-func (v *vendor) nextTurn() (Turn, error) {
-	return nextTurnOf(v.script, v.files)
+func (v *vendor) takeTurn(prompt string) (Turn, error) {
+	turn, err := nextTurnOf(v.script, v.files)
+	if err != nil {
+		return Turn{}, err
+	}
+	return turn, v.recordPrompt(prompt)
 }
 
 type vendorReply struct {

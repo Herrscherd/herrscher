@@ -16,7 +16,7 @@ type RosterNeeds struct {
 	Voices              *Directory
 	Tokens              TokenVault
 	LiveBots            LiveBots
-	Names               AgentNames
+	Names               Names
 	Gateways            func() []string
 	KnowsHost           func(host string) bool
 	FallbackVendor      func(modelID string) (string, error)

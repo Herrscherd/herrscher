@@ -27,8 +27,8 @@ type LiveBots interface {
 	RenameLive(ctx context.Context, name, newName string) []string
 }
 
-// AgentNames renames an agent in the daemon state, so that its sessions, schedules and settings follow it. It saves once and keeps the state as it was when it fails.
-type AgentNames interface {
+// Names renames an agent in the daemon state, so that its sessions, schedules and settings follow it. It saves once and keeps the state as it was when it fails.
+type Names interface {
 	RenameAgent(name, newName string) error
 }
 
@@ -68,7 +68,7 @@ func (r *Roster) Rename(ctx context.Context, name, newName string) (Renamed, err
 	}
 	err = r.renameNames(name, newName)
 	if err != nil {
-		return Renamed{}, r.restoreHome(ctx, name, newName, r.restoreTokens(ctx, moves, err))
+		return Renamed{}, r.restoreHome(name, newName, r.restoreTokens(ctx, moves, err))
 	}
 	r.needs.Voices.MoveTokens(moves)
 	return Renamed{Unsynced: r.renameLive(ctx, name, newName)}, nil
@@ -81,7 +81,7 @@ func (r *Roster) renameNames(name, newName string) error {
 	return r.needs.Names.RenameAgent(name, newName)
 }
 
-func (r *Roster) restoreHome(ctx context.Context, name, newName string, cause error) error {
+func (r *Roster) restoreHome(name, newName string, cause error) error {
 	if err := r.needs.Store.Rename(newName, name); err != nil {
 		return errors.Join(cause, fmt.Errorf("restore agent %s home: %w", name, err))
 	}

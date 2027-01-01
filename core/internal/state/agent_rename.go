@@ -90,11 +90,11 @@ func renamedSchedules(schedules []schedule.Schedule, name, newName string) []sch
 	return renamed
 }
 
-func renamedAgentKey[T any](uses map[string][]T, name, newName string) map[string][]T {
+func renamedAgentKey[Use any](uses map[string][]Use, name, newName string) map[string][]Use {
 	if uses == nil {
 		return nil
 	}
-	renamed := make(map[string][]T, len(uses))
+	renamed := make(map[string][]Use, len(uses))
 	for agent, entries := range uses {
 		if agent != name && agent != newName {
 			renamed[agent] = entries

@@ -115,6 +115,7 @@ func TestTheDoorCountsOnlyTheMessagesABotAnswers(t *testing.T) {
 		{"a message from elsewhere than a chat", street{elsewhere: true}, false, 0},
 		{"a session without an agent", street{agentless: true}, false, 0},
 		{"an agent without a bot of its own", street{voiceless: true}, false, 0},
+		{"a hidden agent without a bot of its own", street{voiceless: true, hidden: true}, true, 0},
 		{"a rule that cannot be read", street{rule: open, ruleErr: errUnread}, true, 0},
 		{"a linked person", street{rule: open}, false, 1},
 		{"the operator past the daily cap", street{rule: bots.Rule{Active: true, Daily: 1}, spent: 1, isOperator: true}, false, 1},

@@ -131,7 +131,7 @@ func (d *Door) judge(ctx context.Context, session, gatewayKind string) (judgment
 		return judgment{}, false, nil
 	}
 	agentName := d.needs.AgentOf(session)
-	if agentName == "" || !d.needs.Voices.HasToken(gatewayKind, agentName) {
+	if agentName == "" {
 		return judgment{}, false, nil
 	}
 	people := d.needs.People()
@@ -141,6 +141,9 @@ func (d *Door) judge(ctx context.Context, session, gatewayKind string) (judgment
 	}
 	if !d.needs.Visible(agentName, principal) {
 		return judgment{}, true, gateway.ErrStaySilent
+	}
+	if !d.needs.Voices.HasToken(gatewayKind, agentName) {
+		return judgment{}, false, nil
 	}
 	rule, err := d.needs.Rules.BotRule(agentName, gatewayKind)
 	if err != nil {

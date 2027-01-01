@@ -2,9 +2,11 @@ package host
 
 import (
 	"slices"
+	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/internal/access/admission"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/botdoor"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -38,7 +40,63 @@ func newBotDoor(door *frontDoor, needs hubNeeds) *botdoor.Door {
 
 func botOwnsSession(store *state.State, sessionName, agentName, kind string) bool {
 	session, found := store.FindSession(sessionName)
-	return found && session.Agent == agentName && slices.Contains(session.Gateways, kind)
+	return found && ownsBot(&session, agentName, kind)
+}
+
+func ownsBot(session *state.Session, agentName, kind string) bool {
+	return session.Agent == agentName && slices.Contains(session.Gateways, kind)
+}
+
+func runningSessionOf(store *state.State, sessions *sessionTable) agent.RunningSession {
+	if store == nil || sessions == nil {
+		return nil
+	}
+	return func(agentName, kind string) (string, bool) {
+		return runningDesignation(store.SnapshotSessions(), agentName, kind, sessions.turnStart)
+	}
+}
+
+func (t *sessionTable) turnStart(name string) (time.Time, bool) {
+	if !t.Working(name) {
+		return time.Time{}, false
+	}
+	return t.TurnStartedAt(name)
+}
+
+func runningDesignation(sessions []state.Session, agentName, kind string, turnStart func(name string) (time.Time, bool)) (string, bool) {
+	var chosen *state.Session
+	var chosenAt time.Time
+	for index := range sessions {
+		session := &sessions[index]
+		if !ownsBot(session, agentName, kind) {
+			continue
+		}
+		started, running := turnStart(session.Name)
+		if !running {
+			continue
+		}
+		if chosen == nil || startsBefore(started, session.Name, chosenAt, chosen.Name) {
+			chosen, chosenAt = session, started
+		}
+	}
+	if chosen == nil {
+		return "", false
+	}
+	return designationOf(chosen), true
+}
+
+func startsBefore(started time.Time, name string, otherStarted time.Time, otherName string) bool {
+	if !started.Equal(otherStarted) {
+		return started.Before(otherStarted)
+	}
+	return name < otherName
+}
+
+func designationOf(session *state.Session) string {
+	if session.Title != "" {
+		return session.Title
+	}
+	return session.Name
 }
 
 func botPending(store *state.State, approvals *approvaldesk.Desk, agentName, kind string) int {

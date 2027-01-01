@@ -1404,6 +1404,14 @@ the platform apply the change at once; when it does not answer, the rule is kept
 reply says that the gateway applies it later. `bot show` reports the stored settings as
 `presence.status`, `presence.activity` and `presence.activityText`.
 
+`--show-session on` adds to the activity text the title of the session running for the agent
+(its name when it has no title), as `activity text · title`, and follows the change when the
+running turn starts, ends or another session takes over. `--show-session off`, the default, keeps the
+activity text alone. Shown on the bot, the title becomes visible to everyone who sees the bot,
+so only switch it on when that is wanted. The setting needs an activity, and `--activity ""` is refused
+while it is on; both can be given in one command. When no session runs, the bot shows its activity
+text alone. `bot show` reports it as `presence.showsSession`, and the running session as `presence.session`.
+
 `herrscher agent soul history <name> --json` returns the versions of the persona
 as `[{"soul","createdAt"}]`, the newest first. Each `set-soul` that changes the
 persona keeps the version it replaces, up to 50 versions per agent (the oldest

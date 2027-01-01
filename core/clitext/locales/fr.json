@@ -17242,6 +17242,11 @@
     "other": "texte affiché après l'activité, une ligne courte ; une activité seule ou un texte seul n'affiche rien"
   },
   {
+    "id": "cli.help.param.bot.set.show_session",
+    "description": "Aide du paramètre --show-session de la commande bot set",
+    "other": "{{.Choices}} ; on affiche le titre de la session en cours de l'agent après le texte de l'activité, et ce titre devient alors visible de tous ceux qui voient le bot ; off n'affiche que le texte de l'activité"
+  },
+  {
     "id": "cli.host.bot.image_not_followed",
     "description": "Ligne de réponse, passerelle dont l'image du bot n'a pas suivi",
     "other": "image du bot non mise à jour sur {{.Gateway}}"
@@ -17280,6 +17285,11 @@
     "id": "cli.host.err.bot_image_read",
     "description": "Réponse d'une commande de l'hôte, err bot image read",
     "other": "l'image de l'agent ne peut pas être lue, l'image du bot reste inchangée"
+  },
+  {
+    "id": "cli.host.err.bot_session_activity",
+    "description": "Réponse d'une commande de l'hôte, err bot session activity",
+    "other": "la session affichée sur le bot a besoin d'une activité : donne --activity, ou retire --show-session"
   },
   {
     "id": "cli.host.bot.set",
@@ -17324,7 +17334,7 @@
   {
     "id": "cli.host.err.bot_nothing",
     "description": "Réponse d'une commande de l'hôte, rien à régler",
-    "other": "rien à régler : donne --active, --answers-to, --hourly, --per-minute, --daily, --about, --nickname, --banner ou --inherit-image"
+    "other": "rien à régler : donne --active, --answers-to, --hourly, --per-minute, --daily, --about, --nickname, --banner, --inherit-image ou --show-session"
   },
   {
     "id": "cli.host.err.bot_whole",

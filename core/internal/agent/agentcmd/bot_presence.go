@@ -155,3 +155,40 @@ func (c commands) refreshBot(ctx context.Context, name, kind string) bool {
 	slog.Warn("bot not refreshed", "agent", name, "gateway", kind, "err", err)
 	return false
 }
+
+type sessionSwitch struct {
+	given bool
+	on    bool
+}
+
+func sessionSwitchOf(input command.Input) (sessionSwitch, error) {
+	text, given := input.Lookup(paramShowSession)
+	if !given {
+		return sessionSwitch{}, nil
+	}
+	on, err := bots.ParseSwitch(paramShowSession, text)
+	if err != nil {
+		return sessionSwitch{}, err
+	}
+	return sessionSwitch{given: true, on: on}, nil
+}
+
+func (s sessionSwitch) shows() bool {
+	return s.given && s.on
+}
+
+func (s sessionSwitch) change() botRuleChange {
+	return func(rule *bots.Rule) { rule.ShowSession = s.on }
+}
+
+func (c commands) checkSessionShown(ctx context.Context, name, kind string) error {
+	desk, hasDesk := c.deskOf(kind)
+	if !hasDesk {
+		return c.failure(errNoBotDesk, clitext.HostErrBotNoDesk, clitext.Params{clitext.ParamGateway: kind})
+	}
+	_, err := c.readStanding(ctx, desk, name)
+	if errors.Is(err, gateway.ErrNoOwnBot) {
+		return c.failure(err, clitext.HostErrBotNoOwnBot, clitext.Params{clitext.ParamName: name, clitext.ParamGateway: kind})
+	}
+	return nil
+}

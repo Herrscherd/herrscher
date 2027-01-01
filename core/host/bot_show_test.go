@@ -20,7 +20,7 @@ func TestBotCredentialMasksTheTokenAndNeverHoldsTheSecret(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	store := agent.NewStore(filepath.Join(t.TempDir(), "agents"))
 	environ := []string{agent.BotTokenKey(backendfixture.Kind, "rin") + "=" + showToken}
-	host := agentHost{voices: agent.NewDirectory(store, environ, slog.New(slog.DiscardHandler))}
+	host := agentHost{voices: agent.NewDirectory(store, environ, slog.New(slog.DiscardHandler), nil)}
 	held, ok := host.botCredential(t.Context(), "rin", backendfixture.Kind)
 	if !ok {
 		t.Fatal("the held token is not seen")
@@ -39,7 +39,7 @@ func TestBotCredentialMasksTheTokenAndNeverHoldsTheSecret(t *testing.T) {
 func TestBotCredentialIsAbsentForAnAgentWithoutToken(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	store := agent.NewStore(filepath.Join(t.TempDir(), "agents"))
-	host := agentHost{voices: agent.NewDirectory(store, nil, slog.New(slog.DiscardHandler))}
+	host := agentHost{voices: agent.NewDirectory(store, nil, slog.New(slog.DiscardHandler), nil)}
 	if _, ok := host.botCredential(t.Context(), "rin", backendfixture.Kind); ok {
 		t.Fatal("a token is reported for an agent without one")
 	}
@@ -63,7 +63,7 @@ func TestBotCredentialNamesTheVaultOnlyForTheTokenItHolds(t *testing.T) {
 				t.Fatal(err)
 			}
 			store := agent.NewStore(filepath.Join(t.TempDir(), "agents"))
-			host := agentHost{voices: agent.NewDirectory(store, []string{key + "=" + showToken}, slog.New(slog.DiscardHandler))}
+			host := agentHost{voices: agent.NewDirectory(store, []string{key + "=" + showToken}, slog.New(slog.DiscardHandler), nil)}
 			held, ok := host.botCredential(t.Context(), "rin", backendfixture.Kind)
 			if !ok || held.Vault != tc.vault {
 				t.Fatalf("held = %v, vault = %v, want %v", ok, held.Vault, tc.vault)

@@ -44,7 +44,7 @@ func botHub(t *testing.T, withToken bool, sessions ...state.Session) (*hub, *age
 	if err := mountSessionFamily(reg, send); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, hubNeeds{store: authzState(t, all, nil), reg: reg, agents: store, voices: agent.NewDirectory(store, environ, nil), partDir: t.TempDir()})
+	h := testHub(t, hubNeeds{store: authzState(t, all, nil), reg: reg, agents: store, voices: agent.NewDirectory(store, environ, nil, nil), partDir: t.TempDir()})
 	return h, store
 }
 

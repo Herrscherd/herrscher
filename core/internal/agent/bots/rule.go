@@ -20,6 +20,8 @@ const (
 	triggerMention = "mentions"
 	triggerReply   = "replies"
 	triggerPrivate = "private"
+	sessionJoint   = " · "
+	ellipsis       = "…"
 )
 
 // MaxActivityTextRunes is the longest activity text a bot shows, in runes.
@@ -70,6 +72,7 @@ type Rule struct {
 	Status       string   `json:"status"`
 	Activity     string   `json:"activity"`
 	ActivityText string   `json:"activityText"`
+	ShowSession  bool     `json:"showSession"`
 }
 
 // Unlimited is the rule without its limits, the one that applies to the operator.
@@ -78,9 +81,43 @@ func (r Rule) Unlimited() Rule {
 	return r
 }
 
-// Presence is what the bot shows next to its name; an empty field keeps the default of the platform.
-func (r Rule) Presence() gateway.BotPresence {
-	return gateway.BotPresence{Status: r.Status, Activity: r.Activity, Text: r.ActivityText}
+// Presence is what the bot shows next to its name, where session is the designation of the session running for the agent, or empty when none runs; an empty field keeps the default of the platform.
+func (r Rule) Presence(session string) gateway.BotPresence {
+	return gateway.BotPresence{Status: r.Status, Activity: r.Activity, Text: r.ShownText(session)}
+}
+
+// ShownText is the activity text the bot shows: the set text, followed by the session designation when the rule shows the session and one runs.
+func (r Rule) ShownText(session string) string {
+	if !r.ShowSession {
+		return r.ActivityText
+	}
+	return ComposeActivityText(r.ActivityText, session)
+}
+
+// SessionNeedsActivity reports whether the rule shows a session without an activity, which the platform would not display.
+func (r Rule) SessionNeedsActivity() bool {
+	return r.ShowSession && r.Activity == ""
+}
+
+// ComposeActivityText joins the set text and the designation of a running session, one line cut to MaxActivityTextRunes runes with an ellipsis; an empty designation leaves the set text alone.
+func ComposeActivityText(set, session string) string {
+	designation := strings.Join(strings.Fields(session), " ")
+	if designation == "" {
+		return set
+	}
+	text := designation
+	if set != "" {
+		text = set + sessionJoint + designation
+	}
+	return truncateRunes(text, MaxActivityTextRunes)
+}
+
+func truncateRunes(text string, limit int) string {
+	if utf8.RuneCountInString(text) <= limit {
+		return text
+	}
+	kept := []rune(text)[:limit-1]
+	return strings.TrimRight(string(kept), " ") + ellipsis
 }
 
 // Capped reports whether the rule holds a daily spending cap.

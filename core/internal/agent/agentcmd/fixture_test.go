@@ -53,6 +53,7 @@ type desk struct {
 	plugin   func(ctx context.Context, args []string) (contracts.Result, error)
 	platform gateway.BotDesk
 	held     *agentcmd.BotCredential
+	session  string
 }
 
 type fakeDrafter struct {
@@ -78,18 +79,19 @@ func newDesk(t *testing.T, tokenHolders ...string) *desk {
 		reg:      cli.NewRegistry(clitext.NewMessages()),
 		root:     root,
 		store:    store,
-		voices:   agent.NewDirectory(store, environ, slog.New(slog.DiscardHandler)),
 		sessions: make(map[string][]string),
 		drafter:  &fakeDrafter{},
 		lang:     i18n.English,
 	}
+	opened.voices = agent.NewDirectory(store, environ, slog.New(slog.DiscardHandler), opened.runningSession)
 	err := agentcmd.Mount(opened.reg, agentcmd.Needs{
-		Messages:   clitext.NewMessages(),
-		Language:   func() i18n.Language { return opened.lang },
-		Plugin:     opened.invoke,
-		BotPending: func(string, string) int { return pendingApprovals },
-		Soul:       opened.drafter,
-		BotWait:    testBotWait,
+		Messages:       clitext.NewMessages(),
+		Language:       func() i18n.Language { return opened.lang },
+		Plugin:         opened.invoke,
+		BotPending:     func(string, string) int { return pendingApprovals },
+		Soul:           opened.drafter,
+		BotWait:        testBotWait,
+		RunningSession: opened.runningSession,
 		BotDesk: func(string) (gateway.BotDesk, bool) {
 			return opened.platform, opened.platform != nil
 		},
@@ -119,6 +121,10 @@ func newDesk(t *testing.T, tokenHolders ...string) *desk {
 		t.Fatal(err)
 	}
 	return opened
+}
+
+func (d *desk) runningSession(string, string) (string, bool) {
+	return d.session, d.session != ""
 }
 
 func deskWithRin(t *testing.T, tokenHolders ...string) *desk {

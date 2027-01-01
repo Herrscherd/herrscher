@@ -20,16 +20,20 @@ import (
 const BotFamily = "bot"
 
 const (
-	verbBotSet   = "set"
-	paramGateway = "gateway"
-	paramActive  = "active"
-	paramAnswers = "answers-to"
-	paramHourly  = "hourly"
-	paramPerMin  = "per-minute"
-	paramDaily   = "daily"
+	verbBotSet       = "set"
+	paramGateway     = "gateway"
+	paramActive      = "active"
+	paramAnswers     = "answers-to"
+	paramHourly      = "hourly"
+	paramPerMin      = "per-minute"
+	paramDaily       = "daily"
+	paramShowSession = "show-session"
 )
 
-var errNothingToSet = localized.NewSentinel(clitext.HostErrBotNothing, "nothing to set")
+var (
+	errNothingToSet         = localized.NewSentinel(clitext.HostErrBotNothing, "nothing to set")
+	errSessionNeedsActivity = localized.NewSentinel(clitext.HostErrBotSessionActivity, "a session shown on the bot needs an activity")
+)
 
 type botRuleChange func(rule *bots.Rule)
 
@@ -75,7 +79,8 @@ func (c commands) botFamily() (command.FamilyNode, error) {
 			Param(paramInheritImage, clitext.CmdParamBotInheritImage, false).
 			Param(paramStatus, clitext.CmdParamBotStatus, false).
 			Param(paramActivity, clitext.CmdParamBotActivity, false).
-			Param(paramActivityText, clitext.CmdParamBotActivityText, false),
+			Param(paramActivityText, clitext.CmdParamBotActivityText, false).
+			Param(paramShowSession, clitext.CmdParamBotShowSession, false),
 	)
 	return node, errors.Join(failures...)
 }
@@ -169,11 +174,20 @@ func (c commands) setBot(ctx context.Context, input command.Input) (contracts.Re
 	if err := c.Agents.KnownBotGateway(gateway); err != nil {
 		return contracts.Result{}, c.botRefused(err)
 	}
-	if _, err := c.Agents.BotRule(name, gateway); err != nil {
+	current, err := c.Agents.BotRule(name, gateway)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if _, err := applyChanges(current, plan.changes); err != nil {
 		return contracts.Result{}, err
 	}
 	if err := c.checkPresence(ctx, name, gateway, plan.presence); err != nil {
 		return contracts.Result{}, err
+	}
+	if plan.session.shows() {
+		if err := c.checkSessionShown(ctx, name, gateway); err != nil {
+			return contracts.Result{}, err
+		}
 	}
 	if err := c.pushBotProfile(ctx, name, gateway, plan.profile); err != nil {
 		return contracts.Result{}, err
@@ -190,6 +204,7 @@ type botPlan struct {
 	changes  []botRuleChange
 	profile  botProfileInput
 	presence presenceInput
+	session  sessionSwitch
 	active   bool
 }
 
@@ -212,8 +227,15 @@ func planBot(input command.Input) (botPlan, error) {
 	if presence.touched() {
 		changes = append(changes, presence.change())
 	}
+	session, err := sessionSwitchOf(input)
+	if err != nil {
+		return botPlan{}, err
+	}
+	if session.given {
+		changes = append(changes, session.change())
+	}
 	_, active := input.Lookup(paramActive)
-	return botPlan{changes: changes, profile: profile, presence: presence, active: active}, nil
+	return botPlan{changes: changes, profile: profile, presence: presence, session: session, active: active}, nil
 }
 
 func (p botPlan) empty() bool {
@@ -221,7 +243,7 @@ func (p botPlan) empty() bool {
 }
 
 func (p botPlan) refreshes() bool {
-	return p.active || p.presence.touched()
+	return p.active || p.presence.touched() || p.session.given
 }
 
 func (c commands) botSaid(ctx context.Context, name, kind string, refresh bool) contracts.Result {
@@ -232,13 +254,24 @@ func (c commands) botSaid(ctx context.Context, name, kind string, refresh bool) 
 	return contracts.DataResult(strings.Join(lines, "\n"))
 }
 
+func applyChanges(rule bots.Rule, changes []botRuleChange) (bots.Rule, error) {
+	for _, change := range changes {
+		change(&rule)
+	}
+	if rule.SessionNeedsActivity() {
+		return bots.Rule{}, errSessionNeedsActivity
+	}
+	return rule, nil
+}
+
 func (c commands) applyBotRule(name, gateway string, changes []botRuleChange) error {
-	rule, err := c.Agents.BotRule(name, gateway)
+	current, err := c.Agents.BotRule(name, gateway)
 	if err != nil {
 		return err
 	}
-	for _, change := range changes {
-		change(&rule)
+	rule, err := applyChanges(current, changes)
+	if err != nil {
+		return err
 	}
 	if err := c.Agents.SetBotRule(name, gateway, rule); err != nil {
 		return c.botRefused(err)

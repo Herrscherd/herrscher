@@ -18,11 +18,12 @@ const voiceCacheTTL = 5 * time.Second
 // reply rules and channels are reread from disk when the cache is older than its
 // time to live.
 type Directory struct {
-	store  *Store
-	tokens map[string]string
-	log    *slog.Logger
-	now    func() time.Time
-	ttl    time.Duration
+	store   *Store
+	tokens  map[string]string
+	log     *slog.Logger
+	now     func() time.Time
+	ttl     time.Duration
+	running RunningSession
 
 	mu       sync.Mutex
 	loaded   bool
@@ -30,6 +31,21 @@ type Directory struct {
 	rules    []voiceRule
 	bots     map[string]botSnapshot
 	warned   map[string]bool
+}
+
+// RunningSession gives the designation of the session that runs for an agent on a gateway kind, and whether one runs. It is read at each listing, never cached.
+type RunningSession func(agentName, gatewayKind string) (designation string, running bool)
+
+// Designation is the designation of the session running for an agent on a gateway kind, or empty when none runs or none is known.
+func (running RunningSession) Designation(agentName, gatewayKind string) string {
+	if running == nil {
+		return ""
+	}
+	designation, found := running(agentName, gatewayKind)
+	if !found {
+		return ""
+	}
+	return designation
 }
 
 type voiceRule struct {
@@ -45,19 +61,19 @@ type botSnapshot struct {
 
 // NewDirectory builds the directory of store. environ is the environment of the
 // daemon, as os.Environ returns it: only the entries naming a bot token are kept.
-// A nil log uses the default logger.
-func NewDirectory(store *Store, environ []string, log *slog.Logger) *Directory {
+func NewDirectory(store *Store, environ []string, log *slog.Logger, running RunningSession) *Directory {
 	if log == nil {
 		log = slog.Default()
 	}
 	return &Directory{
-		store:  store,
-		tokens: tokensOf(environ),
-		log:    log,
-		now:    time.Now,
-		ttl:    voiceCacheTTL,
-		bots:   make(map[string]botSnapshot),
-		warned: make(map[string]bool),
+		store:   store,
+		tokens:  tokensOf(environ),
+		log:     log,
+		now:     time.Now,
+		ttl:     voiceCacheTTL,
+		running: running,
+		bots:    make(map[string]botSnapshot),
+		warned:  make(map[string]bool),
 	}
 }
 
@@ -79,6 +95,34 @@ func (d *Directory) AgentVoices(gatewayKind string) []gateway.AgentVoice {
 	if d == nil {
 		return nil
 	}
+	voices, _ := d.composedVoices(gatewayKind)
+	return voices
+}
+
+// SessionVoices lists the voices of the agents whose rule shows the session
+// running for them and whose bot is not paused, with the presence text composed
+// from the session that runs now.
+func (d *Directory) SessionVoices(gatewayKind string) []gateway.AgentVoice {
+	if d == nil {
+		return nil
+	}
+	voices, botRules := d.composedVoices(gatewayKind)
+	return slices.DeleteFunc(voices, func(voice gateway.AgentVoice) bool {
+		bot := botRules[voice.Agent]
+		return voice.Paused || !bot.ShowSession
+	})
+}
+
+func (d *Directory) composedVoices(gatewayKind string) ([]gateway.AgentVoice, map[string]bots.Rule) {
+	voices, botRules := d.voicesLocked(gatewayKind)
+	for index := range voices {
+		voices[index].Presence = botRules[voices[index].Agent].Presence(d.running.Designation(voices[index].Agent, gatewayKind))
+	}
+	slices.SortFunc(voices, func(a, b gateway.AgentVoice) int { return strings.Compare(a.Agent, b.Agent) })
+	return voices, botRules
+}
+
+func (d *Directory) voicesLocked(gatewayKind string) ([]gateway.AgentVoice, map[string]bots.Rule) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	rules := d.currentLocked()
@@ -93,11 +137,9 @@ func (d *Directory) AgentVoices(gatewayKind string) []gateway.AgentVoice {
 			Channels: channelsOn(gatewayKind, rule.channels),
 			Paused:   !bot.Active,
 			Ignores:  bot.Ignores(),
-			Presence: bot.Presence(),
 		})
 	}
-	slices.SortFunc(voices, func(a, b gateway.AgentVoice) int { return strings.Compare(a.Agent, b.Agent) })
-	return voices
+	return voices, botRules
 }
 
 // InvalidateVoices makes the next read reload the rules from disk.

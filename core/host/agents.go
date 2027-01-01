@@ -41,6 +41,7 @@ type agentHost struct {
 	store      *state.State
 	agents     *agent.Store
 	voices     *agent.Directory
+	running    agent.RunningSession
 	models     *modelcatalog.Discovery
 	gateways   []string
 	deps       []Deps
@@ -53,14 +54,15 @@ type agentHost struct {
 
 func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 	return agentcmd.Mount(reg, agentcmd.Needs{
-		Messages:      host.messages,
-		Language:      host.lang,
-		Memories:      host.memoriesOf,
-		BotPending:    host.botPending,
-		BotDesk:       func(kind string) (gateway.BotDesk, bool) { return botDeskOf(host.deps, kind) },
-		BotCredential: host.botCredential,
-		BotWait:       botStandingWait,
-		Plugin:        reg.Dispatch,
+		Messages:       host.messages,
+		Language:       host.lang,
+		Memories:       host.memoriesOf,
+		BotPending:     host.botPending,
+		BotDesk:        func(kind string) (gateway.BotDesk, bool) { return botDeskOf(host.deps, kind) },
+		BotCredential:  host.botCredential,
+		BotWait:        botStandingWait,
+		RunningSession: host.running,
+		Plugin:         reg.Dispatch,
 		Soul: soulDrafter{
 			turns:   singleturn.New(singleturn.Needs{Backends: plugin.Default.Backends, Getenv: os.Getenv}),
 			store:   host.store,

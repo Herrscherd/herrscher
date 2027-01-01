@@ -363,6 +363,8 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		},
 	})
 	defer deps.announced.Wait()
+	stopPresence := startFleetWatches(ctx, newSessionPresence(gws, store, deps.voices, log))
+	defer stopPresence()
 	forges, err := deps.connectors.families.ForgeConnections(ctx)
 	if err != nil {
 		log.Warn("forge connections unavailable", "err", err)

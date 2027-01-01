@@ -162,7 +162,7 @@ func newHostEngines(ctx context.Context, assembled registryAssembly) *hostEngine
 		}),
 		placer: placer,
 		agents: agents,
-		voices: agent.NewDirectory(agents, os.Environ(), log),
+		voices: agent.NewDirectory(agents, os.Environ(), log, runningSessionOf(hostState, sessions)),
 		folds:  folds,
 		asked:  asked,
 		lifecycle: newLifecycleNeeds(messages, lang, newLifecycleDesk(ctx, lifecycleAssembly{

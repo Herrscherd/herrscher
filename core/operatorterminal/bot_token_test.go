@@ -52,7 +52,7 @@ func tokenKeeper(t *testing.T, agents fakeAgents, reader *tokenReader) BotTokenK
 	return BotTokenKeeper{
 		Messages:  clitext.NewMessages(),
 		Language:  i18n.English,
-		Gateways:  []string{"discord"},
+		Gateways:  []string{"chat"},
 		Agents:    agents,
 		Variables: settings.NewVariables(settings.Places{File: func() string { return "" }, Vault: func() string { return dir }}),
 		Read:      reader.read,
@@ -88,14 +88,14 @@ func storedTokens(t *testing.T) []string {
 func TestBotTokenKeepsTheTokenUnderItsEnvName(t *testing.T) {
 	reader := &tokenReader{value: " " + fakeToken + " ", typed: true}
 	keeper := tokenKeeper(t, arborAgents(), reader)
-	reply, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "arbor", Gateway: "discord"})
+	reply, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "arbor", Gateway: "chat"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(reply, fakeToken) {
 		t.Fatalf("the reply shows the token: %q", reply)
 	}
-	if stored := storedToken(t, "DISCORD_BOT_TOKEN_ARBOR"); stored != fakeToken {
+	if stored := storedToken(t, "CHAT_BOT_TOKEN_ARBOR"); stored != fakeToken {
 		t.Fatalf("stored %q, want the trimmed token", stored)
 	}
 }
@@ -105,7 +105,7 @@ func TestBotTokenRefusesBeforeAskingWhenTheAgentIsUnknown(t *testing.T) {
 	keeper := tokenKeeper(t, arborAgents(), reader)
 	keeper.Language = i18n.French
 	unknown := &agent.NotFoundError{Name: "ghost"}
-	_, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "ghost", Gateway: "discord"})
+	_, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "ghost", Gateway: "chat"})
 	if !errors.As(err, &unknown) {
 		t.Fatalf("err = %v, want an unknown agent", err)
 	}
@@ -120,7 +120,7 @@ func TestBotTokenRefusesBeforeAskingWhenTheAgentIsUnknown(t *testing.T) {
 func TestBotTokenRefusesBeforeAskingWhenTheGatewayIsUnknown(t *testing.T) {
 	reader := &tokenReader{value: fakeToken, typed: true}
 	keeper := tokenKeeper(t, arborAgents(), reader)
-	if _, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "arbor", Gateway: "telegram"}); err == nil {
+	if _, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "arbor", Gateway: "relay"}); err == nil {
 		t.Fatal("an unknown gateway was accepted")
 	}
 	if reader.asked {
@@ -132,7 +132,7 @@ func TestBotTokenRefusesASharedKeyBeforeAsking(t *testing.T) {
 	agents := fakeAgents{"my-agent": {Name: "my-agent"}, "my_agent": {Name: "my_agent"}}
 	reader := &tokenReader{value: fakeToken, typed: true}
 	keeper := tokenKeeper(t, agents, reader)
-	_, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "my-agent", Gateway: "discord"})
+	_, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "my-agent", Gateway: "chat"})
 	if err == nil {
 		t.Fatal("a shared token key was accepted")
 	}
@@ -148,7 +148,7 @@ func TestBotTokenRefusesUnsafeTokensWithoutWriting(t *testing.T) {
 	for _, raw := range []string{"", "   ", "tok en", "tok\x07en"} {
 		reader := &tokenReader{value: raw, typed: true}
 		keeper := tokenKeeper(t, arborAgents(), reader)
-		_, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "arbor", Gateway: "discord"})
+		_, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "arbor", Gateway: "chat"})
 		if err == nil {
 			t.Fatalf("the token %q was accepted", raw)
 		}
@@ -164,7 +164,7 @@ func TestBotTokenRefusesUnsafeTokensWithoutWriting(t *testing.T) {
 func TestBotTokenRefusesWhenNoTerminalTypesIt(t *testing.T) {
 	reader := &tokenReader{value: "", typed: false}
 	keeper := tokenKeeper(t, arborAgents(), reader)
-	if _, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "arbor", Gateway: "discord"}); err == nil {
+	if _, err := keeper.Keep(context.Background(), agentcmd.TerminalToken{Name: "arbor", Gateway: "chat"}); err == nil {
 		t.Fatal("a token not typed at a terminal was accepted")
 	}
 	if names := storedTokens(t); len(names) != 0 {
@@ -175,7 +175,7 @@ func TestBotTokenRefusesWhenNoTerminalTypesIt(t *testing.T) {
 func TestBotTokenReplacesATokenAlreadyKept(t *testing.T) {
 	reader := &tokenReader{value: "tok-before", typed: true}
 	keeper := tokenKeeper(t, arborAgents(), reader)
-	request := agentcmd.TerminalToken{Name: "arbor", Gateway: "discord"}
+	request := agentcmd.TerminalToken{Name: "arbor", Gateway: "chat"}
 	if _, err := keeper.Keep(context.Background(), request); err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestBotTokenReplacesATokenAlreadyKept(t *testing.T) {
 	if _, err := keeper.Keep(context.Background(), request); err != nil {
 		t.Fatal(err)
 	}
-	if stored := storedToken(t, "DISCORD_BOT_TOKEN_ARBOR"); stored != fakeToken {
+	if stored := storedToken(t, "CHAT_BOT_TOKEN_ARBOR"); stored != fakeToken {
 		t.Fatalf("stored %q, want the token typed last", stored)
 	}
 }
@@ -191,9 +191,9 @@ func TestBotTokenReplacesATokenAlreadyKept(t *testing.T) {
 func TestParseTerminalTokenRefusesAnExtraOperandWithoutEchoingIt(t *testing.T) {
 	messages := clitext.NewMessages()
 	for _, args := range [][]string{
-		{"arbor", "discord", fakeToken},
-		{"arbor", "discord", "--token=" + fakeToken},
-		{"--token=" + fakeToken, "arbor", "discord"},
+		{"arbor", "chat", fakeToken},
+		{"arbor", "chat", "--token=" + fakeToken},
+		{"--token=" + fakeToken, "arbor", "chat"},
 		{"arbor"},
 		{},
 	} {
@@ -208,17 +208,17 @@ func TestParseTerminalTokenRefusesAnExtraOperandWithoutEchoingIt(t *testing.T) {
 }
 
 func TestParseTerminalTokenReadsTheAgentAndGateway(t *testing.T) {
-	request, err := agentcmd.ParseTerminalToken(clitext.NewMessages(), []string{"Arbor", "discord"})
+	request, err := agentcmd.ParseTerminalToken(clitext.NewMessages(), []string{"Arbor", "chat"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if request != (agentcmd.TerminalToken{Name: "arbor", Gateway: "discord"}) {
+	if request != (agentcmd.TerminalToken{Name: "arbor", Gateway: "chat"}) {
 		t.Fatalf("got %+v", request)
 	}
 }
 
 func TestIsBotTokenOnlyForTheTokenVerb(t *testing.T) {
-	if !IsBotToken("bot", []string{"token", "arbor", "discord"}) {
+	if !IsBotToken("bot", []string{"token", "arbor", "chat"}) {
 		t.Fatal("bot token is not recognised")
 	}
 	if IsBotToken("bot", []string{"set", "arbor"}) || IsBotToken("connector", []string{"token"}) {

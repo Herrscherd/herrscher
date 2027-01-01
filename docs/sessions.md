@@ -1359,17 +1359,21 @@ bounded to five seconds; a slow or failing platform gives the daemon facts with
 daemon facts only, with no error. A field the daemon does not know is left out, not
 guessed. The sensitive waits are not read yet.
 
-The roles come from the platform standing: `access.roles` lists the platform roles the
-groups of the bot give to a person (`member`, `viewer`), and `access.rolesScope` says in
-words what each one may do. A group the role map does not name, or that maps to no role
-(`owner`, `operator`), is left out. Both fields are omitted when no group is linked, when
-the platform cannot be read, or when the role map cannot be read. They are changed with
-`herrscher role map add <group> <role>` and `herrscher role map remove <group>`.
-`access.approvers` lists the people who answer the approvals of the bot, as
-`{"name","scope"}` entries, owners first, then by name. `scope` is `owner` when they answer
-every request, and `operator` when they answer the requests that name them or name no one, except
-those only the owner may answer. The list does not depend on the gateway, and it is omitted
-when the people cannot be read. Roles of people are changed with `herrscher role grant`.
+`access.roles` lists, by name, the groups of the platform (the roles of a server, for
+instance) that the role map links to `member` or `viewer`, and `access.rolesScope` says
+in the language of the caller what those groups open. A group that is not in the role
+map is left out, and so is a mapped group the gateway does not name. Both fields are
+omitted when no group is linked, or when the platform or the role map cannot be read.
+They are changed with `herrscher role map add <group> <role>` and
+`herrscher role map remove <group>`.
+
+`access.approvers` lists the people who may answer approval requests, as
+`{"name","scope"}` entries, owners first, then by name. `scope` is a sentence in the
+language of the caller: an owner answers every request, an operator answers their own
+and those naming no one, except those only the owner may answer. The list is the same
+on every gateway. An identity that holds a role but belongs to no person is not listed.
+The field is omitted when the people cannot be read. The role of a person is changed
+with `herrscher role grant`.
 
 `herrscher bot set rin discord --active off` sets how `rin` answers on `discord`.
 It takes `--active on|off`, `--answers-to mentions,replies,private` (empty answers

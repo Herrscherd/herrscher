@@ -17328,23 +17328,23 @@
   },
   {
     "id": "cli.host.bot.roles_member",
-    "description": "Mot de bot show : les rôles de la plateforme membre, ce qu'ils font",
+    "description": "Mot de bot show : ce que peuvent faire les groupes de la plateforme reliés au rôle membre",
     "other": "sessions et commandes"
   },
   {
     "id": "cli.host.bot.roles_viewer",
-    "description": "Mot de bot show : les rôles de la plateforme lecteur, ce qu'ils font",
+    "description": "Mot de bot show : ce que peuvent faire les groupes de la plateforme reliés au rôle lecteur",
     "other": "lecture seule"
   },
   {
     "id": "cli.host.bot.approver_owner",
-    "description": "Mot de bot show : la portée d'un propriétaire qui répond aux approbations",
+    "description": "Mot de bot show : les demandes d'approbation auxquelles un propriétaire peut répondre",
     "other": "toutes les demandes"
   },
   {
     "id": "cli.host.bot.approver_operator",
-    "description": "Mot de bot show : la portée d'un opérateur qui répond aux approbations",
-    "other": "ses demandes et celles de personne, sauf celles réservées au propriétaire"
+    "description": "Mot de bot show : les demandes d'approbation auxquelles un opérateur peut répondre",
+    "other": "ses demandes et celles qui ne nomment personne, sauf celles réservées au propriétaire"
   },
   {
     "id": "cli.host.err.bot_value",

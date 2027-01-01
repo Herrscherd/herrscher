@@ -59,10 +59,15 @@ func TestApproversOfAPersonWithAnOwnerIdentityIsOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, approver := range approvers {
-		if approver.Person == "sam" && approver.Holder != authz.Human(authz.RoleOwner) {
+		if approver.Person != "sam" {
+			continue
+		}
+		if approver.Holder != authz.Human(authz.RoleOwner) {
 			t.Fatalf("sam = %+v, want the owner", approver)
 		}
+		return
 	}
+	t.Fatal("sam is not listed")
 }
 
 func TestAMemberAndAViewerAnswerNothing(t *testing.T) {

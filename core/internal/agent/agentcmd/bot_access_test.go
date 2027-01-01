@@ -15,7 +15,7 @@ const (
 	memberScope   = "sessions and commands"
 	viewerScope   = "read only"
 	ownerScope    = "every request"
-	operatorScope = "their own requests and those of nobody, except those only the owner may answer"
+	operatorScope = "their own requests and those naming no one, except those only the owner may answer"
 	opsName       = "Ops"
 	readersName   = "Readers"
 )
@@ -37,7 +37,10 @@ func accessOf(t *testing.T, opened *desk) map[string]any {
 
 func textsOf(t *testing.T, value any) []string {
 	t.Helper()
-	items, _ := value.([]any)
+	items, isList := value.([]any)
+	if !isList {
+		t.Fatalf("%v is not a list", value)
+	}
 	texts := make([]string, 0, len(items))
 	for _, item := range items {
 		text, isText := item.(string)
@@ -51,7 +54,11 @@ func textsOf(t *testing.T, value any) []string {
 
 func approversOf(t *testing.T, opened *desk) []map[string]any {
 	t.Helper()
-	items, _ := accessOf(t, opened)["approvers"].([]any)
+	listed := accessOf(t, opened)["approvers"]
+	items, isList := listed.([]any)
+	if !isList {
+		t.Fatalf("approvers = %v, want a list", listed)
+	}
 	approvers := make([]map[string]any, 0, len(items))
 	for _, item := range items {
 		approver, isObject := item.(map[string]any)

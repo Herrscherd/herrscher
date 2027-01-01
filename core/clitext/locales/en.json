@@ -17328,23 +17328,23 @@
   },
   {
     "id": "cli.host.bot.roles_member",
-    "description": "Word of bot show: the platform roles of the members, what they run",
+    "description": "Word of bot show: what the platform groups mapped to the member role may do",
     "other": "sessions and commands"
   },
   {
     "id": "cli.host.bot.roles_viewer",
-    "description": "Word of bot show: the platform roles of the viewers, what they run",
+    "description": "Word of bot show: what the platform groups mapped to the viewer role may do",
     "other": "read only"
   },
   {
     "id": "cli.host.bot.approver_owner",
-    "description": "Word of bot show: the scope of an owner who answers approvals",
+    "description": "Word of bot show: the approval requests an owner may answer",
     "other": "every request"
   },
   {
     "id": "cli.host.bot.approver_operator",
-    "description": "Word of bot show: the scope of an operator who answers approvals",
-    "other": "their own requests and those of nobody, except those only the owner may answer"
+    "description": "Word of bot show: the approval requests an operator may answer",
+    "other": "their own requests and those naming no one, except those only the owner may answer"
   },
   {
     "id": "cli.host.err.bot_value",

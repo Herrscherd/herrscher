@@ -23,7 +23,10 @@ type storingOpener struct {
 	store *state.State
 }
 
-func (o storingOpener) Create(_ context.Context, spec gateway.CreateSession) (contracts.Result, error) {
+func (o storingOpener) Create(ctx context.Context, spec gateway.CreateSession) (contracts.Result, error) {
+	if opener := authz.PrincipalFrom(ctx).ID; opener != authz.LocalPrincipal {
+		return contracts.Result{}, errors.New("the session is opened as " + opener + ", want the local operator")
+	}
 	return contracts.Result{}, o.store.AddSessionInSlot(state.Session{Name: spec.Name, Agent: spec.Agent, Person: authz.LocalPersonID}, nil)
 }
 

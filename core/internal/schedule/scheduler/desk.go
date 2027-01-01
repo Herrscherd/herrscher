@@ -62,7 +62,7 @@ func (d *Desk) SessionLive(name string) bool {
 
 // Add stores a new schedule created now by principal, who must be able to write the project it reaches.
 func (d *Desk) Add(principal authz.Principal, sched schedule.Schedule, now time.Time) error {
-	if err := d.checkNew(sched, now); err != nil {
+	if err := schedule.Validate(sched, now); err != nil {
 		return err
 	}
 	project, err := d.projectOf(sched)
@@ -124,10 +124,6 @@ func (d *Desk) Fire(ctx context.Context, principal authz.Principal, name string)
 	return d.needs.Fire(ctx, name)
 }
 
-func (d *Desk) checkNew(sched schedule.Schedule, now time.Time) error {
-	return schedule.Validate(sched, now)
-}
-
 func (d *Desk) requireNamedAgent(principal authz.Principal, name string) error {
 	sched, found := named(d.All(), name)
 	if !found {
@@ -141,7 +137,7 @@ func (d *Desk) requireNamedAgent(principal authz.Principal, name string) error {
 }
 
 func (d *Desk) requireAgent(actor authz.Actor, agentName string) error {
-	if agentName == "" || actor.Principal == authz.LocalPrincipal {
+	if agentName == "" {
 		return nil
 	}
 	return d.needs.RequireAgent(actor.Person, agentName)

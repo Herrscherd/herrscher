@@ -139,18 +139,15 @@ func TestFireRefusesAScheduleWhoseAgentIsHiddenFromThePerson(t *testing.T) {
 	}
 }
 
-func TestTheLocalOperatorIsNotAskedAboutAgentVisibility(t *testing.T) {
-	book := &deskBook{rows: []schedule.Schedule{scoutDigest()}}
+func TestTheLocalOperatorCannotScheduleAnAgentThatIsRefused(t *testing.T) {
+	book := &deskBook{}
 	refusal := &agentRefusal{refusedPerson: authz.LocalPersonID}
-	desk := deskWith(book, refusal)
-	if err := desk.Add(authz.Principal{ID: authz.LocalPrincipal}, scoutDigest(), mkHostTime(t, "2026-08-25 09:00")); err != nil {
-		t.Fatalf("Add for the operator gave %v, want nil", err)
+	err := deskWith(book, refusal).Add(authz.Principal{ID: authz.LocalPrincipal}, scoutDigest(), mkHostTime(t, "2026-08-25 09:00"))
+	if !errors.Is(err, errHidden) {
+		t.Fatalf("Add gave %v, want the refusal of the agent", err)
 	}
-	if err := desk.Resume(authz.Principal{ID: authz.LocalPrincipal}, "digest", mkHostTime(t, "2026-08-25 09:00")); err != nil {
-		t.Fatalf("Resume for the operator gave %v, want nil", err)
-	}
-	if len(refusal.asked) != 0 {
-		t.Fatalf("the operator was checked against %v, want no check", refusal.asked)
+	if len(book.added) != 0 {
+		t.Fatalf("Add stored %d schedules, want none", len(book.added))
 	}
 }
 

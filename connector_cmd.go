@@ -7,9 +7,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"unicode"
-
-	"golang.org/x/term"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/command"
@@ -178,19 +175,13 @@ func (r *connectorAdd) takeSettings(messages *clitext.Messages, lang i18n.Langua
 		case value == "" && setting.Required:
 			return renderError(messages, lang, errConnectorSetting, clitext.ConnectorSettingMissing, clitext.Params{clitext.ParamKind: r.kind.Name, clitext.ParamFamily: family, clitext.ParamName: setting.Key})
 		case value == "":
-		case !safeSettingValue(value):
+		case !operatorterminal.SafeValue(value):
 			return renderError(messages, lang, errConnectorSetting, clitext.ConnectorSettingValue, clitext.Params{clitext.ParamName: setting.Key})
 		default:
 			r.settings[setting.Key] = value
 		}
 	}
 	return nil
-}
-
-func safeSettingValue(value string) bool {
-	return !strings.ContainsFunc(value, func(char rune) bool {
-		return unicode.IsSpace(char) || unicode.IsControl(char)
-	})
 }
 
 func (r *connectorAdd) instance() connectors.Instance {
@@ -296,7 +287,7 @@ func askSecret(messages *clitext.Messages, lang i18n.Language, setting connector
 	}
 	translator := messages.For(lang)
 	prompt := translator.Text(clitext.ConnectorPrompt, clitext.Params{clitext.ParamHelp: translator.Text(clitext.ExternalKey(setting.Help), nil)})
-	secret, typed, err := typedWithoutEcho(prompt)
+	secret, typed, err := operatorterminal.ReadHidden(prompt)
 	if err != nil {
 		return "", err
 	}
@@ -304,19 +295,4 @@ func askSecret(messages *clitext.Messages, lang i18n.Language, setting connector
 		return "", renderError(messages, lang, errConnectorSecret, clitext.ConnectorSecretMissing, clitext.Params{clitext.ParamName: "--" + connectorcmd.SecretEnvParam(setting.Key)})
 	}
 	return secret, nil
-}
-
-func typedWithoutEcho(prompt string) (string, bool, error) {
-	stdin := int(os.Stdin.Fd())
-	if !term.IsTerminal(stdin) {
-		return "", false, nil
-	}
-	if err := emitf(os.Stderr, "%s", prompt); err != nil {
-		return "", false, err
-	}
-	typed, readErr := term.ReadPassword(stdin)
-	if err := errors.Join(readErr, emitf(os.Stderr, "\n")); err != nil {
-		return "", false, err
-	}
-	return strings.TrimSpace(string(typed)), true, nil
 }

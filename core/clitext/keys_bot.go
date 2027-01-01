@@ -25,6 +25,14 @@ const (
 	HostErrBotNoImage          = "cli.host.err.bot_no_image"
 	HostErrBotImageRead        = "cli.host.err.bot_image_read"
 	HostErrBotSessionActivity  = "cli.host.err.bot_session_activity"
+	HostBotTokenPrompt         = "cli.host.bot.token_prompt"
+	HostBotTokenKept           = "cli.host.bot.token_kept"
+	HostBotTokenShadowed       = "cli.host.bot.token_shadowed"
+	HostErrBotTokenShared      = "cli.host.err.bot_token_shared"
+	HostErrBotTokenNoTerminal  = "cli.host.err.bot_token_no_terminal"
+	HostErrBotTokenInvalid     = "cli.host.err.bot_token_invalid"
+	HostErrBotTokenOperands    = "cli.host.err.bot_token_operands"
+	HostErrBotTokenTerminal    = "cli.host.err.bot_token_terminal"
 	CmdParamBotName            = "cli.help.param.bot.set.name"
 	CmdParamBotGateway         = "cli.help.param.bot.set.gateway"
 	CmdParamBotActive          = "cli.help.param.bot.set.active"
@@ -66,6 +74,14 @@ func botKeys() map[Key][]string {
 		HostErrBotNoImage:          nil,
 		HostErrBotImageRead:        nil,
 		HostErrBotSessionActivity:  nil,
+		HostBotTokenPrompt:         {ParamName, ParamGateway},
+		HostBotTokenKept:           {ParamName, ParamGateway, ParamKey},
+		HostBotTokenShadowed:       {ParamKey},
+		HostErrBotTokenShared:      {ParamKey, ParamChoices},
+		HostErrBotTokenNoTerminal:  nil,
+		HostErrBotTokenInvalid:     nil,
+		HostErrBotTokenOperands:    nil,
+		HostErrBotTokenTerminal:    nil,
 		CmdParamBotName:            nil,
 		CmdParamBotGateway:         nil,
 		CmdParamBotActive:          {ParamChoices},

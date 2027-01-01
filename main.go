@@ -293,6 +293,9 @@ func runWorktree(ctx context.Context, layout host.RuntimeLayout, messages *clite
 }
 
 func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, cmd string, args []string) error {
+	if operatorterminal.IsBotToken(cmd, args) && os.Getenv(envx.CommandSocketVar) == "" {
+		return runBotToken(ctx, messages, args[1:])
+	}
 	if handler, ok := verbHandlers()[cmd]; ok {
 		return handler(ctx, layout, messages, args)
 	}

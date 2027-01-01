@@ -21,6 +21,7 @@ type Needs struct {
 	Gateways []plugin.GatewaySet
 	Announce func(session string, notice contracts.Notice)
 	Holds    func(notice contracts.Notice) bool
+	Enabled  func(kind string) bool
 	Routes   func() noticeroute.Policy
 	Log      *slog.Logger
 }
@@ -66,6 +67,9 @@ func (t *Teller) Notify(ctx context.Context, session string, under home.Ref, gat
 }
 
 func (t *Teller) admits(notice contracts.Notice, surface string) bool {
+	if t.needs.Enabled != nil && !t.needs.Enabled(surface) {
+		return false
+	}
 	return t.needs.Routes == nil || t.needs.Routes().Admits(notice, surface)
 }
 

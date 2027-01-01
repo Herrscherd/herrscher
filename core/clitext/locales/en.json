@@ -17229,7 +17229,7 @@
   {
     "id": "cli.usage.gateway.verbs",
     "description": "Usage line: the gateway verbs",
-    "other": "chat gateways and the defaults of new sessions: list, defaults, place"
+    "other": "chat gateways and the defaults of new sessions: list, defaults, place, set"
   },
   {
     "id": "cli.help.cmd.gateway.list",
@@ -17265,6 +17265,21 @@
     "id": "cli.help.param.gateway.place.turns",
     "description": "Help of the parameter gateway place --turns",
     "other": "on to send the end and stop notices of a turn to this salon, off to cut them"
+  },
+  {
+    "id": "cli.help.cmd.gateway.set",
+    "description": "Help of the command gateway set",
+    "other": "switch a chat gateway on or off: a switched-off gateway sends and receives nothing, and the change takes effect without a restart"
+  },
+  {
+    "id": "cli.help.param.gateway.set.name",
+    "description": "Help of the parameter gateway set --name",
+    "other": "the chat gateway to switch, named as gateway list names it"
+  },
+  {
+    "id": "cli.help.param.gateway.set.enabled",
+    "description": "Help of the parameter gateway set --enabled",
+    "other": "on to switch the gateway on, off to switch it off"
   },
   {
     "id": "cli.help.cmd.gateway.defaults",
@@ -17350,6 +17365,11 @@
     "id": "cli.host.fault.place_nothing",
     "description": "Refusal of the command gateway place given with no stream flag",
     "other": "give at least one of --messages, --approvals, --turns: nothing to change"
+  },
+  {
+    "id": "cli.host.fault.gateway_set_value",
+    "description": "Refusal of the command gateway set with a value that is neither on nor off, Value and Allowed",
+    "other": "value {{.Value}} is not a switch: allowed values are {{.Allowed}}; nothing was changed"
   },
   {
     "id": "cli.host.fault.place_value",

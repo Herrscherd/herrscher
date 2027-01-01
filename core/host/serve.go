@@ -249,7 +249,7 @@ func allReleased(released ...<-chan struct{}) <-chan struct{} {
 func bindSessionControl(gws []Deps, hubCore *hub) {
 	for _, g := range gws {
 		if rcv, ok := g.Gateway.(gateway.SessionControlReceiver); ok {
-			rcv.BindSessionControl(hubCore)
+			rcv.BindSessionControl(switchedControl{SessionControl: hubCore, kind: g.Gateway.Manifest().Kind, store: hubCore.st})
 		}
 	}
 }

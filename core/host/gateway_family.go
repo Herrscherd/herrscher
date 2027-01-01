@@ -28,6 +28,9 @@ const (
 	verbGatewayList   = "list"
 	verbDefaults      = "defaults"
 	verbPlace         = "place"
+	verbSet           = "set"
+	paramSetName      = "name"
+	paramSetEnabled   = "enabled"
 	paramSurfaces     = "surfaces"
 	paramAsk          = "ask"
 	paramPlaceGateway = "gateway"
@@ -101,6 +104,9 @@ func (f gatewayFamily) node() (command.FamilyNode, error) {
 			ValueParam(string(noticeroute.StreamMessages), clitext.CmdParamGatewayPlaceMessages, false).
 			ValueParam(string(noticeroute.StreamApprovals), clitext.CmdParamGatewayPlaceApprovals, false).
 			ValueParam(string(noticeroute.StreamTurns), clitext.CmdParamGatewayPlaceTurns, false),
+		command.Leaf(name(verbSet), contracts.EffectAdmin, f.setRun).Role(contracts.RoleOperator).Access(defaultsResource).
+			ValueParam(paramSetName, clitext.CmdParamGatewaySetName, true).
+			ValueParam(paramSetEnabled, clitext.CmdParamGatewaySetEnabled, true),
 	).Sessions(command.SessionNever).Stewards(command.SessionNever)
 	if len(failures) > 0 {
 		return command.FamilyNode{}, errors.Join(failures...)
@@ -167,6 +173,27 @@ func (f gatewayFamily) placeRun(ctx context.Context, input command.Input) (contr
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	listing, err := f.listing(ctx)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(listing), nil
+}
+
+func (f gatewayFamily) setRun(ctx context.Context, input command.Input) (contracts.Result, error) {
+	kind := input.Get(paramSetName)
+	plugged := kindsOf(f.sessions.gateways)
+	if !slices.Contains(plugged, kind) {
+		return contracts.Result{}, f.refuse(clitext.HostFaultGatewayUnknown, clitext.Params{clitext.ParamValue: kind, clitext.ParamAllowed: joinNames(plugged)})
+	}
+	value := input.Get(paramSetEnabled)
+	if value != placeOn && value != placeOff {
+		return contracts.Result{}, f.refuse(clitext.HostFaultGatewaySetValue, clitext.Params{clitext.ParamValue: value, clitext.ParamAllowed: placeOn + surfaceSeparator + placeOff})
+	}
+	if err := f.store.ChangeGatewayEnabled(kind, value == placeOn); err != nil {
+		return contracts.Result{}, err
+	}
+	f.sessions.rebindAll(f.store)
 	listing, err := f.listing(ctx)
 	if err != nil {
 		return contracts.Result{}, err
@@ -254,7 +281,7 @@ func (f gatewayFamily) listing(ctx context.Context) (gatewayListing, error) {
 			continue
 		}
 		manifest := dep.Gateway.Manifest()
-		row := gatewayRow{Name: manifest.Kind, DisplayName: manifest.DisplayName, Enabled: true, Places: f.placesOf(manifest.Kind, policy, operator, person)}
+		row := gatewayRow{Name: manifest.Kind, DisplayName: manifest.DisplayName, Enabled: f.store.GatewayEnabled(manifest.Kind), Places: f.placesOf(manifest.Kind, policy, operator, person)}
 		if operator {
 			row.Token = f.tokenOf(ctx, manifest.Kind)
 		}

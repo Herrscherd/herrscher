@@ -14,7 +14,7 @@ const postLimit = 2000
 // gateway of the room no longer follows the session. A room without a gateway
 // has nothing to show: it is not a refusal.
 func (a *Audience) Emit(ctx context.Context, room Room, event contracts.Event) bool {
-	if a.Released(room.Kind()) {
+	if a.Released(room.Kind()) || !a.Open(room.Kind()) {
 		return false
 	}
 	conversation := a.Conversation(room)

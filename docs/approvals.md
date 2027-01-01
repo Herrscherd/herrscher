@@ -315,6 +315,16 @@ a cut salon gets neither. A message written from a cut salon still reaches that 
 whole turn it starts, and the event routes of `notice route` still apply on top of the cuts.
 The cuts are stored with the quiet hours and read at each send.
 
+`gateway set --name G --enabled on|off` switches a whole gateway off or back on. Only the
+operator may run it. An unknown gateway or a value other than `on` or `off` is refused, and
+nothing is written. A switched-off gateway sends nothing (replies, chunks, notices, approval
+asks, files, launch messages, notices held by the quiet hours, operator posts) and accepts
+nothing (session messages, commands, buttons). The switch takes effect at once, without a
+restart. Messages written while the gateway is off are not replayed when it is switched back
+on: they are dropped, not queued. Pending approvals stay visible in the app and the terminal.
+New sessions do not bind to a switched-off gateway, and a session whose defaults are all
+switched off binds no gateway. `gateway list --json` reports `enabled` for each gateway.
+
 During the window the daemon holds every notice it would send to a gateway. The
 rule is checked at each send: the account notices of new sessions, the project and
 turn notices of a session, the backend and compaction notices, the events that

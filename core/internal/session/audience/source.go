@@ -28,7 +28,7 @@ func (a *Audience) Sources() []Source {
 	var sources []Source
 	for index := range a.rooms {
 		room := &a.rooms[index]
-		if room.Reader == nil {
+		if room.Reader == nil || !a.openLocked(room.Kind()) {
 			continue
 		}
 		feed := a.feedLocked(room)

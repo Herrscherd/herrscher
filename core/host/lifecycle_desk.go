@@ -117,6 +117,6 @@ func (c sessionClaims) Start(session string) (func(), bool) {
 
 func defaultGatewaysOf(assembly lifecycleAssembly) func() []string {
 	return func() []string {
-		return surfacesForNewSession(assembly.store, assembly.options.DefaultGateways, kindsOf(assembly.sessions.gateways))
+		return switchedOnSurfaces(assembly.store, surfacesForNewSession(assembly.store, assembly.options.DefaultGateways, kindsOf(assembly.sessions.gateways)))
 	}
 }

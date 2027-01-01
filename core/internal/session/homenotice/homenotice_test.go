@@ -66,6 +66,7 @@ func (g *stalledGateway) Notify(ctx context.Context, _ contracts.Conversation, _
 type bench struct {
 	running   []plugin.GatewaySet
 	holds     func(contracts.Notice) bool
+	enabled   func(string) bool
 	routes    func() noticeroute.Policy
 	announced []string
 	log       strings.Builder
@@ -76,6 +77,7 @@ func (b *bench) teller() *homenotice.Teller {
 		Gateways: b.running,
 		Announce: func(session string, _ contracts.Notice) { b.announced = append(b.announced, session) },
 		Holds:    b.holds,
+		Enabled:  b.enabled,
 		Routes:   b.routes,
 		Log:      slog.New(slog.NewTextHandler(&b.log, nil)),
 	})
@@ -153,6 +155,15 @@ func TestACutNoticeIsStillAnnouncedButNotShownOnItsGateway(t *testing.T) {
 	chat := gatewayCalled("chat")
 	policy := noticeroute.Policy{}.With(noticeroute.Quota, "chat", false)
 	desk := bench{running: []plugin.GatewaySet{{Gateway: chat, Admin: channels{}}}, routes: func() noticeroute.Policy { return policy }}
+	desk.tell(t.Context(), forum())
+	if len(chat.shown) != 0 || len(desk.announced) != 1 {
+		t.Fatalf("shown %d, announced %d, want the notice announced only", len(chat.shown), len(desk.announced))
+	}
+}
+
+func TestASwitchedOffGatewayShowsNoNotice(t *testing.T) {
+	chat := gatewayCalled("chat")
+	desk := bench{running: []plugin.GatewaySet{{Gateway: chat, Admin: channels{}}}, enabled: func(string) bool { return false }}
 	desk.tell(t.Context(), forum())
 	if len(chat.shown) != 0 || len(desk.announced) != 1 {
 		t.Fatalf("shown %d, announced %d, want the notice announced only", len(chat.shown), len(desk.announced))

@@ -180,6 +180,8 @@ func (d *Directory) HeldGateways(agent string) []string {
 	if d == nil {
 		return nil
 	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	suffix := botInfix + envSegment(agent)
 	var kinds []string
 	for key := range d.tokens {
@@ -189,6 +191,35 @@ func (d *Directory) HeldGateways(agent string) []string {
 	}
 	slices.Sort(kinds)
 	return kinds
+}
+
+func (d *Directory) envValue(key string) (string, bool) {
+	if d == nil {
+		return "", false
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	value, found := d.tokens[key]
+	return value, found
+}
+
+// MoveTokens follows the moves of bot tokens made in the vault: a token of the daemon environment moves to its new key, and the rules are reread at the next listing.
+func (d *Directory) MoveTokens(moves []KeyMove) {
+	if d == nil {
+		return
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for _, move := range moves {
+		secret, held := d.tokens[move.From]
+		if !held {
+			continue
+		}
+		delete(d.tokens, move.From)
+		d.tokens[move.To] = secret
+	}
+	d.loaded = false
+	d.bots = make(map[string]botSnapshot)
 }
 
 func (d *Directory) tokenLocked(gatewayKind, agent string, rules []voiceRule) gateway.BotToken {

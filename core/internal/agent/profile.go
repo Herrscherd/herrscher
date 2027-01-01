@@ -45,29 +45,45 @@ func (e *ProfileValueError) Error() string {
 	return fmt.Sprintf("invalid %s %q", e.Field, e.Value)
 }
 
+// CheckRename reports why the agent called name cannot take newName, and nothing when it can.
+func (s *Store) CheckRename(name, newName string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, _, err := s.renameHomes(name, newName)
+	return err
+}
+
 // Rename moves the home of an existing agent to newName.
 func (s *Store) Rename(name, newName string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	oldHome, err := s.home(name)
+	oldHome, newHome, err := s.renameHomes(name, newName)
 	if err != nil {
 		return err
-	}
-	if !validateName(newName) {
-		return &InvalidNameError{Name: newName}
-	}
-	newHome := filepath.Join(s.root, newName)
-	_, statErr := os.Lstat(newHome)
-	if statErr == nil {
-		return &ExistsError{Name: newName}
-	}
-	if !errors.Is(statErr, fs.ErrNotExist) {
-		return fmt.Errorf("inspect agent %s: %w", newName, statErr)
 	}
 	if err = os.Rename(oldHome, newHome); err != nil {
 		return fmt.Errorf("rename agent %s: %w", name, err)
 	}
 	return s.retargetDefaultsLocked(name, newName)
+}
+
+func (s *Store) renameHomes(name, newName string) (string, string, error) {
+	oldHome, err := s.home(name)
+	if err != nil {
+		return "", "", err
+	}
+	if !validateName(newName) {
+		return "", "", &InvalidNameError{Name: newName}
+	}
+	newHome := filepath.Join(s.root, newName)
+	_, statErr := os.Lstat(newHome)
+	if statErr == nil {
+		return "", "", &ExistsError{Name: newName}
+	}
+	if !errors.Is(statErr, fs.ErrNotExist) {
+		return "", "", fmt.Errorf("inspect agent %s: %w", newName, statErr)
+	}
+	return oldHome, newHome, nil
 }
 
 // Delete removes the home of an existing agent with everything in it.

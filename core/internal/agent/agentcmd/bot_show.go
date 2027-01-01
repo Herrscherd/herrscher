@@ -15,7 +15,6 @@ import (
 )
 
 const (
-	botShowWait      = 5 * time.Second
 	botStoreVault    = "vault"
 	botUnknownIgnore = "ignore"
 )
@@ -181,7 +180,7 @@ func (c commands) readPlatform(ctx context.Context, name, kind string, view *bot
 	if !hasDesk {
 		return
 	}
-	bounded, cancel := context.WithTimeout(ctx, botShowWait)
+	bounded, cancel := context.WithTimeout(ctx, c.BotWait)
 	defer cancel()
 	standing, err := desk.BotStanding(bounded, name, c.Language())
 	if errors.Is(err, gateway.ErrNoOwnBot) {

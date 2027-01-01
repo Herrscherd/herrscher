@@ -14,12 +14,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent/agentcmd"
 )
 
-var (
-	errPlatformDown = errors.New("platform down")
-	connectedAt     = time.Date(2026, 5, 4, 9, 30, 0, 0, time.UTC)
-)
+var errPlatformDown = errors.New("platform down")
 
-const slowPlatformCeiling = 30 * time.Second
+const slowPlatformCeiling = 3 * time.Second
 
 type fakeDesk struct {
 	standing gateway.BotStanding
@@ -42,6 +39,7 @@ func (f *fakeDesk) WriteBotProfile(context.Context, string, gateway.BotProfileCh
 func (f *fakeDesk) RefreshBot(context.Context, string) error { return nil }
 
 func fullStanding() gateway.BotStanding {
+	connectedAt := time.Date(2026, 5, 4, 9, 30, 0, 0, time.UTC)
 	return gateway.BotStanding{
 		Handle:      "rin-bot",
 		Server:      "studio",
@@ -66,6 +64,15 @@ func showJSON(t *testing.T, opened *desk, argv ...string) map[string]any {
 	return shown
 }
 
+func childOf(t *testing.T, shown map[string]any, field string) map[string]any {
+	t.Helper()
+	child, found := shown[field].(map[string]any)
+	if !found {
+		t.Fatalf("%s = %v, want an object", field, shown[field])
+	}
+	return child
+}
+
 func TestBotShowReadsPlatformAndDaemonFacts(t *testing.T) {
 	opened := deskWithRin(t, runningGateway)
 	opened.platform = &fakeDesk{standing: fullStanding()}
@@ -79,16 +86,19 @@ func TestBotShowReadsPlatformAndDaemonFacts(t *testing.T) {
 	if shown["connectedAt"] != "2026-05-04T09:30:00Z" || shown["latencyMs"] != float64(42) {
 		t.Fatalf("connection = %v %v", shown["connectedAt"], shown["latencyMs"])
 	}
-	access, _ := shown["access"].(map[string]any)
+	access := childOf(t, shown, "access")
 	if access["unknown"] != "ignore" {
 		t.Fatalf("access = %v", access)
 	}
-	limits, _ := shown["limits"].(map[string]any)
+	limits := childOf(t, shown, "limits")
 	if limits["messageLength"] != float64(2000) {
 		t.Fatalf("limits = %v", limits)
 	}
-	places, _ := shown["places"].([]any)
-	if len(places) != 1 || places[0].(map[string]any)["answers"] != true {
+	places, listed := shown["places"].([]any)
+	if !listed || len(places) != 1 {
+		t.Fatalf("places = %v", shown["places"])
+	}
+	if place, isObject := places[0].(map[string]any); !isObject || place["answers"] != true {
 		t.Fatalf("places = %v", places)
 	}
 }
@@ -118,7 +128,7 @@ func TestBotShowOmitsUnmeasuredFacts(t *testing.T) {
 			t.Fatalf("%s = %v, want it omitted", absent, shown[absent])
 		}
 	}
-	profile, _ := shown["profile"].(map[string]any)
+	profile := childOf(t, shown, "profile")
 	if _, found := profile["banner"]; found {
 		t.Fatalf("banner = %v, want it omitted without an image", profile["banner"])
 	}
@@ -168,20 +178,20 @@ func TestBotShowStopsWaitingForASlowPlatform(t *testing.T) {
 
 func TestBotShowNamesTheVaultAndTheMaskedToken(t *testing.T) {
 	opened := deskWithRin(t, runningGateway)
-	opened.held = &agentcmd.BotCredential{Masked: "abcd…", Vault: true}
+	opened.held = &agentcmd.BotCredential{Masked: "abcd••••••", Vault: true}
 	shown := showJSON(t, opened, "bot", "show", "--name", rin, "--gateway", runningGateway, "--json")
-	application, _ := shown["application"].(map[string]any)
-	if application["token"] != "abcd…" || application["store"] != "vault" {
+	application := childOf(t, shown, "application")
+	if application["token"] != "abcd••••••" || application["store"] != "vault" {
 		t.Fatalf("application = %v", application)
 	}
 }
 
 func TestBotShowOmitsTheStoreWhenTheTokenIsNotInTheVault(t *testing.T) {
 	opened := deskWithRin(t, runningGateway)
-	opened.held = &agentcmd.BotCredential{Masked: "abcd…"}
+	opened.held = &agentcmd.BotCredential{Masked: "abcd••••••"}
 	shown := showJSON(t, opened, "bot", "show", "--name", rin, "--gateway", runningGateway, "--json")
-	application, _ := shown["application"].(map[string]any)
-	if _, found := application["store"]; found || application["token"] != "abcd…" {
+	application := childOf(t, shown, "application")
+	if _, found := application["store"]; found || application["token"] != "abcd••••••" {
 		t.Fatalf("application = %v", application)
 	}
 }
@@ -219,5 +229,7 @@ func TestBotShowRefusesAnUnknownGateway(t *testing.T) {
 
 func TestBotShowRefusesAnUnknownAgent(t *testing.T) {
 	opened := newDesk(t, runningGateway)
-	opened.refused(t, "bot", "show", "ghost", runningGateway)
+	if err := opened.refused(t, "bot", "show", "ghost", runningGateway); !strings.Contains(err.Error(), "ghost") {
+		t.Fatalf("refusal = %v, want it to name the agent", err)
+	}
 }

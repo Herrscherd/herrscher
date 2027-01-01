@@ -28,7 +28,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
-const memoryCountWait = 2 * time.Second
+const (
+	memoryCountWait = 2 * time.Second
+	botStandingWait = 5 * time.Second
+	maskDots        = "••••••"
+)
 
 type agentHost struct {
 	messages   *clitext.Messages
@@ -55,6 +59,7 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 		BotPending:    host.botPending,
 		BotDesk:       func(kind string) (gateway.BotDesk, bool) { return botDeskOf(host.deps, kind) },
 		BotCredential: host.botCredential,
+		BotWait:       botStandingWait,
 		Plugin:        reg.Dispatch,
 		Soul: soulDrafter{
 			turns:   singleturn.New(singleturn.Needs{Backends: plugin.Default.Backends, Getenv: os.Getenv}),
@@ -116,8 +121,8 @@ func (h agentHost) sessionsOf(agentName string) []string {
 	return names
 }
 
-func (h agentHost) botPending(name, gateway string) int {
-	return botPending(h.store, h.approvals, name, gateway)
+func (h agentHost) botPending(name, kind string) int {
+	return botPending(h.store, h.approvals, name, kind)
 }
 
 func (h agentHost) botCredential(ctx context.Context, name, kind string) (agentcmd.BotCredential, bool) {
@@ -125,18 +130,18 @@ func (h agentHost) botCredential(ctx context.Context, name, kind string) (agentc
 	if !token.Valid() {
 		return agentcmd.BotCredential{}, false
 	}
-	held := agentcmd.BotCredential{Masked: tokenHint(token.Secret())}
-	held.Vault = h.vaultHolds(ctx, agent.BotTokenKey(kind, name))
+	held := agentcmd.BotCredential{Masked: maskedToken(token.Secret(), maskDots)}
+	held.Vault = h.vaultHolds(ctx, agent.BotTokenKey(kind, name), token.Secret())
 	return held, true
 }
 
-func (h agentHost) vaultHolds(ctx context.Context, key string) bool {
-	names, err := vault.EnvNames(ctx, vault.DefaultDir())
+func (h agentHost) vaultHolds(ctx context.Context, key, secret string) bool {
+	stored, err := vault.EnvVars(ctx, vault.DefaultDir())
 	if err != nil {
 		operatorLogger(h.warnings).Warn("vault not read for a bot token", "key", key, "err", err)
 		return false
 	}
-	return slices.Contains(names, key)
+	return stored[key] == secret
 }
 
 func (h agentHost) memoriesOf(ctx context.Context, name string) (int, bool) {

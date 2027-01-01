@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/gateway"
@@ -30,6 +31,8 @@ const (
 
 	pendingApprovals = 2
 	knownHost        = "vps-1"
+
+	testBotWait = 50 * time.Millisecond
 )
 
 var (
@@ -83,6 +86,7 @@ func newDesk(t *testing.T, tokenHolders ...string) *desk {
 		Plugin:     opened.invoke,
 		BotPending: func(string, string) int { return pendingApprovals },
 		Soul:       opened.drafter,
+		BotWait:    testBotWait,
 		BotDesk: func(string) (gateway.BotDesk, bool) {
 			return opened.platform, opened.platform != nil
 		},

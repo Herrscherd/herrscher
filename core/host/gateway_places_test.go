@@ -105,10 +105,10 @@ func TestAProjectOutsiderCannotSeeAPrivateProjectsPlaces(t *testing.T) {
 }
 
 func TestTheTokenHintKeepsTheStartOfALongTokenOnly(t *testing.T) {
-	if got := tokenHint("abcdefghijklmnop"); got != "abcd…" {
+	if got := maskedToken("abcdefghijklmnop", tokenHintMask); got != "abcd…" {
 		t.Fatalf("hint = %q, want the first four characters", got)
 	}
-	if got := tokenHint("short"); got != "…" {
+	if got := maskedToken("short", tokenHintMask); got != "…" {
 		t.Fatalf("hint = %q, want a bare mask for a short token", got)
 	}
 }

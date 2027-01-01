@@ -191,6 +191,9 @@ func (s *Store) AddChannel(name string, channel Channel) (ChannelPlacement, erro
 		return ChannelPlacement{}, err
 	}
 	placement := ChannelPlacement{Previous: previous, Channels: listed, Added: !slices.Contains(listed, channel)}
+	if !placement.Added && previous == gateway.ReplyInChannels {
+		return placement, nil
+	}
 	if placement.Added {
 		placement.Channels = slices.Concat(listed, []Channel{channel})
 	}

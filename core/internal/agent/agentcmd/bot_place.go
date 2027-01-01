@@ -28,7 +28,8 @@ func (c commands) placeBot(ctx context.Context, input command.Input) (contracts.
 	if place == "" {
 		return contracts.Result{}, errMissingPlace
 	}
-	if err := c.Agents.KnownBotGateway(kind); err != nil {
+	err = c.Agents.KnownBotGateway(kind)
+	if err != nil {
 		return contracts.Result{}, c.botRefused(err)
 	}
 	if _, found := c.Agents.Agent(name); !found {

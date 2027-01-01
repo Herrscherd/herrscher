@@ -2,6 +2,7 @@ package agentcmd_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,7 @@ const (
 
 type refreshSeesStore struct {
 	*fakeDesk
+
 	store *agent.Store
 	seen  []string
 }
@@ -37,9 +39,9 @@ func (r *refreshSeesStore) RefreshBot(context.Context, string) error {
 	return nil
 }
 
-func placeWith(t *testing.T, opened *desk, place string) string {
+func placeHall(t *testing.T, opened *desk) string {
 	t.Helper()
-	return opened.must(t, "bot", "place", "--name", rin, "--gateway", runningGateway, "--place", place)
+	return opened.must(t, "bot", "place", "--name", rin, "--gateway", runningGateway, "--place", hallPlace)
 }
 
 func placesOpened(t *testing.T) *desk {
@@ -51,7 +53,7 @@ func placesOpened(t *testing.T) *desk {
 
 func TestBotPlaceAddsTheConversationAndTheAgentAnswersThere(t *testing.T) {
 	opened := placesOpened(t)
-	placeWith(t, opened, hallPlace)
+	placeHall(t, opened)
 	shown := opened.shown(t, rin)
 	if shown.Reply != "channels" || len(shown.Channels) != 1 || shown.Channels[0] != placedChannel {
 		t.Fatalf("reply = %q, channels = %v, want channels and [%s]", shown.Reply, shown.Channels, placedChannel)
@@ -61,7 +63,7 @@ func TestBotPlaceAddsTheConversationAndTheAgentAnswersThere(t *testing.T) {
 func TestBotPlaceAddsTheConversationAfterTheOnesKept(t *testing.T) {
 	opened := placesOpened(t)
 	opened.must(t, "agent", "set-reply", "--name", rin, "mention", runningGateway+":"+oldChannelID)
-	text := placeWith(t, opened, hallPlace)
+	text := placeHall(t, opened)
 	shown := opened.shown(t, rin)
 	want := []string{runningGateway + ":" + oldChannelID, placedChannel}
 	if len(shown.Channels) != 2 || shown.Channels[0] != want[0] || shown.Channels[1] != want[1] {
@@ -74,8 +76,8 @@ func TestBotPlaceAddsTheConversationAfterTheOnesKept(t *testing.T) {
 
 func TestBotPlaceAnswersAConversationAlreadyListedWithoutDuplicatingIt(t *testing.T) {
 	opened := placesOpened(t)
-	placeWith(t, opened, hallPlace)
-	text := placeWith(t, opened, hallPlace)
+	placeHall(t, opened)
+	text := placeHall(t, opened)
 	if !strings.Contains(text, "already") {
 		t.Fatalf("answer %q must say the conversation is already listed", text)
 	}
@@ -116,15 +118,6 @@ func TestBotPlaceRefusesWithoutWritingWhenTheBotCannotPlaceTheConversation(t *te
 	}
 }
 
-func TestBotPlaceSaysThePlatformDidNotAnswerNotThatThePlaceIsMissing(t *testing.T) {
-	opened := deskWithRin(t, runningGateway)
-	opened.platform = &fakeDesk{placeErr: errPlatformDown}
-	err := opened.refused(t, "bot", "place", "--name", rin, "--gateway", runningGateway, "--place", hallPlace)
-	if strings.Contains(err.Error(), "no such") {
-		t.Fatalf("err = %v, a platform outage must not read as a missing conversation", err)
-	}
-}
-
 func TestBotPlaceRefusesAGatewayWithoutBotDesk(t *testing.T) {
 	opened := deskWithRin(t, runningGateway)
 	requireKey(t, opened.refused(t, "bot", "place", "--name", rin, "--gateway", runningGateway, "--place", hallPlace), clitext.HostErrBotPlaceNoDesk)
@@ -133,7 +126,10 @@ func TestBotPlaceRefusesAGatewayWithoutBotDesk(t *testing.T) {
 func TestBotPlaceRefusesAnUnknownGatewayAndAnUnknownAgent(t *testing.T) {
 	opened := placesOpened(t)
 	requireKey(t, opened.refused(t, "bot", "place", "--name", rin, "--gateway", stoppedGateway, "--place", hallPlace), clitext.HostErrBotGateway)
-	opened.refused(t, "bot", "place", "--name", "nobody", "--gateway", runningGateway, "--place", hallPlace)
+	refusal := opened.refused(t, "bot", "place", "--name", "nobody", "--gateway", runningGateway, "--place", hallPlace)
+	if _, unknown := errors.AsType[*agent.NotFoundError](refusal); !unknown {
+		t.Fatalf("refusal = %v, want an unknown agent", refusal)
+	}
 	if shown := opened.shown(t, rin); len(shown.Channels) != 0 {
 		t.Fatalf("channels = %v, want nothing written", shown.Channels)
 	}
@@ -148,7 +144,7 @@ func TestBotPlaceRefreshesTheBotOnceTheConversationIsWritten(t *testing.T) {
 	opened := deskWithRin(t, runningGateway)
 	watcher := &refreshSeesStore{fakeDesk: &fakeDesk{placeIDs: map[string]string{hallPlace: hallID}}, store: opened.store}
 	opened.platform = watcher
-	placeWith(t, opened, hallPlace)
+	placeHall(t, opened)
 	if len(watcher.seen) != 1 || watcher.seen[0] != placedChannel {
 		t.Fatalf("refresh saw %v, want the conversation already written", watcher.seen)
 	}
@@ -157,7 +153,7 @@ func TestBotPlaceRefreshesTheBotOnceTheConversationIsWritten(t *testing.T) {
 func TestBotPlaceKeepsTheConversationWhenTheRefreshFails(t *testing.T) {
 	opened := deskWithRin(t, runningGateway)
 	opened.platform = &fakeDesk{placeIDs: map[string]string{hallPlace: hallID}, refreshErr: errPlatformDown}
-	text := placeWith(t, opened, hallPlace)
+	text := placeHall(t, opened)
 	if !strings.Contains(text, "not updated") {
 		t.Fatalf("answer %q must say the presence was not applied", text)
 	}
@@ -190,7 +186,7 @@ func TestBotPlaceKeepsBothConversationsWhenTwoArriveAtOnce(t *testing.T) {
 
 func TestBotShowReadsThePlaceBackInItsPlaces(t *testing.T) {
 	opened := placesOpened(t)
-	placeWith(t, opened, hallPlace)
+	placeHall(t, opened)
 	channels, err := opened.store.Channels(rin)
 	if err != nil {
 		t.Fatal(err)

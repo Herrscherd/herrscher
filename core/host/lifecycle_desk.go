@@ -80,7 +80,7 @@ func newLifecycleDesk(ctx context.Context, assembly lifecycleAssembly) *lifecycl
 		Homes:            assembly.homes,
 		Places:           assembly.places,
 		Launches:         assembly.launches,
-		DefaultGateways:  assembly.options.DefaultGateways,
+		DefaultGateways:  defaultGatewaysOf(assembly),
 		Language:         lang,
 		Now:              time.Now,
 		Log:              log,
@@ -113,4 +113,10 @@ func (c sessionClaims) Turn(session string) (func(), bool) {
 
 func (c sessionClaims) Start(session string) (func(), bool) {
 	return c.table.BeginStart(session)
+}
+
+func defaultGatewaysOf(assembly lifecycleAssembly) func() []string {
+	return func() []string {
+		return surfacesForNewSession(assembly.store, assembly.options.DefaultGateways, kindsOf(assembly.sessions.gateways))
+	}
 }

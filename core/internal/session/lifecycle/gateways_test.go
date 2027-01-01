@@ -32,7 +32,7 @@ func TestGateways(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := New(Needs{DefaultGateways: tc.defaults}).gatewaysOf(tc.list, tc.chat)
+			got, err := New(Needs{DefaultGateways: fixedGateways(tc.defaults)}).gatewaysOf(tc.list, tc.chat)
 			if err != nil {
 				t.Fatalf("gatewaysOf(%q,%v,%v) error %v", tc.list, tc.chat, tc.defaults, err)
 			}
@@ -45,7 +45,7 @@ func TestGateways(t *testing.T) {
 
 func TestGatewaysRefusesAListForAChatlessHome(t *testing.T) {
 	for _, list := range []string{"terminal", "chat", " , "} {
-		_, err := New(Needs{DefaultGateways: []string{"chat"}}).gatewaysOf(list, false)
+		_, err := New(Needs{DefaultGateways: fixedGateways([]string{"chat"})}).gatewaysOf(list, false)
 		if refused, found := errors.AsType[*NoChatError](err); !found || refused.Gateways != list {
 			t.Fatalf("gatewaysOf(%q) error = %v, want the list refused in a home without a chat gateway", list, err)
 		}
@@ -53,7 +53,7 @@ func TestGatewaysRefusesAListForAChatlessHome(t *testing.T) {
 }
 
 func TestAdoptionGrantsTheChatGatewayOnATerminalHome(t *testing.T) {
-	desk := New(Needs{DefaultGateways: []string{"chat"}})
+	desk := New(Needs{DefaultGateways: fixedGateways([]string{"chat"})})
 	terminal := home.Ref{ID: home.Terminal, Type: home.Terminal}
 	for adopted, want := range map[string][]string{"adopted-session": {"chat"}, "": nil} {
 		options, err := desk.optionsOf(Wanted{CostGiven: true}, "", home.Place{Home: terminal, Adopted: adopted})
@@ -64,4 +64,8 @@ func TestAdoptionGrantsTheChatGatewayOnATerminalHome(t *testing.T) {
 			t.Fatalf("adopting %q on a terminal home gave the gateways %v, want %v", adopted, options.Gateways, want)
 		}
 	}
+}
+
+func fixedGateways(names []string) func() []string {
+	return func() []string { return names }
 }

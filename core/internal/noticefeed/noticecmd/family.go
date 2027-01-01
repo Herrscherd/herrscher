@@ -8,11 +8,15 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 )
 
 const familyName = "notice"
+
+const routeResource = contracts.Resource("approve")
 
 // Feed holds the last announcements, the oldest first.
 type Feed interface {
@@ -25,10 +29,19 @@ type People interface {
 	InSubtree(caller, target string) bool
 }
 
-// Needs is what the notice commands work with.
+// Routes keeps the notice policy: which surface receives which event.
+type Routes interface {
+	NoticePolicy() noticeroute.Policy
+	ChangeNoticePolicy(change func(noticeroute.Policy) noticeroute.Policy) (noticeroute.Policy, error)
+}
+
+// Needs is what the notice commands work with. Surfaces lists the gateways that run, by kind.
 type Needs struct {
-	Feed   Feed
-	People People
+	Feed     Feed
+	People   People
+	Routes   Routes
+	Surfaces func() []string
+	Messages *clitext.Messages
 }
 
 // Family returns the notice family.
@@ -38,6 +51,12 @@ func Family(needs Needs) (command.FamilyNode, error) {
 	node := command.Family(
 		name(familyName), contracts.RoleMember,
 		command.Leaf(name("list"), contracts.EffectRead, needs.list).Role(contracts.RoleViewer),
+		command.Leaf(name(verbRoutes), contracts.EffectRead, needs.routes).Role(contracts.RoleViewer),
+		command.Leaf(name(verbRoute), contracts.EffectAdmin, needs.route).Role(contracts.RoleOperator).
+			Access(routeResource).
+			ValueParam(paramEvent, clitext.CmdParamNoticeRouteEvent, true).
+			ValueParam(paramSurface, clitext.CmdParamNoticeRouteSurface, true).
+			ValueParam(paramValue, clitext.CmdParamNoticeRouteValue, true),
 	).Sessions(command.SessionNever).Stewards(command.SessionNever)
 	if len(failures) > 0 {
 		return command.FamilyNode{}, errors.Join(failures...)

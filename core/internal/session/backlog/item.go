@@ -59,6 +59,11 @@ func (i Item) Listed() bool {
 	return isInput
 }
 
+// FromPerson reports whether a person wrote the message the item answers, not a session or the host handing a task over.
+func (i Item) FromPerson() bool {
+	return i.Listed() && !i.orchestrated()
+}
+
 // Guaranteed reports whether nobody may withdraw or edit the item.
 func (i Item) Guaranteed() bool {
 	return i.MustRun

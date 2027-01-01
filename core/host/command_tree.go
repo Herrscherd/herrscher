@@ -57,6 +57,7 @@ func mountCommandTree(ctx context.Context, engines *hostEngines, live serving) e
 		tree.mountWork(ctx),
 		tree.mountReach(),
 		tree.mountDaemon(),
+		tree.mountGateways(),
 		accesscmd.Mount(tree.registry, roleNeeds(tree.registry, tree.messages, tree.options, tree.store)),
 	)
 	if err != nil {
@@ -76,7 +77,13 @@ func (t commandTree) mountSessions() error {
 	forge, forgeErr := forgecmd.SessionCommands(t.forgeNeeds())
 	own, ownErr := namedSessionLeaves(t.sessionLeaves)
 	queue, queueErr := queuecmd.Family(queueNeeds(t.messages, t.lang, t.store, t.sessions, t.serving.mentions))
-	announcements, noticeErr := noticecmd.Family(noticecmd.Needs{Feed: t.sessions.notices, People: accessview.Of(t.store)})
+	announcements, noticeErr := noticecmd.Family(noticecmd.Needs{
+		Feed:     t.sessions.notices,
+		People:   accessview.Of(t.store),
+		Routes:   t.store,
+		Surfaces: func() []string { return kindsOf(t.sessions.gateways) },
+		Messages: t.messages,
+	})
 	var unnamed []error
 	attach := sessioncmd.Attach(sessionLeafNames(&unnamed), t.watchNeeds())
 	err := errors.Join(append(unnamed, settingsErr, lifecycleErr, repoErr, forgeErr, ownErr, queueErr, noticeErr)...)
@@ -87,6 +94,10 @@ func (t commandTree) mountSessions() error {
 		t.registry.MountNative(queue, announcements, attach),
 		mountSessionFamily(t.registry, slices.Concat(repo, forge, settled, own, lived)...),
 	)
+}
+
+func (t commandTree) mountGateways() error {
+	return mountGatewayFamily(t.registry, gatewayFamily{store: t.store, sessions: t.sessions, boot: t.options.DefaultGateways})
 }
 
 func (t commandTree) sessionLeaves(name func(string) command.Name) []command.Command {

@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
@@ -44,6 +45,7 @@ type Voice struct {
 	needs     Needs
 	notices   outfiles.Notices
 	elsewhere atomic.Bool
+	origin    atomic.Pointer[noticeroute.Origin]
 }
 
 // New returns the voice of a session.
@@ -54,7 +56,27 @@ func New(needs Needs) *Voice {
 // Answer makes what follows the answer to a message that came from origin. The conversations of the
 // session show nothing of it when origin does not follow the session.
 func (v *Voice) Answer(origin contracts.Conversation) {
-	v.elsewhere.Store(origin.Gateway != "" && !v.needs.Audience.Follows(origin.Gateway))
+	elsewhere := origin.Gateway != "" && !v.needs.Audience.Follows(origin.Gateway)
+	v.elsewhere.Store(elsewhere)
+	if elsewhere {
+		v.origin.Store(nil)
+		return
+	}
+	v.origin.Store(&noticeroute.Origin{Surface: origin.Gateway, Known: true})
+}
+
+// Unanswered makes what follows an answer to no message: nothing of it is known to come from a surface.
+func (v *Voice) Unanswered() {
+	v.elsewhere.Store(false)
+	v.origin.Store(nil)
+}
+
+// Origin returns the surface the message being answered came from.
+func (v *Voice) Origin() noticeroute.Origin {
+	if origin := v.origin.Load(); origin != nil {
+		return *origin
+	}
+	return noticeroute.Origin{}
 }
 
 // Elsewhere says whether the message being answered came from outside of the session's conversations.

@@ -285,6 +285,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		telemetry:        telemetry,
 		gateways:         gws,
 		quiet:            quietGateOf(store, time.Now, runAfter),
+		noticeRoutes:     store.NoticePolicy,
 		ledger:           operatorLedgerIn(partDir),
 		relay:            leases,
 		outboxRoot:       outboxRoot,

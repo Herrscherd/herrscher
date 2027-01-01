@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
@@ -59,6 +60,7 @@ type Needs struct {
 
 	Publish func(event contracts.Event)
 	Quiet   Quiet
+	Routing func() noticeroute.Policy
 	Files   *outfiles.Box
 	Senders map[string]gateway.FileSender
 
@@ -123,6 +125,7 @@ func New(needs Needs) *Session {
 		Session:  needs.Name,
 		Audience: session.Audience,
 		Quiet:    needs.Quiet,
+		Routing:  needs.Routing,
 		Stamp:    session.Signature.Stamp,
 		Language: session.Tongue.Language,
 		Spoken:   session.Tongue.Spoken,

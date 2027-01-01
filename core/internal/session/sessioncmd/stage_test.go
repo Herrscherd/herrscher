@@ -104,7 +104,7 @@ func (h *stage) needs() LifecycleNeeds {
 		Homes:            h.homes,
 		Places:           h.places,
 		Launches:         h.launch,
-		DefaultGateways:  []string{"chat"},
+		DefaultGateways:  func() []string { return []string{"chat"} },
 		Language:         h.language,
 		Now:              h.clock,
 		Log:              quietLog(),

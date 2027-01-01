@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
@@ -47,6 +48,7 @@ type driverNeeds struct {
 
 	publish     func(contracts.Event)
 	quiet       quiet.Gate
+	routing     func() noticeroute.Policy
 	files       *outfiles.Box
 	fileSenders map[string]gateway.FileSender
 
@@ -109,6 +111,7 @@ func newDriver(needs driverNeeds) *live.Session {
 		ErrorText:   needs.errorText,
 		Publish:     needs.publish,
 		Quiet:       needs.quiet,
+		Routing:     needs.routing,
 		Files:       needs.files,
 		Senders:     needs.fileSenders,
 		Capacity:    needs.queueCapacity,

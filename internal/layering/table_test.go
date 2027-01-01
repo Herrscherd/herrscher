@@ -96,6 +96,7 @@ func table() []shelf {
 			"core/internal/inflight",
 			"core/internal/launchcmd",
 			"core/internal/metrics",
+			"core/internal/noticeroute",
 			"core/internal/oauthflow",
 			"core/internal/obs", "core/internal/pulse",
 			"core/internal/openconn",

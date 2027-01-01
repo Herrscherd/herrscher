@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/plugin"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
@@ -121,6 +122,7 @@ type setting struct {
 	levels   map[string]string
 	quiet    bool
 	root     string
+	routes   noticeroute.Policy
 }
 
 func voiceIn(t *testing.T, setting setting) *fixture {
@@ -141,6 +143,7 @@ func voiceIn(t *testing.T, setting setting) *fixture {
 		Delivery: delivery.New(delivery.Needs{
 			Session: "s1", Audience: followers, Quiet: hours, Stamp: signature.Stamp,
 			Language: tongue.Language, Spoken: tongue.Spoken, After: time.After, Log: log,
+			Routing: func() noticeroute.Policy { return setting.routes },
 		}),
 		Quiet:     hours,
 		Signature: signature,

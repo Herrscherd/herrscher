@@ -48,6 +48,7 @@ func governedReads() []string {
 		"connection log",
 		"device list",
 		"env get",
+		"gateway list",
 		"health",
 		"host accounts",
 		"host check",
@@ -59,6 +60,7 @@ func governedReads() []string {
 		"memory search",
 		"models list",
 		"notice list",
+		"notice routes",
 		"org members",
 		"org usage",
 		"person list",
@@ -133,6 +135,7 @@ func governedLevels() map[string]contracts.Level {
 	m["approve deny"] = contracts.LevelAdmin
 	m["approve mode"] = contracts.LevelAdmin
 	m["approve quiet"] = contracts.LevelAdmin
+	m["gateway defaults"] = contracts.LevelAdmin
 	m["approve rule"] = contracts.LevelAdmin
 	m["config set"] = contracts.LevelAdmin
 	m["config unset"] = contracts.LevelAdmin
@@ -172,6 +175,7 @@ func governedLevels() map[string]contracts.Level {
 	m["memory record"] = contracts.LevelWrite
 	m["memory unlink"] = contracts.LevelWrite
 	m["models refresh"] = contracts.LevelWrite
+	m["notice route"] = contracts.LevelAdmin
 	m["org create"] = contracts.LevelWrite
 	m["org invite"] = contracts.LevelWrite
 	m["org remove"] = contracts.LevelWrite

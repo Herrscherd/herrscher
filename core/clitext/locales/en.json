@@ -17225,5 +17225,115 @@
     "id": "cli.host.err.bot_amount",
     "description": "Reply of a host command, a bot daily cap that is not an amount of dollars from 0, Field names the flag, Value the text given",
     "other": "{{.Field}} takes an amount in dollars from 0, not {{.Value}}"
+  },
+  {
+    "id": "cli.usage.gateway.verbs",
+    "description": "Usage line: the gateway verbs",
+    "other": "chat gateways and the defaults of new sessions: list, defaults"
+  },
+  {
+    "id": "cli.help.cmd.gateway.list",
+    "description": "Help of the command gateway list",
+    "other": "list the chat gateways plugged on this host and the defaults of new sessions"
+  },
+  {
+    "id": "cli.help.cmd.gateway.defaults",
+    "description": "Help of the command gateway defaults",
+    "other": "set the gateways a new session is bound to (--surfaces, app for none) and where an approval is asked (--ask)"
+  },
+  {
+    "id": "cli.help.param.gateway.defaults.surfaces",
+    "description": "Help of the parameter gateway defaults --surfaces",
+    "other": "comma-separated gateways bound to new sessions, such as chat; app alone binds none"
+  },
+  {
+    "id": "cli.help.param.gateway.defaults.ask",
+    "description": "Help of the parameter gateway defaults --ask",
+    "other": "where an approval is asked: everywhere (default), active (the surface of the current turn and the app) or app (the app only)"
+  },
+  {
+    "id": "cli.help.cmd.notice.routes",
+    "description": "Help of the command notice routes",
+    "other": "list which events reach each gateway"
+  },
+  {
+    "id": "cli.help.cmd.notice.route",
+    "description": "Help of the command notice route",
+    "other": "send or cut one event on one gateway; a cut notice still shows in the app and in notice list"
+  },
+  {
+    "id": "cli.help.param.notice.route.event",
+    "description": "Help of the parameter notice route --event",
+    "other": "event to route: approval, turn, failure, pullRequest, host, quota or skill"
+  },
+  {
+    "id": "cli.help.param.notice.route.surface",
+    "description": "Help of the parameter notice route --surface",
+    "other": "kind of gateway that receives the event or not, such as chat"
+  },
+  {
+    "id": "cli.help.param.notice.route.value",
+    "description": "Help of the parameter notice route --value",
+    "other": "on to send the event to this gateway, off to cut it"
+  },
+  {
+    "id": "cli.gateway.routing.defaults",
+    "description": "Line of the command gateway list: the defaults of new sessions",
+    "other": "new sessions bind {{.Surfaces}}, ask: {{.Ask}}"
+  },
+  {
+    "id": "cli.gateway.routing.row",
+    "description": "One row of the command gateway list, Name and Display",
+    "other": "{{.Name}} ({{.Display}})"
+  },
+  {
+    "id": "cli.gateway.routing.none",
+    "description": "Reply of a gateway list with no gateway surface, the app only",
+    "other": "none, the app only"
+  },
+  {
+    "id": "cli.notice.route.row",
+    "description": "One row of the command notice routes, Name and Surfaces",
+    "other": "{{.Name}}: {{.Surfaces}}"
+  },
+  {
+    "id": "cli.notice.route.none",
+    "description": "Reply of a notice route with no gateway receiving the event",
+    "other": "none"
+  },
+  {
+    "id": "cli.host.fault.gateway_nothing",
+    "description": "Refusal of the command gateway defaults given with no flag",
+    "other": "give --surfaces, --ask or both: nothing to change"
+  },
+  {
+    "id": "cli.host.fault.gateway_ask",
+    "description": "Refusal of the command gateway defaults with an unknown --ask, Value and Allowed",
+    "other": "unknown --ask {{.Value}}: allowed values are {{.Allowed}}; nothing was changed"
+  },
+  {
+    "id": "cli.host.fault.gateway_unknown",
+    "description": "Refusal of the command gateway defaults with an unplugged gateway, Value and Allowed",
+    "other": "unknown gateway {{.Value}}: plugged here are {{.Allowed}}; nothing was changed"
+  },
+  {
+    "id": "cli.host.fault.notice_event",
+    "description": "Refusal of the command notice route with an unknown event, Value and Allowed",
+    "other": "unknown event {{.Value}}: allowed events are {{.Allowed}}"
+  },
+  {
+    "id": "cli.host.fault.notice_value",
+    "description": "Refusal of the command notice route with a value other than on or off, Value and Allowed",
+    "other": "value {{.Value}} refused: allowed values are {{.Allowed}}"
+  },
+  {
+    "id": "cli.host.fault.notice_surface",
+    "description": "Refusal of the command notice route with an unplugged gateway, Value and Allowed",
+    "other": "unknown gateway {{.Value}}: plugged here are {{.Allowed}}"
+  },
+  {
+    "id": "cli.host.fault.notice_app",
+    "description": "Refusal of the command notice route for an event that only reaches the app, Value is the event",
+    "other": "{{.Value}} notices stay in the app: no gateway receives them, so no route sets them"
   }
 ]

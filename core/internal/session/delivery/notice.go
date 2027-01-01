@@ -143,6 +143,10 @@ func (d *Delivery) deliverNotice(parent context.Context, delivery noticeDelivery
 		d.holdNotice(parent, delivery)
 		return
 	}
+	if !d.Policy().Admits(delivery.notice, delivery.conv.Gateway) {
+		d.log.Debug("notice cut by the notice routes for this gateway", keyCode, delivery.notice.Code, keyGateway, delivery.conv.Gateway)
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), NoticeWait)
 	defer cancel()
 	_, err := delivery.sink.Notify(ctx, delivery.conv, delivery.lang(), delivery.notice)

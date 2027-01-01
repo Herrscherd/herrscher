@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
@@ -44,6 +45,7 @@ type Needs struct {
 	Audience *audience.Audience
 	Quiet    Quiet
 	Stamp    func(event contracts.Event) contracts.Event
+	Routing  func() noticeroute.Policy
 	Language func() i18n.Language
 	Spoken   func() i18n.Language
 	After    func(delay time.Duration) <-chan time.Time
@@ -90,6 +92,14 @@ func New(needs Needs) *Delivery {
 	}
 }
 
+// Policy returns the notice routes in force now: every notice goes out when none is set.
+func (d *Delivery) Policy() noticeroute.Policy {
+	if d.needs.Routing == nil {
+		return noticeroute.Policy{}
+	}
+	return d.needs.Routing()
+}
+
 // Start sends the queued notices and the reports of what was not delivered
 // until ctx ends. Stop must follow.
 func (d *Delivery) Start(ctx context.Context) {
@@ -115,7 +125,16 @@ func (d *Delivery) Stop(ctx context.Context) {
 // Emit shows an event to one follower now. An event for a follower that left
 // is counted, and told to the first one still there.
 func (d *Delivery) Emit(ctx context.Context, room audience.Room, event contracts.Event) {
+	if !d.routedTo(room, event) {
+		d.log.Debug("event cut by the notice routes for this gateway", keyEvent, event.Body.Type(), keyGateway, room.Kind())
+		return
+	}
 	d.emitStamped(ctx, room, d.needs.Stamp(event))
+}
+
+func (d *Delivery) routedTo(room audience.Room, event contracts.Event) bool {
+	status, isStatus := event.Body.(contracts.StatusNoticeEvent)
+	return !isStatus || d.Policy().Admits(status.Notice, room.Kind())
 }
 
 func (d *Delivery) emitStamped(ctx context.Context, room audience.Room, event contracts.Event) {

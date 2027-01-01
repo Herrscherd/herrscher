@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/plugin"
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 )
@@ -20,6 +21,7 @@ type Needs struct {
 	Gateways []plugin.GatewaySet
 	Announce func(session string, notice contracts.Notice)
 	Holds    func(notice contracts.Notice) bool
+	Routes   func() noticeroute.Policy
 	Log      *slog.Logger
 }
 
@@ -56,7 +58,15 @@ func (t *Teller) Notify(ctx context.Context, session string, under home.Ref, gat
 		return
 	}
 	conversation := contracts.Conversation{Gateway: serving.Gateway.Manifest().Kind, ID: channelID}
+	if !t.admits(notice, conversation.Gateway) {
+		t.needs.Log.Debug("session notice not sent, its event is cut for this gateway", "code", notice.Code, "gateway", conversation.Gateway)
+		return
+	}
 	t.delivering.Go(func() { t.deliver(ctx, sink, conversation, lang, notice) })
+}
+
+func (t *Teller) admits(notice contracts.Notice, surface string) bool {
+	return t.needs.Routes == nil || t.needs.Routes().Admits(notice, surface)
 }
 
 func (t *Teller) held(notice contracts.Notice) bool {

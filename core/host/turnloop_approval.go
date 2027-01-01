@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalprompt"
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/live"
 )
@@ -22,15 +23,25 @@ func prompterOf(session *live.Session) *approvalprompt.Prompter {
 
 func answeringRooms(session *live.Session) []approvalprompt.Room {
 	following := session.Audience.Rooms(audience.Agreement)
+	policy := session.Delivery.Policy()
+	origin := session.Voice.Origin()
 	rooms := make([]approvalprompt.Room, 0, len(following))
 	for _, room := range following {
-		answering := approvalprompt.Room{Conversation: session.Audience.Conversation(room), Gateway: room.Gateway}
+		conversation := session.Audience.Conversation(room)
+		if !asksSurface(policy, origin, conversation.Gateway) {
+			continue
+		}
+		answering := approvalprompt.Room{Conversation: conversation, Gateway: room.Gateway}
 		if menus, routes := room.Reader.(gateway.MenuRouter); routes {
 			answering.Menus = menus
 		}
 		rooms = append(rooms, answering)
 	}
 	return rooms
+}
+
+func asksSurface(policy noticeroute.Policy, origin noticeroute.Origin, surface string) bool {
+	return policy.AdmitsEvent(noticeroute.Approval, surface) && policy.AsksOn(origin, surface)
 }
 
 func remindApproval(ctx context.Context, session *live.Session, approvalID string) {

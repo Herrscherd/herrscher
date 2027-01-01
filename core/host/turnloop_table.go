@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/noticefeed"
+	"github.com/Herrscherd/herrscher/core/internal/noticeroute"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
@@ -48,6 +49,8 @@ type tableNeeds struct {
 	quiet    quiet.Gate
 	ledger   *operatorpost.Ledger
 	relay    *relay.Hub
+
+	noticeRoutes func() noticeroute.Policy
 
 	outboxRoot       string
 	outboundMaxBytes int64

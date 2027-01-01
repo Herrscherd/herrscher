@@ -24,9 +24,17 @@ func turnDuo() sessionforge.Duo {
 
 func turnDesk(t *testing.T, st *state.State, duo sessionforge.Duo) *sessionforge.Desk {
 	t.Helper()
+	return turnDeskWithin(t, st, duo, 0)
+}
+
+func turnDeskWithin(t *testing.T, st *state.State, duo sessionforge.Duo, spawnLimit time.Duration) *sessionforge.Desk {
+	t.Helper()
 	sessionforgetest.RegisterForgeHost(t)
 	needs := sessionforgetest.Needs(st, &forgefake.Fake{})
 	needs.Duo = func() sessionforge.Duo { return duo }
+	if spawnLimit > 0 {
+		needs.SpawnLimit = spawnLimit
+	}
 	return sessionforge.NewDesk(needs)
 }
 
@@ -175,7 +183,7 @@ func TestTurnReviewFailureToStartIsReturnedAndDoesNotRecord(t *testing.T) {
 func TestTurnReviewsStopCancelsAndWaitsForTheStartInFlight(t *testing.T) {
 	st, _ := readyTurn(t)
 	addReviewerSession(t, st)
-	reviews := sessionforge.NewTurnReviews(turnDesk(t, st, turnDuo()), slog.New(slog.DiscardHandler))
+	reviews := sessionforge.NewTurnReviews(turnDeskWithin(t, st, turnDuo(), time.Hour), slog.New(slog.DiscardHandler))
 	entered := make(chan struct{})
 	reviews.Bind(func(ctx context.Context, _ gateway.DelegateRequest, _ func(string) error) (string, error) {
 		close(entered)

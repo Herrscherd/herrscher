@@ -417,10 +417,13 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		claim:        deps.lifecycle.Desk.Reserve,
 		foresee:      deps.lifecycle.Desk.Foresee,
 		stopped:      ctx.Done(),
+		turnReviews:  sessionforge.NewTurnReviews(deps.forge, log),
 	})
 	schedules := newHostScheduler(store, runningHub, sessions.Seed, clock, tick, log)
 	coordinator := newCoordinator(runningHub, cohorts, deps, store, sessions)
-	err = mountCommandTree(ctx, deps, runningHub.serving(coordinator, schedules, suite))
+	served := runningHub.serving(coordinator, schedules, suite)
+	runningHub.records.turnReviews.Bind(served.delegateReview)
+	err = mountCommandTree(ctx, deps, served)
 	if err != nil {
 		return messages.CausedFailure(i18n.English, err, clitext.ServeRegistry, nil)
 	}
@@ -497,7 +500,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	log.Info("hub up; supervising sessions", "gateways", strings.Join(kindsOf(gws), ","))
 	stopErr := awaitHubStop(ctx, runningHub, deps.supervisor, liveStopped, allReleased(sockets, devicesReleased), log)
 	movesStopped := deps.moves.Stopped()
-	for _, unfinished := range awaitStopsWithin(runningHub.teardownGrace, namedStop{name: "session PR watcher", done: forgeWatchStopped}, namedStop{name: "resume after self-restart", done: resumesStopped}, namedStop{name: "session moves", done: movesStopped}, namedStop{name: "turn-end pushes", done: runningHub.records.turnPushes.Stop()}) {
+	for _, unfinished := range awaitStopsWithin(runningHub.teardownGrace, namedStop{name: "session PR watcher", done: forgeWatchStopped}, namedStop{name: "resume after self-restart", done: resumesStopped}, namedStop{name: "session moves", done: movesStopped}, namedStop{name: "turn-end pushes", done: runningHub.records.turnPushes.Stop()}, namedStop{name: "turn reviews", done: runningHub.records.turnReviews.Stop()}) {
 		log.Warn("hub task still running at shutdown, shutdown goes on", "task", unfinished)
 	}
 	for _, err := range deps.connectors.families.AwaitSyncs(syncStopped, hosted.SyncStopWait) {

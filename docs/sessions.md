@@ -1493,9 +1493,10 @@ answer says the presence was not updated.
 
 `herrscher bot duo pr` sets when the default reviewer reads the work of a session. The
 moment is `request`, the default and the setting when no file exists, which leaves the
-reviewer to be asked for; or `pr`, which has the default reviewer read the session's
-work before the session opens its pull request. Any other word is refused with the two
-words allowed. `herrscher bot list` states the moment and the default reviewer, or says
+reviewer to be asked for; `pr`, which has the default reviewer read the session's work
+before the session opens its pull request; or `turn`, which has it read the HEAD commit
+at the end of each turn of the session. Any other word is refused with the three words
+allowed. `herrscher bot list` states the moment and the default reviewer, or says
 that none is set, and `herrscher bot list --json` carries it as `duo.when`. With `pr`,
 `session pr open` from the session itself starts the default reviewer on the HEAD commit
 and refuses with the name of that reviewer: reopen once its verdict is in. The reviewer
@@ -1506,6 +1507,17 @@ failed, the open goes on whatever the head. The open goes on without a review wh
 open comes from a person, when no default reviewer is set, when the reviewer runs the
 agent of the session, when the session was delegated, or when the reviewer cannot start:
 the failure is logged and the open goes on.
+
+With `turn`, the default reviewer starts on the HEAD commit at the end of each turn that
+completed: a turn that failed or was interrupted starts nothing. The review starts only when
+the default reviewer is set and is not the agent of the session, the session is not
+delegated, runs on this host, and has its own isolated worktree without any uncommitted
+change to its tracked files, and HEAD is ahead of the base branch, differs from the
+last commit reviewed, and has no review running. A turn that another session started never
+starts a review, so that a reviewer cannot answer itself forever. The review runs in the
+background, bounded by the spawn limit, and the daemon cancels it and waits for it when it
+stops. A failure to start is logged and never fails or blocks the turn. `session pr open`
+is not gated by `turn`.
 
 ## Agent profile
 

@@ -62,7 +62,7 @@ func (e *Engine) open(ctx context.Context, item backlog.Item, allowance Allowanc
 	e.needs.Signature.Open(event.TurnID)
 	event = e.needs.Signature.Sign(event)
 	e.slot.open(e.needs.Now().UTC())
-	recorded := e.needs.Book.Open(ctx, record.Prompt{TurnID: event.TurnID, Origin: inputOf(event).Origin, Exchange: item.Exchange, Text: inputOf(event).Text})
+	recorded := e.needs.Book.Open(ctx, record.Prompt{TurnID: event.TurnID, Origin: inputOf(event).Origin, Exchange: item.Exchange, Text: inputOf(event).Text, FromSession: inputOf(event).From != ""})
 	e.echo(ctx, event, item.MessageID, item.Exchange.FromSession())
 	return &course{Engine: e, event: event, messageID: item.MessageID, recorded: recorded, ceiling: allowance.ceiling()}
 }

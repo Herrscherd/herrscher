@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/trail"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
@@ -33,6 +34,7 @@ type turnRecords struct {
 	trail       *trail.Trail
 	checkpoints checkpointTaker
 	turnPushes  *sessiongit.TurnPushes
+	turnReviews *sessionforge.TurnReviews
 }
 
 func newTurnRecords(voice hostVoice, needs hubNeeds) *turnRecords {
@@ -44,6 +46,7 @@ func newTurnRecords(voice hostVoice, needs hubNeeds) *turnRecords {
 		log:         needs.log,
 		checkpoints: newRewindDesk(needs.store, needs.sessions, needs.models, nil),
 		turnPushes:  needs.turnPushes,
+		turnReviews: needs.turnReviews,
 	}
 	records.trail = records.openTrail()
 	return records
@@ -89,6 +92,10 @@ func (m liveMarks) Finished(turnID, token string) {
 	m.records.sessions.turnWaits.Clear(m.session.Name)
 	m.records.trail.Finish(sessionstore.RunOf(m.session), turnID, token)
 	m.records.turnPushes.AtTurnEnd(m.session.Name)
+}
+
+func (m liveMarks) Completed(turnID string, fromSession bool) {
+	m.records.turnReviews.AtTurnEnd(m.session.Name, fromSession)
 }
 
 func (m liveMarks) Failed(string) {

@@ -27,6 +27,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 	"github.com/Herrscherd/herrscher/core/internal/session/presence"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionstore"
@@ -67,12 +68,13 @@ type hubNeeds struct {
 	deviceSpans commandExporter
 	now         func() time.Time
 
-	instanceID string
-	runtime    runtimedir.Layout
-	listen     func(ctx context.Context, path string) (net.Listener, error)
-	shells     *shellWatch
-	mentions   mentionReader
-	turnPushes *sessiongit.TurnPushes
+	instanceID  string
+	runtime     runtimedir.Layout
+	listen      func(ctx context.Context, path string) (net.Listener, error)
+	shells      *shellWatch
+	mentions    mentionReader
+	turnPushes  *sessiongit.TurnPushes
+	turnReviews *sessionforge.TurnReviews
 
 	bridges       presence.Bridges
 	machines      sessionstore.Machines
@@ -105,6 +107,9 @@ func (n hubNeeds) withDefaults() hubNeeds {
 	}
 	if n.turnPushes == nil {
 		n.turnPushes = sessiongit.NewTurnPushes(sessionCheckouts{store: n.store}, sessionRemoteLimit, n.log)
+	}
+	if n.turnReviews == nil {
+		n.turnReviews = sessionforge.NewTurnReviews(nil, n.log)
 	}
 	if n.claim == nil {
 		n.claim = noResumeClaim

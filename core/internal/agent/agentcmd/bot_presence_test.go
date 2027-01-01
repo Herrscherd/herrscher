@@ -79,6 +79,21 @@ func TestBotSetPresenceRefusesAPartialList(t *testing.T) {
 	}
 }
 
+func TestBotSetActivityTextAloneIgnoresAListReadError(t *testing.T) {
+	opened := deskWithRin(t, runningGateway)
+	platform := presencePlatform(t, opened)
+	platform.err = errPlatformDown
+	opened.must(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--activity-text", presenceText)
+	if got := storedRule(t, opened).ActivityText; got != presenceText {
+		t.Fatalf("activity text = %q, want it stored without the list", got)
+	}
+}
+
+func TestBotSetEmptyPresenceNeedsNoPlatform(t *testing.T) {
+	opened := deskWithRin(t, runningGateway)
+	opened.must(t, "bot", "set", "--name", rin, "--gateway", runningGateway, "--status", "", "--activity", "")
+}
+
 func TestBotSetPresenceRefusesAnAgentWithoutItsOwnBot(t *testing.T) {
 	opened := deskWithRin(t, runningGateway)
 	platform := presencePlatform(t, opened)

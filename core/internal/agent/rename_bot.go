@@ -33,15 +33,15 @@ type Renamed struct {
 }
 
 type keyPair struct {
-	kind string
-	from string
-	to   string
+	from         string
+	to           string
+	sharedFrom   bool
+	sharedTarget bool
 }
 
 type tokenState struct {
 	vaultValues map[string]string
 	envValues   map[string]string
-	names       []string
 }
 
 // Rename gives an agent a new name. Its bot tokens, on every gateway kind, move with it into the vault and the directory, and its live bots take the new name. A name already taken, or a token key that cannot move, refuses the rename before anything is written.
@@ -75,7 +75,7 @@ func (r *Roster) restoreTokens(ctx context.Context, moves []KeyMove, cause error
 	if len(moves) == 0 {
 		return cause
 	}
-	if err := r.writeTokens(ctx, reversed(moves)); err != nil {
+	if err := r.writeTokens(context.WithoutCancel(ctx), reversed(moves)); err != nil {
 		return errors.Join(cause, fmt.Errorf("restore bot tokens in the vault: %w", err))
 	}
 	return cause
@@ -108,13 +108,13 @@ func (r *Roster) tokenMoves(ctx context.Context, name, newName string) ([]KeyMov
 	if err != nil {
 		return nil, err
 	}
-	return planMoves(pairs, name, state)
+	return planMoves(pairs, state)
 }
 
-func planMoves(pairs []keyPair, name string, state tokenState) ([]KeyMove, error) {
+func planMoves(pairs []keyPair, state tokenState) ([]KeyMove, error) {
 	moves := make([]KeyMove, 0, len(pairs))
 	for _, pair := range pairs {
-		move, moved, err := planMove(pair, name, state)
+		move, moved, err := planMove(pair, state)
 		if err != nil {
 			return nil, err
 		}
@@ -125,7 +125,7 @@ func planMoves(pairs []keyPair, name string, state tokenState) ([]KeyMove, error
 	return moves, nil
 }
 
-func planMove(pair keyPair, name string, state tokenState) (KeyMove, bool, error) {
+func planMove(pair keyPair, state tokenState) (KeyMove, bool, error) {
 	secret, inVault := state.vaultValues[pair.from]
 	envSecret, inEnv := state.envValues[pair.from]
 	if !inVault && !inEnv {
@@ -134,8 +134,11 @@ func planMove(pair keyPair, name string, state tokenState) (KeyMove, bool, error
 	if inEnv && (!inVault || envSecret != secret) {
 		return KeyMove{}, false, &BotKeyError{Key: pair.from, Cause: ErrBotKeyUnsynced}
 	}
-	if len(BotTokenSharers(pair.kind, name, state.names)) > 1 {
+	if pair.sharedFrom {
 		return KeyMove{}, false, &BotKeyError{Key: pair.from, Cause: ErrBotKeyShared}
+	}
+	if pair.sharedTarget {
+		return KeyMove{}, false, &BotKeyError{Key: pair.to, Cause: ErrBotKeyShared}
 	}
 	_, targetInVault := state.vaultValues[pair.to]
 	_, targetInEnv := state.envValues[pair.to]
@@ -150,15 +153,38 @@ func (r *Roster) keyPairs(ctx context.Context, name, newName string) ([]keyPair,
 	if err != nil {
 		return nil, err
 	}
+	others, err := r.otherNames(name)
+	if err != nil {
+		return nil, err
+	}
 	kinds := r.heldKinds(name, vaultKeys)
 	pairs := make([]keyPair, 0, len(kinds))
 	for _, kind := range kinds {
 		from, to := BotTokenKey(kind, name), BotTokenKey(kind, newName)
 		if from != to {
-			pairs = append(pairs, keyPair{kind: kind, from: from, to: to})
+			pairs = append(pairs, keyPair{
+				from:         from,
+				to:           to,
+				sharedFrom:   len(BotTokenSharers(kind, name, others)) > 0,
+				sharedTarget: len(BotTokenSharers(kind, newName, others)) > 0,
+			})
 		}
 	}
 	return pairs, nil
+}
+
+func (r *Roster) otherNames(name string) ([]string, error) {
+	agents, err := r.needs.Store.List()
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(agents))
+	for index := range agents {
+		if agents[index].Name != name {
+			names = append(names, agents[index].Name)
+		}
+	}
+	return names, nil
 }
 
 func (r *Roster) heldKinds(name string, vaultKeys []string) []string {
@@ -207,13 +233,5 @@ func (r *Roster) tokenState(ctx context.Context, pairs []keyPair) (tokenState, e
 		}
 		vaultValues = read
 	}
-	agents, err := r.needs.Store.List()
-	if err != nil {
-		return tokenState{}, err
-	}
-	names := make([]string, 0, len(agents))
-	for index := range agents {
-		names = append(names, agents[index].Name)
-	}
-	return tokenState{vaultValues: vaultValues, envValues: envValues, names: names}, nil
+	return tokenState{vaultValues: vaultValues, envValues: envValues}, nil
 }

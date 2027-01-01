@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -75,10 +76,8 @@ type renameFixture struct {
 func renameWith(t *testing.T, environ []string, vaultValues map[string]string) renameFixture {
 	t.Helper()
 	store, dir, _, _ := directoryWith(t, environ)
-	for _, name := range []string{"rin"} {
-		if _, err := store.Create(CreateSpec{Name: name}); err != nil {
-			t.Fatalf("create %s: %v", name, err)
-		}
+	if _, err := store.Create(CreateSpec{Name: "rin"}); err != nil {
+		t.Fatalf("create rin: %v", err)
 	}
 	vault := &fakeTokenVault{values: vaultValues}
 	live := &fakeLiveBots{}
@@ -185,6 +184,40 @@ func TestRenameRefusesTargetKeyAlreadyTaken(t *testing.T) {
 	}
 	if fixture.vault.values[to] != "other-secret" || fixture.exchangesMade() != 0 {
 		t.Fatal("a refused rename must leave the target key untouched")
+	}
+}
+
+func TestRenameRefusesANameWhoseKeyAnotherAgentWouldShare(t *testing.T) {
+	fixture := renameWith(t, nil, map[string]string{BotTokenKey("chat", "rin"): testSecret})
+	if _, err := fixture.store.Create(CreateSpec{Name: "my-agent"}); err != nil {
+		t.Fatalf("create my-agent: %v", err)
+	}
+
+	_, err := fixture.roster.Rename(context.Background(), "rin", "my_agent")
+	var refused *BotKeyError
+	if !errors.As(err, &refused) || !errors.Is(err, ErrBotKeyShared) || refused.Key != BotTokenKey("chat", "my_agent") {
+		t.Fatalf("err = %v, want a shared refusal on the new key", err)
+	}
+	if _, found := fixture.store.Get("rin"); !found || fixture.exchangesMade() != 0 {
+		t.Fatal("a refused rename must change nothing")
+	}
+}
+
+func TestRenameKeepsTheOldNameWhenADefaultCannotFollow(t *testing.T) {
+	key := BotTokenKey("chat", "rin")
+	fixture := renameWith(t, nil, map[string]string{key: testSecret})
+	if err := os.Mkdir(filepath.Join(fixture.storeAt, defaultReviewerFile), 0o700); err != nil {
+		t.Fatalf("block the default reviewer: %v", err)
+	}
+
+	if _, err := fixture.roster.Rename(context.Background(), "rin", "ren"); err == nil {
+		t.Fatal("rename must fail when a default cannot be read")
+	}
+	if _, found := fixture.store.Get("rin"); !found {
+		t.Fatal("the agent must be back under its old name")
+	}
+	if fixture.vault.values[key] != testSecret {
+		t.Fatal("the vault must hold the token under its old key again")
 	}
 }
 

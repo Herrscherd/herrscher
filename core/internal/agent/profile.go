@@ -29,6 +29,7 @@ const (
 	costBudgetFile      = "cost-budget"
 	defaultAgentFile    = "default-agent"
 	defaultReviewerFile = "default-reviewer"
+	duoFile             = "duo"
 )
 
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)

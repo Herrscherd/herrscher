@@ -56,14 +56,14 @@ func listingOf(ctx context.Context, t *testing.T, family gatewayFamily) gatewayL
 	return listing
 }
 
-func rowNamed(t *testing.T, listing gatewayListing, kind string) gatewayRow {
+func rowNamed(t *testing.T, listing gatewayListing) gatewayRow {
 	t.Helper()
 	for _, row := range listing.Gateways {
-		if row.Name == kind {
+		if row.Name == "chat" {
 			return row
 		}
 	}
-	t.Fatalf("no row for %s in %+v", kind, listing.Gateways)
+	t.Fatalf("no row for chat in %+v", listing.Gateways)
 	return gatewayRow{}
 }
 
@@ -83,7 +83,7 @@ func TestTheListShowsEachProjectWithItsCutStreams(t *testing.T) {
 		return current.WithPlace(noticeroute.Place{Surface: "chat", Project: "alpha"}, []noticeroute.PlaceSetting{{Stream: noticeroute.StreamMessages, Receives: false}})
 	}))
 
-	row := rowNamed(t, listingOf(operatorContext(), t, family), "chat")
+	row := rowNamed(t, listingOf(operatorContext(), t, family))
 
 	want := []gatewayPlace{{Project: "alpha", Messages: false, Approvals: true, Turns: true}}
 	if len(row.Places) != 1 || row.Places[0] != want[0] {
@@ -97,7 +97,7 @@ func TestAProjectOutsiderCannotSeeAPrivateProjectsPlaces(t *testing.T) {
 	must(t, family.store.AddProjectMember("secret", authz.LocalPersonID, projects.RoleAdmin, authz.Actor{Person: authz.LocalPersonID}, time.Now()))
 	must(t, family.store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Project: "secret", Salons: map[string]string{"chat": "C1"}}, nil))
 
-	row := rowNamed(t, listingOf(outsiderContext(), t, family), "chat")
+	row := rowNamed(t, listingOf(outsiderContext(), t, family))
 
 	if len(row.Places) != 0 {
 		t.Fatalf("an outsider sees the places of a private project: %+v", row.Places)
@@ -138,7 +138,7 @@ func TestAnUnreadableVaultLeavesTheTokenOutOfTheList(t *testing.T) {
 		t.Fatal("the vault was read, the test proves nothing")
 	}
 
-	if row := rowNamed(t, listingOf(operatorContext(), t, family), "chat"); row.Token != nil {
+	if row := rowNamed(t, listingOf(operatorContext(), t, family)); row.Token != nil {
 		t.Fatalf("token = %+v, want none when the vault cannot be read", row.Token)
 	}
 }

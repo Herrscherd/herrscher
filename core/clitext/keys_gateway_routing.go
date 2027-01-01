@@ -12,6 +12,8 @@ const (
 	CmdParamGatewayPlaceMessages    = "cli.help.param.gateway.place.messages"
 	CmdParamGatewayPlaceApprovals   = "cli.help.param.gateway.place.approvals"
 	CmdParamGatewayPlaceTurns       = "cli.help.param.gateway.place.turns"
+	CmdParamGatewaySetName          = "cli.help.param.gateway.set.name"
+	CmdParamGatewaySetEnabled       = "cli.help.param.gateway.set.enabled"
 
 	GatewayDefaultsLine = "cli.gateway.routing.defaults"
 	GatewayListRow      = "cli.gateway.routing.row"
@@ -20,16 +22,17 @@ const (
 	NoticeRouteRow  = "cli.notice.route.row"
 	NoticeRouteNone = "cli.notice.route.none"
 
-	HostFaultGatewayNothing = "cli.host.fault.gateway_nothing"
-	HostFaultGatewayAsk     = "cli.host.fault.gateway_ask"
-	HostFaultGatewayUnknown = "cli.host.fault.gateway_unknown"
-	HostFaultNoticeEvent    = "cli.host.fault.notice_event"
-	HostFaultNoticeValue    = "cli.host.fault.notice_value"
-	HostFaultNoticeSurface  = "cli.host.fault.notice_surface"
-	HostFaultNoticeApp      = "cli.host.fault.notice_app"
-	HostFaultPlaceNothing   = "cli.host.fault.place_nothing"
-	HostFaultPlaceValue     = "cli.host.fault.place_value"
-	HostFaultPlaceUnlinked  = "cli.host.fault.place_unlinked"
+	HostFaultGatewayNothing  = "cli.host.fault.gateway_nothing"
+	HostFaultGatewayAsk      = "cli.host.fault.gateway_ask"
+	HostFaultGatewayUnknown  = "cli.host.fault.gateway_unknown"
+	HostFaultNoticeEvent     = "cli.host.fault.notice_event"
+	HostFaultNoticeValue     = "cli.host.fault.notice_value"
+	HostFaultNoticeSurface   = "cli.host.fault.notice_surface"
+	HostFaultNoticeApp       = "cli.host.fault.notice_app"
+	HostFaultPlaceNothing    = "cli.host.fault.place_nothing"
+	HostFaultPlaceValue      = "cli.host.fault.place_value"
+	HostFaultPlaceUnlinked   = "cli.host.fault.place_unlinked"
+	HostFaultGatewaySetValue = "cli.host.fault.gateway_set_value"
 
 	ParamSurfaces = "Surfaces"
 	ParamAsk      = "Ask"
@@ -63,5 +66,8 @@ func gatewayRoutingKeys() map[Key][]string {
 		HostFaultPlaceNothing:           nil,
 		HostFaultPlaceValue:             {ParamValue, ParamAllowed},
 		HostFaultPlaceUnlinked:          {ParamGateway, ParamProject},
+		CmdParamGatewaySetName:          nil,
+		CmdParamGatewaySetEnabled:       nil,
+		HostFaultGatewaySetValue:        {ParamValue, ParamAllowed},
 	}
 }

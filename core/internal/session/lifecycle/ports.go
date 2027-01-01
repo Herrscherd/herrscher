@@ -207,6 +207,7 @@ type Needs struct {
 	Places           *workplace.Desk
 	Launches         *launch.Chooser
 	DefaultGateways  func() []string
+	GatewayCut       func(kind string) bool
 	Language         func() i18n.Language
 	Now              func() time.Time
 	Log              *slog.Logger

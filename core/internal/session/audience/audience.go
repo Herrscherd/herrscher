@@ -19,6 +19,7 @@ type Following struct {
 	Gateways []plugin.GatewaySet
 	Levels   map[string]string
 	Salons   map[string]string
+	Enabled  func(kind string) bool
 }
 
 // Room is one follower of the session. A gateway kind keeps its places for the
@@ -43,6 +44,7 @@ type Audience struct {
 	rooms    []Room
 	levels   map[string]string
 	salons   map[string]string
+	enabled  func(kind string) bool
 	released map[string]bool
 	hosts    map[string]bool
 }
@@ -71,6 +73,7 @@ func (a *Audience) Bind(following Following) {
 	}
 	a.levels = maps.Clone(following.Levels)
 	a.salons = maps.Clone(following.Salons)
+	a.enabled = following.Enabled
 	a.hosts = attachmentHosts(following.Gateways)
 }
 
@@ -79,8 +82,19 @@ func (a *Audience) Rooms(class Class) []Room {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	return slices.DeleteFunc(slices.Clone(a.rooms), func(room Room) bool {
-		return !admits(a.levels[room.Kind()], class)
+		return !a.openLocked(room.Kind()) || !admits(a.levels[room.Kind()], class)
 	})
+}
+
+// Open reports whether the gateway of kind is switched on.
+func (a *Audience) Open(kind string) bool {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.openLocked(kind)
+}
+
+func (a *Audience) openLocked(kind string) bool {
+	return a.enabled == nil || a.enabled(kind)
 }
 
 // First returns the first follower that has a gateway to speak through.
@@ -88,7 +102,7 @@ func (a *Audience) First() (Room, bool) {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	for index := range a.rooms {
-		if a.rooms[index].Gateway != nil {
+		if a.rooms[index].Gateway != nil && a.openLocked(a.rooms[index].Kind()) {
 			return a.rooms[index], true
 		}
 	}
@@ -100,7 +114,7 @@ func (a *Audience) Follows(kind string) bool {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	return slices.ContainsFunc(a.rooms, func(room Room) bool {
-		return room.Gateway != nil && room.Kind() == kind
+		return room.Gateway != nil && room.Kind() == kind && a.openLocked(kind)
 	})
 }
 

@@ -168,7 +168,7 @@ func (t *sessionTable) Rebind(store sessionFinder, name string) bool {
 	if !ok {
 		return false
 	}
-	driver.Bind(audience.Following{Gateways: boundGateways(gateways, sess.BoundGateways()), Levels: sess.NotifyLevels, Salons: sess.Salons})
+	driver.Bind(audience.Following{Gateways: boundGateways(gateways, sess.BoundGateways()), Levels: sess.NotifyLevels, Salons: sess.Salons, Enabled: t.store.GatewayEnabled})
 	return true
 }
 

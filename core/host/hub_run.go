@@ -347,7 +347,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		Failed:    newSessionFailures(store, sessions, languages, shells).report,
 	}
 	deps := newHostEngines(ctx, registryAssembly{
-		admins:    channelAdminsOf(gws, store.Home),
+		admins:    channelAdminsOf(gws, store.Home, gatewayCutOf(store)),
 		options:   options,
 		store:     store,
 		instID:    instID,

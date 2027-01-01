@@ -12,6 +12,7 @@ func newHomeNotices(sessions *sessionTable) *homenotice.Teller {
 		Gateways: sessions.gateways,
 		Announce: sessions.notices.Announce,
 		Holds:    func(notice contracts.Notice) bool { return sessions.quiet.Holds(notice, false) },
+		Enabled:  sessions.store.GatewayEnabled,
 		Routes:   sessions.noticeRoutes,
 		Log:      slog.Default(),
 	})

@@ -44,7 +44,7 @@ func TestRebindFollowsTheStoreOnALiveSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(boundGateways([]Deps{kindedDep("chat"), kindedDep("relay")}, []string{"chat"})...)})
-	table := newSessionTable(tableNeeds{messages: clitext.NewMessages(), gateways: []Deps{kindedDep("chat"), kindedDep("relay")}})
+	table := newSessionTable(tableNeeds{messages: clitext.NewMessages(), store: st, gateways: []Deps{kindedDep("chat"), kindedDep("relay")}})
 	table.register(driver)
 
 	if _, err := st.FollowSessionGateway("alpha", "relay", audience.LevelAll, "", "", false); err != nil {
@@ -111,7 +111,7 @@ func TestRebindStartsAndStopsThePollersOfTheBoundGateways(t *testing.T) {
 		t.Fatal(err)
 	}
 	chat, relay := &countingReader{}, &countingReader{}
-	table := newSessionTable(tableNeeds{messages: clitext.NewMessages(), gateways: []Deps{readingDep("chat", chat), readingDep("relay", relay)}})
+	table := newSessionTable(tableNeeds{messages: clitext.NewMessages(), store: st, gateways: []Deps{readingDep("chat", chat), readingDep("relay", relay)}})
 	driver := testDriver(driverNeeds{name: "alpha", channel: "chan", following: followedBy(boundGateways(table.gateways, []string{"chat"})...)})
 	table.register(driver)
 
@@ -176,7 +176,7 @@ func (s *scriptedStore) FindSession(string) (state.Session, bool) {
 }
 
 func TestRebindsAreSerializedSoTheLastStoreReadWins(t *testing.T) {
-	table := newSessionTable(tableNeeds{messages: clitext.NewMessages(), gateways: []Deps{readingDep("chat", &countingReader{}), readingDep("relay", &countingReader{})}})
+	table := newSessionTable(tableNeeds{messages: clitext.NewMessages(), store: noticeState(t), gateways: []Deps{readingDep("chat", &countingReader{}), readingDep("relay", &countingReader{})}})
 	driver := testDriver(driverNeeds{name: "alpha", channel: "chan", following: followedBy(boundGateways(table.gateways, []string{"chat"})...)})
 	table.register(driver)
 

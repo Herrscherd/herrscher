@@ -7861,6 +7861,11 @@
     "other": "le serveur ne s'est pas arrêté proprement"
   },
   {
+    "id": "cli.host.err.gateway_cut",
+    "description": "Refus d'utiliser une passerelle coupée, Gateway est son genre",
+    "other": "la passerelle {{.Gateway}} est coupée, rien n'est créé dessus : rallume-la avec gateway set d'abord"
+  },
+  {
     "id": "cli.host.err.no_channel_admin",
     "description": "Error when setting the home while no gateway manages channels",
     "other": "aucune passerelle en marche ne gère de salons, donc pas de maison à définir : démarre une passerelle qui en gère"
@@ -9273,6 +9278,11 @@
     "id": "cli.host.fault.follow_gateway",
     "description": "Erreur d'une commande hôte, passerelle inconnue",
     "other": "aucune passerelle de ce type n'est installée"
+  },
+  {
+    "id": "cli.host.fault.follow_gateway_cut",
+    "description": "Erreur d'une commande hôte, passerelle coupée",
+    "other": "la passerelle est coupée, elle ne peut pas suivre la session : rallume-la avec gateway set d'abord"
   },
   {
     "id": "cli.host.fault.follow_salon",
@@ -17229,7 +17239,7 @@
   {
     "id": "cli.usage.gateway.verbs",
     "description": "Usage line: the gateway verbs",
-    "other": "passerelles de discussion et défauts des nouvelles sessions : list, defaults, place"
+    "other": "passerelles de discussion et défauts des nouvelles sessions : list, defaults, place, set"
   },
   {
     "id": "cli.help.cmd.gateway.list",
@@ -17265,6 +17275,21 @@
     "id": "cli.help.param.gateway.place.turns",
     "description": "Aide du paramètre gateway place --turns",
     "other": "on pour envoyer au salon les avis de fin et d'arrêt de tour, off pour les couper"
+  },
+  {
+    "id": "cli.help.cmd.gateway.set",
+    "description": "Aide de la commande gateway set",
+    "other": "allumer ou couper une passerelle de discussion : une passerelle coupée n'envoie ni ne reçoit rien, et le changement prend effet sans redémarrage"
+  },
+  {
+    "id": "cli.help.param.gateway.set.name",
+    "description": "Aide du paramètre gateway set --name",
+    "other": "la passerelle de discussion à régler, telle que gateway list la nomme"
+  },
+  {
+    "id": "cli.help.param.gateway.set.enabled",
+    "description": "Aide du paramètre gateway set --enabled",
+    "other": "on pour allumer la passerelle, off pour la couper"
   },
   {
     "id": "cli.help.cmd.gateway.defaults",
@@ -17350,6 +17375,11 @@
     "id": "cli.host.fault.place_nothing",
     "description": "Refus de la commande gateway place sans aucun flux",
     "other": "donne au moins un de --messages, --approvals, --turns : rien à modifier"
+  },
+  {
+    "id": "cli.host.fault.gateway_set_value",
+    "description": "Refus de la commande gateway set avec une valeur qui n'est ni on ni off, Value et Allowed",
+    "other": "valeur {{.Value}} non valable pour un interrupteur : valeurs possibles {{.Allowed}} ; rien n'a été modifié"
   },
   {
     "id": "cli.host.fault.place_value",

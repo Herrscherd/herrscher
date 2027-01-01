@@ -315,6 +315,29 @@ a cut salon gets neither. A message written from a cut salon still reaches that 
 whole turn it starts, and the event routes of `notice route` still apply on top of the cuts.
 The cuts are stored with the quiet hours and read at each send.
 
+`gateway set --name G --enabled on|off` switches a whole gateway off or back on. Only the
+operator may run it. An unknown gateway or a value other than `on` or `off` is refused, and
+nothing is written. A switched-off gateway sends nothing (replies, chunks, notices, approval
+asks, files, launch messages, notices held by the quiet hours, operator posts) and accepts
+nothing (session messages, commands, buttons). The switch takes effect at once, without a
+restart. Messages written while the gateway is off, and those it had not yet taken when it was
+cut, are not replayed when it is switched back on: switching it on forgets the read position of
+its salons, so each resumes at the latest message. Pending approvals stay visible in the app and
+the terminal.
+
+A switched-off gateway is also refused as a place for new work: a new session with no channel
+goes to no gateway, a home or a salon under a switched-off gateway is refused with nothing
+created, and `session follow` and adoption of a salon are refused for it. The status message of
+the gateway is no longer updated while it is off and keeps its last content. The scrollback
+it would serve is empty. Operator posts left by a previous run in a switched-off gateway are
+neither withdrawn nor announced as abandoned: they stay in the ledger, without an attempt
+counted, and are handled at the next start once the gateway is on again.
+
+Not covered by the switch: the listing of sessions, the archiving of the channels of a session
+that is closed, and what a gateway writes on its own initiative without going through the host,
+such as a text it composes itself to refuse a message. `gateway list --json` reports `enabled`
+for each gateway.
+
 During the window the daemon holds every notice it would send to a gateway. The
 rule is checked at each send: the account notices of new sessions, the project and
 turn notices of a session, the backend and compaction notices, the events that

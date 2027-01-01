@@ -69,3 +69,17 @@ func TestAdoptionGrantsTheChatGatewayOnATerminalHome(t *testing.T) {
 func fixedGateways(names []string) func() []string {
 	return func() []string { return names }
 }
+
+func TestGatewaysRefusesAnExplicitGatewayThatIsCut(t *testing.T) {
+	desk := New(Needs{
+		DefaultGateways: fixedGateways([]string{"chat"}),
+		GatewayCut:      func(kind string) bool { return kind == "alpha" },
+	})
+	_, err := desk.gatewaysOf("chat,alpha", true)
+	if cut, ok := errors.AsType[*home.GatewayCutError](err); !ok || cut.Gateway != "alpha" {
+		t.Fatalf("gatewaysOf with a cut gateway named = %v, want alpha refused", err)
+	}
+	if got, err := desk.gatewaysOf("chat", true); err != nil || !slices.Equal(got, []string{"chat"}) {
+		t.Fatalf("gatewaysOf with only switched-on gateways = %v, %v", got, err)
+	}
+}

@@ -15,6 +15,7 @@ import (
 type connectorPosts struct {
 	line   operatorLine
 	ledger *operatorpost.Ledger
+	cut    func(kind string) bool
 }
 
 func (p connectorPosts) Ready() error { return p.ledger.Verify() }
@@ -43,7 +44,7 @@ func (p connectorPosts) Withdrawal(key connectors.ReminderKey, gateways hosted.G
 }
 
 func (p connectorPosts) TakeBackLeft(ctx context.Context, gateways hosted.Gateways, undrawn func()) ([]hosted.LeftReminder, error) {
-	records, err := p.ledger.WithdrawLeft(ctx, operatorpost.Restart{Gateways: gateways(), Undrawn: undrawn})
+	records, err := p.ledger.WithdrawLeft(ctx, operatorpost.Restart{Gateways: gateways(), Undrawn: undrawn, Cut: p.cut})
 	left := make([]hosted.LeftReminder, 0, len(records))
 	for idx := range records {
 		key := connectors.ReminderKey{Instance: records[idx].Instance, NoticeID: records[idx].NoticeID}

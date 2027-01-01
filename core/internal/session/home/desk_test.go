@@ -264,7 +264,10 @@ func TestAnAdoptedConversationIsAnnouncedByItsOnlyGateway(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			place = w.desk.AnnouncedBy(place, tc.gateways)
+			place, err = w.desk.AnnouncedBy(place, tc.gateways)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if place.Shown("1") != tc.shown || place.Announced() == tc.silent {
 				t.Fatalf("shown as %q, announced %t, want %q and %t", place.Shown("1"), place.Announced(), tc.shown, !tc.silent)
 			}

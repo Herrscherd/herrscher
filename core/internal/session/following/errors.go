@@ -21,6 +21,8 @@ var (
 	ErrUnlinked = localized.NewSentinel(clitext.HostFaultFollowUnlinked, "this session is linked to no person, so it cannot be followed")
 	// ErrUnbound is returned when the gateway to release does not follow the session.
 	ErrUnbound = localized.NewSentinel(clitext.HostFaultFollowUnbound, "this gateway does not follow the session")
+	// ErrGatewayCut is returned when the gateway is switched off, so that it cannot follow a session.
+	ErrGatewayCut = localized.NewSentinel(clitext.HostFaultFollowGatewayCut, "the gateway is switched off, so it cannot follow the session")
 	// ErrNoSalon is returned when the gateway is installed but does not run here, so that nothing can open its salon.
 	ErrNoSalon = localized.NewSentinel(clitext.HostFaultFollowSalon, "the gateway's salon could not be opened, the session keeps its gateways")
 	// ErrSalonInUse is returned when the salon opened for a session already belongs to another one.

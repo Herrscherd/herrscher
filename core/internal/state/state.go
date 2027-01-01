@@ -255,6 +255,7 @@ type State struct {
 	RouteAsk            string                         `json:"routeAsk,omitempty"`
 	PlaceCuts           []placeCut                     `json:"placeCuts,omitempty"`
 	DefaultSurfaces     *[]string                      `json:"defaultSurfaces,omitempty"`
+	GatewaysOff         []string                       `json:"gatewaysOff,omitempty"`
 	Sessions            []Session                      `json:"sessions"`
 	StatusMessageID     string                         `json:"statusMessageID,omitempty"`
 	InstanceID          string                         `json:"instanceID,omitempty"`

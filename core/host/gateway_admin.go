@@ -14,17 +14,29 @@ var errGatewayHasNoChannels = localized.CauseError("this gateway manages no chan
 
 type channelAdmins struct {
 	home     gateway.ChannelAdmin
+	homeKind string
 	terminal home.Admin
 	gateways map[string]home.Admin
+	cut      func(kind string) bool
 }
 
-func channelAdminsOf(gws []Deps, current home.Ref) channelAdmins {
+func channelAdminsOf(gws []Deps, current home.Ref, cut func(kind string) bool) channelAdmins {
 	terminal := newTerminalChannelAdmin()
-	return channelAdmins{home: adminForHome(gws, current, terminal), terminal: terminal, gateways: gatewayAdmins(gws)}
+	return channelAdmins{home: adminForHome(gws, current, terminal), homeKind: homeKindOf(gws, current), terminal: terminal, gateways: gatewayAdmins(gws), cut: cut}
+}
+
+func homeKindOf(gws []Deps, current home.Ref) string {
+	if !home.KindOf(current.Type).HasChatGateway() {
+		return ""
+	}
+	if gatewaySet, ok := home.ServedBy(gws, current); ok {
+		return gatewaySet.Gateway.Manifest().Kind
+	}
+	return ""
 }
 
 func (a channelAdmins) desk(messages *clitext.Messages) *home.Desk {
-	return home.New(home.Needs{Messages: messages, Home: a.home, Terminal: a.terminal, Gateways: a.gateways})
+	return home.New(home.Needs{Messages: messages, Home: a.home, HomeKind: a.homeKind, Terminal: a.terminal, Gateways: a.gateways, Cut: a.cut})
 }
 
 type channellessAdmin struct {

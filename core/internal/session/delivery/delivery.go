@@ -136,7 +136,7 @@ func (d *Delivery) Emit(ctx context.Context, room audience.Room, event contracts
 
 // Admits reports whether an event goes to a follower now, under the routes and the cuts in force and the origin of the message being answered.
 func (d *Delivery) Admits(room audience.Room, event contracts.Event) bool {
-	return d.admitsBody(room.Kind(), event.Body)
+	return d.needs.Audience.Open(room.Kind()) && d.admitsBody(room.Kind(), event.Body)
 }
 
 // PlaceOf returns the salon of the gateway surface for the project of this session.

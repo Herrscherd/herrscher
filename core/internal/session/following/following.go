@@ -95,6 +95,7 @@ type Needs struct {
 	Salons   Salons
 	Gateways Gateways
 	Rebind   func(session string) bool
+	Cut      func(kind string) bool
 	Language func() i18n.Language
 	Clock    func() time.Time
 	Log      *slog.Logger
@@ -132,6 +133,9 @@ type Outcome struct {
 func (d *Desk) Follow(ctx context.Context, asked Request) (Outcome, error) {
 	if err := d.check(asked.Session, asked.Gateway); err != nil {
 		return Outcome{}, err
+	}
+	if d.switchedOff(asked.Gateway) {
+		return Outcome{}, ErrGatewayCut
 	}
 	endTurn := d.takeTurn(asked.Session)
 	defer endTurn()
@@ -192,6 +196,9 @@ func (d *Desk) Adopt(ctx context.Context, asked Adoption) (Outcome, error) {
 	if err := d.check(asked.Session, asked.Gateway); err != nil {
 		return Outcome{}, err
 	}
+	if d.switchedOff(asked.Gateway) {
+		return Outcome{}, ErrGatewayCut
+	}
 	if asked.Salon == "" {
 		return Outcome{}, ErrAdoptNothing
 	}
@@ -219,6 +226,10 @@ func (d *Desk) Adopt(ctx context.Context, asked Adoption) (Outcome, error) {
 		return Outcome{}, err
 	}
 	return d.settle(ctx, asked.Session, nil)
+}
+
+func (d *Desk) switchedOff(gateway string) bool {
+	return d.needs.Cut != nil && d.needs.Cut(gateway)
 }
 
 func (d *Desk) check(session, gateway string) error {

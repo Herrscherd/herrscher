@@ -136,7 +136,7 @@ func (o *sessionRooms) driverNeedsOf(sess state.Session) driverNeeds {
 		incarnation: sess.Incarnation,
 		agent:       sess.Agent,
 		channel:     sess.ChannelID,
-		following:   audience.Following{Gateways: boundGateways(o.gateways, sess.BoundGateways()), Levels: sess.NotifyLevels, Salons: sess.Salons},
+		following:   audience.Following{Gateways: boundGateways(o.gateways, sess.BoundGateways()), Levels: sess.NotifyLevels, Salons: sess.Salons, Enabled: o.store.GatewayEnabled},
 		warnings:    o.warnings,
 		language:    liveSessionLanguage(o.store, sess.Name),
 		operator:    o.languages.operator,

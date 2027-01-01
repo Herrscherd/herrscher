@@ -19,6 +19,10 @@ func number(_ commands, refused refusal) (clitext.Params, error) {
 	return clitext.Params{clitext.ParamNumber: refused.facts.Number}, nil
 }
 
+func nameAndSession(_ commands, refused refusal) (clitext.Params, error) {
+	return clitext.Params{clitext.ParamName: refused.facts.Session, clitext.ParamSession: refused.facts.Value}, nil
+}
+
 func nameAndNumber(_ commands, refused refusal) (clitext.Params, error) {
 	return clitext.Params{clitext.ParamName: refused.facts.Session, clitext.ParamNumber: refused.facts.Number}, nil
 }

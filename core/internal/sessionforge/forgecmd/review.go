@@ -71,6 +71,9 @@ func (c commands) recordVerdict(ctx context.Context, asked request) (contracts.R
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	if number == 0 {
+		return cli.Data(c.say(asked.language, clitext.SessionPRVerdictRecordedBeforePR, clitext.Params{clitext.ParamState: word}))
+	}
 	return cli.Data(c.say(asked.language, clitext.SessionPRVerdictRecorded, clitext.Params{
 		clitext.ParamNumber: number,
 		clitext.ParamState:  word,

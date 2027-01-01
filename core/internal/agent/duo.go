@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -58,6 +59,16 @@ func ParseDuoMoment(text string) (DuoMoment, error) {
 		return DuoPullRequest, nil
 	}
 	return 0, fmt.Errorf("%w: %q", ErrDuoMoment, text)
+}
+
+// ReadDuo returns the duo setting as it stands: the moment, and the default reviewer when it still names an agent.
+func ReadDuo(store *Store, log *slog.Logger) Duo {
+	moment, err := store.Duo()
+	if err != nil {
+		log.Warn("duo ignored, its file cannot be read", "err", err)
+		moment = DuoRequest
+	}
+	return Duo{Moment: moment, Reviewer: namedInUse(store.DefaultReviewer, store.Get, log, "default reviewer")}
 }
 
 // Duo returns the duo moment of the host, DuoRequest when none is set.

@@ -2,6 +2,7 @@ package sessionforge
 
 import (
 	"context"
+	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	contractsforge "github.com/Herrscherd/herrscher-contracts/forge"
@@ -19,7 +20,7 @@ type Draft struct {
 }
 
 // Open opens the pull request of the session name for the branch it has pushed, and records it.
-func (d *Desk) Open(ctx context.Context, name string, draft Draft) (contractsforge.PullRequest, error) {
+func (d *Desk) Open(ctx context.Context, name string, draft Draft, delegate Delegate) (contractsforge.PullRequest, error) {
 	ctx, cancel := d.bounded(ctx)
 	defer cancel()
 	if err := d.needs.Store.ReservePullRequest(name); err != nil {
@@ -35,6 +36,9 @@ func (d *Desk) Open(ctx context.Context, name string, draft Draft) (contractsfor
 	}
 	tree, err := d.workTree(sess)
 	if err != nil {
+		return contractsforge.PullRequest{}, err
+	}
+	if err := d.awaitPreReview(ctx, sess, tree, delegate); err != nil {
 		return contractsforge.PullRequest{}, err
 	}
 	opened, err := d.open(ctx, tree, draft)
@@ -69,6 +73,14 @@ func (d *Desk) open(ctx context.Context, tree workTree, draft Draft) (contractsf
 		return contractsforge.PullRequest{}, err
 	}
 	return client.OpenPullRequest(ctx, contractsforge.PullRequestDraft{Repo: repo, Head: branch, Base: base, Title: draft.Title, Body: draft.Body, Draft: draft.Draft})
+}
+
+func (w workTree) head(ctx context.Context) (string, error) {
+	head, err := w.git(ctx, w.dir, nil, "rev-parse", "HEAD")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(head), nil
 }
 
 func (w workTree) pushedBranch(ctx context.Context, repo contractsforge.RepoRef, credentials contractsforge.Credentials) (string, error) {

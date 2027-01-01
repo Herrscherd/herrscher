@@ -30,6 +30,8 @@ type Session struct {
 	PullRequest forge.PullRequestRecord
 	Reviewers   forge.PullRequestReviewers
 	AgentReview *forge.AgentReview
+	Agent       string
+	Delegated   bool
 }
 
 // Store keeps what each session records about the forge.
@@ -81,6 +83,7 @@ type Needs struct {
 	SpawnLimit   time.Duration
 	Reviews      *reviewloop.Loop
 	Announcer    Announcer
+	Duo          func() Duo
 }
 
 // Desk serves the work of the sessions at the forge.

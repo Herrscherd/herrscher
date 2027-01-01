@@ -32,7 +32,7 @@ func (c commands) open(name naming) command.LeafNode {
 			Body:  asked.Get(paramBody),
 			Base:  asked.Get(paramBase),
 			Draft: asked.Bool(paramDraft),
-		})
+		}, c.Delegate)
 		if err != nil {
 			return contracts.Result{}, err
 		}

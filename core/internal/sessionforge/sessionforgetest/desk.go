@@ -71,6 +71,7 @@ func Needs(store *state.State, client forge.Forge) sessionforge.Needs {
 		AccountLimit: exchangeLimit,
 		SpawnLimit:   exchangeLimit,
 		Announcer:    silence{},
+		Duo:          func() sessionforge.Duo { return sessionforge.Duo{} },
 	}
 }
 

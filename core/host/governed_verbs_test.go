@@ -126,6 +126,7 @@ func governedLevels() map[string]contracts.Level {
 	m["agent set-reply"] = contracts.LevelWrite
 	m["bot set"] = contracts.LevelWrite
 	m["bot place"] = contracts.LevelWrite
+	m["bot duo"] = contracts.LevelWrite
 	m["bot token"] = contracts.LevelAdmin
 	m["agent set-soul"] = contracts.LevelWrite
 	m["agent soul write"] = contracts.LevelWrite

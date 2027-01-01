@@ -306,3 +306,17 @@ func TestFailAgentReviewByKeepsTheReviewOfAnotherIncarnation(t *testing.T) {
 		t.Fatalf("stored state = %v, want running", stored.AgentReview.State)
 	}
 }
+
+func TestAReviewBeforeThePullRequestIsNotShownAsItsReview(t *testing.T) {
+	s, _ := reviewSetup(t)
+	must(t, s.AddSessionInSlot(Session{Name: "solo"}, nil))
+	review := &forge.AgentReview{Session: "rev", Incarnation: s.SessionIncarnation("rev"), Agent: "relecteur", Commit: "bbb", State: forge.AgentReviewApproved, At: time.Unix(1, 0)}
+	must(t, s.SetAgentReview("solo", review))
+	sess, _ := s.FindSession("solo")
+	if sess.AgentReview == nil {
+		t.Fatal("review before the pull request is not kept for the verdict")
+	}
+	if got := sess.PullRequestRecord().Review; got != nil {
+		t.Fatalf("pull request review = %+v, want none before the pull request", got)
+	}
+}

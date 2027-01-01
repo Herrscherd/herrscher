@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
@@ -80,7 +81,7 @@ func openForge(ctx context.Context, forgeHost contracts.ForgeHost, credentials f
 	return forgeport.Open(ctx, forgeport.Family(), forgeHost, credentials)
 }
 
-func newForgeDesk(sessions *sessionTable, options Options, store *state.State) *sessionforge.Desk {
+func newForgeDesk(sessions *sessionTable, options Options, store *state.State, agents *agent.Store) *sessionforge.Desk {
 	return sessionforge.NewDesk(sessionforge.Needs{
 		Messages:     sessions.messages,
 		Language:     languageOfSessions(store, options.languageSource()),
@@ -94,7 +95,15 @@ func newForgeDesk(sessions *sessionTable, options Options, store *state.State) *
 		SpawnLimit:   sessionSpawnLimit,
 		Reviews:      sessions.reviews,
 		Announcer:    sessions.notices,
+		Duo:          duoOf(agents, options),
 	})
+}
+
+func duoOf(agents *agent.Store, options Options) func() sessionforge.Duo {
+	return func() sessionforge.Duo {
+		duo := agent.ReadDuo(agents, operatorLogger(options.Warnings))
+		return sessionforge.Duo{BeforePullRequest: duo.Moment == agent.DuoPullRequest, Reviewer: duo.Reviewer}
+	}
 }
 
 func (s serving) delegateReview(ctx context.Context, request gateway.DelegateRequest, beforeSeed func(reviewer string) error) (string, error) {

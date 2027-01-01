@@ -281,12 +281,7 @@ func (r *Roster) SetAvatarFrame(name string, frame AvatarFrame) error {
 
 // Duo returns the duo setting: its moment, and the default reviewer it runs with. A moment that cannot be read is logged and counts as DuoRequest.
 func (r *Roster) Duo() Duo {
-	moment, err := r.needs.Store.Duo()
-	if err != nil {
-		r.needs.Log.Warn("duo ignored, its file cannot be read", "err", err)
-		moment = DuoRequest
-	}
-	return Duo{Moment: moment, Reviewer: r.reviewerName()}
+	return ReadDuo(r.needs.Store, r.needs.Log)
 }
 
 // SetDuo sets when the default reviewer reads the work of a session.

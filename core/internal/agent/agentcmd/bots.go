@@ -67,7 +67,11 @@ func (c commands) botFamily() (command.FamilyNode, error) {
 			Param(paramAnswers, clitext.CmdParamBotAnswersTo, false).
 			Param(paramHourly, clitext.CmdParamBotHourly, false).
 			Param(paramPerMin, clitext.CmdParamBotPerMinute, false).
-			Param(paramDaily, clitext.CmdParamBotDaily, false),
+			Param(paramDaily, clitext.CmdParamBotDaily, false).
+			Param(paramAbout, clitext.CmdParamBotAbout, false).
+			Param(paramNickname, clitext.CmdParamBotNickname, false).
+			Param(paramBanner, clitext.CmdParamBotBanner, false).
+			Param(paramInheritImage, clitext.CmdParamBotInheritImage, false),
 	)
 	return node, errors.Join(failures...)
 }
@@ -144,7 +148,7 @@ func amountOrNil(amount float64) *float64 {
 	return &amount
 }
 
-func (c commands) setBot(_ context.Context, input command.Input) (contracts.Result, error) {
+func (c commands) setBot(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, err := namedAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -155,20 +159,42 @@ func (c commands) setBot(_ context.Context, input command.Input) (contracts.Resu
 	if err != nil {
 		return contracts.Result{}, c.botRefused(err)
 	}
-	if len(changes) == 0 {
+	profile, err := botProfileOf(input)
+	if err != nil {
+		return contracts.Result{}, c.botRefused(err)
+	}
+	if profile.Inherit != nil {
+		changes = append(changes, inheritRule(*profile.Inherit))
+	}
+	if len(changes) == 0 && !profile.touchesPlatform() {
 		return contracts.Result{}, errNothingToSet
 	}
+	if err := c.Agents.KnownBotGateway(gateway); err != nil {
+		return contracts.Result{}, c.botRefused(err)
+	}
+	if err := c.pushBotProfile(ctx, name, gateway, profile); err != nil {
+		return contracts.Result{}, err
+	}
+	if len(changes) > 0 {
+		if err := c.applyBotRule(name, gateway, changes); err != nil {
+			return contracts.Result{}, err
+		}
+	}
+	return c.said(clitext.HostBotSet, clitext.Params{clitext.ParamName: name, clitext.ParamGateway: gateway}), nil
+}
+
+func (c commands) applyBotRule(name, gateway string, changes []botRuleChange) error {
 	rule, err := c.Agents.BotRule(name, gateway)
 	if err != nil {
-		return contracts.Result{}, err
+		return err
 	}
 	for _, change := range changes {
 		change(&rule)
 	}
 	if err := c.Agents.SetBotRule(name, gateway, rule); err != nil {
-		return contracts.Result{}, c.botRefused(err)
+		return c.botRefused(err)
 	}
-	return c.said(clitext.HostBotSet, clitext.Params{clitext.ParamName: name, clitext.ParamGateway: gateway}), nil
+	return nil
 }
 
 func botChanges(input command.Input) ([]botRuleChange, error) {

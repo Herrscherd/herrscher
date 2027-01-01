@@ -94,7 +94,7 @@ func (c commands) setReply(_ context.Context, input command.Input) (contracts.Re
 }
 
 func (c commands) setField(field agent.Field) runner {
-	return func(_ context.Context, input command.Input) (contracts.Result, error) {
+	return func(ctx context.Context, input command.Input) (contracts.Result, error) {
 		name, err := namedAgent(input)
 		if err != nil {
 			return contracts.Result{}, err
@@ -106,7 +106,11 @@ func (c commands) setField(field agent.Field) runner {
 		if err := c.Agents.Set(name, field, value); err != nil {
 			return contracts.Result{}, err
 		}
-		return c.said(clitext.HostAgentFieldSet, clitext.Params{clitext.ParamName: name, clitext.ParamField: string(field)}), nil
+		params := clitext.Params{clitext.ParamName: name, clitext.ParamField: string(field)}
+		if field == agent.FieldAvatar {
+			return c.imageSaid(ctx, name, clitext.HostAgentFieldSet, params), nil
+		}
+		return c.said(clitext.HostAgentFieldSet, params), nil
 	}
 }
 

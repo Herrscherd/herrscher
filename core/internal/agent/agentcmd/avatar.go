@@ -140,7 +140,7 @@ func (c commands) avatarVersionsText(versions []agent.AvatarVersion) string {
 	return out.String()
 }
 
-func (c commands) avatarFrame(_ context.Context, input command.Input) (contracts.Result, error) {
+func (c commands) avatarFrame(ctx context.Context, input command.Input) (contracts.Result, error) {
 	name, err := namedAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -152,7 +152,7 @@ func (c commands) avatarFrame(_ context.Context, input command.Input) (contracts
 	if setErr := c.Agents.SetAvatarFrame(name, frame); setErr != nil {
 		return contracts.Result{}, setErr
 	}
-	return c.said(clitext.HostAgentAvatarFrameSet, clitext.Params{clitext.ParamName: name}), nil
+	return c.imageSaid(ctx, name, clitext.HostAgentAvatarFrameSet, clitext.Params{clitext.ParamName: name}), nil
 }
 
 func (c commands) avatarContent(ctx context.Context, input command.Input) (contracts.Result, error) {

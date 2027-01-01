@@ -55,11 +55,12 @@ type Triggers struct {
 
 // Rule is how an agent answers on one gateway. Hourly, PerMinute and Daily are zero when no limit applies; Daily is in dollars.
 type Rule struct {
-	Active    bool     `json:"active"`
-	AnswersTo Triggers `json:"answersTo"`
-	Hourly    int      `json:"hourly"`
-	PerMinute int      `json:"perMinute"`
-	Daily     float64  `json:"daily"`
+	Active       bool     `json:"active"`
+	AnswersTo    Triggers `json:"answersTo"`
+	Hourly       int      `json:"hourly"`
+	PerMinute    int      `json:"perMinute"`
+	Daily        float64  `json:"daily"`
+	InheritImage bool     `json:"inheritImage"`
 }
 
 // Unlimited is the rule without its limits, the one that applies to the operator.

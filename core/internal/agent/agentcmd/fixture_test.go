@@ -42,6 +42,7 @@ var (
 
 type desk struct {
 	reg      *cli.Registry
+	root     string
 	store    *agent.Store
 	voices   *agent.Directory
 	sessions map[string][]string
@@ -67,13 +68,15 @@ func (f *fakeDrafter) Draft(_ context.Context, prompt string) (string, error) {
 
 func newDesk(t *testing.T, tokenHolders ...string) *desk {
 	t.Helper()
-	store := agent.NewStore(filepath.Join(t.TempDir(), "agents"))
+	root := filepath.Join(t.TempDir(), "agents")
+	store := agent.NewStore(root)
 	environ := make([]string, 0, len(tokenHolders))
 	for _, gateway := range tokenHolders {
 		environ = append(environ, agent.BotTokenKey(gateway, rin)+"=token")
 	}
 	opened := &desk{
 		reg:      cli.NewRegistry(clitext.NewMessages()),
+		root:     root,
 		store:    store,
 		voices:   agent.NewDirectory(store, environ, slog.New(slog.DiscardHandler)),
 		sessions: make(map[string][]string),
